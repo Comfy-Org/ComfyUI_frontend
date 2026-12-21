@@ -154,6 +154,10 @@ describe('LiveGraphApplier host value array with an input only the document prom
     expect(hostValue(host, 'seed')).toBe(42)
     expect(hostValue(host, 'steps')).toBe(20)
     expect(outcome).toMatchObject({ failureCount: 1 })
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'steps callback failed' }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' }),
+    )
   })
 
   it('still refuses an array whose length matches neither the live nor the document names', () => {

@@ -2840,10 +2840,11 @@ export class LiveGraphApplier {
   ): void {
     const promoted =
       this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
-    const entries =
+    const mappedByDocName =
       Array.isArray(widgets) && widgets.length !== promoted.length
-        ? this.docNamedHostEntries(node, widgets)
-        : hostWidgetEntries(promoted, widgets)
+    const entries = mappedByDocName
+      ? this.docNamedHostEntries(node, widgets)
+      : hostWidgetEntries(promoted, widgets)
     if (!entries) {
       const count = Array.isArray(widgets) ? widgets.length : 0
       this.reportHostWidgetDrift(node, count, promoted.length, mode)
@@ -2855,7 +2856,7 @@ export class LiveGraphApplier {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
       this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
-      this.applyHostWidget(node, name, value)
+      this.applyHostWidget(node, name, value, mappedByDocName)
     }
   }
 
@@ -2960,6 +2961,7 @@ export class LiveGraphApplier {
     node: LGraphNode,
     name: string,
     value: WidgetValue,
+    countFailure = false,
   ): void {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name,
@@ -2980,7 +2982,9 @@ export class LiveGraphApplier {
     try {
       this.setPromotedWidgetValue(node, widget, value)
     } catch (error) {
-      this.incrementFailureCount('agent_graph_apply_failed')
+      // A document-name mapped array replaces a refusal the frame already
+      // counted, so a callback failure there keeps the frame for retry.
+      if (countFailure) this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_graph_apply_failed',
