@@ -55,6 +55,7 @@ if ((timeout_seconds > 0)); then
     fi
     ((deadline - SECONDS > poll_seconds)) || break
     sleep "$poll_seconds"
+    ((SECONDS < deadline)) || break
   done
 fi
 

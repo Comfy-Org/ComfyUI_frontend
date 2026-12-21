@@ -13,6 +13,7 @@ interface RunOptions {
   simpleResponses?: string[]
   timeoutSeconds?: number
   pollSeconds?: number
+  sleepOverrunSeconds?: number
 }
 
 function writeWaitStubs(binDir: string): void {
@@ -37,7 +38,7 @@ function writeWaitStubs(binDir: string): void {
   fs.writeFileSync(path.join(binDir, 'curl'), curlStub, { mode: 0o755 })
   fs.writeFileSync(
     path.join(binDir, 'sleep'),
-    '#!/usr/bin/env bash\nexit 0\n',
+    '#!/usr/bin/env bash\ncommand -p sleep "${STUB_SLEEP_SECONDS:-0}"\n',
     { mode: 0o755 },
   )
 }
@@ -65,6 +66,7 @@ function buildWaitEnv(
     jsonAvailable = true,
     timeoutSeconds = 1,
     pollSeconds = 0,
+    sleepOverrunSeconds = 0,
     packageName,
     targetVersion,
   }: RunOptions,
@@ -78,6 +80,7 @@ function buildWaitEnv(
     STUB_JSON_AVAILABLE: String(jsonAvailable),
     TIMEOUT_SECONDS: String(timeoutSeconds),
     POLL_SECONDS: String(pollSeconds),
+    STUB_SLEEP_SECONDS: String(sleepOverrunSeconds),
   }
   setOptionalEnv(env, 'PACKAGE', packageName, 'comfyui-frontend-package')
   setOptionalEnv(env, 'TARGET_VERSION', targetVersion, '1.62.1')
@@ -193,6 +196,21 @@ describe('wait-for-pypi-version.sh', () => {
       ],
       timeoutSeconds: 1,
       pollSeconds: 20,
+    })
+
+    expect(res.status).toBe(1)
+    expect(res.simpleCalls).toBe(1)
+  })
+
+  it('does not probe again when a late wakeup lands past the deadline', () => {
+    const res = runWait({
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+        '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
+      ],
+      timeoutSeconds: 1,
+      pollSeconds: 0,
+      sleepOverrunSeconds: 2,
     })
 
     expect(res.status).toBe(1)
