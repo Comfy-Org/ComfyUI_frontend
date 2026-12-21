@@ -73,6 +73,12 @@
           </SelectContent>
         </Select>
       </div>
+      <FieldSwitch
+        id="mcp-ask-partner-nodes"
+        v-model="askBeforePartnerNodes"
+        :label="$t('mcpSettings.askBeforePartnerNodes')"
+        data-testid="mcp-ask-partner-nodes"
+      />
     </div>
 
     <McpAssistantPicker
@@ -80,7 +86,16 @@
       :address
       :tools="tools ?? undefined"
       :needs-install="needsInstall"
-    />
+    >
+      <template v-if="!view.showLocal" #before-assistants>
+        <FieldSwitch
+          id="mcp-ask-partner-nodes"
+          v-model="askBeforePartnerNodes"
+          :label="$t('mcpSettings.askBeforePartnerNodes')"
+          data-testid="mcp-ask-partner-nodes"
+        />
+      </template>
+    </McpAssistantPicker>
   </div>
 </template>
 
@@ -119,6 +134,10 @@ const STATUS_ICONS: Record<LocalStatusView, string> = {
 const view = getMcpSettingsView()
 const localMcpStore = useLocalMcpStore()
 const localEnabled = useSafeLocalStorage('Comfy.Mcp.LocalEnabled', true)
+const askBeforePartnerNodes = useSafeLocalStorage(
+  'Comfy.Mcp.AskBeforePartnerNodes',
+  true,
+)
 const targets = useSafeLocalStorage<McpTargets>('Comfy.Mcp.Targets', 'both')
 const address = getLocalMcpAddress(window.location)
 const tools = ref<LocalMcpTools | null>(null)

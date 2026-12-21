@@ -8111,6 +8111,7 @@
         "askName": "your assistant"
       }
     },
-    "testStep": "Ask {assistant}: \"List my Comfy workflows\" to check it works."
+    "testStep": "Ask {assistant}: \"List my Comfy workflows\" to check it works.",
+    "askBeforePartnerNodes": "Ask before an assistant runs paid partner nodes"
   }
 }

@@ -27,6 +27,8 @@
       </InputGroup>
     </div>
 
+    <slot name="before-assistants" />
+
     <div class="@container flex flex-col gap-2">
       <span id="mcp-assistant-label" class="text-sm text-muted-foreground">
         {{ $t('mcpSettings.cloud.chooseAssistant') }}
