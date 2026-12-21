@@ -5639,7 +5639,12 @@
   "assetDetails": {
     "asNewNode": "As a new {nodeType} node",
     "assetDetails": "Asset details",
+    "assetId": "Asset ID",
+    "contentHash": "Content hash",
     "controls": "Controls",
+    "copyAssetId": "Copy asset ID",
+    "copyContentHash": "Copy content hash",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
     "copyFileName": "Copy file name",
     "createdOn": "Created {date}",
     "details": "Details",
