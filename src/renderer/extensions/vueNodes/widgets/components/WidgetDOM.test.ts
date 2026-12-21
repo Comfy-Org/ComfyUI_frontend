@@ -160,14 +160,20 @@ describe('WidgetDOM', () => {
     expect(root).toBeVisible()
   })
 
-  it('lets pointer events out of a widget with onPointerDown', () => {
-    const hosted = document.createElement('div')
-    mountWithWidget(hosted)
-    resolveMock.mockImplementation((node) => ({
-      node,
-      widget: { element: hosted, name: 'dom', onPointerDown: () => true },
-    }))
+  it.for([
+    { widget: 'with', onPointerDown: () => true, escaped: POINTER_TYPES },
+    { widget: 'without', onPointerDown: undefined, escaped: [] },
+  ])(
+    'pointer events out of a widget $widget onPointerDown: $escaped',
+    ({ onPointerDown, escaped }) => {
+      const hosted = document.createElement('div')
+      mountWithWidget(hosted)
+      resolveMock.mockImplementation((node) => ({
+        node,
+        widget: { element: hosted, name: 'dom', onPointerDown },
+      }))
 
-    expect(typesLeavingWidget(hosted)).toEqual(POINTER_TYPES)
-  })
+      expect(typesLeavingWidget(hosted)).toEqual(escaped)
+    },
+  )
 })

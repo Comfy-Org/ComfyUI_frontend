@@ -2525,8 +2525,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           this._processNodeClick(e, target.node)
           break
         }
-        const forwardedFromElement =
-          e.target instanceof Element && e.target !== this.canvas
+        const forwardedFromElement = e.target !== this.canvas
         if (forwardedFromElement) return 'declined'
         break
       }
