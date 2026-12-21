@@ -34,6 +34,7 @@
       <span
         :class="cn('absolute inset-y-0 left-0 rounded-full', fillClass)"
         :style="{ width: `${fillPercent}%` }"
+        data-testid="run-capacity-bar"
       />
     </span>
     <span :class="cn('truncate', full && 'text-foreground')">{{ label }}</span>

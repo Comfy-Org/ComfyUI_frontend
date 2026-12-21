@@ -55,16 +55,23 @@ describe('RunCapacityMeter', () => {
     expect(screen.queryByText('· 2 waiting')).toBeNull()
   })
 
-  it('draws one segment per slot up to ten', () => {
-    renderMeter({ capacity: capacity() })
+  it.for([3, 10])('draws one segment per slot at a limit of %i', (limit) => {
+    renderMeter({ capacity: capacity({ limit }) })
 
-    expect(screen.getAllByTestId('run-capacity-segment')).toHaveLength(3)
+    expect(screen.getAllByTestId('run-capacity-segment')).toHaveLength(limit)
+    expect(screen.queryByTestId('run-capacity-bar')).toBeNull()
   })
 
-  it('draws a single bar past ten slots', () => {
-    renderMeter({ capacity: capacity({ limit: 25, running: 25 }) })
+  it.for([
+    { limit: 11, running: 11, width: '100%' },
+    { limit: 25, running: 5, width: '20%' },
+  ])(
+    'draws one bar filled to $width at a limit of $limit',
+    ({ limit, running, width }) => {
+      renderMeter({ capacity: capacity({ limit, running }) })
 
-    expect(screen.queryAllByTestId('run-capacity-segment')).toHaveLength(0)
-    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '25')
-  })
+      expect(screen.queryAllByTestId('run-capacity-segment')).toHaveLength(0)
+      expect(screen.getByTestId('run-capacity-bar')).toHaveStyle({ width })
+    },
+  )
 })
