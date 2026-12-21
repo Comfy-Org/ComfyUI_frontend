@@ -2518,10 +2518,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const target = resolvePointerTarget(this, graph, e, node)
     switch (target.kind) {
-      case 'node':
-        if (LiteGraph.vueNodesMode) return 'declined'
-        this._processNodeClick(e, target.node)
+      case 'node': {
+        if (!LiteGraph.vueNodesMode) {
+          this._processNodeClick(e, target.node)
+          break
+        }
+        const pressedOnNodeElement =
+          e.target instanceof Element && e.target !== this.canvas
+        if (pressedOnNodeElement) return 'declined'
         break
+      }
 
       case 'linkBadge': {
         const { link } = target

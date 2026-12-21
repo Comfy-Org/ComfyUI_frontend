@@ -1552,5 +1552,19 @@ describe('LGraphCanvas pointer gestures', () => {
 
       expect(typesReachingNodeElement(events)).toEqual(reachedNode)
     })
+
+    it('pans on a press over a node that was dispatched on the canvas itself', () => {
+      LiteGraph.vueNodesMode = true
+      canvas.visible_nodes = [...graph.nodes]
+      const to = shifted(A_BODY, FAR)
+
+      canvas.canvas.dispatchEvent(
+        pointerEvent('pointerdown', ...A_BODY, { buttons: 1 }),
+      )
+      gesture.move(to)
+      gesture.release(to)
+
+      expect(canvas.ds.offset).toEqual(FAR)
+    })
   })
 })
