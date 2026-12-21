@@ -1,4 +1,4 @@
-# ADR-QUEUE-EXTENSIONS-0081: graphToPrompt names the virtual node that failed
+# ADR-QUEUE-EXTENSIONS-graph-to-prompt-names-the-failed-virtual-node: graphToPrompt names the virtual node that failed
 
 Date: 2026-12-09
 
@@ -64,8 +64,8 @@ with a `.catch` on a wrapping promise instead would need an `await` before
 
 - No public API changes. `app.graphToPrompt` keeps its signature.
 - `virtual_node_failed` is a frontend-produced catalog id
-  (`ERROR-CATALOG-0078`). A thrown value without a message gets the
-  cause-unknown copy.
+  (`ERROR-CATALOG-one-catalog-id-for-every-run-error-surface`). A thrown
+  value without a message gets the cause-unknown copy.
 - A wrapper that swallows the rejection and resolves undefined gets today's
   behavior: nothing is marked.
 - A thrown primitive, such as a string, is not recorded, because two throws of
