@@ -16,7 +16,7 @@ describe('useCachedRequest', () => {
       class MockAbortController {
         signal = { aborted: false }
         abort = abortSpy
-      }
+      },
     )
 
     // Create a mock request function that returns different results based on params
@@ -137,10 +137,10 @@ describe('useCachedRequest', () => {
           .reduce(
             (acc, key) => ({
               ...acc,
-              [key]: (params as Record<string, unknown>)[key]
+              [key]: (params as Record<string, unknown>)[key],
             }),
-            {}
-          )
+            {},
+          ),
       )
     }
 

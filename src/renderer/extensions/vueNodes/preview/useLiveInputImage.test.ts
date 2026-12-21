@@ -36,7 +36,7 @@ function loadedImage(graph: LGraph) {
   source.addOutput('IMAGE', 'IMAGE')
   graph.add(source)
   useNodeOutputStore().nodeOutputs[String(source.id)] = {
-    images: [{ filename: 'cat.png', type: 'input' }]
+    images: [{ filename: 'cat.png', type: 'input' }],
   }
   return source
 }
@@ -52,7 +52,7 @@ describe('useLiveInputImage', () => {
     const preview = displayNode(graph, 'PreviewImage')
     const image = useLiveInputImage(
       computed(() => preview),
-      preview.id
+      preview.id,
     )
     expect(image.value).toBeUndefined()
 
@@ -60,7 +60,7 @@ describe('useLiveInputImage', () => {
 
     expect(image.value).toEqual({
       type: 'preview',
-      url: '/api/view?filename=cat.png&type=input'
+      url: '/api/view?filename=cat.png&type=input',
     })
   })
 
@@ -77,7 +77,7 @@ describe('useLiveInputImage', () => {
 
     const image = useLiveInputImage(
       computed(() => preview),
-      preview.id
+      preview.id,
     )
 
     expect(image.value).toBeUndefined()
@@ -90,7 +90,7 @@ describe('useLiveInputImage', () => {
 
     const image = useLiveInputImage(
       computed(() => save),
-      save.id
+      save.id,
     )
 
     expect(image.value).toBeUndefined()

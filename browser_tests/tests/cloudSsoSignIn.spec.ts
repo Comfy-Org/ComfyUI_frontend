@@ -1,32 +1,30 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
 import type { ErrorResponse, SsoDiscoverResponse } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
-import type { operations } from '@/types/comfyRegistryTypes'
-
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   NOT_SSO,
   SSO_DISCOVERED,
   SSO_DISCOVER_DOWN,
   SSO_EMAIL,
-  SSO_REQUIRED
+  SSO_REQUIRED,
 } from '@e2e/fixtures/data/sso'
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   CLOUD_SELF_EMAIL,
-  CloudAuthHelper
+  CloudAuthHelper,
 } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import {
   mockCloudBoot,
-  preselectCloudUser
+  preselectCloudUser,
 } from '@e2e/fixtures/utils/cloudBootMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
+import type { operations } from '@/types/comfyRegistryTypes'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const APP_ROOT = new RegExp(
-  `^${APP_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?(\\?.*)?$`
+  `^${APP_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?(\\?.*)?$`,
 )
 const SSO_COPY = enMessages.auth.sso
 const OAUTH_REQUEST_ID = '550e8400-e29b-41d4-a716-446655440000'
@@ -44,9 +42,9 @@ const CONSENT_CHALLENGE: OAuthConsentChallenge = {
       id: 'personal-workspace',
       name: 'Personal',
       type: 'personal',
-      role: 'owner'
-    }
-  ]
+      role: 'owner',
+    },
+  ],
 }
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -91,33 +89,33 @@ const test = comfyPageFixture.extend<{
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
+        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse,
       })
     })
     await page.route('**/api/auth/sso/start**', (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: '' })
+      route.fulfill({ status: 200, contentType: 'text/html', body: '' }),
     )
     await use(page)
   },
   cloudAuth: async ({ page }, use) => {
     await use(new CloudAuthHelper(page))
-  }
+  },
 })
 
 async function answerDiscover(
   page: Page,
   status: number,
-  body: SsoDiscoverResponse | ErrorResponse
+  body: SsoDiscoverResponse | ErrorResponse,
 ) {
   await page.route('**/api/auth/sso/discover', (route) =>
-    route.fulfill({ status, json: body })
+    route.fulfill({ status, json: body }),
   )
 }
 
 async function openLogin(page: Page) {
   await page.goto(APP_URL)
   await expect(
-    page.getByRole('heading', { name: 'Log in to your account' })
+    page.getByRole('heading', { name: 'Log in to your account' }),
   ).toBeVisible()
 }
 
@@ -150,18 +148,18 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
     test('offers no SSO entry and signs an email in through Firebase without asking discover', async ({
       page,
       cloudAuth,
-      discoverRequests
+      discoverRequests,
     }) => {
       await answerDiscover(page, 200, SSO_DISCOVERED)
       await cloudAuth.mockLiveEmailSignIn()
 
       const features = page.waitForResponse((response) =>
-        isPath(response.request(), '/api/features')
+        isPath(response.request(), '/api/features'),
       )
       await openLogin(page)
       await features
       await expect(
-        page.getByRole('button', { name: SSO_COPY.continueWithSso })
+        page.getByRole('button', { name: SSO_COPY.continueWithSso }),
       ).toHaveCount(0)
       await signInWithEmail(page)
 
@@ -174,11 +172,11 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
     test('an SSO email navigates to ingest SSO start with its email and return path', async ({
       page,
       discoverRequests,
-      ssoStarts
+      ssoStarts,
     }) => {
       await answerDiscover(page, 200, SSO_DISCOVERED)
       const start = page.waitForRequest((request) =>
-        isPath(request, '/api/auth/sso/start')
+        isPath(request, '/api/auth/sso/start'),
       )
 
       await continueWithSso(page, SSO_EMAIL)
@@ -188,26 +186,26 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         origin: url.origin,
         email: url.searchParams.get('email'),
         returnTo: url.searchParams.get('return_to'),
-        navigation: (await start).isNavigationRequest()
+        navigation: (await start).isNavigationRequest(),
       }).toEqual({
         origin: new URL(APP_URL).origin,
         email: SSO_EMAIL,
         returnTo: '/cloud/user-check',
-        navigation: true
+        navigation: true,
       })
       expect(discoverRequests.map((r) => r.postDataJSON())).toEqual([
-        { email: SSO_EMAIL }
+        { email: SSO_EMAIL },
       ])
       expect(ssoStarts).toHaveLength(1)
     })
 
     test('an SSO sign-in for a pending OAuth request returns to a consent page the server serves', async ({
-      page
+      page,
     }) => {
       await answerDiscover(page, 200, SSO_DISCOVERED)
       await page.route('**/api/auth/sso/start**', (route) => {
         const returnTo = new URL(route.request().url()).searchParams.get(
-          'return_to'
+          'return_to',
         )
         // Playwright does not route requests that follow a redirect, so the
         // IdP round trip ends in a fresh navigation to return_to instead.
@@ -215,7 +213,7 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         return route.fulfill({
           status: 200,
           contentType: 'text/html',
-          body: `<script>location.replace(${JSON.stringify(target)})</script>`
+          body: `<script>location.replace(${JSON.stringify(target)})</script>`,
         })
       })
       // The server serves the SPA as a page only at /cloud/oauth/consent and
@@ -230,13 +228,13 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         }
         return route.fulfill({
           status: 404,
-          json: { code: 'NOT_FOUND', message: 'Not Found' }
+          json: { code: 'NOT_FOUND', message: 'Not Found' },
         })
       })
       await page.route('**/oauth/authorize?**', (route) =>
         route.request().resourceType() === 'document'
           ? route.fallback()
-          : route.fulfill({ status: 200, json: CONSENT_CHALLENGE })
+          : route.fulfill({ status: 200, json: CONSENT_CHALLENGE }),
       )
 
       await page.goto(`${APP_URL}/?oauth_request_id=${OAUTH_REQUEST_ID}`)
@@ -251,18 +249,18 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         page.getByRole('heading', {
           name: enMessages.oauth.consent.title.replace(
             '{client}',
-            CONSENT_CHALLENGE.client_display_name
-          )
-        })
+            CONSENT_CHALLENGE.client_display_name,
+          ),
+        }),
       ).toBeVisible()
       expect(new URL(page.url()).searchParams.get('oauth_request_id')).toBe(
-        OAUTH_REQUEST_ID
+        OAUTH_REQUEST_ID,
       )
     })
 
     test('switching account on a consent page resumes the same request as the new account', async ({
       page,
-      cloudAuth
+      cloudAuth,
     }) => {
       const accountB = { email: 'account-b@test.comfy.org', name: 'Account B' }
       const signedInEmails: string[] = []
@@ -275,9 +273,9 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         route.fulfill({
           json: {
             sso_enabled: true,
-            oauth_consent_switch_account_enabled: true
-          }
-        })
+            oauth_consent_switch_account_enabled: true,
+          },
+        }),
       )
       await page.route('**/oauth/authorize?**', (route) =>
         route.request().resourceType() === 'document'
@@ -286,9 +284,9 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
               status: 200,
               json: {
                 ...CONSENT_CHALLENGE,
-                user_email: signedInEmails.at(-1)
-              } satisfies OAuthConsentChallenge
-            })
+                user_email: signedInEmails.at(-1),
+              } satisfies OAuthConsentChallenge,
+            }),
       )
       const appShell = await page.request
         .get(APP_URL)
@@ -297,12 +295,12 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
       await page.route('**/cloud/login?**', (route) =>
         route.request().resourceType() === 'document'
           ? route.fulfill({ contentType: 'text/html', body: appShell })
-          : route.fallback()
+          : route.fallback(),
       )
       await answerDiscover(page, 200, NOT_SSO)
       await cloudAuth.mockLiveEmailSignIn()
       const accountRow = page.getByRole('region', {
-        name: enMessages.oauth.consent.signedInAs
+        name: enMessages.oauth.consent.signedInAs,
       })
 
       await page.goto(`${APP_URL}/?oauth_request_id=${OAUTH_REQUEST_ID}`)
@@ -325,13 +323,13 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
       await expect(accountRow).not.toContainText(CLOUD_SELF_EMAIL)
       expect(new URL(page.url()).pathname).toBe('/oauth/consent')
       expect(new URL(page.url()).searchParams.get('oauth_request_id')).toBe(
-        OAUTH_REQUEST_ID
+        OAUTH_REQUEST_ID,
       )
     })
 
     test('an email that does not use SSO stays on the login page with the not-SSO message', async ({
       page,
-      ssoStarts
+      ssoStarts,
     }) => {
       await answerDiscover(page, 200, NOT_SSO)
 
@@ -346,12 +344,12 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
       page,
       cloudAuth,
       discoverRequests,
-      ssoStarts
+      ssoStarts,
     }) => {
       await answerDiscover(page, 500, SSO_DISCOVER_DOWN)
       await cloudAuth.mockLiveEmailSignIn()
       const firebaseSignIn = page.waitForRequest((request) =>
-        request.url().includes('accounts:signInWithPassword')
+        request.url().includes('accounts:signInWithPassword'),
       )
 
       await signInWithEmail(page)
@@ -363,7 +361,7 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
     })
 
     test('an sso_error ingest sends back shows its message on the login page, then leaves the URL', async ({
-      page
+      page,
     }) => {
       await page.goto(`${APP_URL}/?sso_error=SSO_ORG_DISABLED`)
 
@@ -374,14 +372,14 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
 
     test('a customer record refused with sso_required shows the SSO notice on the page, not a failure toast', async ({
       page,
-      cloudAuth
+      cloudAuth,
     }) => {
       await answerDiscover(page, 200, NOT_SSO)
       await cloudAuth.mockLiveEmailSignIn()
       await page.route('**/customers', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 403, json: SSO_REQUIRED })
-          : route.fallback()
+          : route.fallback(),
       )
 
       await signInWithEmail(page)
@@ -390,9 +388,9 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         page.getByRole('alert').filter({
           hasText: SSO_COPY.required.bodyWithEmail.replace(
             '{email}',
-            CLOUD_SELF_EMAIL
-          )
-        })
+            CLOUD_SELF_EMAIL,
+          ),
+        }),
       ).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(page.getByText(/Failed to create customer/)).toHaveCount(0)
@@ -401,14 +399,14 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
 
     test('a Firebase sign-in ingest refuses with sso_required shows the SSO notice on the page', async ({
       page,
-      cloudAuth
+      cloudAuth,
     }) => {
       await answerDiscover(page, 200, NOT_SSO)
       await cloudAuth.mockLiveEmailSignIn()
       await page.route('**/api/auth/session', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 403, json: SSO_REQUIRED })
-          : route.fallback()
+          : route.fallback(),
       )
 
       await signInWithEmail(page)
@@ -417,12 +415,12 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         page.getByRole('alert').filter({
           hasText: SSO_COPY.required.bodyWithEmail.replace(
             '{email}',
-            CLOUD_SELF_EMAIL
-          )
-        })
+            CLOUD_SELF_EMAIL,
+          ),
+        }),
       ).toBeVisible()
       await expect(
-        page.getByRole('button', { name: SSO_COPY.continueWithSso })
+        page.getByRole('button', { name: SSO_COPY.continueWithSso }),
       ).toHaveCount(1)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(page).toHaveURL(/\/cloud\/login/)

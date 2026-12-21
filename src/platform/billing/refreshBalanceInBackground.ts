@@ -7,7 +7,7 @@ let lastReportedAt = Number.NEGATIVE_INFINITY
 
 /** Reads the balance for a caller that does not await it; reports a failure at most every 5 minutes and never rejects. */
 export function refreshBalanceInBackground(
-  fetchBalance: () => Promise<unknown>
+  fetchBalance: () => Promise<unknown>,
 ): Promise<void> {
   return fetchBalance().then(
     () => undefined,
@@ -19,8 +19,8 @@ export function refreshBalanceInBackground(
         surface: 'billing',
         errorType: 'error_refreshing_balance',
         level: 'warning',
-        ...transientReadReporting(error)
+        ...transientReadReporting(error),
       })
-    }
+    },
   )
 }

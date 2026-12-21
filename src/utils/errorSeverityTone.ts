@@ -6,14 +6,14 @@ const ERROR_SEVERITY_TONE = {
   missing: 'warning',
   warning: 'warning',
   notice: 'secondary',
-  none: undefined
+  none: undefined,
 } satisfies Record<
   NodeErrorSeverity | ErrorGroupSeverity | 'notice',
   'destructive' | 'warning' | 'secondary' | undefined
 >
 
 export function getErrorSeverityTone<
-  T extends NodeErrorSeverity | ErrorGroupSeverity | 'notice'
+  T extends NodeErrorSeverity | ErrorGroupSeverity | 'notice',
 >(severity: T) {
   return ERROR_SEVERITY_TONE[severity]
 }

@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json'
 import {
   DEPLOYMENT_VERSION_FOCUS_GAP_MS,
-  DEPLOYMENT_VERSION_WATCH_MS
+  DEPLOYMENT_VERSION_WATCH_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { handledReleaseChange } from '@/platform/workspace/loadedRelease'
@@ -32,6 +32,7 @@ const D2 = 'dep-a2a2a2a2-0000-4000-8000-000000000002'
 
 const booted: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: D2,
   pick_source: 'browser',
   items: [
@@ -44,20 +45,20 @@ const booted: WorkspaceDeploymentList = {
       release_version: 2,
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
-    }
-  ]
+      created_at: '2026-10-01T00:00:00Z',
+    },
+  ],
 }
 
 function onRelease(
   releaseId: string,
-  version: number | undefined
+  version: number | undefined,
 ): WorkspaceDeploymentList {
   return {
     ...booted,
     items: [
-      { ...booted.items[0], release_id: releaseId, release_version: version }
-    ]
+      { ...booted.items[0], release_id: releaseId, release_version: version },
+    ],
   }
 }
 
@@ -69,7 +70,7 @@ const RUN_NOTICE = 'Studio Build · production now runs v3. Reload to run on it.
 
 const runRefused = new PromptExecutionError(
   { error: { type: 'RELEASE_CHANGED', message: '', release_id: 'r-3' } },
-  409
+  409,
 )
 
 let visibility: DocumentVisibilityState = 'visible'
@@ -87,7 +88,7 @@ async function bootWatch(active = ref(true)) {
       setup() {
         useDeploymentVersionWatch({ active, reload })
       },
-      template: '<div />'
+      template: '<div />',
     },
     {
       global: {
@@ -95,11 +96,11 @@ async function bootWatch(active = ref(true)) {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
-    }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
+    },
   )
   return { reload, active, unmount }
 }
@@ -111,7 +112,7 @@ function deferListing() {
   })
   return {
     promise,
-    resolve: (listing: WorkspaceDeploymentList) => resolve(listing)
+    resolve: (listing: WorkspaceDeploymentList) => resolve(listing),
   }
 }
 
@@ -129,12 +130,12 @@ describe('useDeploymentVersionWatch', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.mocked(workspaceApi.getReleaseUnsupportedPacks).mockResolvedValue({
       release_id: 'r-2',
-      packs: []
+      packs: [],
     })
     visibility = 'visible'
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
-      get: () => visibility
+      get: () => visibility,
     })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'visibilityState')
@@ -174,7 +175,7 @@ describe('useDeploymentVersionWatch', () => {
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
     expect(titles()).toEqual([
-      'Studio Build · production now runs a different version. Reload to use its nodes.'
+      'Studio Build · production now runs a different version. Reload to use its nodes.',
     ])
   })
 
@@ -226,7 +227,7 @@ describe('useDeploymentVersionWatch', () => {
     const [notice] = useToast().toasts
     expect(notice.actions.map((action) => action.label)).toEqual([
       'Reload',
-      'Later'
+      'Later',
     ])
     notice.actions[0].onClick()
     expect(reload).toHaveBeenCalledOnce()
@@ -255,14 +256,14 @@ describe('useDeploymentVersionWatch', () => {
     listDeployments.mockResolvedValueOnce(booted).mockResolvedValue({
       ...booted,
       picked_deployment_id: undefined,
-      pick_source: 'workspace_default'
+      pick_source: 'workspace_default',
     })
     await bootWatch()
 
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
     expect(titles()).toEqual([
-      'This browser now runs on Comfy Cloud. Reload to get its nodes.'
+      'This browser now runs on Comfy Cloud. Reload to get its nodes.',
     ])
   })
 
@@ -317,7 +318,7 @@ describe('useDeploymentVersionWatch', () => {
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
     expect(titles()).toEqual([
-      'Runs now go to a different version. Reload to run on it.'
+      'Runs now go to a different version. Reload to run on it.',
     ])
     expect(useToast().toasts[0].actions[0].label).toBe('Reload')
   })
@@ -353,9 +354,9 @@ describe('useDeploymentVersionWatch', () => {
     {
       change: 'a later version',
       answer: onRelease('r-4', 4),
-      shown: [NOTICE_V4]
+      shown: [NOTICE_V4],
     },
-    { change: 'the boot version', answer: booted, shown: [] }
+    { change: 'the boot version', answer: booted, shown: [] },
   ])(
     'keeps one notice, settled on $change, when the toolbar mounts again',
     async ({ answer, shown }) => {
@@ -372,16 +373,16 @@ describe('useDeploymentVersionWatch', () => {
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
       expect(titles()).toEqual(shown)
-    }
+    },
   )
 
   it.for([
     {
       change: 'a later version',
       answer: onRelease('r-4', 4),
-      shown: [NOTICE_V4]
+      shown: [NOTICE_V4],
     },
-    { change: 'the boot version', answer: booted, shown: [] }
+    { change: 'the boot version', answer: booted, shown: [] },
   ])(
     'settles the notice on $change that arrives while the toolbar is away',
     async ({ answer, shown }) => {
@@ -406,16 +407,16 @@ describe('useDeploymentVersionWatch', () => {
       expect(titles()).toEqual(shown)
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
       expect(titles()).toEqual(shown)
-    }
+    },
   )
 
   it.for([
     {
       change: 'a later version',
       answer: onRelease('r-4', 4),
-      shown: [NOTICE_V4]
+      shown: [NOTICE_V4],
     },
-    { change: 'the boot version', answer: booted, shown: [] }
+    { change: 'the boot version', answer: booted, shown: [] },
   ])(
     'settles the notice on $change from a listing another caller asks for while the toolbar is away',
     async ({ answer, shown }) => {
@@ -433,7 +434,7 @@ describe('useDeploymentVersionWatch', () => {
 
       expect(listDeployments).toHaveBeenCalledTimes(3)
       expect(titles()).toEqual(shown)
-    }
+    },
   )
 
   it('tells of v3 again when v4 came while the toolbar was away and v3 comes back', async () => {
@@ -471,7 +472,7 @@ describe('useDeploymentVersionWatch', () => {
 
   it.for([
     { closed: 'closed with Later', later: true, shown: [] },
-    { closed: 'left open', later: false, shown: [NOTICE] }
+    { closed: 'left open', later: false, shown: [NOTICE] },
   ])(
     'keeps a notice $closed after the toolbar hides and shows again',
     async ({ later, shown }) => {
@@ -488,7 +489,7 @@ describe('useDeploymentVersionWatch', () => {
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_VERSION_WATCH_MS)
 
       expect(titles()).toEqual(shown)
-    }
+    },
   )
 
   it('tells of a later version that came while the toolbar was hidden after Later', async () => {

@@ -11,15 +11,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useUserStore } from '@/platform/localUsers/userStore'
-
 import SidebarIcon from '@/components/sidebar/SidebarIcon.vue'
+import { useUserStore } from '@/platform/localUsers/userStore'
 
 const { t } = useI18n()
 const userStore = useUserStore()
 
 const tooltip = computed(
-  () => `${t('sideToolbar.logout')} (${userStore.currentUser?.username})`
+  () => `${t('sideToolbar.logout')} (${userStore.currentUser?.username})`,
 )
 const logout = async () => {
   await userStore.logout()

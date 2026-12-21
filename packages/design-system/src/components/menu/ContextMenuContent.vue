@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ContextMenuContentEmits, ContextMenuContentProps } from 'reka-ui'
 import {
   ContextMenuContent,
   ContextMenuPortal,
   injectContextMenuRootContext,
-  useForwardPropsEmits
+  useForwardPropsEmits,
 } from 'reka-ui'
 import { computed, provide } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuLevelKey, useSlotElement } from './menuLevel'
 import { menuContentClass } from './menuStyles'
@@ -25,11 +24,11 @@ const rootContext = injectContextMenuRootContext()
 const {
   element: contentElement,
   track: trackContent,
-  release: releaseContent
+  release: releaseContent,
 } = useSlotElement()
 provide(menuLevelKey, {
   element: contentElement,
-  side: computed(() => 'right' as const)
+  side: computed(() => 'right' as const),
 })
 </script>
 

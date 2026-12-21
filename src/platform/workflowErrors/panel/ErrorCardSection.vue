@@ -16,7 +16,7 @@
               'flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-2xs/none font-semibold tabular-nums',
               tone === 'destructive' && 'bg-destructive/90 text-white',
               tone === 'warning' && 'bg-warning text-warning-foreground',
-              tone === 'secondary' && 'bg-secondary text-foreground'
+              tone === 'secondary' && 'bg-secondary text-foreground',
             )
           "
         >
@@ -43,7 +43,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-up] text-muted-foreground transition-transform group-hover:text-foreground',
-              collapse && '-rotate-180'
+              collapse && '-rotate-180',
             )
           "
         />
@@ -58,11 +58,11 @@
 </template>
 
 <script setup lang="ts">
+import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import type { ErrorGroupSeverity } from '@/platform/workflowErrors/panel/types'
 import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 
@@ -70,7 +70,7 @@ const {
   title,
   count,
   severity,
-  class: className
+  class: className,
 } = defineProps<{
   title: string
   count: number

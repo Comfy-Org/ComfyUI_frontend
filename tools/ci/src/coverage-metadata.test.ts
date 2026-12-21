@@ -14,20 +14,20 @@ const MODULE = join(import.meta.dirname, 'coverage-metadata.ts')
 describe('parseCoverageMetadata', () => {
   it('reads what the packager wrote', () => {
     expect(
-      parseCoverageMetadata('{"complete":false,"sourceSha":"abc1234"}')
+      parseCoverageMetadata('{"complete":false,"sourceSha":"abc1234"}'),
     ).toEqual({ complete: false, sourceSha: 'abc1234' })
   })
 
   it('omits a source sha it cannot read', () => {
     expect(parseCoverageMetadata('{"complete":true}')).toEqual({
       complete: true,
-      sourceSha: undefined
+      sourceSha: undefined,
     })
   })
 
   it('ignores unrelated fields rather than rejecting the file', () => {
     expect(
-      parseCoverageMetadata('{"complete":true,"shardsFound":14}')?.complete
+      parseCoverageMetadata('{"complete":true,"shardsFound":14}')?.complete,
     ).toBe(true)
   })
 
@@ -36,7 +36,7 @@ describe('parseCoverageMetadata', () => {
     ['a JSON scalar', '42'],
     ['null', 'null'],
     ['a missing complete flag', '{"sourceSha":"abc1234"}'],
-    ['a non-boolean complete flag', '{"complete":"yes"}']
+    ['a non-boolean complete flag', '{"complete":"yes"}'],
   ])('returns null for %s', ([, content]) => {
     expect(parseCoverageMetadata(content)).toBeNull()
   })
@@ -56,7 +56,7 @@ describe('completeness CLI', () => {
       // step would never have used.
       if (result.status !== 0) {
         throw new Error(
-          `coverage-metadata.ts exited ${result.status}: ${result.stderr}`
+          `coverage-metadata.ts exited ${result.status}: ${result.stderr}`,
         )
       }
       return result.stdout
@@ -73,7 +73,7 @@ describe('completeness CLI', () => {
     ['an incomplete merge', '{"complete":false}'],
     ['malformed metadata', '{ truncated'],
     ['metadata without a flag', '{}'],
-    ['an absent file', null]
+    ['an absent file', null],
   ])('prints false for %s', ([, contents]) => {
     expect(run(contents)).toBe('false')
   })

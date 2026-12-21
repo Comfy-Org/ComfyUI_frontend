@@ -15,8 +15,8 @@ function mountHost(initial: CoachId | null) {
     setup: () => () =>
       withDirectives(
         h('div', { 'data-testid': 'host', 'data-rev': rev.value }),
-        [[vCoachmark, coachId.value]]
-      )
+        [[vCoachmark, coachId.value]],
+      ),
   })
   return {
     ...render(Host),
@@ -26,7 +26,7 @@ function mountHost(initial: CoachId | null) {
     rerender: () => {
       rev.value++
       return nextTick()
-    }
+    },
   }
 }
 

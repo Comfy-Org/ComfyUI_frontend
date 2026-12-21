@@ -11,7 +11,7 @@
             :class="
               cn(
                 'col-start-1 row-start-1 animate-spin rounded-full border-muted-foreground border-t-foreground',
-                spinnerSizeClass
+                spinnerSizeClass,
               )
             "
           />
@@ -28,9 +28,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 const { size = 'md' } = defineProps<{
   loading: boolean

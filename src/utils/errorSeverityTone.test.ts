@@ -11,7 +11,7 @@ describe('error severity visual tones', () => {
     { severity: 'missing', tone: 'warning' },
     { severity: 'warning', tone: 'warning' },
     { severity: 'notice', tone: 'secondary' },
-    { severity: 'none', tone: undefined }
+    { severity: 'none', tone: undefined },
   ])('renders $severity with the $tone tone', ({ severity, tone }) => {
     expect(getErrorSeverityTone(severity)).toBe(tone)
   })

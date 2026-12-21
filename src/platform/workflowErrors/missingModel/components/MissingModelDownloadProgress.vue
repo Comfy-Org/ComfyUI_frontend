@@ -10,7 +10,7 @@
         t(
           'rightSidePanel.missingModels.downloadingModel',
           { model: modelName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       "
       aria-valuemin="0"
@@ -23,7 +23,7 @@
         :class="
           cn(
             'block h-full rounded-full bg-primary transition-all duration-200 ease-linear',
-            progressPercent === undefined && 'w-full animate-pulse'
+            progressPercent === undefined && 'w-full animate-pulse',
           )
         "
         :style="
@@ -42,13 +42,12 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import type { MissingModelDownloadState } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { formatDownloadedBytes } from '@/platform/workflowErrors/missingModel/missingModelDownloadProgress'
+import type { MissingModelDownloadState } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 
 type ActiveDownloadState = Extract<
   MissingModelDownloadState,
@@ -81,7 +80,7 @@ const progressText = computed(() => {
       ? t(
           'rightSidePanel.missingModels.downloadPausedProgress',
           { progress: bytes },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       : t('rightSidePanel.missingModels.downloadPaused')
   }

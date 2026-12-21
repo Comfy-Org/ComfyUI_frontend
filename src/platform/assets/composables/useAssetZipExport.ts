@@ -1,9 +1,9 @@
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { assetService } from '@/platform/assets/services/assetService'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 
 export function useAssetZipExport() {
@@ -12,7 +12,7 @@ export function useAssetZipExport() {
 
   async function startZipExport(
     request: CreateAssetExportData['body'],
-    fileCount: number
+    fileCount: number,
   ): Promise<void> {
     try {
       const { task_id } = await assetService.createAssetExport(request)
@@ -21,18 +21,18 @@ export function useAssetZipExport() {
         description: t(
           'mediaAsset.selection.exportStarted',
           { count: fileCount },
-          fileCount
+          fileCount,
         ),
-        duration: 3000
+        duration: 3000,
       })
     } catch (error) {
       reportError(error, {
         errorType: 'error_exporting_assets',
         surface: 'assets',
-        context: { count: fileCount }
+        context: { count: fileCount },
       })
       toast.error(t('g.error'), {
-        description: t('exportToast.exportFailedSingle')
+        description: t('exportToast.exportFailedSingle'),
       })
     }
   }

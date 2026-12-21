@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 const REFERENCE_MENU_ID = 'agent-reference-menu'
 
@@ -9,34 +8,34 @@ test.describe(
   { tag: '@cloud' },
   () => {
     test('declares the popup with attributes the textbox role supports', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
 
       await expect(agentPanel.composer).toHaveRole('textbox')
       await expect(agentPanel.composer).toHaveAttribute(
         'aria-multiline',
-        'true'
+        'true',
       )
       await expect(agentPanel.composer).toHaveAttribute('aria-haspopup', 'menu')
       await expect(agentPanel.composer).not.toHaveAttribute('aria-expanded')
     })
 
     test('leaves no dangling popup reference while the reference menu is closed', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
 
       await expect(agentPanel.root.getByTestId(REFERENCE_MENU_ID)).toBeHidden()
       await expect(agentPanel.composer).not.toHaveAttribute('aria-controls')
       await expect(agentPanel.composer).not.toHaveAttribute(
-        'aria-activedescendant'
+        'aria-activedescendant',
       )
     })
 
     test('points at the reference menu only while that menu is on the page', async ({
       agentPanel,
-      page
+      page,
     }) => {
       await agentPanel.open()
       await agentPanel.composer.fill('@')
@@ -46,7 +45,7 @@ test.describe(
       await expect(menu).toHaveRole('menu')
       await expect(agentPanel.composer).toHaveAttribute(
         'aria-controls',
-        REFERENCE_MENU_ID
+        REFERENCE_MENU_ID,
       )
       await expect(page.locator(`#${REFERENCE_MENU_ID}`)).toBeVisible()
       await expect(agentPanel.composer).not.toHaveAttribute('aria-expanded')
@@ -58,7 +57,7 @@ test.describe(
     })
 
     test('keeps the highlighted reference reachable for a screen reader', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await agentPanel.open()
       await agentPanel.composer.fill('@')
@@ -69,7 +68,7 @@ test.describe(
       await expect(
         agentPanel.root
           .getByRole('menuitem')
-          .and(agentPanel.root.locator('[data-active="true"]'))
+          .and(agentPanel.root.locator('[data-active="true"]')),
       ).toBeVisible()
       await expect
         .poll(() =>
@@ -78,9 +77,9 @@ test.describe(
             const target = id ? document.getElementById(id) : null
             if (!target) return 'unresolved'
             return target.getAttribute('role') ?? 'no-role'
-          })
+          }),
         )
         .toBe('menuitem')
     })
-  }
+  },
 )
