@@ -10,13 +10,10 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 const STORAGE_KEYS = {
   CONFLICT_MODAL_DISMISSED: 'Comfy.ConflictModalDismissed',
   CONFLICT_RED_DOT_DISMISSED: 'Comfy.ConflictRedDotDismissed',
-  CONFLICT_WARNING_BANNER_DISMISSED: 'Comfy.ConflictWarningBannerDismissed'
+  CONFLICT_WARNING_BANNER_DISMISSED: 'Comfy.ConflictWarningBannerDismissed',
 } as const
 
-/**
- * Interface for conflict acknowledgment state
- */
-export interface ConflictAcknowledgmentState {
+interface ConflictAcknowledgmentState {
   modal_dismissed: boolean
   red_dot_dismissed: boolean
   warning_banner_dismissed: boolean
@@ -25,16 +22,16 @@ export interface ConflictAcknowledgmentState {
 const useAcknowledgmentStorage = createSharedComposable(() => ({
   modalDismissed: useSafeLocalStorage(
     STORAGE_KEYS.CONFLICT_MODAL_DISMISSED,
-    false
+    false,
   ),
   redDotDismissed: useSafeLocalStorage(
     STORAGE_KEYS.CONFLICT_RED_DOT_DISMISSED,
-    false
+    false,
   ),
   warningBannerDismissed: useSafeLocalStorage(
     STORAGE_KEYS.CONFLICT_WARNING_BANNER_DISMISSED,
-    false
-  )
+    false,
+  ),
 }))
 
 /**
@@ -48,7 +45,7 @@ export function useConflictAcknowledgment() {
   const state = computed<ConflictAcknowledgmentState>(() => ({
     modal_dismissed: modalDismissed.value,
     red_dot_dismissed: redDotDismissed.value,
-    warning_banner_dismissed: warningBannerDismissed.value
+    warning_banner_dismissed: warningBannerDismissed.value,
   }))
 
   function dismissRedDotNotification(): void {
@@ -84,6 +81,6 @@ export function useConflictAcknowledgment() {
     shouldShowManagerBanner,
     dismissRedDotNotification,
     dismissWarningBanner,
-    markConflictsAsSeen
+    markConflictsAsSeen,
   }
 }

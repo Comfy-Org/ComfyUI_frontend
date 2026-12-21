@@ -14,7 +14,7 @@ import type { CreditsReader } from './credits'
 
 /** Gaps between reads in one run: the webhook usually lands a beat after the return. */
 export const BALANCE_WATCH_RETRY_GAPS_MS = [
-  0, 2_000, 5_000, 10_000, 20_000
+  0, 2_000, 5_000, 10_000, 20_000,
 ] as const
 
 /** A host that never comes back must not keep a watch alive forever. */
@@ -115,6 +115,6 @@ export function createBalanceWatch(options: BalanceWatchOptions): BalanceWatch {
       void run()
     },
     stop: () => finish('stopped'),
-    outcome
+    outcome,
   }
 }

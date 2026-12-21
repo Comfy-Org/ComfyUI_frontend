@@ -8,12 +8,13 @@
 import {
   zGetBillingPlansResponse,
   zPlanFeatureItem,
-  zSubscriptionPaymentRecovery
+  zSubscriptionPaymentRecovery,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PLANS_ROUTE = '/billing/plans'
@@ -22,9 +23,9 @@ const CompatiblePlanSchema = z.looseObject({
   feature_items: z
     .array(z.unknown())
     .transform((items) =>
-      items.filter((item) => zPlanFeatureItem.safeParse(item).success)
+      items.filter((item) => zPlanFeatureItem.safeParse(item).success),
     )
-    .optional()
+    .optional(),
 })
 
 const RecognizedPaymentRecoverySchema = z
@@ -32,14 +33,14 @@ const RecognizedPaymentRecoverySchema = z
   .transform((recovery) =>
     zSubscriptionPaymentRecovery.safeParse(recovery).success
       ? recovery
-      : undefined
+      : undefined,
   )
   .optional()
 
 const BillingPlansBodySchema = z
   .looseObject({
     plans: z.array(CompatiblePlanSchema),
-    subscription_payment_recovery: RecognizedPaymentRecoverySchema
+    subscription_payment_recovery: RecognizedPaymentRecoverySchema,
   })
   .pipe(zGetBillingPlansResponse)
 
@@ -54,8 +55,7 @@ export interface PlansSnapshot {
   readonly readAt: number
 }
 
-export interface PlansReadOptions {
-  readonly signal?: AbortSignal
+export interface PlansReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
@@ -95,13 +95,13 @@ export function createPlansReader(options: PlansReaderOptions): PlansReader {
     timeoutMs: (readOptions) => readOptions?.timeoutMs,
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { scope, data, readAt: now() }
-    })
+      value: { scope, data, readAt: now() },
+    }),
   })
 
   return {
     read: reader.read,
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

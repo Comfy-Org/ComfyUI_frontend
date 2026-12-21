@@ -1,5 +1,5 @@
-import type { SerializedNodeId } from './nodeId'
 import type { NodeSlotType } from './globalEnums'
+import type { SerializedNodeId } from './nodeId'
 
 interface NodePropertyChangedEvent {
   type: 'node:property:changed'
@@ -21,7 +21,7 @@ export type LGraphTriggerEvent =
 
 export const LGraphTriggerActions = [
   'node:property:changed',
-  'node:slot-label:changed'
+  'node:slot-label:changed',
 ] as const satisfies readonly LGraphTriggerEvent['type'][]
 
 export type LGraphTriggerAction = (typeof LGraphTriggerActions)[number]

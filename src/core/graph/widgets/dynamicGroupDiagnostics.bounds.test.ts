@@ -6,7 +6,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import {
   dynamicGroupRowAllocationBound,
   isDynamicGroupController,
-  reachesDynamicGroupRowCount
+  reachesDynamicGroupRowCount,
 } from './dynamicGroupDiagnostics'
 
 function controllerWithMin(min: number) {
@@ -19,7 +19,7 @@ function controllerWithMin(min: number) {
     isOptional: false,
     min,
     max: 3,
-    template: { required: { strength: ['FLOAT', { default: 1 }] } }
+    template: { required: { strength: ['FLOAT', { default: 1 }] } },
   })
   const controller = node.widgets?.find((widget) => widget.name === 'rows')
   if (!controller) throw new Error('Missing controller')
@@ -40,7 +40,7 @@ describe('DynamicGroup row bounds', () => {
     ['1', 'a numeric string'],
     [Number.NaN, 'NaN'],
     [Number.POSITIVE_INFINITY, 'infinity'],
-    [null, 'null']
+    [null, 'null'],
   ])('never treats %s as a reached count (%s)', ([value]) => {
     const { controller } = controllerWithMin(1)
 

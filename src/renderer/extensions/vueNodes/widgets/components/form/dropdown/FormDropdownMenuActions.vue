@@ -1,22 +1,23 @@
 <script setup lang="ts">
+import type {
+  FilterOption,
+  OwnershipFilterOption,
+  OwnershipOption,
+} from '@comfyorg/assets-core/filtering'
+import Button from '@comfyorg/design-system/button/Button'
+import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import { cn } from '@comfyorg/tailwind-utils'
 import { unrefElement } from '@vueuse/core'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
-import type {
-  FilterOption,
-  OwnershipFilterOption,
-  OwnershipOption
-} from '@comfyorg/assets-core/filtering'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import { DROPDOWN_PANEL_CLASS } from './shared'
-import type { LayoutMode, SortOption, ThumbnailSize } from './types'
+import type { LayoutMode, SortOption } from './types'
+import { THUMBNAIL_SIZE } from './useThumbnailZoom'
 
 const { t } = useI18n()
 
@@ -34,23 +35,25 @@ const emit = defineEmits<{
 }>()
 
 const layoutMode = defineModel<LayoutMode>('layoutMode')
-const thumbnailSize = defineModel<ThumbnailSize>('thumbnailSize')
+const thumbnailSize = defineModel<number>('thumbnailSize', {
+  default: THUMBNAIL_SIZE.default,
+})
 const searchQuery = defineModel<string>('searchQuery')
 const sortSelected = defineModel<string>('sortSelected')
 const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected', {
-  default: 'all'
+  default: 'all',
 })
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 
 const actionButtonStyle = cn(
-  'h-8 rounded-lg bg-zinc-500/20 outline-1 -outline-offset-1 outline-node-border transition-all duration-150'
+  'h-8 rounded-lg bg-zinc-500/20 outline-1 -outline-offset-1 outline-node-border transition-all duration-150',
 )
 
 const actionPopoverClass = cn(
   DROPDOWN_PANEL_CLASS,
-  'pointer-events-auto flex w-auto min-w-32 flex-col gap-2 rounded-lg border-none bg-node p-2 shadow-lg outline -outline-offset-1 outline-node-border data-[state=closed]:animate-none data-[state=open]:animate-none'
+  'pointer-events-auto flex w-auto min-w-32 flex-col gap-2 rounded-lg border-none bg-node p-2 shadow-lg outline -outline-offset-1 outline-node-border data-[state=closed]:animate-none data-[state=open]:animate-none',
 )
 
 const layoutSwitchItemStyle =
@@ -59,11 +62,9 @@ const layoutSwitchItemStyle =
 const sortTriggerRef = useTemplateRef('sortTriggerRef')
 const isSortPopoverOpen = ref(false)
 const isThumbnailSizeOpen = ref(false)
-const thumbnailSizes: ThumbnailSize[] = ['compact', 'standard', 'large']
 
-function selectThumbnailSize(size: ThumbnailSize) {
-  thumbnailSize.value = size
-  isThumbnailSizeOpen.value = false
+function setThumbnailSize(value: number[] | undefined) {
+  if (value?.length) thumbnailSize.value = value[0]
 }
 
 function closeSortPopover() {
@@ -92,10 +93,10 @@ const isBaseModelPopoverOpen = ref(false)
 
 usePopoverViewportDismiss(isSortPopoverOpen, () => unrefElement(sortTriggerRef))
 usePopoverViewportDismiss(isOwnershipPopoverOpen, () =>
-  unrefElement(ownershipTriggerRef)
+  unrefElement(ownershipTriggerRef),
 )
 usePopoverViewportDismiss(isBaseModelPopoverOpen, () =>
-  unrefElement(baseModelTriggerRef)
+  unrefElement(baseModelTriggerRef),
 )
 
 function toggleBaseModelSelection(item: FilterOption) {
@@ -123,7 +124,7 @@ function handleSearchEnter(event: KeyboardEvent) {
         cn(
           actionButtonStyle,
           'min-w-0 hover:outline-muted-foreground/80',
-          'focus-within:ring-0 focus-within:outline-ring/80'
+          'focus-within:ring-0 focus-within:outline-ring/80',
         )
       "
       @enter="handleSearchEnter"
@@ -149,7 +150,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -192,12 +193,12 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
           <div
-            v-if="thumbnailSize !== 'standard'"
+            v-if="thumbnailSize !== THUMBNAIL_SIZE.default"
             class="absolute -top-0.5 -left-0.5 size-2 rounded-full bg-muted-foreground"
           />
           <i class="icon-[lucide--image-upscale]" aria-hidden="true" />
@@ -206,23 +207,25 @@ function handleSearchEnter(event: KeyboardEvent) {
       <PopoverContent
         align="start"
         :side-offset="12"
-        :class="actionPopoverClass"
+        :class="cn(actionPopoverClass, 'w-56')"
       >
+        <Slider
+          :model-value="[thumbnailSize]"
+          :min="THUMBNAIL_SIZE.min"
+          :max="THUMBNAIL_SIZE.max"
+          :step="1"
+          :aria-label="t('widgets.uploadSelect.thumbnailSize')"
+          class="my-2"
+          @update:model-value="setThumbnailSize"
+        />
         <Button
-          v-for="size in thumbnailSizes"
-          :key="size"
+          v-if="thumbnailSize !== THUMBNAIL_SIZE.default"
           variant="textonly"
           size="unset"
-          class="flex h-6 justify-between text-left"
-          :aria-pressed="thumbnailSize === size"
-          @click="selectThumbnailSize(size)"
+          class="h-6 justify-start"
+          @click="thumbnailSize = THUMBNAIL_SIZE.default"
         >
-          <span>{{ t(`widgets.uploadSelect.thumbnailSizes.${size}`) }}</span>
-          <i
-            v-if="thumbnailSize === size"
-            class="icon-[lucide--check]"
-            aria-hidden="true"
-          />
+          {{ t('g.reset') }}
         </Button>
       </PopoverContent>
     </PopoverRoot>
@@ -241,7 +244,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -288,7 +291,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -334,7 +337,7 @@ function handleSearchEnter(event: KeyboardEvent) {
       :class="
         cn(
           actionButtonStyle,
-          'flex items-center justify-center gap-1 p-1 hover:outline-muted-foreground'
+          'flex items-center justify-center gap-1 p-1 hover:outline-muted-foreground',
         )
       "
     >

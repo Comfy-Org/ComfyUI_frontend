@@ -2,18 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: true
+  isNightly: true,
 }))
 
 await Promise.all(
   Object.values(import.meta.glob(['./cloud*.ts', '!./*.test.ts'])).map((load) =>
-    load()
-  )
+    load(),
+  ),
 )
 const { registerCoreExtensions } = await import('./index')
 
@@ -30,7 +30,7 @@ describe('core extensions in a nightly cloud build', () => {
       'Comfy.Cloud.Badges',
       'Comfy.Cloud.SessionCookie',
       'Comfy.AgentPanel',
-      'Comfy.FeedbackButton'
+      'Comfy.FeedbackButton',
     ])
   })
 })

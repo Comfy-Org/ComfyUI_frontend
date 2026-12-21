@@ -40,14 +40,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
-import NavItem from '@comfyorg/design-system/navigation/NavItem'
-import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
+import NavItem from '@comfyorg/design-system/navigation/NavItem'
+import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
+import { computed, ref } from 'vue'
 
 const { navItems = [], modelValue } = defineProps<{
   navItems?: (NavItemData | NavGroupData)[]
@@ -80,6 +79,6 @@ const getFirstItemId = () => {
 
 const activeItem = computed({
   get: () => modelValue ?? getFirstItemId(),
-  set: (value: string | null) => emit('update:modelValue', value)
+  set: (value: string | null) => emit('update:modelValue', value),
 })
 </script>

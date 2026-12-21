@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { MentionMatch } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import MentionMenuItem from './MentionMenuItem.vue'
 
 const {
@@ -14,7 +15,7 @@ const {
   nodeReferenceDisabledReason,
   duplicateNodeTitles,
   describedSkill,
-  descriptionId
+  descriptionId,
 } = defineProps<{
   matches: MentionMatch[]
   groupedSkills?: boolean
@@ -64,14 +65,14 @@ const skillSections = computed<SkillMatchSection[]>(() => {
     sections.push({
       id: userGroupId,
       label: t('agent.yourSkills'),
-      items: userItems
+      items: userItems,
     })
   }
   if (comfyItems.length > 0) {
     sections.push({
       id: comfyGroupId,
       label: t('agent.comfySkills'),
-      items: comfyItems
+      items: comfyItems,
     })
   }
   return sections

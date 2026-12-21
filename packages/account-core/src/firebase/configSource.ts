@@ -49,7 +49,7 @@ const DEFAULT_TIMEOUT_MS = 5000
 
 function readString(
   source: Record<string, unknown>,
-  key: string
+  key: string,
 ): string | undefined {
   const value = source[key]
   return typeof value === 'string' && value !== '' ? value : undefined
@@ -57,7 +57,7 @@ function readString(
 
 /** Same required-field rule as the build-time reader: everything Firebase Auth needs is required, the rest carried through when present. */
 function parseFirebaseConfig(
-  value: unknown
+  value: unknown,
 ): RuntimeFirebaseOptions | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const source = value as Record<string, unknown>
@@ -74,7 +74,7 @@ function parseFirebaseConfig(
     databaseURL: readString(source, 'databaseURL'),
     storageBucket: readString(source, 'storageBucket'),
     messagingSenderId: readString(source, 'messagingSenderId'),
-    measurementId: readString(source, 'measurementId')
+    measurementId: readString(source, 'measurementId'),
   }
 }
 
@@ -98,7 +98,7 @@ function parseStringList(value: unknown): readonly string[] | undefined {
  */
 async function fetchFeaturesDocument(
   cloudBaseUrl: string,
-  options: FetchFirebaseConfigOptions
+  options: FetchFirebaseConfigOptions,
 ): Promise<Record<string, unknown> | undefined> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -106,7 +106,7 @@ async function fetchFeaturesDocument(
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetchImpl(`${cloudBaseUrl}/api/features`, {
-      signal: controller.signal
+      signal: controller.signal,
     })
     if (!response.ok) return undefined
     const body: unknown = await response.json()
@@ -130,27 +130,27 @@ async function fetchFeaturesDocument(
  */
 export async function fetchCloudFeatures(
   cloudBaseUrl: string,
-  options: FetchFirebaseConfigOptions = {}
+  options: FetchFirebaseConfigOptions = {},
 ): Promise<CloudFeatures> {
   const body = await fetchFeaturesDocument(cloudBaseUrl, options)
   if (!body) return {}
   return {
     firebaseConfig: parseFirebaseConfig(body.firebase_config),
     stripePublishableKey: parseStripePublishableKey(
-      body.stripe_publishable_key
+      body.stripe_publishable_key,
     ),
     posthogProjectToken: readString(body, 'posthog_project_token'),
     posthogApiHost: readString(body, 'posthog_api_host'),
     telemetryDisabledEvents: parseStringList(body.telemetry_disabled_events),
     ...(body.web_session_probe === true ? { webSessionProbe: true } : {}),
-    ...(body.sso_enabled === true ? { ssoEnabled: true } : {})
+    ...(body.sso_enabled === true ? { ssoEnabled: true } : {}),
   }
 }
 
 /** Single-field convenience over `fetchCloudFeatures`; see the module comment before pairing it with another single-field call. */
 export async function fetchFirebaseConfig(
   cloudBaseUrl: string,
-  options: FetchFirebaseConfigOptions = {}
+  options: FetchFirebaseConfigOptions = {},
 ): Promise<RuntimeFirebaseOptions | undefined> {
   const features = await fetchCloudFeatures(cloudBaseUrl, options)
   return features.firebaseConfig
@@ -159,7 +159,7 @@ export async function fetchFirebaseConfig(
 /** Single-field convenience over `fetchCloudFeatures`; see the module comment before pairing it with another single-field call. */
 export async function fetchStripePublishableKey(
   cloudBaseUrl: string,
-  options: FetchFirebaseConfigOptions = {}
+  options: FetchFirebaseConfigOptions = {},
 ): Promise<string | undefined> {
   const features = await fetchCloudFeatures(cloudBaseUrl, options)
   return features.stripePublishableKey

@@ -1,11 +1,10 @@
+import {
+  planInteractionProbes,
+  runInteractionProbeChunk,
+} from '@e2e/fixtures/customNode/interactionProbe'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-
-import {
-  planInteractionProbes,
-  runInteractionProbeChunk
-} from '@e2e/fixtures/customNode/interactionProbe'
 
 describe('planInteractionProbes', () => {
   it('plans the first and last model-free inputs for one pack', () => {
@@ -16,26 +15,26 @@ describe('planInteractionProbes', () => {
             input: {
               required: {
                 image: ['IMAGE', {}],
-                text: ['STRING', {}]
-              }
+                text: ['STRING', {}],
+              },
             },
             output: [],
-            python_module: 'custom_nodes.ExamplePack'
+            python_module: 'custom_nodes.ExamplePack',
           },
           OtherNode: {
             input: { required: { value: ['INT', {}] } },
             output: [],
-            python_module: 'custom_nodes.OtherPack'
-          }
+            python_module: 'custom_nodes.OtherPack',
+          },
         },
-        'ExamplePack'
-      )
+        'ExamplePack',
+      ),
     ).toEqual([
       {
         type: 'ProbeNode',
         first: { inputName: 'image' },
-        last: { inputName: 'text' }
-      }
+        last: { inputName: 'text' },
+      },
     ])
   })
 
@@ -46,11 +45,11 @@ describe('planInteractionProbes', () => {
           ModelNode: {
             input: { required: { model: ['MODEL', {}] } },
             output: [],
-            python_module: 'custom_nodes.ExamplePack'
-          }
+            python_module: 'custom_nodes.ExamplePack',
+          },
         },
-        'ExamplePack'
-      )
+        'ExamplePack',
+      ),
     ).toEqual([{ type: 'ModelNode', first: { inputName: 'model' } }])
   })
 
@@ -58,18 +57,18 @@ describe('planInteractionProbes', () => {
     vi.stubGlobal('window', {
       __cnIdBase: 0,
       app: { graph: { last_node_id: 0 } },
-      LiteGraph: { createNode: () => null }
+      LiteGraph: { createNode: () => null },
     })
 
     await expect(
       runInteractionProbeChunk({
         probePlans: [{ type: 'MissingNode' }],
-        producers: {}
-      })
+        producers: {},
+      }),
     ).resolves.toEqual({
       created: [],
       results: {},
-      threw: { MissingNode: 'MissingNode did not instantiate' }
+      threw: { MissingNode: 'MissingNode did not instantiate' },
     })
   })
 
@@ -90,7 +89,7 @@ describe('planInteractionProbes', () => {
     vi.stubGlobal('window', {
       __cnIdBase: 0,
       app: { graph: new LGraph() },
-      LiteGraph
+      LiteGraph,
     })
 
     await expect(
@@ -98,23 +97,23 @@ describe('planInteractionProbes', () => {
         probePlans: [
           {
             type: 'test/DeferredTarget',
-            first: { inputName: 'value' }
-          }
+            first: { inputName: 'value' },
+          },
         ],
         producers: {
-          INT: { nodeType: 'test/IntProducer', outputIndex: 0 }
-        }
-      })
+          INT: { nodeType: 'test/IntProducer', outputIndex: 0 },
+        },
+      }),
     ).resolves.toMatchObject({
       created: ['test/DeferredTarget'],
       results: {
         'test/DeferredTarget': {
           connectFirst: [],
           connectLast: 'SAME_AS_FIRST',
-          disconnect: []
-        }
+          disconnect: [],
+        },
       },
-      threw: {}
+      threw: {},
     })
   })
 
@@ -131,9 +130,9 @@ describe('planInteractionProbes', () => {
                 'custom',
                 '$$canvas-image-preview',
                 null,
-                () => {}
+                () => {},
               ),
-            0
+            0,
           )
         }
       }
@@ -149,7 +148,7 @@ describe('planInteractionProbes', () => {
     vi.stubGlobal('window', {
       __cnIdBase: 0,
       app: { graph: new LGraph() },
-      LiteGraph
+      LiteGraph,
     })
 
     await expect(
@@ -157,23 +156,23 @@ describe('planInteractionProbes', () => {
         probePlans: [
           {
             type: 'test/PreviewTarget',
-            first: { inputName: 'value' }
-          }
+            first: { inputName: 'value' },
+          },
         ],
         producers: {
-          INT: { nodeType: 'test/PreviewIntProducer', outputIndex: 0 }
-        }
-      })
+          INT: { nodeType: 'test/PreviewIntProducer', outputIndex: 0 },
+        },
+      }),
     ).resolves.toMatchObject({
       created: ['test/PreviewTarget'],
       results: {
         'test/PreviewTarget': {
           connectFirst: [],
           connectLast: 'SAME_AS_FIRST',
-          disconnect: []
-        }
+          disconnect: [],
+        },
       },
-      threw: {}
+      threw: {},
     })
   })
 })

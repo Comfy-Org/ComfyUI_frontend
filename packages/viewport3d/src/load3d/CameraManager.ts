@@ -5,7 +5,7 @@ import type {
   CameraManagerInterface,
   CameraState,
   CameraType,
-  EventManagerInterface
+  EventManagerInterface,
 } from './interfaces'
 
 function resolveIncomingCustomUp(state: CameraState): THREE.Vector3 | null {
@@ -19,7 +19,7 @@ function resolveIncomingCustomUp(state: CameraState): THREE.Vector3 | null {
     state.quaternion.x,
     state.quaternion.y,
     state.quaternion.z,
-    state.quaternion.w
+    state.quaternion.w,
   )
   if (q.lengthSq() === 0) q.identity()
   return new THREE.Vector3(0, 1, 0).applyQuaternion(q)
@@ -42,12 +42,12 @@ export class CameraManager implements CameraManagerInterface {
 
   DEFAULT_CAMERA = {
     near: 0.01,
-    far: 10000
+    far: 10000,
   }
 
   DEFAULT_PERSPECTIVE_CAMERA = {
     fov: 35,
-    aspect: 1
+    aspect: 1,
   }
 
   DEFAULT_FRUSTUM_SIZE = 10
@@ -56,12 +56,12 @@ export class CameraManager implements CameraManagerInterface {
     left: -this.DEFAULT_FRUSTUM_SIZE / 2,
     right: this.DEFAULT_FRUSTUM_SIZE / 2,
     top: this.DEFAULT_FRUSTUM_SIZE / 2,
-    bottom: -this.DEFAULT_FRUSTUM_SIZE / 2
+    bottom: -this.DEFAULT_FRUSTUM_SIZE / 2,
   }
 
   constructor(
     _renderer: THREE.WebGLRenderer,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.eventManager = eventManager
 
@@ -69,7 +69,7 @@ export class CameraManager implements CameraManagerInterface {
       this.DEFAULT_PERSPECTIVE_CAMERA.fov,
       this.DEFAULT_PERSPECTIVE_CAMERA.aspect,
       this.DEFAULT_CAMERA.near,
-      this.DEFAULT_CAMERA.far
+      this.DEFAULT_CAMERA.far,
     )
 
     this.orthographicCamera = new THREE.OrthographicCamera(
@@ -78,7 +78,7 @@ export class CameraManager implements CameraManagerInterface {
       this.DEFAULT_ORTHOGRAPHIC_CAMERA.top,
       this.DEFAULT_ORTHOGRAPHIC_CAMERA.bottom,
       this.DEFAULT_CAMERA.near,
-      this.DEFAULT_CAMERA.far
+      this.DEFAULT_CAMERA.far,
     )
 
     this.reset()
@@ -182,8 +182,8 @@ export class CameraManager implements CameraManagerInterface {
         customUp: {
           x: this.customUp.x,
           y: this.customUp.y,
-          z: this.customUp.z
-        }
+          z: this.customUp.z,
+        },
       }),
       fov: this.perspectiveCamera.fov,
       aspect: this.perspectiveCamera.aspect,
@@ -193,8 +193,8 @@ export class CameraManager implements CameraManagerInterface {
         left: this.orthographicCamera.left,
         right: this.orthographicCamera.right,
         top: this.orthographicCamera.top,
-        bottom: this.orthographicCamera.bottom
-      }
+        bottom: this.orthographicCamera.bottom,
+      },
     }
   }
 
@@ -227,11 +227,11 @@ export class CameraManager implements CameraManagerInterface {
       this.customUp = incomingUp
       this.usingCustomUp = state.useCustomUp === true
       this.activeCamera.up.copy(
-        this.usingCustomUp ? incomingUp : new THREE.Vector3(0, 1, 0)
+        this.usingCustomUp ? incomingUp : new THREE.Vector3(0, 1, 0),
       )
       this.eventManager.emitEvent('cameraUpStateChange', {
         hasCustomUp: true,
-        usingCustomUp: this.usingCustomUp
+        usingCustomUp: this.usingCustomUp,
       })
     } else if (this.customUp !== null) {
       this.customUp = null
@@ -239,7 +239,7 @@ export class CameraManager implements CameraManagerInterface {
       this.activeCamera.up.set(0, 1, 0)
       this.eventManager.emitEvent('cameraUpStateChange', {
         hasCustomUp: false,
-        usingCustomUp: false
+        usingCustomUp: false,
       })
     }
 
@@ -256,7 +256,7 @@ export class CameraManager implements CameraManagerInterface {
     this.controls?.update()
     this.eventManager.emitEvent('cameraUpStateChange', {
       hasCustomUp: this.customUp !== null,
-      usingCustomUp: this.usingCustomUp
+      usingCustomUp: this.usingCustomUp,
     })
   }
 
@@ -281,7 +281,7 @@ export class CameraManager implements CameraManagerInterface {
 
   setupForModel(
     size: THREE.Vector3,
-    center: THREE.Vector3 = new THREE.Vector3(0, size.y / 2, 0)
+    center: THREE.Vector3 = new THREE.Vector3(0, size.y / 2, 0),
   ): void {
     const maxDim = Math.max(size.x, size.y, size.z)
     const distance = Math.max(size.x, size.z) * 2
@@ -290,12 +290,12 @@ export class CameraManager implements CameraManagerInterface {
     this.perspectiveCamera.position.set(
       center.x + distance,
       height,
-      center.z + distance
+      center.z + distance,
     )
     this.orthographicCamera.position.set(
       center.x + distance,
       height,
-      center.z + distance
+      center.z + distance,
     )
 
     if (this.activeCamera === this.perspectiveCamera) {
@@ -320,24 +320,24 @@ export class CameraManager implements CameraManagerInterface {
     this.perspectiveCamera.position.set(
       this.DEFAULT_DISTANCE,
       this.DEFAULT_DISTANCE,
-      this.DEFAULT_DISTANCE
+      this.DEFAULT_DISTANCE,
     )
 
     this.orthographicCamera.position.set(
       this.DEFAULT_DISTANCE,
       this.DEFAULT_DISTANCE,
-      this.DEFAULT_DISTANCE
+      this.DEFAULT_DISTANCE,
     )
 
     this.perspectiveCamera.lookAt(
       this.DEFAULT_LOOK_AT,
       this.DEFAULT_LOOK_AT,
-      this.DEFAULT_LOOK_AT
+      this.DEFAULT_LOOK_AT,
     )
     this.orthographicCamera.lookAt(
       this.DEFAULT_LOOK_AT,
       this.DEFAULT_LOOK_AT,
-      this.DEFAULT_LOOK_AT
+      this.DEFAULT_LOOK_AT,
     )
 
     this.perspectiveCamera.updateProjectionMatrix()

@@ -1,9 +1,5 @@
 [
   {
-    "id": "playwright:browser_tests/tests/agent/agentTwoSessionCrdtSubscription.spec.ts:returning to the displaced build shows it on the canvas:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "playwright:browser_tests/tests/infrastructure/liveCloudBillingRouting.spec.ts:<expression:`${client} retains the API origin and mutation guards`>:1",
     "classification": "infrastructure-assertion"
   },
@@ -64,11 +60,15 @@
     "classification": "live-defect"
   },
   {
-    "id": "playwright:browser_tests/tests/sidebar/assetPanelDragOntoLoadImageWidget.spec.ts:<expression:title>:1",
+    "id": "playwright:browser_tests/tests/sidebar/assets-filter.spec.ts:Unchecking the active filter restores the 3D preview card:1",
     "classification": "live-defect"
   },
   {
     "id": "vitest:src/platform/assets/stores/assetDownloadStore.test.ts:excludes a failed-then-actually-completed task from activeDownloads (PM-1302):1",
+    "classification": "live-defect"
+  },
+  {
+    "id": "vitest:src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts:stops showing an output deleted from inside an open folder:1",
     "classification": "live-defect"
   },
   {

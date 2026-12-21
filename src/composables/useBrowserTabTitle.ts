@@ -4,8 +4,8 @@ import { computed } from 'vue'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 const TITLE_SUFFIX = ' - ComfyUI'
@@ -21,22 +21,22 @@ export const useBrowserTabTitle = () => {
   const executionText = computed(() =>
     executionStore.isIdle
       ? ''
-      : `[${Math.round(executionStore.executionProgress * 100)}%]`
+      : `[${Math.round(executionStore.executionProgress * 100)}%]`,
   )
 
   const newMenuEnabled = computed(
-    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled',
   )
 
   const isAutoSaveEnabled = computed(
-    () => settingStore.get('Comfy.Workflow.AutoSave') === 'after delay'
+    () => settingStore.get('Comfy.Workflow.AutoSave') === 'after delay',
   )
 
   const isActiveWorkflowModified = computed(
-    () => !!workflowStore.activeWorkflow?.isModified
+    () => !!workflowStore.activeWorkflow?.isModified,
   )
   const isActiveWorkflowPersisted = computed(
-    () => !!workflowStore.activeWorkflow?.isPersisted
+    () => !!workflowStore.activeWorkflow?.isPersisted,
   )
 
   const shouldShowUnsavedIndicator = computed(() => {
@@ -48,7 +48,7 @@ export const useBrowserTabTitle = () => {
   })
 
   const isUnsavedText = computed(() =>
-    shouldShowUnsavedIndicator.value ? ' *' : ''
+    shouldShowUnsavedIndicator.value ? ' *' : '',
   )
   const workflowNameText = computed(() => {
     const workflowName = workflowStore.activeWorkflow?.filename
@@ -59,10 +59,10 @@ export const useBrowserTabTitle = () => {
 
   const nodeExecutionTitle = computed(() => {
     const nodeProgressEntries = Object.entries(
-      executionStore.nodeProgressStates
+      executionStore.nodeProgressStates,
     )
     const runningNodes = nodeProgressEntries.filter(
-      ([_, state]) => state.state === 'running'
+      ([_, state]) => state.state === 'running',
     )
 
     if (runningNodes.length === 0) {
@@ -86,12 +86,12 @@ export const useBrowserTabTitle = () => {
   const workflowTitle = computed(
     () =>
       executionText.value +
-      (newMenuEnabled.value ? workflowNameText.value : defaultTitle)
+      (newMenuEnabled.value ? workflowNameText.value : defaultTitle),
   )
 
   const title = computed(
     () =>
-      titlePrefixes.prefix + (nodeExecutionTitle.value || workflowTitle.value)
+      titlePrefixes.prefix + (nodeExecutionTitle.value || workflowTitle.value),
   )
   useTitle(title)
 }

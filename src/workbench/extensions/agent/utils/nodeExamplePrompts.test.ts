@@ -4,7 +4,7 @@ import type { NodeSelectionKind, NodeTraits } from './nodeExamplePrompts'
 import {
   NODE_EXAMPLE_PROMPTS,
   nodeExamplePrompts,
-  nodeSelectionKind
+  nodeSelectionKind,
 } from './nodeExamplePrompts'
 
 function node(type: string, traits: Partial<NodeTraits> = {}): NodeTraits {
@@ -17,20 +17,20 @@ describe('nodeSelectionKind', () => {
     { type: 'LoadVideo', kind: 'media' },
     { type: 'CLIPTextEncode', kind: 'prompt' },
     { type: 'CheckpointLoaderSimple', kind: 'model' },
-    { type: 'KSampler', kind: 'single' }
+    { type: 'KSampler', kind: 'single' },
   ])('picks $kind for one $type node', ({ type, kind }) => {
     expect(nodeSelectionKind([node(type)])).toBe(kind)
   })
 
   it('picks output for a single output node', () => {
     expect(nodeSelectionKind([node('SaveImage', { isOutput: true })])).toBe(
-      'output'
+      'output',
     )
   })
 
   it('lets an error win over the node kind', () => {
     expect(nodeSelectionKind([node('LoadImage', { hasError: true })])).toBe(
-      'error'
+      'error',
     )
   })
 
@@ -39,8 +39,8 @@ describe('nodeSelectionKind', () => {
       nodeSelectionKind([
         node('LoadImage', { hasError: true }),
         node('KSampler'),
-        node('SaveImage', { isOutput: true })
-      ])
+        node('SaveImage', { isOutput: true }),
+      ]),
     ).toBe('multiple')
   })
 })
@@ -50,9 +50,9 @@ describe('nodeExamplePrompts', () => {
     (
       Object.entries(NODE_EXAMPLE_PROMPTS) as [
         NodeSelectionKind,
-        readonly string[]
+        readonly string[],
       ][]
-    ).map(([kind, prompts]) => ({ kind, prompts }))
+    ).map(([kind, prompts]) => ({ kind, prompts })),
   )('gives three prompts for $kind', ({ prompts }) => {
     expect(prompts).toHaveLength(3)
   })
@@ -61,12 +61,12 @@ describe('nodeExamplePrompts', () => {
     expect(nodeExamplePrompts([node('KSampler')])).toEqual([
       'agent.nodeAsk.examples.whatDoesNode',
       'agent.nodeAsk.examples.explainSettings',
-      'agent.nodeAsk.examples.suggestSettings'
+      'agent.nodeAsk.examples.suggestSettings',
     ])
     expect(nodeExamplePrompts([node('KSampler'), node('VAEDecode')])).toEqual([
       'agent.nodeAsk.examples.howConnect',
       'agent.nodeAsk.examples.combine',
-      'agent.nodeAsk.examples.explainGroup'
+      'agent.nodeAsk.examples.explainGroup',
     ])
   })
 })

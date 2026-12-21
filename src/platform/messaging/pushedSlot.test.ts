@@ -4,7 +4,7 @@ import {
   claimPushedSlot,
   createStorageBudgetStore,
   createTabLocalLocks,
-  readBudget
+  readBudget,
 } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 
@@ -21,7 +21,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -43,14 +43,14 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
 
     const tabB = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(tabB).toEqual({ claimed: false, reason: 'slot_held' })
 
@@ -59,7 +59,7 @@ describe('claimPushedSlot', () => {
     const later = await claimPushedSlot(locks, store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(later.claimed).toBe(true)
   })
@@ -71,17 +71,55 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
-      pushedMessageId: 'whatsnew'
+      pushedMessageId: 'whatsnew',
     })
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
+  })
+
+  it('charges a render to its confirmation day', async () => {
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'midnight-announcement',
+        day: DAY,
+        budget: 'daily',
+      }),
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe('confirmed')
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'midnight-announcement',
+    })
+  })
+
+  it('refuses a confirmation day whose budget is already spent', async () => {
+    const store = memoryStore({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement',
+    })
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'late-announcement',
+        day: DAY,
+        budget: 'daily',
+      }),
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe('budget_used')
+    await expect(claim.released).resolves.toBe('released')
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement',
+    })
   })
 
   it('stops a second tab that decided from a stale budget', async () => {
@@ -91,8 +129,8 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
     first.confirmRender()
     first.release()
@@ -101,7 +139,7 @@ describe('claimPushedSlot', () => {
     const second = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(second).toEqual({ claimed: false, reason: 'budget_used' })
   })
@@ -113,14 +151,14 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'nightly-survey',
         day: DAY,
-        budget: 'tester'
-      })
+        budget: 'tester',
+      }),
     )
     claim.confirmRender()
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
       pushedMessageId: 'whatsnew',
-      testerMessageId: 'nightly-survey'
+      testerMessageId: 'nightly-survey',
     })
   })
 
@@ -129,7 +167,7 @@ describe('claimPushedSlot', () => {
     const result = await claimPushedSlot(sharedLocks(), store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(result.claimed).toBe(true)
   })
@@ -139,7 +177,7 @@ describe('claimPushedSlot', () => {
     const result = await claimPushedSlot(sharedLocks(), store, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(result.claimed).toBe(true)
   })
@@ -152,21 +190,63 @@ describe('claimPushedSlot', () => {
         messageId: 'whatsnew',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: 1_000
-      })
+        renderTimeoutMs: 1_000,
+      }),
     )
 
     await vi.advanceTimersByTimeAsync(1_000)
     await expect(claim.released).resolves.toBe('render_timeout')
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     const next = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(next.claimed).toBe(true)
+  })
+
+  it('bounds invalid and excessive render timeouts', async () => {
+    const locks = sharedLocks()
+    const invalid = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'invalid-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.NaN,
+      }),
+    )
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'still-held',
+        day: DAY,
+        budget: 'daily',
+      }),
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(invalid.released).resolves.toBe('render_timeout')
+
+    const bounded = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.MAX_SAFE_INTEGER,
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-still-held',
+        day: DAY,
+        budget: 'daily',
+      }),
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(bounded.released).resolves.toBe('render_timeout')
   })
 
   it('holds the slot while a rendered message stays open', async () => {
@@ -177,8 +257,8 @@ describe('claimPushedSlot', () => {
         messageId: 'whatsnew',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: 1_000
-      })
+        renderTimeoutMs: 1_000,
+      }),
     )
     claim.confirmRender()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -186,7 +266,7 @@ describe('claimPushedSlot', () => {
     const other = await claimPushedSlot(locks, store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(other).toEqual({ claimed: false, reason: 'slot_held' })
   })
@@ -201,14 +281,14 @@ describe('claimPushedSlot with failing storage', () => {
     read: () => {
       throw new Error('storage blocked')
     },
-    write: () => {}
+    write: () => {},
   }
 
   it('refuses a budget-using claim when the budget cannot be read', async () => {
     const result = await claimPushedSlot(sharedLocks(), unreadable, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(result).toEqual({ claimed: false, reason: 'budget_unreadable' })
   })
@@ -218,10 +298,10 @@ describe('claimPushedSlot with failing storage', () => {
       claimPushedSlot(sharedLocks(), unreadable, {
         messageId: 'critical',
         day: DAY,
-        budget: 'none'
-      })
+        budget: 'none',
+      }),
     )
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
   })
 
   it('leaves the claim unconfirmed when the spend cannot be saved', async () => {
@@ -232,20 +312,20 @@ describe('claimPushedSlot with failing storage', () => {
       write: (budget) => {
         if (failWrite) throw new Error('quota')
         store.write(budget)
-      }
+      },
     }
     const claim = await claimed(
       claimPushedSlot(sharedLocks(), flaky, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     failWrite = false
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY).pushedMessageId).toBe('whatsnew')
   })
 })
@@ -257,7 +337,7 @@ describe('createStorageBudgetStore', () => {
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => {
         data.set(key, value)
-      }
+      },
     }
   }
 
@@ -272,18 +352,37 @@ describe('createStorageBudgetStore', () => {
       getItem: () => {
         throw new Error('blocked')
       },
-      setItem: () => {}
+      setItem: () => {},
     })
     expect(() => store.read()).toThrow('blocked')
+  })
+
+  it('reports a failed write so the render is refused', async () => {
+    const store = createStorageBudgetStore({
+      getItem: () => null,
+      setItem: () => 'quota-exceeded',
+    })
+    expect(store.write({ day: DAY, pushedMessageId: 'whatsnew' })).toBe(false)
+
+    const result = await claimPushedSlot(createTabLocalLocks(), store, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily',
+    })
+    expect(result.claimed).toBe(true)
+    if (result.claimed) {
+      expect(result.claim.confirmRender()).toBe('refused')
+      result.claim.release()
+    }
   })
 
   it.for([
     ['not json', '{'],
     ['wrong shape', JSON.stringify({ day: 3 })],
-    ['null', 'null']
+    ['null', 'null'],
   ])('reads %s as no record', ([, raw]) => {
     const store = createStorageBudgetStore(
-      fakeStorage({ 'Comfy.Messaging.DailyBudget': raw })
+      fakeStorage({ 'Comfy.Messaging.DailyBudget': raw }),
     )
     expect(store.read()).toBeNull()
   })

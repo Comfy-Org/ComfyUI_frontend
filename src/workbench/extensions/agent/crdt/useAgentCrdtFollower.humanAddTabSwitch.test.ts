@@ -1,9 +1,6 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
-} from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
 import { render } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -12,20 +9,19 @@ import { defineComponent, nextTick, ref } from 'vue'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createFakeAgentSocket } from './__fixtures__/agentSocket'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { encodeBase64 } from './docFrameClient'
 import { attachDocOpMinter } from './docOpMinter'
 import { mintWireOps } from './opEnvelope'
-import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const WORKFLOW_ID = 'wf-human-add'
 const CATALOG: WidgetCatalog = {
-  types: { TestSource: { widget_order: ['steps'] } }
+  types: { TestSource: { widget_order: ['steps'] } },
 }
 
 class TestSource extends LGraphNode {
@@ -48,13 +44,6 @@ class TestVirtual extends LGraphNode {
   }
 }
 
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
-  }
-}
-
 let agentSocket = createFakeAgentSocket()
 
 function deliver(type: string, data: unknown): void {
@@ -74,7 +63,7 @@ function nodeIds(graph: LGraph) {
     records: useNodeDataStore()
       .getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
       .map((state) => String(state.id)),
-    serialized: graph.serialize().nodes.map((node) => String(node.id))
+    serialized: graph.serialize().nodes.map((node) => String(node.id)),
   }
 }
 
@@ -111,12 +100,12 @@ describe('a human-added node across a tab switch', () => {
           followerApi = useAgentCrdtFollower(ref(WORKFLOW_ID), {
             transport: agentSocket.transport,
             isTargetActive,
-            getGraph: () => graph
+            getGraph: () => graph,
           })
           return () => null
-        }
+        },
       }),
-      { global: { plugins: [getActivePinia()!] } }
+      { global: { plugins: [getActivePinia()!] } },
     )
     const minter = attachDocOpMinter({
       isEnabled: () => true,
@@ -130,7 +119,7 @@ describe('a human-added node across a tab switch', () => {
       docPromotedWidgets: followerApi.docPromotedWidgets,
       mayWritePromotedHost: followerApi.mayWritePromotedHost,
       docHasSubgraphDefinition: followerApi.docHasSubgraphDefinition,
-      onWidgetWriteRefused: followerApi.notifyWidgetWriteRefused
+      onWidgetWriteRefused: followerApi.notifyWidgetWriteRefused,
     })
     const cleanup = () => {
       minter.detach()
@@ -146,7 +135,7 @@ describe('a human-added node across a tab switch', () => {
       workflow_id: WORKFLOW_ID,
       ok: true,
       seq,
-      lineage_seq: 1
+      lineage_seq: 1,
     } satisfies DocSubscribedData)
     deliver('doc_update', {
       v: 1,
@@ -154,7 +143,7 @@ describe('a human-added node across a tab switch', () => {
       seq,
       lineage_seq: 1,
       actor: 'agent:comfy:host',
-      update_b64: encodeBase64(Y.encodeStateAsUpdate(host))
+      update_b64: encodeBase64(Y.encodeStateAsUpdate(host)),
     } satisfies DocUpdateData)
   }
 
@@ -164,7 +153,7 @@ describe('a human-added node across a tab switch', () => {
       workflow_id: WORKFLOW_ID,
       ok: true,
       applied: ops.map((op) => op.op_id),
-      skipped: []
+      skipped: [],
     })
   }
 
@@ -176,7 +165,7 @@ describe('a human-added node across a tab switch', () => {
       lineage_seq: 1,
       actor: ops[0].actor,
       op_ids: ops.map((op) => op.op_id),
-      update_b64: encodeBase64(Y.encodeStateAsUpdate(host))
+      update_b64: encodeBase64(Y.encodeStateAsUpdate(host)),
     } satisfies DocUpdateData)
   }
 
@@ -184,13 +173,13 @@ describe('a human-added node across a tab switch', () => {
     {
       name: 'a catalogued node',
       type: 'TestSource',
-      widgetsValues: { steps: 20 }
+      widgetsValues: { steps: 20 },
     },
     {
       name: 'a frontend-only (virtual) node',
       type: 'TestVirtual',
-      widgetsValues: { name: 'x' }
-    }
+      widgetsValues: { name: 'x' },
+    },
   ])(
     'keeps $name and delivers a batch queued behind its in-flight add across a tab switch with an advancing host',
     async ({ type, widgetsValues }) => {
@@ -210,7 +199,7 @@ describe('a human-added node across a tab switch', () => {
         const addOps = frames(sent, 'doc_ops')[0].data.ops ?? []
         expect(addOps.map((op) => op.op)).toEqual(['add_node'])
         expect(addOps[0]).toMatchObject({
-          node: { widgets_values: widgetsValues }
+          node: { widgets_values: widgetsValues },
         })
 
         source.title = 'Renamed'
@@ -230,15 +219,15 @@ describe('a human-added node across a tab switch', () => {
               op: 'set_widget',
               node_id: source.id,
               widget: 'steps',
-              value: 55
-            }
+              value: 55,
+            },
           ],
-          { actor: 'agent:comfy:host', baseVersion: 1 }
+          { actor: 'agent:comfy:host', baseVersion: 1 },
         )
         expect(
           applyOps(host, agentOps, CATALOG).outcomes.map(
-            (outcome) => outcome.outcome
-          )
+            (outcome) => outcome.outcome,
+          ),
         ).toEqual(['applied'])
 
         isTargetActive.value = true
@@ -253,14 +242,14 @@ describe('a human-added node across a tab switch', () => {
         expect(nodeIds(graph)).toEqual({
           live: retained,
           records: retained,
-          serialized: retained
+          serialized: retained,
         })
         expect(frames(sent, 'doc_ops')).toHaveLength(1)
 
         expect(
           applyOps(host, addOps, CATALOG).outcomes.map(
-            (outcome) => outcome.outcome
-          )
+            (outcome) => outcome.outcome,
+          ),
         ).toEqual(['applied'])
         acknowledge(addOps)
         echo(host, 3, addOps)
@@ -270,12 +259,12 @@ describe('a human-added node across a tab switch', () => {
         expect(renameFrames).toHaveLength(2)
         const renameOps = renameFrames[1].data.ops ?? []
         expect(renameOps).toMatchObject([
-          { op: 'set_node_field', node_id: source.id, field: 'title' }
+          { op: 'set_node_field', node_id: source.id, field: 'title' },
         ])
         expect(
           applyOps(host, renameOps, CATALOG).outcomes.map(
-            (outcome) => outcome.outcome
-          )
+            (outcome) => outcome.outcome,
+          ),
         ).toEqual(['applied'])
         acknowledge(renameOps)
         echo(host, 4, renameOps)
@@ -284,7 +273,7 @@ describe('a human-added node across a tab switch', () => {
         expect(nodeIds(graph)).toEqual({
           live: retained,
           records: retained,
-          serialized: retained
+          serialized: retained,
         })
         expect(source.widgets![0].value).toBe(55)
         await vi.advanceTimersByTimeAsync(30_000)
@@ -292,7 +281,7 @@ describe('a human-added node across a tab switch', () => {
       } finally {
         cleanup()
       }
-    }
+    },
   )
 
   it('lets a promoted host write through only once the document can vouch for it', async () => {
@@ -308,7 +297,7 @@ describe('a human-added node across a tab switch', () => {
 
       expect({
         existing: followerApi.mayWritePromotedHost(source.id),
-        addedHere: followerApi.mayWritePromotedHost(added.id)
+        addedHere: followerApi.mayWritePromotedHost(added.id),
       }).toEqual({ existing: false, addedHere: true })
 
       deliverCatchUp(host, 1)
@@ -318,7 +307,7 @@ describe('a human-added node across a tab switch', () => {
         v: 1,
         workflow_id: WORKFLOW_ID,
         seq: 2,
-        lineage_seq: 2
+        lineage_seq: 2,
       })
       expect(followerApi.mayWritePromotedHost(added.id)).toBe(false)
     } finally {

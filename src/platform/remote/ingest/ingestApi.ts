@@ -1,21 +1,26 @@
-import type { AxiosInstance } from 'axios'
-import axios from 'axios'
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import {
   webSessionRequests,
-  webSessionSend
+  webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { AxiosAdapter, AxiosInstance } from 'axios'
+import axios from 'axios'
+
 import {
   UNKNOWN_ERROR_CODE,
-  errorResponseFromBody
+  errorResponseFromBody,
 } from '@/platform/remote/comfyui/errors'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
-import { createWebSessionAdapter } from './webSessionAdapter'
+
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
-  WorkspaceApiError
+  WorkspaceApiError,
 } from './ingestApiError'
+import { currentProjectScope, notifyProjectNotFound } from './selectedProject'
+import type { ProjectScope } from './selectedProject'
+import { createWebSessionAdapter } from './webSessionAdapter'
 export interface IngestApiAuth {
   getWorkspaceAuthHeader(): Promise<AuthHeader>
   getFirebaseAuthHeader(): Promise<AuthHeader>
@@ -24,8 +29,8 @@ export interface IngestApiAuth {
 
 export const ingestApiClient = axios.create({
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 })
 
 attachCapabilityRevisionInterceptor(ingestApiClient)
@@ -44,12 +49,55 @@ export function requireIngestApiAuth(): IngestApiAuth {
   return ingestApiAuth
 }
 
-export async function requestAuth() {
+function cancelOnProjectChange(
+  adapter: AxiosAdapter,
+  { projectId, signal }: ProjectScope,
+): AxiosAdapter {
+  return (config) =>
+    adapter({
+      ...config,
+      signal:
+        config.signal instanceof AbortSignal
+          ? combineAbortSignals([config.signal, signal])
+          : signal,
+    }).then(
+      (response) => {
+        if (response.status === 404) notifyProjectNotFound(projectId)
+        return response
+      },
+      (error: unknown) => {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          notifyProjectNotFound(projectId)
+        }
+        return Promise.reject(error)
+      },
+    )
+}
+
+/** `inSelectedProject: false` acts in the default project and ignores selection changes. */
+export async function requestAuth({ inSelectedProject = true } = {}) {
+  const project = inSelectedProject ? currentProjectScope() : undefined
+  const headers = project ? { 'X-Comfy-Project-ID': project.projectId } : {}
   if (webSessionRequests()) {
     const send = await webSessionSend()
-    if (send) return { adapter: createWebSessionAdapter(send) }
+    if (send) {
+      const adapter = createWebSessionAdapter(send)
+      return {
+        adapter: project ? cancelOnProjectChange(adapter, project) : adapter,
+        headers,
+      }
+    }
   }
-  return { headers: await requireIngestApiAuth().getWorkspaceAuthHeader() }
+  const authHeader = await requireIngestApiAuth().getWorkspaceAuthHeader()
+  return {
+    headers: { ...authHeader, ...headers },
+    ...(project && {
+      adapter: cancelOnProjectChange(
+        axios.getAdapter(ingestApiClient.defaults.adapter),
+        project,
+      ),
+    }),
+  }
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {
@@ -63,7 +111,7 @@ export function handleAxiosError(err: unknown, operation: string): never {
     const status = err.response?.status
     const { code, message, details } = errorResponseFromBody(
       err.response?.data,
-      err.message
+      err.message,
     )
     if (status === 403 && code === NO_WORKSPACE_ACCESS) {
       throw new NoWorkspaceAccessError(message, status, operation)
@@ -76,7 +124,8 @@ export function handleAxiosError(err: unknown, operation: string): never {
       undefined,
       operation,
       retryAfterSeconds(err.response?.headers['retry-after']),
-      details
+      details,
+      err.response?.data,
     )
   }
   throw err

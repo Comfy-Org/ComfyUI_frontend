@@ -1,18 +1,19 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+
 import { t } from '@/i18n'
+import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useDialogService } from '@/services/dialogService'
-import { getJobWorkflow } from '@/platform/queue/services/jobOutputCache'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
 /** Opens the job workflow, returning undefined when no editable graph could be loaded. */
 export async function openJobWorkflowInNewTab(
   jobId: string,
-  failure?: { reason?: OpenWorkflowFailure }
+  failure?: { reason?: OpenWorkflowFailure },
 ): Promise<boolean | undefined> {
   const data = await getJobWorkflow(jobId)
   if (!data) return undefined
@@ -20,14 +21,14 @@ export async function openJobWorkflowInNewTab(
   return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
     opening: 'brought_in',
-    failure
+    failure,
   })
 }
 
 function showOpenFailed(error: unknown): void {
   useDialogService().showErrorDialog(error, {
     title: t('errorDialog.queueOpenWorkflowFailedTitle'),
-    reportType: 'queueOpenWorkflowError'
+    reportType: 'queueOpenWorkflowError',
   })
 }
 
@@ -39,14 +40,14 @@ export function useAskAgentAboutJob() {
 
   async function showJobWorkflow(
     task: TaskItemImpl,
-    failure: { reason?: OpenWorkflowFailure }
+    failure: { reason?: OpenWorkflowFailure },
   ): Promise<boolean> {
     const workflowId = task.workflowId
     if (workflowId !== undefined) {
       if (workflowStore.activeWorkflow?.activeState.id === workflowId)
         return true
       const open = workflowStore.openWorkflows.find(
-        (workflow) => workflow.activeState?.id === workflowId
+        (workflow) => workflow.activeState?.id === workflowId,
       )
       if (open) return workflowService.openWorkflow(open, { failure })
     }
@@ -69,8 +70,8 @@ export function useAskAgentAboutJob() {
     await askAgentPort.askAgentAboutIssues(
       jobFailureAgentContext(task, label),
       {
-        beforeAttach: () => switchToJobWorkflow(task)
-      }
+        beforeAttach: () => switchToJobWorkflow(task),
+      },
     )
   }
 

@@ -1,20 +1,23 @@
-import { computed, ref, watch } from 'vue'
-import { defineStore } from 'pinia'
-
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import {
   webSessionRequests,
-  webSessionSend
+  webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import {
   getGlobalSetting,
-  setGlobalSetting
+  setGlobalSetting,
 } from '@/platform/settings/globalSettingsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   agentSettingsAuthHeader,
-  agentSettingsCredentialRail
+  agentSettingsCredentialRail,
 } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
@@ -23,7 +26,7 @@ class AgentConsentAuthenticationError extends Error {
 
   constructor(
     message: string,
-    readonly credentialRail?: AgentCredentialRail
+    readonly credentialRail?: AgentCredentialRail,
   ) {
     super(message)
   }
@@ -31,12 +34,57 @@ class AgentConsentAuthenticationError extends Error {
 
 /** Report tags naming the credential rail that left a consent read or write without auth. */
 export function agentConsentErrorTags(
-  error: unknown
+  error: unknown,
 ): Record<string, string> | undefined {
   return error instanceof AgentConsentAuthenticationError &&
     error.credentialRail
     ? { credential_rail: error.credentialRail }
     : undefined
+}
+
+/**
+ * Failures raised while resolving the account and workspace scope, before any
+ * consent request was sent: workspace setup failing (its message is translated,
+ * so grouping by message splits one cause per language) or no signed-in scope
+ * yet. Neither is the consent setting failing to load.
+ */
+const workspaceScopeFailures = new WeakSet<object>()
+
+/** Workspace setup or sign-in failures the account recovers from; anything else (a 5xx, a bug) keeps error level. */
+function isRecoverableScopeFailure(error: object): error is Error {
+  return (
+    error instanceof AuthStoreError ||
+    error instanceof SessionRevokedError ||
+    error instanceof AgentConsentAuthenticationError
+  )
+}
+
+/**
+ * How a failed consent load or write is reported. A revoked session is a
+ * warning carrying its code. A recoverable failure while resolving the
+ * workspace scope, before any consent request was sent, is a warning grouped
+ * by a stable fingerprint, since its message is translated. Every other
+ * failure keeps error level and default grouping.
+ */
+export function agentConsentFailureReport(
+  error: unknown,
+  errorType: string,
+): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
+  const rail = agentConsentErrorTags(error)
+  const revoked = error instanceof SessionRevokedError
+  const tags = revoked ? { ...rail, failure_code: error.code } : rail
+  const isScopeFailure =
+    typeof error === 'object' &&
+    error !== null &&
+    workspaceScopeFailures.has(error)
+  if (!isScopeFailure) return revoked ? { level: 'warning', tags } : { tags }
+  const scopeTags = { ...tags, consent_stage: 'workspace_scope' }
+  if (!isRecoverableScopeFailure(error)) return { tags: scopeTags }
+  return {
+    level: 'warning',
+    tags: scopeTags,
+    fingerprint: ['agent-consent-workspace-scope', errorType, error.name],
+  }
 }
 
 export const useAgentConsentStore = defineStore('agentConsent', () => {
@@ -48,7 +96,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
   const checkFailed = ref(false)
   const confirmedAcceptances = ref(0)
   const isChecking = computed(
-    () => Boolean(currentUserId()) && !checkSettled.value
+    () => Boolean(currentUserId()) && !checkSettled.value,
   )
   let session = 0
   let pendingLoad: { identity: string; result: Promise<boolean> } | null = null
@@ -64,13 +112,14 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     return JSON.stringify([
       userId,
       workspaceId,
-      workspaceStore.workspaceTransitionGeneration
+      workspaceStore.workspaceTransitionGeneration,
     ])
   }
   const identity = computed(currentIdentity)
   const accepted = computed(
     () =>
-      currentIdentity() !== null && acceptedIdentity.value === currentIdentity()
+      currentIdentity() !== null &&
+      acceptedIdentity.value === currentIdentity(),
   )
 
   watch(
@@ -83,7 +132,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
       checkSettled.value = false
       checkFailed.value = false
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   async function ensureScope(): Promise<string | null> {
@@ -92,6 +141,8 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     try {
       return await resolveScope()
     } catch (error) {
+      if (typeof error === 'object' && error !== null)
+        workspaceScopeFailures.add(error)
       if (session === initialSession && currentUserId() === initialUserId) {
         checkSettled.value = true
         checkFailed.value = true
@@ -104,7 +155,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     const userId = currentUserId()
     if (!userId) {
       throw new AgentConsentAuthenticationError(
-        'Comfy account authentication is required'
+        'Comfy account authentication is required',
       )
     }
     const generation = workspaceStore.workspaceTransitionGeneration
@@ -120,7 +171,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     const scope = currentIdentity()
     if (!scope) {
       throw new AgentConsentAuthenticationError(
-        'Comfy workspace authentication is required'
+        'Comfy workspace authentication is required',
       )
     }
     return scope
@@ -137,7 +188,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     if (!auth) {
       throw new AgentConsentAuthenticationError(
         'Comfy account authentication is required',
-        agentSettingsCredentialRail()
+        agentSettingsCredentialRail(),
       )
     }
     return auth
@@ -145,7 +196,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
 
   async function readConsent(
     sessionId: number,
-    identity: string
+    identity: string,
   ): Promise<boolean> {
     try {
       const auth = await requireAuth(sessionId, identity)
@@ -194,7 +245,7 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
       if (!auth) return false
       await setGlobalSetting(
         { key: AGENT_CONSENT_SETTING_ID, value: true },
-        auth
+        auth,
       )
       if (!stillOwns(sessionId, identity)) return false
 
@@ -217,6 +268,6 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     isChecking,
     ensureScope,
     load,
-    accept
+    accept,
   }
 })

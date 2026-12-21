@@ -37,6 +37,8 @@
 </template>
 
 <script setup lang="ts">
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 /**
  * The saved payment methods standing in for the card form. One method shows
  * a Change affordance; two or more become a picker whose last option adds a
@@ -44,9 +46,6 @@
  * neither.
  */
 import { computed } from 'vue'
-
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 
 import CheckoutButton from './CheckoutButton.vue'
 import type { CheckoutSavedMethodCopy } from './checkoutCopy'
@@ -63,7 +62,7 @@ const emit = defineEmits<{
 }>()
 
 const selectedMethodId = defineModel<string | null>('selectedMethodId', {
-  default: null
+  default: null,
 })
 
 function methodLabel(method: SavedPaymentMethod): string {
@@ -74,9 +73,9 @@ function methodLabel(method: SavedPaymentMethod): string {
 const options = computed(() => [
   ...methods.map((method) => ({
     name: methodLabel(method),
-    value: method.id
+    value: method.id,
   })),
-  { name: copy.addNewPaymentMethod, value: ADD_NEW }
+  { name: copy.addNewPaymentMethod, value: ADD_NEW },
 ])
 
 const selectedMethod = computed({
@@ -88,6 +87,6 @@ const selectedMethod = computed({
       return
     }
     selectedMethodId.value = value
-  }
+  },
 })
 </script>

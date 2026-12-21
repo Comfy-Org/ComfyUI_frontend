@@ -14,8 +14,8 @@ export function useCloudNotificationDialog() {
         props: {},
         dialogComponentProps: {
           closable: false,
-          onRemoved: () => resolve()
-        }
+          onRemoved: () => resolve(),
+        },
       })
     })
   }
