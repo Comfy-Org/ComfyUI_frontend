@@ -208,7 +208,6 @@ import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
@@ -438,16 +437,6 @@ const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
 const { shouldRenderVueNodes } = useVueFeatureFlags()
-
-// Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
-let cleanupErrorHooks: (() => void) | null = null
-watch(
-  () => canvasStore.currentGraph,
-  (graph) => {
-    cleanupErrorHooks?.()
-    cleanupErrorHooks = graph ? installErrorClearingHooks(graph) : null
-  },
-)
 
 function exitToLegacyRendering(graph: LGraph | null) {
   layoutStore.clearViewGeometry()
@@ -1299,10 +1288,6 @@ onMounted(async () => {
 
     comfyAppReady.value = true
 
-    if (comfyApp.canvas?.graph) {
-      cleanupErrorHooks = installErrorClearingHooks(comfyApp.canvas.graph)
-    }
-
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
       async () => {
@@ -1353,8 +1338,6 @@ onUnmounted(() => {
     workspaceStore.spinner = false
     bootstrapTracer.suspendWatchdog()
   })
-  cleanupErrorHooks?.()
-  cleanupErrorHooks = null
 })
 
 useEventListener(

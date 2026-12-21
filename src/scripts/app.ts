@@ -45,6 +45,7 @@ import { reactive, unref, shallowRef } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
+import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
@@ -1006,6 +1007,7 @@ export class ComfyApp implements IComfyApp {
     })
     this.addAfterConfigureHandler(graph)
     installNodeAddedTelemetry(graph)
+    installErrorClearingHooks(graph)
     applyLegacyGraphPatches(this, graph)
     return graph
   }
