@@ -27,7 +27,7 @@
       </InputGroup>
     </div>
 
-    <div class="flex flex-col gap-2">
+    <div class="@container flex flex-col gap-2">
       <span id="mcp-assistant-label" class="text-sm text-muted-foreground">
         {{ $t('mcpSettings.cloud.chooseAssistant') }}
       </span>
@@ -37,14 +37,14 @@
         variant="outline"
         :allow-empty="false"
         aria-labelledby="mcp-assistant-label"
-        class="flex-wrap justify-start gap-2"
+        class="grid grid-cols-2 gap-2 @lg:grid-cols-3 @3xl:grid-cols-5"
       >
         <ToggleGroupItem
           v-for="assistant in MCP_ASSISTANTS"
           :key="assistant.id"
           :value="assistant.id"
           size="lg"
-          class="h-12 flex-auto justify-start gap-3 rounded-lg border-solid px-4 data-[state=on]:border-foreground/40"
+          class="h-12 w-full justify-start gap-3 rounded-lg border-solid px-4 data-[state=on]:border-foreground/40"
           :data-testid="`mcp-assistant-${assistant.id}`"
         >
           <i
