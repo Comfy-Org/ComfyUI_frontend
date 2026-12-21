@@ -1041,21 +1041,17 @@ export const useExecutionStore = defineStore('execution', () => {
     const updates = [...pendingProgressStatesByJob]
     for (const [jobId, detail] of updates) {
       if (pendingProgressStatesByJob.get(jobId) !== detail) continue
-      let applied = false
-      try {
-        applyProgressState(detail)
-        applied = true
-      } finally {
-        if (pendingProgressStatesByJob.get(jobId) === detail)
-          pendingProgressStatesByJob.delete(jobId)
-        if (!applied && pendingProgressStatesByJob.size > 0)
-          progressStateCoalescer.push(null)
-      }
+      applyProgressState(detail)
+      if (pendingProgressStatesByJob.get(jobId) === detail)
+        pendingProgressStatesByJob.delete(jobId)
     }
   }, 'raf:progress_state')
 
-  /** The executing node, counting a progress_state waiting for its frame. */
-  function pendingExecutingNodeId(): string | null {
+  /**
+   * The primary executing node of the shown job, as of the latest
+   * progress_state received.
+   */
+  function latestExecutingNodeId(): string | null {
     const jobId = activeJobId.value
     const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
     const activeWorkflow = workflowStore.activeWorkflow
@@ -1720,7 +1716,7 @@ export const useExecutionStore = defineStore('execution', () => {
     activeJobId,
     queuedJobs,
     executingNodeId,
-    pendingExecutingNodeId,
+    latestExecutingNodeId,
     executingNodeIds,
     activeJob,
     executionProgress,

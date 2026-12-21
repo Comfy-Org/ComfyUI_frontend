@@ -9040,49 +9040,6 @@ describe('ComfyApp', () => {
         expect(seen).toEqual(['1', '2', '3'])
       })
 
-      it('stops reporting a snapshot whose frame failed to apply it', () => {
-        showWorkflow()
-        progressState('job-1', shownGraphId, { '1': 'running' })
-        vi.advanceTimersToNextFrame()
-        vi.spyOn(
-          useNodeOutputStore(),
-          'revokePreviewsByExecutionId',
-        ).mockImplementationOnce(() => {
-          throw new Error('revoke failed')
-        })
-        progressState('job-1', shownGraphId, {
-          '1': 'finished',
-          '2': 'running',
-        })
-
-        expect(() => vi.advanceTimersToNextFrame()).toThrow('revoke failed')
-        expect(app.runningNodeId).toBe('1')
-      })
-
-      it('applies the other jobs of a frame that failed in the next frame', () => {
-        showWorkflow()
-        progressState('job-1', shownGraphId, { '1': 'running' })
-        vi.advanceTimersToNextFrame()
-        vi.spyOn(
-          useNodeOutputStore(),
-          'revokePreviewsByExecutionId',
-        ).mockImplementationOnce(() => {
-          throw new Error('revoke failed')
-        })
-        progressState('job-1', shownGraphId, {
-          '1': 'finished',
-          '2': 'running',
-        })
-        progressState('job-2', 'other-workflow', { '7': 'running' })
-
-        expect(() => vi.advanceTimersToNextFrame()).toThrow('revoke failed')
-        vi.advanceTimersToNextFrame()
-
-        expect(useExecutionStore().nodeProgressStatesByJob['job-2']).toEqual(
-          expect.objectContaining({ '7': expect.anything() }),
-        )
-      })
-
       it.for([
         {
           name: 'a job of another workflow',
