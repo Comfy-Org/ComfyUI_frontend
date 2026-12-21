@@ -251,10 +251,8 @@ describe('NodeTooltip', () => {
   it('shows a touch hint from an element marked as a canvas surface', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    vi.mocked(useSettingStore().get).mockReturnValue(2500)
     vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
     vi.mocked(mockCanvas.graph.getNodeOnPos).mockReturnValue(createSam3Node())
-    mockCanvas.node_over = null
     render(NodeTooltip)
     const hitArea = document.createElement('div')
     hitArea.dataset.canvasSurface = ''

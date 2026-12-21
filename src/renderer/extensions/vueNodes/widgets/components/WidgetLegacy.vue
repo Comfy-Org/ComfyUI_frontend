@@ -4,7 +4,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useResizeObserver, whenever } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { clamp } from 'es-toolkit'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -20,7 +21,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
 import {
-  LEGACY_CANVAS_BLEED,
   readLegacyWidgetGeometry,
   rememberGeometryBeforeVueNodes,
   writeLegacyWidgetGeometry,
@@ -32,6 +32,8 @@ const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
   nodeId: NodeId
 }>()
+
+const MAX_OVERDRAW = 16
 
 const canvasEl = ref()
 const rowEl = ref<HTMLElement>()
@@ -57,6 +59,10 @@ function findLegacyWidget():
   | undefined {
   return resolveWidgetFromHostNode(owner.value, widgetName(widgetId))
 }
+
+const overdraw = computed(() =>
+  clamp(findLegacyWidget()?.widget.options.overdraw ?? 0, 0, MAX_OVERDRAW),
+)
 
 function bindWidget() {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
@@ -86,8 +92,14 @@ onMounted(() => {
   bindWidget()
   useResizeObserver(rowEl, draw)
   watch(() => useThemeStore().activePresetId, draw)
-  if (hitAreaEl.value) pointer = new CanvasPointer(hitAreaEl.value)
 })
+watch(
+  () => hitAreaEl.value ?? canvasEl.value,
+  (inputEl) => {
+    pointer = new CanvasPointer(inputEl)
+  },
+  { flush: 'post' },
+)
 onBeforeUnmount(() => {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
 })
@@ -155,15 +167,16 @@ function draw() {
   const drawY = classicDrawY(host, heights)
   rowGeometry = { y: drawY - 1, width, canvasHeight: height }
   if (grows) widget.computedHeight = height
+  const margin = overdraw.value
   hitAreaHeight.value = height === 0 ? 0 : height + 2
   canvasEl.value.height =
-    height === 0 ? 0 : (height + 2 + 2 * LEGACY_CANVAS_BLEED) * scaleFactor
-  canvasEl.value.width = (width + 2 * LEGACY_CANVAS_BLEED) * scaleFactor
+    height === 0 ? 0 : (height + 2 + 2 * margin) * scaleFactor
+  canvasEl.value.width = (width + 2 * margin) * scaleFactor
   withRowGeometry(() => {
     const ctx = canvasEl.value.getContext('2d')
     if (!ctx) return
     ctx.scale(scaleFactor, scaleFactor)
-    ctx.translate(LEGACY_CANVAS_BLEED, LEGACY_CANVAS_BLEED + 1 - drawY)
+    ctx.translate(margin, margin + 1 - drawY)
     widget.draw?.(ctx, host, width, drawY, drawnHeight)
   })
 }
@@ -231,6 +244,7 @@ function handleMove(e: PointerEvent) {
     :style="{ minHeight: `${containerHeight}px` }"
   >
     <div
+      v-if="overdraw"
       ref="hitAreaEl"
       data-testid="legacy-widget-hit-area"
       data-canvas-surface
@@ -245,11 +259,20 @@ function handleMove(e: PointerEvent) {
         data-testid="legacy-widget-canvas"
         class="pointer-events-none absolute"
         :style="{
-          top: `-${LEGACY_CANVAS_BLEED}px`,
-          left: `-${LEGACY_CANVAS_BLEED}px`,
-          width: `calc(100% + ${2 * LEGACY_CANVAS_BLEED}px)`,
+          top: `-${overdraw}px`,
+          left: `-${overdraw}px`,
+          width: `calc(100% + ${2 * overdraw}px)`,
         }"
       />
     </div>
+    <canvas
+      v-else
+      ref="canvasEl"
+      data-testid="legacy-widget-canvas"
+      class="absolute w-full cursor-crosshair"
+      @pointerdown="handleDown"
+      @pointerup="handleUp"
+      @pointermove="handleMove"
+    />
   </div>
 </template>

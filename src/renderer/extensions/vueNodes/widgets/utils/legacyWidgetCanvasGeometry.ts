@@ -2,8 +2,6 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
-export const LEGACY_CANVAS_BLEED = 8
-
 export interface LegacyWidgetGeometry {
   y: IBaseWidget['y']
   last_y: IBaseWidget['last_y']
