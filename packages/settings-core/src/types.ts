@@ -299,6 +299,7 @@ export type SettingPanelType =
   | 'credits'
   | 'extension'
   | 'keybinding'
+  | 'mcp'
   | 'secrets'
   | 'server-config'
   | 'user'

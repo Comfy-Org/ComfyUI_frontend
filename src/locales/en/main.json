@@ -1929,6 +1929,7 @@
   "settingsCategories": {
     "Comfy-Desktop": "Comfy-Desktop",
     "General": "General",
+    "Mcp": "AI assistants (MCP)",
     "Appearance": "Appearance",
     "ColorPalette": "Color Palette",
     "Comfy": "Comfy",
@@ -8016,5 +8017,68 @@
     "signUp": "Sign up",
     "bannerText": "You're exploring Comfy Cloud without an account",
     "bannerAction": "Sign in to run"
+  },
+  "mcpSettings": {
+    "title": "AI assistants (MCP)",
+    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows.",
+    "local": {
+      "heading": "This computer",
+      "toggle": "Let AI assistants use this ComfyUI",
+      "statusLabel": "Status",
+      "status": {
+        "connected": "Connected",
+        "notSetUp": "Not set up yet",
+        "unreachable": "ComfyUI isn't reachable",
+        "off": "Off"
+      },
+      "setUp": "Set up",
+      "addAnother": "Add another app"
+    },
+    "cloud": {
+      "heading": "Comfy Cloud",
+      "description": "Runs on Comfy Cloud and uses your credits. Your assistant asks you to sign in with Comfy.",
+      "address": "Server address",
+      "copy": "Copy",
+      "chooseAssistant": "Choose your assistant",
+      "addTo": "Add Comfy to {assistant}",
+      "fallback": "Didn't open? Copy the server address above and add it in your assistant's settings."
+    },
+    "assistants": {
+      "claude": {
+        "name": "Claude",
+        "action": "Connect in Claude",
+        "step1": "Claude opens the Comfy connector.",
+        "step2": "Click Connect.",
+        "step3": "Sign in with your Comfy account."
+      },
+      "chatgpt": {
+        "name": "ChatGPT",
+        "action": "Open ChatGPT settings",
+        "step1": "In Apps, add a new app.",
+        "step2": "Paste the server address.",
+        "step3": "Sign in with your Comfy account."
+      },
+      "cursor": {
+        "name": "Cursor",
+        "action": "Add to Cursor",
+        "step1": "Cursor opens and asks to add Comfy.",
+        "step2": "Click Install.",
+        "step3": "Sign in with your Comfy account."
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "action": "Copy command",
+        "step1": "Run this command in your terminal.",
+        "step2": "In Claude Code, type /mcp.",
+        "step3": "Pick comfy and sign in."
+      },
+      "other": {
+        "name": "Other",
+        "action": "Copy address",
+        "step1": "Open your assistant's connector or MCP settings.",
+        "step2": "Add a server and paste the address.",
+        "step3": "Sign in with your Comfy account."
+      }
+    }
   }
 }
