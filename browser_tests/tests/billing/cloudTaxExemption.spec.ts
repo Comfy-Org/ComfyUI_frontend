@@ -187,7 +187,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     },
     {
       status: 'approved',
-      text: 'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+      text: 'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
       action: null,
     },
     {

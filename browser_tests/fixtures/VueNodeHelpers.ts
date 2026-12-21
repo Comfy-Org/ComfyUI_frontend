@@ -166,20 +166,19 @@ export class VueNodeHelpers {
   }
 
   /**
-   * Select multiple Vue nodes by IDs using Ctrl+click
+   * Select multiple Vue nodes by IDs: the first by click, the rest by
+   * Ctrl+click (Cmd+click on macOS)
    */
   async selectNodes(nodeIds: string[]): Promise<void> {
     if (nodeIds.length === 0) return
 
-    // Select first node normally
     await this.selectNode(nodeIds[0])
 
-    // Add additional nodes with Ctrl+click on header
     for (let i = 1; i < nodeIds.length; i++) {
       await this.page
         .locator(`[data-node-id="${nodeIds[i]}"] .lg-node-header`)
         .click({
-          modifiers: ['Control'],
+          modifiers: ['ControlOrMeta'],
         })
     }
   }

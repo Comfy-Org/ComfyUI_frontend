@@ -1,9 +1,7 @@
-import type {
-  AgentPostMessageRequest,
-  AgentThreadListResponse,
-} from '@comfyorg/ingest-types'
+import type { AgentThreadListResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Page, Request, Response, Route } from '@playwright/test'
@@ -19,7 +17,7 @@ const SETTLE_PASSES = 10
 
 interface PostedTurn {
   threadId: string
-  body: AgentPostMessageRequest
+  body: ParsedAgentPostMessageRequest
 }
 
 interface AcceptedThread {
