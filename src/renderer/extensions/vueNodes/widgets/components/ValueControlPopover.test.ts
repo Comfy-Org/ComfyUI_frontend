@@ -1,11 +1,12 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ControlOptions } from '@/types/simplifiedWidget'
+import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
+import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import ValueControlPopover from './ValueControlPopover.vue'
 
@@ -13,7 +14,7 @@ const CONTROL_LABELS = {
   fixed: 'Fixed Value',
   increment: 'Increment Value',
   decrement: 'Decrement Value',
-  randomize: 'Randomize Value'
+  randomize: 'Randomize Value',
 } as const satisfies Record<ControlOptions, string>
 
 const i18n = createI18n({
@@ -27,7 +28,7 @@ const i18n = createI18n({
             prefix: 'Automatically update the value',
             before: 'BEFORE',
             after: 'AFTER',
-            postfix: 'running the workflow:'
+            postfix: 'running the workflow:',
           },
           fixed: CONTROL_LABELS.fixed,
           fixedDesc: 'Leaves value unchanged',
@@ -36,24 +37,24 @@ const i18n = createI18n({
           decrement: CONTROL_LABELS.decrement,
           decrementDesc: 'Subtracts 1 from value',
           randomize: CONTROL_LABELS.randomize,
-          randomizeDesc: 'Shuffles the value'
-        }
-      }
-    }
-  }
+          randomizeDesc: 'Shuffles the value',
+        },
+      },
+    },
+  },
 })
 
 function renderPopover(modelValue: ControlOptions = 'randomize') {
   const value = ref<ControlOptions | undefined>(modelValue)
   const Harness = defineComponent({
     components: { ValueControlPopover },
-    setup: () => ({ value }),
-    template: '<ValueControlPopover v-model="value" />'
+    setup: () => ({ value, modes: CONTROL_OPTIONS }),
+    template: '<ValueControlPopover v-model="value" :modes />',
   })
   const utils = render(Harness, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...utils, value }
 }
@@ -67,7 +68,7 @@ describe('ValueControlPopover', () => {
     it('shows AFTER copy when Comfy.WidgetControlMode is "after"', () => {
       renderPopover()
       expect(useSettingStore().get).toHaveBeenCalledWith(
-        'Comfy.WidgetControlMode'
+        'Comfy.WidgetControlMode',
       )
       expect(screen.getByText('AFTER')).toBeInTheDocument()
       expect(screen.queryByText('BEFORE')).not.toBeInTheDocument()
@@ -77,7 +78,7 @@ describe('ValueControlPopover', () => {
       useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'before'
       renderPopover()
       expect(useSettingStore().get).toHaveBeenCalledWith(
-        'Comfy.WidgetControlMode'
+        'Comfy.WidgetControlMode',
       )
       expect(screen.getByText('BEFORE')).toBeInTheDocument()
       expect(screen.queryByText('AFTER')).not.toBeInTheDocument()
@@ -95,7 +96,7 @@ describe('ValueControlPopover', () => {
     it('renders a radio input for each option', () => {
       renderPopover()
       expect(screen.getAllByRole('radio')).toHaveLength(
-        Object.keys(CONTROL_LABELS).length
+        Object.keys(CONTROL_LABELS).length,
       )
     })
 
@@ -103,10 +104,11 @@ describe('ValueControlPopover', () => {
       const user = userEvent.setup()
       const Harness = defineComponent({
         components: { ValueControlPopover },
+        setup: () => ({ modes: CONTROL_OPTIONS }),
         template: `
-          <ValueControlPopover />
-          <ValueControlPopover />
-        `
+          <ValueControlPopover :modes />
+          <ValueControlPopover :modes />
+        `,
       })
       render(Harness, { global: { plugins: [i18n] } })
 

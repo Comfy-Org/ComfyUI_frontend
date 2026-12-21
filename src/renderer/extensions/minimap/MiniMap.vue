@@ -1,11 +1,9 @@
 <template>
   <div
-    v-if="visible && initialized"
-    ref="minimapRef"
     :class="
       cn(
         'minimap-main-container absolute right-0 bottom-[54px] isolate flex',
-        isMobile ? 'flex-col' : 'flex-row'
+        isMobile ? 'flex-col' : 'flex-row',
       )
     "
   >
@@ -51,7 +49,7 @@
       <hr
         class="absolute top-8 h-px border-0 bg-border"
         :style="{
-          width: containerStyles.width
+          width: containerStyles.width,
         }"
       />
 
@@ -64,6 +62,7 @@
       />
 
       <div
+        v-show="interactive"
         ref="viewportRef"
         class="minimap-viewport"
         :style="viewportStyles"
@@ -88,6 +87,7 @@
       </div>
 
       <div
+        v-if="interactive"
         class="absolute inset-0 touch-none"
         data-testid="minimap-interaction-overlay"
         @pointerdown="handlePointerDown"
@@ -102,27 +102,25 @@
 </template>
 
 <script setup lang="ts">
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
-import { onMounted, ref, useTemplateRef, watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
+import { ref, useTemplateRef, watch } from 'vue'
+
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useMinimap } from '@/renderer/extensions/minimap/composables/useMinimap'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import MiniMapPanel from './MiniMapPanel.vue'
 
 const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
 
 const commandStore = useCommandStore()
-const minimapRef = ref<HTMLDivElement>()
 const containerRef = useTemplateRef<HTMLDivElement>('containerRef')
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef')
 
 const {
-  initialized,
-  visible,
+  interactive,
   decorationCount,
   containerStyles,
   viewportStyles,
@@ -141,21 +139,17 @@ const {
   handlePointerUp,
   handlePointerCancel,
   handleWheel,
-  setMinimapRef
-} = useMinimap({
-  containerRefMaybe: containerRef,
-  canvasRefMaybe: canvasRef
-})
+} = useMinimap({ containerRef, canvasRef })
 
 const viewportRef = useTemplateRef<HTMLDivElement>('viewportRef')
 const viewportBox = useCompositedTransform(viewportRef)
 const horizontalEdges = [
   useCompositedTransform(useTemplateRef<HTMLDivElement>('topEdgeRef')),
-  useCompositedTransform(useTemplateRef<HTMLDivElement>('bottomEdgeRef'))
+  useCompositedTransform(useTemplateRef<HTMLDivElement>('bottomEdgeRef')),
 ]
 const verticalEdges = [
   useCompositedTransform(useTemplateRef<HTMLDivElement>('leftEdgeRef')),
-  useCompositedTransform(useTemplateRef<HTMLDivElement>('rightEdgeRef'))
+  useCompositedTransform(useTemplateRef<HTMLDivElement>('rightEdgeRef')),
 ]
 
 watch(
@@ -165,7 +159,7 @@ watch(
     for (const edge of horizontalEdges) edge.setTransform(horizontalEdge)
     for (const edge of verticalEdges) edge.setTransform(verticalEdge)
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 
 const showOptionsPanel = ref(false)
@@ -173,12 +167,6 @@ const showOptionsPanel = ref(false)
 const toggleOptionsPanel = () => {
   showOptionsPanel.value = !showOptionsPanel.value
 }
-
-onMounted(() => {
-  if (minimapRef.value) {
-    setMinimapRef(minimapRef.value)
-  }
-})
 </script>
 
 <style scoped>

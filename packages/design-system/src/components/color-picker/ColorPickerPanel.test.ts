@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
-
 import ColorPickerPanel from '@comfyorg/design-system/color-picker/ColorPickerPanel'
 import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
 
 function renderPanel(initial: HSVA, mode: 'hex' | 'rgba' = 'hex') {
   const hsva = ref<HSVA>(initial)
@@ -20,7 +19,7 @@ function renderPanel(initial: HSVA, mode: 'hex' | 'rgba' = 'hex') {
         redLabel: 'Red',
         greenLabel: 'Green',
         blueLabel: 'Blue',
-        saturationBrightnessLabel: 'Saturation and brightness',
+        saturationValueLabel: 'Saturation and brightness',
         formatLabel: 'Color format',
         hsva: hsva.value,
         'onUpdate:hsva': (value: HSVA) => {
@@ -30,8 +29,8 @@ function renderPanel(initial: HSVA, mode: 'hex' | 'rgba' = 'hex') {
         'onUpdate:displayMode': (value: 'hex' | 'rgba') => {
           displayMode.value = value
         },
-        alpha: true
-      })
+        alpha: true,
+      }),
   )
 
   render(Host)
@@ -109,7 +108,7 @@ describe('ColorPickerPanel rgba inputs', () => {
     const { user } = renderPanel({ ...black }, 'rgba')
 
     const red = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Red'
+      name: 'Red',
     })
     await user.clear(red)
     await user.type(red, '300')

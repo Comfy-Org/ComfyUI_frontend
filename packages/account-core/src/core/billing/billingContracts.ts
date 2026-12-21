@@ -14,6 +14,8 @@
  * the customer, carried so a host can show it the way the legacy client does;
  * nothing in the core branches on it.
  */
+import type { ErrorResponse } from '@comfyorg/ingest-types'
+
 import type { SessionClient } from '#/core/session'
 
 /**
@@ -88,6 +90,7 @@ export type BillingFailure = {
    * client shows the same string.
    */
   readonly serverMessage?: string
+  readonly details?: ErrorResponse['details']
   /** The response's `Retry-After`, when it was a whole number of seconds. */
   readonly retryAfterSeconds?: number
 }
@@ -95,7 +98,7 @@ export type BillingFailure = {
 /** Whether a failure carries the server code a command names. */
 export function matchesServerCode(
   failure: Pick<BillingFailure, 'serverCode'>,
-  code: string
+  code: string,
 ): boolean {
   return failure.serverCode === code
 }
@@ -103,16 +106,23 @@ export function matchesServerCode(
 /** Server codes for a purchase the server refuses for now; its `serverMessage` is the copy to show. */
 export const PURCHASE_REFUSAL_SERVER_CODES: readonly string[] = [
   'TOPUP_RATE_LIMITED',
-  'TOPUP_PURCHASES_PAUSED'
+  'TOPUP_PURCHASES_PAUSED',
 ]
 
 /** Whether the server refused this purchase for now, with a sentence written for the customer. */
 export function isPurchaseRefusal(
-  failure: Pick<BillingFailure, 'serverCode'>
+  failure: Pick<BillingFailure, 'serverCode'>,
 ): boolean {
   return PURCHASE_REFUSAL_SERVER_CODES.some((code) =>
-    matchesServerCode(failure, code)
+    matchesServerCode(failure, code),
   )
+}
+
+/** The server ended the operation under this idempotency key unpaid; a new key starts a new attempt. */
+export function isPreviousOperationFailed(
+  failure: Pick<BillingFailure, 'serverCode'>,
+): boolean {
+  return matchesServerCode(failure, 'PREVIOUS_OPERATION_FAILED')
 }
 
 /**
@@ -173,5 +183,5 @@ export interface BillingHttpResponse {
  * own the status-to-code mapping in one place.
  */
 export type BillingTransport = (
-  request: BillingRequest
+  request: BillingRequest,
 ) => Promise<BillingResult<BillingHttpResponse>>

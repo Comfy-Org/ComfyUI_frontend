@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest'
-
 import type { TierNodeExclusion } from '@e2e/fixtures/customNode/tierNodeExclusions'
 import {
   eligibleNodeTypesForTier,
-  tierNodeExclusionProblems
+  tierNodeExclusionProblems,
 } from '@e2e/fixtures/customNode/tierNodeExclusions'
+import { describe, expect, it } from 'vitest'
 
 const exclusion: TierNodeExclusion = {
   identity: 'example-pack@1.0.0',
@@ -13,7 +12,7 @@ const exclusion: TierNodeExclusion = {
   reason: 'observed instability',
   restore: 'remove after the upstream fix',
   ticket: 'https://linear.app/example/issue/TEST-1',
-  tiers: ['S1', 'S3']
+  tiers: ['S1', 'S3'],
 }
 
 describe('tier node exclusions', () => {
@@ -21,10 +20,10 @@ describe('tier node exclusions', () => {
     const target = { identity: exclusion.identity, pack: exclusion.pack }
     const nodes = ['StableNode', 'UnstableNode']
     expect(eligibleNodeTypesForTier(target, 'S1', nodes, [exclusion])).toEqual([
-      'StableNode'
+      'StableNode',
     ])
     expect(eligibleNodeTypesForTier(target, 'S4', nodes, [exclusion])).toEqual(
-      nodes
+      nodes,
     )
   })
 
@@ -34,39 +33,39 @@ describe('tier node exclusions', () => {
         { identity: 'example-pack@2.0.0', pack: exclusion.pack },
         'S1',
         [exclusion.nodeType],
-        [exclusion]
-      )
+        [exclusion],
+      ),
     ).toEqual([exclusion.nodeType])
     expect(() =>
       eligibleNodeTypesForTier(
         { identity: exclusion.identity, pack: exclusion.pack },
         'S1',
         ['StableNode'],
-        [exclusion]
-      )
+        [exclusion],
+      ),
     ).toThrow(/node that no longer registers/)
   })
 
   it('reports unknown, repinned, and duplicate entries', () => {
     expect(tierNodeExclusionProblems([], [exclusion])).toEqual([
-      'example-pack/UnstableNode is not in the manifest'
+      'example-pack/UnstableNode is not in the manifest',
     ])
     expect(
       tierNodeExclusionProblems(
         [{ identity: 'example-pack@2.0.0', pack: exclusion.pack }],
-        [exclusion]
-      )
+        [exclusion],
+      ),
     ).toEqual([
-      'example-pack/UnstableNode is pinned to example-pack@1.0.0, but the manifest uses example-pack@2.0.0'
+      'example-pack/UnstableNode is pinned to example-pack@1.0.0, but the manifest uses example-pack@2.0.0',
     ])
     expect(
       tierNodeExclusionProblems(
         [{ identity: exclusion.identity, pack: exclusion.pack }],
-        [exclusion, exclusion]
-      )
+        [exclusion, exclusion],
+      ),
     ).toEqual([
       'example-pack/example-pack@1.0.0/UnstableNode/S1 is duplicated',
-      'example-pack/example-pack@1.0.0/UnstableNode/S3 is duplicated'
+      'example-pack/example-pack@1.0.0/UnstableNode/S3 is duplicated',
     ])
   })
 
@@ -75,10 +74,10 @@ describe('tier node exclusions', () => {
       tierNodeExclusionProblems(
         [
           { identity: exclusion.identity, pack: exclusion.pack },
-          { identity: 'example-pack@2.0.0', pack: 'Example-Pack' }
+          { identity: 'example-pack@2.0.0', pack: 'Example-Pack' },
         ],
-        [exclusion]
-      )
+        [exclusion],
+      ),
     ).toEqual([])
   })
 })

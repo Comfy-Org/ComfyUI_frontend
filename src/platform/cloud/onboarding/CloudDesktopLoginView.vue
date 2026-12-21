@@ -29,7 +29,8 @@ import {
   desktopLoginRedemptionStatus,
   hasPendingDesktopLoginCode,
   isDesktopLoginRedemptionSettled,
-  releaseDesktopLoginRedemptionStatus
+  releaseDesktopLoginRedemptionStatus,
+  restoreShownDesktopLoginRedemptionStatus,
 } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 
 const { t } = useI18n()
@@ -39,19 +40,21 @@ const router = useRouter()
 claimDesktopLoginRedemptionStatus()
 
 const hasNothingToApprove =
-  !hasPendingDesktopLoginCode() && desktopLoginRedemptionStatus.value === 'idle'
+  !hasPendingDesktopLoginCode() &&
+  desktopLoginRedemptionStatus.value === 'idle' &&
+  !restoreShownDesktopLoginRedemptionStatus()
 if (hasNothingToApprove) {
   void router.replace({ path: '/', query: route.query, hash: route.hash })
 }
 
 const isSettled = computed(() =>
-  isDesktopLoginRedemptionSettled(desktopLoginRedemptionStatus.value)
+  isDesktopLoginRedemptionSettled(desktopLoginRedemptionStatus.value),
 )
 
 onBeforeUnmount(releaseDesktopLoginRedemptionStatus)
 
 const isDeclined = computed(
-  () => desktopLoginRedemptionStatus.value === 'declined'
+  () => desktopLoginRedemptionStatus.value === 'declined',
 )
 
 const copy = computed(() => {
@@ -59,37 +62,37 @@ const copy = computed(() => {
     case 'redeeming':
       return {
         heading: t('desktopLogin.redeemingSummary'),
-        detail: t('desktopLogin.redeemingDetail')
+        detail: t('desktopLogin.redeemingDetail'),
       }
     case 'redeemed':
       return {
         heading: t('desktopLogin.successSummary'),
-        detail: t('desktopLogin.successDetail')
+        detail: t('desktopLogin.successDetail'),
       }
     case 'failed':
       return {
         heading: t('desktopLogin.failedSummary'),
-        detail: t('desktopLogin.failedDetail')
+        detail: t('desktopLogin.failedDetail'),
       }
     case 'expired':
       return {
         heading: t('desktopLogin.expiredSummary'),
-        detail: t('desktopLogin.expiredDetail')
+        detail: t('desktopLogin.expiredDetail'),
       }
     case 'declined':
       return {
         heading: t('desktopLogin.declinedSummary'),
-        detail: t('desktopLogin.declinedDetail')
+        detail: t('desktopLogin.declinedDetail'),
       }
     case 'sso_unavailable':
       return {
         heading: t('desktopLogin.ssoUnavailableSummary'),
-        detail: t('desktopLogin.ssoUnavailableDetail')
+        detail: t('desktopLogin.ssoUnavailableDetail'),
       }
     default:
       return {
         heading: t('desktopLogin.approvalPendingSummary'),
-        detail: t('desktopLogin.approvalPendingDetail')
+        detail: t('desktopLogin.approvalPendingDetail'),
       }
   }
 })

@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ClassValue } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+
+import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 const props = defineProps<{
   slotData?: INodeSlot
   class?: ClassValue
   hasError?: boolean
   multi?: boolean
-  connected?: boolean
   slotKey?: SlotId
 }>()
 
@@ -49,19 +48,19 @@ const slotClass = computed(() =>
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50'
-  )
+      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50',
+  ),
 )
 </script>
 
 <template>
   <div
     data-testid="slot-connection-dot"
+    data-part="slot-dot"
     :class="
       cn(
-        'group/slot relative flex size-6 items-center justify-center [--slot-fallback-color:#AAA] after:absolute after:inset-y-0 after:w-5/2 triangle-icons:[--slot-fallback-color:#778]',
-        connected && 'triangle-icons:[--slot-fallback-color:#7F7]',
-        props.class
+        'group/slot relative flex size-6 items-center justify-center [--slot-fallback-color:#AAA] after:absolute after:inset-y-0 after:w-5/2',
+        props.class,
       )
     "
   >

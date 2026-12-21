@@ -1,23 +1,29 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { render, screen } from '@testing-library/vue'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import userEvent from '@testing-library/user-event'
-import { computed, defineComponent } from 'vue'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useAppMode } from '@/composables/useAppMode'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { app } from '@/scripts/app'
 
-import LinearPreview from './LinearPreview.vue'
 import type { OutputSelection } from './linearModeTypes'
+import LinearPreview from './LinearPreview.vue'
 
 const outputHistoryState = vi.hoisted(() => ({
-  isWorkflowActive: false
+  isWorkflowActive: false,
 }))
 
 const spies = vi.hoisted(() => ({
-  cancelActiveWorkflowJobs: vi.fn()
+  cancelActiveWorkflowJobs: vi.fn(),
 }))
 
 vi.mock(import('@/composables/useAppMode'))
@@ -30,13 +36,17 @@ vi.mock<unknown>(
       useOutputHistory: () => ({
         allOutputs: () => [],
         isWorkflowActive: computed(() => outputHistoryState.isWorkflowActive),
-        cancelActiveWorkflowJobs: spies.cancelActiveWorkflowJobs
-      })
+        cancelActiveWorkflowJobs: spies.cancelActiveWorkflowJobs,
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
+
+vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
+  extractWorkflowFromAsset: vi.fn(),
+}))
 
 vi.mock(import('@/scripts/app'))
 
@@ -48,35 +58,35 @@ const i18n = createI18n({
       g: {
         delete: 'Delete',
         download: 'Download',
-        moreOptions: 'More Options'
+        moreOptions: 'More Options',
       },
       linearMode: {
         rerun: 'Rerun',
         reuseParameters: 'Reuse Parameters',
         cancelThisRun: 'Cancel this run',
-        downloadAll: 'Download all'
-      }
-    }
-  }
+        downloadAll: 'Download all',
+      },
+    },
+  },
 })
 
 function renderPreview(
   props: { mobile?: boolean } = {},
-  emitSelection?: OutputSelection
+  emitSelection?: OutputSelection,
 ) {
   // happy-dom focuses Reka's non-focusable wrapper: https://github.com/unovue/reka-ui/issues/2803
   const preventAutofocus = (event: Event) => event.preventDefault()
   document.addEventListener(
     'focusScope.autoFocusOnMount',
     preventAutofocus,
-    true
+    true,
   )
   onTestFinished(() =>
     document.removeEventListener(
       'focusScope.autoFocusOnMount',
       preventAutofocus,
-      true
-    )
+      true,
+    ),
   )
   const user = userEvent.setup()
   const outputHistoryStub = emitSelection
@@ -85,10 +95,10 @@ function renderPreview(
         mounted() {
           this.$emit('update-selection', emitSelection)
         },
-        template: '<div data-testid="output-history" />'
+        template: '<div data-testid="output-history" />',
       })
     : {
-        template: '<div data-testid="output-history" />'
+        template: '<div data-testid="output-history" />',
       }
   const result = render(LinearPreview, {
     props,
@@ -100,9 +110,9 @@ function renderPreview(
         LinearWelcome: { template: '<div data-testid="linear-welcome" />' },
         LinearArrange: { template: '<div data-testid="linear-arrange" />' },
         MediaOutputPreview: true,
-        OutputHistory: outputHistoryStub
-      }
-    }
+        OutputHistory: outputHistoryStub,
+      },
+    },
   })
   return { ...result, user }
 }
@@ -150,16 +160,106 @@ describe('LinearPreview', () => {
     expect(spies.cancelActiveWorkflowJobs).toHaveBeenCalled()
   })
 
+  it('hides cancel, rerun, and delete actions for a viewer in a non-default project', async () => {
+    try {
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.viewer,
+      )
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-studio')
+
+      outputHistoryState.isWorkflowActive = true
+      const { unmount } = renderPreview()
+      expect(screen.queryByTestId('linear-cancel-run')).toBeNull()
+      unmount()
+
+      const asset = fromPartial<AssetItem>({
+        id: 'a1',
+        name: 'out.png',
+        tags: [],
+      })
+      renderPreview({}, { asset, canShowPreview: true })
+      expect(await screen.findByText('Reuse Parameters')).toBeInTheDocument()
+      expect(screen.queryByText('Rerun')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'More Options' })).toBeNull()
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it.for([
+    [
+      'projects on, default project with can_delete absent',
+      listProjectsByRole.editor,
+      'proj-default',
+      undefined,
+      false,
+    ],
+    [
+      'projects on with can_delete true',
+      listProjectsByRole.editor,
+      'proj-studio',
+      true,
+      true,
+    ],
+    [
+      'projects on with can_delete false',
+      listProjectsByRole.editor,
+      'proj-studio',
+      false,
+      false,
+    ],
+    [
+      'projects on with project admin and can_delete false',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      false,
+      false,
+    ],
+    ['projects off with can_delete absent', null, null, undefined, true],
+    ['projects off with can_delete false', null, null, false, true],
+  ] as const)(
+    'gates selected asset Delete menu by job can_delete for %s',
+    async ([, response, projectId, canDelete, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+
+        const asset = fromPartial<AssetItem>({
+          id: 'job-1',
+          name: 'out.png',
+          tags: ['output'],
+          user_metadata: {
+            jobId: 'job-1',
+            subfolder: '',
+            ...(typeof canDelete === 'boolean' && { can_delete: canDelete }),
+          },
+        })
+        renderPreview({}, { asset, canShowPreview: true })
+        await screen.findByText('Reuse Parameters')
+        const more = screen.queryByRole('button', { name: 'More Options' })
+        expect(more !== null).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    },
+  )
+
   it('shows the selected asset actions and latent image when a selection is made', async () => {
     const asset = fromPartial<AssetItem>({
       id: 'a1',
       name: 'out.png',
-      tags: []
+      tags: [],
     })
     const selection: OutputSelection = {
       asset,
       canShowPreview: true,
-      latentPreviewUrl: 'blob:preview'
+      latentPreviewUrl: 'blob:preview',
     }
 
     renderPreview({}, selection)
@@ -170,9 +270,45 @@ describe('LinearPreview', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      await screen.findByRole('menuitem', { name: 'Delete' })
+      await screen.findByRole('menuitem', { name: 'Delete' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Rerun')).toBeInTheDocument()
     expect(screen.getByText('Reuse Parameters')).toBeInTheDocument()
+  })
+
+  it.for([
+    {
+      name: 'loads a different workflow as a user activation on Reuse Parameters',
+      workflowId: 'other-workflow-id',
+    },
+    {
+      name: 'loads the matching workflow as a user activation when no change tracker exists',
+      workflowId: 'current-workflow-id',
+    },
+  ])('$name', async ({ workflowId }) => {
+    app.rootGraph.id = 'current-workflow-id'
+    const workflow = fromPartial<ComfyWorkflowJSON>({ id: workflowId })
+    vi.mocked(extractWorkflowFromAsset).mockResolvedValue({
+      workflow,
+      filename: 'out.json',
+    })
+    const asset = fromPartial<AssetItem>({
+      id: 'a1',
+      name: 'out.png',
+      tags: [],
+    })
+    const selection: OutputSelection = {
+      asset,
+      canShowPreview: true,
+    }
+
+    const { user } = renderPreview({}, selection)
+    await user.click(
+      await screen.findByRole('button', { name: 'Reuse Parameters' }),
+    )
+
+    expect(app.loadGraphData).toHaveBeenCalledWith(workflow, true, true, null, {
+      initiator: 'user',
+    })
   })
 })

@@ -6,6 +6,8 @@ import { setOutput } from './actions-output'
 
 type ReleaseLine = readonly [number, number]
 
+const SKIPPED_CORE_RELEASES = ['core/1.60']
+
 function compare(a: ReleaseLine, b: ReleaseLine) {
   return a[0] - b[0] || a[1] - b[1]
 }
@@ -13,16 +15,18 @@ function compare(a: ReleaseLine, b: ReleaseLine) {
 export function resolveCoreTargets({
   comfyuiPath,
   branches,
-  now = Date.now()
+  skipped = [],
+  now = Date.now(),
 }: {
   comfyuiPath: string
   branches: string[]
+  skipped?: string[]
   now?: number
 }) {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', comfyuiPath, ...args], {
       encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024
+      maxBuffer: 16 * 1024 * 1024,
     }).trim()
 
   if (git('rev-parse', '--is-shallow-repository') !== 'false') {
@@ -45,7 +49,7 @@ export function resolveCoreTargets({
     const pin =
       pins.length === 1 &&
       pins[0].match(
-        /^comfyui-frontend-package\s*==\s*(\d+)\.(\d+)\.(\d+)\s*(?:#.*)?$/
+        /^comfyui-frontend-package\s*==\s*(\d+)\.(\d+)\.(\d+)\s*(?:#.*)?$/,
       )
     if (!pin) throw new Error(`Missing exact frontend pin at ${sha}`)
     const line: ReleaseLine = [Number(pin[1]), Number(pin[2])]
@@ -64,17 +68,18 @@ export function resolveCoreTargets({
     const match = branch.match(/^core\/(\d+)\.(\d+)$/)
     if (!match) return []
     const line: ReleaseLine = [Number(match[1]), Number(match[2])]
-    return [{ branch, line }]
+    const retired = compare(line, floor) < 0 || skipped.includes(branch)
+    return [{ branch, retired }]
   })
   return {
     minimum: `core/${floor[0]}.${floor[1]}`,
     active: coreBranches
-      .filter(({ line }) => compare(line, floor) >= 0)
+      .filter(({ retired }) => !retired)
       .map(({ branch }) => branch),
     retired: coreBranches
-      .filter(({ line }) => compare(line, floor) < 0)
+      .filter(({ retired }) => retired)
       .map(({ branch }) => branch),
-    pinSha: history[0].split(' ')[0]
+    pinSha: history[0].split(' ')[0],
   }
 }
 
@@ -85,7 +90,7 @@ if (
   const branches = execFileSync(
     'git',
     ['ls-remote', '--heads', 'origin', 'core/*'],
-    { encoding: 'utf8' }
+    { encoding: 'utf8' },
   )
     .trim()
     .split('\n')
@@ -93,10 +98,10 @@ if (
     .filter((branch): branch is string => Boolean(branch))
   const targets = resolveCoreTargets({
     comfyuiPath: process.env.COMFYUI_PIN_REPOSITORY || '',
-    branches
+    branches,
+    skipped: SKIPPED_CORE_RELEASES,
   })
   setOutput('active', targets.active.join(' '))
   setOutput('retired', targets.retired.join(' '))
-  setOutput('minimum', targets.minimum)
   setOutput('pin-sha', targets.pinSha)
 }

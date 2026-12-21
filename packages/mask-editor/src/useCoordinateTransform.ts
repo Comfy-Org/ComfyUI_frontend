@@ -66,10 +66,10 @@ function useCoordinateTransformInternal() {
 
   return {
     screenToCanvas,
-    canvasToScreen
+    canvasToScreen,
   }
 }
 
 export const useCoordinateTransform = createSharedComposable(
-  useCoordinateTransformInternal
+  useCoordinateTransformInternal,
 )

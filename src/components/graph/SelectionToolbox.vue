@@ -3,32 +3,56 @@
     <Transition name="slide-up">
       <div
         v-if="visible"
+        data-selection-toolbox
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
         @wheel="canvasInteractions.forwardEventToCanvas"
       >
-        <TooltipProvider :delay-duration="1000">
-          <div class="flex h-8 gap-1">
+        <TooltipProvider>
+          <AskAgentComposer
+            v-if="agentComposerOpen && canAskAgent"
+            :from-width="agentComposerFromWidth"
+            @close="agentComposerOpen = false"
+          />
+          <OutputNameField
+            v-else-if="nameField"
+            :key="nameField.key"
+            :value="nameField.value"
+            @submit="submitName"
+            @cancel="closeName"
+          />
+          <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
-              <ToolboxButton
-                v-if="linksHidden"
-                :label="$t('commands.Comfy_Canvas_ShowSelectedLinks.label')"
-                icon="icon-[lucide--eye]"
-                @click="commandStore.execute('Comfy.Canvas.ShowSelectedLinks')"
+              <SlotLinkActions
+                v-if="slotLinkOptions.length"
+                :options="slotLinkOptions"
               />
-              <ToolboxButton
-                v-else
-                :label="$t('commands.Comfy_Canvas_HideSelectedLinks.label')"
-                icon="icon-[lucide--eye-off]"
-                @click="commandStore.execute('Comfy.Canvas.HideSelectedLinks')"
-              />
-              <ToolboxButton
-                :label="$t('commands.Comfy_Canvas_DeleteSelectedLinks.label')"
-                icon="icon-[lucide--trash-2]"
-                @click="
-                  commandStore.execute('Comfy.Canvas.DeleteSelectedLinks')
-                "
-              />
+              <template v-else-if="hasSelectedLinks">
+                <LinkDestinationButton />
+                <ToolboxButton
+                  v-if="linksHidden"
+                  :label="$t('commands.Comfy_Canvas_ShowSelectedLinks.label')"
+                  icon="icon-[lucide--eye]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.ShowSelectedLinks')
+                  "
+                />
+                <ToolboxButton
+                  v-else
+                  :label="$t('commands.Comfy_Canvas_HideSelectedLinks.label')"
+                  icon="icon-[lucide--eye-off]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.HideSelectedLinks')
+                  "
+                />
+                <ToolboxButton
+                  :label="$t('commands.Comfy_Canvas_DeleteSelectedLinks.label')"
+                  icon="icon-[lucide--trash-2]"
+                  @click="
+                    commandStore.execute('Comfy.Canvas.DeleteSelectedLinks')
+                  "
+                />
+              </template>
             </template>
             <template v-else>
               <ToolboxButton
@@ -48,7 +72,8 @@
               />
 
               <ColorPickerButton v-if="hasAnySelection" />
-              <ArrangeButton v-if="hasMultipleSelection" />
+              <TidyUpButton v-if="hasMultipleSelection" v-model:lift="lift" />
+              <AlignButton v-if="hasMultipleSelection" />
               <ToolboxButton
                 v-if="hasMultipleSelection"
                 :label="$t('g.frameNodes')"
@@ -97,7 +122,7 @@
                 class="hover:bg-secondary"
                 @click="
                   commandStore.execute(
-                    'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+                    'Comfy.Canvas.ToggleSelectedNodes.Bypass',
                   )
                 "
               />
@@ -120,13 +145,18 @@
                 :label="
                   st(
                     `commands.${normalizeI18nKey(command.id)}.label`,
-                    command.label ?? ''
+                    command.label ?? '',
                   )
                 "
                 :icon="command.icon"
                 @click="commandStore.execute(command.id)"
               />
-              <ExecuteButton v-if="hasOutputNodesSelected" />
+              <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
+              <ExecuteButton
+                v-if="
+                  hasOutputNodesSelected && can('project.queue', 'write_own')
+                "
+              />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
                 icon="icon-[lucide--more-vertical]"
@@ -141,33 +171,59 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, ref, watch } from 'vue'
 
-import ArrangeButton from '@/components/graph/selectionToolbox/ArrangeButton.vue'
+import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
+import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
+import AskAgentComposer from '@/components/graph/selectionToolbox/AskAgentComposer.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
+import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
+import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
+import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
+import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
+import {
+  getSlotLinkOptions,
+  reportNameTakeover,
+} from '@/composables/graph/slotLinkMenu'
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
-import { toggleNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
+import {
+  closeNameField,
+  nameFieldValue,
+  submitNameField,
+} from '@/core/graph/namedOutputs/nameField'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { st } from '@/i18n'
-import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import {
+  areSelectedLinksHidden,
+  getSelectedLinkIds,
+  getSelectedSocket,
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import { isCloud } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-
-import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
+import { isLGraphNode } from '@/utils/litegraphUtil'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 const commandStore = useCommandStore()
+const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()
 const extensionService = useExtensionService()
 const canvasInteractions = useCanvasInteractions()
@@ -175,9 +231,18 @@ const linkSelectionStore = useLinkSelectionStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const { frameNodes } = useFrameNodes()
 const { isRefreshable, refreshSelected } = useRefreshableSelection()
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
 
 const toolboxRef = ref<HTMLElement | undefined>()
-const { visible } = useSelectionToolboxPosition(toolboxRef)
+const lift = ref(0)
+const { visible } = useSelectionToolboxPosition(toolboxRef, lift)
+const agentPanelStore = useAgentPanelStore()
+const workflowStore = useWorkflowStore()
+const agentComposerOpen = ref(false)
+const agentComposerFromWidth = ref<number>()
+watch(visible, (shown) => {
+  if (!shown) agentComposerOpen.value = false
+})
 
 const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
   const commandIds = new Set<string>(
@@ -186,9 +251,9 @@ const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
         (item) =>
           extensionService
             .invokeExtensions('getSelectionToolboxCommands', item)
-            .flat() as string[]
+            .flat() as string[],
       )
-      .flat()
+      .flat(),
   )
   return Array.from(commandIds)
     .map((commandId) => commandStore.getCommand(commandId))
@@ -206,7 +271,7 @@ const {
   hasAny3DNodeSelected,
   hasOutputNodesSelected,
   canOpenNodeInfo,
-  openNodeInfo
+  openNodeInfo,
 } = useSelectionState()
 
 const showBypass = computed(
@@ -214,15 +279,100 @@ const showBypass = computed(
     isSingleNode.value ||
     isSingleSubgraph.value ||
     hasMultipleSelection.value ||
-    hasGroupedNodesSelection.value
+    hasGroupedNodesSelection.value,
 )
+const hasAnyNodeSelected = computed(() =>
+  selectedItems.value.some(isLGraphNode),
+)
+// Cloud only for now: the local agent ships it after its own release check.
+const canAskAgent = computed(
+  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value,
+)
+
+watch(
+  () =>
+    selectedItems.value
+      .map((item) =>
+        isLGraphNode(item)
+          ? `N:${workflowStore.nodeToNodeLocatorId(item)}`
+          : `O:${String(item.id ?? '')}`,
+      )
+      .join(','),
+  () => {
+    agentComposerOpen.value = false
+  },
+)
+
+function openAgentComposer(): void {
+  agentComposerFromWidth.value =
+    toolboxRef.value?.querySelector<HTMLElement>(
+      '.selection-toolbox',
+    )?.clientWidth
+  agentComposerOpen.value = true
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'selection_toolbox_ask_agent_opened',
+    element_group: 'selection_toolbox',
+  })
+}
 const hasLinkSelection = computed(
-  () => !hasAnySelection.value && linkSelectionStore.selection !== null
+  () => !hasAnySelection.value && linkSelectionStore.selection !== null,
 )
 
 const isDeletable = computed(() =>
-  selectedItems.value.some((item) => item.removable !== false)
+  selectedItems.value.some((item) => item.removable !== false),
 )
+
+const hasSelectedLinks = computed(() => {
+  const graph = canvasStore.canvas?.graph
+  return (
+    !!linkSelectionStore.selection &&
+    !!graph &&
+    getSelectedLinkIds(graph).length > 0
+  )
+})
+
+const nameFieldStore = useNameFieldStore()
+
+const nameField = computed(() => {
+  const target = nameFieldStore.target
+  const graph = canvasStore.canvas?.graph
+  if (!target || !graph) return undefined
+  const key =
+    target.kind === 'output'
+      ? `output:${target.nodeId}:${target.slot}`
+      : `links:${target.linkIds.join()}`
+  return { key, value: nameFieldValue(graph, target) }
+})
+
+function closeName(): void {
+  const canvas = canvasStore.canvas
+  if (canvas) closeNameField(canvas)
+  else nameFieldStore.close()
+}
+
+function submitName(value: string): void {
+  const canvas = canvasStore.canvas
+  const graph = canvas?.graph
+  const target = nameFieldStore.target
+  closeName()
+  if (canvas && graph && target)
+    reportNameTakeover(submitNameField(canvas, graph, target, value))
+}
+
+watch(visible, (shown) => {
+  if (!shown) nameFieldStore.close()
+})
+
+const slotLinkOptions = computed(() => {
+  const canvas = canvasStore.canvas
+  const graph = canvas?.graph
+  const socket =
+    linkSelectionStore.selection && graph && getSelectedSocket(graph)
+  if (!canvas || !graph || !socket) return []
+  return getSlotLinkOptions(canvas, graph, socket, {
+    goTo: goToSocketLinkDestination,
+  })
+})
 
 const linksHidden = computed(() => {
   if (!linkSelectionStore.selection) return false
@@ -235,14 +385,14 @@ function onInfoClick() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'selection_toolbox_node_info_opened',
-    element_group: 'selection_toolbox'
+    element_group: 'selection_toolbox',
   })
 }
 </script>
 
 <style scoped>
 .selection-toolbox {
-  transform: translateX(-50%) translateY(-120%);
+  transform: translateX(-50%) translateY(calc(-100% - 8px));
 }
 
 @keyframes slideUp {
@@ -251,11 +401,11 @@ function onInfoClick() {
     opacity: 0;
   }
   50% {
-    transform: translateX(-50%) translateY(-125%);
+    transform: translateX(-50%) translateY(calc(-100% - 10px));
     opacity: 0.5;
   }
   100% {
-    transform: translateX(-50%) translateY(-120%);
+    transform: translateX(-50%) translateY(calc(-100% - 8px));
     opacity: 1;
   }
 }

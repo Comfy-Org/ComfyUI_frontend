@@ -1,13 +1,14 @@
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
-import { storeToRefs } from 'pinia'
-import { computed, getCurrentScope, onScopeDispose } from 'vue'
-import { v4 as uuidv4 } from 'uuid'
-
 import { useTelemetry } from '@comfyorg/telemetry'
+import { storeToRefs } from 'pinia'
+import { v4 as uuidv4 } from 'uuid'
+import { computed, getCurrentScope, onScopeDispose } from 'vue'
 
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { ComposerInsertionPoint } from '@/workbench/extensions/agent/types/composerPrompt'
+import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
 import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
 export interface UseComposerOptions {
   onSend: (text: string, attachments: ComposerAttachment[]) => void
@@ -26,7 +27,8 @@ export function useComposer(options: UseComposerOptions) {
     workflowReferences,
     promptEpoch,
     errorContext,
-    pendingCaret
+    errorReportAttached,
+    pendingCaret,
   } = storeToRefs(store)
   if (getCurrentScope()) onScopeDispose(store.releaseUnusedAssets)
 
@@ -35,7 +37,7 @@ export function useComposer(options: UseComposerOptions) {
       (draft.value.trim().length > 0 ||
         prompt.value.references.length > 0 ||
         attachments.value.length > 0) &&
-      !attachments.value.some((item) => item.uploading || item.validationError)
+      !attachments.value.some((item) => item.uploading || item.validationError),
   )
 
   function submit(intent: ComposerSubmitIntent = 'explicit'): void {
@@ -47,7 +49,7 @@ export function useComposer(options: UseComposerOptions) {
     if (intent === 'keyboard' && store.rejectedDraftUnchanged) return
     options.onSend(
       composerPromptForSubmission(prompt.value).text.trim(),
-      attachments.value
+      attachments.value,
     )
   }
 
@@ -60,7 +62,7 @@ export function useComposer(options: UseComposerOptions) {
    */
   function insert(
     text: string,
-    starterPrompt?: AgentStarterPromptAttribution
+    starterPrompt?: AgentStarterPromptAttribution,
   ): void {
     const draftWasEmpty =
       !draft.value.trim() &&
@@ -74,7 +76,7 @@ export function useComposer(options: UseComposerOptions) {
     const clickId = uuidv4()
     store.markSuggestedPrompt({
       id: starterPrompt.promptId,
-      clickId
+      clickId,
     })
     useTelemetry()?.trackAgentStarterPromptClicked({
       prompt_id: starterPrompt.promptId,
@@ -84,8 +86,21 @@ export function useComposer(options: UseComposerOptions) {
       prompt_text_hash: starterPrompt.promptTextHash,
       locale: starterPrompt.locale,
       click_id: clickId,
-      draft_was_empty: draftWasEmpty
+      draft_was_empty: draftWasEmpty,
     })
+  }
+
+  function captureReferenceTarget(
+    from?: number,
+    to?: number,
+    point?: ComposerInsertionPoint,
+  ) {
+    const captured = store.captureReferenceInsertion(from, to, point)
+    return {
+      isLive: () => store.isCapturedInsertionLive(captured),
+      insert: (reference: WorkflowReferenceMetadata) =>
+        store.insertWorkflowReferenceInDraft(captured, reference),
+    }
   }
 
   return {
@@ -94,6 +109,7 @@ export function useComposer(options: UseComposerOptions) {
     prompt,
     promptEpoch,
     errorContext,
+    errorReportAttached,
     pendingCaret,
     clearPendingCaret: store.clearPendingCaret,
     setErrorContext: store.setErrorContext,
@@ -103,6 +119,7 @@ export function useComposer(options: UseComposerOptions) {
     setInsertionPoint: store.setInsertionPoint,
     setSkillScope: store.setSkillScope,
     removeReference: store.removeReference,
+    captureReferenceTarget,
     workflowReferences,
     canSend,
     submit,
@@ -112,6 +129,6 @@ export function useComposer(options: UseComposerOptions) {
     addAttachment: store.addAttachment,
     referenceAttachment: store.referenceAttachment,
     updateAttachment: store.updateAttachment,
-    removeAttachment: store.removeAttachment
+    removeAttachment: store.removeAttachment,
   }
 }

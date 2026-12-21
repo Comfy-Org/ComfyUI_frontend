@@ -1,0 +1,110 @@
+{
+  "last_node_id": 9,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "CheckpointLoaderSimple",
+      "pos": [40, 40],
+      "size": [260, 100],
+      "outputs": [
+        { "name": "MODEL", "type": "MODEL", "links": null },
+        { "name": "CLIP", "type": "CLIP", "links": [1, 4] },
+        { "name": "VAE", "type": "VAE", "links": null }
+      ],
+      "widgets_values": [null]
+    },
+    {
+      "id": 2,
+      "type": "SetNode",
+      "pos": [330, 40],
+      "size": [180, 80],
+      "inputs": [{ "name": "*", "type": "*", "link": 1 }],
+      "outputs": [{ "name": "*", "type": "*", "links": null }],
+      "widgets_values": ["upstream"]
+    },
+    {
+      "id": 3,
+      "type": "GetNode",
+      "mode": 2,
+      "pos": [40, 190],
+      "size": [180, 80],
+      "outputs": [{ "name": "*", "type": "*", "links": [2] }],
+      "widgets_values": ["upstream"]
+    },
+    {
+      "id": 4,
+      "type": "SetNode",
+      "pos": [250, 190],
+      "size": [180, 80],
+      "inputs": [{ "name": "*", "type": "*", "link": 2 }],
+      "outputs": [{ "name": "*", "type": "*", "links": null }],
+      "widgets_values": ["downstream"]
+    },
+    {
+      "id": 5,
+      "type": "GetNode",
+      "pos": [40, 330],
+      "size": [180, 80],
+      "outputs": [{ "name": "*", "type": "*", "links": [3] }],
+      "widgets_values": ["downstream"]
+    },
+    {
+      "id": 6,
+      "type": "CLIPTextEncode",
+      "pos": [290, 330],
+      "size": [220, 90],
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null,
+          "widget": { "name": "text" }
+        },
+        { "name": "clip", "type": "CLIP", "link": 3 }
+      ],
+      "widgets_values": ["muted chain"]
+    },
+    {
+      "id": 7,
+      "type": "SetNode",
+      "pos": [580, 40],
+      "size": [180, 80],
+      "inputs": [{ "name": "*", "type": "*", "link": 4 }],
+      "outputs": [{ "name": "*", "type": "*", "links": null }],
+      "widgets_values": ["independent"]
+    },
+    {
+      "id": 8,
+      "type": "GetNode",
+      "pos": [580, 190],
+      "size": [180, 80],
+      "outputs": [{ "name": "*", "type": "*", "links": [5] }],
+      "widgets_values": ["independent"]
+    },
+    {
+      "id": 9,
+      "type": "CLIPTextEncode",
+      "pos": [800, 190],
+      "size": [220, 90],
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null,
+          "widget": { "name": "text" }
+        },
+        { "name": "clip", "type": "CLIP", "link": 5 }
+      ],
+      "widgets_values": ["independent"]
+    }
+  ],
+  "links": [
+    [1, 1, 1, 2, 0, "CLIP"],
+    [2, 3, 0, 4, 0, "*"],
+    [3, 5, 0, 6, 1, "CLIP"],
+    [4, 1, 1, 7, 0, "CLIP"],
+    [5, 8, 0, 9, 1, "CLIP"]
+  ],
+  "version": 0.4
+}

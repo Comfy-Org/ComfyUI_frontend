@@ -16,7 +16,7 @@
         class="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-30"
         :style="{
           backgroundImage: `url(${imgSrc})`,
-          filter: 'blur(10px)'
+          filter: 'blur(10px)',
         }"
       ></div>
       <!-- image -->

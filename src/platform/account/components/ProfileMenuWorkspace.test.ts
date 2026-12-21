@@ -1,7 +1,9 @@
 import type { WorkspacePlanSummary } from '@comfyorg/ingest-types'
-import { render, screen, within } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import {
   afterEach,
@@ -10,32 +12,39 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import enMessages from '@/locales/en/main.json'
+import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
-
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
@@ -44,7 +53,13 @@ const WorkspaceSwitcherFlyoutStub = defineComponent({
       <button data-testid="stub-select-workspace" @click="$emit('select')" />
       <button data-testid="stub-create-workspace" @click="$emit('create')" />
     </div>
-  `
+  `,
+})
+
+const WorkspaceProfilePicStub = defineComponent({
+  props: ['subscriptionTier'],
+  template:
+    '<div data-testid="workspace-avatar" :data-tier="subscriptionTier" />',
 })
 
 const ProfileMenuCreditsFlyoutStub = defineComponent({
@@ -56,13 +71,13 @@ const ProfileMenuCreditsFlyoutStub = defineComponent({
         Billing settings
       </button>
     </div>
-  `
+  `,
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 type Served = {
@@ -78,13 +93,13 @@ const defaults: Served = {
   planSummary: { status: 'active', plan_name: 'Pro' },
   balance: { amountMicros: 4_945_000, currency: 'USD' },
   loading: false,
-  accountActionsOnly: false
+  accountActionsOnly: false,
 }
 
 function renderMenu(served: Partial<Served> = {}) {
   const { role, planSummary, balance, loading, accountActionsOnly } = {
     ...defaults,
-    ...served
+    ...served,
   }
   const store = useTeamWorkspaceStore()
   store.initState = 'ready'
@@ -95,35 +110,47 @@ function renderMenu(served: Partial<Served> = {}) {
       name: 'Comfy Team',
       type: 'team',
       role,
+      subscription_tier: 'TEAM',
       created_at: '2026-01-01T00:00:00Z',
       joined_at: '2026-01-01T00:00:00Z',
-      ...(planSummary && { plan_summary: planSummary })
-    }
+      ...(planSummary && { plan_summary: planSummary }),
+    },
   })
   const billing = useBillingContext()
   billing.balance = computed(() => balance)
   billing.isLoading = ref(loading)
 
   const emitted = vi.fn()
-  render(ProfileMenuWorkspace, {
+  const { rerender } = render(ProfileMenuWorkspace, {
     props: { accountActionsOnly, onClose: emitted },
     global: {
       plugins: [getActivePinia()!, i18n],
       stubs: {
         WorkspaceSwitcherFlyout: WorkspaceSwitcherFlyoutStub,
         ProfileMenuCreditsFlyout: ProfileMenuCreditsFlyoutStub,
-        WorkspaceProfilePic: true
-      }
-    }
+        WorkspaceProfilePic: WorkspaceProfilePicStub,
+      },
+    },
   })
-  return { closed: emitted }
+  return { closed: emitted, rerender }
 }
 
 describe('ProfileMenuWorkspace', () => {
   beforeEach(() => {
     useCurrentUser().userDisplayName = computed(() => 'Mariana Martinho')
     useCurrentUser().userEmail = computed(() => 'mariana@comfy.org')
+    useCurrentUser().userPhotoUrl = computed(() => undefined)
     vi.mocked(useBillingContext).mockReturnValue(useBillingContext())
+  })
+
+  it('uses the workspace plan color in the profile menu header', () => {
+    renderMenu()
+
+    const header = screen.getByTestId('workspace-switcher-trigger')
+    expect(within(header).getByTestId('workspace-avatar')).toHaveAttribute(
+      'data-tier',
+      'TEAM',
+    )
   })
 
   describe('the plan line under the workspace name', () => {
@@ -132,38 +159,38 @@ describe('ProfileMenuWorkspace', () => {
       {
         name: 'a member of an active plan',
         served: { role: 'member' },
-        line: 'Pro • Member'
+        line: 'Pro • Member',
       },
       {
         name: 'no plan',
         served: { planSummary: { status: 'no_plan', plan_name: null } },
-        line: 'No plan • Owner'
+        line: 'No plan • Owner',
       },
       {
         name: 'a paused plan',
         served: { planSummary: { status: 'paused', plan_name: 'Pro' } },
-        line: 'Paused • Owner'
+        line: 'Paused • Owner',
       },
       {
         name: 'a renewal payment due',
         served: { planSummary: { status: 'payment_due', plan_name: 'Pro' } },
-        line: 'Payment due • Owner'
+        line: 'Payment due • Owner',
       },
       {
         name: 'an ended plan',
         served: { planSummary: { status: 'ended', plan_name: 'Pro' } },
-        line: 'Plan ended • Owner'
+        line: 'Plan ended • Owner',
       },
       {
         name: 'an active plan whose name is unknown',
         served: { planSummary: { status: 'active', plan_name: null } },
-        line: 'Owner'
+        line: 'Owner',
       },
       {
         name: 'no served summary',
         served: { planSummary: undefined },
-        line: 'Owner'
-      }
+        line: 'Owner',
+      },
     ])('shows "$line" for $name', ({ served, line }) => {
       renderMenu(served)
 
@@ -177,13 +204,13 @@ describe('ProfileMenuWorkspace', () => {
         balance: {
           amountMicros: 100,
           effectiveBalanceMicros: -2_110,
-          currency: 'USD'
-        }
+          currency: 'USD',
+        },
       })
 
       expect(screen.getByTestId('credits-balance')).toHaveTextContent('-')
       expect(
-        screen.queryByTestId('credits-balance-unavailable')
+        screen.queryByTestId('credits-balance-unavailable'),
       ).not.toBeInTheDocument()
     })
 
@@ -195,8 +222,55 @@ describe('ProfileMenuWorkspace', () => {
       expect(dash).toHaveTextContent('—')
       await user.hover(dash)
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        "Couldn't load your balance."
+        "Couldn't load your balance.",
       )
+    })
+
+    it('shows a member a dash and the note instead of the balance', async () => {
+      const user = userEvent.setup()
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false),
+        ),
+      })
+      renderMenu({ balance: null })
+
+      expect(screen.getByTestId('credits-hidden-note')).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the balance.',
+      )
+      const dash = screen.getByTestId('credits-balance-unavailable')
+      expect(dash).toHaveTextContent('—')
+      await user.hover(dash)
+      expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the balance.',
+      )
+    })
+
+    it('shows a skeleton, not the dash or the note, until the capability is known', () => {
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false),
+        ),
+        hasResolvedCapabilities: computed(() => false),
+      })
+      renderMenu({ balance: null })
+
+      expect(screen.getByTestId('credits-balance-skeleton')).toBeVisible()
+      expect(
+        screen.queryByTestId('credits-hidden-note'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('credits-balance-unavailable'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('credits-balance')).not.toBeInTheDocument()
+    })
+
+    it('shows no note to someone who may see the balance', () => {
+      renderMenu({ balance: null })
+
+      expect(
+        screen.queryByTestId('credits-hidden-note'),
+      ).not.toBeInTheDocument()
     })
 
     it('shows no number while the balance loads', () => {
@@ -204,7 +278,7 @@ describe('ProfileMenuWorkspace', () => {
 
       expect(screen.queryByTestId('credits-balance')).not.toBeInTheDocument()
       expect(
-        screen.queryByTestId('credits-balance-unavailable')
+        screen.queryByTestId('credits-balance-unavailable'),
       ).not.toBeInTheDocument()
     })
 
@@ -251,15 +325,15 @@ describe('ProfileMenuWorkspace', () => {
         open: async (user, row) => {
           row.focus()
           await user.keyboard('{Enter}')
-        }
+        },
       },
       {
         name: 'ArrowRight',
         open: async (user, row) => {
           row.focus()
           await user.keyboard('{ArrowRight}')
-        }
-      }
+        },
+      },
     ])(
       'opens on $name and stays open after the pointer and focus leave',
       async ({ open }) => {
@@ -272,7 +346,7 @@ describe('ProfileMenuWorkspace', () => {
         expect(credits).toHaveAttribute('aria-expanded', 'true')
         expect(useSettingsDialog().show).not.toHaveBeenCalled()
         expect(closed).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for<{ name: string; dismiss: (user: UserEvent) => Promise<void> }>([
@@ -280,8 +354,8 @@ describe('ProfileMenuWorkspace', () => {
       {
         name: 'a click outside it',
         dismiss: (user) =>
-          user.click(screen.getByTestId('current-user-identity'))
-      }
+          user.click(screen.getByTestId('current-user-identity')),
+      },
     ])('closes on $name', async ({ dismiss }) => {
       const { user, credits } = setup()
       await user.click(credits)
@@ -327,7 +401,7 @@ describe('ProfileMenuWorkspace', () => {
       await user.click(credits)
 
       expect(
-        screen.queryByTestId('workspace-switcher-panel')
+        screen.queryByTestId('workspace-switcher-panel'),
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('credits-flyout')).toBeInTheDocument()
     })
@@ -335,7 +409,7 @@ describe('ProfileMenuWorkspace', () => {
     describe('opened from the keyboard', () => {
       const flyoutAction = (name: string) =>
         within(screen.getByTestId('credits-flyout')).getByRole('button', {
-          name
+          name,
         })
 
       it.for(['{Enter}', '{ArrowRight}'])(
@@ -347,7 +421,7 @@ describe('ProfileMenuWorkspace', () => {
           await user.keyboard(key)
 
           expect(flyoutAction('Add credits')).toHaveFocus()
-        }
+        },
       )
 
       it('lets Tab reach every action and keeps focus inside the flyout', async () => {
@@ -368,7 +442,7 @@ describe('ProfileMenuWorkspace', () => {
         credits.focus()
         await user.keyboard('{Enter}')
         expect(
-          screen.getByRole('dialog', { name: 'Credits' })
+          screen.getByRole('dialog', { name: 'Credits' }),
         ).toBeInTheDocument()
         await user.keyboard('{Escape}')
         await settleHoverTimers()
@@ -379,7 +453,7 @@ describe('ProfileMenuWorkspace', () => {
 
         expect(screen.getByTestId('credits-flyout')).toBeInTheDocument()
         expect(
-          screen.queryByRole('dialog', { name: 'Credits' })
+          screen.queryByRole('dialog', { name: 'Credits' }),
         ).not.toBeInTheDocument()
       })
 
@@ -389,7 +463,7 @@ describe('ProfileMenuWorkspace', () => {
         await user.keyboard('{Enter}')
 
         expect(
-          screen.getByRole('dialog', { name: 'Credits' })
+          screen.getByRole('dialog', { name: 'Credits' }),
         ).toBeInTheDocument()
       })
 
@@ -400,7 +474,7 @@ describe('ProfileMenuWorkspace', () => {
         credits.focus()
         await settleHoverTimers()
         expect(
-          screen.getByRole('dialog', { name: 'Credits' })
+          screen.getByRole('dialog', { name: 'Credits' }),
         ).toBeInTheDocument()
 
         await user.keyboard('{Enter}')
@@ -424,6 +498,48 @@ describe('ProfileMenuWorkspace', () => {
       })
     })
 
+    it('reports payment recovery once when the hover preview is pinned', async () => {
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(true)
+      const { user, credits } = setup()
+
+      await user.hover(credits)
+      await settleHoverTimers()
+      await user.click(credits)
+      await settleHoverTimers()
+
+      expect(credits).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'credits_flyout' }),
+      )
+    })
+
+    it('reports payment recovery only while the credits flyout is on screen', async () => {
+      const available = ref(false)
+      useBillingCapabilities().paymentRecoveryAvailable =
+        paymentRecoveryAvailableFact(available)
+      const { user, credits, rerender } = setup()
+
+      await user.click(credits)
+      await settleHoverTimers()
+      await rerender({ accountActionsOnly: true })
+      available.value = true
+      await nextTick()
+
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+
+      await rerender({ accountActionsOnly: false })
+
+      expect(screen.getByTestId('credits-flyout')).toBeInTheDocument()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryShown,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ surface: 'credits_flyout' }),
+      )
+    })
+
     it('previews on hover and closes once the pointer moves on', async () => {
       const { user, credits } = setup()
 
@@ -434,7 +550,7 @@ describe('ProfileMenuWorkspace', () => {
       const identity = screen.getByTestId('current-user-identity')
       await user.pointer([
         { target: identity, coords: { clientX: 0, clientY: 300 } },
-        { target: identity, coords: { clientX: 0, clientY: 600 } }
+        { target: identity, coords: { clientX: 0, clientY: 600 } },
       ])
       await settleHoverTimers()
       expect(screen.queryByTestId('credits-flyout')).not.toBeInTheDocument()
@@ -460,7 +576,7 @@ describe('ProfileMenuWorkspace', () => {
       'Subscribe',
       'Plans & pricing',
       'Manage plan',
-      'Partner Nodes pricing'
+      'Partner Nodes pricing',
     ]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
@@ -472,8 +588,56 @@ describe('ProfileMenuWorkspace', () => {
 
     const identity = screen.getByTestId('current-user-identity')
     expect(within(identity).getByText('M')).toBeInTheDocument()
+    expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
     expect(within(identity).getByText('Mariana Martinho')).toBeInTheDocument()
     expect(within(identity).getByText('mariana@comfy.org')).toBeInTheDocument()
+  })
+
+  it('shows the account photo instead of the monogram', () => {
+    useCurrentUser().userPhotoUrl = computed(
+      () => 'https://example.com/mariana.jpg',
+    )
+    renderMenu()
+
+    const identity = screen.getByTestId('current-user-identity')
+    expect(within(identity).getByRole('img')).toHaveAttribute(
+      'src',
+      'https://example.com/mariana.jpg',
+    )
+    expect(within(identity).queryByText('M')).not.toBeInTheDocument()
+  })
+
+  it('falls back to the monogram when the account photo fails to load', async () => {
+    useCurrentUser().userPhotoUrl = computed(
+      () => 'https://example.com/broken.jpg',
+    )
+    renderMenu()
+
+    const identity = screen.getByTestId('current-user-identity')
+    await fireEvent.error(within(identity).getByRole('img'))
+
+    expect(within(identity).getByText('M')).toBeInTheDocument()
+    expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('offers Create project in the redesigned menu when projects are on', async () => {
+    renderMenu()
+
+    expect(
+      await screen.findByRole('button', { name: 'New project' }),
+    ).toBeInTheDocument()
+  })
+
+  it('has no Create project entry when the server says projects are off', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available'),
+    )
+    renderMenu()
+
+    await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('button', { name: 'New project' }),
+    ).not.toBeInTheDocument()
   })
 
   it('toggles the workspace switcher from the header row', async () => {
@@ -486,7 +650,7 @@ describe('ProfileMenuWorkspace', () => {
 
     await user.click(trigger)
     expect(
-      screen.queryByTestId('workspace-switcher-panel')
+      screen.queryByTestId('workspace-switcher-panel'),
     ).not.toBeInTheDocument()
   })
 
@@ -550,8 +714,8 @@ describe('ProfileMenuWorkspace', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'billing',
         errorType: 'error_refreshing_balance',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
     expect(reportError).toHaveBeenCalledOnce()
   })
@@ -562,17 +726,30 @@ describe('ProfileMenuWorkspace', () => {
     expect(screen.getByTestId('user-settings-menu-item')).toBeInTheDocument()
     expect(screen.getByTestId('logout-menu-item')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('workspace-switcher-trigger')
+      screen.queryByTestId('workspace-switcher-trigger'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('credits-menu-item')).not.toBeInTheDocument()
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
+  })
+
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {}),
+    )
+    const user = userEvent.setup()
+    const { closed } = renderMenu()
+
+    await user.click(screen.getByTestId('logout-menu-item'))
+
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(closed).toHaveBeenCalledOnce()
   })
 
   describe('with a Desktop host session', () => {
     const signedIn = {
       status: 'signed_in',
       userId: 'host-user',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     } as const
     const hostBridge = (canSwitch: boolean): DesktopHostAuthBridge => ({
       getState: async () => signedIn,
@@ -580,23 +757,23 @@ describe('ProfileMenuWorkspace', () => {
       requestSignIn: async () => signedIn,
       signOut: async () => ({ status: 'signed_out' }),
       ...(canSwitch && { switchWorkspace: async () => signedIn }),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
     })
 
     afterEach(() => stopDesktopHostSession())
 
     it.for([
       { name: 'offers the switcher when Desktop can switch', canSwitch: true },
-      { name: 'shows a fixed workspace on an older Desktop', canSwitch: false }
+      { name: 'shows a fixed workspace on an older Desktop', canSwitch: false },
     ])('$name', async ({ canSwitch }) => {
       await startDesktopHostSession(hostBridge(canSwitch))
       renderMenu()
 
       expect(screen.queryByTestId('workspace-switcher-trigger') !== null).toBe(
-        canSwitch
+        canSwitch,
       )
       expect(screen.queryByTestId('workspace-context-row') !== null).toBe(
-        !canSwitch
+        !canSwitch,
       )
     })
   })

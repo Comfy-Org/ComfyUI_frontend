@@ -1,8 +1,10 @@
-import { hdrPreviewAssetUrl, isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isImageResult } from '@/utils/resultItem'
+import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 
 function resultItemUrlParams(item: AugmentedResultItem): URLSearchParams {
   const params = new URLSearchParams()
@@ -28,7 +30,7 @@ interface ResultItemPreviewUrlOptions {
 
 export function resultItemPreviewUrl(
   item: AugmentedResultItem,
-  options: ResultItemPreviewUrlOptions = {}
+  options: ResultItemPreviewUrlOptions = {},
 ): string {
   if (isHdrImageFilename(item.filename))
     return (
@@ -45,7 +47,7 @@ export function resultItemPreviewUrl(
 }
 
 export function resultItemVhsAdvancedPreviewUrl(
-  item: AugmentedResultItem
+  item: AugmentedResultItem,
 ): string {
   return api.apiURL('/viewvideo?' + resultItemUrlParams(item))
 }
@@ -56,7 +58,7 @@ export function resultItemUrlWithTimestamp(item: AugmentedResultItem): string {
 
 export function findResultIndexByUrl(
   items: readonly AugmentedResultItem[],
-  url?: string
+  url?: string,
 ): number {
   if (!url) return 0
   const idx = items.findIndex((item) => resultItemUrl(item) === url)

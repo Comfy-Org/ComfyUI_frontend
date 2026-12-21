@@ -1,34 +1,32 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Request } from '@playwright/test'
-
-import type {
-  AgentPostMessageRequest,
-  AgentRunMode,
-  UploadImageResponse
-} from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
+import type {
+  AgentPostMessageRequest,
+  AgentRunMode,
+  UploadImageResponse,
+} from '@comfyorg/ingest-types'
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import MARKER_WORKFLOW_ASSET from '@e2e/assets/agent/embedded-workflow-marker.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest,
   bootAgentApp,
   loadIntoBootWorkflow,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import MARKER_WORKFLOW_ASSET from '@e2e/assets/agent/embedded-workflow-marker.json' with { type: 'json' }
-import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBearingPng'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBearingPng'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
+
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const CURRENT_WORKFLOW_ID = '5e7f8a9b-2c3d-44e6-97f8-9a0b1c2d3e4f'
 const IMPORTED_WORKFLOW_ID = '9b8c7d6e-5f40-4321-8b9c-6d7e5f403b1c'
@@ -60,34 +58,34 @@ const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: [],
     output_is_list: [],
-    output_name: []
-  }
+    output_name: [],
+  },
 }
 
 function markerWorkflow(
   id: number,
-  title: string
+  title: string,
 ): WorkflowJSON & ComfyWorkflowJSON {
   const asset = zComfyWorkflow.parse(MARKER_WORKFLOW_ASSET)
   return {
     ...asset,
     last_node_id: id,
     extra: asset.extra ?? undefined,
-    nodes: asset.nodes.map((node) => ({ ...node, id, title }))
+    nodes: asset.nodes.map((node) => ({ ...node, id, title })),
   }
 }
 
 const CURRENT_WORKFLOW = markerWorkflow(
   CURRENT_CANVAS_NODE_ID,
-  CURRENT_CANVAS_TITLE
+  CURRENT_CANVAS_TITLE,
 )
 const EMBEDDED_WORKFLOW = markerWorkflow(
   EMBEDDED_WORKFLOW_NODE_ID,
-  EMBEDDED_WORKFLOW_TITLE
+  EMBEDDED_WORKFLOW_TITLE,
 )
 const IMPORTED_RESULT = markerWorkflow(
   IMPORTED_RESULT_NODE_ID,
-  IMPORTED_RESULT_TITLE
+  IMPORTED_RESULT_TITLE,
 )
 
 const ATTACHED_IMAGE = createWorkflowBearingPng({ workflow: EMBEDDED_WORKFLOW })
@@ -101,7 +99,7 @@ async function uploadedFile(request: Request): Promise<UploadedFile> {
   const body = request.postDataBuffer()
   if (!body) throw new Error('The attachment upload has no body')
   const form = await new Response(new Uint8Array(body), {
-    headers: { 'content-type': request.headers()['content-type'] ?? '' }
+    headers: { 'content-type': request.headers()['content-type'] ?? '' },
   }).formData()
   const file = form.get('image')
   if (!(file instanceof File))
@@ -122,7 +120,7 @@ function hasEmbeddedWorkflowMarker(value: unknown): boolean {
       'type' in node &&
       node.type === MARKER_TYPE &&
       'title' in node &&
-      node.title === EMBEDDED_WORKFLOW_TITLE
+      node.title === EMBEDDED_WORKFLOW_TITLE,
   )
 }
 
@@ -142,7 +140,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
     'workflow_id' | 'attachments'
   > = {
     workflow_id: CURRENT_WORKFLOW_ID,
-    attachments: [UPLOADED_IMAGE_REF, UPLOADED_WORKFLOW_REF]
+    attachments: [UPLOADED_IMAGE_REF, UPLOADED_WORKFLOW_REF],
   }
 
   private readonly hostSocket: AgentFollowerHostSocket
@@ -151,12 +149,12 @@ class AgentEmbeddedWorkflowAttachmentFixture {
 
   constructor(private readonly page: Page) {
     const host = new HostDoc(IMPORTED_WORKFLOW_ID, IMPORTED_RESULT, {
-      types: {}
+      types: {},
     })
     this.hostSocket = new AgentFollowerHostSocket(
       page,
       IMPORTED_WORKFLOW_ID,
-      host
+      host,
     )
     const vueNodes = new VueNodeHelpers(page)
     this.activeCanvasNode = vueNodes
@@ -177,18 +175,18 @@ class AgentEmbeddedWorkflowAttachmentFixture {
     const accepted: AgentTurnAccepted = {
       thread_id: THREAD_ID,
       message_id: MESSAGE_ID,
-      workflow_id: IMPORTED_WORKFLOW_ID
+      workflow_id: IMPORTED_WORKFLOW_ID,
     }
 
     await this.hostSocket.install()
     await this.page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await this.page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(emptyAgentThreadList()))
+      route.fulfill(jsonRoute(emptyAgentThreadList())),
     )
     await this.page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     await this.page.route('**/api/upload/image', async (route) => {
       const file = await uploadedFile(route.request())
@@ -197,7 +195,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
       const upload: UploadImageResponse = {
         name: isDerived ? UPLOADED_WORKFLOW_REF : UPLOADED_IMAGE_REF,
         subfolder: '',
-        type: 'input'
+        type: 'input',
       }
       return route.fulfill(jsonRoute(upload))
     })
@@ -205,7 +203,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
       if (route.request().method() !== 'POST')
         return route.fulfill(jsonRoute([]))
       const parsed = zAgentPostMessageRequest.safeParse(
-        route.request().postDataJSON()
+        route.request().postDataJSON(),
       )
       this.postedTurnValue = parsed.success
         ? parsed.data
@@ -218,18 +216,18 @@ class AgentEmbeddedWorkflowAttachmentFixture {
       vueNodes: true,
       beforeNavigate: async (page) => {
         await mockWorkflowPersistence(page, CURRENT_WORKFLOW_ID)
-      }
+      },
     })
     await loadIntoBootWorkflow(this.page, CURRENT_WORKFLOW)
   }
 
   async attachImage(): Promise<void> {
+    await this.topbar.saveWorkflowAs('Unsaved Workflow')
     await this.agentPanel.open()
-    await this.agentPanel.selectWorkflow()
     await this.agentPanel.fileInput.setInputFiles({
       name: IMAGE_NAME,
       mimeType: 'image/png',
-      buffer: ATTACHED_IMAGE
+      buffer: ATTACHED_IMAGE,
     })
   }
 
@@ -269,12 +267,12 @@ class AgentEmbeddedWorkflowAttachmentFixture {
         workflow_id: IMPORTED_WORKFLOW_ID,
         name: IMPORTED_NAME,
         thread_id: THREAD_ID,
-        message_id: MESSAGE_ID
-      }
+        message_id: MESSAGE_ID,
+      },
     })
     this.hostSocket.send({
       type: 'agent_message_done',
-      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+      data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
     })
     await this.hostSocket.waitForSubscribe()
   }
@@ -287,5 +285,5 @@ export const agentEmbeddedWorkflowAttachmentTest = agentTest.extend<{
     const fixture = new AgentEmbeddedWorkflowAttachmentFixture(page)
     await fixture.setup(agentFlagEnabled)
     await use(fixture)
-  }
+  },
 })

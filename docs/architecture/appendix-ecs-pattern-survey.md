@@ -3,7 +3,7 @@
 Status: Historical survey with current conclusions
 Verified: 2026-08-20 against `13a302eadda871b939b148ecb87e3d845ceefff2`
 
-The original appendix analyzed a central `src/world` prototype. That prototype,
+The original appendix analyzed a central src/world prototype. That prototype,
 its `ComponentKey`, entity-ID factories, widget component module, and proposed
 command executor were deleted by PR 12617. They are historical and must not be
 read as aliases for current dedicated stores.
@@ -64,7 +64,7 @@ keys. There is no central World or universal entity-ID representation.
 
 ## References
 
-- [ADR-ECS-0008: Entity Component System](../adr/ECS-0008-entity-component-system.md)
+- [ADR-ECS-entity-component-system: Entity Component System](../adr/ECS-entity-component-system.md)
 - [ECS target architecture](ecs-target-architecture.md)
 - [ECS migration plan](ecs/ecs-migration-plan.md)
 - [Proto-ECS stores](proto-ecs-stores.md)

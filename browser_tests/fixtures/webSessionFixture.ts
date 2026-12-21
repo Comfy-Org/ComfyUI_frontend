@@ -1,27 +1,25 @@
-import type { Request } from '@playwright/test'
-
 import type {
   ExchangeTokenRequest,
-  ListMembersResponse
+  ListMembersResponse,
 } from '@comfyorg/ingest-types'
 import { zExchangeTokenRequest } from '@comfyorg/ingest-types/zod'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   WEB_SESSION,
   WEB_SESSION_COOKIE,
   WEB_SESSION_MINT,
-  currentWorkspace
+  currentWorkspace,
 } from '@e2e/fixtures/data/webSession'
 import {
   TEAM_WORKSPACE,
-  WORKSPACE_SWITCHER_WORKSPACES
+  WORKSPACE_SWITCHER_WORKSPACES,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
+import type { Request } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -50,7 +48,7 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
         mints.push({
           body: zExchangeTokenRequest.parse(request.postDataJSON()),
           authorization: headers['authorization'],
-          workspace: headers['x-comfy-workspace-id']
+          workspace: headers['x-comfy-workspace-id'],
         })
       }
     })
@@ -102,9 +100,9 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
       tokenMints,
       workspaceReads,
       firebaseRequests,
-      credentialedFeatureReads
+      credentialedFeatureReads,
     },
-    use
+    use,
   ) => {
     void tokenMints
     void firebaseRequests
@@ -123,7 +121,7 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
     })
 
     await page.route('**/api/auth/token', (route) =>
-      route.fulfill(jsonRoute(WEB_SESSION_MINT))
+      route.fulfill(jsonRoute(WEB_SESSION_MINT)),
     )
 
     await mockBilling(page, { workspaceId: TEAM_WORKSPACE.id })
@@ -134,9 +132,9 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
       route.fulfill({
         json: {
           members: [],
-          pagination: { offset: 0, limit: 50, total: 0, has_more: false }
-        } satisfies ListMembersResponse
-      })
+          pagination: { offset: 0, limit: 50, total: 0, has_more: false },
+        } satisfies ListMembersResponse,
+      }),
     )
 
     await page.route('**/api/workspaces/current', async (route) => {
@@ -144,7 +142,7 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
         .request()
         .headerValue('x-comfy-workspace-id')
       const workspace = WORKSPACE_SWITCHER_WORKSPACES.find(
-        ({ id }) => id === workspaceId
+        ({ id }) => id === workspaceId,
       )
       if (!workspace) {
         await route.fulfill({ status: 404 })
@@ -155,10 +153,6 @@ export const webSessionTest = comfyPageFixture.extend<WebSessionFixtures>({
 
     await context.addCookies([{ ...WEB_SESSION_COOKIE, url: APP_URL }])
 
-    try {
-      await use(page)
-    } finally {
-      await page.unrouteAll({ behavior: 'ignoreErrors' })
-    }
-  }
+    await use(page)
+  },
 })

@@ -1,15 +1,14 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { loadIntoBootWorkflow } from '@e2e/fixtures/agentPanelFixture'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 function highest(values: readonly unknown[]): number {
   return values.reduce<number>(
     (max, value) => (typeof value === 'number' && value > max ? value : max),
-    0
+    0,
   )
 }
 
@@ -25,7 +24,7 @@ function seedAsComfyWorkflow(seed: WorkflowJSON): ComfyWorkflowJSON {
   return zComfyWorkflow.parse({
     last_node_id: highest(seed.nodes.map((node) => node.id)),
     last_link_id: highest(
-      seed.links.map((link) => (Array.isArray(link) ? link[0] : undefined))
+      seed.links.map((link) => (Array.isArray(link) ? link[0] : undefined)),
     ),
     version: 0.4,
     ...seed,
@@ -34,20 +33,20 @@ function seedAsComfyWorkflow(seed: WorkflowJSON): ComfyWorkflowJSON {
       order,
       mode: 0,
       properties: {},
-      ...node
-    }))
+      ...node,
+    })),
   })
 }
 
 function liveNodeIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    window.app!.graph.nodes.map((node) => String(node.id)).sort()
+    window.app!.graph.nodes.map((node) => String(node.id)).sort(),
   )
 }
 
 export async function loadSeedIntoActiveTab(
   page: Page,
-  seed: WorkflowJSON
+  seed: WorkflowJSON,
 ): Promise<void> {
   await loadIntoBootWorkflow(page, seedAsComfyWorkflow(seed))
   await expect

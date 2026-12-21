@@ -1,15 +1,13 @@
 <template>
   <div class="relative" @pointerdown.stop>
-    <div class="mb-4">
-      <Button
-        class="w-full border-0"
-        :disabled="isRecording || readonly"
-        @click="handleStartRecording"
-      >
-        {{ t('g.startRecording', 'Start Recording') }}
-        <i-lucide:mic class="ml-1" />
-      </Button>
-    </div>
+    <Button
+      class="mb-4 flex w-full border-0"
+      :disabled="isRecording || readonly"
+      @click="handleStartRecording"
+    >
+      {{ t('g.startRecording', 'Start Recording') }}
+      <i-lucide:mic class="ml-1" />
+    </Button>
     <div
       v-if="isRecording || isPlaying || recordedURL"
       class="flex h-14 w-full min-w-0 items-center gap-2 rounded-lg bg-node px-3 text-muted-foreground"
@@ -82,19 +80,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
-import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { isDOMWidget } from '@/scripts/domWidget'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import { useAudioPlayback } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioPlayback'
 import { useAudioRecorder } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'
 import { useAudioWaveform } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'
+import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
+import { isDOMWidget } from '@/scripts/domWidget'
 import { formatTime } from '@/utils/formatUtil'
 
 const { t } = useI18n()
@@ -117,13 +114,13 @@ const recorder = useAudioRecorder({
   },
   onError: () => {
     useToast().warning(t('g.micPermissionDenied'))
-  }
+  },
 })
 
 const waveform = useAudioWaveform({
   barCount: 18,
   minHeight: 4,
-  maxHeight: 32
+  maxHeight: 32,
 })
 
 const playback = useAudioPlayback(audioRef, {
@@ -132,7 +129,7 @@ const playback = useAudioPlayback(audioRef, {
     if (!isPlaying.value && !isRecording.value) {
       timer.value = Math.floor(duration)
     }
-  }
+  },
 })
 
 // Timer for recording
@@ -142,7 +139,7 @@ const { pause: pauseTimer, resume: resumeTimer } = useIntervalFn(
     timer.value += 1
   },
   1000,
-  { immediate: false }
+  { immediate: false },
 )
 
 // Destructure for template access

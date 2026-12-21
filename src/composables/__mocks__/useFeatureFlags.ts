@@ -24,12 +24,14 @@ const defaultFlags: FeatureFlags = {
   nodeReplacementsEnabled: false,
   deployToCloud: false,
   openOnCloudEnabled: false,
+  openOnCloudModelUploadEnabled: false,
   openOnCloudUseLocalAgentEnabled: false,
   nodeLibraryEssentialsEnabled: false,
   comfyHubUploadEnabled: false,
   comfyHubProfileGateEnabled: false,
   deploymentCompatibilityMarksEnabled: false,
   lateCustomNodesEnabled: false,
+  customDeploymentsEditorEnabled: false,
   runtimeLibraryModelsEnabled: false,
   modelUploadFolders: [],
   hostedBillingDestination: 'stripe',
@@ -38,25 +40,32 @@ const defaultFlags: FeatureFlags = {
   ssoEnabled: false,
   webSessionLapseRecoveryEnabled: false,
   localWebSsoEnabled: false,
+  localMcpConnectEnabled: false,
   billingControlEnabled: false,
   memberCreditLimitsEnabled: false,
+  workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
+  billingAddressCorrectionEnabled: false,
+  taxExemptionUploadEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
-  pricingTableFallback: false,
+  autoTopUpTaxNoticeEnabled: false,
   oauthConsentSwitchAccountEnabled: false,
   v1PaymentRecovery: false,
   signupTurnstileMode: 'off',
   supportsModelTypeTags: false,
   assetsEnabled: false,
+  assetManagementEnabled: false,
+  assetFoldersEnabled: false,
+  assetSearchEnabled: false,
   agentCrdtDebugEnabled: false,
-  agentInAppExperienceEnabled: false
+  agentInAppExperienceEnabled: false,
 }
 
 const featureFlags: ReturnType<typeof realUseFeatureFlags> = {
   flags: reactive({ ...defaultFlags }),
-  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue))
+  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue)),
 }
 
 export const useFeatureFlags = vi.fn(() => {

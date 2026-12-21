@@ -1,17 +1,17 @@
-import { computed } from 'vue'
-
 import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
-
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AgentCreditUsageVariant } from '@comfyorg/telemetry/types'
+import { computed } from 'vue'
+
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 export const CREDIT_USAGE_SUMMARY_FLAG = 'agent-credit-usage-summary'
-const assignmentSchema =
-  zGetFeaturesResponse.shape[CREDIT_USAGE_SUMMARY_FLAG].catch('control')
+const assignmentSchema = zGetFeaturesResponse.shape[CREDIT_USAGE_SUMMARY_FLAG]
+  .catch('control')
+  .default('control')
 
 function resolveAssignment(): {
   assignment: AgentCreditUsageVariant
@@ -30,7 +30,7 @@ function resolveAssignment(): {
   return {
     assignment: assignmentSchema.parse(candidate),
     hasQaOverride: override !== undefined,
-    hasServedAssignment: candidate === 'control' || candidate === 'treatment'
+    hasServedAssignment: candidate === 'control' || candidate === 'treatment',
   }
 }
 
@@ -59,13 +59,13 @@ export function useCreditUsageSummary() {
     panelStore.reportedCreditUsageExposure = true
     useTelemetry()?.trackAgentCreditUsageExposure({
       variant: assignment.value,
-      [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: assignment.value
+      [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: assignment.value,
     })
   }
 
   return {
     assignment,
     showSummary: computed(() => assignment.value === 'treatment'),
-    expose
+    expose,
   }
 }

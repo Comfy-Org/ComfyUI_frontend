@@ -1,31 +1,29 @@
-import { expect } from '@playwright/test'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
-
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_NODE_IDS,
-  emptySeed
+  emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = '3601a000-0000-4000-8000-000000000001'
 const THREAD_ID = '3601a000-0000-4000-8000-000000000002'
@@ -41,7 +39,7 @@ const SAMPLER_WIDGETS = [
   'cfg',
   'sampler_name',
   'scheduler',
-  'denoise'
+  'denoise',
 ]
 const LOAD_IMAGE_WIDGETS = ['image', 'upload']
 const AGENT_IMAGE = 'agent-1.png'
@@ -57,8 +55,8 @@ export const HAND_SET: HandSetValues = { cfg: 4.5, steps: 33 }
 const catalog: WidgetCatalog = {
   types: {
     KSampler: { widget_order: SAMPLER_WIDGETS },
-    LoadImage: { widget_order: LOAD_IMAGE_WIDGETS }
-  }
+    LoadImage: { widget_order: LOAD_IMAGE_WIDGETS },
+  },
 }
 
 const nodeDefs = {
@@ -68,10 +66,10 @@ const nodeDefs = {
     input: {
       required: {
         image: [[AGENT_IMAGE], { image_upload: true }],
-        upload: ['IMAGEUPLOAD', {}]
-      }
-    }
-  }
+        upload: ['IMAGEUPLOAD', {}],
+      },
+    },
+  },
 }
 
 function addSamplerNode(nodeId: number): RecordedGraphOperation {
@@ -97,11 +95,11 @@ function addSamplerNode(nodeId: number): RecordedGraphOperation {
         AGENT_SET.cfg,
         'euler',
         'normal',
-        1
-      ]
+        1,
+      ],
     },
     node_id: nodeId,
-    class_type: 'KSampler'
+    class_type: 'KSampler',
   }
 }
 
@@ -121,28 +119,28 @@ function addLoadImage(nodeId: number): RecordedGraphOperation {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: [AGENT_IMAGE, 'image']
+      widgets_values: [AGENT_IMAGE, 'image'],
     },
     node_id: nodeId,
-    class_type: 'LoadImage'
+    class_type: 'LoadImage',
   }
 }
 
 function valuesFrom(
-  nodes: ReadonlyArray<{ id: unknown; widgets_values?: unknown }>
+  nodes: ReadonlyArray<{ id: unknown; widgets_values?: unknown }>,
 ): HandSetValues {
   const values = nodes.find(
-    (node) => Number(node.id) === SAMPLER_ID
+    (node) => Number(node.id) === SAMPLER_ID,
   )?.widgets_values
   const widgets: unknown[] = Array.isArray(values) ? values : []
   return {
     cfg: widgets[SAMPLER_WIDGETS.indexOf('cfg')],
-    steps: widgets[SAMPLER_WIDGETS.indexOf('steps')]
+    steps: widgets[SAMPLER_WIDGETS.indexOf('steps')],
   }
 }
 
 export function draftValues(
-  post: AgentPostMessageRequest
+  post: AgentPostMessageRequest,
 ): HandSetValues | null {
   const content: unknown = post.draft?.content
   if (typeof content !== 'object' || content === null) return null
@@ -153,7 +151,7 @@ export function draftValues(
 function done(messageId: string): AgentWsEvent {
   return {
     type: 'agent_message_done',
-    data: { thread_id: THREAD_ID, message_id: messageId, usage: null }
+    data: { thread_id: THREAD_ID, message_id: messageId, usage: null },
   }
 }
 
@@ -166,7 +164,7 @@ class AgentHandSetWidgetsScenario {
     request: APIRequestContext,
     private readonly host: HostDoc,
     public readonly hostSocket: AgentFollowerHostSocket,
-    private readonly posts: AgentPostMessageRequest[]
+    private readonly posts: AgentPostMessageRequest[],
   ) {
     this.comfyPage = new ComfyPage(page, request)
     this.panel = new AgentPanel(page)
@@ -185,7 +183,7 @@ class AgentHandSetWidgetsScenario {
             ?.widgets?.find((candidate) => candidate.name === name)?.value
         return { cfg: widget('cfg'), steps: widget('steps') }
       },
-      { samplerId: toNodeId(SAMPLER_ID) }
+      { samplerId: toNodeId(SAMPLER_ID) },
     )
   }
 
@@ -195,11 +193,13 @@ class AgentHandSetWidgetsScenario {
 
   async agentBuildsNodes(): Promise<void> {
     await this.panel.open()
-    await this.panel.selectWorkflow()
     await this.panel.sendMessage('Add a KSampler and a Load Image node.')
     await this.hostSocket.waitForSubscribe()
     this.hostSocket.send(
-      this.host.apply([addSamplerNode(SAMPLER_ID), addLoadImage(LOAD_IMAGE_ID)])
+      this.host.apply([
+        addSamplerNode(SAMPLER_ID),
+        addLoadImage(LOAD_IMAGE_ID),
+      ]),
     )
     this.hostSocket.send(done(FIRST_MESSAGE_ID))
     await expect.poll(() => this.canvasValues()).toEqual(AGENT_SET)
@@ -211,11 +211,11 @@ class AgentHandSetWidgetsScenario {
     const sampler = this.comfyPage.vueNodes.getNodeLocator(String(SAMPLER_ID))
     await this.comfyPage.vueNodes.setInputNumberValue(
       this.comfyPage.vueNodes.getWidgetRowByLabel(sampler, 'cfg'),
-      String(HAND_SET.cfg)
+      String(HAND_SET.cfg),
     )
     await this.comfyPage.vueNodes.setInputNumberValue(
       this.comfyPage.vueNodes.getWidgetRowByLabel(sampler, 'steps'),
-      String(HAND_SET.steps)
+      String(HAND_SET.steps),
     )
     await expect.poll(() => this.canvasValues()).toEqual(HAND_SET)
   }
@@ -229,12 +229,19 @@ class AgentHandSetWidgetsScenario {
   }
 
   async askQuestion(): Promise<AgentPostMessageRequest> {
+    const accepted = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /\/api\/agent\/threads\/[^/]+\/messages$/.test(response.url()),
+    )
     await this.panel.sendMessage(QUESTION)
     await expect.poll(() => this.posts.length).toBe(2)
+    await accepted
     return this.posts[1]
   }
 
   async finishQuestionTurn(): Promise<void> {
+    await expect(this.panel.stopButton).toBeVisible()
     this.hostSocket.send(done(SECOND_MESSAGE_ID))
     await expect(this.panel.sendButton).toBeVisible()
   }
@@ -264,18 +271,18 @@ export const agentHandSetWidgetsTest =
         page,
         WORKFLOW_ID,
         host,
-        'apply'
+        'apply',
       )
       const posts: AgentPostMessageRequest[] = []
 
       await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute(nodeDefs))
+        route.fulfill(jsonRoute(nodeDefs)),
       )
       await hostSocket.install()
       await mockAgentTurnApi(page, {
         thread_id: THREAD_ID,
         message_id: FIRST_MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() !== 'POST') return route.fallback()
@@ -286,19 +293,19 @@ export const agentHandSetWidgetsTest =
             thread_id: THREAD_ID,
             message_id:
               posts.length === 1 ? FIRST_MESSAGE_ID : SECOND_MESSAGE_ID,
-            workflow_id: WORKFLOW_ID
-          })
+            workflow_id: WORKFLOW_ID,
+          }),
         )
       })
       await page.setViewportSize({ width: 1920, height: 1280 })
       await bootAgentApp(page, true, {
         objectInfo: 'server',
-        settings: { 'Comfy.Graph.CanvasInfo': false }
+        settings: { 'Comfy.Graph.CanvasInfo': false },
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
 
       await use(
-        new AgentHandSetWidgetsScenario(page, request, host, hostSocket, posts)
+        new AgentHandSetWidgetsScenario(page, request, host, hostSocket, posts),
       )
-    }
+    },
   })

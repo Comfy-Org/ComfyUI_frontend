@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createMockLGraphNode,
-  createMockNodeInputSlot
+  createMockNodeInputSlot,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
   shouldHideLinkedCoreMediaInputActions,
-  shouldHideLinkedCoreMediaInputPreview
+  shouldHideLinkedCoreMediaInputPreview,
 } from './linkedCoreMediaUtils'
 
 interface MediaNodeOptions {
@@ -21,7 +21,7 @@ interface MediaNodeOptions {
 function mediaNode({
   isCoreNode = true,
   linkedInputName,
-  nodeClass
+  nodeClass,
 }: MediaNodeOptions): LGraphNode {
   const selectorWidget = linkedInputName
     ? { name: linkedInputName, options: {}, type: 'combo', y: 0 }
@@ -29,20 +29,20 @@ function mediaNode({
   const selectorInput = linkedInputName
     ? createMockNodeInputSlot({
         name: linkedInputName,
-        widget: { name: linkedInputName }
+        widget: { name: linkedInputName },
       })
     : undefined
 
   return createMockLGraphNode({
     constructor: {
       comfyClass: nodeClass,
-      nodeData: { isCoreNode }
+      nodeData: { isCoreNode },
     },
     getSlotFromWidget: (widget: unknown) =>
       widget === selectorWidget ? selectorInput : undefined,
     inputs: selectorInput ? [selectorInput] : [],
     isInputConnected: vi.fn(() => linkedInputName !== undefined),
-    widgets: selectorWidget ? [selectorWidget] : []
+    widgets: selectorWidget ? [selectorWidget] : [],
   })
 }
 
@@ -50,7 +50,7 @@ describe('linked core media loader matching', () => {
   it('matches core LoadAudio by its exact selector', () => {
     const node = mediaNode({
       linkedInputName: 'audio',
-      nodeClass: 'LoadAudio'
+      nodeClass: 'LoadAudio',
     })
 
     expect(shouldHideLinkedCoreLoadAudioPlayer(node)).toBe(true)
@@ -60,7 +60,7 @@ describe('linked core media loader matching', () => {
     const node = mediaNode({
       isCoreNode: false,
       linkedInputName: 'image',
-      nodeClass: 'LoadImage'
+      nodeClass: 'LoadImage',
     })
 
     expect(shouldHideLinkedCoreMediaInputActions(node)).toBe(false)
@@ -74,7 +74,7 @@ describe('linked core media loader matching', () => {
     { nodeClass: 'Load3DAdvanced', selector: 'model_file' },
     { nodeClass: 'PreviewAudio', selector: 'audio' },
     { nodeClass: 'SaveAudio', selector: 'audio' },
-    { nodeClass: 'RecordAudio', selector: 'audio' }
+    { nodeClass: 'RecordAudio', selector: 'audio' },
   ])(
     'excludes the other core node class $nodeClass',
     ({ nodeClass, selector }) => {
@@ -82,7 +82,7 @@ describe('linked core media loader matching', () => {
 
       expect(shouldHideLinkedCoreMediaInputActions(node)).toBe(false)
       expect(shouldHideLinkedCoreLoadAudioPlayer(node)).toBe(false)
-    }
+    },
   )
 
   it('ignores an unrelated linked widget', () => {
@@ -95,7 +95,7 @@ describe('linked core media loader matching', () => {
   it('reads the live selector input and restores availability on disconnect', () => {
     const node = mediaNode({
       linkedInputName: 'audio',
-      nodeClass: 'LoadAudio'
+      nodeClass: 'LoadAudio',
     })
 
     expect(shouldHideLinkedCoreLoadAudioPlayer(node)).toBe(true)
@@ -112,20 +112,20 @@ describe(shouldHideLinkedCoreMediaInputActions, () => {
     { nodeClass: 'LoadImage', selector: 'image' },
     { nodeClass: 'LoadImageMask', selector: 'image' },
     { nodeClass: 'LoadImageOutput', selector: 'image' },
-    { nodeClass: 'LoadVideo', selector: 'file' }
+    { nodeClass: 'LoadVideo', selector: 'file' },
   ] as const)(
     'hides input actions for a linked core $nodeClass selector',
     ({ nodeClass, selector }) => {
       const node = mediaNode({ linkedInputName: selector, nodeClass })
 
       expect(shouldHideLinkedCoreMediaInputActions(node)).toBe(true)
-    }
+    },
   )
 
   it('does not hide image actions for a linked LoadAudio selector', () => {
     const node = mediaNode({
       linkedInputName: 'audio',
-      nodeClass: 'LoadAudio'
+      nodeClass: 'LoadAudio',
     })
 
     expect(shouldHideLinkedCoreMediaInputActions(node)).toBe(false)
@@ -137,7 +137,7 @@ describe(shouldHideLinkedCoreMediaInputPreview, () => {
     { nodeClass: 'LoadImage', selector: 'image' },
     { nodeClass: 'LoadImageMask', selector: 'image' },
     { nodeClass: 'LoadImageOutput', selector: 'image' },
-    { nodeClass: 'LoadVideo', selector: 'file' }
+    { nodeClass: 'LoadVideo', selector: 'file' },
   ] as const)(
     'hides only an input preview on core $nodeClass',
     ({ nodeClass, selector }) => {
@@ -145,35 +145,35 @@ describe(shouldHideLinkedCoreMediaInputPreview, () => {
 
       expect(
         shouldHideLinkedCoreMediaInputPreview(node, {
-          images: [{ type: 'input' }]
-        })
+          images: [{ type: 'input' }],
+        }),
       ).toBe(true)
       expect(
         shouldHideLinkedCoreMediaInputPreview(node, {
-          images: [{ type: 'output' }]
-        })
+          images: [{ type: 'output' }],
+        }),
       ).toBe(false)
       expect(
         shouldHideLinkedCoreMediaInputPreview(node, {
-          images: [{ type: 'input' }, { type: 'output' }]
-        })
+          images: [{ type: 'input' }, { type: 'output' }],
+        }),
       ).toBe(false)
       expect(shouldHideLinkedCoreMediaInputPreview(node, { images: [] })).toBe(
-        false
+        false,
       )
-    }
+    },
   )
 
   it('keeps the preview for a linked non-selector widget', () => {
     const node = mediaNode({
       linkedInputName: 'seed',
-      nodeClass: 'LoadImage'
+      nodeClass: 'LoadImage',
     })
 
     expect(
       shouldHideLinkedCoreMediaInputPreview(node, {
-        images: [{ type: 'input' }]
-      })
+        images: [{ type: 'input' }],
+      }),
     ).toBe(false)
   })
 })

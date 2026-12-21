@@ -1,10 +1,14 @@
+import { t } from '@/i18n'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import {
   zHubAssetUploadUrlResponse,
   zHubLabelListResponse,
   zHubProfileResponse,
-  zHubWorkflowPublishResponse
+  zHubWorkflowPublishResponse,
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
+import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
 import { api } from '@/scripts/api'
 
 type HubThumbnailType = 'image' | 'video' | 'image_comparison'
@@ -46,28 +50,24 @@ function normalizeThumbnailType(type: ThumbnailTypeInput): HubThumbnailType {
 
 async function parseErrorMessage(
   response: Response,
-  fallbackMessage: string
+  fallbackMessage: string,
 ): Promise<string> {
   const body = await response.json().catch(() => null)
-  if (!body || typeof body !== 'object') {
-    return fallbackMessage
+  const error = errorResponseFromBody(body, fallbackMessage)
+  if (error.code === 'project_content_not_publishable') {
+    return t('projects.errors.contentNotPublishable')
   }
-
-  if ('message' in body && typeof body.message === 'string') {
-    return body.message
-  }
-
-  return fallbackMessage
+  return error.message
 }
 
 async function parseRequiredJson<T>(
   response: Response,
   parser: {
     safeParse: (
-      value: unknown
+      value: unknown,
     ) => { success: true; data: T } | { success: false }
   },
-  fallbackMessage: string
+  fallbackMessage: string,
 ): Promise<T> {
   const payload = await response.json().catch(() => null)
   const parsed = parser.safeParse(payload)
@@ -77,6 +77,13 @@ async function parseRequiredJson<T>(
 
   return parsed.data
 }
+
+export type ComfyHubPublishOutcome =
+  | {
+      ok: true
+      data: ReturnType<typeof zHubWorkflowPublishResponse.parse>
+    }
+  | PublishRefusal
 
 export function useComfyHubService() {
   async function requestAssetUploadUrl(input: {
@@ -88,20 +95,20 @@ export function useComfyHubService() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         filename: input.filename,
-        content_type: input.contentType
-      })
+        content_type: input.contentType,
+      }),
     })
 
     if (!response.ok) {
       throw new Error(
-        await parseErrorMessage(response, 'Failed to request upload URL')
+        await parseErrorMessage(response, 'Failed to request upload URL'),
       )
     }
 
     return parseRequiredJson(
       response,
       zHubAssetUploadUrlResponse,
-      'Invalid upload URL response from server'
+      'Invalid upload URL response from server',
     )
   }
 
@@ -113,15 +120,15 @@ export function useComfyHubService() {
     const response = await fetch(input.uploadUrl, {
       method: 'PUT',
       headers: {
-        'Content-Type': input.contentType
+        'Content-Type': input.contentType,
       },
-      body: input.file
+      body: input.file,
     })
 
     if (!response.ok) {
       const message = await parseErrorMessage(
         response,
-        'Failed to upload file to presigned URL'
+        'Failed to upload file to presigned URL',
       )
       throw new Error(message)
     }
@@ -136,19 +143,19 @@ export function useComfyHubService() {
       }
 
       throw new Error(
-        await parseErrorMessage(response, 'Failed to load ComfyHub profile')
+        await parseErrorMessage(response, 'Failed to load ComfyHub profile'),
       )
     }
 
     return parseRequiredJson(
       response,
       zHubProfileResponse,
-      'Invalid profile response from server'
+      'Invalid profile response from server',
     )
   }
 
   async function createProfile(
-    input: CreateProfileInput
+    input: CreateProfileInput,
   ): Promise<ComfyHubProfile> {
     const response = await api.fetchApi('/hub/profiles', {
       method: 'POST',
@@ -158,24 +165,26 @@ export function useComfyHubService() {
         username: input.username,
         display_name: input.displayName,
         description: input.description,
-        avatar_token: input.avatarToken
-      })
+        avatar_token: input.avatarToken,
+      }),
     })
 
     if (!response.ok) {
       throw new Error(
-        await parseErrorMessage(response, 'Failed to create ComfyHub profile')
+        await parseErrorMessage(response, 'Failed to create ComfyHub profile'),
       )
     }
 
     return parseRequiredJson(
       response,
       zHubProfileResponse,
-      'Invalid profile response from server'
+      'Invalid profile response from server',
     )
   }
 
-  async function publishWorkflow(input: PublishWorkflowInput) {
+  async function publishWorkflow(
+    input: PublishWorkflowInput,
+  ): Promise<ComfyHubPublishOutcome> {
     const body = {
       username: input.username,
       name: input.name,
@@ -192,26 +201,29 @@ export function useComfyHubService() {
       thumbnail_comparison_token_or_url: input.thumbnailComparisonTokenOrUrl,
       sample_image_tokens_or_urls: input.sampleImageTokensOrUrls,
       tutorial_url: input.tutorialUrl,
-      metadata: input.metadata
+      metadata: input.metadata,
     }
 
     const response = await api.fetchApi('/hub/workflows', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
 
     if (!response.ok) {
-      throw new Error(
-        await parseErrorMessage(response, 'Failed to publish workflow')
-      )
+      const payload = await response.json().catch(() => null)
+      const error = errorResponseFromBody(payload, 'Failed to publish workflow')
+      const refusal = publishRefusalFromError(error)
+      if (refusal) return refusal
+      throw new Error(error.message)
     }
 
-    return parseRequiredJson(
+    const data = await parseRequiredJson(
       response,
       zHubWorkflowPublishResponse,
-      'Invalid publish response from server'
+      'Invalid publish response from server',
     )
+    return { ok: true, data }
   }
 
   async function fetchTagLabels(): Promise<string[]> {
@@ -219,14 +231,14 @@ export function useComfyHubService() {
 
     if (!response.ok) {
       throw new Error(
-        await parseErrorMessage(response, 'Failed to fetch hub labels')
+        await parseErrorMessage(response, 'Failed to fetch hub labels'),
       )
     }
 
     const data = await parseRequiredJson(
       response,
       zHubLabelListResponse,
-      'Invalid label list response from server'
+      'Invalid label list response from server',
     )
 
     return data.labels.map((label) => label.display_name)
@@ -238,6 +250,6 @@ export function useComfyHubService() {
     getMyProfile,
     createProfile,
     publishWorkflow,
-    fetchTagLabels
+    fetchTagLabels,
   }
 }

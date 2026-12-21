@@ -18,7 +18,7 @@ export interface CredentialStorage {
 /** The generated contract for POST /api/auth/token, never a local copy of it. */
 const CachedCredentialSchema = CredentialResponseSchema.omit({
   expires_at: true,
-  user_id: true
+  user_id: true,
 }).extend({
   // Storage and broadcast are untrusted boundaries: an empty token can never
   // authorize and a non-finite expiry can never lapse, so neither is a session.
@@ -26,7 +26,7 @@ const CachedCredentialSchema = CredentialResponseSchema.omit({
   expiresAt: z.number().finite(),
   uid: z.string(),
   /** The workspace target the credential was minted for; absent = personal. */
-  target: z.string().optional()
+  target: z.string().optional(),
 })
 
 interface CachedCredential {
@@ -35,7 +35,7 @@ interface CachedCredential {
 }
 
 function toCredential(
-  data: z.infer<typeof CachedCredentialSchema>
+  data: z.infer<typeof CachedCredentialSchema>,
 ): AccountCredential {
   return {
     token: data.token,
@@ -43,20 +43,20 @@ function toCredential(
     uid: data.uid,
     workspace: data.workspace,
     role: data.role,
-    permissions: data.permissions
+    permissions: data.permissions,
   }
 }
 
 export function encodeCached(
   session: AccountCredential,
-  target: string | undefined
+  target: string | undefined,
 ): string {
   return JSON.stringify({ ...session, target })
 }
 
 export function decodeCached(
   raw: string,
-  uid: string
+  uid: string,
 ): CachedCredential | undefined {
   let parsed: unknown
   try {
@@ -85,7 +85,7 @@ export const DEFAULT_FRESH_MARGIN_MS = 5 * 60 * 1000
 export function isCredentialFresh(
   session: AccountCredential,
   now: number,
-  freshMarginMs: number = DEFAULT_FRESH_MARGIN_MS
+  freshMarginMs: number = DEFAULT_FRESH_MARGIN_MS,
 ): boolean {
   return session.expiresAt - now > freshMarginMs
 }
@@ -108,7 +108,7 @@ export function selectFreshCredential(
   uid: string,
   target: string | undefined,
   now: number,
-  freshMarginMs: number
+  freshMarginMs: number,
 ): AccountCredential | undefined {
   for (const supply of candidates) {
     const candidate = supply()
@@ -124,7 +124,7 @@ export function selectFreshCredential(
 }
 
 export function createCredentialCache(
-  storage: CredentialStorage
+  storage: CredentialStorage,
 ): CredentialCache {
   return {
     read(uid) {
@@ -149,6 +149,6 @@ export function createCredentialCache(
       } catch {
         void 0
       }
-    }
+    },
   }
 }

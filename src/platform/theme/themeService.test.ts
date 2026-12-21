@@ -1,25 +1,25 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { useToast } from '@/components/ui/toast/toastStore'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { themeSchema } from '@comfyorg/theme-core/themePresetSchema'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApp } from '@/scripts/app'
 import {
   useLegacyColorPaletteService,
-  useThemeService
+  useThemeService,
 } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import type { ComfyApp } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'), async () => {
   const { fromPartial } = await import('@total-typescript/shoehorn')
   return {
     app: fromPartial<ComfyApp>({
-      canvas: { default_connection_color_byType: {}, setDirty: vi.fn() }
-    })
+      canvas: { default_connection_color_byType: {}, setDirty: vi.fn() },
+    }),
   }
 })
 
@@ -34,6 +34,7 @@ function clearRootThemeAfterTest() {
     for (const key of themeSchema.keyof().options) {
       document.documentElement.style.removeProperty(`--${key}`)
     }
+    delete document.documentElement.dataset.theme
   })
 }
 
@@ -50,22 +51,20 @@ describe('useThemeService theme variables', () => {
       foreground: readRootProperty('--node-foreground'),
       radius: readRootProperty('--node-radius'),
       titleSize: readRootProperty('--node-title-font-size'),
-      icons: readRootProperty('--node-icon-style'),
       widgetHeight: readRootProperty('--node-widget-height'),
       widgetRadius: readRootProperty('--node-widget-radius'),
       widgetBorderWidth: readRootProperty('--node-widget-border-width'),
-      widgetValue: readRootProperty('--node-widget-value')
+      stylesheet: document.documentElement.dataset.theme,
     }).toEqual({
       node: '#353535',
       header: '#333',
       foreground: '#AAA',
       radius: '8px',
       titleSize: '14px',
-      icons: 'triangle',
       widgetHeight: '20px',
       widgetRadius: '9999px',
       widgetBorderWidth: '1px',
-      widgetValue: '#DDD'
+      stylesheet: 'classic',
     })
 
     await service.setActiveTheme('dark')
@@ -73,12 +72,11 @@ describe('useThemeService theme variables', () => {
     expect([
       readRootProperty('--node-radius'),
       readRootProperty('--node-title-font-size'),
-      readRootProperty('--node-icon-style'),
       readRootProperty('--node-widget-height'),
       readRootProperty('--node-widget-radius'),
       readRootProperty('--node-widget-border-width'),
-      readRootProperty('--node-widget-value')
-    ]).toEqual(['', '', '', '', '', '', ''])
+      document.documentElement.dataset.theme,
+    ]).toEqual(['', '', '', '', '', undefined])
   })
 
   it.for([
@@ -90,8 +88,8 @@ describe('useThemeService theme variables', () => {
         '--node-header': '#202121',
         '--node-foreground': '#a0a0a0',
         '--secondary': '#262729',
-        '--border': '#494a50'
-      }
+        '--border': '#494a50',
+      },
     },
     {
       paletteId: 'light',
@@ -101,8 +99,8 @@ describe('useThemeService theme variables', () => {
         '--node-header': 'var(--secondary)',
         '--node-foreground': '#606060',
         '--secondary': '#e9e9e9',
-        '--border': '#b4b4b4'
-      }
+        '--border': '#b4b4b4',
+      },
     },
     {
       paletteId: 'nord',
@@ -112,8 +110,8 @@ describe('useThemeService theme variables', () => {
         '--node-header': '#2e3440',
         '--node-foreground': '#bcc2c8',
         '--secondary': '#2e3440',
-        '--border': 'color-mix(in srgb, #161b22 75.5%, #fff)'
-      }
+        '--border': 'color-mix(in srgb, #161b22 75.5%, #fff)',
+      },
     },
     {
       paletteId: 'solarized',
@@ -123,9 +121,9 @@ describe('useThemeService theme variables', () => {
         '--node-header': '#094656',
         '--node-foreground': '#657b83',
         '--secondary': '#094656',
-        '--border': 'color-mix(in srgb, #073642 75.5%, #fff)'
-      }
-    }
+        '--border': 'color-mix(in srgb, #073642 75.5%, #fff)',
+      },
+    },
   ])(
     'applies the $paletteId palette to the theme variables',
     async ({ paletteId, expected }) => {
@@ -139,9 +137,9 @@ describe('useThemeService theme variables', () => {
         '--node-header': readRootProperty('--node-header'),
         '--node-foreground': readRootProperty('--node-foreground'),
         '--secondary': readRootProperty('--secondary'),
-        '--border': readRootProperty('--border')
+        '--border': readRootProperty('--border'),
       }).toEqual(expected)
-    }
+    },
   )
 
   it('lets a palette theme override derived values and restores the core theme when a core palette loads', async () => {
@@ -152,7 +150,14 @@ describe('useThemeService theme variables', () => {
     store.addCustomPreset({
       ...nord,
       id: 'custom-theme',
-      colors: { ...nord.colors, theme: { node: '#123456', muted: '#654321' } }
+      colors: {
+        ...nord.colors,
+        theme: {
+          node: '#123456',
+          muted: '#654321',
+          'node-widget-value': '#0a1b2c',
+        },
+      },
     })
     const service = useThemeService()
 
@@ -160,15 +165,17 @@ describe('useThemeService theme variables', () => {
     expect([
       readRootProperty('--node'),
       readRootProperty('--muted'),
-      readRootProperty('--background')
-    ]).toEqual(['#123456', '#654321', '#161b22'])
+      readRootProperty('--node-widget-value'),
+      readRootProperty('--background'),
+    ]).toEqual(['#123456', '#654321', '#0a1b2c', '#161b22'])
 
     await service.setActiveTheme('dark')
     expect([
       readRootProperty('--node'),
       readRootProperty('--muted'),
-      readRootProperty('--background')
-    ]).toEqual(['var(--card)', '#3c3d42', '#171718'])
+      readRootProperty('--node-widget-value'),
+      readRootProperty('--background'),
+    ]).toEqual(['var(--card)', '#3c3d42', '', '#171718'])
   })
 
   it('starts a light custom palette without a theme from the light theme', async () => {
@@ -183,11 +190,13 @@ describe('useThemeService theme variables', () => {
     expect({
       '--primary': readRootProperty('--primary'),
       '--warning': readRootProperty('--warning'),
-      colorScheme: document.documentElement.style.colorScheme
+      '--success': readRootProperty('--success'),
+      colorScheme: document.documentElement.style.colorScheme,
     }).toEqual({
       '--primary': '#31b9f4',
       '--warning': '#c77700',
-      colorScheme: 'light'
+      '--success': '#00854a',
+      colorScheme: 'light',
     })
   })
 
@@ -196,7 +205,7 @@ describe('useThemeService theme variables', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame'] })
     vi.spyOn(
       CSSStyleDeclaration.prototype,
-      'setProperty'
+      'setProperty',
     ).mockImplementationOnce(() => {
       throw new Error('style not writable')
     })
@@ -235,13 +244,13 @@ describe('useThemeService theme variables', () => {
 
     expect([nordMenuBg, readRootProperty('--comfy-menu-bg')]).toEqual([
       '#161b22',
-      ''
+      '',
     ])
   })
 
   it.for([
     { paletteId: 'dark', expected: ['#222', '#ddd', '#4e4e4e'] },
-    { paletteId: 'light', expected: ['#C9C9C9', '#222', '#888'] }
+    { paletteId: 'light', expected: ['#C9C9C9', '#222', '#888'] },
   ])(
     'restores the $paletteId legacy control colors after switching palettes',
     async ({ paletteId, expected }) => {
@@ -259,9 +268,9 @@ describe('useThemeService theme variables', () => {
       expect([
         readRootProperty('--comfy-input-bg'),
         readRootProperty('--input-text'),
-        readRootProperty('--border-color')
+        readRootProperty('--border-color'),
       ]).toEqual(expected)
-    }
+    },
   )
 
   it('keeps the dark palette theme equal to the stylesheet defaults', () => {
@@ -270,13 +279,13 @@ describe('useThemeService theme variables', () => {
       'packages',
       'design-system',
       'src',
-      'css'
+      'css',
     )
     const paletteCss = readFileSync(join(cssDir, '_palette.css'), 'utf8')
     const palette = Object.fromEntries(
       [...paletteCss.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map(
-        ([, name, hex]) => [name, hex.toLowerCase()]
-      )
+        ([, name, hex]) => [name, hex.toLowerCase()],
+      ),
     )
     palette.white = '#ffffff'
     const rootBlock = ['_baseline.css', 'theme.css']
@@ -290,9 +299,9 @@ describe('useThemeService theme variables', () => {
       [...rootBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(
         ([, token, value]) => [
           token,
-          palette[/^var\(--color-([\w-]+)\)$/.exec(value)?.[1] ?? ''] ?? value
-        ]
-      )
+          palette[/^var\(--color-([\w-]+)\)$/.exec(value)?.[1] ?? ''] ?? value,
+        ],
+      ),
     )
     const darkTheme = useThemeStore().presetsLookup.dark?.colors.theme
 
@@ -300,16 +309,16 @@ describe('useThemeService theme variables', () => {
       Object.fromEntries(
         Object.keys(darkTheme ?? {}).map((token) => [
           token,
-          stylesheetDefaults[token]
-        ])
-      )
+          stylesheetDefaults[token],
+        ]),
+      ),
     )
   })
 
   it.for(
     Object.values(BUILT_IN_THEME_PRESETS).flatMap(({ id, colors }) =>
-      colors.theme ? [{ paletteId: id, theme: colors.theme }] : []
-    )
+      colors.theme ? [{ paletteId: id, theme: colors.theme }] : [],
+    ),
   )(
     'applies every theme token the $paletteId palette sets',
     async ({ paletteId, theme }) => {
@@ -319,32 +328,76 @@ describe('useThemeService theme variables', () => {
 
       const tokens = Object.keys(theme).map((token) => `--${token}`)
       expect(
-        Object.fromEntries(tokens.map((name) => [name, readRootProperty(name)]))
+        Object.fromEntries(
+          tokens.map((name) => [name, readRootProperty(name)]),
+        ),
       ).toEqual(
         Object.fromEntries(
-          Object.entries(theme).map(([token, value]) => [`--${token}`, value])
-        )
+          Object.entries(theme).map(([token, value]) => [`--${token}`, value]),
+        ),
       )
-    }
+    },
   )
 
   it.for(
     Object.values(BUILT_IN_THEME_PRESETS).flatMap(({ id, colors }) => {
       const image = colors.litegraph_base.BACKGROUND_IMAGE
       return image?.startsWith('/assets/') ? [{ paletteId: id, image }] : []
-    })
+    }),
   )('ships the $paletteId canvas background image', ({ image }) => {
     expect(existsSync(join(process.cwd(), 'public', image))).toBe(true)
   })
 
-  it('lists every shipped palette file as a selectable palette', () => {
+  it('can load every shipped palette file', () => {
     const shipped = readdirSync(
-      join(process.cwd(), 'packages/theme-core/src/presets')
-    ).map((file) => basename(file, '.json'))
-
-    expect(useThemeStore().presets.map(({ id }) => id)).toEqual(
-      expect.arrayContaining(shipped)
+      join(process.cwd(), 'packages/theme-core/src/presets'),
     )
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => basename(file, '.json'))
+
+    expect(Object.keys(useThemeStore().presetsLookup)).toEqual(
+      expect.arrayContaining(shipped),
+    )
+  })
+
+  it.for([
+    { activeId: 'dark', selectable: ['dark', 'light', 'my-theme'] },
+    { activeId: 'light', selectable: ['dark', 'light', 'my-theme'] },
+    { activeId: 'nord', selectable: ['dark', 'light', 'nord', 'my-theme'] },
+    {
+      activeId: 'morning-class',
+      selectable: ['dark', 'light', 'morning-class', 'my-theme'],
+    },
+  ])(
+    'offers Dark, Light, custom palettes, and the active $activeId palette',
+    ({ activeId, selectable }) => {
+      const store = useThemeStore()
+      const light = store.presetsLookup.light
+      assert.exists(light)
+      store.addCustomPreset({ ...light, id: 'my-theme', name: 'My theme' })
+      store.activePresetId = activeId
+
+      expect(store.presets.map(({ id }) => id)).toEqual(selectable)
+    },
+  )
+
+  it('imports the stylesheet of every built-in palette that names one', () => {
+    const appCss = readFileSync(
+      join(process.cwd(), 'src/assets/css/style.css'),
+      'utf8',
+    )
+    const stylesheets = Object.values(BUILT_IN_THEME_PRESETS).flatMap(
+      ({ stylesheet }) => (stylesheet ? [stylesheet] : []),
+    )
+
+    expect(stylesheets).toEqual(
+      expect.arrayContaining(['classic', 'morning-class']),
+    )
+    expect(
+      stylesheets.filter(
+        (name) => !appCss.includes(`@comfyorg/theme-core/presets/${name}.css`),
+      ),
+    ).toEqual([])
   })
 })
 
@@ -360,14 +413,14 @@ describe('useThemeService', () => {
     expect(service.getActiveColorPalette()).toMatchObject({
       id: 'light',
       light_theme: true,
-      colors: { node_slot: { EXTENSION_TYPE: '#123456' } }
+      colors: { node_slot: { EXTENSION_TYPE: '#123456' } },
     })
     expect(readRootProperty('--background')).toBe('#ffffff')
   })
 
   it.for([
     { paletteId: 'dark', expected: 'rgb(0 0 0 / 0.4)' },
-    { paletteId: 'light', expected: 'rgb(0 0 0 / 0.15)' }
+    { paletteId: 'light', expected: 'rgb(0 0 0 / 0.15)' },
   ])(
     'sets the shadow color from the $paletteId palette theme',
     async ({ paletteId, expected }) => {
@@ -376,7 +429,7 @@ describe('useThemeService', () => {
       await useThemeService().setActiveTheme(paletteId)
 
       expect(readRootProperty('--shadow-color')).toBe(expected)
-    }
+    },
   )
 
   it('keeps the current palette and reports an error when asked to load an unknown palette', async () => {
@@ -390,8 +443,8 @@ describe('useThemeService', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
-        description: 'Color palette unknown not found'
-      })
+        description: 'Color palette unknown not found',
+      }),
     )
   })
 
@@ -411,9 +464,9 @@ describe('useThemeService', () => {
         ...dark.colors,
         comfy_base: {
           ...dark.colors.comfy_base,
-          'interface-floating-panel-shadow': customShadow
-        }
-      }
+          'interface-floating-panel-shadow': customShadow,
+        },
+      },
     })
     const service = useThemeService()
 
@@ -423,7 +476,7 @@ describe('useThemeService', () => {
 
     expect([customValue, readRootProperty(SHADOW_PROPERTY)]).toEqual([
       customShadow,
-      ''
+      '',
     ])
   })
 
@@ -440,24 +493,24 @@ describe('useThemeService', () => {
       id: 'custom-gap',
       colors: {
         ...dark.colors,
-        litegraph_base: { ...dark.colors.litegraph_base, NODE_WIDGET_GAP: 10 }
-      }
+        litegraph_base: { ...dark.colors.litegraph_base, NODE_WIDGET_GAP: 10 },
+      },
     })
     const service = useThemeService()
 
     await service.setActiveTheme('custom-gap')
     const custom = [
       readRootProperty('--node-widget-gap'),
-      LiteGraph.NODE_WIDGET_GAP
+      LiteGraph.NODE_WIDGET_GAP,
     ]
     await service.setActiveTheme('dark')
 
     expect([
       custom,
-      [readRootProperty('--node-widget-gap'), LiteGraph.NODE_WIDGET_GAP]
+      [readRootProperty('--node-widget-gap'), LiteGraph.NODE_WIDGET_GAP],
     ]).toEqual([
       ['10px', 10],
-      ['4px', 4]
+      ['4px', 4],
     ])
   })
 })

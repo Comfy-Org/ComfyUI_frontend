@@ -1,8 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
-import { hasServerFirebaseConfig } from '@/config/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { getFirebaseConfigSource } from '@/platform/auth/config/firebase'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 import { useRemoteConfigStore } from './remoteConfigStore'
 
@@ -34,16 +34,16 @@ export function invalidateRemoteConfig(): void {
 
 async function fetchRemoteConfig(
   useAuth: boolean,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ response: Response; authenticated: boolean }> {
   const { api } = await import('@/scripts/api')
   if (!useAuth) {
     return {
       response: await fetch(api.apiURL('/features'), {
         cache: 'no-store',
-        signal
+        signal,
       }),
-      authenticated: false
+      authenticated: false,
     }
   }
   let authenticated = false
@@ -52,14 +52,14 @@ async function fetchRemoteConfig(
     signal,
     onAuthHeader: (attached) => {
       authenticated = attached
-    }
+    },
   })
   return { response, authenticated }
 }
 
 /** Loads `/features` into the remote config store, anonymously or with auth. */
 export async function refreshRemoteConfig(
-  options: RefreshRemoteConfigOptions = {}
+  options: RefreshRemoteConfigOptions = {},
 ): Promise<void> {
   const { useAuth = true, signal } = options
   const generation = ++refreshGeneration
@@ -77,13 +77,13 @@ export async function refreshRemoteConfig(
 
   const timeoutId = setTimeout(
     () => controller.abort(),
-    FEATURES_FETCH_TIMEOUT_MS
+    FEATURES_FETCH_TIMEOUT_MS,
   )
 
   try {
     const { response, authenticated } = await fetchRemoteConfig(
       useAuth,
-      controller.signal
+      controller.signal,
     )
     if (generation !== refreshGeneration) return
     if (signal?.aborted) return
@@ -94,7 +94,7 @@ export async function refreshRemoteConfig(
       if (signal?.aborted) return
       if (useAuth && !authenticated) {
         console.warn(
-          'Rejected authenticated remote config response without credentials'
+          'Rejected authenticated remote config response without credentials',
         )
         authenticatedLoadingGeneration = undefined
         store.failLoad(true)
@@ -106,13 +106,15 @@ export async function refreshRemoteConfig(
     }
     console.warn('Failed to load remote config:', response.statusText)
     if (useAuth) authenticatedLoadingGeneration = undefined
-    store.failLoad(useAuth, response.status)
+    store.failLoad(useAuth, { reason: 'http', status: response.status })
   } catch (error) {
     if (generation !== refreshGeneration) return
     if (signal?.aborted) return
     console.error('Failed to fetch remote config:', error)
     if (useAuth) authenticatedLoadingGeneration = undefined
-    store.failLoad(useAuth)
+    store.failLoad(useAuth, {
+      reason: controller.signal.aborted ? 'timeout' : 'network',
+    })
   } finally {
     if (authenticatedLoadingGeneration === generation) {
       store.abandonAuthenticatedLoad(previousAuthenticatedState)
@@ -141,19 +143,19 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     await refreshRemoteConfig({ useAuth: false })
     if (useRemoteConfigStore().loadState !== 'error') {
-      if (hasServerFirebaseConfig()) return
+      if (getFirebaseConfigSource() === 'server') return
       unnamedProjectReads++
       if (unnamedProjectReads === 1) {
         reportError(
           new Error(
-            'Startup read answered without naming the Firebase project'
+            'Startup read answered without naming the Firebase project',
           ),
           {
             surface: 'workspace',
             errorType: 'startup_remote_config_without_firebase_project',
             level: 'warning',
-            context: { localCloud: servesLocalCloud() }
-          }
+            context: { localCloud: servesLocalCloud() },
+          },
         )
       }
       if (
@@ -163,7 +165,7 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
         return
     }
     await delay(
-      Math.min(BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt, BOOTSTRAP_RETRY_MAX_MS)
+      Math.min(BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt, BOOTSTRAP_RETRY_MAX_MS),
     )
   }
 }

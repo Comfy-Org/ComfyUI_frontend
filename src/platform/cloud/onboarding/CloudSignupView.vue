@@ -22,6 +22,14 @@
       {{ t('auth.login.insecureContextWarning') }}
     </Message>
 
+    <Message
+      v-if="authMode !== 'email' && authError"
+      severity="error"
+      class="mt-4"
+    >
+      {{ authError }}
+    </Message>
+
     <CloudSsoRequiredNotice
       v-if="ssoRequiredNotice"
       v-bind="ssoRequiredNotice"
@@ -88,17 +96,18 @@
 </template>
 
 <script setup lang="ts">
+import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
+import Message from '@comfyorg/design-system/message/Message'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
-import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
-
-import SignUpForm from '@/components/dialog/content/signin/SignUpForm.vue'
-import Message from '@comfyorg/design-system/message/Message'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import SignUpForm from '@/platform/auth/signin/forms/SignUpForm.vue'
+import type { SignUpData } from '@/platform/auth/signin/signInSchema'
 import CloudSocialAuthButtons from '@/platform/cloud/onboarding/components/CloudSocialAuthButtons.vue'
 import CloudSsoRequiredNotice from '@/platform/cloud/onboarding/components/CloudSsoRequiredNotice.vue'
 import { useCloudAuthPage } from '@/platform/cloud/onboarding/composables/useCloudAuthPage'
@@ -106,10 +115,8 @@ import { useFreeTierOnboarding } from '@/platform/cloud/onboarding/composables/u
 import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LINK_BUTTON_CLASS
+  CLOUD_AUTH_LINK_BUTTON_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { SignUpData } from '@/schemas/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -131,11 +138,11 @@ const {
   switchToEmailForm,
   switchToSocialLogin,
   signInWithGoogle,
-  signInWithGithub
+  signInWithGithub,
 } = useCloudAuthPage({
   isNewUser: true,
   successSummary: 'Sign up Completed',
-  defaultRedirect: () => ({ path: '/', query: route.query })
+  defaultRedirect: () => ({ path: '/', query: route.query }),
 })
 
 const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
@@ -143,14 +150,13 @@ const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
 const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   authError.value = ''
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
-  if (
-    await authActions.signUpWithEmail(
-      values.email,
-      values.password,
-      turnstileToken
-    )
-  ) {
-    await onAuthSuccess()
+  const credential = await authActions.signUpWithEmail(
+    values.email,
+    values.password,
+    turnstileToken,
+  )
+  if (credential) {
+    await onAuthSuccess(credential)
   } else {
     // Signup failed while the form is still mounted: re-arm the single-use
     // Turnstile token so the next attempt sends a fresh one.

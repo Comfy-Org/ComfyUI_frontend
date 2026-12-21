@@ -3,12 +3,13 @@
     <TooltipTrigger as-child>
       <div
         ref="scrubElement"
+        data-part="widget-number"
         v-bind="$attrs"
         :class="
           cn(
-            'relative isolate flex min-w-0 items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-node-widget-value focus-within:ring focus-within:ring-ring',
+            'relative isolate flex min-w-0 items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-foreground focus-within:ring focus-within:ring-ring',
             useWidgetHeight(),
-            className
+            className,
           )
         "
       >
@@ -17,34 +18,31 @@
           v-if="!hideButtons"
           :aria-label="t('g.decrement')"
           data-testid="decrement"
-          class="h-full w-6 shrink-0 rounded-(--node-widget-radius) triangle-icons:w-5 triangle-icons:text-node-widget-value triangle-icons:hover:bg-transparent triangle-icons:disabled:text-node-widget-disabled triangle-icons:disabled:opacity-100"
+          class="h-full w-6 shrink-0 rounded-(--node-widget-radius)"
+          data-part="widget-stepper"
+          data-direction="decrement"
           variant="muted-textonly"
           size="icon-sm"
           :disabled="!canDecrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue - step)"
+          @click="stepTo(modelValue - step)"
         >
-          <i
-            class="icon-[lucide--minus] triangle-icons:icon-[comfy--play] triangle-icons:size-2.5 triangle-icons:rotate-180"
-          />
+          <i class="icon-[lucide--minus]" data-part="widget-stepper-icon" />
         </Button>
         <slot name="label" />
         <slot name="between" />
         <div
-          class="relative my-0.25 ml-auto min-h-0 min-w-[4ch] self-stretch py-1.5"
+          class="relative my-0.25 ml-auto min-h-0 min-w-[4ch] touch-pan-y self-stretch px-2 py-1.5 before:invisible before:block before:truncate before:content-[attr(data-value)] after:absolute after:inset-0 after:z-10 after:cursor-ew-resize focus-within:touch-auto focus-within:after:hidden"
+          data-part="widget-value"
+          :data-value="draft ?? displayValue ?? modelValue"
         >
-          <span
-            aria-hidden="true"
-            class="invisible block truncate px-2 triangle-icons:pr-0"
-          >
-            {{ draft ?? displayValue ?? modelValue }}
-          </span>
           <input
             ref="inputField"
             v-bind="inputAttrs"
             :value="draft ?? displayValue ?? modelValue"
             :disabled
-            class="peer absolute inset-0 truncate border-0 bg-transparent p-1 pr-2 text-right text-xs focus:outline-0 triangle-icons:pr-0"
+            class="absolute inset-0 truncate border-0 bg-transparent p-1 pr-2 text-right text-xs focus:outline-0"
+            data-part="widget-value"
             inputmode="decimal"
             autocomplete="off"
             autocorrect="off"
@@ -59,25 +57,22 @@
             @keydown.page-up.prevent="updateValueBy(10 * step)"
             @keydown.page-down.prevent="updateValueBy(-10 * step)"
           />
-          <div
-            class="absolute inset-0 z-10 cursor-ew-resize touch-pan-y peer-focus:hidden"
-          />
         </div>
         <slot />
         <Button
           v-if="!hideButtons"
           :aria-label="t('g.increment')"
           data-testid="increment"
-          class="h-full w-6 shrink-0 rounded-(--node-widget-radius) triangle-icons:w-5 triangle-icons:text-node-widget-value triangle-icons:hover:bg-transparent triangle-icons:disabled:text-node-widget-disabled triangle-icons:disabled:opacity-100"
+          class="h-full w-6 shrink-0 rounded-(--node-widget-radius)"
+          data-part="widget-stepper"
+          data-direction="increment"
           variant="muted-textonly"
           size="icon-sm"
           :disabled="!canIncrement"
           tabindex="-1"
-          @click="modelValue = clamp(modelValue + step)"
+          @click="stepTo(modelValue + step)"
         >
-          <i
-            class="icon-[lucide--plus] triangle-icons:icon-[comfy--play] triangle-icons:size-2.5"
-          />
+          <i class="icon-[lucide--plus]" data-part="widget-stepper-icon" />
         </Button>
       </div>
     </TooltipTrigger>
@@ -88,18 +83,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useFocus } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useNumberScrub } from '@/composables/useNumberScrub'
 import { useWidgetHeight } from '@/types/widgetTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -109,7 +104,8 @@ const {
   disabled = false,
   hideButtons = false,
   displayValue,
-  parseValue
+  parseValue,
+  snapStep = (value: number) => value,
 } = defineProps<{
   class?: HTMLAttributes['class']
   min?: number
@@ -119,6 +115,7 @@ const {
   hideButtons?: boolean
   displayValue?: string
   parseValue?: (raw: string) => number | undefined
+  snapStep?: (value: number) => number
   inputAttrs?: Record<string, unknown>
 }>()
 
@@ -137,16 +134,20 @@ function clamp(value: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+function stepTo(value: number) {
+  modelValue.value = clamp(snapStep(value))
+}
+
 const canDecrement = computed(
-  () => modelValue.value > min && !disabled && canStep.value
+  () => modelValue.value > min && !disabled && canStep.value,
 )
 const canIncrement = computed(
-  () => modelValue.value < max && !disabled && canStep.value
+  () => modelValue.value < max && !disabled && canStep.value,
 )
 const canStep = computed(
   () =>
     Number.isFinite(modelValue.value) &&
-    Math.abs(modelValue.value) <= Number.MAX_SAFE_INTEGER
+    Math.abs(modelValue.value) <= Number.MAX_SAFE_INTEGER,
 )
 
 function handleInput(event: Event) {
@@ -187,14 +188,12 @@ useNumberScrub(scrubElement, {
   max: () => Math.min(max, Number.MAX_SAFE_INTEGER),
   step: () => step,
   disabled: () => disabled || focused.value,
-  onScrub: (value) => {
-    modelValue.value = value
-  },
-  onClick: startTextEdit
+  onScrub: stepTo,
+  onClick: startTextEdit,
 })
 
 function updateValueBy(delta: number) {
-  modelValue.value = Math.min(max, Math.max(min, modelValue.value + delta))
+  stepTo(modelValue.value + delta)
   draft.value = undefined
 }
 </script>

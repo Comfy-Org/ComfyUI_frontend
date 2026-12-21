@@ -7,12 +7,12 @@ describe('writeClipboardText', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', {
       clipboard: {
-        writeText: vi.fn().mockRejectedValue(new Error('denied'))
-      }
+        writeText: vi.fn().mockRejectedValue(new Error('denied')),
+      },
     })
     Object.defineProperty(document, 'execCommand', {
       configurable: true,
-      value: vi.fn(() => true)
+      value: vi.fn(() => true),
     })
     return () => {
       Reflect.deleteProperty(document, 'execCommand')
@@ -29,7 +29,7 @@ describe('writeClipboardText', () => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(text)
       expect(document.execCommand).not.toHaveBeenCalled()
       expect(screen.queryByRole('textbox')).toBeNull()
-    }
+    },
   )
 
   it('copies from a read-only textarea and removes it after the fallback', async () => {
@@ -60,8 +60,8 @@ describe('writeClipboardText', () => {
       name: 'throws',
       copy: () => {
         throw new Error('copy unavailable')
-      }
-    }
+      },
+    },
   ])(
     'reports failure and removes the textarea when the fallback $name',
     async ({ copy }) => {
@@ -70,7 +70,7 @@ describe('writeClipboardText', () => {
       await expect(writeClipboardText('hello')).resolves.toBe(false)
 
       expect(screen.queryByRole('textbox')).toBeNull()
-    }
+    },
   )
 
   it('reports failure without leaking a textarea when selection throws', async () => {

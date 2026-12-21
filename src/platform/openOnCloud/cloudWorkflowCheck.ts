@@ -1,17 +1,36 @@
-import type { CompatibilityModel } from '@comfyorg/ingest-types'
+import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 
 export interface CloudWorkflowGaps {
   nodePacks: string[]
-  models: CompatibilityModel[]
+  models: MissingCompatibilityModel[]
+}
+
+export interface UncheckedModelInput {
+  nodeType: string
+  input: string
 }
 
 export type CloudWorkflowVerdict =
-  | { kind: 'canOpen' }
+  | {
+      kind: 'canOpen'
+      workspaceId?: string
+      uncheckedInputs?: UncheckedModelInput[]
+    }
   | { kind: 'missing'; gaps: CloudWorkflowGaps }
+
+export type CloudCheckFailureReason =
+  | 'unreachable'
+  | 'busy'
+  | 'workspace'
+  | 'tooBig'
+  | 'outdated'
+  | 'unreadable'
+  | 'switchedOff'
 
 export type CloudWorkflowBlocker =
   | { kind: 'emptyWorkflow' }
   | { kind: 'unreadableModelLoader'; nodeType: string }
+  | { kind: 'checkFailed'; reason: CloudCheckFailureReason }
 
 export type CloudWorkflowCheckResult =
   | CloudWorkflowVerdict
@@ -32,7 +51,7 @@ export type CloudWorkflowCheckEvent =
 
 export function reduceCloudWorkflowCheck(
   state: CloudWorkflowCheckState,
-  event: CloudWorkflowCheckEvent
+  event: CloudWorkflowCheckEvent,
 ): CloudWorkflowCheckState {
   switch (event.type) {
     case 'invalidated':

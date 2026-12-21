@@ -1,33 +1,45 @@
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { computed, createApp, defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { api } from '@/scripts/api'
-import { blankGraph } from '@/scripts/defaultGraph'
-import { isValidUuid } from '@/utils/formatUtil'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { DRAFT_PAYLOAD_BUDGET_BYTES } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import * as storageIO from '@/platform/workflow/persistence/base/storageIO'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { createIndexedDbDraftHarness } from '@/platform/workflow/persistence/stores/__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import {
+  clearUnrecoveredDraftPaths,
+  isUnrecoveredDraftPath,
+  markUnrecoveredDraftPaths,
+} from '@/platform/workspace/projects/projectSwitchState'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { api } from '@/scripts/api'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { blankGraph } from '@/scripts/defaultGraph'
+import { useNewUserService } from '@/services/useNewUserService'
+import { isValidUuid } from '@/utils/formatUtil'
+
 import { useWorkflowPersistenceV2 } from './useWorkflowPersistenceV2'
-import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 
 const apiEvents: EventTarget = api
 
@@ -39,9 +51,9 @@ vi.mock(
   import('@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'),
   () => ({
     useSharedWorkflowUrlLoader: () => ({
-      loadSharedWorkflowFromUrl: vi.fn().mockResolvedValue('not-present')
-    })
-  })
+      loadSharedWorkflowFromUrl: vi.fn().mockResolvedValue('not-present'),
+    }),
+  }),
 )
 
 const openWorkflowMock = vi.fn()
@@ -51,18 +63,19 @@ vi.mock<unknown>(
   () => ({
     useWorkflowService: () => ({
       openWorkflow: openWorkflowMock,
-      loadBlankWorkflow: loadBlankWorkflowMock
-    })
-  })
+      loadBlankWorkflow: loadBlankWorkflowMock,
+    }),
+  }),
 )
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateUrlLoader'),
   () => ({
     useTemplateUrlLoader: () => ({
-      loadTemplateFromUrl: vi.fn()
-    })
-  })
+      loadTemplateFromUrl: vi.fn(),
+      clearTemplateUrlIntent: vi.fn(),
+    }),
+  }),
 )
 
 const workflowLinkUrlLoader = vi.hoisted(() => ({
@@ -74,44 +87,44 @@ const workflowLinkUrlLoader = vi.hoisted(() => ({
   >(() => false),
   hasLinkInFlight: vi.fn<
     ReturnType<typeof useWorkflowLinkUrlLoader>['hasLinkInFlight']
-  >(() => false)
+  >(() => false),
 }))
 
 vi.mock(
   import('@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'),
-  () => ({ useWorkflowLinkUrlLoader: () => workflowLinkUrlLoader })
+  () => ({ useWorkflowLinkUrlLoader: () => workflowLinkUrlLoader }),
 )
 
 const folderWorkflowsUrlLoader = vi.hoisted(() => ({
-  openFolderWorkflowsFromUrl: vi.fn(async () => false)
+  openFolderWorkflowsFromUrl: vi.fn(async () => false),
 }))
 
 vi.mock(
   import('@/platform/workflow/management/composables/useFolderWorkflowsUrlLoader'),
   () => ({
-    useFolderWorkflowsUrlLoader: () => folderWorkflowsUrlLoader
-  })
+    useFolderWorkflowsUrlLoader: () => folderWorkflowsUrlLoader,
+  }),
 )
 
 const routeMocks = vi.hoisted(() => ({
-  query: {} as Record<string, unknown>
+  query: {} as Record<string, unknown>,
 }))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
     get query() {
       return routeMocks.query
-    }
+    },
   }),
   useRouter: () => ({
-    replace: vi.fn()
-  })
+    replace: vi.fn(),
+  }),
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const preservedQueryMocks = vi.hoisted(() => ({
-  payloads: {} as Record<string, Record<string, string> | undefined>
+  payloads: {} as Record<string, Record<string, string> | undefined>,
 }))
 
 vi.mock<unknown>(import('@/platform/navigation/preservedQueryManager'), () => ({
@@ -128,8 +141,8 @@ vi.mock<unknown>(import('@/platform/navigation/preservedQueryManager'), () => ({
         changed = true
       }
       return changed ? next : undefined
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock<unknown>(
@@ -138,9 +151,9 @@ vi.mock<unknown>(
     PRESERVED_QUERY_NAMESPACES: {
       TEMPLATE: 'template',
       SHARE: 'share',
-      LOCAL_HANDOFF: 'local_handoff'
-    }
-  })
+      LOCAL_HANDOFF: 'local_handoff',
+    },
+  }),
 )
 
 const distributionMocks = vi.hoisted(() => ({ isCloud: false }))
@@ -148,12 +161,12 @@ const distributionMocks = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distributionMocks.isCloud
-  }
+  },
 }))
 
 const mocks = vi.hoisted(() => {
   const state = {
-    currentGraph: {} as Record<string, unknown>
+    currentGraph: {} as Record<string, unknown>,
   }
   const serializeMock = vi.fn(() => state.currentGraph)
   const loadGraphDataMock = vi.fn()
@@ -163,14 +176,14 @@ const mocks = vi.hoisted(() => {
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     graph: {
-      serialize: () => mocks.serializeMock()
+      serialize: () => mocks.serializeMock(),
     },
     rootGraph: {
-      serialize: () => mocks.serializeMock()
+      serialize: () => mocks.serializeMock(),
     },
     loadGraphData: (...args: unknown[]) => mocks.loadGraphDataMock(...args),
-    canvas: {}
-  }
+    canvas: {},
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -191,6 +204,7 @@ describe('useWorkflowPersistenceV2', () => {
   }> = []
 
   beforeEach(() => {
+    storageIO.resetStorageAvailable()
     useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
     mocks.state.currentGraph = { initial: true }
     mocks.serializeMock.mockImplementation(() => mocks.state.currentGraph)
@@ -217,7 +231,7 @@ describe('useWorkflowPersistenceV2', () => {
       setup() {
         persistence = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const app = createApp(HostComponent)
     app.use(
@@ -227,8 +241,8 @@ describe('useWorkflowPersistenceV2', () => {
         locale: 'en',
         messages: { en: {} },
         missingWarn: false,
-        fallbackWarn: false
-      })
+        fallbackWarn: false,
+      }),
     )
     const container = document.createElement('div')
     document.body.appendChild(container)
@@ -251,22 +265,22 @@ describe('useWorkflowPersistenceV2', () => {
     const pointer = {
       workspaceId: 'personal',
       paths,
-      activeIndex
+      activeIndex,
     }
     sessionStorage.setItem(
       `Comfy.Workflow.OpenPaths:test-client`,
-      JSON.stringify(pointer)
+      JSON.stringify(pointer),
     )
   }
 
   function writeActivePath(path: string) {
     const pointer = {
       workspaceId: 'personal',
-      path
+      path,
     }
     sessionStorage.setItem(
       `Comfy.Workflow.ActivePath:test-client`,
-      JSON.stringify(pointer)
+      JSON.stringify(pointer),
     )
   }
 
@@ -283,6 +297,169 @@ describe('useWorkflowPersistenceV2', () => {
     })
     return { promise, resolve }
   }
+
+  describe('IndexedDB retention retry', () => {
+    const { createMemoryBackend, hydrateWith } =
+      createIndexedDbDraftHarness(localStorage)
+
+    async function prepareFullDraftStorage() {
+      const workflowStore = useWorkflowStore()
+      const draftStore = useWorkflowDraftStoreV2()
+      draftStore.setAuthSubject(distributionMocks.isCloud ? null : undefined)
+      const scope = draftStore.getScope()
+      const payloadId = (path: string) => `${scope}:${hashPath(path)}`
+      const closed = new ComfyWorkflow({
+        path: 'workflows/SavedClosed.json',
+        modified: 1,
+        size: 1,
+      })
+      vi.mocked(api.getUserData).mockResolvedValueOnce(
+        Response.json({
+          ...blankGraph,
+          extra: { padding: 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2 - 1024) },
+        }),
+      )
+      await closed.load()
+      workflowStore.attachWorkflow(closed)
+      const savedJson = JSON.stringify(closed.initialState)
+      const { backend, data, holdNextWrite } = createMemoryBackend({
+        seed: [[payloadId(closed.path), { data: savedJson, updatedAt: 1 }]],
+      })
+      await hydrateWith(backend)
+      expect(
+        draftStore.saveDraft(closed.path, savedJson, {
+          name: closed.key,
+          isTemporary: false,
+        }),
+      ).toBe(true)
+      await vi.runAllTimersAsync()
+      const workflow = await workflowStore
+        .createTemporary('Current.json')
+        .load()
+      await workflowStore.openWorkflow(workflow)
+      mountWorkflowPersistence()
+      await nextTick()
+      const edit = {
+        ...blankGraph,
+        extra: { marker: 'first-edit', padding: 'y'.repeat(2048) },
+      }
+      mocks.state.currentGraph = edit
+      return {
+        workflow,
+        closed,
+        draftStore,
+        data,
+        holdNextWrite,
+        edit,
+        payloadId,
+      }
+    }
+
+    it('persists a refused edit automatically after reclaiming a loaded saved-identical closed draft', async () => {
+      const { workflow, closed, draftStore, data, edit, payloadId } =
+        await prepareFullDraftStorage()
+
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(closed.path))).toBe(false)
+      expect(data.get(payloadId(workflow.path))?.data).toBe(
+        JSON.stringify(edit),
+      )
+      expect(draftStore.getDraft(workflow.path)?.data).toBe(
+        JSON.stringify(edit),
+      )
+    })
+
+    it('retries fresh graph content after held reclamation without another graphChanged event', async () => {
+      const { workflow, closed, data, holdNextWrite, payloadId } =
+        await prepareFullDraftStorage()
+      const held = holdNextWrite()
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+      expect(held.started()).toBe(true)
+      expect(data.has(payloadId(workflow.path))).toBe(false)
+
+      const latest = { ...blankGraph, extra: { marker: 'latest-edit' } }
+      mocks.state.currentGraph = latest
+      held.release()
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(closed.path))).toBe(false)
+      expect(data.get(payloadId(workflow.path))?.data).toBe(
+        JSON.stringify(latest),
+      )
+    })
+
+    it('does not resurrect a refused edit after signout during reclamation', async () => {
+      distributionMocks.isCloud = true
+      const { workflow, draftStore, data, holdNextWrite, payloadId } =
+        await prepareFullDraftStorage()
+      const held = holdNextWrite()
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      await vi.runAllTimersAsync()
+      expect(held.started()).toBe(true)
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      held.release()
+      await vi.runAllTimersAsync()
+
+      expect(data.has(payloadId(workflow.path))).toBe(false)
+      expect(draftStore.getDraft(workflow.path)).toBeNull()
+    })
+
+    it.for([
+      {
+        name: 'active workflow change',
+        invalidate: async () => {
+          useWorkflowStore().activeWorkflow = null
+          await nextTick()
+        },
+      },
+      {
+        name: 'project scope change',
+        invalidate: async () => {
+          onTestFinished(() => setSelectedProjectId(undefined))
+          setSelectedProjectId('another-project')
+          await nextTick()
+        },
+      },
+      {
+        name: 'draft discard',
+        invalidate: async (workflow: ComfyWorkflow) => {
+          await useWorkflowStore().closeWorkflow(workflow)
+          await nextTick()
+        },
+      },
+      {
+        name: 'composable disposal',
+        invalidate: async () => {
+          const [mounted] = mountedApps.splice(-1)
+          mounted.app.unmount()
+          mounted.container.remove()
+          await nextTick()
+        },
+      },
+    ])(
+      'does not resurrect a refused edit after $name during reclamation',
+      async ({ invalidate }) => {
+        const { workflow, draftStore, data, holdNextWrite, payloadId } =
+          await prepareFullDraftStorage()
+        const held = holdNextWrite()
+        apiEvents.dispatchEvent(new Event('graphChanged'))
+        await vi.runAllTimersAsync()
+        expect(held.started()).toBe(true)
+        expect(draftStore.getDraft(workflow.path)).toBeNull()
+
+        await invalidate(workflow)
+        held.release()
+        await vi.runAllTimersAsync()
+
+        expect(data.has(payloadId(workflow.path))).toBe(false)
+        expect(draftStore.getDraft(workflow.path)).toBeNull()
+      },
+    )
+  })
 
   describe('persistence toggle', () => {
     it('resets the V2 draft store only after workflow persistence is disabled', async () => {
@@ -304,7 +481,7 @@ describe('useWorkflowPersistenceV2', () => {
       distributionMocks.isCloud = true
       const authInitialized = ref(false)
       vi.mocked(useCurrentUser()).isAuthInitialized = computed(
-        () => authInitialized.value
+        () => authInitialized.value,
       )
       const loadWorkflowsSpy = vi
         .spyOn(useWorkflowStore(), 'loadWorkflows')
@@ -362,7 +539,7 @@ describe('useWorkflowPersistenceV2', () => {
       await pending
 
       expect(openWorkflowMock).toHaveBeenCalledWith(savedWorkflow, {
-        isCurrent: expect.any(Function)
+        isCurrent: expect.any(Function),
       })
     })
 
@@ -379,7 +556,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       // Should call workflowService.openWorkflow with the saved workflow
       expect(openWorkflowMock).toHaveBeenCalledWith(savedWorkflow, {
-        isCurrent: expect.any(Function)
+        isCurrent: expect.any(Function),
       })
       // Should NOT fall through to loadGraphData (fallbackToLatestDraft)
       expect(mocks.loadGraphDataMock).not.toHaveBeenCalled()
@@ -400,7 +577,7 @@ describe('useWorkflowPersistenceV2', () => {
       const outcome = await initializeWorkflow()
 
       expect(fallback).toHaveBeenLastCalledWith(
-        expect.objectContaining({ fallbackToLatestDraft: true })
+        expect.objectContaining({ fallbackToLatestDraft: true }),
       )
       expect(outcome).not.toBe('restored')
     })
@@ -414,7 +591,7 @@ describe('useWorkflowPersistenceV2', () => {
       const draftData = JSON.stringify({ nodes: [], title: 'draft' })
       draftStore.saveDraft(workflow.path, draftData, {
         name: 'DraftWorkflow.json',
-        isTemporary: true
+        isTemporary: true,
       })
       writeActivePath(workflow.path)
 
@@ -436,7 +613,7 @@ describe('useWorkflowPersistenceV2', () => {
       const draftData = JSON.stringify({ nodes: [], title: 'latest' })
       draftStore.saveDraft('workflows/Other.json', draftData, {
         name: 'Other.json',
-        isTemporary: true
+        isTemporary: true,
       })
 
       mocks.loadGraphDataMock.mockResolvedValue(undefined)
@@ -455,7 +632,7 @@ describe('useWorkflowPersistenceV2', () => {
       distributionMocks.isCloud = true
       const authInitialized = ref(false)
       vi.mocked(useCurrentUser()).isAuthInitialized = computed(
-        () => authInitialized.value
+        () => authInitialized.value,
       )
       const loadWorkflowsSpy = vi
         .spyOn(useWorkflowStore(), 'loadWorkflows')
@@ -475,6 +652,54 @@ describe('useWorkflowPersistenceV2', () => {
       await pending
 
       expect(loadWorkflowsSpy).toHaveBeenCalledOnce()
+    })
+
+    it('drops unreachable unscoped drafts after the new-user check', async () => {
+      distributionMocks.isCloud = true
+      const newUserService = useNewUserService()
+      newUserService.reset()
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:user-a:personal:abc', '{}')
+
+      mountWorkflowPersistence()
+      const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+        .calls[0][0]
+      onUserResolved({ id: 'user-a' })
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Draft.v2:personal:abc')).toBe(
+        '{}',
+      )
+
+      await newUserService.initializeIfNewUser()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Draft.v2:personal:abc')).toBe(
+        null,
+      )
+      expect(
+        localStorage.getItem('Comfy.Workflow.Draft.v2:user-a:personal:abc'),
+      ).toBe('{}')
+    })
+
+    it('drops unread V1 drafts off cloud after the new-user check', async () => {
+      const newUserService = useNewUserService()
+      newUserService.reset()
+      localStorage.setItem('Comfy.Workflow.Drafts', '{}')
+      localStorage.setItem('Comfy.Workflow.Draft.v2:personal:abc', '{}')
+
+      mountWorkflowPersistence()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe('{}')
+
+      await newUserService.initializeIfNewUser()
+      await nextTick()
+
+      expect(localStorage.getItem('Comfy.Workflow.Drafts')).toBe(null)
+      expect(localStorage.getItem('Comfy.Workflow.Draft.v2:personal:abc')).toBe(
+        '{}',
+      )
     })
 
     it('waits for workflow metadata before restoring tab pointers', async () => {
@@ -508,7 +733,7 @@ describe('useWorkflowPersistenceV2', () => {
       distributionMocks.isCloud = true
       Object.assign(useTeamWorkspaceStore(), {
         initState: 'ready',
-        activeWorkspaceId: 'personal'
+        activeWorkspaceId: 'personal',
       })
       const workflowStore = useWorkflowStore()
       const loadWorkflowsSpy = vi.spyOn(workflowStore, 'loadWorkflows')
@@ -518,8 +743,8 @@ describe('useWorkflowPersistenceV2', () => {
         JSON.stringify({
           workspaceId: 'personal',
           paths: [accountAWorkflow.path],
-          activeIndex: 0
-        })
+          activeIndex: 0,
+        }),
       )
       const gate = createDeferred()
       loadWorkflowsSpy.mockReturnValue(gate.promise)
@@ -543,7 +768,7 @@ describe('useWorkflowPersistenceV2', () => {
     it('falls back to the default workflow when metadata loading fails', async () => {
       const workflowStore = useWorkflowStore()
       vi.spyOn(workflowStore, 'loadWorkflows').mockRejectedValue(
-        new Error('metadata failed')
+        new Error('metadata failed'),
       )
       writeTabState(['workflows/WorkflowA.json'], 0)
 
@@ -566,11 +791,11 @@ describe('useWorkflowPersistenceV2', () => {
 
       draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
         name: 'WorkflowA.json',
-        isTemporary: true
+        isTemporary: true,
       })
       draftStore.saveDraft(workflowB.path, JSON.stringify({ title: 'B' }), {
         name: 'WorkflowB.json',
-        isTemporary: true
+        isTemporary: true,
       })
 
       // storedActiveIndex = 1 → WorkflowB should be activated
@@ -594,11 +819,11 @@ describe('useWorkflowPersistenceV2', () => {
       const draftGraph = JSON.stringify({
         ...blankGraph,
         id: '6f1e9a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b',
-        extra: { a: 1 }
+        extra: { a: 1 },
       })
       draftStore.saveDraft(draftPath, draftGraph, {
         name: 'Background.json',
-        isTemporary: true
+        isTemporary: true,
       })
       const active = workflowStore.createTemporary('Active.json')
       writeTabState([draftPath, active.path], 1)
@@ -616,7 +841,7 @@ describe('useWorkflowPersistenceV2', () => {
 
     it.for([
       ['no id', {}],
-      ['a legacy id', { id: 'legacy-workflow-id' }]
+      ['a legacy id', { id: 'legacy-workflow-id' }],
     ] as const)(
       'keeps the draft of an unsaved background tab with %s when it is first loaded',
       async ([, idFields]) => {
@@ -631,7 +856,7 @@ describe('useWorkflowPersistenceV2', () => {
         draftStore.saveDraft(
           draftPath,
           JSON.stringify({ ...blankGraph, ...idFields, extra: { a: 1 } }),
-          { name: 'Background.json', isTemporary: true }
+          { name: 'Background.json', isTemporary: true },
         )
         const stored = draftStore.getDraft(draftPath)
         const active = workflowStore.createTemporary('Active.json')
@@ -644,19 +869,19 @@ describe('useWorkflowPersistenceV2', () => {
         expect(background?.isLoaded).toBe(false)
         expect(draftStore.getDraft(draftPath)).toMatchObject({
           data: stored!.data,
-          updatedAt: stored!.updatedAt
+          updatedAt: stored!.updatedAt,
         })
 
         await background!.load()
 
         expect(JSON.parse(draftStore.getDraft(draftPath)!.data).extra).toEqual({
-          a: 1
+          a: 1,
         })
         expect(background!.activeState?.extra).toEqual({ a: 1 })
         const tabId = background!.initialState?.id
         expect(isValidUuid(tabId)).toBe(true)
         expect(background!.activeState?.id).toBe(tabId)
-      }
+      },
     )
 
     it('leaves a reused workflow outside the workflows folder unstamped', async () => {
@@ -672,7 +897,7 @@ describe('useWorkflowPersistenceV2', () => {
       const outside = new ComfyWorkflow({
         path: 'templates/Shared.json',
         modified: Date.now(),
-        size: -1
+        size: -1,
       })
       outside.originalContent = outside.content = JSON.stringify(graph)
       await outside.load()
@@ -681,7 +906,7 @@ describe('useWorkflowPersistenceV2', () => {
       vi.advanceTimersByTime(60_000)
       draftStore.saveDraft('workflows/Shared.json', JSON.stringify(graph), {
         name: 'Shared.json',
-        isTemporary: true
+        isTemporary: true,
       })
       const active = workflowStore.createTemporary('Active.json')
       writeTabState(['workflows/Shared.json', active.path], 1)
@@ -702,11 +927,11 @@ describe('useWorkflowPersistenceV2', () => {
 
       draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
         name: 'WorkflowA.json',
-        isTemporary: true
+        isTemporary: true,
       })
       draftStore.saveDraft(workflowB.path, JSON.stringify({ title: 'B' }), {
         name: 'WorkflowB.json',
-        isTemporary: true
+        isTemporary: true,
       })
 
       writeTabState([workflowA.path, workflowB.path], 0)
@@ -731,7 +956,7 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
       const openInBackgroundSpy = vi.spyOn(
         workflowStore,
-        'openWorkflowsInBackground'
+        'openWorkflowsInBackground',
       )
       const workflowA = workflowStore.createTemporary('WorkflowA.json')
 
@@ -753,7 +978,7 @@ describe('useWorkflowPersistenceV2', () => {
       const path = 'workflows/Unsaved.json'
       draftStore.saveDraft(path, JSON.stringify({ title: 'Unsaved' }), {
         name: 'Unsaved.json',
-        isTemporary: true
+        isTemporary: true,
       })
 
       writeTabState([path], 0)
@@ -795,7 +1020,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       expect(
         useSettingStore().settingValues['Comfy.TutorialCompleted'],
-        'Startup must not mark the tutorial completed; deciding that is the onboarding entry point’s job, not the graph loader’s'
+        'Startup must not mark the tutorial completed; deciding that is the onboarding entry point’s job, not the graph loader’s',
       ).toBeUndefined()
     })
 
@@ -807,7 +1032,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(
         mountWorkflowPersistence().initializeWorkflow(),
-        'Persisting the blank canvas startup opened would make boot 2 report restored, stranding a first-run user as a returning one'
+        'Persisting the blank canvas startup opened would make boot 2 report restored, stranding a first-run user as a returning one',
       ).resolves.toBe('fresh')
     })
 
@@ -823,7 +1048,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(
         mountWorkflowPersistence().initializeWorkflow(),
-        'Dropping the startup blank must not stop the user’s own edits to it from being saved'
+        'Dropping the startup blank must not stop the user’s own edits to it from being saved',
       ).resolves.toBe('restored')
     })
 
@@ -836,13 +1061,13 @@ describe('useWorkflowPersistenceV2', () => {
 
       mocks.state.currentGraph = { nodes: [{ id: 1, type: 'KSampler' }] }
       await workflowStore.openWorkflow(
-        workflowStore.createTemporary('single_ksampler.json')
+        workflowStore.createTemporary('single_ksampler.json'),
       )
       await nextTick()
 
       await expect(
         mountWorkflowPersistence().initializeWorkflow(),
-        'A workflow the user opened must survive a reload'
+        'A workflow the user opened must survive a reload',
       ).resolves.toBe('restored')
     })
 
@@ -859,7 +1084,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(
         mountWorkflowPersistence().initializeWorkflow(),
-        'Real unsaved work must survive a reload'
+        'Real unsaved work must survive a reload',
       ).resolves.toBe('restored')
     })
 
@@ -870,7 +1095,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(
         initializeWorkflow(),
-        'Reporting fresh here would drop the full-screen onboarding takeover onto a returning user'
+        'Reporting fresh here would drop the full-screen onboarding takeover onto a returning user',
       ).resolves.toBe('restored')
       expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
     })
@@ -883,7 +1108,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(
         initializeWorkflow(),
-        'Restoring tabs is a returning user; reporting fresh would take the screen over their restored session'
+        'Restoring tabs is a returning user; reporting fresh would take the screen over their restored session',
       ).resolves.toBe('restored')
     })
 
@@ -891,13 +1116,13 @@ describe('useWorkflowPersistenceV2', () => {
       ['share param in URL', () => (routeMocks.query = { share: 'id' })],
       [
         'share intent preserved across /user-select redirect',
-        () => (preservedQueryMocks.payloads.share = { share: 'id' })
+        () => (preservedQueryMocks.payloads.share = { share: 'id' }),
       ],
       ['template param in URL', () => (routeMocks.query = { template: 'id' })],
       [
         'template intent preserved across /user-select redirect',
-        () => (preservedQueryMocks.payloads.template = { template: 'id' })
-      ]
+        () => (preservedQueryMocks.payloads.template = { template: 'id' }),
+      ],
     ] as const)(
       'reports url-intent, not fresh, with %s',
       async ([, applyIntent]) => {
@@ -907,26 +1132,26 @@ describe('useWorkflowPersistenceV2', () => {
 
         await expect(initializeWorkflow()).resolves.toBe('url-intent')
         expect(loadBlankWorkflowMock).toHaveBeenCalled()
-      }
+      },
     )
 
     it.for(
       [
         {
           name: 'local handoff param in URL',
-          applyIntent: () => (routeMocks.query = { from_local: 'nonce' })
+          applyIntent: () => (routeMocks.query = { from_local: 'nonce' }),
         },
         {
           name: 'local handoff preserved across the sign-in redirect',
           applyIntent: () =>
             (preservedQueryMocks.payloads.local_handoff = {
-              from_local: 'nonce'
-            })
-        }
+              from_local: 'nonce',
+            }),
+        },
       ].flatMap((intent) => [
         { ...intent, openOnCloudEnabled: true, outcome: 'url-intent' },
-        { ...intent, openOnCloudEnabled: false, outcome: 'fresh' }
-      ])
+        { ...intent, openOnCloudEnabled: false, outcome: 'fresh' },
+      ]),
     )(
       'reports $outcome with $name while Open on Cloud is $openOnCloudEnabled',
       async ({ applyIntent, openOnCloudEnabled, outcome }) => {
@@ -936,7 +1161,7 @@ describe('useWorkflowPersistenceV2', () => {
         const { initializeWorkflow } = mountWorkflowPersistence()
 
         await expect(initializeWorkflow()).resolves.toBe(outcome)
-      }
+      },
     )
   })
 
@@ -946,7 +1171,7 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
 
       await expect(
-        mountWorkflowPersistence().initializeWorkflow()
+        mountWorkflowPersistence().initializeWorkflow(),
       ).resolves.toBe('url-intent')
     })
 
@@ -960,9 +1185,9 @@ describe('useWorkflowPersistenceV2', () => {
         await initializeWorkflow()
 
         expect(
-          folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl
+          folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl,
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('keeps restored tabs behind the linked workflow without replacing the active tab', async () => {
@@ -989,7 +1214,7 @@ describe('useWorkflowPersistenceV2', () => {
       const lastWorkflow = workflowStore.createTemporary('Last.json')
       writeActivePath(lastWorkflow.path)
       folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl.mockResolvedValue(
-        true
+        true,
       )
 
       const { initializeWorkflow } = mountWorkflowPersistence()
@@ -1006,7 +1231,7 @@ describe('useWorkflowPersistenceV2', () => {
       const workflowB = workflowStore.createTemporary('WorkflowB.json')
       writeTabState([workflowA.path, workflowB.path], 1)
       folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl.mockResolvedValue(
-        true
+        true,
       )
 
       const { initializeWorkflow, restoreWorkflowTabsState } =
@@ -1024,41 +1249,73 @@ describe('useWorkflowPersistenceV2', () => {
       const lastWorkflow = workflowStore.createTemporary('Last.json')
       writeActivePath(lastWorkflow.path)
       folderWorkflowsUrlLoader.openFolderWorkflowsFromUrl.mockResolvedValue(
-        false
+        false,
       )
 
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
 
       expect(openWorkflowMock).toHaveBeenCalledWith(lastWorkflow, {
-        isCurrent: expect.any(Function)
+        isCurrent: expect.any(Function),
       })
     })
   })
 
-  it('flushes a pending workflow edit when the page is unloaded', async () => {
+  it.for([false, true])(
+    'flushes a pending draft with preview active: %s',
+    async (hasPreview) => {
+      const workflowStore = useWorkflowStore()
+      const workflow = await workflowStore.createTemporary('Draft.json').load()
+      workflowStore.activeWorkflow = workflow
+      mountWorkflowPersistence()
+      await nextTick()
+
+      const finishPreview = hasPreview
+        ? workflow.changeTracker.beginPreview(() => {})
+        : undefined
+      workflow.changeTracker.activeState = {
+        ...blankGraph,
+        extra: { marker: 'final-edit' },
+      }
+      apiEvents.dispatchEvent(new Event('graphChanged'))
+      mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'live' } }
+
+      const payloadKey = StorageKeys.draftPayload(workflow.path, 'personal')
+      expect(localStorage.getItem(payloadKey)).toBeNull()
+
+      window.dispatchEvent(new PageTransitionEvent('pagehide'))
+      finishPreview?.()
+
+      const payload = JSON.parse(localStorage.getItem(payloadKey)!)
+      expect(JSON.parse(payload.data)).toEqual({
+        ...blankGraph,
+        extra: { marker: hasPreview ? 'final-edit' : 'live' },
+      })
+    },
+  )
+
+  it('skips a cyclic graph without throwing and keeps the last good draft', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     await nextTick()
 
-    mocks.state.currentGraph = {
-      nodes: [],
-      extra: { marker: 'final-edit' }
-    }
+    const goodEdit = { ...blankGraph, extra: { marker: 'good' } }
+    mocks.state.currentGraph = goodEdit
     apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
 
-    const payloadKey = StorageKeys.draftPayload(workflow.path, 'personal')
-    expect(localStorage.getItem(payloadKey)).toBeNull()
+    const node: Record<string, unknown> = { id: 1 }
+    const cyclic = { ...blankGraph, nodes: [node] }
+    node.mode = { 0: { graph: cyclic } }
+    mocks.state.currentGraph = cyclic
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await expect(vi.runAllTimersAsync()).resolves.not.toThrow()
 
-    window.dispatchEvent(new PageTransitionEvent('pagehide'))
-
-    const payload = JSON.parse(localStorage.getItem(payloadKey)!)
-    expect(JSON.parse(payload.data)).toEqual({
-      nodes: [],
-      extra: { marker: 'final-edit' }
-    })
+    expect(useWorkflowDraftStoreV2().getDraft(workflow.path)?.data).toBe(
+      JSON.stringify(goodEdit),
+    )
   })
 
   it('keeps the last saved edit after an index write fails during a newer edit', async () => {
@@ -1068,7 +1325,8 @@ describe('useWorkflowPersistenceV2', () => {
     mountWorkflowPersistence()
     await nextTick()
 
-    mocks.state.currentGraph = { version: 1 }
+    const firstEdit = { ...blankGraph, extra: { marker: 1 } }
+    mocks.state.currentGraph = firstEdit
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
@@ -1083,17 +1341,17 @@ describe('useWorkflowPersistenceV2', () => {
       return realSetItem(key, value)
     })
 
-    mocks.state.currentGraph = { version: 2 }
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 2 } }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
-    mocks.state.currentGraph = { version: 1 }
+    mocks.state.currentGraph = firstEdit
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
     expect(indexFailureInjected).toBe(true)
     expect(useWorkflowDraftStoreV2().getDraft(workflow.path)?.data).toBe(
-      '{"version":1}'
+      JSON.stringify(firstEdit),
     )
   })
 
@@ -1105,31 +1363,36 @@ describe('useWorkflowPersistenceV2', () => {
     await nextTick()
 
     const setItem = localStorage.setItem.bind(localStorage)
-    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-      if (key.startsWith(StorageKeys.prefixes.draftPayload))
-        throw new DOMException('Full', 'QuotaExceededError')
-      setItem(key, value)
-    })
+    const write = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key.startsWith(StorageKeys.prefixes.draftPayload))
+          throw new DOMException('Full', 'QuotaExceededError')
+        setItem(key, value)
+      })
     const toastError = vi.spyOn(useToast(), 'error')
-    mocks.serializeMock.mockClear()
+    const payloadWrites = () =>
+      write.mock.calls.filter(([key]) =>
+        key.startsWith(StorageKeys.prefixes.draftPayload),
+      )
 
-    mocks.state.currentGraph = { version: 1 }
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 1 } }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.advanceTimersByTimeAsync(512)
 
-    mocks.state.currentGraph = { version: 2 }
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 2 } }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.advanceTimersByTimeAsync(512)
 
-    expect(mocks.serializeMock).toHaveBeenCalledTimes(1)
+    expect(payloadWrites()).toHaveLength(1)
     expect(toastError).toHaveBeenCalledOnce()
 
     await vi.advanceTimersByTimeAsync(5_000)
-    mocks.state.currentGraph = { version: 3 }
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 3 } }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.advanceTimersByTimeAsync(512)
 
-    expect(mocks.serializeMock).toHaveBeenCalledTimes(2)
+    expect(payloadWrites()).toHaveLength(2)
     expect(toastError).toHaveBeenCalledOnce()
   })
 
@@ -1143,7 +1406,10 @@ describe('useWorkflowPersistenceV2', () => {
     mountWorkflowPersistence()
     await nextTick()
 
-    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'new edit' } }
+    mocks.state.currentGraph = {
+      ...blankGraph,
+      extra: { marker: 'new edit' },
+    }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     window.dispatchEvent(new PageTransitionEvent('pagehide'))
 
@@ -1161,12 +1427,12 @@ describe('useWorkflowPersistenceV2', () => {
     mocks.state.currentGraph = { nodes: [] }
     expect(api.addEventListener).toHaveBeenCalledWith(
       'graphChanged',
-      expect.any(Function)
+      expect.any(Function),
     )
     apiEvents.dispatchEvent(new Event('graphChanged'))
 
     const mounted = mountedApps.pop()
-    if (!mounted) throw new Error('Failed to find mounted persistence app')
+    assert.exists(mounted, 'Failed to find mounted persistence app')
     mounted.app.unmount()
     mounted.container.remove()
 
@@ -1174,8 +1440,113 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.runAllTimersAsync()
 
     expect(
-      localStorage.getItem(StorageKeys.draftPayload(workflow.path, 'personal'))
+      localStorage.getItem(StorageKeys.draftPayload(workflow.path, 'personal')),
     ).toBeNull()
+  })
+
+  it('recovers a mounted pending edit when logout is aborted', async () => {
+    const workflowStore = useWorkflowStore()
+    const workflow = await workflowStore
+      .createTemporary('LogoutAborted.json')
+      .load()
+    workflowStore.activeWorkflow = workflow
+    mountWorkflowPersistence()
+    await nextTick()
+
+    mocks.state.currentGraph = {
+      nodes: [],
+      extra: { marker: 'recovered-after-abort' },
+    }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+
+    const payloadKey = StorageKeys.draftPayload(workflow.path, 'personal')
+    const transition = storageIO.prepareWorkflowLogoutTransition()
+    await vi.runAllTimersAsync()
+    expect(localStorage.getItem(payloadKey)).toBeNull()
+
+    transition.releaseAndResumePersistence()
+
+    const stored =
+      localStorage.getItem(payloadKey) ??
+      expect.unreachable('aborted logout did not persist the draft')
+    const payload = JSON.parse(stored)
+    expect(JSON.parse(payload.data)).toEqual({
+      nodes: [],
+      extra: { marker: 'recovered-after-abort' },
+    })
+  })
+
+  it('drops the outgoing pending edit when the logout fence completes', async () => {
+    const workflowStore = useWorkflowStore()
+    const workflow = await workflowStore
+      .createTemporary('LogoutCompleted.json')
+      .load()
+    workflowStore.activeWorkflow = workflow
+    mountWorkflowPersistence()
+
+    mocks.state.currentGraph = { nodes: [], extra: { marker: 'outgoing' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+
+    const transition = storageIO.prepareWorkflowLogoutTransition()
+    transition.release()
+    await vi.runAllTimersAsync()
+
+    expect(
+      localStorage.getItem(StorageKeys.draftPayload(workflow.path, 'personal')),
+    ).toBeNull()
+  })
+
+  it('does not show a save error for edits fenced during logout', async () => {
+    const workflowStore = useWorkflowStore()
+    const workflow = await workflowStore
+      .createTemporary('LogoutInFlight.json')
+      .load()
+    workflowStore.activeWorkflow = workflow
+    mountWorkflowPersistence()
+
+    storageIO.prepareWorkflowLogoutTransition()
+    mocks.state.currentGraph = { marker: 'during-logout' }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('releases an auth-state fence started before the graph mounts', () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    storageIO.fenceWorkflowStorageForAuthState()
+    mountWorkflowPersistence()
+
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+
+    expect(storageIO.isStorageAvailable()).toBe(true)
+  })
+
+  it('releases a logout fence after the persistence composable remounts', () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    onLogout()
+
+    const [mounted] = mountedApps.splice(-1)
+    mounted.app.unmount()
+    mounted.container.remove()
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[1][0]
+    onUserResolved({ id: 'user-b' })
+
+    expect(storageIO.isStorageAvailable()).toBe(true)
   })
 
   it('flushes the final source-workspace edit before blocking transition writes', async () => {
@@ -1184,7 +1555,7 @@ describe('useWorkflowPersistenceV2', () => {
     const destinationWorkspaceId = 'workspace-b'
     sessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-      JSON.stringify({ id: sourceWorkspaceId, type: 'team' })
+      JSON.stringify({ id: sourceWorkspaceId, type: 'team' }),
     )
 
     const workflowStore = useWorkflowStore()
@@ -1195,52 +1566,59 @@ describe('useWorkflowPersistenceV2', () => {
     mountWorkflowPersistence()
 
     mocks.state.currentGraph = {
-      nodes: [],
-      extra: { marker: 'workspace-a-final-edit' }
+      ...blankGraph,
+      extra: { marker: 'workspace-a-final-edit' },
     }
     apiEvents.dispatchEvent(new Event('graphChanged'))
 
     const sourcePayloadKey = StorageKeys.draftPayload(
       workflow.path,
-      draftScope('unauthenticated', sourceWorkspaceId)
+      draftScope('unauthenticated', sourceWorkspaceId),
     )
     const destinationPayloadKey = StorageKeys.draftPayload(
       workflow.path,
-      draftScope('unauthenticated', destinationWorkspaceId)
+      draftScope('unauthenticated', destinationWorkspaceId),
     )
     expect(localStorage.getItem(sourcePayloadKey)).toBeNull()
 
     const cancelTransition = storageIO.prepareWorkflowWorkspaceTransition()
     sessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-      JSON.stringify({ id: destinationWorkspaceId, type: 'team' })
+      JSON.stringify({ id: destinationWorkspaceId, type: 'team' }),
     )
     mocks.state.currentGraph = {
-      nodes: [],
-      extra: { marker: 'late-source-write' }
+      ...blankGraph,
+      extra: { marker: 'late-source-write' },
     }
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
     const sourcePayload = JSON.parse(localStorage.getItem(sourcePayloadKey)!)
     expect(JSON.parse(sourcePayload.data)).toEqual({
-      nodes: [],
-      extra: { marker: 'workspace-a-final-edit' }
+      ...blankGraph,
+      extra: { marker: 'workspace-a-final-edit' },
     })
     expect(localStorage.getItem(destinationPayloadKey)).toBeNull()
     expect(
-      sessionStorage.getItem(StorageKeys.activePath('test-client'))
+      sessionStorage.getItem(StorageKeys.activePath('test-client')),
     ).toBeNull()
     expect(
-      sessionStorage.getItem(StorageKeys.openPaths('test-client'))
+      sessionStorage.getItem(StorageKeys.openPaths('test-client')),
     ).toBeNull()
-    cancelTransition()
+    cancelTransition.release()
   })
 
   it('resumes workflow writes once workspace readiness is confirmed after authentication recovers', async () => {
     distributionMocks.isCloud = true
+    expect(
+      storageIO.writePayload('workspace-a', 'private-draft', {
+        data: '{"private":"pre-logout-workflow"}',
+        updatedAt: 1,
+      }),
+    ).toBe(true)
     localStorage.setItem('Comfy.Workflow.DraftIndex.v2:workspace-a', '{}')
     sessionStorage.setItem('Comfy.Workflow.ActivePath:test-client', '{}')
+    localStorage.setItem('unrelated', 'keep')
     mountWorkflowPersistence()
 
     const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
@@ -1248,13 +1626,18 @@ describe('useWorkflowPersistenceV2', () => {
       .calls[0][0]
     onLogout()
 
-    expect(localStorage).toHaveLength(0)
+    expect(
+      [...Array(localStorage.length)]
+        .map((_, index) => localStorage.key(index))
+        .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
+    ).toEqual(['unrelated'])
+    expect(localStorage.getItem('unrelated')).toBe('keep')
     expect(sessionStorage).toHaveLength(0)
     expect(
       storageIO.writePayload('workspace-a', 'blocked', {
         data: '{}',
-        updatedAt: 1
-      })
+        updatedAt: 1,
+      }),
     ).toBe(false)
 
     onUserResolved({ id: 'user-a' })
@@ -1262,8 +1645,8 @@ describe('useWorkflowPersistenceV2', () => {
     expect(
       storageIO.writePayload('workspace-a', 'still-blocked', {
         data: '{}',
-        updatedAt: 2
-      })
+        updatedAt: 2,
+      }),
     ).toBe(false)
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
@@ -1273,17 +1656,20 @@ describe('useWorkflowPersistenceV2', () => {
     expect(
       storageIO.writePayload('workspace-a', 'resumed', {
         data: '{}',
-        updatedAt: 3
-      })
+        updatedAt: 3,
+      }),
     ).toBe(true)
+    expect(storageIO.readPayload('workspace-a', 'private-draft')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'blocked')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'still-blocked')).toBeNull()
+    expect(storageIO.readPayload('workspace-a', 'resumed')).toMatchObject({
+      data: '{}',
+      updatedAt: 3,
+    })
   })
 
-  it('cancels stale workspace-readiness watchers across authentication episodes', async () => {
+  it('keeps storage fenced when the workspace becomes ready after a second logout', async () => {
     distributionMocks.isCloud = true
-    const completeTransitionSpy = vi.spyOn(
-      storageIO,
-      'completeWorkflowLogoutTransition'
-    )
     mountWorkflowPersistence()
 
     const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
@@ -1292,21 +1678,16 @@ describe('useWorkflowPersistenceV2', () => {
     onLogout()
     onUserResolved({ id: 'user-b' })
     onLogout()
-    onUserResolved({ id: 'user-c' })
 
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-c' })
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
 
-    expect(completeTransitionSpy).toHaveBeenCalledOnce()
+    expect(storageIO.isStorageAvailable()).toBe(false)
   })
 
   it('releases the write fence when workspace initialization fails permanently', async () => {
     distributionMocks.isCloud = true
-    const completeTransitionSpy = vi.spyOn(
-      storageIO,
-      'completeWorkflowLogoutTransition'
-    )
     mountWorkflowPersistence()
 
     const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
@@ -1315,12 +1696,12 @@ describe('useWorkflowPersistenceV2', () => {
     onLogout()
     onUserResolved({ id: 'user-a' })
 
-    expect(completeTransitionSpy).not.toHaveBeenCalled()
+    expect(storageIO.isStorageAvailable()).toBe(false)
 
     Object.assign(useTeamWorkspaceStore(), { initState: 'error' })
     await nextTick()
 
-    expect(completeTransitionSpy).toHaveBeenCalledOnce()
+    expect(storageIO.isStorageAvailable()).toBe(true)
   })
 
   it('waits for workspace readiness and drops pending pre-logout edits', async () => {
@@ -1329,7 +1710,7 @@ describe('useWorkflowPersistenceV2', () => {
     const destinationWorkspaceId = 'workspace-b'
     sessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-      JSON.stringify({ id: sourceWorkspaceId, type: 'team' })
+      JSON.stringify({ id: sourceWorkspaceId, type: 'team' }),
     )
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore
@@ -1347,28 +1728,25 @@ describe('useWorkflowPersistenceV2', () => {
     onUserResolved({ id: 'user-b' })
     await vi.runAllTimersAsync()
 
-    const sourcePayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      sourceWorkspaceId
-    )
-    const destinationPayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      draftScope('user-b', destinationWorkspaceId)
-    )
-    const personalPayloadKey = StorageKeys.draftPayload(
-      workflow.path,
-      'personal'
-    )
-    expect(localStorage.getItem(sourcePayloadKey)).toBeNull()
-    expect(localStorage.getItem(destinationPayloadKey)).toBeNull()
-    expect(localStorage.getItem(personalPayloadKey)).toBeNull()
+    const draftKey = StorageKeys.draftKey(workflow.path)
+    const sourceScope = draftScope('unauthenticated', sourceWorkspaceId)
+    const destinationScope = draftScope('user-b', destinationWorkspaceId)
+    expect(
+      [...Array(localStorage.length)]
+        .map((_, index) => localStorage.key(index))
+        .filter((key) => key !== 'Comfy.Workflow.DraftEpoch'),
+    ).toEqual([])
+    expect(storageIO.readPayload(sourceWorkspaceId, draftKey)).toBeNull()
+    expect(storageIO.readPayload(sourceScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload(destinationScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload('personal', draftKey)).toBeNull()
 
     sessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-      JSON.stringify({ id: destinationWorkspaceId, type: 'team' })
+      JSON.stringify({ id: destinationWorkspaceId, type: 'team' }),
     )
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: destinationWorkspaceId
+      activeWorkspaceId: destinationWorkspaceId,
     })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
@@ -1377,9 +1755,15 @@ describe('useWorkflowPersistenceV2', () => {
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
 
-    expect(localStorage.getItem(sourcePayloadKey)).toBeNull()
-    expect(localStorage.getItem(personalPayloadKey)).toBeNull()
-    expect(localStorage.getItem(destinationPayloadKey)).not.toBeNull()
+    expect(storageIO.readPayload(sourceWorkspaceId, draftKey)).toBeNull()
+    expect(storageIO.readPayload(sourceScope, draftKey)).toBeNull()
+    expect(storageIO.readPayload('personal', draftKey)).toBeNull()
+    expect(
+      storageIO.readPayload(draftScope('user-b', sourceWorkspaceId), draftKey),
+    ).toBeNull()
+    expect(storageIO.readPayload(destinationScope, draftKey)).toMatchObject({
+      data: JSON.stringify({ marker: 'destination-edit' }),
+    })
   })
 
   it('replaces the active graph before restoring a directly switched account', async () => {
@@ -1399,12 +1783,13 @@ describe('useWorkflowPersistenceV2', () => {
     const destinationPath = 'workflows/AccountB.json'
     draftStore.saveDraft(destinationPath, '{"owner":"b"}', {
       name: 'AccountB.json',
-      isTemporary: true
+      isTemporary: true,
     })
     draftStore.setAuthSubject('user-a')
 
     mocks.state.currentGraph = { owner: 'a', pending: true }
     apiEvents.dispatchEvent(new Event('graphChanged'))
+    storageIO.fenceWorkflowStorageForAuthState()
     onUserResolved({ id: 'user-b' })
     await vi.runAllTimersAsync()
 
@@ -1418,11 +1803,345 @@ describe('useWorkflowPersistenceV2', () => {
         { owner: 'b' },
         true,
         true,
-        'AccountB.json'
+        'AccountB.json',
+        { opening: 'reopened' },
       )
     })
     expect(workflowStore.activeWorkflow).toBeNull()
     expect(draftStore.getDraft(destinationPath)?.data).toBe('{"owner":"b"}')
     expect(draftStore.getDraft('workflows/AccountA.json')).toBeNull()
+    expect(storageIO.isStorageAvailable()).toBe(true)
+  })
+
+  it('keeps writes fenced when the user signs out during an account switch', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    const blankLoaded = createDeferred()
+    loadBlankWorkflowMock.mockReturnValue(blankLoaded.promise)
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalled())
+
+    onLogout()
+    blankLoaded.resolve()
+    await vi.runAllTimersAsync()
+
+    expect(
+      storageIO.writePayload('personal', 'after-logout', {
+        data: '{}',
+        updatedAt: 1,
+      }),
+    ).toBe(false)
+  })
+
+  it('keeps an auth-state fence raised while a switched account restores', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    const restored = createDeferred<boolean>()
+    const loadPersisted = vi
+      .spyOn(useWorkflowDraftStoreV2(), 'loadPersistedWorkflow')
+      .mockReturnValue(restored.promise)
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadPersisted).toHaveBeenCalled())
+
+    storageIO.fenceWorkflowStorageForAuthState()
+    restored.resolve(true)
+    await vi.runAllTimersAsync()
+
+    expect(storageIO.isStorageAvailable()).toBe(false)
+  })
+
+  it('keeps writes fenced when the user signs out while an account switch waits for the workspace', async () => {
+    distributionMocks.isCloud = true
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalled())
+
+    onLogout()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'personal' })
+    Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
+    await vi.runAllTimersAsync()
+
+    expect(storageIO.isStorageAvailable()).toBe(false)
+  })
+
+  it('reopens storage when a directly switched account fails to load', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    loadBlankWorkflowMock.mockRejectedValueOnce(new Error('load failed'))
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    storageIO.fenceWorkflowStorageForAuthState()
+
+    onUserResolved({ id: 'user-b' })
+    await vi.runAllTimersAsync()
+
+    expect(storageIO.isStorageAvailable()).toBe(true)
+  })
+
+  it('keeps storage fenced when logout follows a same-user re-resolve during a failed switch', async () => {
+    distributionMocks.isCloud = true
+    let rejectBlank: (error: Error) => void = () => {}
+    loadBlankWorkflowMock.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectBlank = reject
+      }),
+    )
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalled())
+    onUserResolved({ id: 'user-b' })
+    rejectBlank(new Error('load failed'))
+    await vi.runAllTimersAsync()
+
+    onLogout()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'personal' })
+    Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
+    await nextTick()
+
+    expect(storageIO.isStorageAvailable()).toBe(false)
+  })
+
+  it('skips a queued account switch when the user signs out before it starts', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+
+    onUserResolved({ id: 'user-b' })
+    onLogout()
+    onUserResolved({ id: 'user-c' })
+    await vi.runAllTimersAsync()
+
+    expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+    await vi.waitFor(() => {
+      expect(storageIO.isStorageAvailable()).toBe(true)
+    })
+  })
+
+  it('releases each superseded account switch owner', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    const firstBlankLoaded = createDeferred()
+    const secondBlankLoaded = createDeferred()
+    loadBlankWorkflowMock
+      .mockReturnValueOnce(firstBlankLoaded.promise)
+      .mockReturnValueOnce(secondBlankLoaded.promise)
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalledOnce())
+
+    onUserResolved({ id: 'user-c' })
+    firstBlankLoaded.resolve()
+    await vi.waitFor(() =>
+      expect(loadBlankWorkflowMock).toHaveBeenCalledTimes(2),
+    )
+    secondBlankLoaded.resolve()
+    await vi.runAllTimersAsync()
+
+    expect(storageIO.isStorageAvailable()).toBe(true)
+  })
+
+  it('keeps writes fenced when logout starts during an account switch', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    const blankLoaded = createDeferred()
+    loadBlankWorkflowMock.mockReturnValue(blankLoaded.promise)
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalled())
+
+    storageIO.prepareWorkflowLogoutTransition()
+    blankLoaded.resolve()
+    await vi.runAllTimersAsync()
+
+    expect(
+      storageIO.writePayload('personal', 'after-logout', {
+        data: '{}',
+        updatedAt: 1,
+      }),
+    ).toBe(false)
+  })
+
+  it('keeps writes fenced when a failed logout aborts during an account switch', async () => {
+    distributionMocks.isCloud = true
+    Object.assign(useTeamWorkspaceStore(), {
+      initState: 'ready',
+      activeWorkspaceId: 'personal',
+    })
+    const blankLoaded = createDeferred()
+    loadBlankWorkflowMock.mockReturnValue(blankLoaded.promise)
+    mountWorkflowPersistence()
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    onUserResolved({ id: 'user-a' })
+    onUserResolved({ id: 'user-b' })
+    await vi.waitFor(() => expect(loadBlankWorkflowMock).toHaveBeenCalled())
+
+    storageIO.prepareWorkflowLogoutTransition().releaseAndResumePersistence()
+
+    expect(
+      storageIO.writePayload('personal', 'mid-switch', {
+        data: '{}',
+        updatedAt: 1,
+      }),
+    ).toBe(false)
+    blankLoaded.resolve()
+    await vi.runAllTimersAsync()
+  })
+
+  it('does not skip persisting identical JSON for the same workflow path in a different project', async () => {
+    onTestFinished(() => setSelectedProjectId(undefined))
+    const workflowStore = useWorkflowStore()
+    const sharedGraph = {
+      ...blankGraph,
+      extra: { marker: 'same-across-projects' },
+    }
+    mocks.state.currentGraph = sharedGraph
+
+    const workflowA = await workflowStore.createTemporary('Shared.json').load()
+    workflowStore.activeWorkflow = workflowA
+    mountWorkflowPersistence()
+    await nextTick()
+
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const defaultPayloadKey = StorageKeys.draftPayload(
+      workflowA.path,
+      'personal',
+    )
+    expect(localStorage.getItem(defaultPayloadKey)).not.toBeNull()
+
+    setSelectedProjectId('proj-studio')
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const projectPayloadKey = StorageKeys.draftPayload(
+      workflowA.path,
+      'personal~proj-studio',
+    )
+    expect(localStorage.getItem(projectPayloadKey)).not.toBeNull()
+    expect(
+      JSON.parse(JSON.parse(localStorage.getItem(projectPayloadKey)!).data),
+    ).toEqual(sharedGraph)
+  })
+
+  it('does not overwrite an unrecovered draft on autosave until recovery clears it', async () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    onTestFinished(() => {
+      clearUnrecoveredDraftPaths(draftStore.getScope())
+      setSelectedProjectId(undefined)
+    })
+    setSelectedProjectId('proj-studio')
+    const workflowStore = useWorkflowStore()
+    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const holdingBlankGraph = { ...blankGraph, extra: { marker: 'blank-edit' } }
+    const workflow = await workflowStore
+      .createTemporary('Unsaved Workflow.json')
+      .load()
+    draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
+      name: workflow.key,
+      isTemporary: true,
+    })
+    markUnrecoveredDraftPaths(draftStore.getScope(), [workflow.path])
+
+    workflowStore.activeWorkflow = workflow
+    mocks.state.currentGraph = holdingBlankGraph
+    mountWorkflowPersistence()
+    await nextTick()
+
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      originalGraph,
+    )
+
+    clearUnrecoveredDraftPaths(draftStore.getScope())
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      holdingBlankGraph,
+    )
+  })
+
+  it('clears the unrecovered mark on manual reopen so the next edit autosaves', async () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    onTestFinished(() => {
+      clearUnrecoveredDraftPaths(draftStore.getScope())
+      setSelectedProjectId(undefined)
+    })
+    setSelectedProjectId('proj-studio')
+    const workflowStore = useWorkflowStore()
+    const workflow = workflowStore.createTemporary('Unsaved Workflow.json')
+    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const nextEditGraph = { ...blankGraph, extra: { marker: 'manual-edit' } }
+    draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
+      name: workflow.key,
+      isTemporary: true,
+    })
+    markUnrecoveredDraftPaths(draftStore.getScope(), [workflow.path])
+    mountWorkflowPersistence()
+    await nextTick()
+
+    await workflowStore.openWorkflow(workflow)
+    expect(isUnrecoveredDraftPath(draftStore.getScope(), workflow.path)).toBe(
+      false,
+    )
+
+    mocks.state.currentGraph = nextEditGraph
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      nextEditGraph,
+    )
   })
 })
