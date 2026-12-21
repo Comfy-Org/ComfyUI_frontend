@@ -1,28 +1,37 @@
 import { getLocalMcpClients } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import {
-  CLAUDE_CODE_COMMAND,
+  CLAUDE_CODE_PLUGIN_COMMANDS,
   CLOUD_MCP_URL,
-  MCP_ASSISTANTS,
+  COMFY_API_KEYS_URL,
+  CURSOR_CLOUD_SERVER,
+  cursorInstallLink,
 } from '@/platform/mcpSettings/mcpAssistants'
-import type {
-  McpAssistantAction,
-  McpAssistantId,
-} from '@/platform/mcpSettings/mcpAssistants'
+import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 
 export type McpTargets = 'both' | 'local' | 'cloud'
 
 export const MCP_TARGETS: readonly McpTargets[] = ['both', 'local', 'cloud']
 
-const LOCAL_SERVER = 'comfy-local'
+const LOCAL_SERVER = 'comfy-mcp'
 const CLOUD_SERVER = 'comfy-cloud'
+const CLAUDE_CONNECTORS_URL = 'https://claude.ai/settings/connectors'
 
-/** One assistant's setup for the chosen targets. Step and label values are i18n keys. */
+export type McpSetupAction =
+  | { kind: 'link'; href: string; labelKey: string }
+  | { kind: 'copy'; text: string; labelKey: string }
+
+export interface McpCodeBlock {
+  readonly code: string
+  readonly labelKey?: string
+}
+
+/** One assistant's setup for the chosen targets. Every `*Key` is an i18n key. */
 export interface McpSetupPlan {
-  readonly action?: McpAssistantAction & { readonly labelKey: string }
-  readonly code?: string
+  readonly action?: McpSetupAction
+  readonly blocks: readonly McpCodeBlock[]
   readonly steps: readonly string[]
-  readonly cloudLink?: string
+  readonly link?: { readonly href: string; readonly labelKey: string }
   readonly noteKey?: string
   readonly showFallback: boolean
 }
@@ -32,41 +41,105 @@ interface LocalContext {
   readonly tools?: LocalMcpTools
 }
 
-function key(id: McpAssistantId, name: string) {
-  return `mcpSettings.assistants.${id}.${name}`
+const CLOUD = 'mcpSettings.assistants'
+const LOCAL = 'mcpSettings.local.steps'
+
+function cloudSteps(id: McpAssistantId) {
+  return ['step1', 'step2', 'step3'].map((step) => `${CLOUD}.${id}.${step}`)
 }
 
 function cloudPlan(id: McpAssistantId): McpSetupPlan {
-  const assistant = MCP_ASSISTANTS.find((a) => a.id === id) ?? MCP_ASSISTANTS[0]
-  return {
-    action: { ...assistant.action, labelKey: key(id, 'action') },
-    code: id === 'claudeCode' ? CLAUDE_CODE_COMMAND : undefined,
-    steps: ['step1', 'step2', 'step3'].map((step) => key(id, step)),
-    showFallback: assistant.showFallback,
+  const label = `${CLOUD}.${id}.action`
+  switch (id) {
+    case 'claude':
+      return {
+        action: { kind: 'link', href: CLAUDE_CONNECTORS_URL, labelKey: label },
+        blocks: [],
+        steps: cloudSteps(id),
+        showFallback: true,
+      }
+    case 'chatgpt':
+      return {
+        action: {
+          kind: 'link',
+          href: 'https://chatgpt.com/#settings/Connectors',
+          labelKey: label,
+        },
+        blocks: [],
+        steps: cloudSteps(id),
+        showFallback: true,
+      }
+    case 'cursor':
+      return {
+        action: { kind: 'link', href: cursorInstallLink(), labelKey: label },
+        blocks: [],
+        steps: cloudSteps(id),
+        link: { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` },
+        showFallback: false,
+      }
+    case 'claudeCode':
+      return {
+        action: {
+          kind: 'copy',
+          text: CLAUDE_CODE_PLUGIN_COMMANDS,
+          labelKey: label,
+        },
+        blocks: [{ code: CLAUDE_CODE_PLUGIN_COMMANDS }],
+        steps: cloudSteps(id),
+        showFallback: false,
+      }
+    case 'other':
+      return {
+        action: { kind: 'copy', text: CLOUD_MCP_URL, labelKey: label },
+        blocks: [],
+        steps: cloudSteps(id),
+        showFallback: false,
+      }
   }
 }
 
-function localServerConfig(local: LocalContext) {
-  const clients = getLocalMcpClients(local.address, local.tools, LOCAL_SERVER)
+function localConfigs(local: LocalContext) {
+  const clients = getLocalMcpClients(local.address, local.tools)
   const json = clients.find((c) => c.configFormat === 'json')?.config ?? '{}'
   const shell = clients.find((c) => c.id === 'claude_code')?.config ?? ''
   const server: unknown = JSON.parse(json).mcpServers?.[LOCAL_SERVER]
   return { json, server, shell }
 }
 
-function serversJson(local: LocalContext, withCloud: boolean): string {
-  const { server } = localServerConfig(local)
+function serversJson(local: LocalContext, cloudServer?: object): string {
   const mcpServers = {
-    [LOCAL_SERVER]: server,
-    ...(withCloud && { [CLOUD_SERVER]: { url: CLOUD_MCP_URL } }),
+    [LOCAL_SERVER]: localConfigs(local).server,
+    ...(cloudServer && { [CLOUD_SERVER]: cloudServer }),
   }
   return JSON.stringify({ mcpServers }, null, 2)
 }
 
-const LOCAL_STEPS = 'mcpSettings.local.steps'
+function copyConfig(text: string): McpSetupAction {
+  return { kind: 'copy', text, labelKey: `${LOCAL}.copyConfig` }
+}
 
-function copy(text: string, labelKey: string) {
-  return { kind: 'copy', text, labelKey } as const
+function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
+  const { shell } = localConfigs(local)
+  if (!withCloud) {
+    return {
+      action: { kind: 'copy', text: shell, labelKey: `${LOCAL}.copyCommand` },
+      blocks: [{ code: shell }],
+      steps: [`${LOCAL}.terminalRun`],
+      showFallback: false,
+    }
+  }
+  return {
+    blocks: [
+      { code: shell, labelKey: `${LOCAL}.inTerminal` },
+      { code: CLAUDE_CODE_PLUGIN_COMMANDS, labelKey: `${LOCAL}.inClaudeCode` },
+    ],
+    steps: [
+      `${LOCAL}.terminalRun`,
+      `${LOCAL}.pluginRun`,
+      `${CLOUD}.claudeCode.step3`,
+    ],
+    showFallback: false,
+  }
 }
 
 /** Setup for one assistant: Cloud web passes `cloud`; Desktop defaults to `both`. */
@@ -76,64 +149,67 @@ export function getMcpSetupPlan(
   local: LocalContext = {},
 ): McpSetupPlan {
   if (targets === 'cloud') return cloudPlan(id)
-
   const withCloud = targets === 'both'
-  const signIn = withCloud ? [`${LOCAL_STEPS}.signIn`] : []
 
   switch (id) {
     case 'chatgpt':
       return withCloud
-        ? { ...cloudPlan(id), noteKey: `${LOCAL_STEPS}.chatgptCloudOnly` }
+        ? { ...cloudPlan(id), noteKey: `${LOCAL}.chatgptCloudOnly` }
         : {
+            blocks: [],
             steps: [],
-            noteKey: `${LOCAL_STEPS}.chatgptNoLocal`,
+            noteKey: `${LOCAL}.chatgptNoLocal`,
             showFallback: false,
           }
-    case 'claude':
+    case 'claude': {
+      const { json } = localConfigs(local)
       return {
-        action: copy(
-          localServerConfig(local).json,
-          `${LOCAL_STEPS}.copyConfig`,
-        ),
-        code: localServerConfig(local).json,
+        action: copyConfig(json),
+        blocks: [{ code: json }],
         steps: [
-          `${LOCAL_STEPS}.claudePaste`,
-          `${LOCAL_STEPS}.claudeRestart`,
-          ...(withCloud ? [`${LOCAL_STEPS}.claudeCloud`] : []),
+          `${LOCAL}.claudePaste`,
+          `${LOCAL}.claudeRestart`,
+          ...(withCloud ? [`${LOCAL}.claudeCloud`] : []),
         ],
-        cloudLink: withCloud
-          ? 'https://claude.ai/settings/connectors'
+        link: withCloud
+          ? { href: CLAUDE_CONNECTORS_URL, labelKey: `${LOCAL}.connectCloud` }
           : undefined,
         showFallback: false,
       }
-    case 'claudeCode': {
-      const commands = [
-        localServerConfig(local).shell,
-        ...(withCloud
-          ? [`claude mcp add --transport http ${CLOUD_SERVER} ${CLOUD_MCP_URL}`]
-          : []),
-      ].join('\n')
+    }
+    case 'claudeCode':
+      return claudeCodePlan(local, withCloud)
+    case 'cursor': {
+      const json = serversJson(
+        local,
+        withCloud ? CURSOR_CLOUD_SERVER : undefined,
+      )
       return {
-        action: copy(commands, `${LOCAL_STEPS}.copyCommands`),
-        code: commands,
+        action: copyConfig(json),
+        blocks: [{ code: json }],
         steps: [
-          `${LOCAL_STEPS}.terminalRun`,
-          `${LOCAL_STEPS}.terminalMcp`,
-          ...signIn,
+          `${LOCAL}.cursorPaste`,
+          ...(withCloud ? [`${LOCAL}.cursorKey`] : []),
+          `${LOCAL}.restart`,
         ],
+        link: withCloud
+          ? { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` }
+          : undefined,
         showFallback: false,
       }
     }
-    case 'cursor':
     case 'other': {
-      const json = serversJson(local, withCloud)
+      const json = serversJson(
+        local,
+        withCloud ? { url: CLOUD_MCP_URL } : undefined,
+      )
       return {
-        action: copy(json, `${LOCAL_STEPS}.copyConfig`),
-        code: json,
+        action: copyConfig(json),
+        blocks: [{ code: json }],
         steps: [
-          `${LOCAL_STEPS}.${id}Paste`,
-          `${LOCAL_STEPS}.restart`,
-          ...signIn,
+          `${LOCAL}.otherPaste`,
+          `${LOCAL}.restart`,
+          ...(withCloud ? [`${LOCAL}.signIn`] : []),
         ],
         showFallback: false,
       }

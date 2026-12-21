@@ -8038,21 +8038,27 @@
       },
       "steps": {
         "copyConfig": "Copy config",
-        "copyCommands": "Copy commands",
         "installFirst": "First, install Comfy MCP for Local (this computer):",
         "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
         "claudeRestart": "Restart Claude.",
         "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy. No API key needed.",
         "connectCloud": "Connect Comfy Cloud in Claude",
-        "terminalRun": "Run this in your terminal.",
-        "terminalMcp": "In Claude Code, type /mcp.",
+        "terminalRun": "Run the command in your terminal.",
         "cursorPaste": "Paste it into ~/.cursor/mcp.json.",
         "otherPaste": "Add these servers in your assistant's MCP settings.",
         "restart": "Restart your assistant.",
-        "signIn": "Sign in with your Comfy account when asked. No API key needed.",
+        "signIn": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
         "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not Local (this computer).",
-        "chatgptNoLocal": "ChatGPT can't use Local (this computer). Choose Comfy Cloud above, or another assistant."
-      }
+        "chatgptNoLocal": "ChatGPT can't use Local (this computer). Choose Comfy Cloud above, or another assistant.",
+        "copyCommand": "Copy command",
+        "inTerminal": "In your terminal (Local)",
+        "inClaudeCode": "In Claude Code (Comfy Cloud)",
+        "pluginRun": "In Claude Code, run the plugin commands, then /mcp and choose comfy-cloud.",
+        "desktopInstalled": "Desktop installs Comfy MCP for you.",
+        "cursorKey": "Create a Comfy Cloud API key and set it as COMFY_API_KEY.",
+        "createKey": "Create an API key"
+      },
+      "targetsHint": "New, or using ChatGPT or Claude on the web? Comfy Cloud is simplest. Already run ComfyUI or use a coding tool? Local works well."
     },
     "cloud": {
       "description": "Runs on Comfy Cloud and uses your credits. Your assistant asks you to sign in with Comfy.",
@@ -8082,17 +8088,17 @@
       "cursor": {
         "name": "Cursor",
         "action": "Add to Cursor",
-        "step1": "Cursor opens and asks to add Comfy.",
+        "step1": "Cursor opens and asks to add Comfy Cloud.",
         "step2": "Click Install.",
-        "step3": "Sign in with your Comfy account. No API key needed.",
+        "step3": "Cursor needs a Comfy Cloud API key. Create one and set it as COMFY_API_KEY.",
         "askName": "Cursor"
       },
       "claudeCode": {
         "name": "Claude Code",
-        "action": "Copy command",
-        "step1": "Run this command in your terminal.",
-        "step2": "In Claude Code, type /mcp.",
-        "step3": "Pick comfy and sign in with Comfy. No API key needed.",
+        "action": "Copy commands",
+        "step1": "In Claude Code, run these commands. You only add the marketplace once.",
+        "step2": "Run /mcp and choose comfy-cloud.",
+        "step3": "Choose Authenticate and sign in with Comfy. No API key needed.",
         "askName": "Claude Code"
       },
       "other": {
@@ -8100,7 +8106,7 @@
         "action": "Copy address",
         "step1": "Open your assistant's connector or MCP settings.",
         "step2": "Add a server and paste the address.",
-        "step3": "Sign in with your Comfy account. No API key needed.",
+        "step3": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
         "askName": "your assistant"
       }
     },

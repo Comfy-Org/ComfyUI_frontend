@@ -98,6 +98,13 @@
         {{ $t(plan.noteKey) }}
       </p>
 
+      <p
+        v-if="targets !== 'cloud' && !needsInstall"
+        class="m-0 text-sm text-muted-foreground"
+      >
+        {{ $t('mcpSettings.local.steps.desktopInstalled') }}
+      </p>
+
       <div
         v-if="needsInstall && targets !== 'cloud'"
         class="flex flex-col gap-2"
@@ -110,11 +117,28 @@
           >{{ LOCAL_MCP_INSTALL_COMMAND }}</pre>
       </div>
 
-      <pre
-        v-if="plan.code"
-        class="m-0 max-h-48 overflow-auto rounded-md bg-background p-3 font-mono text-xs"
+      <div
+        v-for="block in plan.blocks"
+        :key="block.code"
+        class="flex flex-col gap-2"
         data-testid="mcp-setup-code"
-        >{{ plan.code }}</pre>
+      >
+        <div
+          v-if="block.labelKey"
+          class="flex items-center justify-between gap-3"
+        >
+          <span class="text-sm text-muted-foreground">
+            {{ $t(block.labelKey) }}
+          </span>
+          <Button variant="muted-textonly" size="sm" @click="copy(block.code)">
+            <i class="icon-[lucide--copy]" aria-hidden="true" />
+            {{ $t('mcpSettings.cloud.copy') }}
+          </Button>
+        </div>
+        <pre
+          class="m-0 max-h-48 overflow-auto rounded-md bg-background p-3 font-mono text-xs"
+          >{{ block.code }}</pre>
+      </div>
 
       <ol
         v-if="plan.steps.length"
@@ -133,16 +157,16 @@
       </ol>
 
       <Button
-        v-if="plan.cloudLink"
+        v-if="plan.link"
         as="a"
         variant="secondary"
         class="self-start"
-        :href="plan.cloudLink"
+        :href="plan.link.href"
         target="_blank"
         rel="noopener noreferrer"
-        data-testid="mcp-assistant-cloud-link"
+        data-testid="mcp-assistant-link"
       >
-        {{ $t('mcpSettings.local.steps.connectCloud') }}
+        {{ $t(plan.link.labelKey) }}
         <i class="icon-[lucide--external-link]" aria-hidden="true" />
       </Button>
 

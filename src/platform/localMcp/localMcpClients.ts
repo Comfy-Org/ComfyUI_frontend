@@ -49,7 +49,6 @@ function shellQuote(value: string, windows: boolean): string {
 export function getLocalMcpClients(
   address?: string,
   tools?: LocalMcpTools,
-  serverName = 'comfy-mcp',
 ): readonly LocalMcpClientConfig[] {
   const env: Record<string, string> = {
     ...(tools && { COMFY_BIN: tools.comfy }),
@@ -58,7 +57,7 @@ export function getLocalMcpClients(
   const hasEnv = Object.keys(env).length > 0
   const command = tools?.comfyMcp ?? 'comfy-mcp'
   const server = { command, ...(hasEnv && { env }) }
-  const json = JSON.stringify({ mcpServers: { [serverName]: server } }, null, 2)
+  const json = JSON.stringify({ mcpServers: { 'comfy-mcp': server } }, null, 2)
   const windows = tools !== undefined && isWindowsPath(command)
   const envFlags = Object.entries(env)
     .map(([key, value]) => ` -e ${shellQuote(`${key}=${value}`, windows)}`)
@@ -69,7 +68,7 @@ export function getLocalMcpClients(
       id: 'claude_code',
       labelKey: 'localMcp.clients.claudeCode',
       configFormat: 'shell',
-      config: `claude mcp add ${serverName}${envFlags} -- ${shellCommand}`,
+      config: `claude mcp add comfy-mcp${envFlags} -- ${shellCommand}`,
     },
     {
       id: 'claude_desktop',

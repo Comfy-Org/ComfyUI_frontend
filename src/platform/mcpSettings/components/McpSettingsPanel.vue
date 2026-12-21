@@ -57,6 +57,12 @@
           </SelectContent>
         </Select>
       </LayoutField>
+      <p
+        class="-mt-2 mb-0 text-xs text-muted-foreground"
+        data-testid="mcp-targets-hint"
+      >
+        {{ $t('mcpSettings.local.targetsHint') }}
+      </p>
     </div>
 
     <McpAssistantPicker
