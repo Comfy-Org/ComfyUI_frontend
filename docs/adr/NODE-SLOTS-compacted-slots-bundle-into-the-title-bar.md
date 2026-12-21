@@ -1,4 +1,4 @@
-# ADR-NODE-SLOTS-0064: Compacted slots bundle into the title bar
+# ADR-NODE-SLOTS-compacted-slots-bundle-into-the-title-bar: Compacted slots bundle into the title bar
 
 Date: 2026-11-28
 
@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-Nodes with many slot-only inputs and outputs spend most of their height on slot rows. A collapsed Vue node already bundles every input into one bar on the left edge of its title and every output into one on the right, and [ADR-WIDGET-LAYOUT-0061](WIDGET-LAYOUT-0061-vue-node-rows-and-slots-are-derived-not-measured.md) derives those anchors from data. Users want the same bundled display on a chosen node while it stays expanded and its widgets stay visible.
+Nodes with many slot-only inputs and outputs spend most of their height on slot rows. A collapsed Vue node already bundles every input into one bar on the left edge of its title and every output into one on the right, and [ADR-WIDGET-LAYOUT-vue-node-rows-and-slots-are-derived-not-measured](WIDGET-LAYOUT-vue-node-rows-and-slots-are-derived-not-measured.md) derives those anchors from data. Users want the same bundled display on a chosen node while it stays expanded and its widgets stay visible.
 
 The design has to keep the node height stable: connecting, disconnecting, inspecting or picking a slot must never grow the node body. It has to keep every connect and disconnect story reachable, including dragging back from an input to a hidden output, choosing one link out of a bundle, and the existing modifier gestures.
 
@@ -67,7 +67,7 @@ Every story works with touch alone. Hover and modifier keys are shortcuts, never
 - **A top-level `slotCompaction` field next to `showAdvanced`.** Rejected because serialization emits only listed top-level keys. Per-side compaction (`inputs`/`outputs`) is deferred until per-node use shows the need.
 - **Re-anchoring links to overlay rows while an overlay is open.** Rejected for now. It would add a transient anchor source beside 0061's single derivation; row hover reveal identifies links instead.
 - **Compact unconnected slots live.** Rejected: every connect would add a row and change the height.
-- **A pin list that keeps chosen slots as rows.** Deferred. It addresses the shared weakness below and can extend the flag later; slot pins need stable slot identity from [ADR-ECS-SLOTS-0017](ECS-SLOTS-0017-slot-records-as-the-source-of-truth.md).
+- **A pin list that keeps chosen slots as rows.** Deferred. It addresses the shared weakness below and can extend the flag later; slot pins need stable slot identity from [ADR-ECS-SLOTS-slot-records-as-the-source-of-truth](ECS-SLOTS-slot-records-as-the-source-of-truth.md).
 - **A disconnect drop zone, such as dragging a detached link into a disconnect circle.** Deferred. Ctrl/Cmd+Alt+click on a sheet row already disconnects in one step, and releasing a detached link on empty canvas follows the configured link-release action. A dedicated zone needs its own placement rules so it cannot compete with the drop palette.
 
 ## Consequences

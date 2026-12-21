@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
@@ -96,8 +98,9 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
     await test.step('Open the sheet from the input bundle', async () => {
       await node.getByTestId('compact-slot-bar-input').click()
       const sheet = node.getByTestId('compact-slot-inspect-sheet')
-      for (const name of ['model', 'positive', 'negative', 'latent_image'])
-        await expect(sheet.getByText(name, { exact: true })).toBeVisible()
+      await expect(
+        sheet.getByText(/^(model|positive|negative|latent_image)$/),
+      ).toHaveText(['model', 'positive', 'negative', 'latent_image'])
     })
 
     await test.step('Disconnect the negative input', async () => {
@@ -126,7 +129,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
     const bundle = await node
       .getByTestId('compact-slot-bar-input')
       .boundingBox()
-    if (!bundle) throw new Error('input bundle is not available')
+    assert(bundle, 'input bundle is not available')
 
     await test.step('Resting on the bundle opens the sheet', async () => {
       await page.mouse.move(
@@ -141,7 +144,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
       const dot = await sheet
         .locator(`[data-slot-key="${KSAMPLER}-in-${negative}"]`)
         .boundingBox()
-      if (!dot) throw new Error('negative row dot is not available')
+      assert(dot, 'negative row dot is not available')
       const center = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
       await expect
         .poll(async () => {
@@ -167,7 +170,8 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
       .getOutputSlotConnectionDot(NEGATIVE_PROMPT, 0)
       .boundingBox()
     const target = await node.boundingBox()
-    if (!source || !target) throw new Error('node geometry is not available')
+    assert(source, 'source slot geometry is not available')
+    assert(target, 'node geometry is not available')
 
     await test.step('Drag a CONDITIONING link into the node', async () => {
       await page.mouse.move(
@@ -184,7 +188,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
         .getByTestId('compact-slot-drop-palette')
         .getByText('positive', { exact: true })
         .boundingBox()
-      if (!row) throw new Error('palette row is not available')
+      assert(row, 'palette row is not available')
       await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, {
         steps: 6,
       })
