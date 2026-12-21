@@ -681,6 +681,25 @@ describe('useAgentConsent', () => {
     })
   })
 
+  it('keeps the workspace-scope grouping when workspace setup ends on a revoked session', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    const revoked = new SessionRevokedError('revoked')
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(revoked)
+
+    await useAgentConsent().withConsent('button_click', vi.fn())
+
+    expect(reportError).toHaveBeenCalledWith(revoked, {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      level: 'warning',
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'SESSION_REVOKED',
+      },
+      fingerprint: ['agent-consent-workspace-scope', revoked.name],
+    })
+  })
+
   it('names the scope moving while it was still being resolved', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     vi.mocked(useTeamWorkspaceStore().initialize).mockImplementationOnce(

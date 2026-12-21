@@ -77,7 +77,11 @@ function consentFailureReport(
 ): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
   const report = agentConsentFailureReport(error)
   return error instanceof SessionRevokedError
-    ? { level: 'warning', tags: { ...report.tags, failure_code: error.code } }
+    ? {
+        ...report,
+        level: 'warning',
+        tags: { ...report.tags, failure_code: error.code },
+      }
     : report
 }
 
