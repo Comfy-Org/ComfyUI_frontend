@@ -20,7 +20,7 @@ export function resolveEssentialTileNodeDef(
   if (exact) return exact
   const subgraphName = name.slice(BLUEPRINT_TYPE_PREFIX.length)
   return [...blueprints.values()].find(
-    (nodeDef) => nodeDef.display_name === subgraphName
+    (nodeDef) => nodeDef.display_name === subgraphName,
   )
 }
 

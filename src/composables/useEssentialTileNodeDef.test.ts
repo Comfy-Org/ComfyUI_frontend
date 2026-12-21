@@ -1,8 +1,8 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { resolveEssentialTileNodeDef } from '@/composables/useEssentialTileNodeDef'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
@@ -20,7 +20,7 @@ function nodeDef(overrides: Partial<ComfyNodeDef>): ComfyNodeDef {
     output_is_list: [],
     output_name: [],
     output_node: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -34,16 +34,16 @@ describe('resolveEssentialTileNodeDef', () => {
         nodeDef({
           name: BLUEPRINT_TYPE_PREFIX + BLUEPRINT_NAME,
           display_name: BLUEPRINT_NAME,
-          category: 'Subgraph Blueprints'
-        })
-      )
+          category: 'Subgraph Blueprints',
+        }),
+      ),
     )
   })
 
   it('resolves a blueprint tile to the blueprint definition', () => {
     const resolved = resolveEssentialTileNodeDef(
       { nodeName: BLUEPRINT_TYPE_PREFIX + BLUEPRINT_NAME },
-      store
+      store,
     )
 
     expect(resolved?.name).toBe(BLUEPRINT_TYPE_PREFIX + BLUEPRINT_NAME)
@@ -54,13 +54,13 @@ describe('resolveEssentialTileNodeDef', () => {
       nodeDef({
         name: 'f2fdebf6-5d3f-4b8e-9c1a-0a6a0b7d2c11',
         display_name: BLUEPRINT_NAME,
-        category: 'subgraph'
-      })
+        category: 'subgraph',
+      }),
     )
 
     const resolved = resolveEssentialTileNodeDef(
       { nodeName: BLUEPRINT_TYPE_PREFIX + BLUEPRINT_NAME },
-      store
+      store,
     )
 
     expect(resolved?.name).toBe(BLUEPRINT_TYPE_PREFIX + BLUEPRINT_NAME)
@@ -72,14 +72,14 @@ describe('resolveEssentialTileNodeDef', () => {
         nodeDef({
           name: BLUEPRINT_TYPE_PREFIX + 'local-Prompt Enhance',
           display_name: 'Prompt Enhance',
-          category: 'Subgraph Blueprints'
-        })
-      )
+          category: 'Subgraph Blueprints',
+        }),
+      ),
     )
 
     const resolved = resolveEssentialTileNodeDef(
       { nodeName: BLUEPRINT_TYPE_PREFIX + 'Prompt Enhance' },
-      store
+      store,
     )
 
     expect(resolved?.name).toBe(BLUEPRINT_TYPE_PREFIX + 'local-Prompt Enhance')
@@ -90,7 +90,7 @@ describe('resolveEssentialTileNodeDef', () => {
 
     const resolved = resolveEssentialTileNodeDef(
       { nodeName: 'LoadImage' },
-      store
+      store,
     )
 
     expect(resolved?.name).toBe('LoadImage')
