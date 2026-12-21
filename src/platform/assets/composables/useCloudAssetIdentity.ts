@@ -3,7 +3,10 @@ import { readonly, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { z } from 'zod'
 
-import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import {
+  getStoredOutputIdentity,
+  resolveOutputAssetItems,
+} from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
@@ -33,17 +36,19 @@ function getCloudAssetId(asset: AssetItem): string | undefined {
 
 function getOwnIdentity(asset: AssetItem): CloudAssetIdentity | undefined {
   const id = getCloudAssetId(asset)
-  return id ? { id, hash: toContentHash(asset.hash) } : undefined
+  if (!id) return undefined
+  const storedHash = asset.hash ?? getStoredOutputIdentity(asset)?.hash
+  return { id, hash: toContentHash(storedHash) }
 }
 
-async function findJobOutputAssetId(
+async function findJobOutputIdentity(
   asset: AssetItem,
-): Promise<string | undefined> {
+): Promise<CloudAssetIdentity | undefined> {
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (!metadata) return undefined
   const outputKey = getOutputKey({ ...metadata, filename: asset.name })
   if (!outputKey) return undefined
-  const outputs = await resolveOutputAssetItems(metadata)
+  const outputs = await resolveOutputAssetItems(metadata, { fallbackItems: [] })
   const output = outputs.find(
     ({ name, user_metadata }) =>
       getOutputKey({
@@ -51,7 +56,7 @@ async function findJobOutputAssetId(
         filename: name,
       }) === outputKey,
   )
-  return output && getCloudAssetId(output)
+  return output && getOwnIdentity(output)
 }
 
 async function findJobAssetHash(
@@ -71,10 +76,10 @@ async function findJobAssetHash(
 export async function resolveCloudAssetIdentity(
   asset: AssetItem,
 ): Promise<CloudAssetIdentity | undefined> {
-  const own = getOwnIdentity(asset)
-  if (own?.hash) return own
-  const id = own?.id ?? (await findJobOutputAssetId(asset))
-  return id ? { id, hash: await findJobAssetHash(asset, id) } : undefined
+  const identity = getOwnIdentity(asset) ?? (await findJobOutputIdentity(asset))
+  if (!identity || identity.hash) return identity
+  const { id } = identity
+  return { id, hash: await findJobAssetHash(asset, id) }
 }
 
 /** Tracks {@link resolveCloudAssetIdentity} for the current asset; no asset, no lookup. */
