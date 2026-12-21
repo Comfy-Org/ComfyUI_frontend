@@ -20,6 +20,7 @@
     "src/platform/queue/components/QueueInlineProgressSummary.vue",
     "src/platform/queue/components/QueueNotificationBannerHost.vue",
     "src/platform/queue/components/QueueProgressOverlay.vue",
+    "src/platform/queue/components/status/QueueStatusToast.vue",
     "src/platform/queue/components/run/ComfyQueueButton.vue",
     "src/platform/queue/composables/useQueueFeatureFlags.ts",
     "src/platform/queue/legacy/ComfyList.ts",

@@ -13,20 +13,19 @@
       <Button
         variant="base"
         size="unset"
-        :aria-expanded="outcome ? undefined : expanded"
-        :aria-label="outcome ? undefined : accessibleName"
+        v-bind="disclosure"
         data-testid="queue-status-toast"
         :class="
           cn(
             'relative h-full items-center justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal hover:bg-secondary/80 focus-visible:ring-0',
-            outcome ? (thumbSrc ? 'pr-3 pl-1' : 'px-3') : 'pr-2.5 pl-2.5',
+            paddingClass,
           )
         "
         @click="emit('activate')"
       >
         <img
-          v-if="outcome && thumbSrc"
-          :src="thumbSrc"
+          v-if="resultThumb"
+          :src="resultThumb"
           alt=""
           class="size-7 shrink-0 rounded-md object-cover"
           data-testid="queue-status-thumb"
@@ -47,7 +46,7 @@
 
         <span
           class="truncate text-sm/5 font-normal whitespace-nowrap text-foreground tabular-nums"
-          :aria-live="progress === undefined ? 'polite' : 'off'"
+          :aria-live="liveness"
         >
           {{ label }}
         </span>
@@ -141,6 +140,20 @@ const accessibleName = computed(() =>
     .filter(Boolean)
     .join(', '),
 )
+
+const resultThumb = computed(() => (outcome ? thumbSrc : undefined))
+const paddingClass = computed(() => {
+  if (!outcome) return 'px-2.5'
+  return resultThumb.value ? 'pr-3 pl-1' : 'px-3'
+})
+/** A finished batch has no list to open, so the chip is a plain button. */
+const disclosure = computed(() =>
+  outcome
+    ? {}
+    : { 'aria-expanded': expanded, 'aria-label': accessibleName.value },
+)
+/** Announces state changes, not every percent. */
+const liveness = computed(() => (progress === undefined ? 'polite' : 'off'))
 
 const TERMINAL_ICON: Record<BatchOutcome, string> = {
   completed: 'icon-[lucide--check] text-foreground',

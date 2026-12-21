@@ -101,18 +101,23 @@ function finishedAt(job: JobListItem): string | undefined {
     : `${formatShortMonthDay(at, locale.value)}, ${time}`
 }
 
+function outputName({ taskRef, title }: JobListItem): string {
+  const output = taskRef?.previewOutput
+  return output?.display_name?.trim() || output?.filename || title
+}
+
+function outputsLabel(count: number): string | undefined {
+  return count > 1 ? t('queueStatus.outputsCount', { count }, count) : undefined
+}
+
 const recents = computed<RecentResult[]>(() =>
   recentJobs.value.map((job) => {
     const output = job.taskRef?.previewOutput
-    const count = job.taskRef?.outputsCount ?? 0
-    const outputs =
-      count > 1 ? t('queueStatus.outputsCount', { count }, count) : undefined
+    const outputs = outputsLabel(job.taskRef?.outputsCount ?? 0)
     return {
       id: job.id,
       job,
-      name:
-        jobName(job.id) ??
-        (output?.display_name?.trim() || output?.filename || job.title),
+      name: jobName(job.id) ?? outputName(job),
       meta: [finishedAt(job), outputs].filter(Boolean).join(' · '),
       thumbSrc: output && resultItemPreviewUrl(output),
       isVideo: !!output && isVideoResult(output),

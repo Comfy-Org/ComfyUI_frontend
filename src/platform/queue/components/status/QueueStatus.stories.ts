@@ -127,6 +127,10 @@ function useSimulatedRuns(args: Args) {
     count += 1
   }
 
+  function addRuns(total: number, overrides?: Partial<Run>) {
+    for (let i = 0; i < total; i++) addRun(overrides)
+  }
+
   function startNext() {
     const free = limits.value.limit - inState('running').length
     const held = inState('waiting').filter((run) => !run.elsewhere)
@@ -150,9 +154,9 @@ function useSimulatedRuns(args: Args) {
       const progress = 8 + ((i * 27) % 80)
       addRun({ state: 'running', progress, elapsedMs: progress * 600 })
     }
-    for (let i = 0; i < args.failed; i++) addRun({ state: 'failed' })
-    for (let i = 0; i < args.waiting; i++) addRun()
-    for (const elsewhere of args.waitingElsewhere) addRun({ elsewhere })
+    addRuns(args.failed, { state: 'failed' })
+    addRuns(args.waiting)
+    args.waitingElsewhere.forEach((elsewhere) => addRun({ elsewhere }))
   }
 
   function advance() {
@@ -172,15 +176,19 @@ function useSimulatedRuns(args: Args) {
     settle('cancelled')
   }
 
-  function subtitle(run: Run, position: number) {
-    if (run.state === 'running')
-      return formatRunningSubtitle(run.progress, run.elapsedMs)
-    if (run.state === 'failed') return t('queueStatus.failedRow')
+  function waitingSubtitle(run: Run, position: number) {
     const reason: WaitReason = run.elsewhere ?? limits.value.scope
     if (args.limitReported) return t(waitReasonKey(reason))
     return position === 1
       ? t('queueStatus.nextUp')
       : t('queueStatus.queuedPosition', { position })
+  }
+
+  function subtitle(run: Run, position: number) {
+    if (run.state === 'running')
+      return formatRunningSubtitle(run.progress, run.elapsedMs)
+    if (run.state === 'failed') return t('queueStatus.failedRow')
+    return waitingSubtitle(run, position)
   }
 
   function toRow(run: Run, status: RunRow['status'], index = 0): RunRow {
