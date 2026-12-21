@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+
 import FreeUseNotice from './FreeUseNotice.vue'
 import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
@@ -13,29 +14,29 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 function signIn(id: string) {
   vi.mocked(useCurrentUser).mockReturnValue({
     ...useCurrentUser(),
-    resolvedUserInfo: computed(() => ({ id }))
+    resolvedUserInfo: computed(() => ({ id })),
   })
 }
 
 /**
- * `Learn more` is a real `target="_blank"` anchor, and happy-dom honours the
+ * `Learn more` is a real `target="_blank"` anchor, and happy-dom honors the
  * click by navigating a detached frame to the live docs page with its own
  * fetcher — so `vitest.network.setup.ts`, which guards `globalThis.fetch`, and
  * a `window.open` spy, which happy-dom's anchor handler does not call, both
- * miss it. Cancelling the default action is what stops the request; the click
+ * miss it. Canceling the default action is what stops the request; the click
  * still propagates, so the component's own handler runs.
  */
 function withoutNavigation() {
   const cancel = (event: Event) => event.preventDefault()
   document.addEventListener('click', cancel, { capture: true })
   onTestFinished(() =>
-    document.removeEventListener('click', cancel, { capture: true })
+    document.removeEventListener('click', cancel, { capture: true }),
   )
 }
 
 function mount() {
   return render(FreeUseNotice, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -44,13 +45,13 @@ describe('FreeUseNotice', () => {
     mount()
 
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Try your first chat for free!'
+      'Try your first chat for free!',
     )
     const link = screen.getByRole('link', { name: 'Learn more' })
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/agent-tools/in-app-agent?utm_source=comfyui_local&utm_medium=product&utm_campaign=agent_panel#what-it-costs'
+      'https://docs.comfy.org/agent-tools/in-app-agent?utm_source=comfyui_local&utm_medium=product&utm_campaign=agent_panel#what-it-costs',
     )
   })
 
@@ -62,7 +63,7 @@ describe('FreeUseNotice', () => {
 
     expect(emitted('notice')).toEqual([
       [{ action: 'shown', placement: 'near-composer' }],
-      [{ action: 'learn_more_clicked', placement: 'near-composer' }]
+      [{ action: 'learn_more_clicked', placement: 'near-composer' }],
     ])
   })
 
@@ -74,7 +75,7 @@ describe('FreeUseNotice', () => {
     expect(screen.queryByRole('note')).toBeNull()
     expect(first.emitted('notice')).toEqual([
       [{ action: 'shown', placement: 'near-composer' }],
-      [{ action: 'dismissed', placement: 'near-composer' }]
+      [{ action: 'dismissed', placement: 'near-composer' }],
     ])
     first.unmount()
 
@@ -95,7 +96,7 @@ describe('FreeUseNotice', () => {
 
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'near-composer' }]
+      [{ action: 'shown', placement: 'near-composer' }],
     ])
   })
 
@@ -107,8 +108,8 @@ describe('FreeUseNotice', () => {
       isAuthInitialized: computed(() => authInitialized.value),
       isLoggedIn: computed(() => userId.value !== null),
       resolvedUserInfo: computed(() =>
-        userId.value === null ? null : { id: userId.value }
-      )
+        userId.value === null ? null : { id: userId.value },
+      ),
     })
     localStorage.setItem(freeUseNoticeDismissedKey('dismissed-user'), 'true')
 
@@ -118,7 +119,7 @@ describe('FreeUseNotice', () => {
     expect(emitted('notice')).toBeUndefined()
     expect(
       localStorage.getItem(freeUseNoticeDismissedKey(undefined)),
-      'no default planted under the signed-out key on the way to the real one'
+      'no default planted under the signed-out key on the way to the real one',
     ).toBeNull()
 
     // Identity and the initialized verdict settle together: authStore reports
@@ -134,7 +135,7 @@ describe('FreeUseNotice', () => {
 
     expect(await screen.findByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'near-composer' }]
+      [{ action: 'shown', placement: 'near-composer' }],
     ])
   })
 })

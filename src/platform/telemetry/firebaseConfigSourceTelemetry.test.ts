@@ -1,8 +1,7 @@
+import { installDatadogRum } from '@comfyorg/telemetry/rumContext'
 import type { DatadogRum } from '@datadog/browser-rum'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { installDatadogRum } from '@comfyorg/telemetry/rumContext'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
@@ -14,7 +13,7 @@ const setGlobalContextProperty = vi.fn()
 describe('reportFirebaseConfigSource', () => {
   beforeEach(() => {
     installDatadogRum(
-      fromPartial<DatadogRum>({ addAction, setGlobalContextProperty })
+      fromPartial<DatadogRum>({ addAction, setGlobalContextProperty }),
     )
   })
 
@@ -27,17 +26,17 @@ describe('reportFirebaseConfigSource', () => {
           projectId: 'server-project',
           storageBucket: 'cloud.appspot.com',
           messagingSenderId: '1',
-          appId: '1:1:web:abc'
-        }
+          appId: '1:1:web:abc',
+        },
       },
-      false
+      false,
     )
 
     reportFirebaseConfigSource()
 
     expect(Object.fromEntries(setGlobalContextProperty.mock.calls)).toEqual({
       firebase_project: 'server-project',
-      remote_config_source: 'server'
+      remote_config_source: 'server',
     })
     expect(addAction).not.toHaveBeenCalled()
   })
@@ -51,11 +50,11 @@ describe('reportFirebaseConfigSource', () => {
 
     expect(setGlobalContextProperty).toHaveBeenCalledWith(
       'remote_config_source',
-      'build-time'
+      'build-time',
     )
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       'remote_config_bootstrap_fallback',
-      { reason: 'http', status: 503 }
+      { reason: 'http', status: 503 },
     )
   })
 
@@ -66,11 +65,11 @@ describe('reportFirebaseConfigSource', () => {
 
     expect(setGlobalContextProperty).toHaveBeenCalledWith(
       'remote_config_source',
-      'build-time'
+      'build-time',
     )
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       'remote_config_bootstrap_fallback',
-      { reason: 'missing_key' }
+      { reason: 'missing_key' },
     )
   })
 })

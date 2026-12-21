@@ -1,20 +1,19 @@
-import { intersection, isNil, keys, union } from 'es-toolkit/compat'
-
 import type {
   ComboInputSpec,
   ComboInputSpecV2,
   FloatInputSpec,
   InputSpec,
   IntInputSpec,
-  NumericInputOptions
+  NumericInputOptions,
 } from '@comfyorg/object-info-parser'
 import {
   getComboSpecComboOptions,
   getInputSpecType,
   isComboInputSpec,
   isFloatInputSpec,
-  isIntInputSpec
+  isIntInputSpec,
 } from '@comfyorg/object-info-parser'
+import { intersection, isNil, keys, union } from 'es-toolkit/compat'
 
 import { lcm } from './mathUtil'
 
@@ -25,7 +24,7 @@ const IGNORE_KEYS = new Set<string>([
   'control_after_generate',
   'multiline',
   'tooltip',
-  'dynamicPrompts'
+  'dynamicPrompts',
 ])
 
 const getRange = (options: Pick<NumericInputOptions, 'min' | 'max'>) => {
@@ -36,7 +35,7 @@ const getRange = (options: Pick<NumericInputOptions, 'min' | 'max'>) => {
 
 const mergeNumericInputSpec = <T extends IntInputSpec | FloatInputSpec>(
   spec1: T,
-  spec2: T
+  spec2: T,
 ): InputSpec | null => {
   const type = spec1[0]
   const options1 = spec1[1] ?? {}
@@ -57,18 +56,18 @@ const mergeNumericInputSpec = <T extends IntInputSpec | FloatInputSpec>(
     // Take intersection of ranges
     min: Math.max(range1.min, range2.min),
     max: Math.min(range1.max, range2.max),
-    step: lcm(step1, step2)
+    step: lcm(step1, step2),
   }
 
   return mergeCommonInputSpec(
     [type, { ...options1, ...mergedOptions }],
-    [type, { ...options2, ...mergedOptions }]
+    [type, { ...options2, ...mergedOptions }],
   )
 }
 
 const mergeComboInputSpec = <T extends ComboInputSpec | ComboInputSpecV2>(
   spec1: T,
-  spec2: T
+  spec2: T,
 ): InputSpec | null => {
   const options1 = spec1[1] ?? {}
   const options2 = spec2[1] ?? {}
@@ -85,20 +84,20 @@ const mergeComboInputSpec = <T extends ComboInputSpec | ComboInputSpecV2>(
 
   return mergeCommonInputSpec(
     ['COMBO', { ...options1, options: commonOptions }],
-    ['COMBO', { ...options2, options: commonOptions }]
+    ['COMBO', { ...options2, options: commonOptions }],
   )
 }
 
 const mergeCommonInputSpec = <T extends InputSpec>(
   spec1: T,
-  spec2: T
+  spec2: T,
 ): T | null => {
   const type = getInputSpecType(spec1)
   const options1 = spec1[1] ?? {}
   const options2 = spec2[1] ?? {}
 
   const compareKeys = union(keys(options1), keys(options2)).filter(
-    (key) => !IGNORE_KEYS.has(key)
+    (key) => !IGNORE_KEYS.has(key),
   )
 
   const mergeIsValid = compareKeys.every((key) => {
@@ -119,7 +118,7 @@ const mergeCommonInputSpec = <T extends InputSpec>(
  */
 export const mergeInputSpec = (
   spec1: InputSpec,
-  spec2: InputSpec
+  spec2: InputSpec,
 ): InputSpec | null => {
   const type1 = getInputSpecType(spec1)
   const type2 = getInputSpecType(spec2)

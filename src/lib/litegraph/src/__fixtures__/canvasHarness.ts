@@ -1,11 +1,12 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 export type Modifiers = Partial<
@@ -57,7 +58,7 @@ export function pointerEvent(
     pointerId = 1,
     timeStamp,
     ...modifiers
-  }: PointerEventOptions = {}
+  }: PointerEventOptions = {},
 ): CanvasPointerEvent {
   const pressed = type === 'pointerdown' || type === 'pointermove'
   const event = new PointerEvent(type, {
@@ -67,7 +68,7 @@ export function pointerEvent(
     clientY: y,
     isPrimary: true,
     pointerId,
-    ...modifiers
+    ...modifiers,
   })
   if (timeStamp !== undefined) {
     Object.defineProperty(event, 'timeStamp', { value: timeStamp })
@@ -80,7 +81,7 @@ export function pointerEvent(
     deltaX: 0,
     deltaY: 0,
     safeOffsetX: x,
-    safeOffsetY: y
+    safeOffsetY: y,
   })
 }
 
@@ -92,7 +93,7 @@ export function loseCapture(element: Element, pointerId = 1): void {
 export function keyEvent(
   type: 'keydown' | 'keyup',
   key: string,
-  init: KeyboardEventInit = {}
+  init: KeyboardEventInit = {},
 ): KeyboardEvent {
   const event = new KeyboardEvent(type, { ...init, key })
   Object.defineProperty(event, 'target', { value: { localName: 'div' } })

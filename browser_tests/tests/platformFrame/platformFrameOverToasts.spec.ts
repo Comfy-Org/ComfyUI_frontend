@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { ModelImportProgressToast } from '@e2e/fixtures/components/ModelImportProgressToast'
 import { platformFrameTest as test } from '@e2e/fixtures/platformFrameFixture'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 async function startModelImport(page: Page) {
   await page.evaluate(() => {
@@ -12,7 +11,7 @@ async function startModelImport(page: Page) {
       bytes_total: 1000,
       bytes_downloaded: 400,
       progress: 40,
-      status: 'running'
+      status: 'running',
     })
   })
 }
@@ -23,7 +22,7 @@ test.describe('Platform frame over toasts', { tag: '@cloud' }, () => {
 
   test('keeps the Importing models toast off the frame until it closes', async ({
     page,
-    platformFrame
+    platformFrame,
   }) => {
     const toast = new ModelImportProgressToast(page)
     await startModelImport(page)

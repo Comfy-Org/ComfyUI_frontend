@@ -33,7 +33,7 @@ export function loadFolderPathsOnce(): Promise<FolderPaths | undefined> {
       if (pending === request) pending = undefined
       reportError(error, {
         errorType: 'failure_loading_folder_paths',
-        surface: 'platform'
+        surface: 'platform',
       })
       return undefined
     })

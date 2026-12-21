@@ -1,9 +1,8 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { SearchSurface } from '@comfyorg/telemetry/types'
 import { debounce } from 'es-toolkit/compat'
 import { onScopeDispose, watch } from 'vue'
 import type { Ref } from 'vue'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { SearchSurface } from '@comfyorg/telemetry/types'
 
 const DEBOUNCE_MS = 500
 const MAX_QUERY_CHARS = 100
@@ -12,7 +11,7 @@ const MAX_QUERY_CHARS = 100
 export function trackSearchQuery(
   surface: SearchSurface,
   query: string,
-  resultCount: number
+  resultCount: number,
 ): void {
   const trimmed = query.trim()
   if (!trimmed) return
@@ -21,7 +20,7 @@ export function trackSearchQuery(
     query: trimmed.slice(0, MAX_QUERY_CHARS),
     query_length: trimmed.length,
     result_count: resultCount,
-    has_results: resultCount > 0
+    has_results: resultCount > 0,
   })
 }
 
@@ -30,7 +29,7 @@ export function trackSearchQuery(
  * Empty queries are skipped. `results` is read at fire time and only its
  * `.length` is observed, so callers can pass any reactive array (filtered
  * suggestions, displayed results, etc.). The pending debounced call is
- * cancelled on scope dispose so a user who types-and-closes within the
+ * canceled on scope dispose so a user who types-and-closes within the
  * window doesn't emit a stale event.
  *
  * The captured `query` is truncated to MAX_QUERY_CHARS to cap PII
@@ -42,7 +41,7 @@ export function useSearchQueryTracking(
   surface: SearchSurface,
   query: Ref<string>,
   results: Ref<{ length: number }>,
-  enabled: () => boolean = () => true
+  enabled: () => boolean = () => true,
 ): void {
   const fire = debounce((value: string) => {
     if (enabled()) trackSearchQuery(surface, value, results.value.length)

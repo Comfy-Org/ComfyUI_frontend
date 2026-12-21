@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Mobile Baseline Snapshots',
@@ -19,7 +18,7 @@ test.describe(
       await comfyPage.workflow.loadWorkflow('default')
       await expectElementScreenshot(
         comfyPage.canvas,
-        'mobile-default-workflow.png'
+        'mobile-default-workflow.png',
       )
     })
 
@@ -27,13 +26,13 @@ test.describe(
       await comfyPage.settings.setSetting('Comfy.Graph.CanvasMenu', true)
 
       const minimapButton = comfyPage.page.getByTestId(
-        TestIds.canvas.toggleMinimapButton
+        TestIds.canvas.toggleMinimapButton,
       )
       await expect(minimapButton).toBeVisible()
 
       await expectElementScreenshot(
         comfyPage.canvas,
-        'mobile-graph-canvas-toolbar.png'
+        'mobile-graph-canvas-toolbar.png',
       )
     })
 
@@ -46,11 +45,11 @@ test.describe(
         {
           mask: [
             comfyPage.settingDialog.root.getByTestId(
-              TestIds.user.currentUserIndicator
-            )
-          ]
-        }
+              TestIds.user.currentUserIndicator,
+            ),
+          ],
+        },
       )
     })
-  }
+  },
 )

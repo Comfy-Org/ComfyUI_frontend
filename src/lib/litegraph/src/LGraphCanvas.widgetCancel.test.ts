@@ -1,13 +1,13 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   addNode,
   createCanvas,
-  pointerEvent
+  pointerEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 function pressLegacyWidget() {
   const graph = new LGraph()
@@ -18,7 +18,7 @@ function pressLegacyWidget() {
     name: 'legacy',
     type: 'custom',
     value: 0,
-    mouse
+    mouse,
   })
   const down = pointerEvent('pointerdown', 10, 10)
   canvas.pointer.down(down)

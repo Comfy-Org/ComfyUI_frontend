@@ -1,6 +1,6 @@
 import type {
   ComfyDesktop2AuthBridge,
-  ComfyDesktop2AuthState
+  ComfyDesktop2AuthState,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 
 type DesktopHostSignedIn = Extract<
@@ -36,13 +36,13 @@ export type DesktopHostAuthBridge = Omit<
   Partial<Pick<ComfyDesktop2AuthBridge, 'switchWorkspace'>> & {
     getWorkspaceToken(
       workspaceId: string,
-      options?: { rejectedToken?: string }
+      options?: { rejectedToken?: string },
     ): Promise<string | null>
     issueBillingHandoff?(
       workspaceId: string,
       receiver: DesktopHostBillingReceiver,
       intent?: DesktopHostBillingIntent,
-      amountCents?: number
+      amountCents?: number,
     ): Promise<DesktopHostBillingHandoff>
     getPartnerNodeToken?: (workspaceId: string) => Promise<string | null>
   }

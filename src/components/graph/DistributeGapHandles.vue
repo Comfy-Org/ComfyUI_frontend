@@ -16,7 +16,9 @@
       :class="
         cn(
           'group pointer-events-auto absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center outline-none',
-          axis === 'x' ? 'h-8 w-3 cursor-ew-resize' : 'h-3 w-8 cursor-ns-resize'
+          axis === 'x'
+            ? 'h-8 w-3 cursor-ew-resize'
+            : 'h-3 w-8 cursor-ns-resize',
         )
       "
       :style="{ left: `${handle.left}px`, top: `${handle.top}px` }"
@@ -30,7 +32,7 @@
         :class="
           cn(
             'rounded-sm bg-primary group-hover:brightness-125 group-focus-visible:ring-2 group-focus-visible:ring-primary/50',
-            axis === 'x' ? 'h-6 w-1.5' : 'h-1.5 w-6'
+            axis === 'x' ? 'h-6 w-1.5' : 'h-1.5 w-6',
           )
         "
       />
@@ -38,7 +40,7 @@
         :class="
           cn(
             'absolute text-2xs whitespace-nowrap text-primary tabular-nums',
-            axis === 'x' ? 'bottom-full mb-1' : 'left-full ml-1'
+            axis === 'x' ? 'bottom-full mb-1' : 'left-full ml-1',
           )
         "
       >
@@ -49,6 +51,22 @@
 </template>
 
 <script setup lang="ts">
+import {
+  evenGap,
+  laneBox,
+  placeBox,
+} from '@comfyorg/graph-model/arrange/arrange'
+import type {
+  Axis,
+  Placement,
+  VisualBox,
+} from '@comfyorg/graph-model/arrange/arrange'
+import {
+  gapAfterTravel,
+  gapMidpoints,
+  setGap,
+} from '@comfyorg/graph-model/arrange/distributeGaps'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener } from '@vueuse/core'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
@@ -56,27 +74,11 @@ import { useI18n } from 'vue-i18n'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeBox, placementsOf } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import {
-  evenGap,
-  laneBox,
-  placeBox
-} from '@comfyorg/graph-model/arrange/arrange'
-import type {
-  Axis,
-  Placement,
-  VisualBox
-} from '@comfyorg/graph-model/arrange/arrange'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { nodeBox, placementsOf } from '@/lib/litegraph/src/utils/arrange'
-import {
-  gapAfterTravel,
-  gapMidpoints,
-  setGap
-} from '@comfyorg/graph-model/arrange/distributeGaps'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { LayoutSource } from '@/renderer/core/layout/types'
 
@@ -102,12 +104,12 @@ function sessionLanes(canvas: LGraphCanvas): LGraphNode[][] | undefined {
   if (!session || !graph || session.graph !== graph || canvas.read_only) return
   if (canvas.selectedItems.size !== session.selectionSize) return
   const lanes = session.lanes.map((lane) =>
-    lane.map((id) => graph.getNodeById(id))
+    lane.map((id) => graph.getNodeById(id)),
   )
   const nodes = lanes.flat()
   if (
     nodes.some(
-      (node) => !node || node.pinned || !canvas.selectedItems.has(node)
+      (node) => !node || node.pinned || !canvas.selectedItems.has(node),
     )
   )
     return
@@ -126,8 +128,8 @@ function placeLanes(lanes: LGraphNode[][], along: Axis): LanePlacement[] {
       members,
       box: laneBox(
         [...members.values()].map(({ box }) => box),
-        along
-      )
+        along,
+      ),
     }
   })
 }
@@ -136,7 +138,7 @@ function computeHandles(
   canvas: LGraphCanvas,
   boxes: VisualBox[],
   along: Axis,
-  gap: number
+  gap: number,
 ): GapHandle[] {
   return gapMidpoints(boxes, along, gap).map(({ x, y }, index) => {
     const [left, top] = canvas.ds.convertOffsetToCanvas([x, y])
@@ -148,7 +150,8 @@ function sameHandles(a: GapHandle[], b: GapHandle[]) {
   return (
     a.length === b.length &&
     a.every(
-      (h, i) => h.gap === b[i].gap && h.left === b[i].left && h.top === b[i].top
+      (h, i) =>
+        h.gap === b[i].gap && h.left === b[i].left && h.top === b[i].top,
     )
   )
 }
@@ -172,7 +175,7 @@ watch(
           return
         }
         const boxes = sessionLanes(canvas)?.map((lane) =>
-          laneBox(lane.map(nodeBox), along)
+          laneBox(lane.map(nodeBox), along),
         )
         const gap = boxes && evenGap(boxes, along)
         if (!boxes || gap === undefined || gap < 0) {
@@ -181,10 +184,10 @@ watch(
         }
         const next = computeHandles(canvas, boxes, along, gap)
         if (!sameHandles(next, handles.value)) handles.value = next
-      })
+      }),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function applyLaneBoxes(
@@ -192,7 +195,7 @@ function applyLaneBoxes(
   rootGraphId: string,
   lanes: LanePlacement[],
   along: Axis,
-  boxes: VisualBox[]
+  boxes: VisualBox[],
 ) {
   mutations.batchMoveNodes(
     rootGraphId,
@@ -202,10 +205,10 @@ function applyLaneBoxes(
         nodeId,
         position: placeBox(placement, {
           ...placement.box,
-          [along]: placement.box[along] + shift
-        }).position
+          [along]: placement.box[along] + shift,
+        }).position,
       }))
-    })
+    }),
   )
   canvas.setDirty(true, true)
 }
@@ -273,7 +276,7 @@ function startDrag(event: PointerEvent, index: number) {
         rootGraphId,
         lanes,
         along,
-        setGap(startBoxes, along, index, gap)
+        setGap(startBoxes, along, index, gap),
       )
     }),
     useEventListener(window, 'pointerup', (e: PointerEvent) => {
@@ -281,7 +284,7 @@ function startDrag(event: PointerEvent, index: number) {
     }),
     useEventListener(window, 'pointercancel', (e: PointerEvent) => {
       if (e.pointerId === pointerId) endDrag()
-    })
+    }),
   ]
   function endDrag() {
     for (const stop of stopListeners) stop()
@@ -295,7 +298,7 @@ const NUDGE_KEYS: Record<string, number> = {
   ArrowRight: 1,
   ArrowUp: 1,
   ArrowLeft: -1,
-  ArrowDown: -1
+  ArrowDown: -1,
 }
 
 let nudgePending = false
@@ -317,7 +320,7 @@ function nudge(event: KeyboardEvent, index: number) {
     rootGraphId,
     lanes,
     along,
-    setGap(boxes, along, index, gap)
+    setGap(boxes, along, index, gap),
   )
   nudgePending = true
 }

@@ -1,27 +1,27 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import type {
   ExportedSubgraphInstance,
   LGraph,
   LLink,
   Reroute,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode as LGraphNodeClass,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   createTestRootGraph,
   createTestSubgraphData,
   registerTestSubgraphNodeTypes,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 vi.mock(import('@/services/litegraphService'))
@@ -47,7 +47,7 @@ function addInteriorNodes(definition: Subgraph) {
 
 function createSharedDefinition(rootGraph: LGraph): Subgraph {
   const definition = rootGraph.createSubgraph(
-    createTestSubgraphData({ name: 'Shared' })
+    createTestSubgraphData({ name: 'Shared' }),
   )
   definition.addInput(PROMOTED_INPUT, 'number')
   definition.addInput(EXTERNAL_INPUT, 'number')
@@ -58,7 +58,7 @@ function createSharedDefinition(rootGraph: LGraph): Subgraph {
 function instantiate(
   definition: Subgraph,
   parent: LGraph | Subgraph,
-  promotedValue: number
+  promotedValue: number,
 ): SubgraphNode {
   const node = LiteGraph.createNode(definition.id)
   if (!node?.isSubgraphNode()) throw new Error('expected a SubgraphNode')
@@ -74,7 +74,7 @@ function instantiate(
     flags: {},
     mode: 0,
     order: 0,
-    widgets_values: [promotedValue]
+    widgets_values: [promotedValue],
   }
   node.configure(instanceData)
   return node
@@ -156,13 +156,13 @@ function buildScenario(): DuplicatedSubgraphScenario {
     instances: [original, copy],
     links: [originalLink, copyLink],
     reroutes: [originalReroute, copyReroute],
-    seedValues
+    seedValues,
   }
 }
 
 function expectSurvivorUndamaged(
   scenario: DuplicatedSubgraphScenario,
-  removeFirst: 0 | 1
+  removeFirst: 0 | 1,
 ) {
   const { rootGraph, definition, producer } = scenario
   const survivorIndex = removeFirst === 0 ? 1 : 0
@@ -183,7 +183,7 @@ function expectSurvivorUndamaged(
   expect(liveLink?.target_id).toBe(survivor.id)
   expect(liveLink?.parentId).toBe(survivorReroute.id)
   expect([
-    ...(rootGraph.reroutes.get(survivorReroute.id)?.linkIds ?? [])
+    ...(rootGraph.reroutes.get(survivorReroute.id)?.linkIds ?? []),
   ]).toContain(survivorLink.id)
 
   expect(rootGraph.subgraphs.get(definition.id)).toBe(definition)
@@ -193,7 +193,7 @@ function expectSurvivorUndamaged(
   const roundTrippedSurvivor = new SubgraphNode(
     rootGraph,
     definition,
-    serializedSurvivor
+    serializedSurvivor,
   )
   roundTrippedSurvivor.configure(serializedSurvivor)
 
@@ -230,7 +230,7 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     scenario.rootGraph.remove(removed)
 
     expect(
-      removedWidgetId && useWidgetValueStore().getWidget(removedWidgetId)
+      removedWidgetId && useWidgetValueStore().getWidget(removedWidgetId),
     ).toBeUndefined()
   })
 
@@ -244,12 +244,12 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     expect(promotedId(first)).not.toBe(promotedId(second))
     expect(
       useWidgetValueStore().getWidget(
-        widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT)
-      )
+        widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT),
+      ),
     ).toBeUndefined()
 
     const id = promotedId(first)
-    if (!id) throw new Error('expected a promoted widget id')
+    assert.exists(id, 'expected a promoted widget id')
     const before = promotedValueOf(second)
     expect(useWidgetValueStore().setValue(id, 999)).toBe(true)
     expect(promotedValueOf(first)).toBe(999)
@@ -271,8 +271,8 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
 
     expect(
       useWidgetValueStore().getWidget(
-        widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT)
-      )
+        widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT),
+      ),
     ).toBeUndefined()
 
     // A later, unrelated instance with the same promoted input name/type
@@ -286,10 +286,10 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
   it('keeps the shared definition only while a nested instance references it', () => {
     const { rootGraph, definition, instances } = buildScenario()
     const outer = rootGraph.createSubgraph(
-      createTestSubgraphData({ name: 'Outer' })
+      createTestSubgraphData({ name: 'Outer' }),
     )
     const outerHost = LiteGraph.createNode(outer.id)
-    if (!outerHost?.isSubgraphNode()) throw new Error('expected a SubgraphNode')
+    assert(outerHost?.isSubgraphNode(), 'expected a SubgraphNode')
     rootGraph.add(outerHost)
     const nested = instantiate(definition, outer, 333)
     const nestedWidgetId = promotedId(nested)
@@ -302,7 +302,7 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     expect(rootGraph.subgraphs.has(outer.id)).toBe(false)
     expect(rootGraph.subgraphs.has(definition.id)).toBe(false)
     expect(
-      nestedWidgetId && useWidgetValueStore().getWidget(nestedWidgetId)
+      nestedWidgetId && useWidgetValueStore().getWidget(nestedWidgetId),
     ).toBeUndefined()
   })
 })

@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ComponentPublicInstance } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type { WorkflowHistoryGroup } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
@@ -17,7 +16,7 @@ const {
   failedId = null,
   renamingSessionId = null,
   relativeTimeFor,
-  focusInput
+  focusInput,
 } = defineProps<{
   group: WorkflowHistoryGroup
   expanded: boolean
@@ -68,7 +67,7 @@ const emit = defineEmits<{
               'absolute size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
               expanded
                 ? 'icon-[lucide--chevron-down]'
-                : 'icon-[lucide--chevron-right]'
+                : 'icon-[lucide--chevron-right]',
             )
           "
         />

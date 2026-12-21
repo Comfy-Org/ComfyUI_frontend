@@ -1,5 +1,5 @@
-import { ref } from 'vue'
 import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
@@ -12,7 +12,7 @@ describe('useAgentChatDrafts', () => {
     const threadId = ref<string | null>(null)
     const { rekeyBlankDraft } = useAgentChatDrafts({
       threadId,
-      activeBlankChatId
+      activeBlankChatId,
     })
 
     expect(composer.draft).toBe('')
@@ -36,7 +36,7 @@ describe('useAgentChatDrafts', () => {
     const threadId = ref<string | null>(null)
     const { rekeyBlankDraft } = useAgentChatDrafts({
       threadId,
-      activeBlankChatId
+      activeBlankChatId,
     })
 
     composer.setText('typed on tab a after send')
@@ -54,7 +54,7 @@ describe('useAgentChatDrafts', () => {
     const threadId = ref<string | null>('th-a')
     const { discardChatDraft } = useAgentChatDrafts({
       threadId,
-      activeBlankChatId
+      activeBlankChatId,
     })
 
     composer.setText('keep on th-a')
@@ -72,7 +72,7 @@ describe('useAgentChatDrafts', () => {
     const { uploadScope, resetUploadScope, rekeyBlankDraft, discardChatDraft } =
       useAgentChatDrafts({
         threadId,
-        activeBlankChatId
+        activeBlankChatId,
       })
 
     const scopeA = uploadScope()
