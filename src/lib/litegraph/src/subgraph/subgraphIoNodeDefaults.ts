@@ -51,7 +51,8 @@ function interiorBounds(nodes: readonly PlacedNode[] = []) {
     const y = pos?.[1]
     if (!isFiniteNumber(x) || !isFiniteNumber(y)) return []
     const width = size?.[0]
-    return [{ x, y, right: x + (isFiniteNumber(width) ? width : 0) }]
+    const right = x + (isFiniteNumber(width) ? width : 0)
+    return Number.isFinite(right) ? [{ x, y, right }] : []
   })
   if (placed.length === 0) return { left: 0, top: 0, right: 0 }
   return {

@@ -3,6 +3,7 @@ import {
   NESTED_OUTER_ID,
   agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
 import { omit } from 'es-toolkit'
 
@@ -60,7 +61,7 @@ test.describe(
             })
         })
 
-        await test.step('an instance renders as a usable canvas node', async () => {
+        await test.step('an instance renders and opens onto both IO panels', async () => {
           const nodeId = await agentConversation.addNodeOfType(
             NESTED_OUTER_ID,
             [300, 300],
@@ -70,6 +71,14 @@ test.describe(
           await expect(renderedNode.getByTestId('node-title')).toHaveText(
             'nested definition',
           )
+
+          await agentConversation.vueNodes.enterSubgraph(nodeId)
+          await expect(
+            page.getByTestId(TestIds.subgraphIo.inputPanel),
+          ).toBeVisible()
+          await expect(
+            page.getByTestId(TestIds.subgraphIo.outputPanel),
+          ).toBeVisible()
         })
       })
     }

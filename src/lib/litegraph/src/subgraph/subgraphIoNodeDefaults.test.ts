@@ -72,6 +72,7 @@ describe('subgraphIoNodes', () => {
       nodes: [
         { pos: [100, 20], size: ['bad', 80] },
         { pos: ['x', 0], size: [100, 80] },
+        { pos: [Number.MAX_VALUE, 0], size: [Number.MAX_VALUE, 80] },
       ],
     })
 
