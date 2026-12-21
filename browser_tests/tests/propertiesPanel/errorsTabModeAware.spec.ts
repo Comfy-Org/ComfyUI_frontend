@@ -885,11 +885,11 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       initialSettings: {
         'Comfy.RightSidePanel.ShowErrorsTab': true,
         'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+        'Comfy.Workflow.DefaultGraph': 'Empty',
       },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
-      await waitForErrorOverlay(comfyPage)
       await comfyPage.menu.workflowsTab.open()
     })
 

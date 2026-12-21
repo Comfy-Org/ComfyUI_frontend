@@ -66,6 +66,13 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
   })
 
   test.describe('Persistence', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+        'Comfy.Workflow.DefaultGraph': 'Empty',
+      },
+    })
+
     test('Does not resurface missing nodes on undo/redo', async ({
       comfyPage,
     }) => {
@@ -101,7 +108,6 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
         'Comfy.Workflow.WorkflowTabsPosition',
         'Sidebar',
       )
-      await waitForErrorOverlay(comfyPage)
       await comfyPage.menu.workflowsTab.open()
 
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')

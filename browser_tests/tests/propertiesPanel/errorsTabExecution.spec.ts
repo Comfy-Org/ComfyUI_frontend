@@ -6,7 +6,6 @@ import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   openErrorsTab,
   queueWorkflowAndOpenExecutionErrors,
-  waitForErrorOverlay,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -73,11 +72,11 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
     initialSettings: {
       'Comfy.RightSidePanel.ShowErrorsTab': true,
       'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+      'Comfy.Workflow.DefaultGraph': 'Empty',
     },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
-    await waitForErrorOverlay(comfyPage)
     await comfyPage.menu.workflowsTab.open()
   })
 

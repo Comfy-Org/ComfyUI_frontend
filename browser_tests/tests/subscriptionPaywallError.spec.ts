@@ -1,15 +1,19 @@
 import type { PromptFailureResponse } from '@comfyorg/api-client/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { waitForErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 test.describe('Subscription paywall on queue', { tag: '@ui' }, () => {
-  test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
+  test.use({
+    initialSettings: {
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+      'Comfy.Workflow.DefaultGraph': 'Empty',
+    },
+  })
 
   test.beforeEach(async ({ comfyPage }) => {
-    await waitForErrorOverlay(comfyPage)
+    await comfyPage.workflow.loadWorkflow('nodes/execution_error')
   })
 
   async function mockQueueError(
