@@ -2287,6 +2287,7 @@ export class LiveGraphApplier {
       forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
         this.try(context, () =>
           this.buildInteriorLink(
+            doc,
             add.subgraph,
             add.definitionId,
             add.entry,
@@ -2406,6 +2407,7 @@ export class LiveGraphApplier {
   }
 
   private buildInteriorInputLink(
+    doc: Y.Doc,
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
@@ -2420,21 +2422,24 @@ export class LiveGraphApplier {
       link.targetSlot,
     )
     const input = target.inputs.at(targetSlot)
+    const name = declaredInputNames(doc, definitionId)[link.originSlot]
+    if (!name) return
     const source = subgraph.rootGraph.subgraphs
       .get(definitionId)
-      ?.inputNode.slots.at(link.originSlot)
+      ?.inputNode.slots.find((slot) => slot.name === name)
     if (!input || !source || input.link != null) return
     source.connect(input, target)
   }
 
   private buildInteriorLink(
+    doc: Y.Doc,
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): void {
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
-      this.buildInteriorInputLink(subgraph, definitionId, link, slotNames)
+      this.buildInteriorInputLink(doc, subgraph, definitionId, link, slotNames)
       return
     }
     if (isInteriorIoEndpoint(link)) return

@@ -220,6 +220,79 @@ test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    for (const { reorder, expected } of [
+      { reorder: false, expected: null },
+      { reorder: true, expected: [-10, 7, 'seed', 'INT', 'INT'] },
+    ])
+      test(
+        'FRONT-5428 restores only the original seed after refusal when the input is ' +
+          (reorder ? 'reordered' : 'removed'),
+        async ({ browser, agentFlagEnabled }) => {
+          test.setTimeout(120000)
+          const host = agentSubgraphHostDoc()
+          const { tabs, close } = await openTwoTabs(
+            browser,
+            agentFlagEnabled,
+            host,
+          )
+          const [a, b] = tabs
+          async function source({ page, seedIds }: Tab) {
+            return page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              const g = graph.rootGraph.subgraphs.get(graph.id)!
+              const sink = g.nodes.find(
+                (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+              )!
+              const input = sink.inputs.find((i) => i.name === 'seed')!
+              const link =
+                input.link == null ? undefined : g.links.get(input.link)
+              return link
+                ? [
+                    Number(link.origin_id),
+                    link.origin_slot,
+                    g.inputs[link.origin_slot]?.name,
+                    g.inputs[link.origin_slot]?.type,
+                    input.type,
+                  ]
+                : null
+            }, seedIds)
+          }
+          try {
+            expect(await source(a)).toEqual([-10, 6, 'seed', 'INT', 'INT'])
+            a.socket.rejectHumanBatches(1, { held: true })
+            const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
+            await expect(a.nodes.getNodeLocator(id)).toBeVisible()
+            await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
+            await a.page.evaluate((reorder) => {
+              const graph = window.app!.canvas.graph!
+              const g = graph.rootGraph.subgraphs.get(graph.id)!
+              g.addInput('other', 'STRING')
+              g.removeInput(g.inputs.find((i) => i.name === 'seed')!)
+              if (reorder) g.addInput('seed', 'INT')
+            }, reorder)
+            expect(await source(a)).toBeNull()
+            const p = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
+            const s = await humanAdd(b.page, 'KSampler', [500, 900])
+            await humanConnect(b.page, p, s, 1)
+            await expect
+              .poll(async () => {
+                drain(b)
+                return (await canvasShape(a.page, a.seedIds)).links
+              })
+              .toHaveLength(1)
+            a.socket.releaseRejections()
+            await expect(a.nodes.getNodeLocator(id)).toHaveCount(0)
+            await expectConverged(host, tabs)
+            expect(await Promise.all(tabs.map(source))).toEqual([
+              expected,
+              [-10, 6, 'seed', 'INT', 'INT'],
+            ])
+          } finally {
+            await close()
+          }
+        },
+      )
+
     test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({
       browser,
       agentFlagEnabled,
