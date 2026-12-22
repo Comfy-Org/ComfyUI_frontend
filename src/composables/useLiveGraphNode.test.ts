@@ -1,34 +1,71 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, watchSyncEffect } from 'vue'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createBoundaryLinkedSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { app } from '@/scripts/app'
 
 import { useLiveGraphNode } from './useLiveGraphNode'
 
-function liveNodeInGraph() {
-  const graph = new LGraph()
-  const node = new LGraphNode('Node')
-  graph.add(node)
-  const live = useLiveGraphNode(() => graph.getNodeById(node.id))
-  return { graph, node, live }
+vi.mock(import('@/scripts/app'))
+
+function graphWithSubgraph() {
+  const fixture = createBoundaryLinkedSubgraph()
+  fixture.rootGraph.subgraphs.set(fixture.subgraph.id, fixture.subgraph)
+  vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(
+    fixture.rootGraph,
+  )
+  const interiorAtId = () =>
+    fixture.rootGraph.subgraphs
+      .get(fixture.subgraph.id)
+      ?.getNodeById(fixture.interior.id)
+  return { ...fixture, interiorAtId }
+}
+
+function liveNode(resolve: () => LGraphNode | null | undefined) {
+  const scope = effectScope()
+  onTestFinished(() => scope.stop())
+  const live = scope.run(() => useLiveGraphNode(resolve))
+  assert.exists(live)
+  return { live, scope }
 }
 
 describe(useLiveGraphNode, () => {
-  it('follows the node under its id when its graph is configured again', () => {
-    const { graph, node, live } = liveNodeInGraph()
-    expect(live.value).toBe(node)
+  it('follows a node replaced under its id in its own subgraph', () => {
+    const { subgraph, interior, interiorAtId } = graphWithSubgraph()
+    const { live } = liveNode(interiorAtId)
+    expect(live.value).toBe(interior)
 
-    graph.configure(graph.serialize())
+    subgraph.remove(interior)
+    const replacement = new LGraphNode('InteriorNode')
+    replacement.id = interior.id
+    subgraph.add(replacement)
 
-    expect(live.value).not.toBe(node)
-    expect(live.value).toBe(graph.getNodeById(node.id))
+    expect(live.value).toBe(replacement)
   })
 
   it('drops a node removed from its graph', () => {
-    const { graph, node, live } = liveNodeInGraph()
+    const { rootGraph } = graphWithSubgraph()
+    const node = new LGraphNode('Node')
+    rootGraph.add(node)
+    const { live } = liveNode(() => rootGraph.getNodeById(node.id))
     expect(live.value).toBe(node)
 
-    graph.remove(node)
+    rootGraph.remove(node)
 
     expect(live.value).toBeUndefined()
+  })
+
+  it('resolves again once the root graph is configured, even when read mid-configure', () => {
+    const { rootGraph, interior, interiorAtId } = graphWithSubgraph()
+    const { live, scope } = liveNode(interiorAtId)
+    scope.run(() => watchSyncEffect(() => void live.value))
+
+    rootGraph.configure(rootGraph.serialize())
+
+    const reloaded = interiorAtId()
+    assert.exists(reloaded)
+    expect(reloaded).not.toBe(interior)
+    expect(live.value).toBe(reloaded)
   })
 })

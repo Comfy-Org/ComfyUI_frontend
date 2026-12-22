@@ -104,6 +104,7 @@ describe('WidgetCompositor', () => {
     app.rootGraph.remove(staleNode)
     const reloadedNode = addCompositorNode()
 
+    app.rootGraph.events.dispatch('configured')
     await userEvent.click(screen.getByTestId('compositor-open-button'))
 
     expect(openCompositorEditor.mock.lastCall?.[0]).toBe(reloadedNode)

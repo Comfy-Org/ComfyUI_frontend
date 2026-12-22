@@ -24,6 +24,7 @@ const appState = vi.hoisted(() => ({
   graphId: 'graph-0',
   canvasGraphId: 'graph-0',
   canvasNode: null as MockNode | null,
+  rootGraphEvents: new EventTarget(),
 }))
 const incomingBoxes = shallowRef<BoundingBox[] | undefined>()
 const backgroundUrl = shallowRef<string | undefined>()
@@ -31,6 +32,9 @@ const backgroundConnected = shallowRef(false)
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
+    get rootGraphOrUndefined() {
+      return { events: appState.rootGraphEvents }
+    },
     get rootGraph() {
       return {
         id: appState.graphId,
@@ -105,15 +109,11 @@ function makeCanvas(): HTMLCanvasElement {
 }
 
 interface MockNode {
-  graph: { _version: number }
   widgets: { name: string; type?: string; value: unknown; hidden?: boolean }[]
 }
 
-const nodeGraph = reactive({ _version: 0 })
-
 function makeNode(): MockNode {
   return {
-    graph: nodeGraph,
     widgets: [
       { name: 'width', value: 512 },
       { name: 'height', value: 512 },
@@ -207,6 +207,7 @@ const box = (over: Partial<BoundingBox> = {}): BoundingBox => ({
 let graphCounter = 0
 
 beforeEach(() => {
+  appState.rootGraphEvents = new EventTarget()
   appState.node = makeNode()
   appState.graphId = `graph-${++graphCounter}`
   appState.canvasGraphId = appState.graphId
@@ -265,7 +266,7 @@ describe('useBoundingBoxes after the graph is reloaded', () => {
     const reloadedNode = makeNode()
     reloadedNode.widgets[0].value = width
     appState.node = reloadedNode
-    nodeGraph._version++
+    appState.rootGraphEvents.dispatchEvent(new Event('configured'))
   }
 
   it('follows the reloaded node size after a canvas undo', async () => {
