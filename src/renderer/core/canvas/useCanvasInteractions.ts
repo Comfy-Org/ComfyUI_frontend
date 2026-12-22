@@ -27,7 +27,7 @@ export function useCanvasInteractions() {
    */
   const shouldHandleNodePointerEvents = computed(() => !canvasStore.isReadOnly)
 
-  const shouldForwardWheelEvent = (event: WheelEvent): boolean => {
+  function shouldForwardWheelEvent(event: WheelEvent): boolean {
     const { target } = event
     if (isCanvasGestureWheel(event) || !(target instanceof Element)) return true
 
