@@ -931,7 +931,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
       const detail = e.detail
       const executionStore = useExecutionStore()
-      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
+      const workflow = executionStore.openWorkflowForJob(detail.prompt_id)
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
