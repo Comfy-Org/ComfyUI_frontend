@@ -19,6 +19,7 @@ const everyRecording = [
   ...recordingsWithActiveTab,
   'agent-rec-batched-ops',
   'agent-rec-core-only-standard-node',
+  'agent-rec-failed-job-timing',
 ] as const
 
 type AgentConversationCapability =
@@ -112,6 +113,7 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
         'agent-rec-cancelled-turn',
         'agent-rec-clarifying-question',
         'agent-rec-core-only-standard-node',
+        'agent-rec-failed-job-timing',
         'agent-rec-refiner-between',
         'agent-rec-replace-prompt-encoder',
         'agent-rec-set-widget-existing',
@@ -147,6 +149,7 @@ export const agentConversationCapabilityMatrix: readonly AgentConversationCapabi
       status: 'supported',
       recordings: [
         'agent-l4-zimage-string-node-prompt',
+        'agent-rec-failed-job-timing',
         'agent-rec-refiner-between',
         'agent-rec-tool-error',
         'agent-workflow-editing-05',
