@@ -11,7 +11,6 @@ import { createTermSearch } from '@/platform/searchRanking/termSearch'
 
 interface FilteringOptions {
   sortBy?: Ref<MediaAssetSortOption>
-  /** The server already searched and sorted the assets. */
   isServerQueried?: MaybeRefOrGetter<boolean>
 }
 
