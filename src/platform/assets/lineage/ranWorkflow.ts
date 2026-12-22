@@ -29,7 +29,7 @@ function badgeFor({
 }: NonNullable<LineageCapture>): WorkflowBadge {
   if (pin === 'none' && !workflowId) return { kind: 'unsaved' }
   const kind = PINNED_BADGES.get(pin)
-  if (!kind || version === null) return { kind: 'unavailable' }
+  if (!kind || typeof version !== 'number') return { kind: 'unavailable' }
   return { kind, version }
 }
 

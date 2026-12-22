@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
+import { omit } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -140,10 +141,14 @@ describe('AssetLineageSections', () => {
   })
 
   it.for([
-    { runBy: { id: 'u-1', name: 'Ada Park' }, shown: 'Ada Park' },
-    { runBy: { id: 'u-1', name: '' }, shown: undefined },
-    { runBy: null, shown: undefined },
-  ])('names who ran the job: $shown', async ({ runBy, shown }) => {
+    {
+      when: 'a named user',
+      runBy: { id: 'u-1', name: 'Ada Park' },
+      shown: 'Ada Park',
+    },
+    { when: 'an empty name', runBy: { id: 'u-1', name: '' }, shown: undefined },
+    { when: 'no user', runBy: null, shown: undefined },
+  ])('names who ran the job for $when', async ({ runBy, shown }) => {
     const read = lineage('a-1')
     answers.set('/assets/a-1/lineage', {
       ...read,
@@ -247,6 +252,17 @@ describe('AssetLineageSections', () => {
           .map((part) => part.textContent.trim()),
       ).toEqual(shown),
     )
+  })
+
+  it('shows the version as unavailable when the response has none', async () => {
+    answers.set('/assets/a-1/lineage', {
+      ...lineage('a-1'),
+      capture: omit(SAVED_WORKFLOW, ['version']),
+    })
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
   it('leaves the workflow out when the run recorded no capture', async () => {
