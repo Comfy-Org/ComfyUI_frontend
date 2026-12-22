@@ -39,8 +39,8 @@ Each contribution has an extension-scoped `id`, a `target`, and a `kind`. A
 receives the widget and returns `true` for each widget it augments. The widget
 is `{ nodeType, widgetName, nodeLocator, rootGraphId }`. When core knows them,
 `extensionManager.workflow.nodeLocatorIdToNode(nodeLocator, rootGraphId)`
-finds the widget's node, in the root graph or a subgraph, while its workflow
-is open, and returns `null` after it closes. Every callback below that receives
+finds the widget's node, in the root graph or a subgraph, while a workflow
+with that root graph is open, and returns `null` when none is. Every callback below that receives
 `widget` receives this same object.
 The kinds are:
 

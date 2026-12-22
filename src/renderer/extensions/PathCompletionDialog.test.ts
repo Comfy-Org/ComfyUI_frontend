@@ -1,17 +1,19 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { i18n } from '@/i18n'
+import { setupComplexPromotionFixture } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type {
   PathCompletion,
   PathSuggestions,
   WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import WidgetInputText from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue'
 import {
   TEST_WIDGET_GRAPH_ID,
@@ -329,4 +331,34 @@ it('keeps manual entry and reports once when a predicate throws', async () => {
     surface: 'platform',
     context: { augmentation: 'paths' },
   })
+})
+
+it('tells a path provider the host node of a promoted widget, as the classic canvas does', () => {
+  const { hostNode } = setupComplexPromotionFixture()
+  const id = hostNode.widgets[0]?.widgetId
+  assert.exists(id)
+  const selector = vi.fn(() => false)
+  useExtensionStore().registerExtension({
+    name: 'test.promotedPaths',
+    widgetAugmentations: [
+      {
+        id: 'paths',
+        kind: 'path-completion',
+        target: selector,
+        suggest: async () => ({ status: 'unavailable' }),
+        parent: () => '/',
+      },
+    ],
+  })
+
+  render(WidgetInputText, {
+    global: { plugins: [i18n] },
+    props: { widgetId: id, nodeType: hostNode.type, modelValue: '' },
+  })
+
+  expect(selector).toHaveBeenCalledWith(
+    expect.objectContaining({
+      nodeLocator: useWorkflowStore().nodeToNodeLocatorId(hostNode),
+    }),
+  )
 })

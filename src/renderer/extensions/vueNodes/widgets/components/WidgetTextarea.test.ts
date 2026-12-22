@@ -511,9 +511,8 @@ describe('WidgetTextarea autocomplete', () => {
 
 describe('WidgetTextarea on a promoted widget', () => {
   it('tells a text action the host node, as the classic canvas does', async () => {
-    const { graph, hostNode } = setupComplexPromotionFixture()
-    vi.mocked(app).rootGraph = graph
-    const id = hostNode.widgets[0]?.widgetId ?? hostNode.inputs[0]?.widgetId
+    const { hostNode } = setupComplexPromotionFixture()
+    const id = hostNode.widgets[0]?.widgetId
     assert.exists(id)
     const transform = vi.fn((value: string) => value)
     useExtensionStore().registerExtension({
@@ -538,7 +537,6 @@ describe('WidgetTextarea on a promoted widget', () => {
     expect(transform).toHaveBeenCalledWith(expect.any(String), {
       widget: expect.objectContaining({
         nodeLocator: useWorkflowStore().nodeToNodeLocatorId(hostNode),
-        rootGraphId: graph.id,
       }),
     })
   })

@@ -52,9 +52,9 @@ export type WidgetAugmentation = {
 } & (
   | {
       kind: 'text-completion'
-      /** Characters whose last occurrence before the caret starts the query; defaults to `,;` and newline. */
+      /** Non-empty characters whose last occurrence before the caret starts the query; defaults to `,;` and newline. */
       delimiters?: string
-      /** Code points a query needs before `suggest` is asked; defaults to 2, and 0 needs `openOnClick`. */
+      /** Non-negative integer code points a query needs before `suggest` is asked; defaults to 2, and 0 needs `openOnClick`. */
       minQueryLength?: number
       /** Also asks `suggest` when the textarea is clicked; defaults to false. */
       openOnClick?: boolean

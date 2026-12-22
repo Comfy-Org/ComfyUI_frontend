@@ -32,6 +32,8 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   LGraph,
   LGraphNode,
@@ -81,9 +83,6 @@ import type {
   ChangeTrackerConstructor,
   LoadedComfyWorkflow,
 } from './comfyWorkflow'
-import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type {
   SyncWorkflowsOutcome,

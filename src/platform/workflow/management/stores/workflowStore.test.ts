@@ -2184,10 +2184,6 @@ describe('useWorkflowStore', () => {
       it("finds the node in its own workflow's graph while another tab with the same node id is shown", async () => {
         await syncRemoteWorkflows(['a.json'])
         const workflow = store.getWorkflowByPath('workflows/a.json')!
-        vi.mocked(api.getUserData).mockResolvedValue(
-          new Response(defaultGraphJSON, { status: 200 }),
-        )
-        await workflow.load()
         const graph = createTestRootGraph()
         const node = new LGraphNode('A')
         node.id = toNodeId(123)
