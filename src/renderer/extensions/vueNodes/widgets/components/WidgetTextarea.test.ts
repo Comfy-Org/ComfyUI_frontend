@@ -16,7 +16,11 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { app } from '@/scripts/app'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestRootGraph,
+  setupComplexPromotionFixture,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -26,7 +30,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetTextarea from './WidgetTextarea.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { TEST_WIDGET_GRAPH_ID, registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -446,6 +450,7 @@ describe('WidgetTextarea autocomplete', () => {
       nodeType: 'TestNode',
       widgetName: 'test_textarea',
       nodeLocator: '1',
+      rootGraphId: TEST_WIDGET_GRAPH_ID,
     }
     const target = vi.fn(() => true)
     const suggest = vi.fn(() => ['blue eyes'])
@@ -498,7 +503,43 @@ describe('WidgetTextarea autocomplete', () => {
         nodeType: 'TestNode',
         widgetName: 'test_textarea',
         nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
       },
+    })
+  })
+})
+
+describe('WidgetTextarea on a promoted widget', () => {
+  it('tells a text action the host node, as the classic canvas does', async () => {
+    const { graph, hostNode } = setupComplexPromotionFixture()
+    vi.mocked(app).rootGraph = graph
+    const id = hostNode.widgets[0]?.widgetId ?? hostNode.inputs[0]?.widgetId
+    assert.exists(id)
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.PromotedWidgetAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: () => true,
+          label: 'Speak text',
+          transform,
+        },
+      ],
+    })
+    render(WidgetTextarea, {
+      props: { widgetId: id, modelValue: '', nodeType: hostNode.type },
+      global: { plugins: [i18n] },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledWith(expect.any(String), {
+      widget: expect.objectContaining({
+        nodeLocator: useWorkflowStore().nodeToNodeLocatorId(hostNode),
+        rootGraphId: graph.id,
+      }),
     })
   })
 })
@@ -549,6 +590,7 @@ describe('WidgetTextarea shared widget descriptor', () => {
         nodeType: 'TestNode',
         widgetName: 'test_textarea',
         nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
       },
     })
   })
@@ -633,7 +675,12 @@ describe('WidgetTextarea expand to editor', () => {
     )
 
     expect(transform).toHaveBeenCalledExactlyOnceWith('a portrait', {
-      widget: { nodeType: '', widgetName: 'text', nodeLocator: '1' },
+      widget: {
+        nodeType: '',
+        widgetName: 'text',
+        nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
+      },
     })
   })
 

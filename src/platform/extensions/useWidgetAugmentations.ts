@@ -48,6 +48,7 @@ export function useWidgetAugmentations(
   const nodeType = computed(() => target()?.nodeType)
   const widgetName = computed(() => target()?.widgetName)
   const nodeLocator = computed(() => target()?.nodeLocator)
+  const rootGraphId = computed(() => target()?.rootGraphId)
   const widget = computed<AugmentedWidget | undefined>(() =>
     nodeType.value === undefined || widgetName.value === undefined
       ? undefined
@@ -55,6 +56,7 @@ export function useWidgetAugmentations(
           nodeType: nodeType.value,
           widgetName: widgetName.value,
           nodeLocator: nodeLocator.value,
+          rootGraphId: rootGraphId.value,
         }),
   )
   const registrations = computed(() => {

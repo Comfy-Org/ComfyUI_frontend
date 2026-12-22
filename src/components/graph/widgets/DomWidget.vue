@@ -26,6 +26,9 @@
         nodeType: widget.node.type ?? '',
         widgetName: widget.name,
         nodeLocator: workflowStore.nodeToNodeLocatorId(widget.node),
+        rootGraphId: widget.node.graph
+          ? toRootGraphId(widget.node.graph.rootGraph.id)
+          : undefined,
       }"
       :value="String(widget.value ?? '')"
       :enabled="
@@ -41,6 +44,7 @@ import { useElementBounding, useEventListener, whenever } from '@vueuse/core'
 import type { CSSProperties } from 'vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'

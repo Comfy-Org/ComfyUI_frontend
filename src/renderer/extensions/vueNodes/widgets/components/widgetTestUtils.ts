@@ -7,7 +7,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-const TEST_WIDGET_GRAPH_ID = '00000000-0000-4000-8000-0000000000aa'
+export const TEST_WIDGET_GRAPH_ID = '00000000-0000-4000-8000-0000000000aa'
 
 export function registerTestWidget(
   init: {

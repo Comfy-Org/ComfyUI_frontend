@@ -66,8 +66,12 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     canvas: undefined,
+    rootGraph: undefined,
     get canvasOrUndefined() {
       return this.canvas
+    },
+    get rootGraphOrUndefined() {
+      return this.rootGraph
     },
   },
 }))
@@ -2112,6 +2116,8 @@ describe('useWorkflowStore', () => {
     })
 
     describe('nodeLocatorIdToNode', () => {
+      const shownRootGraphId = () => toRootGraphId(comfyApp.rootGraph.id)
+
       it('finds the node a locator names in the root graph or a subgraph', () => {
         const rootGraph = comfyApp.rootGraph
         const host = rootGraph.getNodeById(toNodeId(123))
@@ -2122,11 +2128,17 @@ describe('useWorkflowStore', () => {
         const inner = new LGraphNode('Inner')
         subgraph.add(inner)
 
-        expect(store.nodeLocatorIdToNode(store.nodeToNodeLocatorId(host))).toBe(
-          host,
-        )
         expect(
-          store.nodeLocatorIdToNode(store.nodeToNodeLocatorId(inner)),
+          store.nodeLocatorIdToNode(
+            store.nodeToNodeLocatorId(host),
+            shownRootGraphId(),
+          ),
+        ).toBe(host)
+        expect(
+          store.nodeLocatorIdToNode(
+            store.nodeToNodeLocatorId(inner),
+            shownRootGraphId(),
+          ),
         ).toBe(inner)
       })
 
@@ -2136,7 +2148,9 @@ describe('useWorkflowStore', () => {
         const locatorId = store.nodeToNodeLocatorId(host)
         comfyApp.rootGraph.remove(host)
 
-        expect(store.nodeLocatorIdToNode(locatorId)).toBeNull()
+        expect(
+          store.nodeLocatorIdToNode(locatorId, shownRootGraphId()),
+        ).toBeNull()
       })
 
       it.for([
@@ -2147,7 +2161,10 @@ describe('useWorkflowStore', () => {
         'returns null when a pack passes $label instead of a locator',
         ({ value }) => {
           expect(
-            store.nodeLocatorIdToNode(fromAny<NodeLocatorId, unknown>(value)),
+            store.nodeLocatorIdToNode(
+              fromAny<NodeLocatorId, unknown>(value),
+              shownRootGraphId(),
+            ),
           ).toBeNull()
         },
       )
@@ -2156,10 +2173,44 @@ describe('useWorkflowStore', () => {
         'returns null for the malformed locator string %o',
         (value) => {
           expect(
-            store.nodeLocatorIdToNode(fromAny<NodeLocatorId, unknown>(value)),
+            store.nodeLocatorIdToNode(
+              fromAny<NodeLocatorId, unknown>(value),
+              shownRootGraphId(),
+            ),
           ).toBeNull()
         },
       )
+
+      it("finds the node in its own workflow's graph while another tab with the same node id is shown", async () => {
+        await syncRemoteWorkflows(['a.json'])
+        const workflow = store.getWorkflowByPath('workflows/a.json')!
+        vi.mocked(api.getUserData).mockResolvedValue(
+          new Response(defaultGraphJSON, { status: 200 }),
+        )
+        await workflow.load()
+        const graph = createTestRootGraph()
+        const node = new LGraphNode('A')
+        node.id = toNodeId(123)
+        graph.add(node)
+        workflow.adoptGraph(graph)
+        store.openWorkflowsInBackground({ right: [workflow.path] })
+
+        expect(
+          store.nodeLocatorIdToNode(
+            createNodeLocatorId(null, toNodeId(123)),
+            toRootGraphId(graph.id),
+          ),
+        ).toBe(node)
+      })
+
+      it('returns null for a root graph no open workflow owns', () => {
+        expect(
+          store.nodeLocatorIdToNode(
+            createNodeLocatorId(null, toNodeId(123)),
+            toRootGraphId('00000000-0000-4000-8000-000000000000'),
+          ),
+        ).toBeNull()
+      })
     })
   })
 

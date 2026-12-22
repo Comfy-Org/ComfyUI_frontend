@@ -26,6 +26,7 @@ import {
   toOwningGraphId,
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
@@ -246,7 +247,15 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
   }
 }
 
-function ownNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
+/** The root graph the widget's id belongs to. */
+export function widgetRootGraphId(id: WidgetId): RootGraphId {
+  return toRootGraphId(parseWidgetId(id).graphId)
+}
+
+/** The node that hosts the widget, without following subgraph promotion. */
+export function widgetHostNodeLocatorId(
+  id: WidgetId,
+): NodeLocatorId | undefined {
   const { graphId, nodeId } = parseWidgetId(id)
   if (String(nodeId).includes(':')) return undefined
   const owningGraphId = hostState(id)?.graphId
@@ -260,7 +269,8 @@ function ownNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
 export function widgetNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   const sourceWidgetId = widgetPromotion(id)?.sourceWidgetId
   return (
-    (sourceWidgetId && ownNodeLocatorId(sourceWidgetId)) || ownNodeLocatorId(id)
+    (sourceWidgetId && widgetHostNodeLocatorId(sourceWidgetId)) ||
+    widgetHostNodeLocatorId(id)
   )
 }
 

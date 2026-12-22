@@ -1,3 +1,4 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 export interface WidgetAugmentationTarget {
@@ -5,12 +6,10 @@ export interface WidgetAugmentationTarget {
   widgetName: string
 }
 
-/**
- * The widget an augmentation is asked about.
- * `nodeLocator` names its node in the workflow open now.
- */
+/** The widget an augmentation is asked about; `nodeLocatorIdToNode(nodeLocator, rootGraphId)` finds its node. */
 export interface AugmentedWidget extends Readonly<WidgetAugmentationTarget> {
   readonly nodeLocator?: NodeLocatorId
+  readonly rootGraphId?: RootGraphId
 }
 
 type WidgetAugmentationSelector =
@@ -53,22 +52,13 @@ export type WidgetAugmentation = {
 } & (
   | {
       kind: 'text-completion'
-      /**
-       * Non-empty string of characters whose last occurrence before the caret
-       * starts the query; defaults to `,;` and newline.
-       */
+      /** Characters whose last occurrence before the caret starts the query; defaults to `,;` and newline. */
       delimiters?: string
-      /**
-       * Non-negative integer: the code points a query needs before `suggest`
-       * is asked; defaults to 2. May be 0 only with `openOnClick`.
-       */
+      /** Code points a query needs before `suggest` is asked; defaults to 2, and 0 needs `openOnClick`. */
       minQueryLength?: number
       /** Also asks `suggest` when the textarea is clicked; defaults to false. */
       openOnClick?: boolean
-      /**
-       * Suggests replacements for the query. A string shows and inserts
-       * itself; an item shows `label` and inserts `insert`.
-       */
+      /** A string shows and inserts itself; an item shows `label` and inserts `insert`. */
       suggest: (
         query: string,
         options: { widget: AugmentedWidget; textAfter: string },

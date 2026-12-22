@@ -108,9 +108,10 @@ import {
   useWidgetBorderStyle,
   widgetLabel,
   widgetLinkedUpstream,
+  widgetHostNodeLocatorId,
   widgetName,
-  widgetNodeLocatorId,
   widgetOptions,
+  widgetRootGraphId,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -145,7 +146,8 @@ const options = computed(() => widgetOptions(widgetId))
 const augmentedWidget = computed(() => ({
   nodeType,
   widgetName: widgetName(widgetId),
-  nodeLocator: widgetNodeLocatorId(widgetId),
+  nodeLocator: widgetHostNodeLocatorId(widgetId),
+  rootGraphId: widgetRootGraphId(widgetId),
 }))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 

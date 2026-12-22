@@ -81,6 +81,9 @@ import type {
   ChangeTrackerConstructor,
   LoadedComfyWorkflow,
 } from './comfyWorkflow'
+import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type {
   SyncWorkflowsOutcome,
@@ -1339,13 +1342,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const nodeLocatorIdToNodeId = (locatorId: NodeLocatorId): NodeId | null =>
     parseNodeLocatorId(locatorId)?.localNodeId ?? null
 
-  /**
-   * The node a locator names in the open workflow.
-   * Null when no node has it, or for any value that is not a locator.
-   */
-  function nodeLocatorIdToNode(locatorId: NodeLocatorId): LGraphNode | null {
-    return isNodeLocatorId(locatorId)
-      ? getNodeByLocatorId(useApp().rootGraph, locatorId)
+  /** The node a locator names in the open root graph `rootGraphId`, else null. */
+  function nodeLocatorIdToNode(
+    locatorId: NodeLocatorId,
+    rootGraphId: RootGraphId,
+  ): LGraphNode | null {
+    const rootGraph = findLiveRootGraph(rootGraphId)
+    return rootGraph && isNodeLocatorId(locatorId)
+      ? getNodeByLocatorId(rootGraph, locatorId)
       : null
   }
 

@@ -380,6 +380,7 @@ describe('native DOM widget interaction lifecycle', () => {
         nodeType: 'TestNode',
         widgetName: 'test_widget',
         nodeLocator: `${subgraph.id}:1`,
+        rootGraphId: subgraph.rootGraph.id,
       },
     })
   })

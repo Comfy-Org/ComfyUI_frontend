@@ -37,10 +37,11 @@ The example declares `widgetAugmentations` through `app.registerExtension`.
 Each contribution has an extension-scoped `id`, a `target`, and a `kind`. A
 `target` is either an exact `{ nodeType, widgetName }` or a predicate that
 receives the widget and returns `true` for each widget it augments. The widget
-is `{ nodeType, widgetName, nodeLocator }`: `nodeLocator`, when core knows it,
-finds the widget's node through `extensionManager.workflow.nodeLocatorIdToNode`,
-in the root graph or a subgraph. Every callback below that receives `widget`
-receives this same object.
+is `{ nodeType, widgetName, nodeLocator, rootGraphId }`. When core knows them,
+`extensionManager.workflow.nodeLocatorIdToNode(nodeLocator, rootGraphId)`
+finds the widget's node, in the root graph or a subgraph, while its workflow
+is open, and returns `null` after it closes. Every callback below that receives
+`widget` receives this same object.
 The kinds are:
 
 - `text-completion` supplies synchronous suggestions through
@@ -57,11 +58,8 @@ The kinds are:
 - `hint` returns plain text from the current widget value through `text(value)`.
 - `text-action` supplies a button `label` and a synchronous
   `transform(value, { widget })` returning the replacement text. An action
-  whose result arrives later, such as speech recognition, can keep
-  `widget.nodeLocator` with `extensionManager.workflow.activeWorkflow`, and
-  write the widget's value when it lands only if that workflow is still the
-  active one: a locator names a node in the open workflow, and another
-  workflow can have a node with the same locator.
+  whose result arrives later, such as speech recognition, can keep `widget`
+  and find its node with `nodeLocatorIdToNode` when the result lands.
 - `path-completion` supplies asynchronous `suggest(value, { signal,
   showAllFiles, widget })` results and `parent(value)` navigation. Results distinguish
   directory and file entries from an unavailable listing.

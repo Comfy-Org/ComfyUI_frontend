@@ -19,7 +19,7 @@
         <div
           v-for="(match, index) in matches"
           :id="`${listId}-${index}`"
-          :key="index"
+          :key="`${match.label}\0${match.insert}\0${match.from}`"
           role="option"
           :aria-selected="index === active"
           :class="
