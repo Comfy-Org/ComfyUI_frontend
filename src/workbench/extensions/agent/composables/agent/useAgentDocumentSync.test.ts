@@ -1,10 +1,16 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import { useApp } from '@/scripts/appInstance'
+import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -31,6 +37,8 @@ vi.mock(
 vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
   retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>(),
 }))
+
+vi.mock(import('@/scripts/appInstance'), { spy: true })
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'), {
   spy: true,
@@ -287,6 +295,48 @@ describe(useAgentDocumentSync, () => {
 
       expect(setCanvasSyncGate).toHaveBeenCalledOnce()
       expect(setCanvasSyncGate.mock.lastCall?.[0]()).toBe('none')
+    })
+  })
+
+  describe('agent edit highlight', () => {
+    const node = createNodeLocatorId(null, toNodeId(4))
+
+    function openGraph() {
+      const rootGraph = createTestRootGraph()
+      vi.mocked(useApp).mockReturnValue(
+        fromPartial({ rootGraphOrUndefined: rootGraph }),
+      )
+      return rootGraph
+    }
+
+    it('records agent edits for the open workflow until its document resets', () => {
+      const { id: rootGraphId } = openGraph()
+      useRemoteConfigStore().acceptConfig(
+        { agent_edit_highlight_enabled: true },
+        false,
+      )
+      const { events } = setup().followerOptions
+      const highlight = useAgentEditHighlightStore()
+
+      events?.onAgentEdit?.({ workflowId: 'wf-1', nodes: [node] })
+      expect(highlight.current).toEqual({
+        agent: { name: 'Comfy Agent', icon: 'icon-[lucide--astroid]' },
+        rootGraphId,
+        node,
+      })
+
+      events?.onReset?.('wf-1')
+      expect(highlight.current).toBeNull()
+      expect(highlight.unseen).toEqual([])
+    })
+
+    it('records nothing while the flag is off', () => {
+      openGraph()
+      const { events } = setup().followerOptions
+
+      events?.onAgentEdit?.({ workflowId: 'wf-1', nodes: [node] })
+
+      expect(useAgentEditHighlightStore().current).toBeNull()
     })
   })
 })

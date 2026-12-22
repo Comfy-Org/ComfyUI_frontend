@@ -68,6 +68,17 @@ describe('useFeatureFlags', () => {
     },
   )
 
+  it.for([
+    { value: undefined, enabled: false },
+    { value: true, enabled: true },
+  ])('resolves the agent edit highlight: $value', ({ value, enabled }) => {
+    useRemoteConfigStore().acceptConfig(
+      { agent_edit_highlight_enabled: value },
+      false,
+    )
+    expect(useFeatureFlags().flags.agentEditHighlightEnabled).toBe(enabled)
+  })
+
   afterEach(() => {
     vi.mocked(distributionTypes).isCloud = false
     vi.mocked(distributionTypes).isNightly = false

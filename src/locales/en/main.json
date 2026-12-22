@@ -7314,6 +7314,9 @@
     "sizeMegabytes": "{size} MB",
     "partner": "Partner"
   },
+  "agentEdits": {
+    "edited": "{agent} edited {node} | {agent} edited {count} nodes"
+  },
   "agent": {
     "compare": {
       "before": "Before",

@@ -6,6 +6,7 @@ import {
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
@@ -304,6 +305,10 @@ interface AgentCrdtFollowerEvents {
     actor: string | undefined
     nodeIds: readonly NodeId[]
   }) => void
+  onAgentEdit?: (event: {
+    workflowId: string
+    nodes: readonly NodeLocatorId[]
+  }) => void
   onReset?: (workflowId: string) => void
   onLineageConfirmed?: (event: {
     workflowId: string
@@ -344,6 +349,15 @@ function notifyAppliedUpdate(
     opIds: update.opIds ?? [],
     isLive: !update.catchUp,
   })
+}
+
+function notifyAgentEdit(
+  workflowId: string,
+  outcome: FrameOutcome,
+  events: AgentCrdtFollowerEvents,
+): void {
+  if (!outcome.applied || !outcome.agentEditedNodes?.length) return
+  events.onAgentEdit?.({ workflowId, nodes: outcome.agentEditedNodes })
 }
 
 function notifyLineageConfirmed(
@@ -480,6 +494,7 @@ function createOwner(
             consumer.value?.events.onAppliedUpdate?.(event),
           onMaterialized: (event) =>
             consumer.value?.events.onMaterialized?.(event),
+          onAgentEdit: (event) => consumer.value?.events.onAgentEdit?.(event),
           onReset: (id) => consumer.value?.events.onReset?.(id),
           onLineageConfirmed: (event) =>
             consumer.value?.events.onLineageConfirmed?.(event),
@@ -1491,6 +1506,7 @@ function startAgentCrdtFollower(
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
     notifyAppliedUpdate(update, outcome, events)
+    notifyAgentEdit(update.workflowId, outcome, events)
     const nodes = outcome.nodes
     const created = outcome.applied ? outcome.createdNodeIds : []
     reportFrameProjection(update, outcome)

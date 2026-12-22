@@ -31,6 +31,9 @@
       @ready="onLinkOverlayReady"
       @dispose="onLinkOverlayDispose"
     />
+    <AgentEditsOverlay
+      v-if="comfyAppReady && flags.agentEditHighlightEnabled && !linearMode"
+    />
     <template v-if="comfyAppReady && openSubgraph && !linearMode">
       <SubgraphIoPanel
         v-for="ioNode in [openSubgraph.inputNode, openSubgraph.outputNode]"
@@ -217,6 +220,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
@@ -271,6 +275,7 @@ import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget
 import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
+import AgentEditsOverlay from '@/renderer/extensions/agentEdits/AgentEditsOverlay.vue'
 import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
 import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
@@ -444,6 +449,7 @@ const showUI = computed(
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
+const { flags } = useFeatureFlags()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 // Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).

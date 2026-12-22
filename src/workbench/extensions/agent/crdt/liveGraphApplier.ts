@@ -2261,10 +2261,8 @@ export class LiveGraphApplier {
     return mapping.has(liveId) ? undefined : liveId
   }
 
-  private liveInteriorId(
-    definitionId: string,
-    nodeId: string,
-  ): NodeId | undefined {
+  /** The live id of document interior node `nodeId` in `definitionId`. */
+  liveInteriorId(definitionId: string, nodeId: string): NodeId | undefined {
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return toNodeId(nodeId)
     // A document id with no mapping is, by the single-namespace contract, the

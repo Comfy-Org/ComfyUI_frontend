@@ -54,5 +54,6 @@ export enum ServerFeatureFlag {
   LINEAGE_PANEL_ENABLED = 'lineage_panel_enabled',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
+  AGENT_EDIT_HIGHLIGHT_ENABLED = 'agent_edit_highlight_enabled',
   AGENT = 'agent',
 }

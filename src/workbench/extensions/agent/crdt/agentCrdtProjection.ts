@@ -1,6 +1,7 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -8,6 +9,7 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
 import type { DocUpdate } from './docFrameClient'
+import { disconnectedNodeIds, editedNodeLocators } from './editedNodes'
 import type { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
@@ -78,6 +80,8 @@ export type FrameOutcome =
       createdNodeIds: NodeId[]
       failureCount: number
       failureKinds: ApplyResult['failureKinds']
+      /** Nodes a live Agent edit touched, the main one last. */
+      agentEditedNodes?: readonly NodeLocatorId[]
     }
 
 type RetryOutcome = Pick<
@@ -316,15 +320,25 @@ export class AgentCrdtProjection {
       target.deferred === 'mixed' || (!update.catchUp && !storedBeforeAck)
     const catchUp =
       !mixed && update.catchUp === true && target.deferred !== 'stored'
-    if (!this.getGraph()) {
+    const graph = this.getGraph()
+    if (!graph) {
       target.deferred = mixed ? 'mixed' : catchUp ? 'catch-up' : 'stored'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
     const changes = target.collector.take()
+    const mode = this.takeApplyMode(update.workflowId)
+    const isLiveEdit =
+      isLiveAgentUpdate(update) &&
+      target.deferred === 'none' &&
+      mode === 'merge'
+    const doc = target.follower.doc
+    const disconnected = isLiveEdit
+      ? disconnectedNodeIds(graph, doc, changes.links)
+      : []
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
-    return this.apply(
+    const outcome = this.apply(
       update.workflowId,
       target,
       changes,
@@ -335,8 +349,20 @@ export class AgentCrdtProjection {
         catchUp,
         storedBeforeAck: !mixed && !catchUp,
       },
-      this.takeApplyMode(update.workflowId),
+      mode,
     )
+    if (!isLiveEdit) return outcome
+    return {
+      ...outcome,
+      agentEditedNodes: editedNodeLocators({
+        graph,
+        doc,
+        changes,
+        disconnected,
+        liveInteriorId: (definitionId, nodeId) =>
+          this.applier.liveInteriorId(definitionId, nodeId),
+      }),
+    }
   }
 
   /**

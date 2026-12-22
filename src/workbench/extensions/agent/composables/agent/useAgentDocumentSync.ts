@@ -4,11 +4,13 @@ import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage,
 } from '@/platform/workflow/core/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
+import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -82,6 +84,8 @@ export function useAgentDocumentSync({
   const conversationStore = useAgentConversationStore()
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
+  const editHighlight = useAgentEditHighlightStore()
+  const { flags } = useFeatureFlags()
 
   const {
     status: crdtStatus,
@@ -112,7 +116,20 @@ export function useAgentDocumentSync({
           if (isTurnIdle()) graphActivity.finishTurn()
         }
       },
-      onReset: graphActivity.resetWorkflow,
+      onAgentEdit({ nodes }) {
+        const rootGraph = useApp().rootGraphOrUndefined
+        if (!rootGraph || !flags.agentEditHighlightEnabled) return
+        editHighlight.recordEdits({
+          agent: { name: t('agent.title'), icon: 'icon-[lucide--astroid]' },
+          rootGraphId: toRootGraphId(rootGraph.id),
+          nodes,
+        })
+      },
+      onReset(workflowId) {
+        graphActivity.resetWorkflow(workflowId)
+        const rootGraph = useApp().rootGraphOrUndefined
+        if (rootGraph) editHighlight.resetWorkflow(toRootGraphId(rootGraph.id))
+      },
       onLineageConfirmed({ workflowId, lineageSeq }) {
         const path = bindingStore.tabPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
