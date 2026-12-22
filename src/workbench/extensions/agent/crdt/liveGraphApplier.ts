@@ -93,6 +93,7 @@ import {
   readSubgraphInteriorWidgets,
 } from './agentSubgraphDefinitions'
 import type {
+  DocPromotedWidgets,
   InteriorLink,
   InteriorSlotNames,
 } from './agentSubgraphDefinitions'
@@ -2994,54 +2995,31 @@ export class LiveGraphApplier {
     node: LGraphNode,
     widgets: DocNode['widgets'],
   ): { docNamedRefusal: string } & Record<string, unknown> {
-    const pairing =
-      Array.isArray(widgets) && node.isSubgraphNode()
-        ? this.docNamedHostPairing(node, widgets)
-        : {
-            refusal: Array.isArray(widgets) ? 'not_subgraph_host' : 'not_array',
-          }
-    const docNamedRefusal = 'refusal' in pairing ? pairing.refusal : 'paired'
+    const docNamedRefusal = this.docNamedRefusal(node, widgets)
     if (!node.isSubgraphNode()) return { docNamedRefusal }
     const doc = this.frameDocs.at(-1)
-    const docNode = doc ? nodesMap(doc).get(String(node.id)) : undefined
-    const docShape = doc ? readDocPromotedWidgets(doc, String(node.id)) : null
-    const docNames = docShape?.promotedNames
-    const livePromoted = new Set(
-      promotedInputs(node).map((input) => input.name),
-    )
-    const liveDeclared = new Set(
-      node.subgraph.inputs.map((input) => input.name),
-    )
-    const docOnly = Array.isArray(docNames)
-      ? docNames.filter((name) => !livePromoted.has(name))
-      : []
     return {
       docNamedRefusal,
       hasFrameDoc: doc !== undefined,
       onRootGraph: node.graph?.isRootGraph === true,
-      docTypeMatches: docNode?.get('type') === node.type,
-      docNames:
-        docShape === null
-          ? 'no_doc_node'
-          : docNames === undefined
-            ? 'no_definition'
-            : docNames === null
-              ? 'unreadable'
-              : 'read',
-      docPromotedCount: Array.isArray(docNames) ? docNames.length : null,
-      docDistinctPromotedCount: Array.isArray(docNames)
-        ? new Set(docNames).size
-        : null,
-      docDeclaredCount: docShape?.declaredNames.length ?? null,
-      livePromotedCount: livePromoted.size,
-      liveDeclaredCount: liveDeclared.size,
-      docOnlyCount: docOnly.length,
-      docOnlyDeclaredLiveCount: docOnly.filter((name) => liveDeclared.has(name))
-        .length,
-      liveMissingFromDocCount: Array.isArray(docNames)
-        ? [...livePromoted].filter((name) => !docNames.includes(name)).length
-        : null,
+      docTypeMatches:
+        doc !== undefined &&
+        nodesMap(doc).get(String(node.id))?.get('type') === node.type,
+      ...hostNameCounts(
+        doc ? readDocPromotedWidgets(doc, String(node.id)) : null,
+        promotedInputs(node).map((input) => input.name),
+        node.subgraph.inputs.map((input) => input.name),
+      ),
     }
+  }
+
+  private docNamedRefusal(
+    node: LGraphNode,
+    widgets: DocNode['widgets'],
+  ): string {
+    if (!Array.isArray(widgets)) return 'not_array'
+    const pairing = this.docNamedHostPairing(node, widgets)
+    return 'refusal' in pairing ? pairing.refusal : 'paired'
   }
 
   private docOrderedPromotedInputs(
@@ -3752,6 +3730,41 @@ function interiorSyncTargets(
     }
   }
   return targets
+}
+
+function docNamesState(shape: DocPromotedWidgets | null): string {
+  if (shape === null) return 'no_doc_node'
+  if (shape.promotedNames === undefined) return 'no_definition'
+  return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+function hostNameCounts(
+  shape: DocPromotedWidgets | null,
+  livePromotedNames: readonly string[],
+  liveDeclaredNames: readonly string[],
+): Record<string, unknown> {
+  const counts = {
+    docNames: docNamesState(shape),
+    docDeclaredCount: shape?.declaredNames.length ?? null,
+    livePromotedCount: livePromotedNames.length,
+    liveDeclaredCount: liveDeclaredNames.length,
+  }
+  const docNames = shape?.promotedNames
+  if (!docNames) return counts
+  const livePromoted = new Set(livePromotedNames)
+  const liveDeclared = new Set(liveDeclaredNames)
+  const docOnly = docNames.filter((name) => !livePromoted.has(name))
+  return {
+    ...counts,
+    docPromotedCount: docNames.length,
+    docDistinctPromotedCount: new Set(docNames).size,
+    docOnlyCount: docOnly.length,
+    docOnlyDeclaredLiveCount: docOnly.filter((name) => liveDeclared.has(name))
+      .length,
+    liveMissingFromDocCount: livePromotedNames.filter(
+      (name) => !docNames.includes(name),
+    ).length,
+  }
 }
 
 function promotedInputs(node: LGraphNode): INodeInputSlot[] {

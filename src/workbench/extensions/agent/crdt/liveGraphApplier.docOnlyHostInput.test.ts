@@ -298,7 +298,7 @@ describe('LiveGraphApplier host value array with an input only the document prom
       .mocked(reportError)
       .mock.calls.find(
         ([, options]) =>
-          options?.errorType === 'agent_graph_host_widgets_mismatch',
+          options.errorType === 'agent_graph_host_widgets_mismatch',
       )
     expect(JSON.stringify(reported?.[1])).not.toContain('noise_seed')
   })
