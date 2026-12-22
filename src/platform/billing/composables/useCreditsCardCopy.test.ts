@@ -174,6 +174,69 @@ describe('BillingCreditsCard with the app copy', () => {
       ],
     },
     {
+      case: 'a served split with pending usage already taken out of the rows',
+      facts: {
+        balance: {
+          ...balanceOf({ effective: 60, plan: 260, topUp: 700 }),
+          pendingChargesCents: 900,
+          spendableBalance: {
+            plan_cents: 0,
+            top_up_cents: 60,
+            uncovered_usage_cents: 0,
+          },
+        },
+      },
+      available: '127',
+      plan: '0 of 1,000',
+      topUp: '127',
+      inUse: true,
+      addCredits: true,
+      notes: [],
+    },
+    {
+      case: 'a served split with uncovered usage said once',
+      facts: {
+        balance: {
+          ...balanceOf({ effective: -100, plan: 260, topUp: 700 }),
+          pendingChargesCents: 1060,
+          spendableBalance: {
+            plan_cents: 0,
+            top_up_cents: 0,
+            uncovered_usage_cents: 100,
+          },
+        },
+      },
+      available: '-211',
+      plan: '0 of 1,000',
+      topUp: '0',
+      inUse: false,
+      addCredits: true,
+      notes: [
+        'You used 211 more credits than you had. Add credits to keep running.',
+      ],
+    },
+    {
+      case: 'a served split on a paused plan as received',
+      facts: {
+        billingStatus: 'paused',
+        planKind: 'paused',
+        balance: {
+          ...balanceOf({ effective: 700, plan: 400, topUp: 300 }),
+          spendableBalance: {
+            plan_cents: 400,
+            top_up_cents: 300,
+            uncovered_usage_cents: 0,
+          },
+        },
+      },
+      available: '1,477',
+      plan: '844 of 1,000',
+      topUp: '633',
+      inUse: false,
+      addCredits: true,
+      notes: [],
+    },
+    {
       case: 'no plan with the served plan-required note',
       facts: {
         planKind: 'noPlan',

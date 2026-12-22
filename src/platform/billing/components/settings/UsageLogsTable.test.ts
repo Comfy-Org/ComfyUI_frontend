@@ -430,6 +430,48 @@ describe('UsageLogsTable', () => {
       },
     )
 
+    it.for([
+      {
+        case: 'a grant that covered earlier usage',
+        split: {
+          uncovered_usage_applied_cents: 1349,
+          made_available_cents: 125,
+        },
+        lines: ['$13.49 covered earlier usage', '$1.25 became available'],
+      },
+      {
+        case: 'a grant used up by earlier usage',
+        split: { uncovered_usage_applied_cents: 1474, made_available_cents: 0 },
+        lines: ['$14.74 covered earlier usage', '$0.00 became available'],
+      },
+      {
+        case: 'a grant with no earlier usage to cover',
+        split: { uncovered_usage_applied_cents: 0, made_available_cents: 1474 },
+        lines: [],
+      },
+      { case: 'a grant served without a split', split: {}, lines: [] },
+    ])('shows where the credits went for $case', async ({ split, lines }) => {
+      vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
+        makeEventsResponse([
+          {
+            event_id: 'event-1',
+            event_type: EventType.CREDIT_ADDED,
+            params: { amount: 1474, ...split },
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
+      )
+
+      await renderLoaded()
+
+      expect(screen.getByText('Added $14.74')).toBeInTheDocument()
+      expect(
+        screen
+          .queryAllByText(/covered earlier usage|became available/)
+          .map((line) => line.textContent.trim()),
+      ).toEqual(lines)
+    })
+
     it('renders API usage details with api name and model', async () => {
       await renderLoaded()
 

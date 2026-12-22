@@ -74,6 +74,7 @@ export interface CreditsBreakdownCopy extends Pick<
 > {
   readonly planCredits: string
   readonly topUpCredits: string
+  readonly uncoveredUsage: string
 }
 
 type PlanDateCopy = Pick<

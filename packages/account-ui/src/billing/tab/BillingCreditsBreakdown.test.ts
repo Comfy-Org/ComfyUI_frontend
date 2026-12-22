@@ -91,6 +91,38 @@ describe('BillingCreditsBreakdown', () => {
     expect(shows("Buying credits doesn't start a Cloud plan.")).toBe(true)
   })
 
+  it.for<{ case: string; state: CreditsFlyoutState; uncovered: string | null }>(
+    [
+      {
+        case: 'a plan with uncovered usage',
+        state: {
+          ...PLAN,
+          availableCents: -100,
+          planCents: 0,
+          topUpCents: 0,
+          uncoveredUsageCents: 100,
+        },
+        uncovered: '-211',
+      },
+      {
+        case: 'no plan with uncovered usage',
+        state: { kind: 'noPlan', topUpCents: 0, uncoveredUsageCents: 100 },
+        uncovered: '-211',
+      },
+      {
+        case: 'usage that credits cover',
+        state: { ...PLAN, uncoveredUsageCents: 0 },
+        uncovered: null,
+      },
+      { case: 'no served split', state: PLAN, uncovered: null },
+    ],
+  )('deducts uncovered usage in one row for $case', ({ state, uncovered }) => {
+    renderBreakdown(state)
+
+    expect(textOf('credits-breakdown-uncovered')).toBe(uncovered)
+    expect(shows('Uncovered usage')).toBe(uncovered !== null)
+  })
+
   it('shows dashes and no bar when the balance is unavailable', () => {
     renderBreakdown({ kind: 'unavailable' })
 

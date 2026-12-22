@@ -39,11 +39,20 @@
             <TableCell>
               <div
                 v-if="event.event_type === EventType.CREDIT_ADDED"
-                class="font-semibold text-success"
+                class="flex flex-col gap-1"
               >
-                {{ $t('credits.added') }} ${{
-                  customerEventService.formatAmount(eventAmount(event))
-                }}
+                <div class="font-semibold text-success">
+                  {{ $t('credits.added') }} ${{
+                    customerEventService.formatAmount(eventAmount(event))
+                  }}
+                </div>
+                <div
+                  v-for="line in grantSplitLines(event)"
+                  :key="line"
+                  class="text-muted-foreground"
+                >
+                  {{ line }}
+                </div>
               </div>
               <div v-else-if="event.event_type === EventType.ACCOUNT_CREATED">
                 {{ $t('credits.accountInitialized') }}
@@ -109,7 +118,10 @@ import { useI18n } from 'vue-i18n'
 import AppPagination from '@/components/common/AppPagination.vue'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { toFiniteNumber } from '@/platform/billing/api/customerEventParams'
+import {
+  grantUsageSplit,
+  toFiniteNumber,
+} from '@/platform/billing/api/customerEventParams'
 import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 import {
   EventType,
@@ -158,6 +170,19 @@ function memberLabel(event: ActivityEvent) {
 
 function eventAmount(event: AuditLog) {
   return toFiniteNumber(event.params?.amount)
+}
+
+function grantSplitLines(event: AuditLog) {
+  const split = grantUsageSplit(event.params)
+  if (!split) return []
+  return [
+    t('credits.coveredEarlierUsage', {
+      amount: customerEventService.formatAmount(split.appliedCents),
+    }),
+    t('credits.becameAvailable', {
+      amount: customerEventService.formatAmount(split.availableCents),
+    }),
+  ]
 }
 
 // A billing-route flip can overlap two loads against different backends; only
