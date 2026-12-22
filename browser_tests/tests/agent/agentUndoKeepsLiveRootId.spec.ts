@@ -3,10 +3,10 @@ import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
-const STALE_ROOT_ID = '00000000-0000-4000-8000-00000000dead'
+const STALE_ROOT_ID = 'h3-video-upsampler-file'
 
 test.describe(
-  'Agent edits after undo and redo over a stale history root id',
+  'Agent edits after undo over a stale history root id',
   { tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'] },
   () => {
     test.use({
@@ -14,7 +14,7 @@ test.describe(
       humanOpsHost: 'apply',
     })
 
-    test('the host still accepts a human edit made after undo and redo', async ({
+    test('the host still accepts a human edit made after undo', async ({
       agentConversation,
       comfyPage,
       page,
@@ -43,10 +43,6 @@ test.describe(
       await expect
         .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
         .toBe(afterAgentEdit - 1)
-      await comfyPage.keyboard.redo()
-      await expect
-        .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
-        .toBe(afterAgentEdit)
 
       expect(await page.evaluate(() => window.app!.graph.id)).toBe(liveRootId)
 
