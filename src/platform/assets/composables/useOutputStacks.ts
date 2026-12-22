@@ -1,5 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { computed, ref, toValue, watch } from 'vue'
+import { computed, ref, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
@@ -17,6 +17,30 @@ type UseOutputStacksOptions = {
   search?: MaybeRefOrGetter<string>
 }
 
+type OutputStack = {
+  files: string
+  children: AssetItem[]
+}
+
+type StackLoad = {
+  files: string
+  children: Promise<AssetItem[]>
+  isListed: Promise<boolean>
+}
+
+function describeFiles(asset: AssetItem): string {
+  const metadata = getOutputAssetMetadata(asset.user_metadata)
+  return JSON.stringify([
+    asset.name,
+    metadata?.nodeId,
+    metadata?.subfolder,
+    metadata?.allOutputs?.map((output) => [
+      output.assetId,
+      getOutputKey(output),
+    ]),
+  ])
+}
+
 function withParentCanModify(
   child: AssetItem,
   canModify: boolean | undefined,
@@ -31,19 +55,24 @@ export function useOutputStacks({
   search = '',
 }: UseOutputStacksOptions) {
   const expandedStackJobIds = ref<Set<string>>(new Set())
-  const stackChildrenByJobId = ref<Record<string, AssetItem[]>>({})
-  const loadingStackJobIds = ref<Set<string>>(new Set())
+  const stacksByJobId = shallowRef<ReadonlyMap<string, OutputStack>>(new Map())
+  const loadsByJobId = new Map<string, StackLoad>()
 
-  let searchCount = 0
   watch(
     () => toValue(search),
     () => {
-      searchCount++
       expandedStackJobIds.value = new Set()
-      stackChildrenByJobId.value = {}
-      loadingStackJobIds.value = new Set()
+      stacksByJobId.value = new Map()
+      loadsByJobId.clear()
     },
     { flush: 'sync' },
+  )
+
+  watch(
+    () => assets.value.filter(isExpandedWithOldFiles),
+    (changed) => {
+      for (const asset of changed) void loadStack(asset)
+    },
   )
 
   const assetItems = computed<OutputStackListItem[]>(() => {
@@ -60,7 +89,7 @@ export function useOutputStacks({
         continue
       }
 
-      const children = stackChildrenByJobId.value[jobId] ?? []
+      const children = stacksByJobId.value.get(jobId)?.children ?? []
       for (const child of children) {
         items.push({
           id: child.id,
@@ -89,46 +118,64 @@ export function useOutputStacks({
     return expandedStackJobIds.value.has(jobId)
   }
 
+  function hasCurrentFiles(asset: AssetItem, jobId: string): boolean {
+    return stacksByJobId.value.get(jobId)?.files === describeFiles(asset)
+  }
+
+  function isExpandedWithOldFiles(asset: AssetItem): boolean {
+    const jobId = getStackJobId(asset)
+    if (!jobId || !expandedStackJobIds.value.has(jobId)) return false
+    return !hasCurrentFiles(asset, jobId)
+  }
+
+  function collapse(jobId: string) {
+    const next = new Set(expandedStackJobIds.value)
+    next.delete(jobId)
+    expandedStackJobIds.value = next
+  }
+
   async function toggleStack(asset: AssetItem) {
     const jobId = getStackJobId(asset)
     if (!jobId) return
 
     if (expandedStackJobIds.value.has(jobId)) {
-      const next = new Set(expandedStackJobIds.value)
-      next.delete(jobId)
-      expandedStackJobIds.value = next
+      collapse(jobId)
       return
     }
 
-    if (!stackChildrenByJobId.value[jobId]?.length) {
-      if (loadingStackJobIds.value.has(jobId)) {
-        return
-      }
-      const nextLoading = new Set(loadingStackJobIds.value)
-      nextLoading.add(jobId)
-      loadingStackJobIds.value = nextLoading
+    if (!hasCurrentFiles(asset, jobId) && !(await loadStack(asset))) return
 
-      const requestedDuring = searchCount
-      const children = await resolveStackChildren(asset)
-      if (searchCount !== requestedDuring) return
+    expandedStackJobIds.value = new Set([...expandedStackJobIds.value, jobId])
+  }
 
-      const afterLoading = new Set(loadingStackJobIds.value)
-      afterLoading.delete(jobId)
-      loadingStackJobIds.value = afterLoading
+  function loadStack(asset: AssetItem): Promise<boolean> {
+    const jobId = getStackJobId(asset)
+    if (!jobId) return Promise.resolve(false)
 
-      if (!children.length) {
-        return
-      }
+    const files = describeFiles(asset)
+    const running = loadsByJobId.get(jobId)
+    if (running?.files === files) return running.isListed
 
-      stackChildrenByJobId.value = {
-        ...stackChildrenByJobId.value,
-        [jobId]: children,
-      }
+    const children = resolveStackChildren(asset)
+    const isListed = children.then((resolved) => {
+      if (loadsByJobId.get(jobId)?.children !== children) return false
+      loadsByJobId.delete(jobId)
+      return listChildren(jobId, { files, children: resolved })
+    })
+    loadsByJobId.set(jobId, { files, children, isListed })
+    return isListed
+  }
+
+  function listChildren(jobId: string, stack: OutputStack): boolean {
+    const next = new Map(stacksByJobId.value)
+    const hasChildren = stack.children.length > 0
+    if (hasChildren) next.set(jobId, stack)
+    else {
+      next.delete(jobId)
+      collapse(jobId)
     }
-
-    const nextExpanded = new Set(expandedStackJobIds.value)
-    nextExpanded.add(jobId)
-    expandedStackJobIds.value = nextExpanded
+    stacksByJobId.value = next
+    return hasChildren
   }
 
   async function resolveStackChildren(asset: AssetItem): Promise<AssetItem[]> {

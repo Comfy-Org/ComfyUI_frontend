@@ -1,10 +1,12 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
@@ -194,6 +196,149 @@ describe('useOutputStacks', () => {
       await opening
 
       expect(listedIds()).toEqual([job.id])
+    })
+  })
+
+  describe('when the files of a job change', () => {
+    const file = (id: string) =>
+      createAsset({ id, name: `${id}.png`, user_metadata: undefined })
+
+    function jobWith(cover: string, ...others: string[]) {
+      const ids = [cover, ...others]
+      return createAsset({
+        id: 'job-1',
+        name: `${cover}.png`,
+        user_metadata: {
+          jobId: 'job-1',
+          nodeId: 'node-1',
+          subfolder: 'outputs',
+          outputCount: ids.length,
+          allOutputs: ids.map((id) =>
+            fromPartial<AugmentedResultItem>({
+              assetId: id,
+              filename: `${id}.png`,
+              nodeId: 'node-1',
+              subfolder: 'outputs',
+            }),
+          ),
+        },
+      })
+    }
+
+    function resolveFrom(asset: AssetItem) {
+      const outputs = getOutputAssetMetadata(asset.user_metadata)?.allOutputs
+      return (outputs ?? [])
+        .filter(({ filename }) => filename !== asset.name)
+        .map(({ assetId }) => file(assetId!))
+    }
+
+    async function openJob(job: AssetItem) {
+      const assets = ref([job])
+      const stacks = useOutputStacks({ assets })
+      vi.mocked(resolveOutputAssetItems).mockImplementation(async () =>
+        resolveFrom(assets.value[0]),
+      )
+      await stacks.toggleStack(job)
+      const listedNames = () =>
+        stacks.assetItems.value.map(({ asset }) => asset.name)
+      return { ...stacks, assets, listedNames }
+    }
+
+    it.for([
+      {
+        change: 'a file is deleted',
+        after: jobWith('a', 'c'),
+        listed: ['a.png', 'c.png'],
+      },
+      {
+        change: 'another file loads',
+        after: jobWith('a', 'b', 'c', 'd'),
+        listed: ['a.png', 'b.png', 'c.png', 'd.png'],
+      },
+      {
+        change: 'the file shown on the card is deleted',
+        after: jobWith('b', 'c'),
+        listed: ['b.png', 'c.png'],
+      },
+      {
+        change: 'one file is left',
+        after: jobWith('a'),
+        listed: ['a.png'],
+      },
+    ])('lists its current files after $change', async ({ after, listed }) => {
+      const { assets, listedNames } = await openJob(jobWith('a', 'b', 'c'))
+      expect(listedNames()).toEqual(['a.png', 'b.png', 'c.png'])
+
+      assets.value = [after]
+
+      await vi.waitFor(() => expect(listedNames()).toEqual(listed))
+    })
+
+    it('closes a job whose changed files cannot be loaded', async () => {
+      const { assets, isStackExpanded, listedNames } = await openJob(
+        jobWith('a', 'b', 'c'),
+      )
+      vi.mocked(resolveOutputAssetItems).mockRejectedValue(new Error('offline'))
+
+      assets.value = [jobWith('a', 'c')]
+
+      await vi.waitFor(() => expect(listedNames()).toEqual(['a.png']))
+      expect(isStackExpanded(assets.value[0])).toBe(false)
+    })
+
+    it('lists the current files of a job that changed while it was closed', async () => {
+      const { assets, listedNames, toggleStack } = await openJob(
+        jobWith('a', 'b', 'c'),
+      )
+      await toggleStack(assets.value[0])
+
+      assets.value = [jobWith('a', 'c')]
+      await nextTick()
+      expect(listedNames()).toEqual(['a.png'])
+
+      await toggleStack(assets.value[0])
+      expect(listedNames()).toEqual(['a.png', 'c.png'])
+    })
+
+    it('keeps the newest files when an earlier load ends last', async () => {
+      const { assets, listedNames } = await openJob(jobWith('a', 'b', 'c'))
+      const earlier = createDeferred<AssetItem[]>()
+      const later = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems)
+        .mockReturnValueOnce(earlier.promise)
+        .mockReturnValueOnce(later.promise)
+
+      assets.value = [jobWith('a', 'b')]
+      await nextTick()
+      assets.value = [jobWith('a', 'c')]
+      await nextTick()
+      later.resolve([file('c')])
+      earlier.resolve([file('b')])
+
+      await vi.waitFor(() => expect(listedNames()).toEqual(['a.png', 'c.png']))
+    })
+
+    it('lists files that arrive while the job is still opening', async () => {
+      const opening = createDeferred<AssetItem[]>()
+      const assets = ref([jobWith('a', 'b')])
+      const { assetItems, toggleStack } = useOutputStacks({ assets })
+      vi.mocked(resolveOutputAssetItems)
+        .mockReturnValueOnce(opening.promise)
+        .mockResolvedValueOnce([file('b'), file('c')])
+      const opened = toggleStack(assets.value[0])
+
+      assets.value = [jobWith('a', 'b', 'c')]
+      await nextTick()
+      opening.resolve([file('b')])
+      await opened
+
+      await vi.waitFor(() =>
+        expect(assetItems.value.map(({ asset }) => asset.name)).toEqual([
+          'a.png',
+          'b.png',
+          'c.png',
+        ]),
+      )
     })
   })
 
