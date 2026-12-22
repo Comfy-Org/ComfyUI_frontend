@@ -19,6 +19,7 @@ test.beforeEach(async ({ comfyPage }) => {
     if (!node) throw new Error('Load Checkpoint (node 4) is missing')
     const handle = document.createElement('div')
     handle.setAttribute('aria-label', 'drag-handle')
+    handle.addEventListener('click', () => (handle.textContent = 'clicked'))
     node.addDOMWidget('drag-handle', 'preview', handle, {
       serialize: false,
       dragHandle: true,
@@ -28,7 +29,7 @@ test.beforeEach(async ({ comfyPage }) => {
 })
 
 test(
-  'dragging a DOM widget marked as a drag handle moves its node and snaps it on release',
+  'a drag handle DOM widget moves its node, snaps it on release and still gets its clicks',
   {
     tag: '@vue-nodes',
   },
@@ -43,5 +44,9 @@ test(
     await expect
       .poll(async () => [...(await ref.getProperty<[number, number]>('pos'))])
       .toEqual([onGrid(before[0] + 120), onGrid(before[1] - 80)])
+
+    const handle = comfyPage.page.getByLabel('drag-handle', { exact: true })
+    await handle.click()
+    await expect(handle).toHaveText('clicked')
   },
 )
