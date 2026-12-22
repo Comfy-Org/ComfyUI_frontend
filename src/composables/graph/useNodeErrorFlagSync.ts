@@ -80,7 +80,7 @@ function reconcileNodeErrorFlags(
         !!slot.name && !!ownErrors && hasErrorForSlot(ownErrors, slot.name)
     }
   })
-  rootGraph.setDirtyCanvas(true)
+  rootGraph.primaryCanvas?.setDirty(true)
 }
 
 interface NodeErrorFlagSources {

@@ -50,6 +50,7 @@ function syncedSubgraphGraph() {
     graph,
     id: toRootGraphId(graph.id),
     interiorNode,
+    subgraph,
     subgraphNode,
     store,
   }
@@ -159,15 +160,33 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     expect(nodeA.inputs[1].hasErrors).toBe(false)
   })
 
-  it('marks the canvas dirty when it sets has_errors', async () => {
-    const { graph, id, nodeA, store } = setupGraphWithStore()
-    const canvas = attachCanvas(graph)
+  it.for([
+    {
+      viewing: 'the root graph',
+      arrange: () => {
+        const { graph, id, nodeA, store } = setupGraphWithStore()
+        return { viewed: graph, id, store, nodeId: String(nodeA.id) }
+      },
+    },
+    {
+      viewing: 'a subgraph',
+      arrange: () => {
+        const { subgraph, id, interiorNode, store } = syncedSubgraphGraph()
+        return { viewed: subgraph, id, store, nodeId: `50:${interiorNode.id}` }
+      },
+    },
+  ])(
+    'marks the canvas dirty while viewing $viewing when it sets has_errors',
+    async ({ arrange }) => {
+      const { viewed, id, store, nodeId } = arrange()
+      const canvas = attachCanvas(viewed)
 
-    store.recordNodeErrors(id, stepsTooBig(nodeA.id))
-    await nextTick()
+      store.recordNodeErrors(id, stepsTooBig(nodeId))
+      await nextTick()
 
-    expect(canvas.dirty_canvas).toBe(true)
-  })
+      expect(canvas.dirty_canvas).toBe(true)
+    },
+  )
 
   it('clears has_errors and slot hasErrors when errors are removed', async () => {
     const { id, nodeA, store } = setupGraphWithStore()
