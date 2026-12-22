@@ -16,6 +16,7 @@ import {
   isSignedOutPreview,
   opensAsAppForGuest,
   rememberGuestShareFiles,
+  signedOutPreviewShareId,
   takeGuestReturn,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
@@ -126,12 +127,26 @@ export function useSharedWorkflowUrlLoader() {
     })
   }
 
+  function showLoadError() {
+    toast.error(t('g.error'), {
+      description: t('shareWorkflow.loadFailed'),
+      action: isSignedOutPreview()
+        ? { label: t('g.retry'), onClick: () => window.location.reload() }
+        : undefined,
+    })
+  }
+
   async function openWithoutDialog(
     shareId: string,
     action: OpeningAction,
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
+      if (
+        action === 'copy-and-open' &&
+        (!payload.listed || payload.shareId !== shareId)
+      )
+        return showOpenSharedWorkflowDialog(shareId)
       if (isSignedOutPreview()) rememberGuestShareFiles(payload.assets)
       return { action, payload }
     } catch (error) {
@@ -140,7 +155,7 @@ export function useSharedWorkflowUrlLoader() {
         'error_loading_signed_out_shared_workflow',
         shareId,
       )
-      toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
+      showLoadError()
       return { action: 'cancel' }
     }
   }
@@ -198,7 +213,7 @@ export function useSharedWorkflowUrlLoader() {
 
   async function loadSharedWorkflowFromUrl(): Promise<SharedWorkflowUrlLoadStatus> {
     const query = await ensureShareQueryFromIntent()
-    const shareParam = query.share
+    const shareParam = signedOutPreviewShareId() ?? query.share
 
     if (shareParam == null) {
       return 'not-present'
@@ -230,13 +245,20 @@ export function useSharedWorkflowUrlLoader() {
 
     if (result.action === 'cancel') {
       removeShareSnapshot()
+      if (isSignedOutPreview()) return 'cancelled'
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)
       clearShareIntent()
       return 'cancelled'
     }
 
-    templateSelectorDialog.hide()
+    return openWorkflow(result, returningGuest)
+  }
 
+  async function openWorkflow(
+    result: Exclude<DialogResult, { action: 'cancel' }>,
+    returningGuest: boolean,
+  ): Promise<SharedWorkflowUrlLoadStatus> {
+    templateSelectorDialog.hide()
     let showingSharedGraph = false
     try {
       const { payload } = result
@@ -257,6 +279,10 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user',
           },
         )
+        if (loaded === false && isSignedOutPreview()) {
+          showLoadError()
+          return 'failed'
+        }
         if (loaded !== false) markSharedGraphLoaded()
         showingSharedGraph =
           loaded !== false &&
@@ -266,10 +292,8 @@ export function useSharedWorkflowUrlLoader() {
           '[useSharedWorkflowUrlLoader] Failed to load workflow graph:',
           error,
         )
-        toast.error(t('g.error'), {
-          description: t('shareWorkflow.loadFailed'),
-        })
-        clearShareIntent()
+        showLoadError()
+        if (!isSignedOutPreview()) clearShareIntent()
         return 'failed'
       }
 
