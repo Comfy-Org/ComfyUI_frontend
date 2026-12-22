@@ -34,18 +34,13 @@ function createSource(graph: LGraph, type: string) {
   return node
 }
 
-// A saved or agent-applied graph can hold two links of different types in one
-// MatchType group (an INT and a FLOAT on one switch): on load the inputs are
-// still wildcards, so litegraph accepts both. Resolving that group must not
-// throw and must not half-update the node.
-describe('MatchType group whose links disagree', () => {
+describe('MatchType group linked to incompatible types before its types resolve', () => {
   function conflictingSwitch() {
     const graph = new LGraph()
     const node = createSwitch(graph)
     const int = createSource(graph, 'INT')
     const float = createSource(graph, 'FLOAT')
     int.connect(0, node, 0)
-    // As on load, before the group's types are resolved.
     node.inputs[1].type = '*'
     expect(() => float.connect(0, node, 1)).not.toThrow()
     return { graph, node }

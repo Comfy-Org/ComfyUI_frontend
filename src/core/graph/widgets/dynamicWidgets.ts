@@ -498,8 +498,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         ),
       )
       const outputType = commonType(...connectedTypes)
-      // A loaded or remotely applied graph can already link incompatible types
-      // into one group. Leave the node as it is rather than throwing midway.
       if (!outputType || inputTypes.some((type) => !type)) {
         console.warn(
           `[matchType] group "${matchKey}" on node ${this.id} links incompatible types; leaving its types unchanged.`,
