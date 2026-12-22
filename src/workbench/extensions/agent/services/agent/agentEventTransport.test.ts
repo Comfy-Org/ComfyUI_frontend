@@ -2891,10 +2891,11 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
   function collectToolNames(
     value: unknown,
     names: Set<string>,
+    path: readonly string[] = [],
     draft = false,
   ): void {
     if (Array.isArray(value)) {
-      for (const item of value) collectToolNames(item, names)
+      for (const item of value) collectToolNames(item, names, [...path, '[]'])
       return
     }
     if (typeof value !== 'object' || value === null) return
@@ -2907,7 +2908,14 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
         collectToolNames(
           nested,
           names,
+          [...path, key],
           key === 'data' &&
+            path.length === 5 &&
+            path[0] === 'turns' &&
+            path[1] === '[]' &&
+            path[2] === 'response' &&
+            path[3] === '[]' &&
+            path[4] === 'event' &&
             'type' in value &&
             value.type === 'agent_tool_call_draft',
         )
@@ -2915,22 +2923,25 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
     }
   }
 
-  it('ignores only a paired draft reset and preserves malformed tool names for review', () => {
-    const names = new Set<string>()
+  it('ignores a paired draft reset only at the recorded response event boundary', () => {
     const data = { tool_call_id: '', tool_name: '' }
-    collectToolNames({ type: 'agent_tool_call_draft', data }, names)
-    expect(names.size).toBe(0)
-    collectToolNames(
-      {
-        type: 'agent_tool_call_draft',
-        data: { ...data, tool_call_id: 'active' },
-      },
-      names,
-    )
-    expect(names.has('')).toBe(true)
-    names.clear()
-    collectToolNames({ type: 'agent_tool_call', data }, names)
-    expect(names.has('')).toBe(true)
+    const reset = { type: 'agent_tool_call_draft', data }
+    function namesFor(event: unknown) {
+      const names = new Set<string>()
+      collectToolNames(
+        { turns: [{ response: [{ kind: 'event', event }] }] },
+        names,
+      )
+      return [...names]
+    }
+    expect(namesFor(reset)).toEqual([])
+    expect(
+      namesFor({ ...reset, data: { ...data, tool_call_id: 'active' } }),
+    ).toEqual([''])
+    expect(namesFor({ type: 'agent_tool_call', data })).toEqual([''])
+    expect(
+      namesFor({ type: 'agent_message_draft', data: { payload: reset } }),
+    ).toEqual([''])
   })
 
   function toolNamesInFixtures(): Set<string> {
