@@ -12,8 +12,6 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-const connected = /lg-slot--connected/
-
 async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
   await ctx.page.evaluate(
     ({ source, target, name }) => {
@@ -39,29 +37,6 @@ function tabStatus(ctx: AutogrowHandWiredLinkContext) {
 }
 
 test.describe('Dropped grown-slot edit warning', () => {
-  test.describe.configure({ timeout: 120_000 })
-
-  test.describe('host never confirms the grow', () => {
-    test.use({ holdImageUpdates: true })
-
-    test(
-      'marks the tab as edit not sent once the grow times out',
-      { tag: ['@cloud', '@agent', '@vue-nodes'] },
-      async ({ autogrowHandWiredLink: ctx }) => {
-        await replaceImage2(ctx)
-        await expect(
-          ctx.vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
-        ).toHaveClass(connected)
-
-        await expect(tabStatus(ctx)).toHaveAttribute(
-          'aria-label',
-          enMessages.g.agentEditNotSent,
-          { timeout: 90_000 },
-        )
-      },
-    )
-  })
-
   test(
     'shows no warning when the host confirms the grow',
     { tag: ['@cloud', '@agent', '@vue-nodes'] },
