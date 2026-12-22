@@ -2369,8 +2369,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph_mouse[1] = e.canvasY
     this.last_click_position = [this.mouse[0], this.mouse[1]]
 
-    const pressHeld = pointer.isDown
-    pointer.isDouble = pressHeld && e.isPrimary
+    pointer.isDouble = pointer.isDown && e.isPrimary
     pointer.isDown = true
 
     this.canvas.focus()
@@ -2379,11 +2378,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     if (this.onMouse?.(e) == true) return
 
-    let declined = false
     if (e.button === 0 && !pointer.isDouble) {
-      declined = this._processPrimaryButton(e, node) === 'declined'
-      if (declined && e.isPrimary) pointer.reset()
-      else if (declined) pointer.isDown = pressHeld
+      this._processPrimaryButton(e, node)
     } else if (isMiddleButtonEvent(e)) {
       this._processMiddleButton(e, node)
     } else if (
@@ -2442,7 +2438,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ) {
       e.preventDefault()
     }
-    if (!declined) e.stopPropagation()
+    e.stopPropagation()
 
     this.onMouseDown?.(e)
   }
@@ -2450,7 +2446,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _processPrimaryButton(
     e: CanvasPointerEvent,
     node: LGraphNode | undefined,
-  ): 'declined' | undefined {
+  ) {
     const { pointer, graph, linkConnector } = this
     if (!graph) throw new NullGraphError()
 
@@ -2520,15 +2516,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const target = resolvePointerTarget(this, graph, e, node)
     switch (target.kind) {
-      case 'node': {
-        if (!LiteGraph.vueNodesMode) {
-          this._processNodeClick(e, target.node)
-          break
-        }
-        const forwardedFromElement = e.target !== this.canvas
-        if (forwardedFromElement) return 'declined'
+      case 'node':
+        this._processNodeClick(e, target.node)
         break
-      }
 
       case 'linkBadge': {
         const { link } = target
@@ -2536,10 +2526,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           moveBadgeLinks(linkConnector, graph, [link])
-        ) {
-          this._linkConnectorDrop()
-          return
-        }
+        )
+          return this._linkConnectorDrop()
         pointer.onDoubleClick = () => {
           cancelPendingLinkBadgeStackExpansion(this)
           openLinkNameField(this, graph, [link.id])
@@ -2554,10 +2542,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           moveBadgeLinks(linkConnector, graph, target.links)
-        ) {
-          this._linkConnectorDrop()
-          return
-        }
+        )
+          return this._linkConnectorDrop()
         cancelPendingLinkBadgeStackExpansion(this, target.stackKey)
         pointer.onClick = () =>
           requestLinkBadgeStackToggle(this, target.stackKey, {
@@ -2782,6 +2768,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   private _processNodeClick(e: CanvasPointerEvent, node: LGraphNode): void {
+    if (LiteGraph.vueNodesMode) {
+      return
+    }
+
     const { pointer, graph, linkConnector } = this
     if (!graph) throw new NullGraphError()
 
@@ -3810,7 +3800,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     this._finishDragZoom()
-    const stopsRelease = pointer.isDown || !LiteGraph.vueNodesMode
 
     this.adjustMouseEvent(e)
 
@@ -3879,7 +3868,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     graph.change()
 
-    if (stopsRelease) e.stopPropagation()
+    e.stopPropagation()
     e.preventDefault()
     return
   }
