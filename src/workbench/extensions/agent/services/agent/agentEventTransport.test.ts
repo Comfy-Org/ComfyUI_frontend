@@ -2885,28 +2885,63 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
     'show_node',
     'switch_tab',
     'validate',
+    'wait_for_job',
   ])
+
+  function collectToolNames(
+    value: unknown,
+    names: Set<string>,
+    draft = false,
+  ): void {
+    if (Array.isArray(value)) {
+      for (const item of value) collectToolNames(item, names)
+      return
+    }
+    if (typeof value !== 'object' || value === null) return
+    const clearsDraft =
+      draft && 'tool_call_id' in value && value.tool_call_id === ''
+    for (const [key, nested] of Object.entries(value)) {
+      if (key === 'tool_name' && typeof nested === 'string') {
+        if (!clearsDraft || nested !== '') names.add(nested)
+      } else {
+        collectToolNames(
+          nested,
+          names,
+          key === 'data' &&
+            'type' in value &&
+            value.type === 'agent_tool_call_draft',
+        )
+      }
+    }
+  }
+
+  it('ignores only a paired draft reset and preserves malformed tool names for review', () => {
+    const names = new Set<string>()
+    const data = { tool_call_id: '', tool_name: '' }
+    collectToolNames({ type: 'agent_tool_call_draft', data }, names)
+    expect(names.size).toBe(0)
+    collectToolNames(
+      {
+        type: 'agent_tool_call_draft',
+        data: { ...data, tool_call_id: 'active' },
+      },
+      names,
+    )
+    expect(names.has('')).toBe(true)
+    names.clear()
+    collectToolNames({ type: 'agent_tool_call', data }, names)
+    expect(names.has('')).toBe(true)
+  })
 
   function toolNamesInFixtures(): Set<string> {
     const names = new Set<string>()
-    const collect = (value: unknown): void => {
-      if (Array.isArray(value)) {
-        for (const item of value) collect(item)
-        return
-      }
-      if (typeof value !== 'object' || value === null) return
-      for (const [key, nested] of Object.entries(value)) {
-        if (key === 'tool_name' && typeof nested === 'string') names.add(nested)
-        else collect(nested)
-      }
-    }
     for (const file of fs.readdirSync(CONVERSATION_FIXTURES_DIR)) {
       if (!file.endsWith('.json')) continue
       const contents = fs.readFileSync(
         `${CONVERSATION_FIXTURES_DIR}/${file}`,
         'utf-8',
       )
-      collect(JSON.parse(contents))
+      collectToolNames(JSON.parse(contents), names)
     }
     return names
   }
