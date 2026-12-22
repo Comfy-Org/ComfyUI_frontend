@@ -251,22 +251,30 @@ export function useWorkflowShareService() {
     shareId: string,
   ): Promise<SharedWorkflowPayload> {
     let response: Response
+    let body: unknown
     try {
       response = await api.fetchApi(
         `/workflows/published/${encodeURIComponent(shareId)}`,
       )
-    } catch {
-      throw new SharedWorkflowLoadError(
-        null,
-        'Failed to load shared workflow: network error',
-      )
+      if (response.ok) body = await response.json()
+    } catch (readError) {
+      // A body that is not JSON is a server bug; a request or body the
+      // browser could not finish (offline, aborted, dropped) is a network error.
+      throw readError instanceof SyntaxError
+        ? new Error('Failed to load shared workflow: invalid response', {
+            cause: readError,
+          })
+        : new SharedWorkflowLoadError(
+            null,
+            'Failed to load shared workflow: network error',
+          )
     }
 
     if (!response.ok) {
       throw new SharedWorkflowLoadError(response.status)
     }
 
-    const workflow = decodeSharedWorkflowPayload(await response.json())
+    const workflow = decodeSharedWorkflowPayload(body)
     if (!workflow) {
       throw new Error('Failed to load shared workflow: invalid response')
     }

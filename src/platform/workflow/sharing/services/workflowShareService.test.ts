@@ -484,6 +484,39 @@ describe(useWorkflowShareService, () => {
     )
   })
 
+  it.for([
+    {
+      case: 'an interrupted body read as a network error',
+      failure: new TypeError('network error'),
+      expected: { name: 'SharedWorkflowLoadError', status: null },
+    },
+    {
+      case: 'an aborted body read as a network error',
+      failure: new DOMException('aborted', 'AbortError'),
+      expected: { name: 'SharedWorkflowLoadError', status: null },
+    },
+    {
+      case: 'a non-JSON body as an invalid response',
+      failure: new SyntaxError('Unexpected token <'),
+      expected: {
+        name: 'Error',
+        message: 'Failed to load shared workflow: invalid response',
+      },
+    },
+  ])('classifies $case', async ({ failure, expected }) => {
+    vi.mocked(api.fetchApi).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(failure),
+    } as Response)
+
+    const service = useWorkflowShareService()
+
+    await expect(service.getSharedWorkflow('share-123')).rejects.toMatchObject(
+      expected,
+    )
+  })
+
   it('imports published assets via POST /assets/import with share_id', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, true, 200))
 
