@@ -41,6 +41,7 @@
       "label": "自動チャージをオンにする",
       "limit": "月間上限",
       "limitHint": "ここで設定できる上限: 月あたり {max}。",
+      "limitIncludesTax": "月間上限には税額が含まれます。税抜き価格分のクレジットを受け取れます。",
       "limitOff": "月あたり最大 {max} までです。オンにすると、より低い上限を設定できます。",
       "manage": "管理",
       "target": "次までチャージ",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "クレジットが追加されました。もう一度試すには、請求で自動チャージを設定してください。",
+      "consentChanged": "クレジットが追加されました。チェックアウト中に設定、カード、または利用上限が変更されたため、自動チャージは有効になりませんでした。",
       "title": "自動チャージを有効にできませんでした"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "請求は発生していません。もう一度お試しください。",
+      "enrollment": "何も請求されていません。もう一度試すか、自動チャージのチェックを外してクレジットのみを購入してください。",
       "title": "チェックアウトを開けませんでした"
     },
     "choosePlan": "プランを選択",
@@ -109,12 +112,20 @@
       "amount": "金額",
       "body": "お支払いが完了するとすぐに、このワークスペースにクレジットが追加されます。",
       "credits": "クレジット",
+      "estimatedTax": "推定税額",
       "reopen": "チェックアウトを再度開く",
+      "subtotal": "小計",
+      "taxNote": "税額は請求先住所によって異なります。支払い前にStripeで正確な金額が表示されます。",
+      "taxShownOnStripe": "Stripeで表示",
       "title": "チェックアウトが新しいタブで開きました",
-      "titleBrowser": "チェックアウトがブラウザで開きました"
+      "titleBrowser": "チェックアウトがブラウザで開きました",
+      "topUpCredits": "クレジットをチャージ",
+      "totalDue": "お支払い合計",
+      "totalPlusTax": "{amount} + 税"
     },
     "opening": "開いています…",
     "paidAtCheckout": "{amount}、チェックアウト時に支払い",
+    "paymentUnverified": "この支払いを確認できませんでした。再度支払う前に請求を確認してください。",
     "planLine": {
       "ended": "クレジットを購入してもプランは再開されません。",
       "ended_sales_managed": "クレジットを購入してもプランは再開されません。更新するには営業担当者にお問い合わせください。",
@@ -128,11 +139,13 @@
       "no_plan": "Cloud でワークフローを実行するには Cloud プランが必要です"
     },
     "plansOpenFailed": "プランを開けませんでした。もう一度お試しください。",
+    "plusTaxAtCheckout": "{amount}（税別、チェックアウト時に加算）",
     "processing": {
       "body": "再度支払う必要はありません。",
       "title": "{amount}の支払いはまだ処理中です",
       "titleNoAmount": "支払いはまだ処理中です"
     },
+    "purchaseReplaced": "新しいチェックアウトにより、これに置き換えられました。続行する前にチャージ内容を確認してください。",
     "purchasesPaused": {
       "body": "後でもう一度試すか、{support}。",
       "title": "現在、クレジットの購入は利用できません"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names}、ほか{count}件",
     "attachmentTooLarge": "{name} は {limit} を超えています",
     "attachmentTypeNotAccepted": "{name}はエージェントが受け付けるファイル形式ではありません | {name}はエージェントが受け付けるファイル形式ではありません",
+    "attachmentUnreadable": "{name} を読み取れませんでした。デバイスに保存してから、もう一度添付してください。",
     "attachmentUnsupportedType": "{name}はエージェントが受け付けるファイル形式ではありません。削除して別のファイルを試してください。",
     "attachmentUploadFailed": "{name} をアップロードできませんでした",
     "attachmentsAlreadyAdded": "{name} はすでにアセットトレイにあります | 重複するアセット {count} 件をスキップしました",
@@ -879,6 +893,7 @@
     },
     "modelName": "モデル名",
     "modelNamePlaceholder": "このモデルの名前を入力してください",
+    "modelPrivateToProject": "このモデルを使用できるのはあなただけで、このプロジェクト内でのみ使用できます",
     "modelTypeNotAddable": "このモデルタイプは、モデルライブラリからキャンバスに追加できません。モデルを読み込むノードを追加してから、そこでモデルを選択してください。",
     "modelTypeSelectorLabel": "モデルの種類は何ですか？",
     "modelTypeSelectorPlaceholder": "モデルタイプを選択",
@@ -1011,6 +1026,7 @@
       "contactSupport": "アカウントを削除するには、{email} までご連絡ください",
       "deletedMessage": "サインアウトし、データの削除を開始しました。このアカウントには再度サインインできません。",
       "deletedTitle": "アカウントを削除しています",
+      "desktopApp": "Desktop アプリからアカウントを削除することはできません。Web ブラウザで cloud.comfy.org を開いてサインインし、［設定］、［アカウント］の順に進んでください。",
       "emailMismatch": "そのメールアドレスはアカウントと一致しません。",
       "failed": "アカウントを削除できませんでした",
       "irreversible": "この操作は元に戻せません。",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "リターゲットタスクID",
     "RIG_TASK_ID": "リグタスクID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "コピー",
     "copyInstall": "コマンドをコピー",
     "description": "Claude や Cursor などのAIエージェントが、Comfy MCP を通じてこの ComfyUI 上でワークフローを実行できるようにします。エージェントはお使いのマシン上で実行されます。",
+    "desktopInstalled": "Comfy MCPはこのアプリにインストールされています。ほかにインストールするものはありません。",
+    "desktopInstalling": "このアプリにComfy MCPをインストール中…",
     "label": "エージェント",
     "locations": {
       "claudeDesktop": "claude_desktop_config.json（設定 > 開発者 > 設定を編集）に追加してから、Claude Desktop を再起動してください。",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "検索",
     "selectVersion": "バージョンを選択",
     "selected": "選択済み",
+    "someTasksFailed": "{count} 件のタスクが失敗しました | {count} 件のタスクが失敗しました",
     "sort": {
       "created": "最新",
       "downloads": "最も人気",
@@ -4385,6 +4405,7 @@
     "Contact Support": "サポートに連絡",
     "Convert Outputs of Selected Nodes to Named Links": "選択したノードの出力を名前付きリンクに変換",
     "Convert Selection to Subgraph": "選択範囲をサブグラフに変換",
+    "Convert Set/Get Nodes to Named Links": "Set/Get ノードを名前付きリンクに変換",
     "Copy": "コピー",
     "Custom Nodes (Legacy)": "カスタムノード（レガシー）",
     "Custom Nodes Manager": "カスタムノードマネージャ",
@@ -4540,6 +4561,10 @@
       "findSimilar": "エージェントに類似のモデルを探すよう依頼"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} が新しいソースを拒否したため、そのゲッターは切断されました。 | {nodes} が新しいソースを拒否したため、{count} 個のゲッターが切断されました。",
+    "takeoverRefused": "1つ以上のゲッターをこのソースに接続できません。ウィジェット設定と接続制限を確認するか、別の名前を使用してください。"
+  },
   "newTabStart": {
     "addNodeHint": "任意の場所をダブルクリックしてノードを追加",
     "askAgent": "エージェントに質問",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "メタ",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "この項目を開けませんでした",
+    "assetsVisibilityNotice": "このプロジェクトにアクセスできる全員が、ここでアップロードまたは生成されたメディアを閲覧できます。",
     "copy": {
       "copied": "{project}にコピーしました",
       "copiedDescription": "{name} は現在 {project} にあります。元のワークフローは変更されません。",
@@ -5286,6 +5313,7 @@
       "title": "プロジェクトにコピー"
     },
     "create": {
+      "buildNotAdded": "プロジェクトは作成されましたが、カスタムビルドを追加できませんでした。",
       "created": "プロジェクトを作成しました",
       "submit": "プロジェクトを作成",
       "switchFailed": "プロジェクトの準備は完了しましたが、切り替えられませんでした。上部のプロジェクトメニューから選択してください。",
@@ -5312,13 +5340,20 @@
       "unknown": "問題が発生しました。もう一度お試しください。"
     },
     "form": {
+      "customBuild": "カスタムビルド",
+      "customBuildAdd": "カスタムビルドを追加",
+      "customBuildCloudHint": "任意です。実行には Comfy Cloud またはこのプロジェクトのビルドを使用できます。",
+      "customBuildOwnHint": "このプロジェクトでの実行には、このプロジェクト自身のビルドのみが使用されます。今追加するか、後でデプロイから追加してください。",
+      "customBuildPending": "プロジェクトの作成後にカスタムビルドが追加されます。",
+      "customBuildRemove": "削除",
+      "customBuildRemoveLabel": "カスタムビルドを削除",
       "description": "説明",
       "descriptionPlaceholder": "このプロジェクトの目的は何ですか？",
       "members": "メンバー",
       "name": "名前",
       "namePlaceholder": "無題",
       "runOn": "実行環境",
-      "runOnOwn": "自分のマシンのみ",
+      "runOnOwn": "このプロジェクトに追加されたビルドのみ",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "無題 {number}",
       "workspace": "ワークスペース"
@@ -5342,7 +5377,7 @@
       "invite": "招待",
       "noMatches": "一致するメンバーはいません",
       "owner": "オーナー",
-      "ownersSeeOutputs": "ワークスペースの所有者は、メンバーの出力を確認できます。",
+      "ownersSeeOutputs": "ワークスペースのオーナーはプロジェクトアセットを閲覧できます。",
       "remove": "{name}を削除",
       "roleFor": "{name}の役割",
       "roles": {
@@ -5882,6 +5917,9 @@
     "title": "ComfyUIを起動中",
     "troubleshoot": "トラブルシューティング"
   },
+  "setGetConversion": {
+    "convertAll": "Set/Get ノードを名前付きリンクに変換"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3Dビューア",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "ワークフローを共有",
     "mediaLabel": "{count} 件のメディアファイル",
     "modelsLabel": "{count} 件のモデル",
+    "noSavedVersion": "このワークフローには保存済みバージョンがありません。名前を付けて保存で新しい名前で保存してから、もう一度お試しください。",
     "privateAssetsDescription": "ワークフローにはプライベートモデルやメディアファイルが含まれています",
     "publishToHubTab": "公開",
     "publishedOn": "{date} に公開",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "以下のファイルが変更されました。閉じる前に保存しますか？",
       "dirtyCloseAnyway": "とにかく閉じる",
       "dirtyCloseHint": "Shiftキーを押しながら閉じると、プロンプトなしで閉じます",
+      "dirtyCloseReadOnly": "以下のファイルへの変更を保存する権限がありません。閉じると、未保存の変更は破棄されます。",
+      "dirtyCloseReadOnlyTitle": "保存せずに閉じますか？",
       "dirtyCloseTitle": "変更を保存しますか？",
       "renamedButBookmarksNotUpdated": "ワークフローの名前は変更されましたが、ブックマークを更新できませんでした",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "支払い方法が3回連続で拒否されました。支払い方法を更新してから、自動チャージを再度有効にしてください。",
         "title": "自動チャージがオフになりました"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "月間上限を変更",
+        "noAddress": {
+          "body": "請求先住所がないため税額を計算できず、このチャージをスキップしました。請求は行われていません。",
+          "title": "自動チャージには請求先住所が必要です"
+        },
+        "overLimit": {
+          "body": "このチャージは税込みで {attempted} となり、月間上限の残り {remaining} を超えるため、スキップされました。請求は行われていません。",
+          "title": "自動チャージをスキップしました"
+        }
+      },
+      "billingAddress": {
+        "action": "請求先住所を更新",
+        "body": "次回の請求書の税額を計算するには、有効な請求先住所が必要です。",
+        "openFailed": "請求プロファイルを開けませんでした。もう一度お試しください。",
+        "title": "請求先住所を更新",
+        "updated": "請求先住所が更新されました。"
+      },
       "ending": {
         "body": "今後請求されることはありません。それまではメンバーはすべての機能を引き続き利用できます。チームの共有クレジットを維持するには、プランを再開してください。",
         "contactSales": "営業に問い合わせる",
@@ -7474,6 +7533,8 @@
         "limit": "月間上限: {limit} 中 {spent} を使用",
         "limitTooltip": "自動チャージの請求のみをカウントします。{date} にリセットされます。",
         "limitTooltipNoDate": "自動チャージの請求のみをカウントします。",
+        "limitTooltipWithTax": "税金を含む自動チャージ分のみを集計します。{date}にリセットされます。",
+        "limitTooltipWithTaxNoDate": "税金を含む自動チャージ分のみを集計します。",
         "maximumReached": "月間上限に達しました。{date}にリセットされます。",
         "maximumReachedNoDate": "月間上限に達しました。",
         "member": "クレジットが少なくなると自動的にチャージできます。管理するにはワークスペースのオーナーにお問い合わせください。",
@@ -7597,6 +7658,49 @@
         "dismiss": "閉じる",
         "title": "メンバーはクレジット残高を確認できなくなります"
       },
+      "taxExemption": {
+        "approved": "{from}から{to}まで、対象となる購入には税金がかかりません。",
+        "contactSupport": "サポートに問い合わせる",
+        "declined": "この証明書は受理できなかったため、引き続き税金が適用されます。ご不明な点がある場合は、サポートにお問い合わせください。",
+        "dialog": {
+          "billingAccount": "請求先アカウント",
+          "cancel": "キャンセル",
+          "chooseFile": "ファイルを選択",
+          "description": "審査のため、免税証明書をアップロードしてください。免税が確認され適用されるまで、現在の税務上の扱いが維持されます。",
+          "dropOr": "ここに PDF をドロップするか、",
+          "failed": "アップロードが完了しませんでした。接続を確認して、もう一度お試しください。",
+          "fileSize": "{size} KB",
+          "invalidPdf": "この PDF を読み取れませんでした。破損しているか、パスワードで保護されている可能性があります。別のファイルをお試しください。",
+          "legalName": "法人名",
+          "ready": "準備完了",
+          "send": "審査に送信",
+          "title": "免税証明書をアップロード",
+          "tooLarge": "このファイルは大きすぎます。3 MB 未満の PDF を選択してください。",
+          "tryAgain": "再試行",
+          "wrongType": "このファイルは PDF ではありません。代わりに PDF を選択してください。"
+        },
+        "empty": "免税証明書をお持ちですか？アップロードすると、財務チームが確認します。",
+        "emptyReadOnly": "まだ免税証明書がありません。ワークスペースのオーナーにアップロードを依頼してください。",
+        "expired": "この証明書は{date}に有効期限が切れたため、再び税金が適用されます。",
+        "expiredRenew": "この証明書は{date}に有効期限が切れたため、再び税金が適用されます。更新するには、新しい証明書をアップロードしてください。",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} 続行するには、新しいバージョンをアップロードしてください。",
+        "received": "証明書を受け取りました。確認後、ここでステータスを更新します。",
+        "refusedAlreadyUnderReview": "証明書はすでに審査中です。ステータスはここで更新されます。",
+        "refusedForbidden": "証明書をアップロードできるのはワークスペースのオーナーのみです。",
+        "status": {
+          "approved": "承認済み",
+          "declined": "却下",
+          "expired": "有効期限切れ",
+          "needs_changes": "修正が必要",
+          "under_review": "審査中"
+        },
+        "title": "免税",
+        "underReview": "{date}に送信されました。承認されるまで、現在の税設定が適用されます。",
+        "uploadCertificate": "証明書をアップロード",
+        "uploadNewCertificate": "新しい証明書をアップロード",
+        "uploadNewVersion": "新しいバージョンをアップロード"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "クレジットを追加しています。再度請求されることはありません。",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "メンバーを招待",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} はすでにメンバーであるか、保留中の招待があります。 | {emails} はすでにメンバーであるか、保留中の招待があります。",
       "failedCount": "{count} 件の招待を送信できませんでした。再試行してください。",
       "invalidEmailCount": "{count} 件の無効なメールアドレス",
       "invitedMessage": "{emails} に招待を送信しました",

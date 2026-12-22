@@ -6,6 +6,8 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -15,7 +17,10 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  splitAroundSlotEntries,
+} from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
@@ -42,6 +47,7 @@ import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResi
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useDialogService } from '@/services/dialogService'
+import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
 
@@ -56,6 +62,7 @@ const { ioNode } = defineProps<{ ioNode: TNode }>()
 const { t } = useI18n()
 const navigationStore = useSubgraphNavigationStore()
 const canvasStore = useCanvasStore()
+const linkStore = useLinkStore()
 const {
   handleWheel,
   handlePointerDown,
@@ -86,6 +93,12 @@ useEventListener(
   slots.trigger,
 )
 const isInputNode = computed(() => ioNode === ioNode.subgraph.inputNode)
+const graphScope = computed(() => graphScopeOf(ioNode.subgraph))
+function isConnected(index: number) {
+  return isInputNode.value
+    ? linkStore.isOutputSlotConnected(graphScope.value, ioNode.id, index)
+    : linkStore.isInputSlotConnected(graphScope.value, ioNode.id, index)
+}
 const side = computed(() =>
   isInputNode.value
     ? {
@@ -148,6 +161,10 @@ function portFieldsOf(port: Port) {
       ? `subgraph-add-${direction}`
       : `subgraph-${direction}-port`,
     portLabel: isAddPort ? undefined : port.displayName,
+    dotShape:
+      port.shape === RenderShape.HollowCircle
+        ? RenderShape.HollowCircle
+        : RenderShape.CIRCLE,
   }
 }
 
@@ -259,22 +276,23 @@ function portTarget(port: Port): SlotMenuTarget | undefined {
     return { node: outputNode, slot: output, direction: 'input' }
 }
 
-function portLinkItems(port: Port): MenuItem[] {
+function portLinkOptions(port: Port) {
   const { canvas } = canvasStore
   const target = portTarget(port)
   if (!canvas || !target) return []
-  return toMenuItems(
-    getSlotLinkOptions(canvas, ioNode.subgraph, target, {
-      goTo: goToSocketLinkDestination,
-    }),
-  )
+  return getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+    goTo: goToSocketLinkDestination,
+  })
 }
 
 function portMenu(port: Port): MenuItem[] {
   if (!isEditable(port)) return []
+  const { leading, trailing } = splitAroundSlotEntries(portLinkOptions(port))
+  const trailingItems: MenuItem[] = trailing.length
+    ? [{ separator: true }, ...toMenuItems(trailing)]
+    : []
   return [
-    ...portLinkItems(port),
-    { separator: true },
+    ...toMenuItems(leading),
     { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
     { separator: true },
     {
@@ -282,6 +300,7 @@ function portMenu(port: Port): MenuItem[] {
       variant: 'destructive',
       command: () => editPort((node) => node.removeSlot(port)),
     },
+    ...trailingItems,
   ]
 }
 
@@ -553,6 +572,8 @@ function forwardToCanvas(event: PointerEvent) {
             data-port-anchor
             class="shrink-0"
             :slot-data="row.port"
+            :connected="isConnected(row.slotIndex)"
+            :shape="row.dotShape"
           />
         </div>
       </div>

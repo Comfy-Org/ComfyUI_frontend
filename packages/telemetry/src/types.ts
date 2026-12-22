@@ -1025,6 +1025,26 @@ export type ProjectUnsavedDialogChoice =
 
 export type ProjectMutationOutcome = 'succeeded' | 'failed'
 
+export type ProjectFailureKind =
+  | 'limit_reached'
+  | 'not_available'
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'name_taken'
+  | 'invalid_request'
+  | 'not_workspace_member'
+  | 'not_found'
+  | 'unknown'
+
+export type ProjectCreateBlockedReason = 'limit_reached' | 'frozen'
+
+export type ProjectUpgradeSurface =
+  | 'blocked_dialog'
+  | 'limit_notice'
+  | 'frozen_notice'
+
+export type ProjectUpgradeOutcome = 'opened' | 'unavailable'
+
 export type ProjectCopyOpenOutcome =
   | 'opened'
   | 'stayed'
@@ -1077,6 +1097,27 @@ export type ProjectsTelemetryEvent =
         readonly outcome: ProjectMutationOutcome
         readonly name_left_default: boolean
         readonly member_count_bucket: ProjectCountBucket
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_UPDATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_CREATE_BLOCKED_SHOWN
+      readonly properties: {
+        readonly reason: ProjectCreateBlockedReason
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UPGRADE_CLICKED
+      readonly properties: {
+        readonly surface: ProjectUpgradeSurface
+        readonly outcome: ProjectUpgradeOutcome
       }
     }
   | {
@@ -3014,6 +3055,9 @@ export const TelemetryEvents = {
   PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
   PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
     'projects:run_target_unavailable_shown',
+  PROJECTS_PROJECT_UPDATED: 'projects:project_updated',
+  PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
+  PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const

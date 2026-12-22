@@ -41,6 +41,7 @@
       "label": "자동 충전 켜기",
       "limit": "월간 한도",
       "limitHint": "여기에서 설정할 수 있는 최대 금액: 월 {max}.",
+      "limitIncludesTax": "월 한도에는 세금이 포함됩니다. 세전 가격에 해당하는 크레딧을 받습니다.",
       "limitOff": "월 최대 {max}까지이며, 이는 최대 한도입니다. 더 낮은 한도를 설정하려면 켜세요.",
       "manage": "관리",
       "target": "다음까지 충전",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "크레딧이 추가되었습니다. 다시 시도하려면 결제에서 자동 충전을 설정하세요.",
+      "consentChanged": "크레딧이 추가되었습니다. 결제 과정에서 설정, 카드 또는 지출 한도가 변경되었기 때문에 자동 충전을 켜지 않았습니다.",
       "title": "자동 충전이 활성화되지 않았습니다"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "청구된 금액은 없습니다. 다시 시도하세요.",
+      "enrollment": "청구된 금액이 없습니다. 다시 시도하거나 자동 충전을 해제하여 크레딧만 구매하세요.",
       "title": "결제 페이지를 열 수 없습니다"
     },
     "choosePlan": "요금제 선택",
@@ -109,12 +112,20 @@
       "amount": "금액",
       "body": "결제가 완료되는 즉시 이 워크스페이스에 크레딧이 추가됩니다.",
       "credits": "크레딧",
+      "estimatedTax": "예상 세금",
       "reopen": "결제 다시 열기",
+      "subtotal": "소계",
+      "taxNote": "세금은 청구지 주소에 따라 달라집니다. Stripe에서 결제 전에 정확한 금액을 표시합니다.",
+      "taxShownOnStripe": "Stripe에 표시됨",
       "title": "새 탭에서 결제가 열렸습니다",
-      "titleBrowser": "브라우저에서 결제가 열렸습니다"
+      "titleBrowser": "브라우저에서 결제가 열렸습니다",
+      "topUpCredits": "크레딧 충전",
+      "totalDue": "총 결제 금액",
+      "totalPlusTax": "{amount} + 세금"
     },
     "opening": "여는 중…",
     "paidAtCheckout": "결제 시 {amount} 결제",
+    "paymentUnverified": "이 결제를 확인할 수 없습니다. 다시 결제하기 전에 Billing을 확인하세요.",
     "planLine": {
       "ended": "크레딧을 구매해도 요금제가 다시 시작되지는 않습니다.",
       "ended_sales_managed": "크레딧을 구매해도 요금제가 다시 시작되지는 않습니다. 갱신하려면 영업팀에 문의하세요.",
@@ -128,11 +139,13 @@
       "no_plan": "Cloud에서 워크플로를 실행하려면 Cloud 요금제가 필요합니다."
     },
     "plansOpenFailed": "요금제를 열 수 없습니다. 다시 시도하세요.",
+    "plusTaxAtCheckout": "결제 시 {amount} 및 세금",
     "processing": {
       "body": "다시 결제할 필요가 없습니다.",
       "title": "{amount} 결제가 아직 처리 중입니다",
       "titleNoAmount": "결제가 아직 처리 중입니다"
     },
+    "purchaseReplaced": "더 새로운 결제가 이 결제를 대체했습니다. 계속하기 전에 충전 내용을 검토하세요.",
     "purchasesPaused": {
       "body": "나중에 다시 시도하거나 {support}.",
       "title": "현재 크레딧을 구매할 수 없습니다"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} 외 {count}개",
     "attachmentTooLarge": "{name}의 크기가 {limit}보다 큽니다",
     "attachmentTypeNotAccepted": "{name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다 | {name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다",
+    "attachmentUnreadable": "{name}을(를) 읽을 수 없습니다. 기기에 저장한 후 다시 첨부하세요.",
     "attachmentUnsupportedType": "{name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다. 제거한 후 다른 파일을 시도하세요.",
     "attachmentUploadFailed": "{name}을(를) 업로드할 수 없습니다",
     "attachmentsAlreadyAdded": "{name}은(는) 이미 에셋 트레이에 있습니다 | 중복 에셋 {count}개 건너뜀",
@@ -879,6 +893,7 @@
     },
     "modelName": "모델 이름",
     "modelNamePlaceholder": "이 모델의 이름을 입력하세요",
+    "modelPrivateToProject": "이 모델은 본인만, 그리고 이 프로젝트에서만 사용할 수 있습니다",
     "modelTypeNotAddable": "이 모델 유형은 모델 라이브러리에서 캔버스에 추가할 수 없습니다. 해당 모델을 불러오는 노드를 추가한 다음 այնտեղ에서 모델을 선택하세요.",
     "modelTypeSelectorLabel": "모델 유형은 무엇인가요?",
     "modelTypeSelectorPlaceholder": "모델 유형 선택",
@@ -1011,6 +1026,7 @@
       "contactSupport": "계정을 삭제하려면 {email}으로 문의해 주세요.",
       "deletedMessage": "로그아웃되었으며 데이터 삭제가 시작되었습니다. 이 계정으로는 다시 로그인할 수 없습니다.",
       "deletedTitle": "계정을 삭제하는 중입니다",
+      "desktopApp": "Desktop 앱에서는 계정을 삭제할 수 없습니다. 웹 브라우저에서 cloud.comfy.org를 열고 로그인한 다음 설정, 계정으로 이동하세요.",
       "emailMismatch": "해당 이메일이 계정과 일치하지 않습니다.",
       "failed": "계정을 삭제할 수 없습니다",
       "irreversible": "이 작업은 되돌릴 수 없습니다.",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "재타겟팅 작업 ID",
     "RIG_TASK_ID": "리깅 작업 ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "복사",
     "copyInstall": "명령 복사",
     "description": "Claude 또는 Cursor와 같은 AI 에이전트가 Comfy MCP를 통해 이 ComfyUI에서 워크플로를 실행하도록 하세요. 에이전트는 사용자의 컴퓨터에서 실행됩니다.",
+    "desktopInstalled": "Comfy MCP가 이 앱에 설치되었습니다. 추가로 설치할 것은 없습니다.",
+    "desktopInstalling": "이 앱에 Comfy MCP를 설치하는 중…",
     "label": "에이전트",
     "locations": {
       "claudeDesktop": "claude_desktop_config.json에 추가하세요(설정 > 개발자 > 구성 편집). 그런 다음 Claude Desktop을 다시 시작하세요.",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "검색",
     "selectVersion": "버전 선택",
     "selected": "선택됨",
+    "someTasksFailed": "{count}개 작업 실패 | {count}개 작업 실패",
     "sort": {
       "created": "최신",
       "downloads": "가장 인기 있는",
@@ -4385,6 +4405,7 @@
     "Contact Support": "고객 지원 문의",
     "Convert Outputs of Selected Nodes to Named Links": "선택한 노드의 출력을 명명된 링크로 변환",
     "Convert Selection to Subgraph": "선택 영역을 서브그래프로 변환",
+    "Convert Set/Get Nodes to Named Links": "Set/Get 노드를 명명된 링크로 변환",
     "Copy": "복사",
     "Custom Nodes (Legacy)": "커스텀 노드(구버전)",
     "Custom Nodes Manager": "커스텀 노드 관리자",
@@ -4540,6 +4561,10 @@
       "findSimilar": "Agent에게 유사한 모델을 찾아 달라고 요청"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes}이(가) 새 소스를 거부하여 해당 getter의 연결이 해제되었습니다. | {nodes}이(가) 새 소스를 거부하여 {count}개의 getter 연결이 해제되었습니다.",
+    "takeoverRefused": "하나 이상의 getter를 이 소스에 연결할 수 없습니다. 위젯 설정과 연결 제한을 확인하거나 다른 이름을 사용하세요."
+  },
   "newTabStart": {
     "addNodeHint": "아무 곳이나 두 번 클릭하여 노드 추가",
     "askAgent": "에이전트에게 물어보기",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "메타",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "이 항목을 열 수 없습니다",
+    "assetsVisibilityNotice": "이 프로젝트에 액세스할 수 있는 모든 사용자는 여기에서 업로드되거나 생성된 미디어를 볼 수 있습니다.",
     "copy": {
       "copied": "{project}에 복사됨",
       "copiedDescription": "{name}이(가) 이제 {project}에 있습니다. 원본은 변경되지 않았습니다.",
@@ -5286,6 +5313,7 @@
       "title": "프로젝트로 복사"
     },
     "create": {
+      "buildNotAdded": "프로젝트가 생성되었지만 Custom Build를 추가할 수 없습니다.",
       "created": "프로젝트가 생성되었습니다",
       "submit": "프로젝트 만들기",
       "switchFailed": "프로젝트가 준비되었지만 전환할 수 없습니다. 상단의 프로젝트 메뉴에서 선택하세요.",
@@ -5312,13 +5340,20 @@
       "unknown": "문제가 발생했습니다. 다시 시도하세요."
     },
     "form": {
+      "customBuild": "Custom Build",
+      "customBuildAdd": "Custom Build 추가",
+      "customBuildCloudHint": "선택 사항입니다. 실행은 Comfy Cloud 또는 이 프로젝트의 빌드를 사용할 수 있습니다.",
+      "customBuildOwnHint": "이 프로젝트의 실행은 자체 빌드만 사용합니다. 지금 추가하거나 나중에 Deploy에서 추가하세요.",
+      "customBuildPending": "프로젝트가 생성된 후 Custom Build가 추가됩니다.",
+      "customBuildRemove": "제거",
+      "customBuildRemoveLabel": "Custom Build 제거",
       "description": "설명",
       "descriptionPlaceholder": "이 프로젝트의 용도는 무엇인가요?",
       "members": "멤버",
       "name": "이름",
       "namePlaceholder": "제목 없음",
       "runOn": "실행 위치",
-      "runOnOwn": "내 컴퓨터에서만",
+      "runOnOwn": "이 프로젝트에 추가된 빌드만",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "제목 없음 {number}",
       "workspace": "워크스페이스"
@@ -5342,7 +5377,7 @@
       "invite": "초대",
       "noMatches": "일치하는 멤버 없음",
       "owner": "소유자",
-      "ownersSeeOutputs": "워크스페이스 소유자는 멤버의 출력을 볼 수 있습니다.",
+      "ownersSeeOutputs": "워크스페이스 소유자는 프로젝트 에셋을 볼 수 있습니다.",
       "remove": "{name} 제거",
       "roleFor": "{name}의 역할",
       "roles": {
@@ -5882,6 +5917,9 @@
     "title": "ComfyUI 시작 중",
     "troubleshoot": "문제 해결"
   },
+  "setGetConversion": {
+    "convertAll": "Set/Get 노드를 Named Links로 변환"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3D 뷰어",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "워크플로우 공유",
     "mediaLabel": "{count}개 미디어 파일",
     "modelsLabel": "{count}개 모델",
+    "noSavedVersion": "이 워크플로에는 저장된 버전이 없습니다. 다른 이름으로 저장하여 새 이름으로 저장한 다음 다시 시도하세요.",
     "privateAssetsDescription": "워크플로우에 비공개 모델 및/또는 미디어 파일이 포함되어 있습니다",
     "publishToHubTab": "게시",
     "publishedOn": "{date}에 게시됨",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "아래 파일들이 변경되었습니다. 닫기 전에 저장하시겠습니까?",
       "dirtyCloseAnyway": "그래도 닫기",
       "dirtyCloseHint": "프롬프트 없이 닫으려면 Shift를 누르세요",
+      "dirtyCloseReadOnly": "아래 파일의 변경 사항을 저장할 권한이 없습니다. 닫으면 저장하지 않은 변경 사항이 삭제됩니다.",
+      "dirtyCloseReadOnlyTitle": "저장하지 않고 닫을까요?",
       "dirtyCloseTitle": "변경 사항 저장",
       "renamedButBookmarksNotUpdated": "워크플로 이름은 변경되었지만 북마크를 업데이트할 수 없습니다",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "결제 수단이 3번 연속 거절되었습니다. 결제 수단을 업데이트한 다음 자동 충전을 다시 켜세요.",
         "title": "자동 충전이 꺼졌습니다"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "월간 한도 변경",
+        "noAddress": {
+          "body": "청구 주소 없이는 세금을 계산할 수 없어 이번 충전을 건너뛰었습니다. 청구되지 않았습니다.",
+          "title": "자동 충전에는 청구 주소가 필요합니다"
+        },
+        "overLimit": {
+          "body": "이번 충전은 세금 포함 {attempted}이(가) 들며, 이는 월간 한도에 남은 {remaining}보다 많습니다. 청구되지 않았습니다.",
+          "title": "자동 충전 건너뜀"
+        }
+      },
+      "billingAddress": {
+        "action": "청구 주소 업데이트",
+        "body": "다음 청구서의 세금을 계산하려면 유효한 청구 주소가 필요합니다.",
+        "openFailed": "청구 프로필을 열 수 없습니다. 다시 시도하세요.",
+        "title": "청구 주소 업데이트",
+        "updated": "청구 주소가 업데이트되었습니다."
+      },
       "ending": {
         "body": "더 이상 요금이 청구되지 않습니다. 그때까지 멤버는 모든 기능을 계속 이용할 수 있습니다. 팀의 공유 크레딧을 유지하려면 요금제를 재개하세요.",
         "contactSales": "영업팀에 문의",
@@ -7474,6 +7533,8 @@
         "limit": "월간 한도: {limit} 중 {spent} 사용",
         "limitTooltip": "자동 충전 청구만 집계합니다. {date}에 재설정됩니다.",
         "limitTooltipNoDate": "자동 충전 청구만 집계합니다.",
+        "limitTooltipWithTax": "세금을 포함한 자동 충전 요금만 계산합니다. {date}에 재설정됩니다.",
+        "limitTooltipWithTaxNoDate": "세금을 포함한 자동 충전 요금만 계산합니다.",
         "maximumReached": "월 최대 한도에 도달했습니다. {date}에 초기화됩니다.",
         "maximumReachedNoDate": "월 최대 한도에 도달했습니다.",
         "member": "크레딧이 부족해지면 자동으로 충전할 수 있습니다. 이를 관리하려면 워크스페이스 소유자에게 문의하세요.",
@@ -7597,6 +7658,49 @@
         "dismiss": "닫기",
         "title": "멤버는 더 이상 크레딧 잔액을 볼 수 없습니다"
       },
+      "taxExemption": {
+        "approved": "{from}부터 {to}까지 적용 대상 구매에는 세금이 부과되지 않습니다.",
+        "contactSupport": "지원팀에 문의",
+        "declined": "이 증명서는 승인할 수 없어 세금이 계속 적용됩니다. 문의 사항이 있으면 지원팀에 연락하세요.",
+        "dialog": {
+          "billingAccount": "청구 계정",
+          "cancel": "취소",
+          "chooseFile": "파일 선택",
+          "description": "검토를 위해 세금 면제 증명서를 업로드하세요. 면제를 확인하고 적용할 때까지 현재 세금 처리 방식이 유지됩니다.",
+          "dropOr": "여기에 PDF를 끌어다 놓거나",
+          "failed": "업로드가 완료되지 않았습니다. 연결 상태를 확인하고 다시 시도하세요.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "이 PDF를 읽을 수 없습니다. 파일이 손상되었거나 암호로 보호되어 있을 수 있습니다. 다른 파일을 시도하세요.",
+          "legalName": "법적 명칭",
+          "ready": "준비됨",
+          "send": "검토 요청 보내기",
+          "title": "세금 면제 증명서 업로드",
+          "tooLarge": "파일이 너무 큽니다. 3 MB 미만의 PDF를 선택하세요.",
+          "tryAgain": "다시 시도",
+          "wrongType": "이 파일은 PDF가 아닙니다. 대신 PDF를 선택하세요."
+        },
+        "empty": "세금 면제 증명서가 있으신가요? 업로드하면 재무팀에서 검토합니다.",
+        "emptyReadOnly": "아직 세금 면제 증명서가 없습니다. 워크스페이스 소유자에게 업로드를 요청하세요.",
+        "expired": "이 증명서는 {date}에 만료되어 세금이 다시 적용됩니다.",
+        "expiredRenew": "이 증명서는 {date}에 만료되어 세금이 다시 적용됩니다. 갱신하려면 새 증명서를 업로드하세요.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} 계속하려면 새 버전을 업로드하세요.",
+        "received": "증명서를 받았습니다. 검토 후 여기에서 상태를 업데이트하겠습니다.",
+        "refusedAlreadyUnderReview": "이미 검토 중인 증명서가 있습니다. 상태는 여기에서 업데이트됩니다.",
+        "refusedForbidden": "워크스페이스 소유자만 증명서를 업로드할 수 있습니다.",
+        "status": {
+          "approved": "승인됨",
+          "declined": "거절됨",
+          "expired": "만료됨",
+          "needs_changes": "수정 필요",
+          "under_review": "검토 중"
+        },
+        "title": "세금 면제",
+        "underReview": "{date}에 전송됨. 승인될 때까지 현재 적용 중인 세금이 유지됩니다.",
+        "uploadCertificate": "증명서 업로드",
+        "uploadNewCertificate": "새 증명서 업로드",
+        "uploadNewVersion": "새 버전 업로드"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "크레딧이 추가되고 있습니다. 다시 청구되지 않습니다.",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "멤버 초대",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails}은(는) 이미 멤버이거나 보류 중인 초대가 있습니다. | {emails}은(는) 이미 멤버이거나 보류 중인 초대가 있습니다.",
       "failedCount": "{count}개의 초대를 보낼 수 없습니다. 다시 시도하세요.",
       "invalidEmailCount": "{count}개의 잘못된 이메일 주소",
       "invitedMessage": "{emails}에게 초대장이 전송되었습니다",

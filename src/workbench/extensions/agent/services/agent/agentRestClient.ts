@@ -385,7 +385,7 @@ export type OpenTabsSnapshot = Pick<
  * endpoint's schema has no such field.
  */
 export type DraftSnapshot = Required<
-  NonNullable<AgentPostMessageRequest['draft']>
+  Pick<NonNullable<AgentPostMessageRequest['draft']>, 'content'>
 >
 
 export interface PostMessageInput {

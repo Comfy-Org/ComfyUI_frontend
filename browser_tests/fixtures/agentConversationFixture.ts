@@ -37,7 +37,10 @@ import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
@@ -1185,7 +1188,8 @@ export class AgentConversationHarness {
   pushNestedDefinition(
     definition:
       | ExportedSubgraph
-      | TupleLinkSubgraph = agentNestedSubgraphDefinition(),
+      | TupleLinkSubgraph
+      | SparseIoSubgraph = agentNestedSubgraphDefinition(),
   ): void {
     this.hostSocket.send(this.host.seedDefinition(definition))
   }

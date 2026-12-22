@@ -695,6 +695,33 @@ describe('SubgraphIO - Definition-keyed layout', () => {
     expect([...b.inputNode.pos]).toEqual([300, 400])
   })
 
+  it('places a missing output node past the interior width the nodes materialize', () => {
+    const root = createTestRootGraph()
+    const {
+      inputNode: _input,
+      outputNode: _output,
+      ...sparse
+    } = createTestSubgraphData({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestNode',
+          pos: [100, 20],
+          flags: {},
+          order: 0,
+          mode: 0,
+        },
+      ] as never,
+    })
+
+    const subgraph = root.createSubgraph(sparse as never)
+
+    const [interior] = subgraph.nodes
+    const interiorRight = interior.pos[0] + interior.size[0]
+    expect(interior.size[0]).toBeGreaterThan(0)
+    expect(subgraph.outputNode.pos[0]).toBeGreaterThanOrEqual(interiorRight)
+  })
+
   it('moves pseudo-node layout to the new key when an empty definition is renamed', () => {
     const root = createTestRootGraph()
     const subgraph = root.createSubgraph(createTestSubgraphData())
