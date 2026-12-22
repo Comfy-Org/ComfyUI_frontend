@@ -129,10 +129,9 @@ describe('backport workflow token scopes', () => {
         .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
         .map(({ name }) => name)
 
-      expect(
-        offenders,
-        'use the REST equivalent: gh api .../issues/{n}/assignees or .../labels/{name}',
-      ).toEqual([])
+      expect(offenders, 'use gh api against the REST endpoint instead').toEqual(
+        [],
+      )
     },
   )
 
@@ -224,10 +223,7 @@ describe('backport workflow token scopes', () => {
       `set -euo pipefail\nLABELS=$(gh api "$R/labels" --jq '.[].name')\nif ! printf '%s\\n' "$OTHER" | grep -qx 'needs-backport'; then\n  exit 0\nfi\ngh api --silent --method DELETE "$R/labels/needs-backport"`,
       'does not check the fetched label list',
     ],
-  ])(
-    'rejects a cleanup step that %s, though substring assertions alone would pass it',
-    ([, script, expected]) => {
-      expect(labelStepViolations(script)).toContain(expected)
-    },
-  )
+  ])('rejects a cleanup step that %s', ([, script, expected]) => {
+    expect(labelStepViolations(script)).toContain(expected)
+  })
 })

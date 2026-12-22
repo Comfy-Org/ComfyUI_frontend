@@ -133,7 +133,7 @@ describe('runAssignment', () => {
     expect(degraded).toMatch(/Cause not established/)
     expect(
       degraded.match(/^degraded<<__EOF__$/gm),
-      "a second heredoc record would misparse the first one's terminator",
+      'a second degraded record would replace the consolidated failure',
     ).toHaveLength(1)
   })
 
