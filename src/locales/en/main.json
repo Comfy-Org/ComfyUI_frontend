@@ -8036,6 +8036,11 @@
         "local": "Local (this computer) only",
         "cloud": "Comfy Cloud only"
       },
+      "targetDescriptions": {
+        "both": "Recommended. Assistants can use your computer or Comfy Cloud.",
+        "local": "Uses your GPU, models and nodes. Works with desktop apps like Claude Desktop, Claude Code and Cursor. Results go to your output folder.",
+        "cloud": "Runs on Comfy's GPUs and uses credits. Works in every assistant, including ChatGPT and Claude on the web. Results go to your Cloud assets."
+      },
       "steps": {
         "copyConfig": "Copy config",
         "installFirst": "First, install Comfy MCP for Local (this computer):",
@@ -8057,9 +8062,7 @@
         "desktopInstalled": "Desktop installs Comfy MCP for you.",
         "cursorKey": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
         "createKey": "Create an API key"
-      },
-      "targetsHint": "New, or using ChatGPT or Claude on the web? Comfy Cloud is simplest. Already run ComfyUI or use a coding tool? Local works well.",
-      "targetsInfo": "Which should I pick?"
+      }
     },
     "cloud": {
       "copy": "Copy",

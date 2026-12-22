@@ -37,21 +37,8 @@
           </span>
         </LayoutField>
         <div class="flex items-center justify-between gap-2">
-          <span
-            class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
-          >
-            <span class="truncate">{{
-              $t('mcpSettings.local.targetsLabel')
-            }}</span>
-            <Button
-              variant="muted-textonly"
-              size="icon-sm"
-              :tooltip="$t('mcpSettings.local.targetsHint')"
-              :aria-label="$t('mcpSettings.local.targetsInfo')"
-              data-testid="mcp-targets-info"
-            >
-              <i class="icon-[lucide--info] size-3.5" aria-hidden="true" />
-            </Button>
+          <span class="truncate text-sm text-muted-foreground">
+            {{ $t('mcpSettings.local.targetsLabel') }}
           </span>
           <Select v-model="targets" :disabled="!localEnabled">
             <SelectTrigger
@@ -59,16 +46,24 @@
               class="w-auto min-w-64 gap-3"
               data-testid="mcp-targets-trigger"
             >
-              <SelectValue />
+              <SelectValue>
+                {{ $t(`mcpSettings.local.targets.${targets}`) }}
+              </SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent align="end" class="w-96">
               <SelectItem
                 v-for="option in MCP_TARGETS"
                 :key="option"
                 :value="option"
+                :text-value="$t(`mcpSettings.local.targets.${option}`)"
+                class="items-start"
+                text-class="flex flex-col gap-1 whitespace-normal"
                 :data-testid="`mcp-targets-${option}`"
               >
-                {{ $t(`mcpSettings.local.targets.${option}`) }}
+                <span>{{ $t(`mcpSettings.local.targets.${option}`) }}</span>
+                <span class="text-xs text-muted-foreground">
+                  {{ $t(`mcpSettings.local.targetDescriptions.${option}`) }}
+                </span>
               </SelectItem>
             </SelectContent>
           </Select>
