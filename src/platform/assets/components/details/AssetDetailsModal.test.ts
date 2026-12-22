@@ -1006,15 +1006,42 @@ describe('AssetDetailsModal', () => {
 
       it('reads no lineage while the flag is off', async () => {
         const get = vi.spyOn(ingestApiClient, 'get')
+        const post = vi.spyOn(ingestApiClient, 'post')
         const open = asset('a.png', { id, hash })
         await renderModal(open, [open])
         await new Promise((resolve) => setTimeout(resolve))
 
         expect(get).not.toHaveBeenCalled()
+        expect(post).not.toHaveBeenCalled()
         expect(
           info().queryByRole('region', { name: 'Generation details' }),
         ).not.toBeInTheDocument()
+        expect(
+          info().queryByRole('button', { name: 'Export history' }),
+        ).not.toBeInTheDocument()
       })
+
+      it.for([
+        {
+          file: 'a.png',
+          tag: 'output',
+          buttons: ['Export history', 'Open as workflow'],
+        },
+        { file: 'a.txt', tag: 'input', buttons: ['Export history'] },
+      ])(
+        'offers $buttons for a file tagged $tag while the flag is on',
+        async ({ file, tag, buttons }) => {
+          enableLineagePanel()
+          const open = asset(file, { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            info()
+              .getAllByRole('button', { name: /^(Export|Open as) / })
+              .map((button) => button.textContent.trim()),
+          ).toEqual(buttons)
+        },
+      )
 
       it('shows how the open asset was made while the flag is on', async () => {
         const get = enableLineagePanel()
