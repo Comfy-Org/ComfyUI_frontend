@@ -325,6 +325,17 @@ describe('graphToPrompt when a virtual node throws', () => {
       add: (graph: LGraph, thrown: unknown) =>
         String(addThrowingNode(graph, thrown).id),
     },
+    {
+      case: 'a node that throws an object whose message getter throws',
+      thrown: {
+        get message(): string {
+          throw new Error('message unavailable')
+        },
+      },
+      message: '',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
   ])(
     'marks $case and rejects with the thrown value',
     async ({ thrown, add, message }) => {

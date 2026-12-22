@@ -191,18 +191,20 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
   )
 
   it('clears has_errors and slot hasErrors when errors are removed', async () => {
-    const { id, nodeA, store } = setupGraphWithStore()
+    const { graph, id, nodeA, store } = setupGraphWithStore()
 
     store.recordNodeErrors(id, stepsTooBig(nodeA.id))
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
     expect(nodeA.inputs[1].hasErrors).toBe(true)
+    const canvas = attachCanvas(graph)
 
     store.recordNodeErrors(id, null)
     await nextTick()
 
     expect(nodeA.has_errors).toBeFalsy()
     expect(nodeA.inputs[1].hasErrors).toBe(false)
+    expect(canvas.dirty_canvas).toBe(true)
   })
 
   it('ignores errors recorded for another root graph with the same node id', async () => {
