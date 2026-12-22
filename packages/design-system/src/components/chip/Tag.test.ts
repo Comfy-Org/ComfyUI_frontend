@@ -109,4 +109,60 @@ describe('Tag', () => {
     )
     expect(screen.getByTestId('tag-icon')).toBeInTheDocument()
   })
+
+  describe('icon only', () => {
+    const icon = '<i data-testid="tag-icon" class="icon-[lucide--plug]" />'
+
+    it('cannot be removable', () => {
+      type Props = InstanceType<typeof Tag>['$props']
+
+      expectTypeOf<{ label: string; iconOnly: true }>().toExtend<Props>()
+      expectTypeOf<{
+        label: string
+        iconOnly: true
+        removable: true
+        removeLabel: string
+      }>().not.toExtend<Props>()
+    })
+
+    it('shows only the icon, named by its label', () => {
+      renderTag({ label: 'Claude Code', iconOnly: true }, { slots: { icon } })
+
+      const tag = screen.getByRole('img', { name: 'Claude Code' })
+      expect(tag).toContainElement(screen.getByTestId('tag-icon'))
+      expect(tag).not.toHaveTextContent('Claude Code')
+    })
+
+    it('shows its name in a tooltip on hover', async () => {
+      const user = userEvent.setup()
+      renderTag({ label: 'Claude Code', iconOnly: true }, { slots: { icon } })
+
+      await user.hover(screen.getByRole('img', { name: 'Claude Code' }))
+
+      expect(await screen.findByTestId('tooltip-text')).toHaveTextContent(
+        'Claude Code',
+      )
+    })
+
+    it('keeps button semantics when interactive', () => {
+      renderTag(
+        { label: 'Claude Code', iconOnly: true, interactive: true },
+        { slots: { icon } },
+      )
+
+      expect(
+        screen.getByRole('button', { name: 'Claude Code' }),
+      ).toHaveAttribute('tabindex', '0')
+    })
+  })
+
+  it('keeps attributes on the tag itself', () => {
+    render(Tag, {
+      props: { label: 'LoRA' },
+      attrs: { 'data-testid': 'lora-tag', role: 'listitem' },
+    })
+
+    expect(screen.getByTestId('lora-tag')).toHaveTextContent('LoRA')
+    expect(screen.getByRole('listitem')).toBe(screen.getByTestId('lora-tag'))
+  })
 })
