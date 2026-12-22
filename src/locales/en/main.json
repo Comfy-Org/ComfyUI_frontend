@@ -2670,6 +2670,7 @@
   "imageCrop": {
     "loading": "Loading...",
     "noInputImage": "No input image connected",
+    "runToSeeInputImage": "Run the workflow to see the input image",
     "cropPreviewAlt": "Crop preview",
     "ratio": "Ratio",
     "lockRatio": "Lock aspect ratio",

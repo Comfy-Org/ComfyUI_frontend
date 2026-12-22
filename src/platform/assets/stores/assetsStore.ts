@@ -55,17 +55,18 @@ import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
-const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+const INPUT_COPY_PREFIXES = [
+  'comfy.bboxes.background',
+  'comfy.compare.',
+  'comfy.crop.input',
+  'rgthree.compare.',
+]
 
-export function withoutImageCompareCopies(
-  assets: readonly AssetItem[],
-): AssetItem[] {
+export function withoutInputCopies(assets: readonly AssetItem[]): AssetItem[] {
   return assets.filter(
     (asset) =>
       !asset.tags.includes('temp') ||
-      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
-        asset.name.startsWith(prefix),
-      ),
+      !INPUT_COPY_PREFIXES.some((prefix) => asset.name.startsWith(prefix)),
   )
 }
 
@@ -193,7 +194,7 @@ export const useAssetsStore = defineStore('assets', () => {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
           flatOutputAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
@@ -201,7 +202,7 @@ export const useAssetsStore = defineStore('assets', () => {
           )
           allAssets.value = new WrappedList(
             useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
-            withoutImageCompareCopies,
+            withoutInputCopies,
           )
         } else {
           inputAssets.value = historyInputs

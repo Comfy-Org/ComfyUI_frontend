@@ -1783,7 +1783,7 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
   })
 })
 
-describe('assetsStore - Image Compare input copies', () => {
+describe('assetsStore - input copies', () => {
   it('leaves the temp copies out of the output and All asset lists', async () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(api.fetchApi).mockImplementation(async () => {
@@ -1792,6 +1792,8 @@ describe('assetsStore - Image Compare input copies', () => {
         ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
         ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
+        ['comfy.crop.input_temp_abcde_00001_.png', 'temp'],
+        ['comfy.bboxes.background_temp_abcde_00001_.png', 'temp'],
         ['comfy.compare.saved_00001_.png', 'output'],
       ].map(([name, tag]) => ({
         id: name,

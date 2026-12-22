@@ -522,6 +522,29 @@ describe('useImageCrop', () => {
     expect(vm.imageUrl).toBe('https://example.com/a.png')
   })
 
+  it.for([
+    {
+      name: 'the upstream preview over the saved input image',
+      upstream: ['https://example.com/a.png'],
+      expected: 'https://example.com/a.png',
+    },
+    {
+      name: 'the saved input image when the upstream node has no preview',
+      upstream: undefined,
+      expected: '/api/view?filename=saved.png&type=temp',
+    },
+  ])('shows $name', async ({ upstream, expected }) => {
+    vi.mocked(outputStore.getNodeImageUrls).mockReturnValue(upstream)
+    outputStore.nodeOutputs[String(cropNode.id)] = {
+      images: [{ filename: 'cropped.png', type: 'temp' }],
+      input_images: [{ filename: 'saved.png', type: 'temp' }],
+    }
+
+    const vm = await mountHarness()
+
+    expect(vm.imageUrl).toBe(expected)
+  })
+
   it('clears the preview when the image input is disconnected', async () => {
     useLinkedCropNode()
     connectImageInput()
@@ -850,6 +873,7 @@ describe('WidgetImageCrop', () => {
         imageCrop: {
           loading: 'Loading...',
           noInputImage: 'No input image connected',
+          runToSeeInputImage: 'Run the workflow to see the input image',
           cropPreviewAlt: 'Crop preview',
           ratio: 'Ratio',
           lockRatio: 'Lock aspect ratio',
@@ -861,19 +885,33 @@ describe('WidgetImageCrop', () => {
     },
   })
 
+  let cropNode: LGraphNode
+
   beforeEach(() => {
     resizeObserverCallbacks.length = 0
     const graph = createTestRootGraph()
     const source = addImageSource(graph)
-    const crop = addCropNode(graph)
-    source.connect(0, crop, 0)
-    mockCanvasNode.mockReturnValue(crop)
+    cropNode = addCropNode(graph)
+    source.connect(0, cropNode, 0)
+    mockCanvasNode.mockReturnValue(cropNode)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === source ? ['https://example.com/a.png'] : undefined,
     )
   })
 
-  it('renders empty state copy when no image URL is available', async () => {
+  it.for([
+    {
+      name: 'no input image is connected',
+      arrange: (crop: LGraphNode) => crop.disconnectInput(0),
+      message: 'No input image connected',
+    },
+    {
+      name: 'to run the workflow while the connected input has no image',
+      arrange: () => {},
+      message: 'Run the workflow to see the input image',
+    },
+  ])('tells the user $name', async ({ arrange, message }) => {
+    arrange(cropNode)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue(undefined)
     const widgetId = registerTestWidget({
       name: 'crop_region',
@@ -900,7 +938,7 @@ describe('WidgetImageCrop', () => {
       },
     })
     await flushTicks()
-    expect(screen.getByText('No input image connected')).toBeTruthy()
+    expect(screen.getByText(message)).toBeTruthy()
     unmount()
     attach.remove()
   })
