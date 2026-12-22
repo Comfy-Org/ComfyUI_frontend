@@ -638,6 +638,30 @@ describe('useSharedWorkflowUrlLoader', () => {
       setRouteQuery({ share: 'share-id-1' })
     })
 
+    it.for([
+      { reason: 'unlisted', payload: makePayload({ listed: false }) },
+      {
+        reason: 'different',
+        payload: makePayload({ shareId: 'another-share' }),
+      },
+    ])(
+      'requires confirmation for a $reason share after signup',
+      async ({ payload }) => {
+        vi.mocked(
+          useWorkflowShareService().getSharedWorkflow,
+        ).mockResolvedValue(payload)
+        mockShowLayoutDialog.mockImplementation(() => resolveDialogWithCancel())
+        const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+        await expect(loadSharedWorkflowFromUrl()).resolves.toBe('cancelled')
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(
+          useWorkflowShareService().importPublishedAssets,
+        ).not.toHaveBeenCalled()
+        expect(mockLoadGraphData).not.toHaveBeenCalled()
+      },
+    )
+
     it('copies the share and opens it with no dialog', async () => {
       vi.mocked(opensAsAppForGuest).mockReturnValue(true)
       mockLoadGraphData.mockResolvedValue(true)

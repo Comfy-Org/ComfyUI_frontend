@@ -36,7 +36,10 @@ const hub = {
   previousFullPath: encodeURIComponent('/?share=4b74c301f4b2'),
 }
 
-async function finishSignup(query: LocationQuery) {
+async function finishSignup(
+  query: LocationQuery,
+  duringLookup?: (navigate: () => Promise<unknown>) => Promise<Response>,
+) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -45,6 +48,11 @@ async function finishSignup(query: LocationQuery) {
     ],
   })
   await router.push({ path: '/cloud/signup', query })
+  if (duringLookup) {
+    vi.mocked(fetch).mockImplementationOnce(() =>
+      duringLookup(() => router.push('/?newer=1')),
+    )
+  }
   let page: ReturnType<typeof useCloudAuthPage> | undefined
   const app = createApp({
     setup() {
@@ -89,7 +97,17 @@ describe('Hub signup return', () => {
       '/api/signed_out/shares/4b74c301f4b2',
       expect.objectContaining({ credentials: 'omit' }),
     )
+    expect(takeGuestReturn('other')).toBe(false)
     expect(takeGuestReturn(share)).toBe(true)
+    expect(takeGuestReturn(share)).toBe(false)
+  })
+
+  it('leaves a newer navigation alone when the lookup finishes', async () => {
+    const path = await finishSignup(hub, async (navigate) => {
+      await navigate()
+      return Response.json({ share_id: share, listed: true })
+    })
+    expect(path).toBe('/?newer=1')
     expect(takeGuestReturn(share)).toBe(false)
   })
 

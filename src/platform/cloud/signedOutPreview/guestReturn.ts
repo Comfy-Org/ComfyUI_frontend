@@ -1,5 +1,6 @@
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { zGetSignedOutShareResponse } from '@comfyorg/ingest-types/zod'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LocationQuery } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
@@ -55,25 +56,26 @@ async function isHubShareListed(): Promise<boolean> {
         signal: createTimeoutSignal(10_000),
       },
     )
-    if (!response.ok) return false
+    if (response.status === 404) return false
+    if (!response.ok)
+      throw new Error(`Share lookup returned ${response.status}`)
     const result = zGetSignedOutShareResponse
       .pick({ share_id: true, listed: true })
-      .safeParse(await response.json())
-    return (
-      result.success &&
-      result.data.listed &&
-      result.data.share_id === HUB_SHARE_ID
-    )
-  } catch {
+      .parse(await response.json())
+    return result.listed && result.share_id === HUB_SHARE_ID
+  } catch (error) {
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'hub_return_lookup_failed',
+    })
     return false
   }
 }
 
-export async function prepareHubReturn(
+export async function canReturnFromHub(
   query: LocationQuery,
   destination: string,
-  newUserId: string,
-): Promise<void> {
+): Promise<boolean> {
   if (
     query.hub_signup !== '1' ||
     query.pilot_id !== 'seedance' ||
@@ -81,18 +83,20 @@ export async function prepareHubReturn(
     typeof query.previousFullPath !== 'string' ||
     destination !== `/?share=${HUB_SHARE_ID}`
   )
-    return
-  if (!(await isHubShareListed())) return
+    return false
+  return isHubShareListed()
+}
+
+export function rememberHubReturn(newUserId: string) {
   safeSessionStorage.setItem(HUB_RETURN_USER_KEY, newUserId)
 }
 
 export function takeHubReturn(shareId: string): boolean {
+  if (shareId !== HUB_SHARE_ID) return false
   const userId = safeSessionStorage.getItem(HUB_RETURN_USER_KEY)
   if (!userId) return false
   const removed = safeSessionStorage.remove(HUB_RETURN_USER_KEY)
   return (
-    removed.ok &&
-    shareId === HUB_SHARE_ID &&
-    useCurrentUserAccess().resolvedUserInfo.value?.id === userId
+    removed.ok && useCurrentUserAccess().resolvedUserInfo.value?.id === userId
   )
 }

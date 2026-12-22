@@ -81,7 +81,10 @@ export function useCloudAuthPage(options: {
       }
       resolveWorkspaceAccountChoice()
     }
-    await redirectAfterAuth(await newHubUserId(credential))
+    const startingQuery = route.query
+    const hubUserId = await newHubUserId(credential)
+    if (route.query !== startingQuery) return
+    await redirectAfterAuth(hubUserId)
   }
 
   const social = useSocialSignIn({

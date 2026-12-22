@@ -142,6 +142,11 @@ export function useSharedWorkflowUrlLoader() {
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
+      if (
+        action === 'copy-and-open' &&
+        (!payload.listed || payload.shareId !== shareId)
+      )
+        return showOpenSharedWorkflowDialog(shareId)
       if (isSignedOutPreview()) rememberGuestShareFiles(payload.assets)
       return { action, payload }
     } catch (error) {

@@ -90,7 +90,10 @@ function admissionOutcome(shareId: string): Promise<ProbeOutcome> {
 function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
-    probe = admissionOutcome(shareId).finally(() => probes.delete(shareId))
+    probe = admissionOutcome(shareId).then((outcome) => {
+      if (outcome !== 'unlisted') probes.delete(shareId)
+      return outcome
+    })
     probes.set(shareId, probe)
   }
   return probe
