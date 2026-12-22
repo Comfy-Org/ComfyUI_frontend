@@ -178,7 +178,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
       },
     },
   ])(
-    'marks the canvas dirty while viewing $viewing when it sets has_errors',
+    'marks the viewed canvas dirty after a reconcile while viewing $viewing',
     async ({ arrange }) => {
       const { viewed, id, store, nodeId } = arrange()
       const canvas = attachCanvas(viewed)

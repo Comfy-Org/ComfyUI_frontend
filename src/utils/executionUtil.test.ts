@@ -338,9 +338,10 @@ describe('graphToPrompt when a virtual node throws', () => {
       const earlier = nodeError([
         { type: 'value_not_in_list', message: 'bad', details: 'bad' },
       ])
-      store.recordNodeErrors(rootGraphId, { '99': earlier })
+      store.recordNodeErrors(rootGraphId, { '99': earlier }, 'job-1')
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
+      store.recordSubmissionNodeErrors(rootGraphId, {}, 'job-1')
 
       expect({
         nodeErrors: store.nodeErrorsFor(rootGraphId),

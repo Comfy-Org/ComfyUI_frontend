@@ -842,20 +842,6 @@ describe('recordSubmissionNodeErrors', () => {
 
     expect(store.nodeErrorsFor(id)).toEqual(later)
   })
-
-  it("an empty acceptance keeps the job's errors after a build adds its own", () => {
-    const store = useExecutionErrorStore()
-    const { id } = createRoot()
-    const build = {
-      '5': nodeError([validationError('exception_during_validation')]),
-    }
-    store.recordNodeErrors(id, errors, 'job-1')
-    store.addNodeErrors(id, build)
-
-    store.recordSubmissionNodeErrors(id, {}, 'job-1')
-
-    expect(store.nodeErrorsFor(id)).toEqual({ ...errors, ...build })
-  })
 })
 
 describe('submission refusal outlives earlier jobs', () => {
@@ -1299,6 +1285,27 @@ describe('absorbed-error retirement on candidate resolution', () => {
       '1': nodeError([absorbedError(), blockingError()]),
     })
     await nextTick()
+
+    modelStore.setMissingModels(id, [])
+    await nextTick()
+
+    expect(store.nodeErrorsFor(id)?.['1'].errors).toEqual([blockingError()])
+  })
+
+  it('retires an absorbed error that a merge kept while its candidate was unverified', async () => {
+    const store = useExecutionErrorStore()
+    const modelStore = useMissingModelStore()
+    const { id } = createRoot()
+    modelStore.setMissingModels(id, [absorbedModelCandidate()])
+    store.recordNodeErrors(id, {
+      '1': nodeError([absorbedError(), blockingError()]),
+    })
+    await nextTick()
+    modelStore.setMissingModels(id, [
+      { ...absorbedModelCandidate(), isMissing: undefined },
+    ])
+    await nextTick()
+    store.mergeNodeErrors(id, { '5': nodeError([blockingError()]) })
 
     modelStore.setMissingModels(id, [])
     await nextTick()

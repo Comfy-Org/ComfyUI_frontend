@@ -7,7 +7,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** Marks the virtual node whose `applyToGraph` threw while `graph`'s prompt was built. */
+/** Marks the virtual node whose `applyToGraph` threw while `graph`'s prompt was built, and opens the overlay if it is viewed. */
 export function recordVirtualNodeFailure(
   graph: LGraph,
   { id, type }: Pick<ExecutableLGraphNode, 'id' | 'type'>,
@@ -16,7 +16,7 @@ export function recordVirtualNodeFailure(
   const message = getErrorMessage(error) ?? ''
   const rootGraphId = toRootGraphId(graph.rootGraph.id)
   const executionErrorStore = useExecutionErrorStore()
-  executionErrorStore.addNodeErrors(rootGraphId, {
+  executionErrorStore.mergeNodeErrors(rootGraphId, {
     [id]: {
       class_type: type,
       dependent_outputs: [],
