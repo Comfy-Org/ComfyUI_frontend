@@ -47,10 +47,7 @@ const AssetsListItemStub = defineComponent({
     previewAlt: { type: String, default: '' },
     iconName: { type: String, default: undefined },
     iconClass: { type: String, default: undefined },
-    primaryText: { type: String, default: undefined },
-    secondaryText: { type: String, default: undefined },
-    progressTotalPercent: { type: Number, default: undefined },
-    progressCurrentPercent: { type: Number, default: undefined },
+    iconWrapperClass: { type: String, default: undefined },
   },
   setup(_, { emit }) {
     return { emitPreviewClick: () => emit('preview-click') }
@@ -58,9 +55,11 @@ const AssetsListItemStub = defineComponent({
   template: `
     <div class="assets-list-item-stub"
          :data-preview-url="previewUrl"
-         :data-is-video="isVideoPreview">
+         :data-is-video="isVideoPreview"
+         :data-icon-class="iconWrapperClass">
       <slot name="leading" />
-      <span>{{ primaryText }}</span>
+      <slot name="primary" />
+      <slot name="secondary" />
       <button data-testid="preview-trigger" @click="emitPreviewClick" />
       <i v-if="iconName && !previewUrl" :class="iconName" @click="emitPreviewClick" />
       <slot name="actions" />
@@ -198,6 +197,86 @@ describe('JobAssetsList', () => {
     expect(screen.getByText('Yesterday')).toBeTruthy()
     expect(container.querySelector('[data-job-id="job-1"]')).not.toBeNull()
     expect(container.querySelector('[data-job-id="job-2"]')).not.toBeNull()
+  })
+
+  it('names a run like the card does, with its progress along the edge', () => {
+    renderJobAssetsList({
+      jobs: [
+        buildJob({
+          state: 'running',
+          title: 'Total: 70%',
+          runName: 'Product shots',
+          runningNodeName: 'KSampler',
+          progressTotalPercent: 70,
+          progressCurrentPercent: 52,
+        }),
+      ],
+    })
+
+    expect(screen.getByText('Product shots')).toBeInTheDocument()
+    expect(screen.getByText('70% · KSampler 52%')).toBeInTheDocument()
+    expect(screen.getByTestId('job-row-progress')).toHaveStyle({
+      transform: 'scaleX(0.7)',
+    })
+  })
+
+  it('shows a thumbnail on a run only while it sends a live preview', async () => {
+    const run = buildJob({ state: 'running', taskRef: createTaskRef() })
+    const { container, rerender } = renderJobAssetsList({ jobs: [run] })
+    const item = () => container.querySelector('.assets-list-item-stub')
+    expect(item()).toHaveAttribute('data-icon-class', 'hidden')
+
+    await rerender({
+      displayedJobGroups: [
+        {
+          key: 'today',
+          label: 'Today',
+          items: [{ ...run, iconImageUrl: 'blob:live' } as JobListItem],
+        },
+      ],
+    })
+    expect(item()).not.toHaveAttribute('data-icon-class')
+    expect(item()).toHaveAttribute('data-preview-url', 'blob:live')
+  })
+
+  it('keeps the title of a completed job, with no progress', () => {
+    renderJobAssetsList({
+      jobs: [buildJob({ title: 'Completed in 10s', runName: 'Portrait' })],
+    })
+
+    expect(screen.getByText('Completed in 10s')).toBeInTheDocument()
+    expect(screen.queryByText('Portrait')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('job-row-progress')).not.toBeInTheDocument()
+  })
+
+  it('offers to show another running job on the canvas, and marks the one there', async () => {
+    const { container } = renderJobAssetsList({
+      jobs: [
+        buildJob({
+          id: 'other',
+          state: 'running',
+          runName: 'Product shots',
+          canFocus: true,
+        }),
+        buildJob({
+          id: 'shown',
+          state: 'running',
+          title: 'Running',
+          meta: '',
+          runName: 'Portrait',
+          isOnCanvas: true,
+        }),
+      ],
+    })
+
+    expect(screen.getByText('Running · On canvas')).toBeInTheDocument()
+
+    await fireEvent.mouseEnter(
+      container.querySelector('[data-job-id="other"]')!,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show Product shots on canvas' }),
+    ).toBeInTheDocument()
   })
 
   it('lets keyboard users focus the scroll container', async () => {

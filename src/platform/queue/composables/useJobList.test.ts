@@ -253,6 +253,29 @@ describe('useJobList', () => {
     ])
   })
 
+  it('names runs by their workflow and finds them by that name', async () => {
+    useExecutionStore().jobIdToSessionWorkflowPath = new Map([
+      ['a', 'workflows/Portrait.json'],
+      ['b', 'workflows/Poster.json'],
+    ])
+    useQueueStore().pendingTasks = [
+      createTask({ id: 'a', create_time: 1000 }),
+      createTask({ id: 'b', create_time: 2000 }),
+    ]
+
+    const { jobItems, filteredTasks, searchQuery } = initComposable()
+    await flush()
+    expect(jobItems.value.map(({ runName }) => runName)).toEqual([
+      'Poster',
+      'Portrait',
+    ])
+
+    searchQuery.value = 'portr'
+    await flush()
+    await vi.advanceTimersByTimeAsync(150)
+    expect(filteredTasks.value.map(({ jobId }) => jobId)).toEqual(['a'])
+  })
+
   it('filters by job tab and resets failed tab when failures disappear', async () => {
     useQueueStore().historyTasks = [
       createTask({ id: 'c', priority: 3, status: 'completed' }),

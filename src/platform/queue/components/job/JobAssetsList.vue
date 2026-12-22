@@ -27,16 +27,15 @@
         >
           <div
             :data-job-id="row.job.id"
-            class="h-12"
+            class="relative h-12 overflow-hidden rounded-lg"
             @mouseenter="onJobEnter(row.job, $event)"
             @mouseleave="onJobLeave(row.job.id)"
           >
             <AssetsListItem
               :class="
                 cn(
-                  'size-full shrink-0 cursor-default text-foreground transition-colors hover:bg-accent',
-                  row.job.state === 'running' && 'bg-secondary',
-                  row.job.isFocused && 'ring-1 ring-primary ring-inset',
+                  'size-full shrink-0 cursor-default gap-3 pr-1.5 pl-3 text-foreground transition-colors hover:bg-secondary/80',
+                  row.job.state === 'running' && 'bg-foreground/4',
                   row.job.canFocus && 'cursor-pointer',
                 )
               "
@@ -45,10 +44,7 @@
               :preview-alt="row.job.title"
               :icon-name="row.job.iconName ?? iconForJobState(row.job.state)"
               :icon-class="getJobIconClass(row.job)"
-              :primary-text="row.job.title"
-              :secondary-text="row.job.meta"
-              :progress-total-percent="row.job.progressTotalPercent"
-              :progress-current-percent="row.job.progressCurrentPercent"
+              :icon-wrapper-class="hasThumbnail(row.job) ? undefined : 'hidden'"
               @contextmenu.prevent.stop="$emit('menu', row.job, $event)"
               @dblclick.stop="emitViewItem(row.job)"
               @preview-click="emitViewItem(row.job)"
@@ -62,20 +58,79 @@
                   @update:model-value="toggleSelected(row.job.id, $event)"
                 />
               </template>
-              <template v-if="hoveredJobId === row.job.id" #actions>
-                <Button
-                  v-if="isCancelable(row.job)"
-                  variant="destructive"
-                  size="icon"
-                  :aria-label="t('g.cancel')"
-                  @click.stop="emitCancelItem(row.job)"
+              <template #primary>
+                <span
+                  class="block truncate text-sm/5"
+                  :title="rowTitle(row.job)"
                 >
-                  <i class="icon-[lucide--x]" />
-                </Button>
+                  {{ rowTitle(row.job) }}
+                </span>
+              </template>
+              <template #secondary>
+                <span
+                  class="-mt-1 flex items-center gap-1 text-xs/4 text-muted-foreground"
+                >
+                  <i
+                    v-if="subtitleIcon(row.job)"
+                    :class="cn('size-3 shrink-0', subtitleIcon(row.job))"
+                    aria-hidden
+                  />
+                  <span class="truncate" :title="rowSubtitle(row.job)">
+                    {{ rowSubtitle(row.job) }}
+                  </span>
+                </span>
+              </template>
+              <template v-if="hoveredJobId === row.job.id" #actions>
+                <TextTooltip
+                  v-if="row.job.canFocus"
+                  :text="t('queueStatus.showOnCanvasTooltip')"
+                  side="top"
+                >
+                  <Button
+                    variant="muted-textonly"
+                    size="icon"
+                    :class="rowActionClass"
+                    :aria-label="
+                      t('queueStatus.showOnCanvas', {
+                        title: rowTitle(row.job),
+                      })
+                    "
+                    @click.stop="focusJob(row.job)"
+                  >
+                    <i class="icon-[lucide--eye]" aria-hidden />
+                  </Button>
+                </TextTooltip>
+                <TextTooltip
+                  v-if="isCancelable(row.job)"
+                  :text="
+                    row.job.state === 'pending'
+                      ? t('queueStatus.removeFromQueueTooltip')
+                      : t('queueStatus.stopRunTooltip')
+                  "
+                  side="top"
+                >
+                  <Button
+                    variant="muted-textonly"
+                    size="icon"
+                    :class="rowActionClass"
+                    :aria-label="t('g.cancel')"
+                    @click.stop="emitCancelItem(row.job)"
+                  >
+                    <i
+                      :class="
+                        row.job.state === 'pending'
+                          ? 'icon-[lucide--x]'
+                          : 'icon-[lucide--square] size-3.5'
+                      "
+                      aria-hidden
+                    />
+                  </Button>
+                </TextTooltip>
                 <Button
                   v-else-if="isFailedDeletable(row.job)"
-                  variant="destructive"
+                  variant="muted-textonly"
                   size="icon"
+                  :class="rowActionClass"
                   :aria-label="t('g.delete')"
                   @click.stop="emitDeleteItem(row.job)"
                 >
@@ -98,8 +153,9 @@
                   {{ t('menuLabels.View') }}
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="muted-textonly"
                   size="icon"
+                  :class="rowActionClass"
                   :aria-label="t('g.more')"
                   @click.stop="$emit('menu', row.job, $event)"
                 >
@@ -107,6 +163,14 @@
                 </Button>
               </template>
             </AssetsListItem>
+            <!-- The same edge as a run in the card under Run. -->
+            <span
+              v-if="rowProgress(row.job) !== undefined"
+              class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-foreground/60 transition-transform duration-200 ease-out"
+              :style="{ transform: `scaleX(${rowProgress(row.job)! / 100})` }"
+              data-testid="job-row-progress"
+              aria-hidden
+            />
           </div>
         </div>
       </template>
@@ -131,6 +195,7 @@ import {
 } from '@comfyorg/api-client/results/resultItem'
 import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { VirtualItem } from '@tanstack/vue-virtual'
 import { useVirtualizer } from '@tanstack/vue-virtual'
@@ -154,12 +219,15 @@ import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
 import type { VirtualJobRow } from './buildVirtualJobRows'
+import { jobRowSubtitle } from './jobRowSubtitle'
 
 const HEADER_ROW_HEIGHT = 20
 const GROUP_ROW_GAP = 16
-const JOB_ROW_HEIGHT = 48
+/** A 48px row and the 6px gap that the card has. */
+const JOB_ROW_HEIGHT = 54
 const DETAILS_SHOW_DELAY_MS = 200
 const DETAILS_HIDE_DELAY_MS = 150
+const rowActionClass = 'hover:bg-background/80 hover:text-foreground'
 
 defineOptions({
   inheritAttrs: false,
@@ -470,6 +538,38 @@ function onPopoverOpenChange(open: boolean) {
     resetActiveDetails()
   }
 }
+
+const hasResult = (job: JobListItem) => job.state === 'completed'
+
+/** A run has one only while it sends a live preview. */
+const hasThumbnail = (job: JobListItem) =>
+  hasResult(job) || job.iconImageUrl !== undefined
+
+const rowTitle = (job: JobListItem) =>
+  hasResult(job) ? job.title : (job.runName ?? t('g.untitled'))
+
+/** With nothing to switch to, marking the run on the canvas is noise. */
+const canSwitchRun = computed(() =>
+  displayedJobGroups.some(({ items }) => items.some((job) => job.canFocus)),
+)
+
+const rowSubtitle = (job: JobListItem) =>
+  hasResult(job)
+    ? job.meta
+    : jobRowSubtitle(job, t, {
+        showsOnCanvas: job.isOnCanvas && canSwitchRun.value,
+      })
+
+function subtitleIcon(job: JobListItem): string | undefined {
+  if (job.state === 'failed')
+    return 'icon-[lucide--circle-alert] text-destructive'
+  if (job.state === 'cancelled') return 'icon-[lucide--circle-slash]'
+  if (job.state === 'held') return 'icon-[lucide--circle-pause]'
+  return undefined
+}
+
+const rowProgress = (job: JobListItem) =>
+  job.isDownloadingModel ? job.progressCurrentPercent : job.progressTotalPercent
 
 function getJobIconClass(job: JobListItem): string | undefined {
   const iconName = job.iconName ?? iconForJobState(job.state)

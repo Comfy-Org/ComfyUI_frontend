@@ -2,16 +2,14 @@ import { useNow, useTimeoutFn } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { WaitReason } from '@/platform/queue/components/capacity/runCapacity'
-import { waitReasonKey } from '@/platform/queue/components/capacity/runCapacity'
 import { useWaitReasons } from '@/platform/queue/components/capacity/useRunCapacity'
 import type {
   JobListItem,
   JobState,
 } from '@/platform/queue/presentation/queueDisplay'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useExecutionStore } from '@/stores/executionStore'
 
+import { queuedSubtitles } from './queuedSubtitles'
 import { formatRunningSubtitle } from './queueStatusFormat'
 import {
   readJobMemory,
@@ -20,6 +18,7 @@ import {
 } from './queueStatusJobMemory'
 import type { JobMemory, RememberedJob } from './queueStatusJobMemory'
 import type { BatchOutcome, RunRow } from './queueStatusTypes'
+import { useRunNames } from './useRunNames'
 
 /** How long the chip says how the batch ended before it goes idle. */
 const OUTCOME_LINGER_MS = 3000
@@ -31,7 +30,7 @@ const isActive = (job: JobListItem) => isRunning(job) || job.state === 'pending'
 /** The current batch as rows, and how it ended once it drains. */
 export function useQueueRuns(getJobs: () => JobListItem[]) {
   const { t } = useI18n()
-  const executionStore = useExecutionStore()
+  const { workflowName } = useRunNames()
   const waitReasons = useWaitReasons()
   const { canCancelJob } = useProjectPermissions()
   const now = useNow({ interval: 1000 })
@@ -61,16 +60,6 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     return stoppedIds.has(id) && state !== 'completed' ? 'cancelled' : state
   }
   watch(getJobs, recordBatch, { immediate: true })
-
-  function workflowName(jobId: string): string | undefined {
-    const open = executionStore.openWorkflowForJob(jobId)
-    if (open) return open.filename
-    return executionStore.jobIdToSessionWorkflowPath
-      .get(jobId)
-      ?.split('/')
-      .pop()
-      ?.replace(/\.json$/i, '')
-  }
 
   const remembered = reactive<JobMemory>(readJobMemory())
   function remember(id: string, update: RememberedJob) {
@@ -130,29 +119,21 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     }
   }
 
-  const planHeldIds = computed(() =>
-    activeIds.value.filter((id) => waitReasons.value.get(id) === 'plan'),
+  const subtitles = computed(() =>
+    queuedSubtitles(
+      activeJobs.value.filter((job) => !isRunning(job)).map(({ id }) => id),
+      waitReasons.value,
+      t,
+    ),
   )
-  /** Only plan waits have a place: other limits also hold runs we cannot see. */
-  function heldSubtitle(id: string, reason: WaitReason): string {
-    const label = t(waitReasonKey(reason))
-    if (reason !== 'plan') return label
-    const position = planHeldIds.value.indexOf(id) + 1
-    return t('queueStatus.heldPosition', { reason: label, position })
-  }
 
-  function queuedRow(job: JobListItem, index: number): RunRow {
-    const reason = waitReasons.value.get(job.id)
-    const position =
-      index === 0
-        ? t('queueStatus.nextUp')
-        : t('queueStatus.queuedPosition', { position: index + 1 })
+  function queuedRow(job: JobListItem): RunRow {
     return {
       ...baseRow(job.id),
       canCancel: canCancelJob(job.taskRef?.job),
       status: 'queued',
-      held: reason !== undefined,
-      subtitle: reason ? heldSubtitle(job.id, reason) : position,
+      held: waitReasons.value.has(job.id),
+      subtitle: subtitles.value.get(job.id) ?? '',
     }
   }
 
