@@ -284,15 +284,22 @@ describe('LiveGraphApplier host value array with an input only the document prom
           hasFrameDoc: true,
           onRootGraph: true,
           docTypeMatches: true,
-          docPromotedNames: ['seed', 'noise_seed', 'steps'],
-          livePromotedNames: ['seed', 'steps'],
-          liveDeclaredNames: expect.arrayContaining([
-            'noise_seed',
-            'seed',
-            'steps',
-          ]),
+          docNames: 'read',
+          docPromotedCount: 3,
+          livePromotedCount: 2,
+          liveDeclaredCount: 3,
+          docOnlyCount: 1,
+          docOnlyDeclaredLiveCount: 1,
+          liveMissingFromDocCount: 0,
         }),
       }),
     )
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.find(
+        ([, options]) =>
+          options?.errorType === 'agent_graph_host_widgets_mismatch',
+      )
+    expect(JSON.stringify(reported?.[1])).not.toContain('noise_seed')
   })
 })

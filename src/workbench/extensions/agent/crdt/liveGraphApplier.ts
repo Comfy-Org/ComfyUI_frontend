@@ -2831,8 +2831,9 @@ export class LiveGraphApplier {
       afterConfigurePromotedIds: readonly string[]
     },
   ): void {
+    const pairingShape = this.hostWidgetPairingShape(node, widgets)
     this.reportOnce(
-      `host-widgets:${mode}:${String(node.id)}`,
+      `host-widgets:${mode}:${String(node.id)}:${pairingShape.docNamedRefusal}`,
       `Subgraph host ${String(node.id)} (${node.type}) carries ${actual} opaque widget values for ${expected} promoted widgets`,
       'agent_graph_host_widgets_mismatch',
       {
@@ -2842,7 +2843,7 @@ export class LiveGraphApplier {
         actual,
         mode,
         ...identity,
-        ...this.hostWidgetNameDiagnostics(node, widgets),
+        ...pairingShape,
       },
     )
   }
@@ -2959,7 +2960,6 @@ export class LiveGraphApplier {
     return 'entries' in pairing ? pairing.entries : null
   }
 
-  /** `refusal` names the first check that kept the array from pairing by document name. */
   private docNamedHostPairing(
     node: LGraphNode,
     widgets: readonly unknown[],
@@ -2990,32 +2990,57 @@ export class LiveGraphApplier {
     return { entries }
   }
 
-  /** Names that decide whether a mismatched array can pair by document name. */
-  private hostWidgetNameDiagnostics(
+  private hostWidgetPairingShape(
     node: LGraphNode,
     widgets: DocNode['widgets'],
-  ): Record<string, unknown> {
-    if (!node.isSubgraphNode()) return {}
+  ): { docNamedRefusal: string } & Record<string, unknown> {
+    const pairing =
+      Array.isArray(widgets) && node.isSubgraphNode()
+        ? this.docNamedHostPairing(node, widgets)
+        : {
+            refusal: Array.isArray(widgets) ? 'not_subgraph_host' : 'not_array',
+          }
+    const docNamedRefusal = 'refusal' in pairing ? pairing.refusal : 'paired'
+    if (!node.isSubgraphNode()) return { docNamedRefusal }
     const doc = this.frameDocs.at(-1)
     const docNode = doc ? nodesMap(doc).get(String(node.id)) : undefined
     const docShape = doc ? readDocPromotedWidgets(doc, String(node.id)) : null
-    const pairing = Array.isArray(widgets)
-      ? this.docNamedHostPairing(node, widgets)
-      : { refusal: 'not_array' }
+    const docNames = docShape?.promotedNames
+    const livePromoted = new Set(
+      promotedInputs(node).map((input) => input.name),
+    )
+    const liveDeclared = new Set(
+      node.subgraph.inputs.map((input) => input.name),
+    )
+    const docOnly = Array.isArray(docNames)
+      ? docNames.filter((name) => !livePromoted.has(name))
+      : []
     return {
-      docNamedRefusal: 'refusal' in pairing ? pairing.refusal : 'paired',
+      docNamedRefusal,
       hasFrameDoc: doc !== undefined,
       onRootGraph: node.graph?.isRootGraph === true,
       docTypeMatches: docNode?.get('type') === node.type,
-      docPromotedNames:
+      docNames:
         docShape === null
           ? 'no_doc_node'
-          : docShape.promotedNames === undefined
+          : docNames === undefined
             ? 'no_definition'
-            : docShape.promotedNames,
-      docDeclaredNames: docShape?.declaredNames ?? null,
-      livePromotedNames: promotedInputs(node).map((input) => input.name),
-      liveDeclaredNames: node.subgraph.inputs.map((input) => input.name),
+            : docNames === null
+              ? 'unreadable'
+              : 'read',
+      docPromotedCount: Array.isArray(docNames) ? docNames.length : null,
+      docDistinctPromotedCount: Array.isArray(docNames)
+        ? new Set(docNames).size
+        : null,
+      docDeclaredCount: docShape?.declaredNames.length ?? null,
+      livePromotedCount: livePromoted.size,
+      liveDeclaredCount: liveDeclared.size,
+      docOnlyCount: docOnly.length,
+      docOnlyDeclaredLiveCount: docOnly.filter((name) => liveDeclared.has(name))
+        .length,
+      liveMissingFromDocCount: Array.isArray(docNames)
+        ? [...livePromoted].filter((name) => !docNames.includes(name)).length
+        : null,
     }
   }
 
