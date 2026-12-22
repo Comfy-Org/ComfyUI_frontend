@@ -1,7 +1,5 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-
 import overflowPlainWorkflow from '@e2e/assets/agent/overflow-widget-plain-node.json' with { type: 'json' }
 
 export const OVERFLOW_PLAIN_NODE_TYPE = 'TestCatalogShortPlainNode'
@@ -13,7 +11,7 @@ export const OVERFLOW_PLAIN_MESSAGE_ID = 'a1b2c3d4-e5f6-4789-8a9b-0c1d2e3f4a5b'
 function intSlider(value: number): InputSpec {
   return [
     'INT',
-    { default: value, min: 0, max: 100, step: 1, display: 'slider' }
+    { default: value, min: 0, max: 100, step: 1, display: 'slider' },
   ]
 }
 
@@ -31,14 +29,14 @@ export const overflowPlainNodeDef: ComfyNodeDef = {
   input: {
     required: {
       known: intSlider(10),
-      added_after_catalog: intSlider(20)
-    }
+      added_after_catalog: intSlider(20),
+    },
   },
-  input_order: { required: ['known', 'added_after_catalog'] }
+  input_order: { required: ['known', 'added_after_catalog'] },
 }
 
 export const overflowPlainCatalog: WidgetCatalog = {
-  types: { [OVERFLOW_PLAIN_NODE_TYPE]: { widget_order: ['known'] } }
+  types: { [OVERFLOW_PLAIN_NODE_TYPE]: { widget_order: ['known'] } },
 }
 
 export const overflowPlainSeed = overflowPlainWorkflow as WorkflowJSON

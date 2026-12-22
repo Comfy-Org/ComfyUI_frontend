@@ -180,8 +180,8 @@ The alternative would have been breaking all existing extensions or staying with
 1. Copy your extension to `src/extensions/core/` (see [Core Extensions Documentation](./core.md) for existing core extensions and architecture)
 2. Update imports to relative paths, and call `useApp()` wherever the extension used `app`:
    ```javascript
-   import { useApp } from '../../scripts/appInstance'
    import { api } from '../../scripts/api'
+   import { useApp } from '../../scripts/appInstance'
    ```
 3. Export the extension object instead of calling `app.registerExtension`, and add it to the ordered list in `src/extensions/core/index.ts`
 4. Test with hot reload working

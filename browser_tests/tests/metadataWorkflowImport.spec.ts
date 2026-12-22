@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { metadataFixturePath } from '@e2e/fixtures/utils/paths'
 
@@ -23,7 +23,7 @@ const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.mp3', parser: 'mp3' },
   { fileName: 'with_metadata.opus', parser: 'ogg' },
   { fileName: 'with_metadata.mp4', parser: 'isobmff' },
-  { fileName: 'with_metadata.webm', parser: 'ebml (webm)' }
+  { fileName: 'with_metadata.webm', parser: 'ebml (webm)' },
 ] as const
 
 // NaN-variant fixtures embed only an API-format prompt containing bare
@@ -38,7 +38,7 @@ const NAN_FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_nan_metadata.mp3', parser: 'mp3' },
   { fileName: 'with_nan_metadata.opus', parser: 'ogg' },
   { fileName: 'with_nan_metadata.mp4', parser: 'isobmff' },
-  { fileName: 'with_nan_metadata.webm', parser: 'ebml (webm)' }
+  { fileName: 'with_nan_metadata.webm', parser: 'ebml (webm)' },
 ] as const
 
 test.describe(
@@ -52,11 +52,11 @@ test.describe(
 
     for (const { fileName, parser } of FIXTURES) {
       test(`loads embedded workflow from ${fileName} (${parser})`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step(`drop ${fileName} on canvas`, async () => {
           await comfyPage.dragDrop.dragAndDropFilePath(
-            metadataFixturePath(fileName)
+            metadataFixturePath(fileName),
           )
         })
 
@@ -67,68 +67,68 @@ test.describe(
             await comfyPage.nodeOps.getNodeRefsByType('KSampler')
           expect(
             ksamplers,
-            'exactly one KSampler should have been loaded from the fixture'
+            'exactly one KSampler should have been loaded from the fixture',
           ).toHaveLength(1)
         })
       })
     }
 
     test('opens a JPEG XL workflow with the workflow file input', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect(comfyPage.workflowUploadInput).toHaveAttribute(
         'accept',
-        /(?:^|,)\.jxl(?:,|$)/
+        /(?:^|,)\.jxl(?:,|$)/,
       )
       await comfyPage.workflowUploadInput.setInputFiles(
-        metadataFixturePath('with_metadata.jxl')
+        metadataFixturePath('with_metadata.jxl'),
       )
 
       await comfyPage.expectNodeCount(1)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler'),
       ).toHaveLength(1)
     })
 
     test('drops a PNG and JPEG XL together as images without opening their workflows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.dragDrop.dropFilesOn(comfyPage.canvas, [
         metadataFixturePath('with_metadata.png'),
-        metadataFixturePath('with_metadata.jxl')
+        metadataFixturePath('with_metadata.jxl'),
       ])
       await comfyPage.expectNodeCount(3)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+        await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
       ).toHaveLength(2)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('BatchImagesNode')
+        await comfyPage.nodeOps.getNodeRefsByType('BatchImagesNode'),
       ).toHaveLength(1)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler'),
       ).toHaveLength(0)
     })
 
     for (const fileType of ['', 'application/octet-stream']) {
       test(`Alt-drop loads JPEG XL as an image with MIME ${fileType || 'unset'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.dragDrop.dragAndDropExternalResource({
           filePath: metadataFixturePath('with_metadata.jxl'),
           fileType,
           altKey: true,
-          waitForUpload: true
+          waitForUpload: true,
         })
         await comfyPage.expectNodeCount(1)
         expect(
-          await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+          await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
         ).toHaveLength(1)
       })
     }
 
     test('reports an unreadable JPEG XL and can open the next file', async ({
       comfyPage,
-      page
+      page,
     }) => {
       await page.evaluate(() => {
         const originalSlice = File.prototype.slice
@@ -145,30 +145,30 @@ test.describe(
       await comfyPage.workflowUploadInput.setInputFiles({
         name: 'unreadable.jxl',
         mimeType: 'image/jxl',
-        buffer: Buffer.alloc(12)
+        buffer: Buffer.alloc(12),
       })
       await expect(
-        comfyPage.toast.withText('Unable to read unreadable.jxl')
+        comfyPage.toast.withText('Unable to read unreadable.jxl'),
       ).toBeVisible()
       await comfyPage.expectNodeCount(0)
 
       await comfyPage.workflowUploadInput.setInputFiles(
-        metadataFixturePath('with_metadata.jxl')
+        metadataFixturePath('with_metadata.jxl'),
       )
       await comfyPage.expectNodeCount(1)
       expect(
-        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler'),
       ).toHaveLength(1)
       expect(await page.pageErrors()).toEqual([])
     })
 
     for (const { fileName, parser } of NAN_FIXTURES) {
       test(`loads Python JSON prompt with NaN/Infinity from ${fileName} (${parser})`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step(`drop ${fileName} on canvas`, async () => {
           await comfyPage.dragDrop.dragAndDropFilePath(
-            metadataFixturePath(fileName)
+            metadataFixturePath(fileName),
           )
         })
 
@@ -179,7 +179,7 @@ test.describe(
             await comfyPage.nodeOps.getNodeRefsByType('KSampler')
           expect(
             ksamplers,
-            'exactly one KSampler should have been loaded from the NaN-laden prompt'
+            'exactly one KSampler should have been loaded from the NaN-laden prompt',
           ).toHaveLength(1)
         })
 
@@ -190,7 +190,7 @@ test.describe(
             const widget = await ksampler.getWidgetByName(widgetName)
             expect(
               await widget.getValue(),
-              `${widgetName} should be 0 after NaN coercion to null`
+              `${widgetName} should be 0 after NaN coercion to null`,
             ).toBe(0)
           }
         })
@@ -205,7 +205,7 @@ test.describe(
             bubbles: true,
             cancelable: true,
             clientX: 0,
-            clientY: 0
+            clientY: 0,
           }
           const dragOverEvent = new DragEvent('dragover', eventOptions)
           el.dispatchEvent(dragOverEvent)
@@ -216,7 +216,7 @@ test.describe(
       await test.step('drop media on topbar', async () => {
         await comfyPage.dragDrop.dragAndDropFilePath(
           metadataFixturePath('with_metadata.png'),
-          { dropPosition: { x: 0, y: 0 }, preserveNativePropagation: true }
+          { dropPosition: { x: 0, y: 0 }, preserveNativePropagation: true },
         )
       })
 
@@ -226,7 +226,7 @@ test.describe(
         const ksamplers = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
         expect(
           ksamplers,
-          'exactly one KSampler should have been loaded from the fixture'
+          'exactly one KSampler should have been loaded from the fixture',
         ).toHaveLength(1)
       })
     })
@@ -234,20 +234,20 @@ test.describe(
     test(
       'uploads a PNG after skipping corrupt compressed metadata',
       {
-        tag: '@canvas'
+        tag: '@canvas',
       },
       async ({ comfyPage, page }) => {
         await comfyPage.dragDrop.dragAndDropFilePath(
           metadataFixturePath('corrupt_compressed_itxt.png'),
-          { waitForUpload: true }
+          { waitForUpload: true },
         )
 
         await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
         expect(
-          await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+          await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
         ).toHaveLength(1)
         expect(await page.pageErrors()).toEqual([])
-      }
+      },
     )
-  }
+  },
 )

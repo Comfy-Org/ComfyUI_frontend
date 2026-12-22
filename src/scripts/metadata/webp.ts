@@ -19,7 +19,7 @@ export function getFromWebpFile(file: File) {
       while (offset < webp.length) {
         const chunk_length = dataView.getUint32(offset + 4, true)
         const chunk_type = String.fromCharCode(
-          ...webp.slice(offset, offset + 4)
+          ...webp.slice(offset, offset + 4),
         )
         if (chunk_type === 'EXIF') {
           let exifOffset = offset + 8
@@ -32,7 +32,7 @@ export function getFromWebpFile(file: File) {
             exifLength -= 6
           }
           return readExifText(
-            webp.subarray(exifOffset, exifOffset + exifLength)
+            webp.subarray(exifOffset, exifOffset + exifLength),
           )
         }
 

@@ -6,7 +6,7 @@ import {
   validateCuratedCloudOverlay,
   validateCloudExtensionSentinels,
   validateObjectInfoSnapshot,
-  validateSupportedNodesDoc
+  validateSupportedNodesDoc,
 } from './cloud-manifest'
 
 const sourceHeader = `# Source: https://github.com/Comfy-Org/cloud/blob/${'a'.repeat(40)}/comfy-complete/supported_nodes.yaml
@@ -20,13 +20,13 @@ describe('cloud manifest provenance', () => {
       {
         labels: [],
         node_packs: [
-          { name: 'example-pack', version: '1.2.3', web_directory: 'web' }
-        ]
+          { name: 'example-pack', version: '1.2.3', web_directory: 'web' },
+        ],
       },
       {
-        ExampleNode: { python_module: 'custom_nodes.example-pack' }
+        ExampleNode: { python_module: 'custom_nodes.example-pack' },
       },
-      source
+      source,
     )
 
     expect(manifest.source).toEqual(source)
@@ -37,12 +37,12 @@ describe('cloud manifest provenance', () => {
 
   it('rejects a snapshot without an immutable source header', () => {
     expect(() =>
-      sourceFromSupportedNodesHeader('# Imported: 2026-08-14')
+      sourceFromSupportedNodesHeader('# Imported: 2026-08-14'),
     ).toThrow(/Source/)
     expect(() =>
       sourceFromSupportedNodesHeader(
-        `# Source: https://github.com/Comfy-Org/cloud/blob/${'a'.repeat(40)}/supported_nodes.yaml\n# Imported: 2026-02-31`
-      )
+        `# Source: https://github.com/Comfy-Org/cloud/blob/${'a'.repeat(40)}/supported_nodes.yaml\n# Imported: 2026-02-31`,
+      ),
     ).toThrow(/real ISO date/)
   })
 
@@ -54,10 +54,10 @@ describe('cloud manifest provenance', () => {
           {
             name: 'example-pack',
             version: '1.2.3',
-            web_directory: '../web'
-          }
-        ]
-      })
+            web_directory: '../web',
+          },
+        ],
+      }),
     ).toThrow(/safe relative path/)
   })
 })
@@ -68,18 +68,18 @@ describe('cloud run overlay', () => {
       validateCuratedCloudOverlay({
         pack: {
           workflow: 'assets/customNodes/example.json',
-          tiers: ['load', 'run']
-        }
-      })
+          tiers: ['load', 'run'],
+        },
+      }),
     ).toThrow(/expectedRunnableCount/)
     expect(() =>
       validateCuratedCloudOverlay({
         pack: {
           workflow: 'assets/customNodes/example.json',
           tiers: ['load', 'run'],
-          expectedRunnableCount: 1
-        }
-      })
+          expectedRunnableCount: 1,
+        },
+      }),
     ).toThrow(/expectedRunnableNodeTypesSha256/)
   })
 
@@ -88,7 +88,7 @@ describe('cloud run overlay', () => {
     'C:\\tmp\\workflow.json',
     '../workflow.json',
     'assets/../../workflow.json',
-    'assets\\..\\workflow.json'
+    'assets\\..\\workflow.json',
   ])('rejects workflow paths outside browser_tests: %s', (workflow) => {
     expect(() =>
       validateCuratedCloudOverlay({
@@ -96,9 +96,9 @@ describe('cloud run overlay', () => {
           workflow,
           tiers: ['load', 'run'],
           expectedRunnableCount: 1,
-          expectedRunnableNodeTypesSha256: 'a'.repeat(64)
-        }
-      })
+          expectedRunnableNodeTypesSha256: 'a'.repeat(64),
+        },
+      }),
     ).toThrow(/inside browser_tests/)
   })
 })
@@ -112,28 +112,28 @@ describe('cloud manifest boundaries', () => {
     description: '',
     category: 'example',
     output_node: false,
-    python_module: 'custom_nodes.example-pack'
+    python_module: 'custom_nodes.example-pack',
   }
 
   it('rejects malformed nested object_info fields', () => {
     expect(() =>
       validateObjectInfoSnapshot({
-        ExampleNode: { ...node, input: { required: [] } }
-      })
+        ExampleNode: { ...node, input: { required: [] } },
+      }),
     ).toThrow(/ExampleNode\.input\.required/)
   })
 
   it('constructs canonical object_info entries from validated input', () => {
     expect(
       validateObjectInfoSnapshot({
-        ExampleNode: { ...node, untrusted_extra: true }
-      })
+        ExampleNode: { ...node, untrusted_extra: true },
+      }),
     ).toEqual({ ExampleNode: node })
   })
 
   it('rejects duplicate extension sentinels', () => {
     expect(() =>
-      validateCloudExtensionSentinels({ pack: ['Extension', 'Extension'] })
+      validateCloudExtensionSentinels({ pack: ['Extension', 'Extension'] }),
     ).toThrow(/unique/)
   })
 
@@ -142,13 +142,13 @@ describe('cloud manifest boundaries', () => {
       buildCloudManifest(
         {
           labels: [],
-          node_packs: [{ name: 'example-pack', version: '1.2.3' }]
+          node_packs: [{ name: 'example-pack', version: '1.2.3' }],
         },
         { ExampleNode: node },
         sourceFromSupportedNodesHeader(sourceHeader),
         {},
-        { 'missing-pack': ['MissingExtension'] }
-      )
+        { 'missing-pack': ['MissingExtension'] },
+      ),
     ).toThrow(/cloudExtensionSentinels pack\(s\).*missing-pack/)
   })
 })

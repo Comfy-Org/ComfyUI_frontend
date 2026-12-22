@@ -50,7 +50,7 @@ import DeploySetupCard from '@/platform/openOnCloud/components/DeploySetupCard.v
 import { openWorkflowOnCloud } from '@/platform/openOnCloud/openWorkflowOnCloud'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
-  DEPLOY_VIDEO_SOURCES
+  DEPLOY_VIDEO_SOURCES,
 } from '@/platform/workflow/deploy/constants'
 
 const {
@@ -58,7 +58,7 @@ const {
   workspaceId,
   uncheckedInputs = [],
   needsConsent = false,
-  checking = false
+  checking = false,
 } = defineProps<{
   asksToSignIn: boolean
   workspaceId?: string
@@ -73,7 +73,7 @@ const dontAskAgain = ref(false)
 const points = [
   t('openOnCloud.deploySetupDialog.pointNodes'),
   t('openOnCloud.deploySetupDialog.pointGpu'),
-  t('openOnCloud.runDialog.pointApi')
+  t('openOnCloud.runDialog.pointApi'),
 ]
 
 const body = computed(() => {
@@ -82,9 +82,9 @@ const body = computed(() => {
     ? t('openOnCloud.runDialog.readyWithUncheckedInputs', {
         inputs: uncheckedInputs
           .map(({ nodeType, input }) =>
-            t('openOnCloud.runDialog.uncheckedInput', { nodeType, input })
+            t('openOnCloud.runDialog.uncheckedInput', { nodeType, input }),
           )
-          .join(', ')
+          .join(', '),
       })
     : t('openOnCloud.runDialog.ready')
 })
@@ -105,7 +105,7 @@ const emit = defineEmits<{
 function openOnCloud() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_on_cloud_open_on_cloud_clicked',
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
   })
   void openWorkflowOnCloud(undefined, asksToSignIn ? undefined : workspaceId)
   emit('done')

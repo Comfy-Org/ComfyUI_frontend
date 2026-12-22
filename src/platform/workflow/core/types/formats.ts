@@ -12,8 +12,8 @@ const IMAGE_WORKFLOW_FORMATS = {
     'image/webp',
     'image/svg+xml',
     'image/avif',
-    'image/jxl'
-  ]
+    'image/jxl',
+  ],
 }
 
 /**
@@ -21,7 +21,7 @@ const IMAGE_WORKFLOW_FORMATS = {
  */
 const AUDIO_WORKFLOW_FORMATS = {
   extensions: ['.mp3', '.ogg', '.flac'],
-  mimeTypes: ['audio/mpeg', 'audio/ogg', 'audio/flac', 'audio/x-flac']
+  mimeTypes: ['audio/mpeg', 'audio/ogg', 'audio/flac', 'audio/x-flac'],
 }
 
 /**
@@ -35,8 +35,8 @@ const VIDEO_WORKFLOW_FORMATS = {
     'video/x-m4v',
     'video/webm',
     'video/x-matroska',
-    'video/matroska'
-  ]
+    'video/matroska',
+  ],
 }
 
 /**
@@ -44,7 +44,7 @@ const VIDEO_WORKFLOW_FORMATS = {
  */
 const MODEL_WORKFLOW_FORMATS = {
   extensions: ['.glb'],
-  mimeTypes: ['model/gltf-binary']
+  mimeTypes: ['model/gltf-binary'],
 }
 
 /**
@@ -52,7 +52,7 @@ const MODEL_WORKFLOW_FORMATS = {
  */
 const DATA_WORKFLOW_FORMATS = {
   extensions: ['.json', '.latent', '.safetensors'],
-  mimeTypes: ['application/json']
+  mimeTypes: ['application/json'],
 }
 
 /**
@@ -64,15 +64,15 @@ const ALL_WORKFLOW_FORMATS = {
     ...AUDIO_WORKFLOW_FORMATS.extensions,
     ...VIDEO_WORKFLOW_FORMATS.extensions,
     ...MODEL_WORKFLOW_FORMATS.extensions,
-    ...DATA_WORKFLOW_FORMATS.extensions
+    ...DATA_WORKFLOW_FORMATS.extensions,
   ],
   mimeTypes: [
     ...IMAGE_WORKFLOW_FORMATS.mimeTypes,
     ...AUDIO_WORKFLOW_FORMATS.mimeTypes,
     ...VIDEO_WORKFLOW_FORMATS.mimeTypes,
     ...MODEL_WORKFLOW_FORMATS.mimeTypes,
-    ...DATA_WORKFLOW_FORMATS.mimeTypes
-  ]
+    ...DATA_WORKFLOW_FORMATS.mimeTypes,
+  ],
 }
 
 /**
@@ -81,5 +81,5 @@ const ALL_WORKFLOW_FORMATS = {
  */
 export const WORKFLOW_ACCEPT_STRING = [
   ...ALL_WORKFLOW_FORMATS.extensions,
-  ...ALL_WORKFLOW_FORMATS.mimeTypes
+  ...ALL_WORKFLOW_FORMATS.mimeTypes,
 ].join(',')

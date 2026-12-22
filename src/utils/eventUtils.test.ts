@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
+
 import {
   fetchDroppedFile,
   getDroppedFiles,
@@ -7,7 +8,7 @@ import {
   hasImageType,
   hasVideoType,
   isMediaFile,
-  withHdrImageType
+  withHdrImageType,
 } from './eventUtils'
 
 describe('hasImageType', () => {
@@ -62,7 +63,7 @@ describe('isMediaFile', () => {
 describe('withHdrImageType', () => {
   it.for([
     ['sky.exr', 'image/x-exr'],
-    ['SKY.HDR', 'image/vnd.radiance']
+    ['SKY.HDR', 'image/vnd.radiance'],
   ])('types an untyped %s as %s', ([name, type]) => {
     const typed = withHdrImageType(new File(['data'], name))
 
@@ -85,14 +86,14 @@ describe('getDroppedFiles', () => {
     (type) => {
       const transfer = new DataTransfer()
       transfer.items.add(
-        new File(['data'], 'sample.JXL', { type, lastModified: 123 })
+        new File(['data'], 'sample.JXL', { type, lastModified: 123 }),
       )
 
       const [file] = getDroppedFiles(transfer)
       expect(file.type).toBe('image/jxl')
       expect(file.lastModified).toBe(123)
       expect(isMediaFile(file)).toBe(true)
-    }
+    },
   )
 
   it('keeps media membership and file order independent of JPEG XL MIME hints', () => {
@@ -101,7 +102,7 @@ describe('getDroppedFiles', () => {
       ['webp', 'image/webp'],
       ['json', 'application/json'],
       ['mp4', 'video/mp4'],
-      ['wav', 'audio/wav']
+      ['wav', 'audio/wav'],
     )
     fc.assert(
       fc.property(
@@ -118,22 +119,22 @@ describe('getDroppedFiles', () => {
             expect(
               getDroppedFiles(transfer)
                 .filter(isMediaFile)
-                .map((file) => file.name)
+                .map((file) => file.name),
             ).toEqual(
               files
                 .map(([ext], index) => `${index}.${ext}`)
-                .filter((name) => !name.endsWith('.json'))
+                .filter((name) => !name.endsWith('.json')),
             )
           }
-        }
-      )
+        },
+      ),
     )
   })
 
   it('preserves a conflicting MIME type on a .jxl drop', () => {
     const transfer = new DataTransfer()
     transfer.items.add(
-      new File([], 'renamed.jxl', { type: 'application/json' })
+      new File([], 'renamed.jxl', { type: 'application/json' }),
     )
     const [file] = getDroppedFiles(transfer)
     expect(isMediaFile(file)).toBe(false)
@@ -153,10 +154,10 @@ describe('fetchDroppedFile', () => {
   it('infers JPEG XL for URI drops with a generic MIME type', async () => {
     const uri = 'https://example.com/output.jxl'
     vi.mocked(fetch).mockResolvedValue(
-      new Response(new Blob(['data'], { type: 'application/octet-stream' }))
+      new Response(new Blob(['data'], { type: 'application/octet-stream' })),
     )
     expect((await fetchDroppedFile({ name: 'output.jxl', uri }))?.type).toBe(
-      'image/jxl'
+      'image/jxl',
     )
   })
 
@@ -170,36 +171,36 @@ describe('fetchDroppedFile', () => {
     [
       'a dotted content hash must not outrank the ref',
       'https://storage/bucket/0123456789abcdef0123456789abcdef.png',
-      'cat.png'
+      'cat.png',
     ],
     [
       'nor must an extensionless storage key',
       'https://storage/bucket/0123456789abcdef0123456789abcdef',
-      'cat.png'
-    ]
+      'cat.png',
+    ],
   ] as const)('%s', async ([, resolvedUrl, want]) => {
     stubFetch(resolvedUrl)
     const file = await fetchDroppedFile(
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe(want)
   })
 
   it('skips the body when Content-Length exceeds maxBytes', async () => {
     const response = new Response(new Blob(['x']), {
-      headers: { 'content-length': '100' }
+      headers: { 'content-length': '100' },
     })
     const cancel = vi.spyOn(response.body!, 'cancel')
     const blob = vi.spyOn(response, 'blob')
     vi.mocked(fetch).mockResolvedValue(response)
     const file = await fetchDroppedFile(
       { name: 'big.png', uri: '/api/view?filename=big.png' },
-      { maxBytes: 10 }
+      { maxBytes: 10 },
     )
     expect(file).toEqual({ exceedsLimit: 10 })
     expect(cancel).toHaveBeenCalledOnce()
@@ -212,9 +213,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('real name.png')
   })
@@ -225,9 +226,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('cat.png')
   })
@@ -238,9 +239,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'fallback.bin',
         uri: 'https://api/assets/abc/content',
-        ref: 'bare-ref'
+        ref: 'bare-ref',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('%E0%A4%A.png')
   })
@@ -251,9 +252,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'fallback.png',
         uri: 'https://api/assets/abc/content',
-        ref: 'bare-ref'
+        ref: 'bare-ref',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('fallback.png')
   })
@@ -263,7 +264,7 @@ describe('fetchDroppedFile', () => {
     const file = await fetchDroppedFile({
       name: 'display label',
       uri: 'https://api/assets/abc/content',
-      ref: 'cat.png'
+      ref: 'cat.png',
     })
     expect(file?.name).toBe('display label')
   })

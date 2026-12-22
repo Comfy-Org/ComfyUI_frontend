@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { VideoPreview } from '@e2e/fixtures/components/VideoPreview'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -8,7 +8,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
   test('holding Shift does not outline slot hit areas on a selected node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await fitToViewInstant(comfyPage)
@@ -31,7 +31,7 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
   })
 
   test('a focused node passes key presses to the selected node like the canvas does', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await fitToViewInstant(comfyPage)
@@ -53,7 +53,7 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
   })
 
   test('typing in a widget textarea on a selected node does not reach its onKeyDown', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await fitToViewInstant(comfyPage)
@@ -79,13 +79,13 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
 
   test('Space on a focused video preview keeps its default action', async ({
     comfyPage,
-    comfyFiles
+    comfyFiles,
   }) => {
     const file = 'workflow.mp4'
     await comfyPage.menu.topbar.newWorkflowButton.click()
     await comfyPage.searchBoxV2.addNode('Load Video')
     const loadVideo = new VideoPreview(
-      comfyPage.vueNodes.getNodeByTitle('Load Video')
+      comfyPage.vueNodes.getNodeByTitle('Load Video'),
     )
     await loadVideo.upload.setInputFiles(assetPath(`workflowInMedia/${file}`))
     comfyFiles.deleteAfterTest({ filename: file, type: 'input' })
@@ -102,13 +102,13 @@ test.describe('Vue node focus', { tag: ['@vue-nodes', '@node'] }, () => {
 
     await expect(comfyPage.page.locator('body')).toHaveAttribute(
       'data-space-prevented',
-      'false'
+      'false',
     )
   })
 
   for (const forcedColors of ['none', 'active'] as const) {
     test(`keyboard focus is bounded for selected and unselected nodes with forced colors ${forcedColors}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await fitToViewInstant(comfyPage)

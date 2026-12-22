@@ -5,7 +5,7 @@
     :class="
       cn(
         'side-bar-button h-(--sidebar-item-height) w-(--sidebar-width) shrink-0 rounded-none p-2 text-xs',
-        selected && 'side-bar-button-selected'
+        selected && 'side-bar-button-selected',
       )
     "
     variant="muted-textonly"
@@ -32,7 +32,7 @@
             :class="
               cn(
                 'sidebar-icon-badge absolute min-w-[16px] rounded-full bg-primary py-0.25 text-2xs leading-[14px] font-medium text-foreground',
-                badgeClass || '-top-1 -right-1'
+                badgeClass || '-top-1 -right-1',
               )
             "
           >
@@ -58,12 +58,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import type { Component } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { st } from '@/i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   icon = '',
@@ -75,7 +75,7 @@ const {
   provenanceBadge = '',
   provenanceLabel = '',
   label = '',
-  isSmall = false
+  isSmall = false,
 } = defineProps<{
   icon?: string | Component
   selected?: boolean
@@ -94,7 +94,7 @@ const emit = defineEmits<{
   (e: 'contextmenu', event: MouseEvent): void
 }>()
 const overlayValue = computed(() =>
-  typeof iconBadge === 'function' ? (iconBadge() ?? '') : iconBadge
+  typeof iconBadge === 'function' ? (iconBadge() ?? '') : iconBadge,
 )
 const shouldShowBadge = computed(() => !!overlayValue.value)
 /**
@@ -108,7 +108,7 @@ const computedTooltip = computed(() => {
 const accessibleName = computed(() =>
   provenanceLabel
     ? `${computedTooltip.value} (${provenanceLabel})`
-    : computedTooltip.value
+    : computedTooltip.value,
 )
 </script>
 

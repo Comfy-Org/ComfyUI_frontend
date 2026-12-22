@@ -1,37 +1,36 @@
+import { assetItemSchema } from '@comfyorg/assets-core/schema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { assetItemSchema } from '@comfyorg/assets-core/schema'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { JxlReadError } from '@/scripts/metadata/jxl'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: vi.fn(),
-  getJobApiPrompt: vi.fn()
+  getJobApiPrompt: vi.fn(),
 }))
 vi.mock(import('@/platform/assets/utils/assetUrlUtil'), () => ({
-  getAssetUrl: vi.fn()
+  getAssetUrl: vi.fn(),
 }))
 vi.mock(import('@/scripts/metadata/parser'), () => ({
-  getWorkflowDataFromFile: vi.fn()
+  getWorkflowDataFromFile: vi.fn(),
 }))
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
-import { blankGraph } from '@/scripts/defaultGraph'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   getJobApiPrompt,
-  getJobWorkflow
+  getJobWorkflow,
 } from '@/platform/queue/services/jobOutputCache'
+import { blankGraph } from '@/scripts/defaultGraph'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 
 import {
   extractApiPromptFromAsset,
   extractWorkflowFromAsset,
-  supportsWorkflowMetadata
+  supportsWorkflowMetadata,
 } from './workflowExtractionUtil'
 
 function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
@@ -39,7 +38,7 @@ function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     id: 'asset-1',
     name: 'image.png',
     tags: [],
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -60,13 +59,13 @@ describe('extractWorkflowFromAsset', () => {
     vi.mocked(getWorkflowDataFromFile).mockResolvedValue(error)
 
     const result = await extractWorkflowFromAsset(
-      makeAsset({ name: 'image.jxl' })
+      makeAsset({ name: 'image.jxl' }),
     )
 
     expect(result).toEqual({ workflow: null, filename: 'image.json' })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       errorType: 'error_reading_jxl_metadata',
-      surface: 'assets'
+      surface: 'assets',
     })
   })
 
@@ -74,7 +73,7 @@ describe('extractWorkflowFromAsset', () => {
     vi.mocked(getJobWorkflow).mockResolvedValue(blankGraph)
 
     const result = await extractWorkflowFromAsset(
-      makeAsset({ user_metadata: jobMetadata })
+      makeAsset({ user_metadata: jobMetadata }),
     )
 
     expect(getJobWorkflow).toHaveBeenCalledWith('job-42')
@@ -85,7 +84,7 @@ describe('extractWorkflowFromAsset', () => {
     vi.mocked(getJobWorkflow).mockResolvedValue(undefined)
 
     const result = await extractWorkflowFromAsset(
-      makeAsset({ user_metadata: jobMetadata })
+      makeAsset({ user_metadata: jobMetadata }),
     )
 
     expect(result).toEqual({ workflow: null, filename: 'image.json' })
@@ -94,7 +93,7 @@ describe('extractWorkflowFromAsset', () => {
   it('parses a string workflow from embedded file metadata', async () => {
     mockFetchOk(new Blob(['ignored'], { type: 'image/png' }))
     vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-      workflow: JSON.stringify(blankGraph)
+      workflow: JSON.stringify(blankGraph),
     })
 
     const result = await extractWorkflowFromAsset(makeAsset())
@@ -107,20 +106,20 @@ describe('extractWorkflowFromAsset', () => {
     mockFetchOk(new Blob(['ignored'], { type: 'image/png' }))
     vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
       workflow:
-        '{"last_node_id":1,"last_link_id":0,"version":1,"links":[],"nodes":[{"id":1,"type":"KSampler","widgets_values":[NaN,Infinity]}]}'
+        '{"last_node_id":1,"last_link_id":0,"version":1,"links":[],"nodes":[{"id":1,"type":"KSampler","widgets_values":[NaN,Infinity]}]}',
     })
 
     const result = await extractWorkflowFromAsset(makeAsset())
 
     expect(result.workflow).toMatchObject({
-      nodes: [{ id: 1, type: 'KSampler', widgets_values: [null, null] }]
+      nodes: [{ id: 1, type: 'KSampler', widgets_values: [null, null] }],
     })
   })
 
   it('passes through an object workflow without re-parsing', async () => {
     mockFetchOk(new Blob(['ignored'], { type: 'image/png' }))
     vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-      workflow: blankGraph
+      workflow: blankGraph,
     })
 
     const result = await extractWorkflowFromAsset(makeAsset())
@@ -130,7 +129,7 @@ describe('extractWorkflowFromAsset', () => {
 
   it('returns null workflow when fetch fails', async () => {
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(null, { status: 500 })
+      async () => new Response(null, { status: 500 }),
     )
 
     const result = await extractWorkflowFromAsset(makeAsset())
@@ -156,7 +155,7 @@ describe('extractWorkflowFromAsset', () => {
     expect(result).toEqual({ workflow: null, filename: 'image.json' })
     expect(console.error).toHaveBeenCalledWith(
       'Failed to extract workflow from asset:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 
@@ -165,7 +164,7 @@ describe('extractWorkflowFromAsset', () => {
     vi.mocked(getWorkflowDataFromFile).mockResolvedValue({})
 
     const result = await extractWorkflowFromAsset(
-      makeAsset({ name: 'foo.webp' })
+      makeAsset({ name: 'foo.webp' }),
     )
 
     expect(result.filename).toBe('foo.json')
@@ -179,7 +178,7 @@ describe('extractApiPromptFromAsset', () => {
     vi.mocked(getJobApiPrompt).mockResolvedValue(apiPrompt)
 
     await expect(
-      extractApiPromptFromAsset(makeAsset({ user_metadata: jobMetadata }))
+      extractApiPromptFromAsset(makeAsset({ user_metadata: jobMetadata })),
     ).resolves.toEqual(apiPrompt)
     expect(getJobApiPrompt).toHaveBeenCalledWith('job-42')
   })
@@ -188,17 +187,17 @@ describe('extractApiPromptFromAsset', () => {
     ['absent', undefined],
     ['missing jobId', { nodeId: 0, subfolder: '' }],
     ['non-string jobId', { jobId: 42, nodeId: 0, subfolder: '' }],
-    ['missing subfolder', { jobId: 'job-42', nodeId: 0 }]
+    ['missing subfolder', { jobId: 'job-42', nodeId: 0 }],
   ]
 
   it.for(nonJobMetadata)(
     'returns undefined without calling the jobs API for %s metadata',
     async ([, userMetadata]) => {
       await expect(
-        extractApiPromptFromAsset(makeAsset({ user_metadata: userMetadata }))
+        extractApiPromptFromAsset(makeAsset({ user_metadata: userMetadata })),
       ).resolves.toBeUndefined()
       expect(getJobApiPrompt).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('returns undefined for an asset whose payload carried a null user_metadata', async () => {
@@ -207,7 +206,7 @@ describe('extractApiPromptFromAsset', () => {
       name: 'image.png',
       created_at: '2026-01-01T00:00:00',
       updated_at: '2026-01-01T00:00:00',
-      user_metadata: null
+      user_metadata: null,
     })
 
     expect(asset.user_metadata).toBeUndefined()
@@ -226,7 +225,7 @@ describe('supportsWorkflowMetadata', () => {
     ['workflow.json', true],
     ['image.jpg', false],
     ['image.gif', false],
-    ['no-extension', false]
+    ['no-extension', false],
   ] as const)('returns %s for %s', ([filename, expected]) => {
     expect(supportsWorkflowMetadata(filename)).toBe(expected)
   })

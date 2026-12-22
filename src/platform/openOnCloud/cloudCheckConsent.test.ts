@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
@@ -9,7 +8,7 @@ import {
   LATEST_CHOICE_KEY,
   PENDING_ASK_AGAIN_KEY,
   saveAskBeforeCloudCheck,
-  skipsCloudCheckQuestion
+  skipsCloudCheckQuestion,
 } from '@/platform/openOnCloud/cloudCheckConsent'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -29,13 +28,13 @@ function deferredResponse() {
 
 function choiceSavedInAnotherTab(
   askBeforeCheck: boolean,
-  { confirmed }: { confirmed: boolean }
+  { confirmed }: { confirmed: boolean },
 ) {
   const stored = localStorage.getItem(LATEST_CHOICE_KEY)
   const previousRevision = stored ? Number(JSON.parse(stored).revision) : 0
   localStorage.setItem(
     LATEST_CHOICE_KEY,
-    JSON.stringify({ askBeforeCheck, revision: previousRevision + 1 })
+    JSON.stringify({ askBeforeCheck, revision: previousRevision + 1 }),
   )
   if (askBeforeCheck && !confirmed)
     localStorage.setItem(PENDING_ASK_AGAIN_KEY, 'true')
@@ -45,7 +44,7 @@ function choiceSavedInAnotherTab(
 describe('saveAskBeforeCloudCheck', () => {
   beforeEach(() => {
     const setting = CORE_SETTINGS.find(
-      ({ id }) => id === ASK_BEFORE_CLOUD_CHECK
+      ({ id }) => id === ASK_BEFORE_CLOUD_CHECK,
     )
     if (setting) useSettingStore().addSetting(setting)
     vi.mocked(api.storeSetting).mockResolvedValue(new Response())
@@ -65,7 +64,7 @@ describe('saveAskBeforeCloudCheck', () => {
   it('shows and reports an HTTP failure to turn asking back on', async () => {
     await saveAskBeforeCloudCheck(false)
     vi.mocked(api.storeSetting).mockResolvedValueOnce(
-      new Response(null, { status: 500, statusText: 'Server Error' })
+      new Response(null, { status: 500, statusText: 'Server Error' }),
     )
 
     await saveAskBeforeCloudCheck(true)
@@ -74,14 +73,14 @@ describe('saveAskBeforeCloudCheck', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: "Couldn't save your Comfy Cloud check choice"
-      })
+        title: "Couldn't save your Comfy Cloud check choice",
+      }),
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: expect.stringContaining('500') }),
       expect.objectContaining({
-        errorType: 'error_saving_cloud_check_consent'
-      })
+        errorType: 'error_saving_cloud_check_consent',
+      }),
     )
   })
 
@@ -95,40 +94,40 @@ describe('saveAskBeforeCloudCheck', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'error_saving_cloud_check_consent'
-      })
+        errorType: 'error_saving_cloud_check_consent',
+      }),
     )
   })
 
   it("describes a failed Don't ask again save without promising a prompt", async () => {
     vi.mocked(api.storeSetting).mockResolvedValueOnce(
-      new Response(null, { status: 500 })
+      new Response(null, { status: 500 }),
     )
 
     await saveAskBeforeCloudCheck(false)
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
-        description: 'Comfy Cloud may ask again next time you open ComfyUI.'
-      })
+        description: 'Comfy Cloud may ask again next time you open ComfyUI.',
+      }),
     ])
   })
 
   it.for([
     { outcome: 'refused', status: 400 },
-    { outcome: 'indeterminate', status: 500 }
+    { outcome: 'indeterminate', status: 500 },
   ])(
     'keeps asking on for the session when turning it back on is $outcome',
     async ({ status }) => {
       await saveAskBeforeCloudCheck(false)
       vi.mocked(api.storeSetting).mockResolvedValueOnce(
-        new Response(null, { status })
+        new Response(null, { status }),
       )
 
       await saveAskBeforeCloudCheck(true)
 
       expect(useSettingStore().get(ASK_BEFORE_CLOUD_CHECK)).toBe(true)
-    }
+    },
   )
 
   it('turns asking back on at once while an earlier save is still pending', async () => {
@@ -144,7 +143,7 @@ describe('saveAskBeforeCloudCheck', () => {
     await Promise.all([dontAskAgain, askAgain])
     expect(api.storeSetting).toHaveBeenLastCalledWith(
       ASK_BEFORE_CLOUD_CHECK,
-      true
+      true,
     )
   })
 
@@ -172,7 +171,7 @@ describe('saveAskBeforeCloudCheck', () => {
     await Promise.all([dontAskAgain, askAgain])
 
     expect(vi.mocked(api.storeSetting).mock.calls).toEqual([
-      [ASK_BEFORE_CLOUD_CHECK, true]
+      [ASK_BEFORE_CLOUD_CHECK, true],
     ])
     expect(useSettingStore().get(ASK_BEFORE_CLOUD_CHECK)).toBe(true)
   })
@@ -192,7 +191,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
     expect(api.storeSetting).toHaveBeenLastCalledWith(
       ASK_BEFORE_CLOUD_CHECK,
-      true
+      true,
     )
     expect(skipsCloudCheckQuestion()).toBe(false)
   })
@@ -211,7 +210,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
     expect(vi.mocked(api.storeSetting).mock.calls).toEqual([
       [ASK_BEFORE_CLOUD_CHECK, false],
-      [ASK_BEFORE_CLOUD_CHECK, true]
+      [ASK_BEFORE_CLOUD_CHECK, true],
     ])
   })
 
@@ -229,21 +228,21 @@ describe('saveAskBeforeCloudCheck', () => {
 
       expect(reportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: expect.stringContaining('Timed out')
+          message: expect.stringContaining('Timed out'),
         }),
         expect.objectContaining({
-          errorType: 'error_saving_cloud_check_consent'
-        })
+          errorType: 'error_saving_cloud_check_consent',
+        }),
       )
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
+        true,
       )
       expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBe('true')
 
       stalledSave.resolve(new Response())
       await vi.waitFor(() =>
-        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull()
+        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull(),
       )
     } finally {
       vi.useRealTimers()
@@ -267,14 +266,16 @@ describe('saveAskBeforeCloudCheck', () => {
   it('reports a choice that fails to apply in memory', async () => {
     const failure = new Error('listener failed')
     vi.spyOn(useSettingStore(), 'applySettingLocally').mockRejectedValueOnce(
-      failure
+      failure,
     )
 
     await expect(saveAskBeforeCloudCheck(false)).resolves.toBeUndefined()
 
     expect(reportError).toHaveBeenCalledWith(
       failure,
-      expect.objectContaining({ errorType: 'error_saving_cloud_check_consent' })
+      expect.objectContaining({
+        errorType: 'error_saving_cloud_check_consent',
+      }),
     )
   })
 
@@ -294,12 +295,12 @@ describe('saveAskBeforeCloudCheck', () => {
       lateSave.resolve(new Response())
       await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledTimes(3))
       await vi.waitFor(() =>
-        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull()
+        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull(),
       )
 
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
+        true,
       )
     } finally {
       vi.useRealTimers()
@@ -337,7 +338,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
       lateSave.resolve(new Response())
       await vi.waitFor(() =>
-        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull()
+        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull(),
       )
 
       expect(api.storeSetting).toHaveBeenCalledOnce()
@@ -373,10 +374,10 @@ describe('saveAskBeforeCloudCheck', () => {
       await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledTimes(4))
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
+        true,
       )
       await vi.waitFor(() =>
-        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull()
+        expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBeNull(),
       )
     } finally {
       vi.useRealTimers()
@@ -403,7 +404,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
+        true,
       )
       expect(localStorage.getItem(PENDING_ASK_AGAIN_KEY)).toBe('true')
     } finally {
@@ -429,7 +430,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
+        true,
       )
       expect(useSettingStore().get(ASK_BEFORE_CLOUD_CHECK)).toBe(true)
       expect(skipsCloudCheckQuestion()).toBe(false)
@@ -481,7 +482,7 @@ describe('saveAskBeforeCloudCheck', () => {
 
       expect(vi.mocked(api.storeSetting).mock.calls).toEqual([
         [ASK_BEFORE_CLOUD_CHECK, true],
-        [ASK_BEFORE_CLOUD_CHECK, false]
+        [ASK_BEFORE_CLOUD_CHECK, false],
       ])
       expect(skipsCloudCheckQuestion()).toBe(false)
     } finally {
@@ -501,8 +502,8 @@ describe('saveAskBeforeCloudCheck', () => {
       await vi.waitFor(() =>
         expect(api.storeSetting).toHaveBeenLastCalledWith(
           ASK_BEFORE_CLOUD_CHECK,
-          true
-        )
+          true,
+        ),
       )
     } finally {
       api.user = ''
@@ -529,8 +530,8 @@ describe('saveAskBeforeCloudCheck', () => {
       vi.mocked(api.storeSetting).mockImplementation(
         () =>
           new Promise<Response>((resolve) =>
-            setTimeout(() => resolve(new Response()), slowSaveMs)
-          )
+            setTimeout(() => resolve(new Response()), slowSaveMs),
+          ),
       )
       void saveAskBeforeCloudCheck(true)
       await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
@@ -543,7 +544,7 @@ describe('saveAskBeforeCloudCheck', () => {
       expect(api.storeSetting).toHaveBeenCalledTimes(settledWrites)
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        false
+        false,
       )
     } finally {
       vi.useRealTimers()
@@ -572,8 +573,8 @@ describe('saveAskBeforeCloudCheck', () => {
     await vi.waitFor(() =>
       expect(api.storeSetting).toHaveBeenLastCalledWith(
         ASK_BEFORE_CLOUD_CHECK,
-        true
-      )
+        true,
+      ),
     )
   })
 

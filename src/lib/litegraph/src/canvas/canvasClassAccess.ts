@@ -1,6 +1,6 @@
 import type { ContextMenu } from '@comfyorg/graph-model/entityRegistry'
-
 import type { ColorOption } from '@comfyorg/graph-model/interfaces'
+
 import type { IContextMenuOptions } from '@/lib/litegraph/src/types/contextMenu'
 
 interface CanvasClassAccess {
@@ -12,7 +12,7 @@ interface CanvasClassAccess {
     options: IContextMenuOptions<string>,
     event: MouseEvent,
     menu: ContextMenu<string>,
-    node: { title: string; font_size?: number }
+    node: { title: string; font_size?: number },
   ): void
   onMenuNodeRemove(): void
 }

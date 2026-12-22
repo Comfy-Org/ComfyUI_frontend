@@ -1,18 +1,18 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { markRaw } from 'vue'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markRaw } from 'vue'
 
 import { registerCoreKeybindingCommands } from '@/platform/keybindings/__fixtures__/registerCoreKeybindingCommands'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 function createTestDialogInstance(
   key: string,
-  overrides: Partial<DialogInstance> = {}
+  overrides: Partial<DialogInstance> = {},
 ): DialogInstance {
   return {
     key,
@@ -21,14 +21,14 @@ function createTestDialogInstance(
     contentProps: {},
     dialogComponentProps: {},
     priority: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    canvas: null
-  }
+    canvas: null,
+  },
 }))
 
 beforeEach(() => {
@@ -52,13 +52,13 @@ describe('keybindingService - dialog gate', () => {
   function createKeyboardEvent(
     key: string,
     target: HTMLElement = document.body,
-    modifiers: { ctrlKey?: boolean; metaKey?: boolean } = {}
+    modifiers: { ctrlKey?: boolean; metaKey?: boolean } = {},
   ): KeyboardEvent {
     const event = new KeyboardEvent('keydown', {
       key,
       bubbles: true,
       cancelable: true,
-      ...modifiers
+      ...modifiers,
     })
     event.composedPath = vi.fn(() => [target])
     return event
@@ -69,7 +69,7 @@ describe('keybindingService - dialog gate', () => {
     await keybindingService.keybindHandler(event)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Workspace.ToggleSidebarTab.workflows'
+      'Workspace.ToggleSidebarTab.workflows',
     )
   })
 
@@ -86,17 +86,17 @@ describe('keybindingService - dialog gate', () => {
   it('does not execute a canvas keybinding while a dialog is open', () => {
     useCommandStore().registerCommand({
       id: 'Test.CanvasCommand',
-      function: () => {}
+      function: () => {},
     })
     useKeybindingStore().addUserKeybinding(
       new KeybindingImpl({
         commandId: 'Test.CanvasCommand',
         combo: { key: 'F9' },
-        targetElementId: 'graph-canvas-container'
-      })
+        targetElementId: 'graph-canvas-container',
+      }),
     )
     useDialogStore().dialogStack.push(
-      createTestDialogInstance('templates-dialog')
+      createTestDialogInstance('templates-dialog'),
     )
 
     const event = createKeyboardEvent('F9')
@@ -156,7 +156,7 @@ describe('keybindingService - dialog gate', () => {
       await keybindingService.keybindHandler(event)
 
       expect(useCommandStore().execute).toHaveBeenCalledWith(
-        'Comfy.SaveWorkflow'
+        'Comfy.SaveWorkflow',
       )
       expect(event.defaultPrevented).toBe(true)
     } finally {
@@ -168,20 +168,20 @@ describe('keybindingService - dialog gate', () => {
     {
       hiddenBy: 'aria-hidden attribute',
       hide: (element: HTMLElement) =>
-        element.setAttribute('aria-hidden', 'true')
+        element.setAttribute('aria-hidden', 'true'),
     },
     {
       hiddenBy: 'hidden attribute',
-      hide: (element: HTMLElement) => element.setAttribute('hidden', '')
+      hide: (element: HTMLElement) => element.setAttribute('hidden', ''),
     },
     {
       hiddenBy: 'CSS',
-      hide: (element: HTMLElement) => (element.style.display = 'none')
+      hide: (element: HTMLElement) => (element.style.display = 'none'),
     },
     {
       hiddenBy: 'CSS visibility',
-      hide: (element: HTMLElement) => (element.style.visibility = 'hidden')
-    }
+      hide: (element: HTMLElement) => (element.style.visibility = 'hidden'),
+    },
   ])(
     'executes Ctrl+S while an ARIA modal is inside an ancestor hidden by $hiddenBy',
     async ({ hide }) => {
@@ -198,13 +198,13 @@ describe('keybindingService - dialog gate', () => {
         await keybindingService.keybindHandler(event)
 
         expect(useCommandStore().execute).toHaveBeenCalledWith(
-          'Comfy.SaveWorkflow'
+          'Comfy.SaveWorkflow',
         )
         expect(event.defaultPrevented).toBe(true)
       } finally {
         document.body.removeChild(wrapper)
       }
-    }
+    },
   )
 
   it('does NOT execute a global keybinding while a reka dialog is open', async () => {
@@ -226,7 +226,7 @@ describe('keybindingService - dialog gate', () => {
 
   it.for([
     { label: 'Ctrl+S', modifiers: { ctrlKey: true } },
-    { label: 'Meta+S', modifiers: { metaKey: true } }
+    { label: 'Meta+S', modifiers: { metaKey: true } },
   ])(
     'still suppresses the browser default for $label while a dialog is open',
     async ({ modifiers }) => {
@@ -238,7 +238,7 @@ describe('keybindingService - dialog gate', () => {
 
       expect(useCommandStore().execute).not.toHaveBeenCalled()
       expect(event.defaultPrevented).toBe(true)
-    }
+    },
   )
 
   it('executes a global keybinding while a reka popover is open', async () => {
@@ -255,7 +255,7 @@ describe('keybindingService - dialog gate', () => {
       await keybindingService.keybindHandler(event)
 
       expect(useCommandStore().execute).toHaveBeenCalledWith(
-        'Workspace.ToggleSidebarTab.workflows'
+        'Workspace.ToggleSidebarTab.workflows',
       )
     } finally {
       document.body.removeChild(popper)

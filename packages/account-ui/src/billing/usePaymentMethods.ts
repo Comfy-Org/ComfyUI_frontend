@@ -1,12 +1,11 @@
-import { computed, ref, shallowReadonly } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
-
 import type {
   BillingFailure,
   BillingResult,
   PaymentMethodsSnapshot,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/account-core/billing'
+import { computed, ref, shallowReadonly } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
 import type { BillingClient } from './billingClient'
 import { useBillingClient } from './billingClient'
@@ -40,12 +39,12 @@ export interface PaymentMethods {
 }
 
 export function usePaymentMethods(
-  options: PaymentMethodsOptions = {}
+  options: PaymentMethodsOptions = {},
 ): PaymentMethods {
   const { paymentMethods: reader } = useBillingClient(options.client)
   const { immediate = true } = options
   const methods = ref<readonly SavedPaymentMethod[] | undefined>(
-    reader.getSnapshot()?.methods
+    reader.getSnapshot()?.methods,
   )
   const loading = ref(false)
   const failure = ref<BillingFailure | undefined>()
@@ -83,11 +82,11 @@ export function usePaymentMethods(
   return {
     methods: shallowReadonly(methods),
     defaultMethod: computed(() =>
-      methods.value?.find((method) => method.is_default)
+      methods.value?.find((method) => method.is_default),
     ),
     loading: shallowReadonly(loading),
     failure: shallowReadonly(failure),
     refresh,
-    invalidateAndRefresh
+    invalidateAndRefresh,
   }
 }

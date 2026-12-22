@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { promotedReorderTest as test } from '@e2e/fixtures/agentPromotedReorderFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Remote values on a root subgraph',
@@ -8,12 +7,12 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25583'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25583',
+    },
   },
   () => {
     test('seed and steps keep their values with reordered inputs', async ({
-      promotedInputs
+      promotedInputs,
     }) => {
       const { seed, steps, labels, sendRemoteValues } = promotedInputs
       await promotedInputs.reorder()
@@ -29,7 +28,7 @@ test.describe(
     })
 
     test('seed and steps keep their values with unchanged inputs', async ({
-      promotedInputs
+      promotedInputs,
     }) => {
       const { seed, steps, labels, sendRemoteValues } = promotedInputs
 
@@ -41,5 +40,5 @@ test.describe(
       await expect(labels.first()).toBeVisible()
       await expect(labels.last()).toBeVisible()
     })
-  }
+  },
 )
