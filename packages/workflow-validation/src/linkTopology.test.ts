@@ -142,24 +142,28 @@ describe('validateLinkTopology', () => {
     expect(validateLinkTopology(graph)).toEqual([])
   })
 
-  it.for([
-    ['string endpoint for numeric node id', [7, '1', 0, '2', 0]],
-    ['numeric endpoint for string node id', [7, 1, 0, 2, 0]]
-  ] as const)('matches node ids across forms: %s', ([_name, link]) => {
-    const graph: WorkflowGraph = {
-      nodes:
-        link[1] === '1'
-          ? [
-              { id: 1, outputs: [{ links: [7] }] },
-              { id: 2, inputs: [{ link: 7 }] }
-            ]
-          : [
-              { id: '1', outputs: [{ links: [7] }] },
-              { id: '2', inputs: [{ link: 7 }] }
-            ],
-      links: [link]
-    }
-
+  it.for<[string, WorkflowGraph]>([
+    [
+      'string endpoint for numeric node id',
+      {
+        nodes: [
+          { id: 1, outputs: [{ links: [7] }] },
+          { id: 2, inputs: [{ link: 7 }] }
+        ],
+        links: [[7, '1', 0, '2', 0]]
+      }
+    ],
+    [
+      'numeric endpoint for string node id',
+      {
+        nodes: [
+          { id: '1', outputs: [{ links: [7] }] },
+          { id: '2', inputs: [{ link: 7 }] }
+        ],
+        links: [[7, 1, 0, 2, 0]]
+      }
+    ]
+  ])('matches node ids across forms: %s', ([_name, graph]) => {
     expect(validateLinkTopology(graph)).toEqual([])
   })
 

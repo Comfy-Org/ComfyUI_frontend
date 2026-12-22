@@ -83,6 +83,9 @@ jobs:
             --filter @comfyorg/test-utils \
             exec vitest run --coverage --maxWorkers=3
 
+      - name: Check workflow-validation packed import
+        run: pnpm --filter @comfyorg/workflow-validation test:packed
+
       - name: Upload package coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6

@@ -1,5 +1,3 @@
-// Packs the package, installs the tarball in an empty project, and imports it,
-// so unresolved specifiers in the emitted ESM fail here instead of for consumers.
 import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
