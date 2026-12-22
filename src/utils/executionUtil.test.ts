@@ -8,6 +8,8 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
 
@@ -317,18 +319,33 @@ describe('graphToPrompt when a virtual node throws', () => {
     'marks $case and rejects with the thrown value',
     async ({ thrown, add }) => {
       const graph = createTestRootGraph()
+      const rootGraphId = toRootGraphId(graph.id)
       const executionId = add(graph, thrown)
+      useCanvasStore().currentGraph = graph
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        true
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
       const message = 'preset missing'
-      expect(
-        useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
-      ).toEqual({
-        [executionId]: nodeError(
-          [{ type: 'exception_during_validation', message, details: message }],
-          'PresetText|pysssss',
-        ),
+      const store = useExecutionErrorStore()
+      expect({
+        nodeErrors: store.nodeErrorsFor(rootGraphId),
+        overlayOpen: store.isErrorOverlayOpenFor(rootGraphId),
+      }).toEqual({
+        nodeErrors: {
+          [executionId]: nodeError(
+            [
+              {
+                type: 'exception_during_validation',
+                message,
+                details: message,
+              },
+            ],
+            'PresetText|pysssss',
+          ),
+        },
+        overlayOpen: true,
       })
     },
   )

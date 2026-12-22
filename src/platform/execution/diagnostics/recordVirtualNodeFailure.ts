@@ -14,7 +14,9 @@ export function recordVirtualNodeFailure(
   error: unknown,
 ): void {
   const message = getErrorMessage(error) ?? ''
-  useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.rootGraph.id), {
+  const rootGraphId = toRootGraphId(graph.rootGraph.id)
+  const executionErrorStore = useExecutionErrorStore()
+  executionErrorStore.recordNodeErrors(rootGraphId, {
     [id]: {
       class_type: type,
       dependent_outputs: [],
@@ -23,4 +25,5 @@ export function recordVirtualNodeFailure(
       ],
     },
   })
+  executionErrorStore.showErrorOverlayIfViewed(rootGraphId)
 }
