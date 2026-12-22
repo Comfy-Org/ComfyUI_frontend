@@ -2540,7 +2540,9 @@ export const useAgentConversationStore = defineStore(
         releaseUnownedBlobUrls(entry.attachments, owned)
     }
 
-    function dropBackgroundTurnsForThread(targetThreadId: string): void {
+    function dropBackgroundTurnsForThread(
+      targetThreadId: string,
+    ): BackgroundTurn[] {
       const discarded: BackgroundTurn[] = []
       for (const [turnId, entry] of backgroundTurns) {
         if (entry.threadId !== targetThreadId) continue
@@ -2556,23 +2558,21 @@ export const useAgentConversationStore = defineStore(
         backgroundTurns.delete(turnId)
         discarded.push(entry)
       }
-      const owned = collectOwnedBlobUrls(true)
-      for (const entry of discarded)
-        releaseUnownedBlobUrls(entry.attachments, owned)
+      return discarded
     }
 
-    function dropPendingSendsForThread(targetThreadId: string): string[] {
-      const removedIds: string[] = []
+    function dropPendingSendsForThread(targetThreadId: string): PendingSend[] {
+      const removed: PendingSend[] = []
       for (const [sendId, send] of pendingSends) {
         if (
           send.origin.kind === 'thread' &&
           send.origin.threadId === targetThreadId
         ) {
           pendingSends.delete(sendId)
-          removedIds.push(sendId)
+          removed.push(send)
         }
       }
-      return removedIds
+      return removed
     }
 
     function dropTurnsForThread(targetThreadId: string): string[] {
@@ -2581,10 +2581,17 @@ export const useAgentConversationStore = defineStore(
         abortActiveTurn('thread-dropped')
         turnWaitProgress.delete(activeId)
       }
-      dropBackgroundTurnsForThread(targetThreadId)
-      const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
+      const discardedTurns = dropBackgroundTurnsForThread(targetThreadId)
+      const removedSends = dropPendingSendsForThread(targetThreadId)
+      const owned = collectOwnedBlobUrls(true)
+      for (const turn of discardedTurns)
+        releaseUnownedBlobUrls(turn.attachments, owned)
+      for (const send of removedSends) {
+        releaseUnownedBlobUrls(send.attachments, owned)
+        releaseUnownedBlobUrls(send.sentAttachments, owned)
+      }
       discardAskState(targetThreadId)
-      return removedPendingSendIds
+      return removedSends.map((send) => send.clientMessageId)
     }
 
     function liveTurns(): LiveTurn[] {

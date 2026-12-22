@@ -5996,6 +5996,36 @@ describe('useAgentConversationStore', () => {
       expect(revoke).toHaveBeenLastCalledWith('blob:clip')
     })
 
+    it('releases a deleted chat blob that its background turn and pending send both reference', () => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:shared')
+      const revoke = vi
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => {})
+      const previewUrl = createSharedObjectUrl(new Blob())
+      const attachments = [{ name: 'a.png', ref: 'a.png', previewUrl }]
+      const store = useAgentConversationStore()
+      store.startBackgroundTurn({
+        threadId: 'th-deleted-shared',
+        turnId: toTurnId('msg-deleted-shared'),
+        text: 'running',
+        attachments,
+        tab: { status: 'unknown' },
+      })
+      store.startPendingSend({
+        clientMessageId: 'cm-deleted-shared',
+        origin: { kind: 'thread', threadId: 'th-deleted-shared' },
+        text: 'queued',
+        attachments,
+        tags: [],
+        workflowReferences: [],
+      })
+      releaseSharedObjectUrl(previewUrl)
+      expect(revoke).not.toHaveBeenCalled()
+
+      store.dropTurnsForThread('th-deleted-shared')
+      expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:shared')
+    })
+
     it('includes in-flight pending sends in turnTabs immediately, clears on failure, restores on retry, and tracks tab renames and closes', async () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({
