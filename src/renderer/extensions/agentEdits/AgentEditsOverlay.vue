@@ -33,8 +33,8 @@
       <CanvasBanner
         data-testid="agent-edits-banner"
         role="status"
-        :accent="isFinished ? 'border-l-success' : 'border-l-foreground'"
-        class="max-w-full flex-wrap gap-3"
+        size="sm"
+        class="max-w-full"
       >
         <template #icon>
           <i
@@ -47,11 +47,8 @@
           />
         </template>
         <template #title>{{ title }}</template>
-        <template v-if="!isFinished" #description>
-          {{ t('agent.editWhileWorking') }}
-        </template>
         <template #actions>
-          <div class="flex min-w-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1">
             <Button
               v-if="view.banner.count > 0"
               variant="secondary"
@@ -63,8 +60,7 @@
             <Button
               v-if="isFinished"
               variant="muted-textonly"
-              size="icon"
-              class="shrink-0"
+              size="icon-sm"
               :aria-label="t('g.close')"
               @click="dismiss"
             >
