@@ -13,7 +13,7 @@
         v-if="view.outline.scale >= BADGE_MIN_SCALE"
         shape="rounded"
         :label="view.outline.agent.name"
-        class="absolute bottom-full left-0 mb-1.5"
+        class="absolute bottom-full left-0 mb-1.5 w-max max-w-none"
         data-testid="agent-edit-badge"
       >
         <template #icon>
