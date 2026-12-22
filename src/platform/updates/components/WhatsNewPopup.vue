@@ -61,6 +61,7 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import {
   defaultWhatsNewDeliveryDeps,
   gateWhatsNewDelivery,
+  whatsNewDeliveryKey,
 } from '@/platform/messaging/whatsNewDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
@@ -85,22 +86,19 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-const wantedVersion = computed(() =>
-  releaseStore.shouldShowPopup && !isDismissed.value
-    ? (latestRelease.value?.version ?? null)
+const wantedNote = computed(() =>
+  releaseStore.shouldShowPopup && !isDismissed.value && latestRelease.value
+    ? whatsNewDeliveryKey(latestRelease.value)
     : null,
 )
 
-const delivery = gateWhatsNewDelivery(
-  wantedVersion,
-  defaultWhatsNewDeliveryDeps(),
-)
+const delivery = gateWhatsNewDelivery(wantedNote, defaultWhatsNewDeliveryDeps())
 onScopeDispose(delivery.stop)
 
 const shouldShow = computed(
   () =>
-    wantedVersion.value !== null &&
-    delivery.allowed.value === wantedVersion.value &&
+    wantedNote.value !== null &&
+    delivery.allowed.value === wantedNote.value &&
     isVisible,
 )
 

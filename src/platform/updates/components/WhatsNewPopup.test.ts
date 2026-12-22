@@ -77,6 +77,7 @@ const delivery = vi.hoisted(() => ({
 vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
   const { computed, toValue } = await import('vue')
   return {
+    whatsNewDeliveryKey: vi.fn(({ version }: { version: string }) => version),
     defaultWhatsNewDeliveryDeps: vi.fn(),
     gateWhatsNewDelivery: vi.fn((wanted) => ({
       ...delivery,
