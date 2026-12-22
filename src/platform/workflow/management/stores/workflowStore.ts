@@ -242,6 +242,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     async saveRemote(workflow, state, content) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta) {
+        const savingTracker = workflow.changeTracker
         const saved = await projectWorkflowsApi.saveVersion(meta.id, {
           base_version: meta.loadedVersion ?? meta.latestVersion,
           workflow_json: state,
@@ -254,7 +255,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
               current.latestVersion,
               saved.latest_version,
             ),
-            loadedVersion: saved.latest_version,
+            loadedVersion:
+              workflow.changeTracker === savingTracker
+                ? saved.latest_version
+                : current.loadedVersion,
           })
         }
         return {
