@@ -1,3 +1,6 @@
+import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import type { User } from 'firebase/auth'
 import * as firebaseAuth from 'firebase/auth'
@@ -6,10 +9,7 @@ import { nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
-import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
 
 const CUSTOMERS_URL = /\/customers$/
 

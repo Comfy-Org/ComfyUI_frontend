@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
-
-import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 
 const PanelWithToggle = defineComponent({
   components: { ToastPanel },

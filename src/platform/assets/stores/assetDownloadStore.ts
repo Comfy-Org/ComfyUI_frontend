@@ -1,8 +1,10 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
 import { useIntervalFn } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 
-import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
+import { t } from '@/i18n'
 import type {
   DownloadFileResult,
   TaskId,
@@ -13,9 +15,7 @@ import {
   parseDownloadFileResult,
   taskService,
 } from '@/platform/tasks/services/taskService'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
-import { t } from '@/i18n'
 
 export type AssetDownloadStatus =
   | TaskStatus

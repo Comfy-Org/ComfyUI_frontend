@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -125,7 +125,7 @@ describe('TaxExemptionSection', () => {
     },
     {
       status: 'approved',
-      text: 'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+      text: 'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
       action: null,
     },
     {
@@ -147,6 +147,17 @@ describe('TaxExemptionSection', () => {
         expect(screen.getByText(FIXTURE_FILE_NAME)).toBeInTheDocument()
     },
   )
+
+  it('shows the served calendar dates unshifted in a timezone behind UTC', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    renderSection(fixtureTaxExemptionPort('approved'))
+
+    expect(
+      await screen.findByText(
+        'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
+      ),
+    ).toBeInTheDocument()
+  })
 
   it.for<{ status: TaxExemptionStatus; text: string }>([
     {
@@ -730,7 +741,7 @@ describe('TaxExemptionSection', () => {
 
     expect(
       screen.queryByText(
-        'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+        'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
       ),
     ).not.toBeInTheDocument()
   })

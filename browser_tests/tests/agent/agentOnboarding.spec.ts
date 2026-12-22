@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 
 import {
   AGENT_ONBOARDING_SCOPE_KEY as SCOPE_KEY,
@@ -10,9 +6,13 @@ import {
   bootAgentApp,
   storedOnboardedScopes,
 } from '@e2e/fixtures/agentPanelFixture'
+import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { isPlaced, settledBox } from '@e2e/fixtures/utils/agentTourGeometry'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
   test('returns to the previous card without completing the tour', async ({

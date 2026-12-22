@@ -1,15 +1,16 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IBaseWidget,
   IBoundingBoxWidget,
   IImageCropWidget,
   INumericWidget,
 } from '@comfyorg/graph-model/widgets'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   BoundingBoxInputSpec,
   InputSpec as InputSpecV2,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function isBoundingBoxLikeWidget(
@@ -20,6 +21,37 @@ function isBoundingBoxLikeWidget(
 
 function isNumericWidget(widget: IBaseWidget): widget is INumericWidget {
   return widget.type === 'number'
+}
+
+const BOUNDS_FIELDS: readonly (keyof Bounds)[] = ['x', 'y', 'width', 'height']
+
+function isBounds(value: unknown): value is Bounds {
+  if (typeof value !== 'object' || value === null) return false
+  const record = value as Record<string, unknown>
+  return BOUNDS_FIELDS.every((field) => typeof record[field] === 'number')
+}
+
+function toBounds(value: unknown, fallback: Bounds): Bounds {
+  if (isBounds(value)) return value
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      parsed = undefined
+    }
+  }
+  const record =
+    typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : {}
+  const bounds = { ...fallback }
+  for (const field of BOUNDS_FIELDS) {
+    const candidate = record[field]
+    if (typeof candidate === 'number' && Number.isFinite(candidate))
+      bounds[field] = candidate
+  }
+  return bounds
 }
 
 export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
@@ -38,19 +70,35 @@ export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
 
     const widgetType = component === 'ImageCrop' ? 'imagecrop' : 'boundingbox'
 
-    const fields: (keyof Bounds)[] = ['x', 'y', 'width', 'height']
+    const fields = BOUNDS_FIELDS
     const subWidgets: INumericWidget[] = []
+
+    function fieldValues(): Bounds {
+      const bounds = { ...defaultValue }
+      fields.forEach((field, i) => {
+        const value = subWidgets.at(i)?.value
+        if (typeof value === 'number') bounds[field] = value
+      })
+      return bounds
+    }
+
+    function readBounds(): Bounds {
+      const bounds = toBounds(widget.value, fieldValues())
+      if (bounds !== widget.value) widget.value = bounds
+      return bounds
+    }
 
     const rawWidget = node.addWidget(
       widgetType,
       name,
       { ...defaultValue },
       () => {
+        const bounds = readBounds()
         for (let i = 0; i < fields.length; i++) {
           const field = fields[i]
           const subWidget = subWidgets.at(i)
           if (subWidget) {
-            subWidget.value = widget.value[field]
+            subWidget.value = bounds[field]
           }
         }
       },
@@ -70,7 +118,7 @@ export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
         defaultValue[field],
         function (this: INumericWidget, v: number) {
           this.value = Math.round(v)
-          widget.value[field] = this.value
+          readBounds()[field] = this.value
           widget.callback?.(widget.value)
         },
         {

@@ -15,7 +15,6 @@ import {
   readMountedNodeSize,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 
 export function useViewportPreview({

@@ -1,24 +1,22 @@
-import { expect } from '@playwright/test'
-import type { Route } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
-  AgentPostMessageRequest,
   AgentThreadListResponse,
   WorkflowListResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Route } from '@playwright/test'
+
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const PORTRAIT_PATH = 'workflows/Portrait.json'
 const PROMPT = 'Optimise my workflow for speed'
@@ -61,7 +59,7 @@ test(
       route.fulfill(jsonRoute(AMBIGUOUS_CLOUD_LISTING)),
     )
 
-    const posted: AgentPostMessageRequest[] = []
+    const posted: ParsedAgentPostMessageRequest[] = []
     await page.route('**/api/agent/threads/*/messages', (route: Route) => {
       const request = route.request()
       if (request.method() !== 'POST') return route.fulfill(jsonRoute([]))

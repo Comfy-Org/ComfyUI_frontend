@@ -1,7 +1,3 @@
-import type { PostHog } from 'posthog-js'
-import { watch } from 'vue'
-import type { WatchSource } from 'vue'
-
 import type {
   BillingTelemetryEvent,
   BillingTelemetryEventName,
@@ -27,6 +23,9 @@ import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
 } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { PostHog } from 'posthog-js'
+import { watch } from 'vue'
+import type { WatchSource } from 'vue'
 
 import { useBillingEntry } from '@/entry/billingEntry'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'

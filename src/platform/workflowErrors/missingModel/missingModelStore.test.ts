@@ -1,12 +1,11 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { st, t } from '@/i18n'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 
 vi.mock(import('@/i18n'))
 
@@ -14,10 +13,12 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
 }))
 
-import { useMissingModelStore } from './missingModelStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { app } from '@/scripts/app'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+import { useMissingModelStore } from './missingModelStore'
 
 const ROOT = toRootGraphId('11111111-1111-4111-8111-111111111111')
 const OTHER_ROOT = toRootGraphId('22222222-2222-4222-8222-222222222222')

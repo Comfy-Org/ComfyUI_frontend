@@ -1,57 +1,40 @@
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { toRaw } from 'vue'
-
-import { downloadBlob } from '@/base/common/downloadUtil'
-import { t } from '@/i18n'
-import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
-import type { ToastId } from '@/types/toastId'
 import {
-  normalizePendingWarnings,
-  updatePendingWarnings,
-} from '@/platform/workflow/core/utils/pendingWarnings'
-import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
-import {
-  areWorkflowIdsEquivalent,
-  ensureWorkflowId,
-  getLegacyWorkflowId,
-} from '@/platform/workflow/core/utils/workflowId'
-import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import {
-  getProjectWorkflowMeta,
-  projectWorkflowDraftKey,
-} from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
-import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
-import {
-  ComfyWorkflow,
-  useWorkflowStore,
-} from '@/platform/workflow/management/stores/workflowStore'
-import {
-  reportWorkflowStateAnomaly,
-  UnreadableWorkflowError,
-} from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useTelemetry } from '@comfyorg/telemetry'
+  UserDataExistsError,
+  UserDataStoreError,
+} from '@comfyorg/api-client/ComfyApi'
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   ClipboardItems,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-// oxlint-disable-next-line comfy/no-restricted-paths
-import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
-import { useApp } from '@/scripts/appInstance'
+import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { toRaw } from 'vue'
+
+import { downloadBlob } from '@/base/common/downloadUtil'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAppMode } from '@/composables/useAppMode'
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import { t } from '@/i18n'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
+import {
+  graphsAwaitingNodeTypes,
+  nodeTypesMayStillArrive,
+} from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,
   invalidateCanvasTracker,
@@ -59,45 +42,66 @@ import {
   isCanvasOwner,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
+import {
+  normalizePendingWarnings,
+  updatePendingWarnings,
+} from '@/platform/workflow/core/utils/pendingWarnings'
+import {
+  areWorkflowIdsEquivalent,
+  ensureWorkflowId,
+  getLegacyWorkflowId,
+} from '@/platform/workflow/core/utils/workflowId'
+import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
+import {
+  reportWorkflowStateAnomaly,
+  UnreadableWorkflowError,
+} from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import {
+  ComfyWorkflow,
+  useWorkflowStore,
+} from '@/platform/workflow/management/stores/workflowStore'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
+import type { WorkflowOpening } from '@/platform/workflowErrors/nodeReplacement/types'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowDraftKey,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+// oxlint-disable-next-line comfy/no-restricted-paths
+import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
+import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
-import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useDialogService } from '@/services/dialogService'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import {
-  graphsAwaitingNodeTypes,
-  nodeTypesMayStillArrive,
-} from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
-import { useAppMode } from '@/composables/useAppMode'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   provideWorkflowService,
   useSubgraphNavigationStore,
 } from '@/stores/subgraphNavigationStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
-import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
-import type { WorkflowOpening } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { createToastId } from '@/types/toastId'
+import type { ToastId } from '@/types/toastId'
 import {
   appendJsonExt,
   appendWorkflowJsonExt,
   generateUUID,
 } from '@/utils/formatUtil'
-import type { AppMode } from '@comfyorg/graph-model/appMode'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { ensureNonZeroUuid } from '@/utils/uuid'
-import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
-import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }
@@ -1123,6 +1127,36 @@ export const useWorkflowService = () => {
   }
 
   /**
+   * Saves from the close prompt. A failed save keeps the tab open and tells
+   * the user, instead of rejecting into the close button's click handler.
+   */
+  const saveBeforeClose = async (workflow: ComfyWorkflow): Promise<boolean> => {
+    try {
+      return await saveWorkflow(workflow)
+    } catch (error) {
+      // storeUserData already reported its own failures.
+      if (!(error instanceof UserDataStoreError)) {
+        reportError(error, {
+          surface: 'platform',
+          errorType: 'workflow_close_save_failure',
+        })
+      }
+      const sessionEnded =
+        (error instanceof UserDataStoreError && error.status === 401) ||
+        (error instanceof WorkspaceApiError &&
+          (error.status === 401 || error.code === 'NOT_AUTHENTICATED'))
+      toast.error(t('g.error'), {
+        description: sessionEnded
+          ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')
+          : t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+              workflow: workflow.path,
+            }),
+      })
+      return false
+    }
+  }
+
+  /**
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
    * @returns true if the workflow was closed; false if the user
@@ -1168,9 +1202,8 @@ export const useWorkflowService = () => {
         if (confirmed) {
           if (!canWriteWorkflow(workflow)) {
             if (!(await confirmDiscardClose())) return false
-          } else {
-            const saved = await saveWorkflow(workflow)
-            if (!saved) return false
+          } else if (!(await saveBeforeClose(workflow))) {
+            return false
           }
         }
       }
@@ -1644,10 +1677,9 @@ export const useWorkflowService = () => {
       )
       return
     }
-    const workflowJSON = toRaw(loadedWorkflow.initialState)
     let items: ClipboardItems
     try {
-      items = workflowToClipboardItems(workflowJSON)
+      items = workflowToClipboardItems(toRaw(loadedWorkflow.insertionState))
     } catch (error) {
       reportError(error, {
         surface: 'graph',

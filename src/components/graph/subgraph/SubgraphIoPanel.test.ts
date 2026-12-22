@@ -1,23 +1,30 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-import { getActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import {
   connectGetter,
   getOutputLabels,
   setOutputName,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
@@ -25,7 +32,6 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
@@ -81,14 +87,28 @@ async function renderInputNode(
     ],
   })
   for (const name of widgetInputs) {
-    const interior = new LGraphNode(`Interior ${name}`)
-    const slot = interior.addInput('text', 'STRING')
-    slot.widget = {
-      name: interior.addWidget('text', 'text', '', () => {}).name,
-    }
+    const interior = new WidgetNode()
+    interior.title = `Interior ${name}`
     graph.add(interior)
-    graph.inputs.find((input) => input.name === name)?.connect(slot, interior)
+    graph.inputs
+      .find((input) => input.name === name)
+      ?.connect(interior.inputs[0], interior)
   }
+  return mountPanel(graph, side)
+}
+
+class WidgetNode extends LGraphNode {
+  constructor() {
+    super('WidgetNode')
+    const slot = this.addInput('text', 'STRING')
+    slot.widget = { name: this.addWidget('text', 'text', '', () => {}).name }
+  }
+}
+
+async function mountPanel(
+  graph: Subgraph,
+  side: 'inputNode' | 'outputNode' = 'inputNode',
+) {
   const host = createTestSubgraphNode(graph)
   graph.rootGraph.add(host)
   vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph.rootGraph)
@@ -233,6 +253,78 @@ describe('subgraph input node ports', () => {
     },
   )
 
+  it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
+    stubCanvasGetContext()
+    LiteGraph.registerNodeType('test/WidgetNode', WidgetNode)
+    const source = createTestSubgraph({
+      inputs: [
+        { name: 'image', type: 'STRING' },
+        { name: 'seed', type: 'STRING' },
+      ],
+    })
+    const interior = LiteGraph.createNode('test/WidgetNode')
+    assert.exists(interior)
+    source.add(interior)
+    source.inputs[1].connect(interior.inputs[0], interior)
+    const exported = structuredClone(source.asSerialisable())
+    exported.id = crypto.randomUUID()
+    exported.inputs = [...(exported.inputs ?? [])].reverse()
+    const link = exported.links?.[0]
+    assert(link && 'origin_slot' in link)
+    link.origin_slot = 0
+
+    const pasted = createTestRootGraph().createSubgraph(exported)
+    Object.assign(pasted.inputs[0], { color_on: '#f00' })
+    Object.assign(pasted.inputs[1], { color_off: '#0f0' })
+    await mountPanel(pasted)
+
+    expect(
+      within(screen.getByLabelText('seed')).getByTestId('slot-dot'),
+    ).toHaveStyle({ backgroundColor: '#f00' })
+    expect(
+      within(screen.getByLabelText('image')).getByTestId('slot-dot'),
+    ).toHaveStyle({ backgroundColor: '#0f0' })
+  })
+
+  it('paints an output port dot with its color_on once a link reaches it', async () => {
+    const { graph } = await renderInputNode('outputNode')
+    Object.assign(graph.outputs[1], { color_on: '#f00' })
+    const interior = new LGraphNode('Interior')
+    graph.add(interior)
+
+    graph.outputNode.slots[1].connect(
+      interior.addOutput('mask', 'MASK'),
+      interior,
+    )
+    await nextTick()
+
+    expect(
+      within(screen.getAllByTestId('subgraph-output-port')[1]).getByTestId(
+        'slot-dot',
+      ),
+    ).toHaveStyle({ backgroundColor: '#f00' })
+  })
+
+  it('draws a GRID boundary port as a circle, as the canvas IO node does', async () => {
+    const { graph } = await renderInputNode()
+    graph.addInput('port', 'STRING').shape = RenderShape.GRID
+    await nextTick()
+
+    expect(
+      within(screen.getByLabelText('port')).getByTestId('slot-dot'),
+    ).toHaveClass('rounded-full')
+  })
+
+  it('draws a HollowCircle boundary port hollow, as the canvas IO node does', async () => {
+    const { graph } = await renderInputNode()
+    graph.addInput('port', 'STRING').shape = RenderShape.HollowCircle
+    await nextTick()
+
+    expect(
+      within(screen.getByLabelText('port')).getByTestId('slot-fill'),
+    ).toHaveAttribute('clip-path', 'url(#hollow)')
+  })
+
   it('removes the port whose label is right-clicked', async () => {
     const { host } = await renderInputNode()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -301,6 +393,30 @@ describe('subgraph input node ports', () => {
       graph.getLink(linkId)?.origin_id,
       useLinkPresentationStore().getPresentation(graphScopeOf(graph), linkId),
     ]).toEqual([render.id, { hidden: true, label: 'picture' }])
+  })
+
+  it('keeps the original port entries above the link entries', async () => {
+    await renderInputNode('inputNode', ['first'], ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('node-widget'),
+    })
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent.trim()),
+    ).toEqual([
+      'Disconnect Links',
+      'Rename Slot',
+      'Remove Slot',
+      'Go to Interior first #1',
+      'Hide Links',
+      'Name Output',
+      'Connect to Input',
+      'Make Setter',
+      'Remove Name',
+    ])
   })
 
   it('hides the links of the port whose widget is right-clicked', async () => {

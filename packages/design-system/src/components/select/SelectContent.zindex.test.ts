@@ -1,12 +1,11 @@
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import type { StyleValue } from 'vue'
-import { nextTick, ref } from 'vue'
-
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import type { StyleValue } from 'vue'
+import { nextTick, ref } from 'vue'
 
 function findContentElement(): HTMLElement | null {
   return document.querySelector('[data-dismissable-layer]')

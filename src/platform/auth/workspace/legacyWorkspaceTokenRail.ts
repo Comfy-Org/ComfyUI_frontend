@@ -1,4 +1,5 @@
 import { isSsoRequiredRefusal } from '@comfyorg/account-core/sso'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import type { ErrorResponse } from '@comfyorg/ingest-types'
 import { zWorkspaceWithRole } from '@comfyorg/ingest-types/zod'
 import { delay } from 'es-toolkit'
@@ -7,20 +8,19 @@ import { ref } from 'vue'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { t } from '@/i18n'
 import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
+import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
 import { isCloud } from '@/platform/distribution/types'
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
-import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
 import {
   MAX_SCHEDULED_REFRESH_RETRIES,
   TOKEN_REFRESH_BUFFER_MS,
   WORKSPACE_STORAGE_KEYS,
 } from '@/platform/workspace/workspaceConstants'
 import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
 // Picked off the generated schema: a hand-written enum that lags the spec would
 // reject a valid persisted identity and silently clear the session.

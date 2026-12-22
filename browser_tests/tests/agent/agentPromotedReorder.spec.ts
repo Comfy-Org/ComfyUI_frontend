@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { promotedReorderTest as test } from '@e2e/fixtures/agentPromotedReorderFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Remote values on a root subgraph',

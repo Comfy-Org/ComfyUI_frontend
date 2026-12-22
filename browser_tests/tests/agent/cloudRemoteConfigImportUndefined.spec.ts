@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { cloudRemoteConfigImportUndefinedTest as test } from '@e2e/fixtures/cloudRemoteConfigImportUndefinedFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
   'Cloud startup when the cloudRemoteConfig chunk fails to fetch (production build)',

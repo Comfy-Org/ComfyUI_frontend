@@ -1,7 +1,6 @@
+import type { PendingBillingOperation } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-
-import type { PendingBillingOperation } from '@comfyorg/account-core/billing'
 
 import type { SubmitPhase } from '@/checkout/checkoutPage'
 import CheckoutPayAction from '@/components/fullPage/CheckoutPayAction.vue'

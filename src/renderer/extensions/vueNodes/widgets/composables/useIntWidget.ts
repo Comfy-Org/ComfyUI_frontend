@@ -1,14 +1,15 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IColorWidgetOptions,
   INumericWidget,
 } from '@comfyorg/graph-model/widgets'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { isIntInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
+
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function onValueChange(this: INumericWidget, v: number) {
   // For integers, always round to the nearest step

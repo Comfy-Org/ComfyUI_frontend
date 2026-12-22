@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -9,6 +6,9 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 const FILE_NAME = 'CA-exemption-certificate.pdf'
@@ -187,7 +187,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     },
     {
       status: 'approved',
-      text: 'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+      text: 'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
       action: null,
     },
     {

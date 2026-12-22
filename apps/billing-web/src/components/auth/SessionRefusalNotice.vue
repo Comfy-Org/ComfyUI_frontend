@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
 
 /** Why the session was refused: the SSO step that fixes it, or the plain reason. */
 const { ssoOffered, email, signOutFailed, message } = defineProps<{

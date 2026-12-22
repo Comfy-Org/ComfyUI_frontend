@@ -956,6 +956,10 @@ export type AgentPostMessageRequest = {
     content?: {
       [key: string]: unknown
     }
+    /**
+     * The workflow document seq this canvas reflects (the doc_seq of the last update the client applied). When the stored document is already ahead of it, the canvas missed writes, so the turn is not seeded from it and runs on the stored document; the canvas selection is dropped with it. Omit when unknown — the canvas is then seeded as before.
+     */
+    doc_seq?: number
   }
   model_selection?: AgentModelSelection
   /**
@@ -1732,10 +1736,31 @@ export type AssetInfo = {
 export type AssetLineageResponse = JobInputsResponse & {
   asset: {
     /**
+     * Set when this file was made by editing another file, as an input's `groups[].edit`; `sources` then match that file too. Null when `hash` is null.
+     */
+    edit: {
+      /**
+       * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+       */
+      claimed: boolean
+      /**
+       * `edited` or `stripped`. Open: clients tolerate unknown values.
+       */
+      via: string
+    } | null
+    /**
      * `blake3:<hex>`; null when not yet computed.
      */
     hash: string | null
     id: string
+    /**
+     * Readable outputs with the same content created at or before this file, under the same read rule and limit as an input's `groups[].sources`. Null when `hash` is null.
+     */
+    sources: Array<LineageSource> | null
+    /**
+     * More readable sources matched than are listed.
+     */
+    sources_truncated: boolean
   }
   capture: LineageCapture
   /**
@@ -1744,6 +1769,19 @@ export type AssetLineageResponse = JobInputsResponse & {
   job: {
     create_time: string
     id: string
+    /**
+     * Who submitted the job. Null once that account has asked to be deleted.
+     */
+    run_by: {
+      /**
+       * The user id.
+       */
+      id: string
+      /**
+       * The user's display name, as on workspace member lists; empty when none is on file.
+       */
+      name: string
+    } | null
     /**
      * The job's status, as on `GET /api/jobs/{job_id}`.
      */
@@ -8287,6 +8325,10 @@ export type JobDetailResponse = {
    */
   can_delete?: boolean
   /**
+   * The saved workflow the job ran from, as checked at submit. Its fields are null when the job has no capture, the caller cannot read the saved workflow (same rule as `GET /api/workflows/{id}`), or the capture could not be read. Absent unless the request sets `include_capture=true`, and absent when lineage is off for the caller's workspace. `pin: verified` means the editor canvas submitted with the job matched `workflow_version_id`; it does not prove the executed API prompt was that version.
+   */
+  capture?: LineageCapture
+  /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
   create_time: number
@@ -8436,7 +8478,9 @@ export type JobDetailResponse = {
    * UUID of the cloud workflow version this job is pinned to, if the
    * submission carried one (see PromptRequest's workflow_version_id).
    * Absent for jobs submitted without that association, including
-   * every job submitted through the public API v2 today.
+   * every job submitted through the public API v2 today. Set from the
+   * submission and never checked against the canvas: read
+   * `capture.pin` before treating this version as the canvas that ran.
    *
    */
   workflow_version_id?: string
@@ -8806,7 +8850,7 @@ export type LabelRef = {
 }
 
 /**
- * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the saved workflow, every field is null, `pin` included, so a capture never reveals a workflow the caller cannot read. The fork ids are also null when not captured or not readable.
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the linked saved workflow, or it has been deleted, every field is null, `pin` included. A job linked to no saved workflow returns only `pin: none`. So an all-null capture never says which workflow, nor whether it is hidden, deleted or (on the job detail) not recorded yet: show it as not available. The fork ids are also null when not captured or not readable.
  */
 export type LineageCapture = {
   cloud_workflow_id: string | null
@@ -8819,14 +8863,22 @@ export type LineageCapture = {
    */
   forked_from_workflow_id: string | null
   /**
-   * Whether the submitted canvas matched `workflow_version_id`: `verified`, `mismatch`, or `none` (no checked version). Null when the job has no checked version the caller can read. Open: clients tolerate unknown values.
+   * Whether the submitted canvas matched `workflow_version_id`: `verified`, `mismatch`, or `none` (no checked version). `none` with `cloud_workflow_id` null means the job was not linked to a saved workflow (an unsaved canvas, or no saved version matched). Null, with every other field null too, means a workflow is linked but the caller cannot read it or it was deleted. On `GET /api/jobs/{job_id}` it also means the capture is not recorded yet or could not be read. Open: clients tolerate unknown values.
    */
   pin: string | null
+  /**
+   * The number of `workflow_version_id` within its workflow (1, 2, ...). Null when `workflow_version_id` is null or that version is gone.
+   */
+  version: number | null
+  /**
+   * The saved workflow's current name. Null exactly when `cloud_workflow_id` is.
+   */
+  workflow_name: string | null
   workflow_version_id: string | null
 } | null
 
 /**
- * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
  */
 export type LineageGroup = {
   asset_ids: Array<string>
@@ -8867,7 +8919,7 @@ export type LineageInput = {
    */
   digest: string | null
   /**
-   * Readable candidate records, newest first, grouped as one card per set of copies with the same owner and sources. Hidden records are never listed or counted.
+   * The first 10 readable candidate records, newest first, grouped as one card per set of copies with the same owner, sources and edit. Hidden records are never listed or counted. Empty, with `truncated` true, once the call's budget for looking up sources is spent.
    */
   groups: Array<LineageGroup>
   /**
@@ -8896,7 +8948,7 @@ export type LineageInput = {
    */
   state: string
   /**
-   * True when `groups` is not every readable match: the scan stopped at its candidate cap or the page is full. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
+   * True when `groups` is not every readable match: the scan stopped at its candidate cap, more than 10 records matched, or the call's source budget ran out. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
    */
   truncated: boolean
   /**
@@ -10824,6 +10876,15 @@ export type PromptRequest = {
    * UUID identifying the cloud workflow entity to associate with this job
    */
   workflow_id?: string
+  /**
+   * Path of the saved workflow file the editor ran, such as
+   * `workflows/folder/name.json`, for a workflow outside any project.
+   * Optional and advisory: the server links the job to a saved workflow
+   * only after its own name and content checks, and ignores it when
+   * `workflow_id` or `workflow_version_id` is sent. Never stored.
+   *
+   */
+  workflow_path?: string
   /**
    * UUID identifying the workflow version to associate with this job
    */
@@ -16568,9 +16629,9 @@ export type GetAssetLineageErrors = {
    */
   404: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetAssetLineageError =
@@ -16633,9 +16694,9 @@ export type GetAssetLineageSourcesErrors = {
    */
   422: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetAssetLineageSourcesError =
@@ -17359,6 +17420,58 @@ export type ImportPublishedAssetsResponses = {
 
 export type ImportPublishedAssetsResponse2 =
   ImportPublishedAssetsResponses[keyof ImportPublishedAssetsResponses]
+
+export type CreateLineageTraceExportData = {
+  body: {
+    /**
+     * The assets to trace, 1 to 50.
+     */
+    asset_ids: Array<string>
+  }
+  path?: never
+  query?: never
+  url: '/api/assets/lineage/export'
+}
+
+export type CreateLineageTraceExportErrors = {
+  /**
+   * `INVALID_REQUEST`: `asset_ids` is empty or names more than 50 assets. Also an id that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * `not_found`: the workspace lacks the lineage read flag.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many trace exports by this user in the current clock hour.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type CreateLineageTraceExportError =
+  CreateLineageTraceExportErrors[keyof CreateLineageTraceExportErrors]
+
+export type CreateLineageTraceExportResponses = {
+  /**
+   * Accepted - trace task queued
+   */
+  202: AssetDownloadResponse
+}
+
+export type CreateLineageTraceExportResponse =
+  CreateLineageTraceExportResponses[keyof CreateLineageTraceExportResponses]
 
 export type PruneAssetsData = {
   body?: never
@@ -23220,6 +23333,10 @@ export type GetJobDetailData = {
      *
      */
     short_link?: 'ephemeral_tool_chain' | 'default'
+    /**
+     * Set `true` to receive `capture`. Omitted or `false`, `capture` is absent and the response costs nothing extra.
+     */
+    include_capture?: boolean
   }
   url: '/api/jobs/{job_id}'
 }
@@ -23391,9 +23508,9 @@ export type GetJobInputsErrors = {
    */
   404: ErrorResponse
   /**
-   * `not_implemented`: lineage reads are not served yet.
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
    */
-  501: ErrorResponse
+  429: ErrorResponse
 }
 
 export type GetJobInputsError = GetJobInputsErrors[keyof GetJobInputsErrors]

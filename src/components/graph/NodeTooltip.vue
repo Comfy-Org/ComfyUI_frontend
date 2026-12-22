@@ -11,10 +11,10 @@
 </template>
 
 <script setup lang="ts">
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { nextTick, ref } from 'vue'
 
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { resolveNodeDefSlotText, resolveNodeDefText } from '@/i18n'
 import {
   LiteGraph,
@@ -140,6 +140,13 @@ function onIdle() {
   }
 }
 
+function isCanvasSurface(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLCanvasElement ||
+    (target instanceof HTMLElement && 'canvasSurface' in target.dataset)
+  )
+}
+
 function onPointerMove(event: PointerEvent) {
   if (event.pointerType === 'touch') {
     if (
@@ -160,11 +167,7 @@ function onPointerMove(event: PointerEvent) {
 
 function onPointerDown(event: PointerEvent) {
   hideTooltip()
-  if (
-    event.pointerType !== 'touch' ||
-    !(event.target instanceof HTMLCanvasElement)
-  )
-    return
+  if (event.pointerType !== 'touch' || !isCanvasSurface(event.target)) return
   touchOrigin = { x: event.clientX, y: event.clientY }
   startIdle()
 }

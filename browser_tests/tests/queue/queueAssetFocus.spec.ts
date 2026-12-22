@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   queueAssetFocusTest as test,
   TARGET_JOB_ID,
 } from '@e2e/fixtures/queueAssetFocusFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 test.use({
   initialFeatureFlags: { assets: true },

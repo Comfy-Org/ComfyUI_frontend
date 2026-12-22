@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { refusedLinkTest as test } from '@e2e/fixtures/agentRefusedDocumentLinkIdFixture'
 import {
   CATCH_UP_MARKER_NODE,
@@ -16,6 +14,7 @@ import {
   addDeliveryMarker,
   connect,
 } from '@e2e/fixtures/data/agent/refusedDocumentLinkId'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent follower refuses a document link whose id a subgraph link holds',

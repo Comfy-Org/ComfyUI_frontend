@@ -1,6 +1,5 @@
 import { writeClipboardText } from '@/base/common/clipboard'
 import { useToast } from '@/components/ui/toast/toastStore'
-
 import { t } from '@/i18n'
 
 export function useCopyToClipboard() {

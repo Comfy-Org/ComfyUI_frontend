@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { hsvToRgb, rgbToHex } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { computed } from 'vue'
 
 const {
   type,

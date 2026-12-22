@@ -1,9 +1,9 @@
+import type { JobId } from '@comfyorg/api-client/executionTypes'
 import { computed } from 'vue'
 
-import type { JobId } from '@comfyorg/api-client/executionTypes'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useExecutionStore } from '@/stores/executionStore'
 
 export function useInterruptibleJob() {
   const executionStore = useExecutionStore()

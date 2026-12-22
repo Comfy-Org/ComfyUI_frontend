@@ -1,13 +1,13 @@
-import { render, screen, within } from '@testing-library/vue'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { testI18n } from '@/utils/__tests__/testI18n'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { api } from '@/scripts/api'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import ExtensionPanel from './ExtensionPanel.vue'
 

@@ -1,6 +1,5 @@
-import type { ErrorEvent, EventHint } from '@sentry/vue'
-
 import { isThirdPartyErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { ErrorEvent, EventHint, StackFrame } from '@sentry/vue'
 
 import { isAbortError } from '@/utils/typeGuardUtil'
 
@@ -126,30 +125,57 @@ export function sentryThirdPartyErrorFilter(
 
 const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
 
+const UNLOCATED_FRAME_PATHS = new Set([
+  '<anonymous>',
+  '[native code]',
+  'native',
+])
+
+const framePath = (frame: StackFrame) =>
+  (frame.abs_path ?? frame.filename)?.trim()
+
+/**
+ * Walks from the top frame to the first located frame that decides the
+ * origin, stepping past the app's `insertBefore` patch so a vendor script it
+ * inserted is still attributed to that vendor.
+ */
+function locatedFrameOrigin(
+  frames: StackFrame[],
+): TelemetryErrorOrigin | undefined {
+  let origin: TelemetryErrorOrigin | undefined
+  for (let index = frames.length - 1; index >= 0; index--) {
+    const frame = frames[index]
+    const path = framePath(frame)
+    if (!path || UNLOCATED_FRAME_PATHS.has(path)) continue
+    origin = classifyTelemetryErrorOrigin(path)
+    if (
+      origin.origin !== 'first_party' ||
+      !DOM_INSERT_PASS_THROUGH.test(frame.function ?? '')
+    )
+      return origin
+  }
+  return origin
+}
+
+function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
+  return (
+    locatedFrameOrigin(frames) ??
+    (frames.some(
+      (frame) =>
+        framePath(frame) === '<anonymous>' && frame.lineno !== undefined,
+    )
+      ? { origin: 'third_party' }
+      : undefined)
+  )
+}
+
+/** Tags an error whose attributable stack frame is not app code. */
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
-    const frames = event.exception?.values?.at(-1)?.stacktrace?.frames ?? []
-    let origin: TelemetryErrorOrigin | undefined
-    for (let index = frames.length - 1; index >= 0; index--) {
-      const frame = frames[index]
-      const normalized = (frame.abs_path ?? frame.filename)?.trim()
-      if (
-        !normalized ||
-        normalized === '<anonymous>' ||
-        normalized === '[native code]' ||
-        normalized === 'native'
-      )
-        continue
-      origin = classifyTelemetryErrorOrigin(normalized)
-      if (
-        origin.origin !== 'first_party' ||
-        !DOM_INSERT_PASS_THROUGH.test(frame.function ?? '')
-      )
-        break
-    }
-    if (!origin) return event
-
-    if (origin.origin === 'first_party') return event
+    const origin = stackOrigin(
+      event.exception?.values?.at(-1)?.stacktrace?.frames ?? [],
+    )
+    if (!origin || origin.origin === 'first_party') return event
 
     return {
       ...event,

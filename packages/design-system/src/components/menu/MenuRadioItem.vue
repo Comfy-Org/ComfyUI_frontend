@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   DropdownMenuRadioItemEmits,
   DropdownMenuRadioItemProps,
 } from 'reka-ui'
 import { DropdownMenuRadioItem, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuItemClass } from './menuStyles'
 

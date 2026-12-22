@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import { perExtensionLoadReports } from '@e2e/fixtures/utils/consoleErrorCollector'
+import { describe, expect, it } from 'vitest'
 
 describe('perExtensionLoadReports', () => {
   it('splits the extension load report into one error per extension with its cause', () => {

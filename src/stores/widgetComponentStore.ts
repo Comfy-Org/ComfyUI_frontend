@@ -1,8 +1,3 @@
-import { isPlainObject } from 'es-toolkit'
-import { defineStore } from 'pinia'
-import { shallowReactive } from 'vue'
-import type { z } from 'zod'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import {
@@ -12,6 +7,11 @@ import {
   widgetId,
 } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isPlainObject } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { shallowReactive } from 'vue'
+import type { z } from 'zod'
+
 import type { UUID } from '@/utils/uuid'
 
 export function defineWidgetComponentStore<

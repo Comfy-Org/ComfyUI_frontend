@@ -4,6 +4,10 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
   beforeEach,
@@ -26,10 +30,6 @@ import {
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -506,6 +506,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       3,
     )
     expect(state.instance.subgraph.getNodeById(id)).toBe(original)
+  })
+
+  it('creates the node a peer adds under an id a renumbered interior holds live', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const id = original.id
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: id,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+
+    const nodes = state.instance.subgraph.nodes
+    expect(nodes).toHaveLength(2)
+    expect(nodes).toContain(original)
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    const created = nodes.find((node) => node !== original)
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 66])
+
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: id,
+        widget: 'detail',
+        value: 99,
+        path: ['1', String(id)],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 99])
   })
 
   it('removes the remapped live interior node, not the root node sharing its id', () => {

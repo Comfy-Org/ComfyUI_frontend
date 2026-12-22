@@ -1,7 +1,7 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {

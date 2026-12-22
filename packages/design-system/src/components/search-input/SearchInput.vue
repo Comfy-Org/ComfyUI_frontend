@@ -69,14 +69,13 @@
 </template>
 
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { watchDebounced } from '@vueuse/core'
 import { ComboboxAnchor, ComboboxInput, ComboboxRoot } from 'reka-ui'
+import type { HTMLAttributes } from 'vue'
 import { computed, ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { SearchInputVariants } from './searchInput.variants'
 import {
   searchInputSizeConfig,
@@ -121,7 +120,8 @@ const modelValue = defineModel<string>({ required: true })
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 
 function focus() {
-  inputRef.value?.$el?.focus()
+  const el: unknown = inputRef.value?.$el
+  if (el instanceof HTMLElement) el.focus()
 }
 
 defineExpose({ focus })

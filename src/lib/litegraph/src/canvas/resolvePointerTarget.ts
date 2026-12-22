@@ -1,3 +1,4 @@
+import { resizeCornerAt } from '@comfyorg/graph-model/arrange/cornerResize'
 import type {
   LGraph,
   LGraphCanvas,
@@ -8,7 +9,11 @@ import type {
   SubgraphInputNode,
   SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import {
+  LinkMarkerShape,
+  LinkRenderType,
+} from '@comfyorg/graph-model/globalEnums'
 import type {
   LinkSegment,
   Positionable,
@@ -17,14 +22,9 @@ import type {
   CompassCorners,
   PointTuple as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { isInRectangle } from '@/lib/litegraph/src/measure'
-import { resizeCornerAt } from '@comfyorg/graph-model/arrange/cornerResize'
 
-import {
-  LinkMarkerShape,
-  LinkRenderType,
-} from '@comfyorg/graph-model/globalEnums'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { isInRectangle } from '@/lib/litegraph/src/measure'
+
 import {
   findRerouteAtPoint,
   queryRenderedLinkSegmentsAtPoint,

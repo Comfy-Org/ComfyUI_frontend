@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
 import { foldActivity } from '@/workbench/extensions/agent/services/agent/agentActivityRows'

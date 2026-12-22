@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
-
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+
 import InlineErrorReference from './InlineErrorReference.vue'
 
 function context(

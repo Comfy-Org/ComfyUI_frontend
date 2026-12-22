@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const PROMPT_NODE_ID = '6'
 const SEED_PROMPT = 'a photo of a pier'

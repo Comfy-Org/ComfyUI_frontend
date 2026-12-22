@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   collisionGeometry,
   connectedPlacementTest as test,
@@ -11,6 +9,7 @@ import {
   SOURCE,
 } from '@e2e/fixtures/data/agentConnectedPlacement'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { expect } from '@playwright/test'
 
 test(
   'keeps a connected Agent addition near its source when its planned spot overlaps',

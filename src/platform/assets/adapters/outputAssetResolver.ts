@@ -1,21 +1,23 @@
-import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { isCloud } from '@/platform/distribution/types'
 import type { JobOutputAsset } from '@comfyorg/api-client/jobs/jobTypes'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
+import { isCloud } from '@/platform/distribution/types'
 import {
   getJobAssets,
   getJobDetail,
   getPreviewableOutputsFromJobDetail,
 } from '@/platform/queue/services/jobOutputCache'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 
 const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
 type StoredOutputIdentity = {
   type: ResultItemType
+  assetId?: string
   hash?: string
 }
 
@@ -25,14 +27,14 @@ type WithStoredOutputIdentity = {
 
 function withStoredOutputIdentity(
   item: AssetItem,
-  { type, hash }: AugmentedResultItem,
+  { type, assetId, hash }: AugmentedResultItem,
 ): AssetItem {
   if (!type) return item
-  const identity: StoredOutputIdentity = { type, hash }
+  const identity: StoredOutputIdentity = { type, assetId, hash }
   return Object.assign(item, { [storedOutputIdentityKey]: identity })
 }
 
-/** Root and stored hash of the grouped output an expanded stack item was built from. */
+/** Root, asset ID and stored hash of the grouped output an expanded stack item was built from. */
 export function getStoredOutputIdentity(
   asset: AssetItem & WithStoredOutputIdentity,
 ): StoredOutputIdentity | undefined {

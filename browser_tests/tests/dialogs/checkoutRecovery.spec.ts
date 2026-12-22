@@ -1,5 +1,4 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
+import type { BillingOperationPointer } from '@comfyorg/account-core/billing'
 import type {
   BillingOpStatusResponse,
   BillingPlansResponse,
@@ -7,11 +6,6 @@ import type {
   ErrorResponse,
   PreviewSubscribeResponse,
 } from '@comfyorg/ingest-types'
-import type { BillingOperationPointer } from '@comfyorg/account-core/billing'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendingSubscriptionCheckout'
-
 import {
   cloudAppExpect,
   cloudAppFixture as test,
@@ -22,6 +16,11 @@ import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+
+import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendingSubscriptionCheckout'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 /**
  * A redirect checkout persists its pending billing operation in sessionStorage
