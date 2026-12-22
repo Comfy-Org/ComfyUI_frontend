@@ -26,9 +26,13 @@ const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
 const OUTLINE_GAP = 4
+const IN_VIEW: [number, number] = [190, 320]
+const OFF_SCREEN: [number, number] = [5000, 320]
 const MESSAGE_ID = '14140000-0000-4000-8000-000000000002'
 const THREAD_ID = '14140000-0000-4000-8000-000000000003'
 const COMFY_AGENT = `agent:${THREAD_ID}:${MESSAGE_ID}`
+
+type AgentOp = Parameters<HostDoc['apply']>[0][number]
 
 interface OpenWorkflowOptions {
   vueNodes?: boolean
@@ -69,65 +73,68 @@ async function openWorkflow(
   return { host, socket }
 }
 
+function interiorTextEdit(value: string): AgentOp {
+  return {
+    op: 'set_widget',
+    node_id: AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
+    widget: 'text',
+    value,
+    path: [HOST_ID, INTERIOR_ID],
+    inner_widget: 'text',
+  }
+}
+
+function sourceNodeAddition(pos: [number, number]): AgentOp {
+  return {
+    op: 'add_node',
+    node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+    class_type: 'AgentClipSource',
+    pos,
+    node: {
+      id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+      type: 'AgentClipSource',
+      title: 'Added source',
+      pos,
+      size: [180, 80],
+      inputs: [],
+      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+    },
+  }
+}
+
 function editInteriorText(host: HostDoc, value: string) {
-  return host.apply(
-    [
-      {
-        op: 'set_widget',
-        node_id: AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
-        widget: 'text',
-        value,
-        path: [HOST_ID, INTERIOR_ID],
-        inner_widget: 'text',
-      },
-    ],
-    COMFY_AGENT,
-  )
+  return host.apply([interiorTextEdit(value)], COMFY_AGENT)
 }
 
 function addSourceNode(host: HostDoc, pos: [number, number]) {
-  return host.apply(
-    [
-      {
-        op: 'add_node',
-        node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-        class_type: 'AgentClipSource',
-        pos,
-        node: {
-          id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-          type: 'AgentClipSource',
-          title: 'Added source',
-          pos,
-          size: [180, 80],
-          inputs: [],
-          outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
-        },
-      },
-    ],
-    COMFY_AGENT,
-  )
+  return host.apply([sourceNodeAddition(pos)], COMFY_AGENT)
 }
 
+/** How far the closest outline is from fitting the node. */
 function outlineMisfit(page: Page, nodeId: string): Promise<number> {
   return page.evaluate(
     ({ nodeId, gap }) => {
       const { canvas } = window.app!
       const node = canvas.graph?.nodes.find(({ id }) => String(id) === nodeId)
-      const outline = document
-        .querySelector('[data-testid="agent-highlight-outline"]')
-        ?.getBoundingClientRect()
-      if (!node || !outline) return Infinity
+      if (!node) return Infinity
       const [x, y, width, height] = node.boundingRect
       const { offset, scale } = canvas.ds
       const element = canvas.canvas.getBoundingClientRect()
       const left = element.left + (x + offset[0]) * scale - gap
       const top = element.top + (y + offset[1]) * scale - gap
-      return Math.max(
-        Math.abs(outline.left - left),
-        Math.abs(outline.top - top),
-        Math.abs(outline.width - width * scale - gap * 2),
-        Math.abs(outline.height - height * scale - gap * 2),
+      const outlines = document.querySelectorAll(
+        '[data-testid="agent-highlight-outline"]',
       )
+      const misfits = [...outlines].map((element) => {
+        const outline = element.getBoundingClientRect()
+        return Math.max(
+          Math.abs(outline.left - left),
+          Math.abs(outline.top - top),
+          Math.abs(outline.width - width * scale - gap * 2),
+          Math.abs(outline.height - height * scale - gap * 2),
+        )
+      })
+      return Math.min(...misfits)
     },
     { nodeId, gap: OUTLINE_GAP },
   )
@@ -158,7 +165,7 @@ test.describe(
       }) => {
         const { host, socket } = await openWorkflow(page, { vueNodes })
 
-        socket.send(addSourceNode(host, [700, 320]))
+        socket.send(addSourceNode(host, IN_VIEW))
 
         await expectOutlineOn(page, SOURCE_ID)
         await expect(page.getByTestId('agent-edit-badge')).toHaveText(
@@ -167,6 +174,32 @@ test.describe(
         await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
       })
     }
+
+    test('outlines every node of one update, with a single badge on the last', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+
+      socket.send(
+        host.apply(
+          [
+            interiorTextEdit('a lighthouse at dawn'),
+            sourceNodeAddition(IN_VIEW),
+          ],
+          COMFY_AGENT,
+        ),
+      )
+
+      await expect(page.getByTestId('agent-highlight-outline')).toHaveCount(2)
+      await expectOutlineOn(page, HOST_ID)
+      await expectOutlineOn(page, SOURCE_ID)
+      const badge = page.getByTestId('agent-edit-badge')
+      await expect(badge).toHaveCount(1)
+      await expect(
+        page.getByTestId('agent-highlight-outline').last(),
+      ).toContainText('Comfy Agent')
+      await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
+    })
 
     test('marks the subgraph node, then the edited node once inside it', async ({
       page,
@@ -193,7 +226,7 @@ test.describe(
       const { host, socket } = await openWorkflow(page)
       const before = await cameraOf(page)
 
-      socket.send(addSourceNode(host, [5000, 320]))
+      socket.send(addSourceNode(host, OFF_SCREEN))
 
       const banner = page.getByTestId('agent-edits-banner')
       await expect(banner).toContainText('Comfy Agent is editing off screen')
@@ -217,7 +250,7 @@ test.describe(
       await nodes.enterSubgraph(HOST_ID)
       await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
 
-      socket.send(addSourceNode(host, [5000, 320]))
+      socket.send(addSourceNode(host, OFF_SCREEN))
 
       const banner = page.getByTestId('agent-edits-banner')
       await expect(banner).toContainText(
@@ -233,7 +266,7 @@ test.describe(
         highlightEnabled: false,
       })
 
-      socket.send(addSourceNode(host, [5000, 320]))
+      socket.send(addSourceNode(host, OFF_SCREEN))
 
       await expect
         .poll(() =>

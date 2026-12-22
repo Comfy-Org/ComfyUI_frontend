@@ -22,6 +22,8 @@ interface AgentEdits {
 
 /** What one agent turn has edited in one workflow so far. */
 export interface AgentEditRun extends AgentEdits {
+  /** Nodes edited together in the latest update. */
+  latestNodes: readonly NodeLocatorId[]
   phase: 'working' | 'finished'
   showsBanner: boolean
 }
@@ -65,6 +67,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
       agent,
       rootGraphId,
       nodes: [...(earlier ?? []), ...nodes],
+      latestNodes: nodes,
       phase: 'working',
       showsBanner: previous?.showsBanner ?? false,
     }

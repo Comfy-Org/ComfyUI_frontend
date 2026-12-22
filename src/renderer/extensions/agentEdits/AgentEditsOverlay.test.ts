@@ -3,7 +3,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -110,15 +110,28 @@ function at(id: number, subgraph: Subgraph | null = null): NodeLocatorId {
   return createNodeLocatorId(subgraph?.id ?? null, toNodeId(id))
 }
 
-function expectOutlineOn(canvas: LGraphCanvas, node: LGraphNode) {
-  const [x, y, width, height] = node.boundingRect
+function expectOutlinesOn(canvas: LGraphCanvas, ...nodes: LGraphNode[]) {
   const { offset, scale } = canvas.ds
-  expect(screen.getByTestId('agent-highlight-outline')).toHaveStyle({
-    left: `${(x + offset[0]) * scale - 4}px`,
-    top: `${(y + offset[1]) * scale - 4}px`,
-    width: `${width * scale + 8}px`,
-    height: `${height * scale + 8}px`,
+  const outlines = screen.getAllByTestId('agent-highlight-outline')
+  expect(outlines).toHaveLength(nodes.length)
+  nodes.forEach((node, index) => {
+    const [x, y, width, height] = node.boundingRect
+    expect(outlines[index]).toHaveStyle({
+      left: `${(x + offset[0]) * scale - 4}px`,
+      top: `${(y + offset[1]) * scale - 4}px`,
+      width: `${width * scale + 8}px`,
+      height: `${height * scale + 8}px`,
+    })
   })
+}
+
+function expectOnlyBadgeOn(outlineIndex: number) {
+  const outlines = screen.getAllByTestId('agent-highlight-outline')
+  expect(
+    outlines.map(
+      (element) => within(element).queryAllByText('Comfy Agent').length,
+    ),
+  ).toEqual(outlines.map((_, index) => (index === outlineIndex ? 1 : 0)))
 }
 
 const banner = () => screen.queryByTestId('agent-edits-banner')
@@ -137,23 +150,38 @@ describe('AgentEditsOverlay', () => {
     expect(screen.queryByTestId('agent-edits-overlay')).toBeNull()
   })
 
-  it('outlines and names each edited node in turn, with no banner while it is in view', async () => {
+  it('outlines and names the edited node of each update in turn, with no banner while it is in view', async () => {
     const { graph, canvas, edit, settleView } = setup()
     const first = addNode(graph, 1, [200, 300])
     const second = addNode(graph, 2, [600, 300])
 
     await edit(at(1))
-    expectOutlineOn(canvas, first)
+    expectOutlinesOn(canvas, first)
     expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
       'Comfy Agent',
     )
 
     await vi.advanceTimersByTimeAsync(60_000)
-    expectOutlineOn(canvas, first)
+    expectOutlinesOn(canvas, first)
     await edit(at(2))
     await settleView()
-    expectOutlineOn(canvas, second)
+    expectOutlinesOn(canvas, second)
     expect(banner()).toBeNull()
+  })
+
+  it('outlines every node of an update together, with one badge on the last', async () => {
+    const { graph, canvas, edit, settleView } = setup()
+    const nodes = [1, 2, 3].map((id) => addNode(graph, id, [id * 220, 300]))
+
+    await edit(at(1), at(2))
+    await settleView()
+    expectOutlinesOn(canvas, nodes[0], nodes[1])
+    expectOnlyBadgeOn(1)
+    expect(banner()).toBeNull()
+
+    await edit(at(3))
+    expectOutlinesOn(canvas, nodes[2])
+    expectOnlyBadgeOn(0)
   })
 
   it('swaps the outline for a summary of every edited node when the turn ends', async () => {
@@ -196,12 +224,12 @@ describe('AgentEditsOverlay', () => {
     canvas.ds.scale = 0.5
     canvas.ds.offset = [40, 60]
     await frame()
-    expectOutlineOn(canvas, node)
+    expectOutlinesOn(canvas, node)
     expect(screen.getByTestId('agent-edit-badge')).toBeInTheDocument()
 
     canvas.ds.scale = 0.49
     await frame()
-    expectOutlineOn(canvas, node)
+    expectOutlinesOn(canvas, node)
     expect(screen.queryByTestId('agent-edit-badge')).toBeNull()
   })
 
@@ -228,7 +256,7 @@ describe('AgentEditsOverlay', () => {
 
     place(node, [300, 300])
     await frame()
-    expectOutlineOn(canvas, node)
+    expectOutlinesOn(canvas, node)
   })
 
   it('shows nothing on another workflow whose nodes share the same ids', async () => {
@@ -244,10 +272,44 @@ describe('AgentEditsOverlay', () => {
 
     canvas.setGraph(graph)
     await frame()
-    expectOutlineOn(canvas, node)
+    expectOutlinesOn(canvas, node)
   })
 
   describe('off-screen edits', () => {
+    it('keeps the badge on a node in view and shows no banner when part of an update is off screen', async () => {
+      const { graph, canvas, edit, settleView } = setup()
+      const near = addNode(graph, 1, [300, 300])
+      const far = addNode(graph, 2, [3000, 300])
+
+      await edit(at(1), at(2))
+      await settleView()
+
+      expectOutlinesOn(canvas, near, far)
+      expectOnlyBadgeOn(0)
+      expect(banner()).toBeNull()
+
+      canvas.ds.offset = [-2700, 0]
+      await settleView()
+      expectOnlyBadgeOn(1)
+      expect(banner()).toBeNull()
+    })
+
+    it('views every node of the update being shown', async () => {
+      const { graph, canvas, edit, settleView } = setup()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      addNode(graph, 1, [3000, 300])
+      addNode(graph, 2, [6000, 300])
+      await edit(at(1), at(2))
+      await settleView()
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await settleView()
+
+      expect(canvas.ds.scale).toBeLessThan(0.3)
+      expect(banner()).not.toHaveTextContent('off screen')
+    })
+
     it('says so without moving the view, and stays until the turn ends', async () => {
       const { graph, canvas, edit, settleView, finishTurn } = setup()
       addNode(graph, 1, [3000, 300])
@@ -260,7 +322,7 @@ describe('AgentEditsOverlay', () => {
 
       await edit(at(2))
       await settleView()
-      expectOutlineOn(canvas, near)
+      expectOutlinesOn(canvas, near)
       expect(banner()).toBeInTheDocument()
       expect(banner()).not.toHaveTextContent('off screen')
 
@@ -334,10 +396,36 @@ describe('AgentEditsOverlay', () => {
 
       await edit(at(21, outer))
 
-      expectOutlineOn(canvas, outerHost)
+      expectOutlinesOn(canvas, outerHost)
       expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
         'Comfy Agent',
       )
+    })
+
+    it('outlines a subgraph node once for several edits inside it', async () => {
+      const { root, outer, inner, outerHost } = nestedWorkflow()
+      const loose = addNode(root, 1, [600, 600])
+      const { canvas, edit } = setup(root)
+
+      await edit(at(21, outer), at(1), at(30, inner))
+
+      expectOutlinesOn(canvas, loose, outerHost)
+      expectOnlyBadgeOn(1)
+    })
+
+    it('shows no banner while part of the update is inside the open subgraph', async () => {
+      const { root, outer, outerNode } = nestedWorkflow()
+      addNode(root, 1, [300, 600])
+      const { canvas, edit, settleView } = setup(root)
+      canvas.setGraph(outer)
+      await nextTick()
+
+      await edit(at(21, outer), at(1))
+      await settleView()
+
+      expectOutlinesOn(canvas, outerNode)
+      expectOnlyBadgeOn(0)
+      expect(banner()).toBeNull()
     })
 
     it('outlines the outermost subgraph node for an edit in a nested subgraph', async () => {
@@ -346,7 +434,7 @@ describe('AgentEditsOverlay', () => {
 
       await edit(at(30, inner))
 
-      expectOutlineOn(canvas, outerHost)
+      expectOutlinesOn(canvas, outerHost)
     })
 
     it('moves to the right node at once while entering and leaving', async () => {
@@ -357,19 +445,19 @@ describe('AgentEditsOverlay', () => {
 
       canvas.setGraph(outer)
       await nextTick()
-      expectOutlineOn(canvas, innerHost)
+      expectOutlinesOn(canvas, innerHost)
 
       canvas.setGraph(inner)
       await nextTick()
-      expectOutlineOn(canvas, innerNode)
+      expectOutlinesOn(canvas, innerNode)
 
       canvas.setGraph(outer)
       await nextTick()
-      expectOutlineOn(canvas, innerHost)
+      expectOutlinesOn(canvas, innerHost)
 
       canvas.setGraph(root)
       await nextTick()
-      expectOutlineOn(canvas, outerHost)
+      expectOutlinesOn(canvas, outerHost)
     })
 
     it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {

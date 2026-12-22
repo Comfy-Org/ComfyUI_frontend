@@ -1,3 +1,4 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { usePreferredReducedMotion, useTimeoutFn } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
@@ -11,6 +12,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
+import { findLast } from '@/utils/arrayUtil'
 
 import type { ScreenRect } from './agentEditGeometry'
 import {
@@ -19,18 +21,24 @@ import {
   isInView,
   toScreenRect,
 } from './agentEditGeometry'
-import { editedNode, editedNodeInGraph } from './editedNodeInGraph'
+import { editedNode, editedNodesInGraph } from './editedNodeInGraph'
 
 const VIEW_SETTLE_MS = 150
 const CHROME_MAX_AGE_MS = 250
 
 type EditPlace = 'inView' | 'offScreen' | 'outsideSubgraph'
 
+interface LocatedEdit {
+  nodeId: NodeId | null
+  place: EditPlace
+  rect: ScreenRect | null
+}
+
 interface HighlightView {
-  outline: {
+  highlight: {
     agent: AgentEditRun['agent']
-    rect: ScreenRect
     scale: number
+    outlines: { nodeId: NodeId; rect: ScreenRect; hasBadge: boolean }[]
   } | null
   banner: {
     agent: AgentEditRun['agent']
@@ -40,7 +48,7 @@ interface HighlightView {
   } | null
 }
 
-const NOTHING_SHOWN: HighlightView = { outline: null, banner: null }
+const NOTHING_SHOWN: HighlightView = { highlight: null, banner: null }
 
 export function useAgentHighlight() {
   const canvasStore = useCanvasStore()
@@ -95,7 +103,7 @@ export function useAgentHighlight() {
     trackCamera(canvas)
     view.value =
       run.phase === 'finished'
-        ? { outline: null, banner: finishedBanner(graph, run) }
+        ? { highlight: null, banner: finishedBanner(graph, run) }
         : workingView(canvas, graph, run)
   }
 
@@ -103,7 +111,7 @@ export function useAgentHighlight() {
     graph: LGraph,
     run: AgentEditRun,
   ): HighlightView['banner'] {
-    const count = editedNodes(graph, run).length
+    const count = editedNodes(graph, run.nodes).length
     const { agent, phase } = run
     return count > 0 ? { agent, phase, place: 'inView', count } : null
   }
@@ -114,48 +122,73 @@ export function useAgentHighlight() {
     run: AgentEditRun,
   ): HighlightView {
     const { agent, phase } = run
-    const { place, rect } = locateLatest(canvas, graph, run)
+    const edits = locateLatest(canvas, graph, run)
+    const isAnyInView = edits.some(({ place }) => place === 'inView')
+    const place = isAnyInView ? 'inView' : (edits.at(-1)?.place ?? 'inView')
     if (place !== 'inView' && !viewSettling.isPending.value) store.showBanner()
+
+    const badged = findLast(
+      edits,
+      ({ place, rect }) => place === 'inView' && rect,
+    )
+    const outlines = edits.flatMap(({ nodeId, rect }) =>
+      nodeId !== null && rect
+        ? { nodeId, rect, hasBadge: nodeId === badged?.nodeId }
+        : [],
+    )
     return {
-      outline: rect && { agent, rect, scale: canvas.ds.scale },
+      highlight:
+        outlines.length > 0
+          ? { agent, scale: canvas.ds.scale, outlines }
+          : null,
       banner: store.run?.showsBanner
-        ? { agent, phase, place, count: editedNodes(graph, run).length }
+        ? { agent, phase, place, count: editedNodes(graph, run.nodes).length }
         : null,
     }
   }
 
+  /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
   function locateLatest(
     canvas: LGraphCanvas,
     graph: LGraph,
-    { nodes }: AgentEditRun,
-  ): { place: EditPlace; rect: ScreenRect | null } {
-    const latest = nodes.at(-1)
-    if (!latest || !editedNode(graph, latest))
-      return { place: 'inView', rect: null }
-    const nodeId = editedNodeInGraph(graph, latest)
-    if (nodeId === null) return { place: 'outsideSubgraph', rect: null }
+    { latestNodes }: AgentEditRun,
+  ): LocatedEdit[] {
+    const present = latestNodes.filter((node) => editedNode(graph, node))
+    const located = new Map<NodeId | null, LocatedEdit>()
+    for (const nodeId of editedNodesInGraph(graph, present)) {
+      located.delete(nodeId)
+      located.set(nodeId, locate(canvas, graph, nodeId))
+    }
+    return [...located.values()]
+  }
+
+  function locate(
+    canvas: LGraphCanvas,
+    graph: LGraph,
+    nodeId: NodeId | null,
+  ): LocatedEdit {
+    if (nodeId === null) return { nodeId, place: 'outsideSubgraph', rect: null }
     const node = graph.getNodeById(nodeId)
     const isDrawn = node && node.boundingRect[2] > 0
-    if (!isDrawn) return { place: 'inView', rect: null }
+    if (!isDrawn) return { nodeId, place: 'inView', rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
     const place = isInView(rect, visibleArea(canvas)) ? 'inView' : 'offScreen'
-    return { place, rect }
+    return { nodeId, place, rect }
   }
 
   async function goToEdits(): Promise<void> {
     const graph = canvasStore.currentGraph
     const run = shownRun.value
     if (!graph || !run) return
-    const nodes = editedNodes(graph, run)
+    const nodes = editedNodes(
+      graph,
+      run.phase === 'finished' ? run.nodes : run.latestNodes,
+    )
     const latest = nodes.at(-1)
     const canvas = latest && (await openGraphOf(latest))
     if (!canvas) return
 
-    const targets =
-      run.phase === 'finished'
-        ? nodes.filter((node) => node.graph === canvas.graph)
-        : [latest]
-    const box = unionBox(targets)
+    const box = unionBox(nodes.filter((node) => node.graph === canvas.graph))
     if (box) frame(canvas, [box.x, box.y, box.width, box.height])
   }
 
@@ -194,6 +227,6 @@ export function useAgentHighlight() {
   return { view, goToEdits, dismiss: store.dismiss }
 }
 
-function editedNodes(graph: LGraph, { nodes }: AgentEditRun) {
+function editedNodes(graph: LGraph, nodes: AgentEditRun['nodes']) {
   return nodes.flatMap((node) => editedNode(graph, node) ?? [])
 }

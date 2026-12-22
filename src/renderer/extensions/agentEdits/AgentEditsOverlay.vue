@@ -1,24 +1,26 @@
 <template>
   <div
-    v-if="view.outline"
+    v-if="view.highlight"
     class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
     data-testid="agent-edits-overlay"
   >
     <div
+      v-for="{ nodeId, rect, hasBadge } in view.highlight.outlines"
+      :key="nodeId"
       class="absolute border-2 border-foreground/40"
-      :style="outlineStyle(view.outline)"
+      :style="outlineStyle(rect, view.highlight.scale)"
       data-testid="agent-highlight-outline"
     >
       <Tag
-        v-if="view.outline.scale >= BADGE_MIN_SCALE"
+        v-if="hasBadge && view.highlight.scale >= BADGE_MIN_SCALE"
         shape="rounded"
-        :label="view.outline.agent.name"
+        :label="view.highlight.agent.name"
         class="absolute bottom-full left-0 mb-1.5 w-max max-w-none"
         data-testid="agent-edit-badge"
       >
         <template #icon>
           <i
-            :class="cn(view.outline.agent.icon, 'size-3.5 shrink-0')"
+            :class="cn(view.highlight.agent.icon, 'size-3.5 shrink-0')"
             aria-hidden="true"
           />
         </template>
@@ -106,7 +108,7 @@ const title = computed(() => {
   }[banner.place]
 })
 
-function outlineStyle({ rect, scale }: { rect: ScreenRect; scale: number }) {
+function outlineStyle(rect: ScreenRect, scale: number) {
   return {
     left: `${rect.x - OUTLINE_GAP}px`,
     top: `${rect.y - OUTLINE_GAP}px`,

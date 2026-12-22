@@ -25,6 +25,7 @@ describe(useAgentHighlightStore, () => {
 
     expect(store.run).toMatchObject({
       nodes: [second, first],
+      latestNodes: [first],
       phase: 'working',
     })
     store.finishTurn()

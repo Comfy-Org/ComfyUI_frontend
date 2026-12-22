@@ -20,19 +20,28 @@ export function editedNode(
   return owner?.getNodeById(localNodeId) ?? null
 }
 
-/** The edited node when `graph` holds it, else the subgraph node in `graph` that contains it. */
-export function editedNodeInGraph(
+/** For each edited node: itself when `graph` holds it, the subgraph node in `graph` that contains it, or null when it is outside `graph`. */
+export function editedNodesInGraph(
   graph: LGraph,
-  locatorId: NodeLocatorId,
-): NodeId | null {
-  const locator = parseNodeLocatorId(locatorId)
-  if (!locator) return null
-
-  const { subgraphUuid, localNodeId } = locator
+  locatorIds: readonly NodeLocatorId[],
+): (NodeId | null)[] {
   const viewedSubgraph = graph.isRootGraph ? null : graph.id
-  if (subgraphUuid === viewedSubgraph) return localNodeId
-  if (subgraphUuid === null) return null
+  const hosts = new Map<string, NodeId | null>()
 
-  const hostPath = findSubgraphNodePathById(graph, subgraphUuid)
-  return hostPath && parseNodeId(hostPath[0])
+  function hostOf(subgraphUuid: string): NodeId | null {
+    const known = hosts.get(subgraphUuid)
+    if (known !== undefined) return known
+    const hostPath = findSubgraphNodePathById(graph, subgraphUuid)
+    const host = hostPath && parseNodeId(hostPath[0])
+    hosts.set(subgraphUuid, host)
+    return host
+  }
+
+  return locatorIds.map((locatorId) => {
+    const locator = parseNodeLocatorId(locatorId)
+    if (!locator) return null
+    const { subgraphUuid, localNodeId } = locator
+    if (subgraphUuid === viewedSubgraph) return localNodeId
+    return subgraphUuid === null ? null : hostOf(subgraphUuid)
+  })
 }
