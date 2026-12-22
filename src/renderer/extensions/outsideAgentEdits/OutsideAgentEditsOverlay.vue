@@ -12,18 +12,16 @@
     >
       <Tag
         shape="rounded"
-        :label="ring.compact ? '' : ring.client.label"
-        :class="
-          cn(
-            'pointer-events-auto absolute bottom-full left-0 mb-1.5',
-            ring.compact && 'size-6 gap-0 px-0',
-          )
-        "
-        :title="ring.compact ? ring.client.label : undefined"
+        :label="ring.client.label"
+        :icon-only="ring.compact"
+        class="pointer-events-auto absolute bottom-full left-0 mb-1.5"
         data-testid="outside-agent-badge"
       >
         <template #icon>
-          <i :class="cn(ring.client.icon, 'size-3.5 shrink-0')" />
+          <i
+            :class="cn(ring.client.icon, 'size-3.5 shrink-0')"
+            aria-hidden="true"
+          />
         </template>
       </Tag>
     </div>
