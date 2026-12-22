@@ -10,19 +10,22 @@
       class="absolute border-2 border-foreground/40"
       :style="{ ...rectStyle(ring.rect), borderRadius: `${ring.radius}px` }"
     >
-      <span
+      <Tag
+        shape="rounded"
+        :label="ring.compact ? '' : ring.client.label"
         :class="
           cn(
-            'pointer-events-auto absolute bottom-full left-0 mb-1.5 flex h-6 items-center gap-1 rounded-md border border-border bg-secondary text-xs font-medium whitespace-nowrap text-foreground shadow-sm',
-            ring.compact ? 'w-6 justify-center' : 'px-1.5',
+            'pointer-events-auto absolute bottom-full left-0 mb-1.5',
+            ring.compact && 'size-6 gap-0 px-0',
           )
         "
         :title="ring.compact ? ring.client.label : undefined"
         data-testid="outside-agent-badge"
       >
-        <i :class="cn(ring.client.icon, 'size-3.5 shrink-0')" />
-        <span v-if="!ring.compact">{{ ring.client.label }}</span>
-      </span>
+        <template #icon>
+          <i :class="cn(ring.client.icon, 'size-3.5 shrink-0')" />
+        </template>
+      </Tag>
     </div>
 
     <Button
@@ -55,6 +58,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import Tag from '@comfyorg/design-system/chip/Tag'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { usePreferredReducedMotion, useRafFn } from '@vueuse/core'
