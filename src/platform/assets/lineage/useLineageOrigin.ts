@@ -10,23 +10,28 @@ type Origin = Pick<LineageGroup, 'edit' | 'sources_truncated'> & {
   sources: LineageSource[] | null
 }
 
-/** Says which file this one was edited from or has the same content as, and how far to trust an edit. */
+/** Names the file this one was edited from or has the same content as, and how far to trust an edit. */
 export function useLineageOrigin(origin: MaybeRefOrGetter<Origin | undefined>) {
   const { t } = useI18n()
   const { file: source } = useLineageFile(
     () => toValue(origin)?.sources?.at(0)?.asset_id,
   )
 
-  const line = computed(() => {
+  const isEdit = computed(() => !!toValue(origin)?.edit)
+
+  const hasMore = computed(() => {
     const value = toValue(origin)
-    if (!value?.sources || source.value.phase !== 'ready') return undefined
+    return (value?.sources?.length ?? 0) > 1 || !!value?.sources_truncated
+  })
+
+  const line = computed(() => {
+    if (source.value.phase !== 'ready') return undefined
     const text = t(
-      value.edit ? 'assetLineage.editedFrom' : 'assetLineage.sameContentAs',
+      isEdit.value ? 'assetLineage.editedFrom' : 'assetLineage.sameContentAs',
       { file: getAssetDisplayName(source.value.asset) },
       { escapeParameter: false },
     )
-    const hasMore = value.sources.length > 1 || value.sources_truncated
-    return hasMore ? `${text} ${t('assetLineage.andMore')}` : text
+    return hasMore.value ? `${text} ${t('assetLineage.andMore')}` : text
   })
 
   const editNote = computed(() => {
@@ -39,5 +44,5 @@ export function useLineageOrigin(origin: MaybeRefOrGetter<Origin | undefined>) {
       : undefined
   })
 
-  return { line, editNote }
+  return { source, isEdit, hasMore, line, editNote }
 }

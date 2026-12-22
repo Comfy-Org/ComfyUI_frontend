@@ -5,7 +5,7 @@ import type {
   LineageInput,
 } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -421,6 +421,19 @@ describe('the opened file', () => {
   const ORIGINAL = [{ asset_id: 'original', job_id: null }]
   const UPLOADED =
     "This file was uploaded, not made in Comfy, so there's no run to show."
+  const IDENTICAL =
+    "These files are identical, but that doesn't mean one was made from the other."
+  const CLAIMED =
+    "The uploader says they edited this in the mask editor, but we can't confirm that."
+  const STRIPPED = 'This file was uploaded without its saved workflow.'
+
+  function panelLines() {
+    return screen
+      .queryAllByText(
+        /^(Same content as|Edited from|These files|The uploader|This file was|Generation details|Ran on)/,
+      )
+      .map((line) => line.textContent.trim())
+  }
 
   it.for<
     [
@@ -436,82 +449,114 @@ describe('the opened file', () => {
       { sources: ORIGINAL },
       true,
       null,
-      [UPLOADED, 'Same content as original.png'],
+      [
+        'Same content as original.png',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
     ],
     [
       'an upload claimed as edited',
       { sources: ORIGINAL, edit: { via: 'edited', claimed: true } },
       true,
       null,
-      [
-        UPLOADED,
-        'Edited from original.png',
-        "The uploader says they edited this in the mask editor, but we can't confirm that.",
-      ],
+      ['Edited from original.png', CLAIMED, 'Generation details', UPLOADED],
     ],
     [
       'an upload stripped of its workflow',
       { sources: ORIGINAL, edit: { via: 'stripped', claimed: false } },
       true,
       null,
-      [
-        UPLOADED,
-        'Edited from original.png',
-        'This file was uploaded without its saved workflow.',
-      ],
+      ['Edited from original.png', STRIPPED, 'Generation details', UPLOADED],
     ],
     [
       'more matching outputs than are listed',
       { sources: ORIGINAL, sources_truncated: true },
       true,
       null,
-      [UPLOADED, 'Same content as original.png and more'],
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
     ],
     [
       'several matching outputs',
-      {
-        sources: [...ORIGINAL, { asset_id: 'second', job_id: null }],
-      },
+      { sources: [...ORIGINAL, { asset_id: 'second', job_id: null }] },
       true,
       null,
-      [UPLOADED, 'Same content as original.png and more'],
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
     ],
-    ['a file with no matching output', { sources: [] }, true, null, [UPLOADED]],
+    [
+      'a file with no matching output',
+      { sources: [] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
+    [
+      'a matching output it cannot read',
+      { sources: [{ asset_id: 'hidden', job_id: null }] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
     [
       'a run whose output matches an earlier one',
       { sources: ORIGINAL },
       false,
       RUN,
-      ['Same content as original.png'],
+      [
+        'Same content as original.png',
+        IDENTICAL,
+        'Generation details',
+        'Ran on',
+      ],
     ],
     [
       'a file without a run that is not an upload',
       { sources: ORIGINAL },
       false,
       null,
-      ['Same content as original.png'],
+      ['Same content as original.png', IDENTICAL],
     ],
-  ])('says where %s came from', async ([, asset, isUpload, job, shown]) => {
-    renderSources(
-      lineage([], {
-        asset: { ...lineage([]).asset, ...asset },
-        job,
-      }),
-      isUpload,
-    )
-    const details = await screen.findByRole('region', {
-      name: 'Generation details',
-    })
+  ])(
+    'shows where %s came from above its generation details',
+    async ([, asset, isUpload, job, shown]) => {
+      renderSources(
+        lineage([], { asset: { ...lineage([]).asset, ...asset }, job }),
+        isUpload,
+      )
 
-    await vi.waitFor(() =>
-      expect(
-        within(details)
-          .queryAllByText(
-            /^(This file was uploaded|Same content as|Edited from|The uploader)/,
-          )
-          .map((line) => line.textContent.trim()),
-      ).toEqual(shown),
+      await vi.waitFor(() => expect(panelLines()).toEqual(shown))
+    },
+  )
+
+  it('opens the file it names', async () => {
+    const user = userEvent.setup()
+    const { onOpen } = renderSources(
+      lineage([], {
+        asset: { ...lineage([]).asset, sources: ORIGINAL },
+        job: null,
+      }),
+      true,
     )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'original.png' }),
+    )
+
+    expect(onOpen).toHaveBeenCalledWith({
+      kind: 'file',
+      asset: expect.objectContaining({ id: 'original' }),
+    })
   })
 
   it('shows nothing for a file without a run, an upload or an origin', async () => {
@@ -524,10 +569,6 @@ describe('the opened file', () => {
           .mock.calls.some(([url]) => url.endsWith('/lineage')),
       ).toBe(true),
     )
-    await vi.waitFor(() =>
-      expect(
-        screen.queryByRole('region', { name: 'Generation details' }),
-      ).not.toBeInTheDocument(),
-    )
+    await vi.waitFor(() => expect(panelLines()).toEqual([]))
   })
 })
