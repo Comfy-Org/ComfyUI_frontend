@@ -52,31 +52,42 @@ inert behind `unified_cloud_auth`:
    without eager Firebase.
 5. **Package-initialized Firebase.** The cloud app's identity module creates
    the `[DEFAULT]` app from remote config through the package entry, with an
-   ordered persistence hierarchy so an existing session is restored from
-   localStorage, IndexedDB (the store vuefire persisted into) or session
-   storage, and with `browserPopupRedirectResolver`, which `initializeAuth`
-   does not wire on its own and popup sign-in needs; vuefire no longer
-   initializes Firebase, and `main.ts` calls `initialize()` explicitly after
-   remote config loads.
-   Storage policy (Sentry CLOUD-FRONTEND-PROD-41Y, FRONT-5384): the session
-   stays in the store that holds it. At `initialize()`, a session already in
-   localStorage keeps `browserLocalPersistence` first; otherwise, including
-   every new sign-in, `indexedDBLocalPersistence` goes first. Firebase moves a
-   found session into the first migration-capable store and deletes it from
-   the others, so this order never moves a live session: no open tab is
-   signed out and sign-out clears one store. The Firebase user record is
-   2-4 KB (ID token JWT, refresh token, provider and profile data); a full
-   localStorage rejected its write and Auth initialization with it, locking
-   the visitor out. IndexedDB holds new sessions, so that write no longer
-   competes with workflow drafts for the localStorage quota.
-   Rejected: IndexedDB-first for everyone, which migrates live localStorage
-   sessions and signs other tabs out (a tab listens only to its own store);
-   a one-time migration with a cross-tab handshake, which adds a protocol for
-   sessions that already fit; and the 16 KiB room probe that briefly chose the
-   order (a heuristic that wrote to a full store on every boot). Residual: a
-   localStorage session whose store later fills can fail a token-refresh
-   write; it moves to IndexedDB on its next sign-in, and making room in draft
-   storage (FRONT-2167) is the separate fix for a filling store.
+   ordered persistence hierarchy (`browserLocalPersistence`, then
+   `indexedDBLocalPersistence`, the store vuefire persisted into, then
+   `browserSessionPersistence`) so an existing session is restored from any
+   of them and settles in localStorage, and with
+   `browserPopupRedirectResolver`, which `initializeAuth` does not wire on its
+   own and popup sign-in needs; vuefire no longer initializes Firebase, and
+   `main.ts` calls `initialize()` explicitly after remote config loads.
+   Quota exception (Sentry CLOUD-FRONTEND-PROD-41Y): at `initialize()`, when
+   localStorage holds no signed-in user and refuses a 16 KiB probe, IndexedDB
+   goes first for that page load, so a session saved there is restored in
+   place instead of its move into localStorage rejecting Auth
+   initialization. A session already in localStorage always keeps it first,
+   so no open tab's session is moved and sign-out stays on one store.
+   Rejected: reordering on the probe alone, or IndexedDB-first for everyone;
+   both migrate live localStorage sessions, which signs other tabs out and
+   splits sign-out across two stores.
+   Storage policy (FRONT-5384): localStorage stays the session store, and
+   the probe exception is the only path to IndexedDB. The Firebase user
+   record is 2-4 KB (ID token JWT, refresh token, provider and profile data),
+   which a full localStorage refuses. Keeping one store matters because
+   Firebase (`@firebase/auth` 1.10.8) binds each tab's cross-tab listener to
+   the store it picked at `initialize()`, and `setPersistence` swaps the store
+   without moving that listener. Any rule that lets two tabs pick different
+   stores splits the session: a tab still open after sign-out stays on
+   localStorage while a tab opened later picks IndexedDB, so signing in on
+   both writes two records and signing out in one leaves the other signed
+   in. The probe keeps that split to visitors whose localStorage is full.
+   Rejected: IndexedDB-first for every new sign-in with existing localStorage
+   sessions left in place (the split above, for every visitor with two
+   tabs); switching a signed-out tab to IndexedDB with `setPersistence`
+   (its listener stays on localStorage, so it misses sign-ins in other tabs).
+   Moving everyone to IndexedDB needs every open tab to re-initialize
+   together, a cross-tab protocol not worth building while the quota case
+   stays contained: revisit if QuotaExceeded on the Firebase user key
+   returns. Making room in draft storage (FRONT-2167) is the separate fix
+   for a filling localStorage.
 6. **Seam deletion (this slice).** `attachIdentity`, `AttachIdentityOptions`,
    and the `isAccountIdentity` runtime gate are removed. The `AccountIdentity`
    brand is a compile-time gate only: the package's Firebase entry and
