@@ -32,7 +32,6 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
-import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   LGraph,
@@ -1346,7 +1345,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
     locatorId: NodeLocatorId,
     rootGraphId: RootGraphId,
   ): LGraphNode | null {
-    const rootGraph = findLiveRootGraph(rootGraphId)
+    const appRoot = useApp().rootGraphOrUndefined
+    const rootGraph =
+      appRoot?.id === rootGraphId
+        ? appRoot
+        : openWorkflows.value.find(
+            (workflow) => workflow.graph?.id === rootGraphId,
+          )?.graph
     return rootGraph && isNodeLocatorId(locatorId)
       ? getNodeByLocatorId(rootGraph, locatorId)
       : null
