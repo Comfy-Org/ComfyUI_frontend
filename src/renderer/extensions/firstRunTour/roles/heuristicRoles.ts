@@ -4,7 +4,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   collectAllNodes,
   getExecutionIdByNode,
-  isExecutionPathActive
+  isExecutionPathActive,
 } from '@/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
@@ -21,7 +21,7 @@ interface HeuristicRoles {
 
 const MEDIA_KIND_BY_SLOT_TYPE: Partial<Record<string, TourMediaKind>> = {
   IMAGE: 'image',
-  VIDEO: 'video'
+  VIDEO: 'video',
 }
 
 /** `neg` alone is the abbreviation; anything longer must be `negative*`, or
@@ -59,7 +59,7 @@ function slotType(slot: { type?: unknown }): string {
 /** Multiline is what separates a prompt box from a seed or a filename. */
 function promptWidgets(node: LGraphNode) {
   return (node.widgets ?? []).filter(
-    (widget) => widget.type === 'customtext' || widget.options.multiline
+    (widget) => widget.type === 'customtext' || widget.options.multiline,
   )
 }
 
@@ -148,7 +148,7 @@ function findSource(nodes: LGraphNode[]): LGraphNode | null {
     (node) =>
       !node.isVirtualNode &&
       !node.inputs.some((input) => input.link != null) &&
-      node.outputs.some((output) => slotType(output) === 'IMAGE')
+      node.outputs.some((output) => slotType(output) === 'IMAGE'),
   )
 
   return sources.length === 1 ? sources[0] : null
@@ -156,7 +156,7 @@ function findSource(nodes: LGraphNode[]): LGraphNode | null {
 
 /** Any output node fed media can show the result; disagreeing kinds cannot. */
 function findSink(
-  nodes: LGraphNode[]
+  nodes: LGraphNode[],
 ): { node: LGraphNode; mediaKind: TourMediaKind } | null {
   const sinks = filterOutputNodes(nodes).flatMap((node) => {
     for (const input of node.inputs) {
@@ -191,6 +191,6 @@ export function heuristicRoles(graph: LGraph): HeuristicRoles | null {
     source: findSource(active),
     prompt: findPrompt(active),
     sink: sink.node,
-    mediaKind: sink.mediaKind
+    mediaKind: sink.mediaKind,
   }
 }

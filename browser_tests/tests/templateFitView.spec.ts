@@ -1,8 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 /**
  * Tests that templates are automatically fitted to view when loaded.
@@ -13,7 +11,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
  */
 test.describe('Template Fit View', { tag: ['@canvas', '@workflow'] }, () => {
   test('should automatically fit view when loading a template with off-screen saved position', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Serialize the current default graph, inject an extreme off-screen
     // viewport position, then reload it as a template. Without the fix,
@@ -25,17 +23,17 @@ test.describe('Template Fit View', { tag: ['@canvas', '@workflow'] }, () => {
 
       workflow.extra = {
         ...workflow.extra,
-        ds: { scale: 1, offset: [-5000, -5000] }
+        ds: { scale: 1, offset: [-5000, -5000] },
       }
 
       await app.loadGraphData(workflow as ComfyWorkflowJSON, true, true, null, {
-        openSource: 'template'
+        openSource: 'template',
       })
 
       return {
         offsetX: app.canvas.ds.offset[0],
         offsetY: app.canvas.ds.offset[1],
-        nodeCount: app.graph._nodes.length
+        nodeCount: app.graph._nodes.length,
       }
     })
 
@@ -44,11 +42,11 @@ test.describe('Template Fit View', { tag: ['@canvas', '@workflow'] }, () => {
     // fitView() should have overridden the saved [-5000, -5000] offset
     expect(
       viewportState.offsetX,
-      'Viewport X offset should not be the saved off-screen value'
+      'Viewport X offset should not be the saved off-screen value',
     ).not.toBe(-5000)
     expect(
       viewportState.offsetY,
-      'Viewport Y offset should not be the saved off-screen value'
+      'Viewport Y offset should not be the saved off-screen value',
     ).not.toBe(-5000)
   })
 })

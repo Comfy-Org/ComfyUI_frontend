@@ -1,7 +1,4 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-import type { Page } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
@@ -9,8 +6,10 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
 import {
   hasElementFlashed,
-  trackElementFlash
+  trackElementFlash,
 } from '@e2e/fixtures/utils/flashDetector'
+import type { Page } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, templateApiFixture)
 
@@ -24,7 +23,7 @@ async function loadImageValue(page: Page): Promise<unknown> {
   return page.evaluate(
     () =>
       window.app!.graph.nodes.find((node) => node.type === 'LoadImage')
-        ?.widgets?.[0]?.value
+        ?.widgets?.[0]?.value,
   )
 }
 
@@ -34,7 +33,7 @@ test.describe('Web template routing', { tag: '@workflow' }, () => {
       withTemplates([
         makeTemplate({
           name: 'web-direct',
-          title: 'Web Direct Template'
+          title: 'Web Direct Template',
         }),
         makeTemplate({
           name: SAMPLE_TEMPLATE,
@@ -46,27 +45,27 @@ test.describe('Web template routing', { tag: '@workflow' }, () => {
                 nodeType: 'LoadImage',
                 file: SAMPLE_FILE,
                 mediaType: 'image',
-                sourceRevision: '0123456789abcdef0123456789abcdef01234567'
-              }
-            ]
-          }
-        })
-      ])
+                sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+              },
+            ],
+          },
+        }),
+      ]),
     )
     await templateApi.mock()
     await trackElementFlash(page, TestIds.templates.detail)
     await templateApi.mockWorkflow(
       'web-direct',
-      'browser_tests/assets/nodes/single_ksampler.json'
+      'browser_tests/assets/nodes/single_ksampler.json',
     )
     await templateApi.mockWorkflow(
       SAMPLE_TEMPLATE,
-      'browser_tests/assets/missing/missing_media_single.json'
+      'browser_tests/assets/missing/missing_media_single.json',
     )
   })
 
   test('loads a template without presenting Template Detail', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
     await expect(comfyPage.templates.content).toBeVisible()
@@ -76,15 +75,15 @@ test.describe('Web template routing', { tag: '@workflow' }, () => {
     await expect(comfyPage.templates.content).toBeHidden()
     await comfyPage.nodeOps.waitForGraphNodes(1)
     expect(await comfyPage.nodeOps.getNodeRefsByType('KSampler')).toHaveLength(
-      1
+      1,
     )
     expect(
-      await hasElementFlashed(comfyPage.page, TestIds.templates.detail)
+      await hasElementFlashed(comfyPage.page, TestIds.templates.detail),
     ).toBe(false)
   })
 
   test('just opens a template while its example media host never answers', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const sampleRequests: string[] = []
     const uploads: string[] = []
@@ -100,7 +99,7 @@ test.describe('Web template routing', { tag: '@workflow' }, () => {
     await expect(comfyPage.templates.content).toBeVisible()
     await comfyPage.templates.selectTemplate(SAMPLE_TEMPLATE)
     await expect(
-      comfyPage.templates.detail(SAMPLE_TEMPLATE_TITLE)
+      comfyPage.templates.detail(SAMPLE_TEMPLATE_TITLE),
     ).toBeVisible()
     await comfyPage.page
       .getByRole('button', { name: 'Just open', exact: true })
@@ -114,18 +113,18 @@ test.describe('Web template routing', { tag: '@workflow' }, () => {
   })
 
   test('binds the uploaded example file after Download assets & open', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const uploaded: UploadImageResponse = {
       name: 'renamed sample (1).png',
       subfolder: '',
-      type: 'input'
+      type: 'input',
     }
     await comfyPage.page.route(SAMPLE_HOST, (route) =>
-      route.fulfill({ path: 'browser_tests/assets/example.webp' })
+      route.fulfill({ path: 'browser_tests/assets/example.webp' }),
     )
     await comfyPage.page.route(UPLOAD_ROUTE, (route) =>
-      route.fulfill({ status: 200, json: uploaded })
+      route.fulfill({ status: 200, json: uploaded }),
     )
 
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')

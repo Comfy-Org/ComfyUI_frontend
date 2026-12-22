@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 
-import { flattenNodeOutput } from '@/renderer/extensions/linearMode/flattenNodeOutput'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 
+import { flattenNodeOutput } from '@/renderer/extensions/linearMode/flattenNodeOutput'
+
 function makeOutput(
-  overrides: Partial<NodeExecutionOutput> = {}
+  overrides: Partial<NodeExecutionOutput> = {},
 ): NodeExecutionOutput {
   return { ...overrides }
 }
@@ -27,8 +28,8 @@ describe(flattenNodeOutput, () => {
     const output = makeOutput({
       images: [
         { filename: 'a.png', subfolder: '', type: 'output' },
-        { filename: 'b.png', subfolder: 'sub', type: 'output' }
-      ]
+        { filename: 'b.png', subfolder: 'sub', type: 'output' },
+      ],
     })
 
     const result = flattenNodeOutput(['42', output])
@@ -43,7 +44,7 @@ describe(flattenNodeOutput, () => {
 
   it('flattens audio outputs', () => {
     const output = makeOutput({
-      audio: [{ filename: 'sound.wav', subfolder: '', type: 'output' }]
+      audio: [{ filename: 'sound.wav', subfolder: '', type: 'output' }],
     })
 
     const result = flattenNodeOutput([7, output])
@@ -56,7 +57,7 @@ describe(flattenNodeOutput, () => {
   it('flattens multiple media types in a single output', () => {
     const output = makeOutput({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      video: [{ filename: 'vid.mp4', subfolder: '', type: 'output' }]
+      video: [{ filename: 'vid.mp4', subfolder: '', type: 'output' }],
     })
 
     const result = flattenNodeOutput(['1', output])
@@ -70,11 +71,11 @@ describe(flattenNodeOutput, () => {
   it('handles gifs and 3d output types', () => {
     const output = makeOutput({
       gifs: [
-        { filename: 'anim.gif', subfolder: '', type: 'output' }
+        { filename: 'anim.gif', subfolder: '', type: 'output' },
       ] as NodeExecutionOutput['gifs'],
       '3d': [
-        { filename: 'model.glb', subfolder: '', type: 'output' }
-      ] as NodeExecutionOutput['3d']
+        { filename: 'model.glb', subfolder: '', type: 'output' },
+      ] as NodeExecutionOutput['3d'],
     })
 
     const result = flattenNodeOutput(['5', output])
@@ -95,8 +96,8 @@ describe(flattenNodeOutput, () => {
     const output = makeOutput(
       fromPartial<NodeExecutionOutput>({
         a_images: [{ filename: 'before.png', subfolder: '', type: 'output' }],
-        b_images: [{ filename: 'after.png', subfolder: '', type: 'output' }]
-      })
+        b_images: [{ filename: 'after.png', subfolder: '', type: 'output' }],
+      }),
     )
 
     const result = flattenNodeOutput(['10', output])
@@ -109,7 +110,7 @@ describe(flattenNodeOutput, () => {
   it('excludes animated key', () => {
     const output = makeOutput({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      animated: [true]
+      animated: [true],
     })
 
     const result = flattenNodeOutput(['1', output])
@@ -121,7 +122,7 @@ describe(flattenNodeOutput, () => {
   it('excludes non-ResultItem array items', () => {
     const output = fromPartial<NodeExecutionOutput>({
       images: [{ filename: 'img.png', subfolder: '', type: 'output' }],
-      custom_data: [{ randomKey: 123 }]
+      custom_data: [{ randomKey: 123 }],
     })
 
     const result = flattenNodeOutput(['1', output])
@@ -134,8 +135,8 @@ describe(flattenNodeOutput, () => {
     const output = fromPartial<NodeExecutionOutput>({
       images: [
         { filename: 'valid.png', subfolder: '', type: 'output' },
-        { filename: 'no-subfolder.png' }
-      ]
+        { filename: 'no-subfolder.png' },
+      ],
     })
 
     const result = flattenNodeOutput(['1', output])
@@ -149,8 +150,8 @@ describe(flattenNodeOutput, () => {
     const output = fromPartial<NodeExecutionOutput>({
       images: [
         { filename: 'valid.png', subfolder: '', type: 'output' },
-        { subfolder: '', type: 'output' }
-      ]
+        { subfolder: '', type: 'output' },
+      ],
     })
 
     const result = flattenNodeOutput(['1', output])

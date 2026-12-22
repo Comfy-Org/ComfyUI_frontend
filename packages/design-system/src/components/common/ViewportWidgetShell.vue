@@ -31,7 +31,7 @@
         :class="
           cn(
             'pointer-events-auto flex h-10 items-center gap-1 bg-popover px-2',
-            bottomClass
+            bottomClass,
           )
         "
         @wheel.stop
@@ -43,9 +43,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { ref } from 'vue'
 
 const { bottomClass } = defineProps<{ bottomClass?: string }>()
 

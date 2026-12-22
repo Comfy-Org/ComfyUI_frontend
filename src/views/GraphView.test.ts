@@ -1,33 +1,35 @@
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
-
-import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
-import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
-import type * as DistributionTypes from '@/platform/distribution/types'
-import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
-import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
-import { mockDeploymentListing } from '@/platform/workspace/__fixtures__/deploymentListing'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { runWhenGlobalIdle } from '@/base/common/async'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { app } from '@/scripts/app'
-import { api as apiMock } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useMenuItemStore } from '@/stores/menuItemStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
-import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import { runWhenGlobalIdle } from '@/base/common/async'
+import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type * as DistributionTypes from '@/platform/distribution/types'
+import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
+import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
+import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { mockDeploymentListing } from '@/platform/workspace/__fixtures__/deploymentListing'
+import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { api as apiMock } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useMenuItemStore } from '@/stores/menuItemStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 beforeEach(() => {
   distribution.isDesktop = false
@@ -36,8 +38,8 @@ beforeEach(() => {
     Events: {
       incrementUserProperty:
         vi.fn<ElectronAPI['Events']['incrementUserProperty']>(),
-      trackEvent: vi.fn<ElectronAPI['Events']['trackEvent']>()
-    }
+      trackEvent: vi.fn<ElectronAPI['Events']['trackEvent']>(),
+    },
   })
   vi.mocked(apiMock.getHistory).mockResolvedValue([])
   vi.mocked(apiMock.getSystemStats).mockResolvedValue({
@@ -49,21 +51,21 @@ beforeEach(() => {
       pytorch_version: '2.3.0',
       argv: [],
       ram_total: 16000000000,
-      ram_free: 8000000000
+      ram_free: 8000000000,
     },
-    devices: []
+    devices: [],
   })
   vi.mocked(useVersionCompatibilityStore().initialize).mockResolvedValue(
-    undefined
+    undefined,
   )
   vi.mocked(useExecutionStore().bindExecutionEvents).mockImplementation(
-    () => {}
+    () => {},
   )
   vi.mocked(useExecutionStore().unbindExecutionEvents).mockImplementation(
-    () => {}
+    () => {},
   )
   vi.mocked(useMenuItemStore().registerCoreMenuCommands).mockImplementation(
-    () => {}
+    () => {},
   )
 })
 
@@ -73,8 +75,8 @@ const distribution = vi.hoisted(
     isDesktop: typeof DistributionTypes.isDesktop
   } => ({
     isCloud: false,
-    isDesktop: false
-  })
+    isDesktop: false,
+  }),
 )
 
 const templateInputMock = vi.hoisted(() => ({
@@ -88,20 +90,21 @@ const templateInputMock = vi.hoisted(() => ({
       widgetName: 'image',
       mediaType: 'image',
       name: 'subject.png',
-      isMissing: true
-    }
+      isMissing: true,
+    },
   ]),
   stopProgress: vi.fn(),
   subscribeProgress:
     vi.fn<
       NonNullable<ComfyDesktop2Bridge['onTemplateInputDownloadProgress']>
     >(),
-  updateProgress: vi.fn()
+  updateProgress: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/workspace/noticeMissingNodes'), () => ({
-  noticeMissingNodes: vi.fn()
+  noticeMissingNodes: vi.fn(),
 }))
 vi.mock(import('firebase/auth'))
 
@@ -111,75 +114,75 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     reloadNodeDefs: vi.fn(async () => undefined),
     ui: {
       menuContainer: { style: { setProperty: vi.fn() } },
-      restoreMenuPosition: vi.fn()
-    }
-  }
+      restoreMenuPosition: vi.fn(),
+    },
+  },
 }))
 
 vi.mock(import('@/composables/sidebarTabs/registerCoreSidebarTabs'), () => ({
-  registerCoreSidebarTabs: vi.fn()
+  registerCoreSidebarTabs: vi.fn(),
 }))
 
 vi.mock(
   import('@/composables/bottomPanelTabs/registerCoreBottomPanelTabs'),
-  () => ({ registerCoreBottomPanelTabs: vi.fn(async () => {}) })
+  () => ({ registerCoreBottomPanelTabs: vi.fn(async () => {}) }),
 )
 
 vi.mock(import('@/composables/useServerReconnectLifecycle'), () => ({
-  useServerReconnectLifecycle: vi.fn()
+  useServerReconnectLifecycle: vi.fn(),
 }))
 
 vi.mock(import('@/base/common/async'), () => ({ runWhenGlobalIdle: vi.fn() }))
 vi.mock(import('@/composables/useBrowserTabTitle'), () => ({
-  useBrowserTabTitle: vi.fn()
+  useBrowserTabTitle: vi.fn(),
 }))
 vi.mock(import('@/composables/useCoreCommands'), () => ({
-  useCoreCommands: () => []
+  useCoreCommands: () => [],
 }))
 vi.mock(import('@/platform/queue/runtime/useQueuePolling'), () => ({
-  useQueuePolling: vi.fn()
+  useQueuePolling: vi.fn(),
 }))
 vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useProgressFavicon'), () => ({
-  useProgressFavicon: vi.fn()
+  useProgressFavicon: vi.fn(),
 }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingMedia/missingMediaPipeline'),
   () => ({
-    runMissingMediaPipeline: templateInputMock.runMissingMediaPipeline
-  })
+    runMissingMediaPipeline: templateInputMock.runMissingMediaPipeline,
+  }),
 )
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingMedia/missingMediaScan'),
   () => ({
-    scanAllMediaCandidates: templateInputMock.scanCandidates
-  })
+    scanAllMediaCandidates: templateInputMock.scanCandidates,
+  }),
 )
 vi.mock<unknown>(
   import('@/platform/workflow/templates/utils/refreshDownloadedTemplateInputBindings'),
   () => ({
-    refreshDownloadedTemplateInputBindings: templateInputMock.refreshBindings
-  })
+    refreshDownloadedTemplateInputBindings: templateInputMock.refreshBindings,
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/platform/updates/common/useFrontendVersionMismatchWarning'),
   () => ({
-    useFrontendVersionMismatchWarning: vi.fn()
-  })
+    useFrontendVersionMismatchWarning: vi.fn(),
+  }),
 )
 
 vi.mock(import('@/platform/queue/runtime/autoQueueService'), () => ({
-  setupAutoQueueHandler: vi.fn(() => () => {})
+  setupAutoQueueHandler: vi.fn(() => () => {}),
 }))
 vi.mock<unknown>(import('@/platform/keybindings/keybindingService'), () => ({
   useKeybindingService: () => ({
     registerCoreKeybindings: vi.fn(),
     registerUserKeybindings: vi.fn(),
-    keybindHandler: vi.fn()
-  })
+    keybindHandler: vi.fn(),
+  }),
 }))
 
 // Module-mock heavy child components so we don't pay their import cost.
@@ -187,62 +190,62 @@ const stubModule = { default: { template: '<div />' } }
 vi.mock<unknown>(
   import('@/components/actionbar/PartnerNodesEducationCard.vue'),
   () => ({
-    default: { template: '<div data-testid="education-card-stub" />' }
-  })
+    default: { template: '<div data-testid="education-card-stub" />' },
+  }),
 )
 vi.mock<unknown>(import('@/components/graph/GraphCanvas.vue'), () => ({
   default: {
     emits: ['ready'],
     template:
-      '<div data-testid="graph-canvas-stub"><button type="button" @click="$emit(\'ready\')">Graph ready</button></div>'
-  }
+      '<div data-testid="graph-canvas-stub"><button type="button" @click="$emit(\'ready\')">Graph ready</button></div>',
+  },
 }))
 vi.mock<unknown>(import('@/views/LinearView.vue'), () => stubModule)
 vi.mock<unknown>(
   import('@/platform/settings/components/SettingDialog.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/platform/assets/components/AssetBrowserModal.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/components/builder/BuilderToolbar.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/components/builder/BuilderMenu.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/components/builder/BuilderFooterToolbar.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/components/ManagerProgressToast.vue'),
 
-  () => stubModule
+  () => stubModule,
 )
 vi.mock(
-  import('@/platform/cloud/notification/composables/useDesktopCloudNotification')
+  import('@/platform/cloud/notification/composables/useDesktopCloudNotification'),
 )
 vi.mock<unknown>(
   import('@/platform/assets/components/ModelImportProgressDialog.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/platform/assets/components/AssetExportProgressDialog.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(import('@/components/MenuHamburger.vue'), () => stubModule)
 vi.mock<unknown>(
   import('@/components/dialog/UnloadWindowConfirmDialog.vue'),
-  () => stubModule
+  () => stubModule,
 )
 vi.mock<unknown>(
   import('@/renderer/extensions/firstRunTour/FirstRunTour.vue'),
 
-  () => stubModule
+  () => stubModule,
 )
 
 // Imported at module scope, not inside the test. `vi.mock` is hoisted above
@@ -257,14 +260,14 @@ const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 describe('GraphView - reconnect wiring', () => {
   beforeEach(() => {
     templateInputMock.subscribeProgress.mockReturnValue(
-      templateInputMock.stopProgress
+      templateInputMock.stopProgress,
     )
     const inputStore = useTemplateInputDownloadStore()
     vi.mocked(inputStore.completeGraphSync).mockImplementation(
-      templateInputMock.completeGraphSync
+      templateInputMock.completeGraphSync,
     )
     vi.mocked(inputStore.updateProgress).mockImplementation(
-      templateInputMock.updateProgress
+      templateInputMock.updateProgress,
     )
   })
 
@@ -289,14 +292,14 @@ describe('GraphView - reconnect wiring', () => {
 
   it.for([
     { name: 'native localhost Desktop', legacyDesktop: false },
-    { name: 'legacy Desktop', legacyDesktop: true }
+    { name: 'legacy Desktop', legacyDesktop: true },
   ])(
     'reconciles a completed template input without a page refresh on $name',
     async ({ legacyDesktop }) => {
       distribution.isDesktop = legacyDesktop
       vi.stubGlobal('__comfyDesktop2', {
         isRemote: () => false,
-        onTemplateInputDownloadProgress: templateInputMock.subscribeProgress
+        onTemplateInputDownloadProgress: templateInputMock.subscribeProgress,
       } satisfies ComfyDesktop2Bridge)
       render(GraphView, { global: { plugins: [i18n] } })
 
@@ -308,7 +311,7 @@ describe('GraphView - reconnect wiring', () => {
         filename: 'subject.png',
         progress: 1,
         status: 'completed',
-        templateInputs: [{ templateId: 'starter-detail', assetId: 'subject' }]
+        templateInputs: [{ templateId: 'starter-detail', assetId: 'subject' }],
       })
 
       await waitFor(() => {
@@ -317,18 +320,18 @@ describe('GraphView - reconnect wiring', () => {
       expect(templateInputMock.updateProgress).toHaveBeenCalledOnce()
       expect(templateInputMock.refreshBindings).toHaveBeenCalledOnce()
       expect(templateInputMock.completeGraphSync).toHaveBeenCalledWith([
-        'subject.png'
+        'subject.png',
       ])
-    }
+    },
   )
 
   it('releases a completed template input when the graph refresh fails', async () => {
     vi.stubGlobal('__comfyDesktop2', {
       isRemote: () => false,
-      onTemplateInputDownloadProgress: templateInputMock.subscribeProgress
+      onTemplateInputDownloadProgress: templateInputMock.subscribeProgress,
     } satisfies ComfyDesktop2Bridge)
     vi.mocked(app.reloadNodeDefs).mockRejectedValueOnce(
-      new Error('reload failed')
+      new Error('reload failed'),
     )
     render(GraphView, { global: { plugins: [i18n] } })
 
@@ -339,12 +342,12 @@ describe('GraphView - reconnect wiring', () => {
       filename: 'subject.png',
       progress: 1,
       status: 'completed',
-      templateInputs: []
+      templateInputs: [],
     })
 
     await waitFor(() => {
       expect(templateInputMock.completeGraphSync).toHaveBeenCalledWith([
-        'subject.png'
+        'subject.png',
       ])
     })
     expect(templateInputMock.refreshBindings).not.toHaveBeenCalled()
@@ -353,7 +356,7 @@ describe('GraphView - reconnect wiring', () => {
   it('stops native input tracking and pending graph refresh when the view unmounts', async () => {
     vi.stubGlobal('__comfyDesktop2', {
       isRemote: () => false,
-      onTemplateInputDownloadProgress: templateInputMock.subscribeProgress
+      onTemplateInputDownloadProgress: templateInputMock.subscribeProgress,
     } satisfies ComfyDesktop2Bridge)
     const { unmount } = render(GraphView, { global: { plugins: [i18n] } })
     const inputStore = useTemplateInputDownloadStore()
@@ -365,7 +368,7 @@ describe('GraphView - reconnect wiring', () => {
       filename: 'subject.png',
       progress: 1,
       status: 'completed',
-      templateInputs: []
+      templateInputs: [],
     })
     unmount()
     await syncCompletedTemplateInputsWithCurrentGraph()
@@ -379,19 +382,19 @@ describe('GraphView - reconnect wiring', () => {
   it.for([
     {
       name: 'host detection is malformed',
-      bridge: { isRemote: false }
+      bridge: { isRemote: false },
     },
     {
       name: 'host detection throws',
       bridge: {
         isRemote: () => {
           throw new Error('Host detection failed')
-        }
-      }
+        },
+      },
     },
     {
       name: 'progress registration is malformed',
-      bridge: { isRemote: () => false, onTemplateInputDownloadProgress: true }
+      bridge: { isRemote: () => false, onTemplateInputDownloadProgress: true },
     },
     {
       name: 'progress registration throws',
@@ -399,9 +402,9 @@ describe('GraphView - reconnect wiring', () => {
         isRemote: () => false,
         onTemplateInputDownloadProgress: () => {
           throw new Error('Progress registration failed')
-        }
-      }
-    }
+        },
+      },
+    },
   ])('keeps the graph usable when native $name', ({ bridge }) => {
     vi.stubGlobal('__comfyDesktop2', bridge)
     const { unmount } = render(GraphView, { global: { plugins: [i18n] } })
@@ -412,17 +415,17 @@ describe('GraphView - reconnect wiring', () => {
         .mocked(reportError)
         .mock.calls.filter(
           ([, context]) =>
-            context.errorType === 'workflow_template_input_tracking_failed'
-        )
+            context.errorType === 'workflow_template_input_tracking_failed',
+        ),
     ).toEqual([
       [
         expect.any(Error),
         {
           surface: 'graph',
           errorType: 'workflow_template_input_tracking_failed',
-          level: 'warning'
-        }
-      ]
+          level: 'warning',
+        },
+      ],
     ])
     expect(templateInputMock.updateProgress).not.toHaveBeenCalled()
 
@@ -436,26 +439,26 @@ describe('GraphView - reconnect wiring', () => {
       name: 'ordinary local web',
       nativeHost: false,
       remote: undefined,
-      remoteFlag: undefined
+      remoteFlag: undefined,
     },
     {
       name: 'remote Desktop',
       nativeHost: true,
       remote: () => true,
-      remoteFlag: undefined
+      remoteFlag: undefined,
     },
     {
       name: 'older remote Desktop',
       nativeHost: true,
       remote: undefined,
-      remoteFlag: true
-    }
+      remoteFlag: true,
+    },
   ])(
     'does not track native input downloads on $name',
     ({ nativeHost, remote, remoteFlag }) => {
       const bridge: ComfyDesktop2Bridge = {
         isRemote: remote,
-        onTemplateInputDownloadProgress: templateInputMock.subscribeProgress
+        onTemplateInputDownloadProgress: templateInputMock.subscribeProgress,
       }
       vi.stubGlobal('__comfyDesktop2', nativeHost ? bridge : undefined)
       vi.stubGlobal('__comfyDesktop2Remote', remoteFlag)
@@ -465,7 +468,7 @@ describe('GraphView - reconnect wiring', () => {
       expect(templateInputMock.updateProgress).not.toHaveBeenCalled()
       unmount()
       expect(templateInputMock.stopProgress).not.toHaveBeenCalled()
-    }
+    },
   )
 })
 
@@ -497,7 +500,7 @@ describe('GraphView - output assets refresh', () => {
     expect(loadNew).not.toHaveBeenCalled()
 
     apiMock.dispatchCustomEvent('status', {
-      exec_info: { queue_remaining: 0 }
+      exec_info: { queue_remaining: 0 },
     })
     await waitFor(() => expect(loadNew).toHaveBeenCalledTimes(1))
     expect(updateQueue).toHaveBeenCalledTimes(1)
@@ -531,7 +534,8 @@ describe('GraphView - deployment pick at startup', () => {
     mockDeploymentListing({
       items: [],
       builds_visible: true,
-      gone_picked_deployment_id: 'dep-gone'
+      pick_required: false,
+      gone_picked_deployment_id: 'dep-gone',
     })
     vi.spyOn(useDeploymentPickStore(), 'loadOnce')
   })
@@ -558,8 +562,9 @@ describe('GraphView - deployment pick at startup', () => {
 
 describe('GraphView - missing nodes notice', () => {
   const nodeTypes: MissingNodeType[] = [
-    { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
+    { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false },
   ]
+  const rootGraphId = toRootGraphId('3d9a7b2c-1e4f-4c5d-8a6b-7c8d9e0f1a2b')
 
   afterEach(() => {
     distribution.isCloud = false
@@ -569,16 +574,17 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
       {
         markFor: expect.any(Function),
         failedCheckNodeTypes: expect.any(Function),
-        retryPending: expect.any(Function)
+        retryPending: expect.any(Function),
       },
-      'brought_in'
+      'brought_in',
     )
   })
 
@@ -586,26 +592,28 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes, 'reopened')
+    showMissingNodesNotice(rootGraphId, nodeTypes, 'reopened')
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
       {
         markFor: expect.any(Function),
         failedCheckNodeTypes: expect.any(Function),
-        retryPending: expect.any(Function)
+        retryPending: expect.any(Function),
       },
-      'reopened'
+      'reopened',
     )
   })
 
   it('shows only the error overlay on a local build', () => {
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    useMissingNodesErrorStore().surfaceMissingNodes(rootGraphId, nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(true)
   })
 })
 
@@ -626,8 +634,8 @@ describe('GraphView - shell layout telemetry', () => {
         settingValues: {
           'Comfy.UseNewMenu': 'Top',
           'Comfy.RightSidePanel.IsOpen': open,
-          'Comfy.Server.ServerConfigValues': {}
-        }
+          'Comfy.Server.ServerConfigValues': {},
+        },
       })
       render(GraphView, { global: { plugins: [i18n] } })
 
@@ -635,9 +643,9 @@ describe('GraphView - shell layout telemetry', () => {
 
       await waitFor(() =>
         expect(useTelemetry()?.trackShellLayout).toHaveBeenCalledWith(
-          expect.objectContaining({ right_side_panel_open: open })
-        )
+          expect.objectContaining({ right_side_panel_open: open }),
+        ),
       )
-    }
+    },
   )
 })

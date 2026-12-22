@@ -103,9 +103,9 @@ import { computed, ref } from 'vue'
 
 import NodePricingBadge from '@/components/node/NodePricingBadge.vue'
 import NodeProviderBadge from '@/components/node/NodeProviderBadge.vue'
-import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
-import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
 
 const BASE_WIDTH_PX = 200
 const BASE_SCALE = 0.5
@@ -115,7 +115,7 @@ const {
   nodeDef,
   showInputsAndOutputs = true,
   showCategoryPath = false,
-  scaleFactor = 0.5
+  scaleFactor = 0.5,
 } = defineProps<{
   nodeDef: ComfyNodeDefImpl
   showInputsAndOutputs?: boolean
@@ -142,7 +142,7 @@ const inputs = computed(() => {
     .filter((input) => !input.hidden)
     .map((input) => ({
       name: input.name,
-      type: input.type
+      type: input.type,
     }))
 })
 
@@ -150,7 +150,7 @@ const outputs = computed(() => {
   if (!nodeDef.outputs) return []
   return nodeDef.outputs.map((output) => ({
     name: output.name,
-    type: output.type
+    type: output.type,
   }))
 })
 </script>

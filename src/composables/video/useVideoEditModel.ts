@@ -1,13 +1,12 @@
+import type {
+  VideoEditTrim,
+  VideoEditValue,
+} from '@comfyorg/graph-model/widgets'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { clamp } from 'es-toolkit'
 import { computed, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { clamp } from 'es-toolkit'
-
-import type {
-  VideoEditTrim,
-  VideoEditValue
-} from '@comfyorg/graph-model/widgets'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { frameToTime, roundSeconds, timeToFrame } from '@/utils/videoFrameUtil'
 
 interface UseVideoEditModelOptions {
@@ -23,7 +22,7 @@ function finiteOrZero(value: number | undefined): number {
 }
 
 function sanitizeTrim(
-  trim: VideoEditTrim | undefined
+  trim: VideoEditTrim | undefined,
 ): VideoEditTrim | undefined {
   if (!trim) return undefined
   const startTime = Math.max(finiteOrZero(trim.start_time), 0)
@@ -49,7 +48,7 @@ function sanitizeCrop(crop: Bounds | undefined): Bounds | undefined {
 
 export function useVideoEditModel(
   modelValue: Ref<VideoEditValue>,
-  options: UseVideoEditModelOptions
+  options: UseVideoEditModelOptions,
 ) {
   const { duration, totalFrames, fps, width, height } = options
 
@@ -69,15 +68,15 @@ export function useVideoEditModel(
         modelValue.value = {
           ...value,
           ...(trim && { trim }),
-          ...(crop && { crop })
+          ...(crop && { crop }),
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const trimSection = computed(
-    () => sanitizeTrim(modelValue.value.trim) ?? { start_time: 0, duration: 0 }
+    () => sanitizeTrim(modelValue.value.trim) ?? { start_time: 0, duration: 0 },
   )
 
   const trimsToVideoEnd = computed(() => trimSection.value.duration === 0)
@@ -85,7 +84,7 @@ export function useVideoEditModel(
   const endTimeSeconds = computed(() =>
     trimsToVideoEnd.value
       ? duration.value
-      : trimSection.value.start_time + trimSection.value.duration
+      : trimSection.value.start_time + trimSection.value.duration,
   )
 
   function setTrim(trim: VideoEditTrim) {
@@ -106,9 +105,9 @@ export function useVideoEditModel(
         start_time: startTime,
         duration: trimsToVideoEnd.value
           ? 0
-          : roundSeconds(Math.max(endTimeSeconds.value - startTime, 0))
+          : roundSeconds(Math.max(endTimeSeconds.value - startTime, 0)),
       })
-    }
+    },
   })
 
   const endFrame = computed({
@@ -117,7 +116,7 @@ export function useVideoEditModel(
       const minEnd = clamp(
         toFrame(trimSection.value.start_time) + 1,
         0,
-        frameMax.value
+        frameMax.value,
       )
       const clamped = clamp(frame, minEnd, frameMax.value)
       setTrim({
@@ -126,10 +125,10 @@ export function useVideoEditModel(
           clamped >= frameMax.value
             ? 0
             : roundSeconds(
-                Math.max(toTime(clamped + 1) - trimSection.value.start_time, 0)
-              )
+                Math.max(toTime(clamped + 1) - trimSection.value.start_time, 0),
+              ),
       })
-    }
+    },
   })
 
   const cropBounds = computed<Bounds>({
@@ -145,7 +144,7 @@ export function useVideoEditModel(
           x,
           y,
           width: Math.min(crop.width, width.value - x),
-          height: Math.min(crop.height, height.value - y)
+          height: Math.min(crop.height, height.value - y),
         }
       }
       return { ...crop }
@@ -159,7 +158,7 @@ export function useVideoEditModel(
       if (coversFullFrame) {
         modelValue.value = {
           ...modelValue.value,
-          crop: { x: 0, y: 0, width: 0, height: 0 }
+          crop: { x: 0, y: 0, width: 0, height: 0 },
         }
         return
       }
@@ -171,10 +170,10 @@ export function useVideoEditModel(
           x,
           y,
           width: clamp(Math.round(next.width), 0, width.value - x),
-          height: clamp(Math.round(next.height), 0, height.value - y)
-        }
+          height: clamp(Math.round(next.height), 0, height.value - y),
+        },
       }
-    }
+    },
   })
 
   return { startFrame, endFrame, cropBounds }

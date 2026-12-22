@@ -31,7 +31,7 @@ export function defineAbsorbingBuffer(
   key: string,
   arity: number,
   write: (coords: number[]) => void,
-  onRefused: RefusedWriteReporter
+  onRefused: RefusedWriteReporter,
 ): void {
   const buffer: unknown = Reflect.get(target, key)
   Object.defineProperty(target, key, {
@@ -45,7 +45,7 @@ export function defineAbsorbingBuffer(
       write(coords)
     },
     enumerable: true,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -55,7 +55,7 @@ export function defineAbsorbingBuffer(
  */
 function acceptsWithoutThrowing<TAccepted>(
   accepts: (value: unknown) => value is TAccepted,
-  value: unknown
+  value: unknown,
 ): value is TAccepted {
   try {
     return accepts(value)
@@ -66,12 +66,12 @@ function acceptsWithoutThrowing<TAccepted>(
 
 export function defineGuardedCollection<
   TTarget extends object,
-  TKey extends keyof TTarget & string
+  TKey extends keyof TTarget & string,
 >(
   target: TTarget,
   key: TKey,
   accepts: (value: unknown) => value is TTarget[TKey],
-  onRefused: RefusedWriteReporter
+  onRefused: RefusedWriteReporter,
 ): void {
   let current = target[key]
   Object.defineProperty(target, key, {
@@ -81,6 +81,6 @@ export function defineGuardedCollection<
       else onRefused(key, value)
     },
     enumerable: true,
-    configurable: true
+    configurable: true,
   })
 }

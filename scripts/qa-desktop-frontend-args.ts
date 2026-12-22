@@ -6,7 +6,7 @@ const FRONTEND_FLAGS = new Set(['--front-end-root', '--front-end-version'])
 /** Splits a Desktop `launchArgs` string, honoring double quotes. */
 export function splitLaunchArgs(args: string): string[] {
   return (args.match(/"[^"]*"|\S+/g) ?? []).map((token) =>
-    token.replace(/^"(.*)"$/, '$1')
+    token.replace(/^"(.*)"$/, '$1'),
   )
 }
 
@@ -33,12 +33,12 @@ export function withoutFrontendOverride(args: string): string {
 export function withLaunchArg(
   args: string,
   flag: string,
-  value: string
+  value: string,
 ): string {
   return joinLaunchArgs([
     ...splitLaunchArgs(withoutFlags(args, new Set([flag]))),
     flag,
-    value
+    value,
   ])
 }
 
@@ -64,14 +64,14 @@ export const QA_ENVS: Partial<Record<string, QaEnv>> = {
     name: 'staging',
     issuer: 'https://stagingcloud.comfy.org',
     apiBase: 'https://stagingapi.comfy.org',
-    buildEnv: { VITE_STAGING_CLOUD_BASE_URL: 'https://stagingcloud.comfy.org' }
+    buildEnv: { VITE_STAGING_CLOUD_BASE_URL: 'https://stagingcloud.comfy.org' },
   },
   testcloud: {
     name: 'testcloud',
     issuer: 'https://testcloud.comfy.org',
     apiBase: 'https://testapi.comfy.org',
-    buildEnv: { VITE_STAGING_API_BASE_URL: 'https://testapi.comfy.org' }
-  }
+    buildEnv: { VITE_STAGING_API_BASE_URL: 'https://testapi.comfy.org' },
+  },
 }
 
 /** The named environment, or why it can't be used. */
@@ -79,7 +79,7 @@ export function pickEnv(name: string): QaEnv {
   const env = Object.hasOwn(QA_ENVS, name) ? QA_ENVS[name] : undefined
   if (env) return env
   throw new Error(
-    `Unknown --env "${name}". Use one of: ${Object.keys(QA_ENVS).join(', ')}.`
+    `Unknown --env "${name}". Use one of: ${Object.keys(QA_ENVS).join(', ')}.`,
   )
 }
 
@@ -87,7 +87,7 @@ export function pickEnv(name: string): QaEnv {
 export function installationsPath(
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
-  dev: boolean
+  dev: boolean,
 ): string {
   const home = homedir()
   if (platform === 'linux') {
@@ -112,10 +112,10 @@ export interface Installation {
 /** The one local install to change: the named one, or the only one. */
 export function pickInstall(
   installs: Installation[],
-  wanted?: string
+  wanted?: string,
 ): Installation {
   const local = installs.filter(
-    (i) => i.sourceId !== 'cloud' && i.sourceId !== 'remote'
+    (i) => i.sourceId !== 'cloud' && i.sourceId !== 'remote',
   )
   const match = wanted
     ? local.filter((i) => i.id === wanted || i.name === wanted)
@@ -124,7 +124,7 @@ export function pickInstall(
   const names = local.map((i) => `  ${i.id}  ${i.name}`).join('\n')
   const problem = match.length === 0 ? 'No matching' : 'More than one'
   throw new Error(
-    `${problem} local install; pass --install <id|name>:\n${names}`
+    `${problem} local install; pass --install <id|name>:\n${names}`,
   )
 }
 
@@ -138,7 +138,7 @@ interface BuildRun {
 export function pickBuildRun(
   runs: BuildRun[],
   sha: string,
-  rerunHint: (runId: number) => string
+  rerunHint: (runId: number) => string,
 ): number {
   const ready = runs.find((r) => r.hasArtifact)
   if (ready) return ready.databaseId
@@ -146,12 +146,12 @@ export function pickBuildRun(
   const running = runs.find((r) => r.status !== 'completed')
   if (running) {
     throw new Error(
-      `The CI build for ${short} is still running (run ${running.databaseId}). Try again when it finishes.`
+      `The CI build for ${short} is still running (run ${running.databaseId}). Try again when it finishes.`,
     )
   }
   const last = runs.at(0)
   if (!last) throw new Error(`No CI build found for ${short}.`)
   throw new Error(
-    `The CI build for ${short} has expired (kept for one day). Rebuild it with: ${rerunHint(last.databaseId)}`
+    `The CI build for ${short} has expired (kept for one day). Rebuild it with: ${rerunHint(last.databaseId)}`,
   )
 }

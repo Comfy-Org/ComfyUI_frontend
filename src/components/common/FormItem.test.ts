@@ -14,21 +14,21 @@ describe('FormItem', () => {
       props: {
         formValue: null,
         id: 'device',
-        item: { name: 'CUDA device', type: 'number' }
+        item: { name: 'CUDA device', type: 'number' },
       },
       global: {
         plugins: [
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
     })
 
     expect(screen.getByRole('spinbutton', { name: 'CUDA device' })).toHaveValue(
-      ''
+      '',
     )
   })
 
@@ -42,10 +42,10 @@ describe('FormItem', () => {
           type: 'radio',
           options: [
             { text: 'Enabled', value: 'enabled' },
-            { text: 'Disabled', value: 'disabled' }
-          ]
-        }
-      }
+            { text: 'Disabled', value: 'disabled' },
+          ],
+        },
+      },
     })
 
     expect(screen.getByRole('radio', { name: 'Enabled' })).toBeInTheDocument()
@@ -63,25 +63,25 @@ describe('FormItem', () => {
             name: 'Mode',
             type,
             options: (value: unknown) => [
-              { text: `${value} option`, value: String(value) }
-            ]
-          }
+              { text: `${value} option`, value: String(value) },
+            ],
+          },
         },
         global: {
           plugins: [
             createI18n({
               legacy: false,
               locale: 'en',
-              messages: { en: enMessages }
-            })
-          ]
-        }
+              messages: { en: enMessages },
+            }),
+          ],
+        },
       })
 
       expect(await screen.findByText('enabled option')).toBeInTheDocument()
       await rerender({ formValue: 'disabled' })
       expect(await screen.findByText('disabled option')).toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
@@ -92,7 +92,7 @@ describe('FormItem', () => {
       step: 2,
       input: '7',
       expected: '8',
-      commit: '{Enter}'
+      commit: '{Enter}',
     },
     {
       type: 'knob',
@@ -101,7 +101,7 @@ describe('FormItem', () => {
       step: 1,
       input: '3.7',
       expected: '4',
-      commit: '{Tab}'
+      commit: '{Tab}',
     },
     {
       type: 'slider',
@@ -110,8 +110,8 @@ describe('FormItem', () => {
       step: 50,
       input: '326',
       expected: '350',
-      commit: '{Tab}'
-    }
+      commit: '{Tab}',
+    },
   ])(
     'commits $input as $expected for a $type with step $step',
     async ({ type, min, max, step, input, expected, commit }) => {
@@ -129,7 +129,7 @@ describe('FormItem', () => {
               :id="type"
             />
             <output>{{ value }}</output>
-          `
+          `,
         }),
         {
           global: {
@@ -137,11 +137,11 @@ describe('FormItem', () => {
               createI18n({
                 legacy: false,
                 locale: 'en',
-                messages: { en: enMessages }
-              })
-            ]
-          }
-        }
+                messages: { en: enMessages },
+              }),
+            ],
+          },
+        },
       )
 
       expect(screen.getAllByLabelText('Volume')).toHaveLength(2)
@@ -151,7 +151,7 @@ describe('FormItem', () => {
       await user.keyboard(commit)
       expect(screen.getByRole('status').textContent).toBe(expected)
       expect(numberInput).toHaveValue(expected)
-    }
+    },
   )
 
   it('disables numeric entry in a knob field', () => {
@@ -162,18 +162,18 @@ describe('FormItem', () => {
         item: {
           name: 'Volume',
           type: 'knob',
-          attrs: { disabled: true }
-        }
+          attrs: { disabled: true },
+        },
       },
       global: {
         plugins: [
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
     })
 
     expect(screen.getByRole('spinbutton', { name: 'Volume' })).toBeDisabled()

@@ -7,18 +7,18 @@ import { z } from 'zod'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import {
   desktopHostTokenRecoveries,
-  desktopHostUser
+  desktopHostUser,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   localBillingWebEnabled,
   localSurface,
   setLocalAutoTopUpAtCheckoutEnabled,
   setLocalBillingNewUxEnabled,
-  setLocalBillingWebEnabled
+  setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 
 const REREAD_INTERVAL_MS = 10 * 60_000
@@ -27,7 +27,7 @@ const READ_TIMEOUT_MS = 10_000
 const zLocalBillingWeb = z.object({ local_billing_web: z.literal(true) })
 const zBillingNewUx = z.object({ billing_new_ux_enabled: z.literal(true) })
 const zAutoTopUpAtCheckout = z.object({
-  billing_auto_top_up_at_checkout_enabled: z.literal(true)
+  billing_auto_top_up_at_checkout_enabled: z.literal(true),
 })
 
 interface LocalCloudFlags {
@@ -39,7 +39,7 @@ interface LocalCloudFlags {
 const ALL_OFF: LocalCloudFlags = {
   localBillingWeb: false,
   billingNewUx: false,
-  autoTopUpAtCheckout: false
+  autoTopUpAtCheckout: false,
 }
 
 async function readServedFlags(): Promise<LocalCloudFlags | null> {
@@ -52,17 +52,17 @@ async function readServedFlags(): Promise<LocalCloudFlags | null> {
         cache: 'no-store',
         headers: {
           Authorization: `Bearer ${token}`,
-          'X-Comfy-Surface': localSurface()
+          'X-Comfy-Surface': localSurface(),
         },
-        signal: createTimeoutSignal(READ_TIMEOUT_MS)
-      }
+        signal: createTimeoutSignal(READ_TIMEOUT_MS),
+      },
     )
     if (!response.ok) return null
     const served: unknown = await response.json()
     return {
       localBillingWeb: zLocalBillingWeb.safeParse(served).success,
       billingNewUx: zBillingNewUx.safeParse(served).success,
-      autoTopUpAtCheckout: zAutoTopUpAtCheckout.safeParse(served).success
+      autoTopUpAtCheckout: zAutoTopUpAtCheckout.safeParse(served).success,
     }
   } catch {
     return null
@@ -108,13 +108,13 @@ export const useLocalBillingWebFlagStore = defineStore(
           () =>
             workspaceIdentity.activeWorkspaceId ??
             desktopHostUser.value?.workspaceId ??
-            null
+            null,
         ],
         ([userId]) => {
           clear()
           if (userId) void reread()
         },
-        { immediate: true }
+        { immediate: true },
       )
 
       watch(desktopHostUser, (user, previous) => {
@@ -136,5 +136,5 @@ export const useLocalBillingWebFlagStore = defineStore(
     }
 
     return { enabled: computed(() => localBillingWebEnabled.value) }
-  }
+  },
 )

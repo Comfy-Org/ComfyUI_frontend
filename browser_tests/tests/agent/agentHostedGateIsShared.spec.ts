@@ -1,13 +1,11 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { AgentSkillListResponse } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 
 const SKILL_NAME = 'shared-gate'
 const SKILLS: AgentSkillListResponse = {
@@ -19,18 +17,18 @@ const SKILLS: AgentSkillListResponse = {
       body: 'Reply briefly; do not run workflows.',
       body_hash: 'b'.repeat(64),
       created_at: '2026-11-05T00:00:00Z',
-      updated_at: '2026-11-05T00:00:00Z'
-    }
-  ]
+      updated_at: '2026-11-05T00:00:00Z',
+    },
+  ],
 }
 
 const test = mergeTests(agentTest, webSocketFixture).extend({
   page: async ({ page }, use) => {
     await page.route('**/api/agent/skills', (route) =>
-      route.fulfill(jsonRoute(SKILLS))
+      route.fulfill(jsonRoute(SKILLS)),
     )
     await use(page)
-  }
+  },
 })
 
 test.describe(
@@ -40,8 +38,8 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/22985: the picker and the panel each decided whether ComfyUI hosts an agent, so they could disagree and offer a skill the panel cannot run'
-    }
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/22985: the picker and the panel each decided whether ComfyUI hosts an agent, so they could disagree and offer a skill the panel cannot run',
+    },
   },
   () => {
     test.use({ connectWebSocketToServer: false })
@@ -49,14 +47,14 @@ test.describe(
     test('offers a skill only while the panel can run it', async ({
       page,
       agentPanel,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const publishAgent = (agent: ComfyAgentFeature) =>
         ws.send(JSON.stringify({ type: 'agent_status', data: agent }))
       const skillOption = page.getByRole('menuitem', {
         name: SKILL_NAME,
-        exact: true
+        exact: true,
       })
 
       await test.step('a ready agent opens the panel and offers the skill', async () => {
@@ -71,7 +69,7 @@ test.describe(
         await expect(skillOption).toHaveCount(0)
         const failed = page.getByRole('button', {
           name: enMessages.agent.entryFailed,
-          exact: true
+          exact: true,
         })
         await expect(failed).toHaveAttribute('aria-disabled', 'true')
       })
@@ -80,7 +78,7 @@ test.describe(
         publishAgent({ state: 'ready' })
         await expect(agentPanel.openButton).not.toHaveAttribute(
           'aria-disabled',
-          'true'
+          'true',
         )
         await agentPanel.open()
         await agentPanel.composer.fill('/')
@@ -91,7 +89,7 @@ test.describe(
     test('names an unreadable failure reason rather than rendering it', async ({
       page,
       agentPanel,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       await expect(agentPanel.openButton).toBeVisible()
@@ -99,18 +97,18 @@ test.describe(
       ws.send(
         JSON.stringify({
           type: 'agent_status',
-          data: { state: 'failed', reason: { code: 'not_found' } }
-        })
+          data: { state: 'failed', reason: { code: 'not_found' } },
+        }),
       )
 
       const failed = page.getByRole('button', {
         name: enMessages.agent.entryFailed,
-        exact: true
+        exact: true,
       })
       await expect(failed).toHaveAttribute(
         'title',
-        enMessages.agent.entryFailedReason.replace('{reason}', 'unknown')
+        enMessages.agent.entryFailedReason.replace('{reason}', 'unknown'),
       )
     })
-  }
+  },
 )

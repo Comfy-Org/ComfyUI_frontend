@@ -23,16 +23,16 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { nextTick } from 'vue'
 
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   widgetLabel,
-  widgetName
+  widgetName,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 import PaletteSwatchRow from './PaletteSwatchRow.vue'
@@ -57,7 +57,7 @@ const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
   read: () => modelValue.value,
   apply: (value) => {
     if (isColorList(value)) modelValue.value = value
-  }
+  },
 })
 
 function commitAfterUpdate(mergeKey?: string) {

@@ -1,46 +1,46 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type {
+  NodeExecutionId,
+  NodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
+import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import { buildPromotedSourceExecutionId } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import {
   CONTROL_OPTIONS,
   isValueControlMode,
-  normalizeControlOption
+  normalizeControlOption,
 } from '@/core/graph/widgets/controlWidget'
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
-import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
-import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { executionIdFromState } from '@/utils/graphTraversalUtil'
 import { mapLiveWidgetsById } from '@/utils/litegraphUtil'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import type {
-  NodeExecutionId,
-  NodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
 export interface WidgetErrorTarget {
   executionId: NodeExecutionId
@@ -105,13 +105,13 @@ function liveRootGraph(id: WidgetId): LGraph | undefined {
 function findLiveWidget(node: LGraphNode, id: WidgetId) {
   const { name } = parseWidgetId(id)
   return node.widgets?.find(
-    (candidate) => candidate.name === name && candidate.widgetId === id
+    (candidate) => candidate.name === name && candidate.widgetId === id,
   )
 }
 
 /** The live litegraph node and widget behind a widget id, for writes only. */
 export function widgetLive(
-  id: WidgetId
+  id: WidgetId,
 ): { node: LGraphNode; widget: IBaseWidget } | undefined {
   const rootGraph = liveRootGraph(id)
   const state = hostState(id)
@@ -141,14 +141,14 @@ export function widgetType(id: WidgetId): string | undefined {
 
 /** The ring class for an advanced widget in a grid that rings them. */
 export function useWidgetBorderStyle(
-  id: MaybeRefOrGetter<WidgetId>
+  id: MaybeRefOrGetter<WidgetId>,
 ): ComputedRef<string | undefined> {
   const ringsAdvanced =
     hasInjectionContext() && inject(AdvancedWidgetRingKey, false)
   return computed(() =>
     ringsAdvanced && widgetIsAdvanced(toValue(id))
       ? 'ring ring-primary'
-      : undefined
+      : undefined,
   )
 }
 
@@ -165,26 +165,26 @@ function widgetInputLink(id: WidgetId) {
   return linkStore().getInputSlotLink(
     {
       rootGraphId: toRootGraphId(graphId),
-      owningGraphId: toOwningGraphId(state.graphId)
+      owningGraphId: toOwningGraphId(state.graphId),
     },
     state.id,
-    slot
+    slot,
   )
 }
 
 /** The upstream node and output feeding the widget's input, if linked. */
 export function widgetLinkedUpstream(
-  id: WidgetId
+  id: WidgetId,
 ): LinkedUpstreamInfo | undefined {
   const link = widgetInputLink(id)
   if (!link) return undefined
   const origin = nodeStore().getNode(
     parseWidgetId(id).graphId,
-    link.originNodeId
+    link.originNodeId,
   )
   return {
     nodeId: link.originNodeId,
-    outputName: origin?.outputs[link.originSlot]?.name
+    outputName: origin?.outputs[link.originSlot]?.name,
   }
 }
 
@@ -212,7 +212,7 @@ function widgetPromotion(id: WidgetId) {
 /** The interior widget a promoted widget's errors are reported against. */
 export function widgetErrorTarget(
   id: WidgetId,
-  render = widgetStore().getWidgetRenderState(id)
+  render = widgetStore().getWidgetRenderState(id),
 ): WidgetErrorTarget | undefined {
   const promotion = render?.promotion
   const hostExecutionId = promotion && widgetNodeExecutionId(id)
@@ -222,7 +222,7 @@ export function widgetErrorTarget(
   return executionId
     ? {
         executionId,
-        widgetName: parseWidgetId(promotion.sourceWidgetId).name
+        widgetName: parseWidgetId(promotion.sourceWidgetId).name,
       }
     : undefined
 }
@@ -242,7 +242,7 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
     modes: Array.isArray(values)
       ? values.filter(isValueControlMode)
       : [...CONTROL_OPTIONS],
-    update: (value) => store.setValue(controlId, normalizeControlOption(value))
+    update: (value) => store.setValue(controlId, normalizeControlOption(value)),
   }
 }
 
@@ -252,7 +252,7 @@ function ownNodeLocatorId(id: WidgetId): NodeLocatorId | undefined {
   const owningGraphId = hostState(id)?.graphId
   return createNodeLocatorId(
     owningGraphId && owningGraphId !== graphId ? owningGraphId : null,
-    nodeId
+    nodeId,
   )
 }
 
@@ -275,7 +275,7 @@ export function widgetSourceInput(id: WidgetId): {
 
 function nodeDefInputSpec(
   id: WidgetId,
-  type: string | undefined
+  type: string | undefined,
 ): InputSpecV2 | undefined {
   const nodeDef = type ? nodeDefStore().nodeDefsByName[type] : undefined
   if (!nodeDef) return undefined
@@ -285,13 +285,13 @@ function nodeDefInputSpec(
   const resolved = resolveDynamicInputSpec(
     nodeDef.input,
     name,
-    (sibling) => store.getWidget(widgetId(graphId, nodeId, sibling))?.value
+    (sibling) => store.getWidget(widgetId(graphId, nodeId, sibling))?.value,
   )
   return (
     resolved &&
     transformInputSpecV1ToV2(resolved.spec, {
       name,
-      isOptional: resolved.isOptional
+      isOptional: resolved.isOptional,
     })
   )
 }
@@ -300,7 +300,7 @@ function nodeDefInputSpec(
 export function widgetSpec(
   id: WidgetId,
   render = widgetStore().getWidgetRenderState(id),
-  hostType = hostState(id)?.type
+  hostType = hostState(id)?.type,
 ): InputSpecV2 | undefined {
   if (render?.spec) return render.spec
   if (render?.promotion) return widgetSpec(render.promotion.sourceWidgetId)
@@ -341,28 +341,29 @@ export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
     live.node.widgets?.forEach((w) => w.triggerDraw?.())
   }
 
+  const rootGraph = live?.node.graph?.rootGraph ?? liveRootGraph(id)
+  if (!rootGraph) return
   const { min, max } = widgetOptions(id)
   const executionErrorStore = useExecutionErrorStore()
   const errorTarget = widgetErrorTarget(id)
   if (errorTarget)
-    executionErrorStore.clearWidgetRelatedErrors(
-      errorTarget.executionId,
-      errorTarget.widgetName,
-      errorTarget.widgetName,
-      value,
-      { min, max }
-    )
+    executionErrorStore.clearWidgetRelatedErrors({
+      rootGraph,
+      executionId: errorTarget.executionId,
+      errorInputName: errorTarget.widgetName,
+      widgetName: errorTarget.widgetName,
+      newValue: value,
+      bounds: { min, max },
+    })
   const nodeExecId = widgetNodeExecutionId(id)
   const name = widgetName(id)
   if (nodeExecId)
-    executionErrorStore.clearWidgetRelatedErrors(
-      nodeExecId,
-      name,
-      name,
-      value,
-      {
-        min,
-        max
-      }
-    )
+    executionErrorStore.clearWidgetRelatedErrors({
+      rootGraph,
+      executionId: nodeExecId,
+      errorInputName: name,
+      widgetName: name,
+      newValue: value,
+      bounds: { min, max },
+    })
 }

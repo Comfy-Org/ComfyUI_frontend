@@ -10,8 +10,8 @@ const meta: Meta<typeof RadioGroup> = {
   tags: ['autodocs'],
   argTypes: {
     disabled: { control: 'boolean' },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -40,7 +40,7 @@ function renderRadioGroup(initialValue?: string) {
             Quality
           </label>
         </RadioGroup>
-      `
+      `,
     }
   }
 
@@ -48,16 +48,16 @@ function renderRadioGroup(initialValue?: string) {
 }
 
 export const Default: Story = {
-  render: renderRadioGroup()
+  render: renderRadioGroup(),
 }
 
 export const Preselected: Story = {
-  render: renderRadioGroup('balanced')
+  render: renderRadioGroup('balanced'),
 }
 
 export const Disabled: Story = {
   render: renderRadioGroup('balanced'),
-  args: { disabled: true }
+  args: { disabled: true },
 }
 
 export const WithDescriptions: Story = {
@@ -70,18 +70,18 @@ export const WithDescriptions: Story = {
           {
             value: 'fixed',
             title: 'Fixed',
-            description: 'Keep the value between runs'
+            description: 'Keep the value between runs',
           },
           {
             value: 'increment',
             title: 'Increment',
-            description: 'Add the step after every run'
+            description: 'Add the step after every run',
           },
           {
             value: 'randomize',
             title: 'Randomize',
-            description: 'Pick a new random value after every run'
-          }
+            description: 'Pick a new random value after every run',
+          },
         ]
         return { args, value, options }
       },
@@ -99,7 +99,7 @@ export const WithDescriptions: Story = {
             <RadioGroupItem :id="option.value" :value="option.value" />
           </div>
         </RadioGroup>
-      `
+      `,
     }
-  }
+  },
 }

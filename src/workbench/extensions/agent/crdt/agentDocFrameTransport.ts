@@ -1,6 +1,7 @@
 import type { AgentEventSocket } from '@/workbench/extensions/agent/services/agent/agentEventSource'
-import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
+
 import type { DocFrameTransport } from './docFrameClient'
+import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
 
 const INBOUND_DOC_FRAMES = new Set<string>(SERVER_DOC_FRAME_TYPES)
 
@@ -13,7 +14,7 @@ export interface AgentDocFrameTransport extends DocFrameTransport {
 }
 
 export function createAgentDocFrameTransport(
-  source: AgentEventSocket
+  source: AgentEventSocket,
 ): AgentDocFrameTransport {
   const target = new EventTarget()
   let unsubscribe: (() => void) | null = null
@@ -54,6 +55,6 @@ export function createAgentDocFrameTransport(
     destroy() {
       unsubscribe?.()
       unsubscribe = null
-    }
+    },
   }
 }

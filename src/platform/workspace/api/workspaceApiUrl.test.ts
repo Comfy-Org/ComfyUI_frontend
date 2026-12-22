@@ -6,7 +6,7 @@ const distributionMocks = vi.hoisted(() => ({ isCloud: false }))
 
 vi.mock(import('@/platform/distribution/types'), () => distributionMocks)
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org'
+  getComfyCloudBaseUrl: () => 'https://testcloud.comfy.org',
 }))
 vi.mock(import('@/scripts/api'))
 
@@ -20,7 +20,7 @@ describe('ingestApiUrl', () => {
 
   it('uses the paired Cloud gateway outside Cloud', () => {
     expect(ingestApiUrl('/workspaces')).toBe(
-      'https://testcloud.comfy.org/api/workspaces'
+      'https://testcloud.comfy.org/api/workspaces',
     )
   })
 

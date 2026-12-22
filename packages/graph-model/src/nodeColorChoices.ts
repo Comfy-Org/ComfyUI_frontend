@@ -15,14 +15,14 @@ type NodeColorPalette = Readonly<Record<string, ColorOption>>
 export function nodeColorChoices(palette: NodeColorPalette): NodeColorChoice[] {
   return [
     { name: NO_NODE_COLOR, option: null },
-    ...Object.entries(palette).map(([name, option]) => ({ name, option }))
+    ...Object.entries(palette).map(([name, option]) => ({ name, option })),
   ]
 }
 
 /** The choice name for an item's current color; colors outside the palette read as no color. */
 export function nodeColorChoiceName(
   palette: NodeColorPalette,
-  option: ColorOption | null
+  option: ColorOption | null,
 ): string {
   return (
     Object.entries(palette).find(([, entry]) => entry === option)?.[0] ??
