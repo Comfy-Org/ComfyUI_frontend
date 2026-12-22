@@ -882,6 +882,8 @@
           "src/platform/telemetry/reportError.sentry.test.ts",
           "src/platform/telemetry/sentryBeforeSend.ts",
           "src/platform/telemetry/sentryBeforeSend.test.ts",
+          "src/platform/telemetry/sentryRumSessionTag.ts",
+          "src/platform/telemetry/sentryRumSessionTag.test.ts",
           "src/platform/telemetry/thirdPartyErrorNoise.ts",
           "src/platform/telemetry/thirdPartyErrorNoise.test.ts",
           "src/platform/telemetry/vueDirectiveErrorDiagnostics.ts",
