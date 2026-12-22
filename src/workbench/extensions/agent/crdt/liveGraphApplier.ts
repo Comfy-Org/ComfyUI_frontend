@@ -75,8 +75,12 @@ import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstructio
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
-import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
+import {
+  isLiveAgentTurnWrite,
+  withLiveAgentTurnWrites,
+} from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   declaredInputNames,
@@ -1898,7 +1902,11 @@ export class LiveGraphApplier {
       info.size = [layout.size[0], layout.size[1]]
       node.size = info.size
     }
-    graph.add(node)
+    if (isLiveAgentTurnWrite()) {
+      withNodeAddSource('agent_live_turn', () => graph.add(node))
+    } else {
+      graph.add(node)
+    }
     if (node.id !== toNodeId(docNode.id)) {
       this.reportRemintedNode(graph, docNode, node, mode, context)
     }
