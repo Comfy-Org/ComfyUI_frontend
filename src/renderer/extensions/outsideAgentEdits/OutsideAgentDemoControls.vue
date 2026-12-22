@@ -4,6 +4,10 @@
     data-testid="outside-agent-demo-controls"
   >
     <span>{{ $t('outsideAgentEdits.demo.title') }}</span>
+    <span class="flex items-center gap-1 text-foreground">
+      <i :class="cn(client.icon, 'size-3.5')" />
+      {{ client.label }}
+    </span>
     <Button size="sm" variant="primary" :disabled="playing" @click="play">
       <i class="icon-[lucide--play] size-3" />
       {{ $t('outsideAgentEdits.demo.play') }}
@@ -16,12 +20,13 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { onBeforeUnmount } from 'vue'
 
 import { useOutsideAgentDemo } from './useOutsideAgentDemo'
 
 const demo = useOutsideAgentDemo()
-const { play, reset, playing } = demo
+const { play, reset, playing, client } = demo
 
 // Lets screenshots and tests drive single steps.
 const handle = window as unknown as Record<string, unknown>

@@ -4,6 +4,8 @@ import { shallowRef } from 'vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
+import type { OutsideClient } from './outsideAgentClients'
+import { resolveOutsideClient } from './outsideAgentClients'
 import { visibleScreenRect } from './outsideAgentEditGeometry'
 import { useOutsideAgentEditStore } from './outsideAgentEditStore'
 import { useOutsideAgentEditApplier } from './useOutsideAgentEditApplier'
@@ -12,7 +14,24 @@ import { useOutsideAgentEditApplier } from './useOutsideAgentEditApplier'
 export const isOutsideAgentDemoEnabled = () =>
   new URLSearchParams(window.location.search).has('outsideAgentDemo')
 
-const CLIENT_NAME = 'Claude Code'
+/** `clientInfo.name` each demo client sends, by `?outsideAgentDemo=<key>`. */
+const DEMO_CLIENT_NAMES: Record<string, string> = {
+  claudecode: 'claude-code',
+  claude: 'claude-ai',
+  codex: 'codex-mcp-client',
+  cursor: 'cursor-vscode',
+  chatgpt: 'openai-mcp',
+}
+
+/** Read once at load: the app rewrites the URL after boot. */
+const demoClientKey =
+  new URLSearchParams(window.location.search).get('outsideAgentDemo') ?? ''
+
+/** Any other value (e.g. `?outsideAgentDemo=Zed`) plays as an unknown client. */
+export function demoClient(key = demoClientKey): OutsideClient {
+  const name = DEMO_CLIENT_NAMES[key.toLowerCase()] ?? (key || 'claude-code')
+  return resolveOutsideClient({ name })
+}
 const STEP_GAP_MS = 1800
 
 export type DemoStep = 'add' | 'move' | 'widget' | 'link' | 'offscreen'
@@ -38,6 +57,7 @@ export function useOutsideAgentDemo() {
   const canvasStore = useCanvasStore()
   const editStore = useOutsideAgentEditStore()
   const applier = useOutsideAgentEditApplier()
+  const client = shallowRef(demoClient())
   const playing = shallowRef(false)
   const lastStep = shallowRef<DemoStep | null>(null)
   let undo: Undo = { added: [], moved: [], widgets: [] }
@@ -55,7 +75,7 @@ export function useOutsideAgentDemo() {
     switch (step) {
       case 'add': {
         if (!decode) return
-        const node = applier.addNode(CLIENT_NAME, 'ImageScaleBy', [
+        const node = applier.addNode(client.value, 'ImageScaleBy', [
           decode.pos[0],
           decode.pos[1] + 200,
         ])
@@ -72,7 +92,7 @@ export function useOutsideAgentDemo() {
           nodeId: vaeLoader.id,
           pos: [vaeLoader.pos[0], vaeLoader.pos[1]],
         })
-        await applier.moveNode(CLIENT_NAME, vaeLoader.id, [
+        applier.moveNode(client.value, vaeLoader.id, [
           decode.pos[0],
           decode.pos[1] - 240,
         ])
@@ -88,7 +108,7 @@ export function useOutsideAgentDemo() {
           value: steps.value,
         })
         applier.setWidgetValue(
-          CLIENT_NAME,
+          client.value,
           sampler.id,
           'steps',
           Number(steps.value) + 4,
@@ -97,20 +117,31 @@ export function useOutsideAgentDemo() {
       }
       case 'link': {
         if (!decode || scaleNodeId === null) return
-        await applier.connect(CLIENT_NAME, decode.id, 0, scaleNodeId, 0)
+        applier.connect(client.value, decode.id, 0, scaleNodeId, 0)
         return
       }
       case 'offscreen': {
-        // Far past the right edge of what the person can see.
+        // Two nodes far past the right edge of what the person can see.
         const view = visibleScreenRect(canvas)
         const { offset, scale } = canvas.ds
         const x = (view.x + view.width) / scale - offset[0] + 500
         const y = (view.y + view.height / 2) / scale - offset[1]
-        const node = applier.addNode(CLIENT_NAME, 'PreviewImage', [x, y])
-        if (!node) return
-        undo.added.push(node.id)
-        if (scaleNodeId !== null)
-          await applier.connect(CLIENT_NAME, scaleNodeId, 0, node.id, 0)
+        const sources: Array<NodeId | undefined> = [
+          scaleNodeId ?? undefined,
+          decode?.id,
+        ]
+        for (const [i, source] of sources.entries()) {
+          const node = applier.addNode(client.value, 'PreviewImage', [
+            x,
+            y + i * 1400,
+          ])
+          if (!node) continue
+          undo.added.push(node.id)
+          if (source !== undefined)
+            applier.connect(client.value, source, 0, node.id, 0)
+          if (i === 0)
+            await new Promise((resolve) => setTimeout(resolve, STEP_GAP_MS))
+        }
         return
       }
     }
@@ -154,5 +185,10 @@ export function useOutsideAgentDemo() {
     canvasStore.canvas?.setDirty(true, true)
   }
 
-  return { play, reset, runStep, playing, lastStep }
+  /** Switches the demo client, e.g. `setClient('codex')`. */
+  function setClient(key: string) {
+    client.value = demoClient(key)
+  }
+
+  return { play, reset, runStep, setClient, playing, lastStep, client }
 }

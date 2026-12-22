@@ -66,28 +66,45 @@ export function isNodeInView(canvas: LGraphCanvas, nodeId: NodeId): boolean {
   return overlapX * overlapY >= (rect.width * rect.height) / 3
 }
 
+export type EdgeSide = 'left' | 'right' | 'top' | 'bottom'
+
+/** Gap between the pointer and the edge of the visible canvas. */
+const EDGE_MARGIN = 12
+
 /**
- * Where an edge pointer sits for a target off screen: on the edge of the
- * visible area, along the line from its center to the target's center.
+ * Pins a pointer to the edge of the visible canvas on the side the target is,
+ * level with the target where the edge allows.
  */
-export function edgePointerPlacement(
+export function pinToEdge(
   view: ScreenRect,
   target: ScreenRect,
-  inset: { x: number; y: number },
-): { x: number; y: number; angle: number } {
+  halfPointer: { width: number; height: number },
+): { side: EdgeSide; x: number; y: number } {
   const cx = view.x + view.width / 2
   const cy = view.y + view.height / 2
-  const dx = target.x + target.width / 2 - cx
-  const dy = target.y + target.height / 2 - cy
-  const halfW = Math.max(1, view.width / 2 - inset.x)
-  const halfH = Math.max(1, view.height / 2 - inset.y)
-  const t = Math.min(
-    dx === 0 ? Infinity : halfW / Math.abs(dx),
-    dy === 0 ? Infinity : halfH / Math.abs(dy),
-  )
-  return {
-    x: cx + dx * t,
-    y: cy + dy * t,
-    angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+  const tx = target.x + target.width / 2
+  const ty = target.y + target.height / 2
+  const clamp = (v: number, lo: number, hi: number) =>
+    Math.min(Math.max(v, lo), Math.max(lo, hi))
+  const horizontal =
+    Math.abs(tx - cx) / Math.max(1, view.width) >=
+    Math.abs(ty - cy) / Math.max(1, view.height)
+  if (horizontal) {
+    const y = clamp(
+      ty,
+      view.y + halfPointer.height,
+      view.y + view.height - halfPointer.height,
+    )
+    return tx > cx
+      ? { side: 'right', x: view.x + view.width - EDGE_MARGIN, y }
+      : { side: 'left', x: view.x + EDGE_MARGIN, y }
   }
+  const x = clamp(
+    tx,
+    view.x + halfPointer.width,
+    view.x + view.width - halfPointer.width,
+  )
+  return ty > cy
+    ? { side: 'bottom', x, y: view.y + view.height - EDGE_MARGIN }
+    : { side: 'top', x, y: view.y + EDGE_MARGIN }
 }

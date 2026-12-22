@@ -8021,7 +8021,9 @@
     "bannerAction": "Sign in to run"
   },
   "outsideAgentEdits": {
-    "editedOffscreen": "{client} edited {node}",
+    "editedNode": "{client} edited {node}",
+    "editedNodes": "{client} edited {count} nodes",
+    "nodesEdited": "{count} nodes edited",
     "demo": {
       "title": "Outside agent demo",
       "play": "Play",

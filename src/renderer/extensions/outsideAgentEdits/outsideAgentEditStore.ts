@@ -2,37 +2,26 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 
+import type { OutsideClient } from './outsideAgentClients'
+
 /** How long an edit stays marked before it fades. */
 export const EDIT_MARK_HOLD_MS = 3000
 /** Fade-out at the end of the hold. */
 export const EDIT_MARK_FADE_MS = 300
 
-export type OutsideAgentEditKind = 'add' | 'move' | 'widget' | 'link'
-
-export interface OutsideAgentLinkEnds {
-  fromNodeId: NodeId
-  fromSlot: number
-  toNodeId: NodeId
-  toSlot: number
-}
-
 export interface OutsideAgentEditMark {
   id: number
-  kind: OutsideAgentEditKind
-  /** The outside client's own name, e.g. "Claude Code". */
-  clientName: string
+  client: OutsideClient
   nodeId: NodeId
-  widgetName?: string
-  link?: OutsideAgentLinkEnds
   /** True once the hold is over and the mark is fading out. */
   leaving: boolean
 }
 
-/** The latest off-screen edit on a node, kept until the person sees it. */
-export type OutsideAgentEdgePointer = Omit<
-  OutsideAgentEditMark,
-  'id' | 'leaving'
->
+/** A node edited off screen that the person hasn't seen yet. */
+export interface OutsideAgentUnseenEdit {
+  client: OutsideClient
+  nodeId: NodeId
+}
 
 /**
  * Edits an outside client (an MCP client such as Claude Code) applied to the
@@ -41,7 +30,8 @@ export type OutsideAgentEdgePointer = Omit<
  */
 export const useOutsideAgentEditStore = defineStore('outsideAgentEdits', () => {
   const marks = shallowRef<OutsideAgentEditMark[]>([])
-  const pointers = shallowRef<OutsideAgentEdgePointer[]>([])
+  /** Off-screen edits, oldest first; one entry per node. */
+  const unseen = shallowRef<OutsideAgentUnseenEdit[]>([])
   let nextId = 1
   const timers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -54,18 +44,20 @@ export const useOutsideAgentEditStore = defineStore('outsideAgentEdits', () => {
   }
 
   function markEdit(
-    edit: Omit<OutsideAgentEditMark, 'id' | 'leaving'>,
+    edit: OutsideAgentUnseenEdit,
     options: { offscreen: boolean },
   ) {
     const id = nextId++
-    // One mark per node and kind: a new edit restarts the hold.
+    // One mark per node: a new edit restarts the hold.
     marks.value = [
-      ...marks.value.filter(
-        (mark) => !(mark.nodeId === edit.nodeId && mark.kind === edit.kind),
-      ),
+      ...marks.value.filter((mark) => mark.nodeId !== edit.nodeId),
       { ...edit, id, leaving: false },
     ]
-    if (options.offscreen) showPointer(edit)
+    if (options.offscreen)
+      unseen.value = [
+        ...unseen.value.filter((u) => u.nodeId !== edit.nodeId),
+        edit,
+      ]
 
     later(EDIT_MARK_HOLD_MS, () => {
       marks.value = marks.value.map((mark) =>
@@ -77,25 +69,16 @@ export const useOutsideAgentEditStore = defineStore('outsideAgentEdits', () => {
     })
   }
 
-  function showPointer(edit: OutsideAgentEdgePointer) {
-    pointers.value = [
-      ...pointers.value.filter((pointer) => pointer.nodeId !== edit.nodeId),
-      edit,
-    ]
-  }
-
-  function dismissPointer(nodeId: NodeId) {
-    pointers.value = pointers.value.filter(
-      (pointer) => pointer.nodeId !== nodeId,
-    )
+  function markSeen(nodeId: NodeId) {
+    unseen.value = unseen.value.filter((u) => u.nodeId !== nodeId)
   }
 
   function clear() {
     for (const timer of timers) clearTimeout(timer)
     timers.clear()
     marks.value = []
-    pointers.value = []
+    unseen.value = []
   }
 
-  return { marks, pointers, markEdit, dismissPointer, clear }
+  return { marks, unseen, markEdit, markSeen, clear }
 })
