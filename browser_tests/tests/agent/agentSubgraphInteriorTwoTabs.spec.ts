@@ -171,6 +171,14 @@ async function openTwoTabs(
       },
     })
     await loadSeedIntoActiveTab(page, subgraphWorkflow)
+    // Catch-up may add peer nodes before we enter the subgraph.
+    const seedIds = await page.evaluate(
+      (id) =>
+        window
+          .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
+          .nodes.map((node) => String(node.id)),
+      subgraphWorkflow.definitions.subgraphs[0].id,
+    )
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await agentPanel.sendMessage('Edit inside the subgraph')
@@ -179,9 +187,7 @@ async function openTwoTabs(
     await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
     await nodes.enterSubgraph(HOST_ID)
     await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
-    const seedIds = await page.evaluate(() =>
-      window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
-    )
+
     tabs.push({ page, socket, nodes, seedIds })
   }
   return {
@@ -289,6 +295,32 @@ test.describe(
             ])
           } finally {
             await close()
+          }
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897
+          // Subscribe from the original workflow in two new contexts.
+          const accepted = documentShape(host)
+          expect(accepted.links).toEqual([
+            'new CLIPTextEncode:0->new KSampler:1',
+          ])
+          const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+          try {
+            await expect
+              .poll(
+                () =>
+                  Promise.all(
+                    fresh.tabs.map(({ page, seedIds }) =>
+                      canvasShape(page, seedIds),
+                    ),
+                  ),
+                { timeout: 15_000 },
+              )
+              .toEqual([accepted, accepted])
+            expect(await Promise.all(fresh.tabs.map(source))).toEqual([
+              [-10, 6, 'seed', 'INT', 'INT'],
+              [-10, 6, 'seed', 'INT', 'INT'],
+            ])
+          } finally {
+            await fresh.close()
           }
         },
       )

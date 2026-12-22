@@ -35,8 +35,10 @@ export class DocChangeCollector {
   private readonly linksMap: Y.Map<unknown>
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
+  private readonly stamps: Y.Map<unknown>
 
   constructor(doc: Y.Doc) {
+    this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
@@ -170,7 +172,29 @@ export class DocChangeCollector {
       this.collectInteriorKeys(event, definitionId, path.at(-1))
     }
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
-      for (const id of event.keysChanged) this.interiorDefinitions.add(id)
+      for (const [id, change] of event.changes.keys) {
+        this.interiorDefinitions.add(id)
+        // Yjs reports a newly delivered definition only at its parent.
+        if (change.action === 'add') this.collectInitialAdditions(id)
+      }
+    }
+  }
+
+  private collectInitialAdditions(id: string): void {
+    const definition = this.definitionsMap.get(id)
+    if (!(definition instanceof Y.Map)) return
+    // Only post-mint additions have order stamps. Seed ids may have
+    // been remapped by LiteGraph and must go through existing pairing.
+    for (const [container, stamp, into] of [
+      ['nodes', 'interior_node_order', this.interiorAdds],
+      ['links', 'interior_link_order', this.interiorLinkAdds],
+    ] as const) {
+      const entries = definition.get(container)
+      if (!(entries instanceof Y.Map)) continue
+      for (const key of entries.keys()) {
+        if (this.stamps.has(JSON.stringify([stamp, id, key])))
+          addKeyed(into, id, key)
+      }
     }
   }
 
