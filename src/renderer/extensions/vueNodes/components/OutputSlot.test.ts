@@ -143,4 +143,25 @@ describe('OutputSlot', () => {
 
     expect(screen.getByText('Output 2')).toBeInTheDocument()
   })
+
+  it('fills the dot with color_on when connected, as the canvas does', () => {
+    render(OutputSlot, {
+      props: {
+        slotData: {
+          name: 'samples',
+          type: 'LATENT',
+          color_on: '#f00',
+          boundingRect: [0, 0, 0, 0],
+        },
+        index: 0,
+        nodeId: toNodeId('test-node'),
+        connected: true,
+      },
+      global: { plugins: [i18n] },
+    })
+
+    expect(screen.getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00',
+    })
+  })
 })
