@@ -1254,7 +1254,15 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'model_search'
     | 'download_failure'
     | 'new_tab'
+  /**
+   * Whether a user was signed in when the panel opened. `unknown` means auth
+   * had not finished starting up yet, which is common for a `restored` open
+   * at launch. Lets a signed-out local user who only sees the sign-in card be
+   * counted apart from one who can chat.
+   */
+  auth_state: AgentPanelAuthState
 }
+export type AgentPanelAuthState = 'signed_in' | 'signed_out' | 'unknown'
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'
