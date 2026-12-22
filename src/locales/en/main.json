@@ -8111,10 +8111,10 @@
       }
     },
     "testStep": "Ask {assistant}: \"List my Comfy workflows\" to check it works.",
-    "askBeforePartnerNodes": "Ask before an assistant runs paid partner nodes",
+    "askBeforePartnerNodes": "Ask before an assistant runs paid partner models",
     "permissionsHeading": "Permissions",
     "askAlwaysOn": "Always on",
     "askHint": "MCP asks before every paid run.",
-    "partnerAccessLink": "Managed in your workspace's partner node settings"
+    "partnerAccessLink": "Managed in Partner Models settings"
   }
 }
