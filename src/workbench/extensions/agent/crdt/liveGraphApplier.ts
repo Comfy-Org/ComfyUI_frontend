@@ -2806,6 +2806,7 @@ export class LiveGraphApplier {
     ) {
       this.reportHostWidgetDrift(
         node,
+        widgets,
         widgets.length,
         afterConfigurePromotedKeys.length,
         mode,
@@ -2821,6 +2822,7 @@ export class LiveGraphApplier {
 
   private reportHostWidgetDrift(
     node: LGraphNode,
+    widgets: DocNode['widgets'],
     actual: number,
     expected: number,
     mode: ApplyMode,
@@ -2833,7 +2835,15 @@ export class LiveGraphApplier {
       `host-widgets:${mode}:${String(node.id)}`,
       `Subgraph host ${String(node.id)} (${node.type}) carries ${actual} opaque widget values for ${expected} promoted widgets`,
       'agent_graph_host_widgets_mismatch',
-      { nodeId: node.id, type: node.type, expected, actual, mode, ...identity },
+      {
+        nodeId: node.id,
+        type: node.type,
+        expected,
+        actual,
+        mode,
+        ...identity,
+        ...this.hostWidgetNameDiagnostics(node, widgets),
+      },
     )
   }
 
@@ -2887,7 +2897,7 @@ export class LiveGraphApplier {
       : hostWidgetEntries(promoted, widgets)
     if (!entries) {
       const count = Array.isArray(widgets) ? widgets.length : 0
-      this.reportHostWidgetDrift(node, count, promoted.length, mode)
+      this.reportHostWidgetDrift(node, widgets, count, promoted.length, mode)
       return
     }
     const keysAtEntry = promotedInputKeys(node)
@@ -2945,27 +2955,68 @@ export class LiveGraphApplier {
     node: LGraphNode,
     widgets: readonly unknown[],
   ): [string, unknown][] | null {
-    if (!node.isSubgraphNode()) return null
+    const pairing = this.docNamedHostPairing(node, widgets)
+    return 'entries' in pairing ? pairing.entries : null
+  }
+
+  /** `refusal` names the first check that kept the array from pairing by document name. */
+  private docNamedHostPairing(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): { entries: [string, unknown][] } | { refusal: string } {
+    if (!node.isSubgraphNode()) return { refusal: 'not_subgraph_host' }
     const live = promotedInputs(node)
     const names = this.docPromotedNames(node)
-    if (!names || names.length !== widgets.length) return null
-    if (names.length <= live.length) return null
+    if (!names) return { refusal: 'no_doc_promoted_names' }
+    if (names.length !== widgets.length)
+      return { refusal: 'doc_names_length_differs' }
+    if (names.length <= live.length) return { refusal: 'doc_names_not_longer' }
     const liveNames = live.map((input) => input.name)
-    if (new Set(liveNames).size !== liveNames.length) return null
+    if (new Set(liveNames).size !== liveNames.length)
+      return { refusal: 'duplicate_live_names' }
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
     const promotedLive = new Set(liveNames)
     if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
-      return null
+      return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []
     for (const name of liveNames) {
       const index = indexByName.get(name)
-      if (index === undefined) return null
+      if (index === undefined) return { refusal: 'live_name_not_in_doc' }
       entries.push([name, widgets[index]])
     }
-    return entries
+    return { entries }
+  }
+
+  /** Names that decide whether a mismatched array can pair by document name. */
+  private hostWidgetNameDiagnostics(
+    node: LGraphNode,
+    widgets: DocNode['widgets'],
+  ): Record<string, unknown> {
+    if (!node.isSubgraphNode()) return {}
+    const doc = this.frameDocs.at(-1)
+    const docNode = doc ? nodesMap(doc).get(String(node.id)) : undefined
+    const docShape = doc ? readDocPromotedWidgets(doc, String(node.id)) : null
+    const pairing = Array.isArray(widgets)
+      ? this.docNamedHostPairing(node, widgets)
+      : { refusal: 'not_array' }
+    return {
+      docNamedRefusal: 'refusal' in pairing ? pairing.refusal : 'paired',
+      hasFrameDoc: doc !== undefined,
+      onRootGraph: node.graph?.isRootGraph === true,
+      docTypeMatches: docNode?.get('type') === node.type,
+      docPromotedNames:
+        docShape === null
+          ? 'no_doc_node'
+          : docShape.promotedNames === undefined
+            ? 'no_definition'
+            : docShape.promotedNames,
+      docDeclaredNames: docShape?.declaredNames ?? null,
+      livePromotedNames: promotedInputs(node).map((input) => input.name),
+      liveDeclaredNames: node.subgraph.inputs.map((input) => input.name),
+    }
   }
 
   private docOrderedPromotedInputs(
@@ -2993,6 +3044,7 @@ export class LiveGraphApplier {
     if (!pairedKeys) return false
     this.reportHostWidgetDrift(
       node,
+      widgets,
       keysAtEntry.length,
       keysAtEntry.length,
       mode,

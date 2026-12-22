@@ -257,4 +257,42 @@ describe('LiveGraphApplier host value array with an input only the document prom
       }),
     )
   })
+
+  it('reports why the array could not pair by document name', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    host.subgraph.addInput('noise_seed', 'INT')
+    const minted = mintHostDocWithExtraInput(host, [
+      'seed',
+      'noise_seed',
+      'steps',
+    ])
+
+    applyHostArray(graph, minted, [42, 7, 35])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'carries 3 opaque widget values for 2 promoted widgets',
+        ),
+      }),
+      expect.objectContaining({
+        errorType: 'agent_graph_host_widgets_mismatch',
+        context: expect.objectContaining({
+          docNamedRefusal: 'extra_name_declared_live',
+          hasFrameDoc: true,
+          onRootGraph: true,
+          docTypeMatches: true,
+          docPromotedNames: ['seed', 'noise_seed', 'steps'],
+          livePromotedNames: ['seed', 'steps'],
+          liveDeclaredNames: expect.arrayContaining([
+            'noise_seed',
+            'seed',
+            'steps',
+          ]),
+        }),
+      }),
+    )
+  })
 })
