@@ -169,16 +169,16 @@ function draw() {
   const drawY = classicDrawY(host, heights)
   rowGeometry = { y: drawY - 1, width, canvasHeight: height }
   if (grows) widget.computedHeight = height
-  const margin = overdraw.value
+  const overdrawPx = overdraw.value
   hitAreaHeight.value = height === 0 ? 0 : height + 2
   canvasEl.value.height =
-    height === 0 ? 0 : (height + 2 + 2 * margin) * scaleFactor
-  canvasEl.value.width = (width + 2 * margin) * scaleFactor
+    height === 0 ? 0 : (height + 2 + 2 * overdrawPx) * scaleFactor
+  canvasEl.value.width = (width + 2 * overdrawPx) * scaleFactor
   withRowGeometry(() => {
     const ctx = canvasEl.value.getContext('2d')
     if (!ctx) return
     ctx.scale(scaleFactor, scaleFactor)
-    ctx.translate(margin, margin + 1 - drawY)
+    ctx.translate(overdrawPx, overdrawPx + 1 - drawY)
     widget.draw?.(ctx, host, width, drawY, drawnHeight)
   })
 }

@@ -490,6 +490,7 @@ describe('WidgetLegacy pointer events', () => {
     { overdraw: 40, size: [64, 108], origin: [16, 16] },
     { overdraw: -4, size: [0, 44], origin: [0, 0] },
     { overdraw: NaN, size: [0, 44], origin: [0, 0] },
+    { overdraw: Infinity, size: [0, 44], origin: [0, 0] },
   ])(
     'draws an overdraw of $overdraw px into a canvas of $size',
     async ({ overdraw, size, origin }) => {
