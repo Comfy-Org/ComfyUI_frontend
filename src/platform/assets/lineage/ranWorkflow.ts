@@ -8,6 +8,7 @@ import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkfl
 export type WorkflowBadge =
   | { kind: 'version'; version: number }
   | { kind: 'edited'; version: number }
+  | { kind: 'unchecked'; version: number }
   | { kind: 'unsaved' }
   | { kind: 'unavailable' }
 
@@ -18,10 +19,13 @@ export interface RanWorkflow {
 
 type Capture = NonNullable<LineageCapture>
 
-const PINNED_BADGES = new Map<string | null, 'version' | 'edited'>([
+const PINNED_BADGES = new Map<
+  string | null,
+  'version' | 'edited' | 'unchecked'
+>([
   ['verified', 'version'],
   ['mismatch', 'edited'],
-  ['none', 'version'],
+  ['none', 'unchecked'],
 ])
 
 function reportUnlessUnreadable(error: unknown) {

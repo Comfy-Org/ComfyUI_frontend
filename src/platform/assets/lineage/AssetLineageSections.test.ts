@@ -137,6 +137,21 @@ describe('AssetLineageSections', () => {
     expect(screen.queryByText('v9')).not.toBeInTheDocument()
   })
 
+  it('says a version too large to compare was not checked, without the edit help', async () => {
+    answers.set(
+      '/assets/a-1/lineage',
+      lineage('a-1', { capture: { ...SAVED_WORKFLOW, pin: 'none' } }),
+    )
+    renderSections({ assetId: 'a-1' })
+
+    expect(
+      await screen.findByText('Version 3, not checked'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'About edited versions' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('explains a workflow edited after its version was saved', async () => {
     answers.set(
       '/assets/a-1/lineage',
@@ -160,7 +175,7 @@ describe('AssetLineageSections', () => {
     [
       'a workflow too large to compare',
       { ...SAVED_WORKFLOW, pin: 'none' },
-      ['Harbor scene', 'v3'],
+      ['Harbor scene', 'v3', 'Not checked'],
     ],
     [
       'an unchecked workflow without a version',
@@ -202,7 +217,7 @@ describe('AssetLineageSections', () => {
       expect(
         screen
           .queryAllByText(
-            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|v\d+)$/,
+            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|Not checked|v\d+)$/,
           )
           .map((part) => part.textContent.trim()),
       ).toEqual(shown),

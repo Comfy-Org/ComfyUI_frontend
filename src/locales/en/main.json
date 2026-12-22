@@ -5714,6 +5714,7 @@
     },
     "noInputs": "Made without any files",
     "notCaptured": "Not captured",
+    "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
     "sameContentAs": "Same content as {file}",
@@ -5729,6 +5730,7 @@
     "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",
     "version": "v{version}",
     "versionEdited": "Version {version}, edited",
+    "versionNotChecked": "Version {version}, not checked",
     "workflow": "Workflow"
   },
   "nodeOutputsExport": {
