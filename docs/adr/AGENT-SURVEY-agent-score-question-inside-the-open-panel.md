@@ -1,4 +1,4 @@
-# ADR-AGENT-SURVEY-0179: Agent score question inside the open panel
+# ADR-AGENT-SURVEY-agent-score-question-inside-the-open-panel: Agent score question inside the open panel
 
 Date: 2026-12-15
 
