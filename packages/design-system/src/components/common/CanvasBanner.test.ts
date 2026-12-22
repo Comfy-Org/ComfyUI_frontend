@@ -26,7 +26,7 @@ describe('CanvasBanner', () => {
   it('tightens its padding at the small size', () => {
     const banner = renderBanner({ size: 'sm' })
 
-    expect(banner).toHaveClass('py-1.5')
+    expect(banner).toHaveClass('p-1.5')
     expect(banner).not.toHaveClass('p-4')
     expect(banner).toHaveTextContent('Saved')
     expect(screen.getByRole('button', { name: 'View' })).toBeVisible()

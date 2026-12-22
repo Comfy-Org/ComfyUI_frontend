@@ -13,7 +13,7 @@ const { accent, size = 'md' } = defineProps<{
     :class="
       cn(
         'pointer-events-auto relative flex items-center rounded-lg border bg-background shadow-md',
-        size === 'sm' ? 'gap-3 py-1.5 pr-2 pl-3' : 'gap-12 p-4',
+        size === 'sm' ? 'gap-3 p-1.5 pl-3' : 'gap-12 p-4',
         accent && ['border-l-4', accent],
       )
     "
