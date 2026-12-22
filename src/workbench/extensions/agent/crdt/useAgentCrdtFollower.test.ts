@@ -4100,7 +4100,7 @@ describe('useAgentCrdtFollower', () => {
       enqueue: Enqueue
       holdsWorkflow: (workflowId: string) => boolean
       canResumeHeldWorkflow: (workflowId: string) => boolean
-      noteUnboundLocalIntent: (target?: string) => void
+      noteUnboundLocalIntent: (target?: string, reason?: 'dropped') => void
       waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
       const workflowId = ref<string | null>(initial)
@@ -4108,7 +4108,7 @@ describe('useAgentCrdtFollower', () => {
       let enqueue!: Enqueue
       let holdsWorkflow!: (workflowId: string) => boolean
       let canResumeHeldWorkflow!: (workflowId: string) => boolean
-      let noteUnboundLocalIntent!: (target?: string) => void
+      let noteUnboundLocalIntent!: (target?: string, reason?: 'dropped') => void
       let waitingEditWorkflowIds!: Readonly<Ref<ReadonlySet<string>>>
       const host = defineComponent({
         setup() {
@@ -4473,7 +4473,7 @@ describe('useAgentCrdtFollower', () => {
           const writer = mountWriter('wf-hc-13')
           await nextTick()
           dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13' })
-          writer.noteUnboundLocalIntent('wf-hc-13')
+          writer.noteUnboundLocalIntent('wf-hc-13', 'dropped')
           expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
 
           vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)

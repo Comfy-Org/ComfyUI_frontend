@@ -709,8 +709,8 @@ export function useAgentCrdtFollower(
       }),
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
-    noteUnboundLocalIntent: (target?: string) =>
-      follower.value?.noteUnboundLocalIntent(target),
+    noteUnboundLocalIntent: (target?: string, reason?: 'dropped') =>
+      follower.value?.noteUnboundLocalIntent(target, reason),
     retrySubscription: () => follower.value?.retrySubscription(),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
@@ -1008,13 +1008,17 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
-  const workflowsWithUnsentIntent = new Set<string>()
+  const workflowsWithDroppedEdits = new Set<string>()
+  let rebindingWorkflowId: string | null = null
   const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
-    waitingEdits.update([...pendingWorkflowIds, ...workflowsWithUnsentIntent])
+    const waitingWorkflowIds = pendingWorkflowIds.filter(
+      (id) => id !== rebindingWorkflowId,
+    )
+    waitingEdits.update([...waitingWorkflowIds, ...workflowsWithDroppedEdits])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
   const noteSettledHumanOps = (
@@ -1432,6 +1436,7 @@ function startAgentCrdtFollower(
     } | null
     const ok = detail?.ok === true
     if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
+    rebindingWorkflowId = null
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
@@ -1457,6 +1462,7 @@ function startAgentCrdtFollower(
     } else {
       answerRefusedSubscription(detail)
     }
+    recordUnsynced()
   }
   function settleCatchUpProjection(
     update: ClassifiedDocUpdate,
@@ -1551,7 +1557,7 @@ function startAgentCrdtFollower(
     if (heldSenders.has(detail.workflowId))
       heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
     workflowsWithUnsyncedOps.delete(detail.workflowId)
-    workflowsWithUnsentIntent.delete(detail.workflowId)
+    workflowsWithDroppedEdits.delete(detail.workflowId)
     recordUnsynced()
     events.onReset?.(detail.workflowId)
     connected.value = false
@@ -1715,6 +1721,9 @@ function startAgentCrdtFollower(
     subscribedWorkflowId.value = next
   }
   const retarget = (next: string | null): void => {
+    rebindingWorkflowId =
+      next !== null && senders.get(next)?.pending() === 0 ? next : null
+    recordUnsynced()
     if (next === null) bridge.unsubscribe()
     else {
       const knownLineage = heldSenders.get(next) ?? knownLineageFor(next)
@@ -1899,10 +1908,10 @@ function startAgentCrdtFollower(
       if (target !== null) projection.noteLocalWrites(operations, target)
       coalescer.enqueue(operations)
     },
-    noteUnboundLocalIntent: (target = workflowId.value) => {
+    noteUnboundLocalIntent: (target = workflowId.value, reason?: 'dropped') => {
       if (target === null) return
       workflowsWithUnsyncedOps.add(target)
-      workflowsWithUnsentIntent.add(target)
+      if (reason === 'dropped') workflowsWithDroppedEdits.add(target)
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>

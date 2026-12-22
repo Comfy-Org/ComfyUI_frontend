@@ -393,6 +393,7 @@ export const autogrowHandWiredLinkTest = test.extend<{
 })
 
 export {
+  WORKFLOW_ID,
   GPT_NODE_ID,
   IMAGE_1_NAME,
   IMAGE_2_NAME,
