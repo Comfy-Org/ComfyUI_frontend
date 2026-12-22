@@ -104,6 +104,8 @@
           />
         </dl>
       </section>
+
+      <AssetLineageSections :asset-id="identity?.id" :is-upload />
     </div>
 
     <div v-if="hasWorkflow" class="mx-4 flex shrink-0 flex-col pt-3.5 pb-4">
@@ -147,6 +149,7 @@ import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetD
 import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
 import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
@@ -307,6 +310,8 @@ const { flags } = useFeatureFlags()
 const identity = useCloudAssetIdentity(() =>
   flags.lineagePanelEnabled ? asset : undefined,
 )
+
+const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const identityRows = computed(() => {
   const { id, hash } = identity.value ?? {}

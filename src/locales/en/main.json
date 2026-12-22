@@ -5678,6 +5678,22 @@
     "zoom": "Zoom",
     "zoomLevel": "Zoom: {level}"
   },
+  "assetLineage": {
+    "aboutEditedVersions": "About edited versions",
+    "cannotLoad": "History can't load right now",
+    "edited": "Edited",
+    "editedVersionsHelp": "If the workflow was edited after this version was saved, use 'Open as workflow' at the bottom to see the exact version that ran.",
+    "generationDetails": "Generation details",
+    "ranOn": "Ran on",
+    "tryAgain": "Try again",
+    "tryAgainIn": "Try again in {seconds} second. | Try again in {seconds} seconds.",
+    "unavailable": "Unavailable",
+    "unsavedWorkflow": "Unsaved workflow",
+    "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",
+    "version": "v{version}",
+    "versionEdited": "Version {version}, edited",
+    "workflow": "Workflow"
+  },
   "nodeOutputsExport": {
     "title": "Download Assets",
     "downloadAll": "Download all",

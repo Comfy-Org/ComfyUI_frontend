@@ -12,8 +12,24 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
 
 vi.mock(import('@/composables/useFeatureFlags'))
+
+setIngestApiAuth({
+  getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+  getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
+  attachRetryInterceptor: () => {},
+})
+
+const runWithoutCapture = {
+  job: { id: 'job', status: 'completed', create_time: '2026-12-12T15:41:00Z' },
+  capture: null,
+}
+
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -948,7 +964,70 @@ describe('AssetDetailsModal', () => {
 
       function enableLineagePanel() {
         Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+        return vi
+          .spyOn(ingestApiClient, 'get')
+          .mockResolvedValue({ data: runWithoutCapture })
       }
+
+      it('reads no lineage while the flag is off', async () => {
+        const get = vi.spyOn(ingestApiClient, 'get')
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await new Promise((resolve) => setTimeout(resolve))
+
+        expect(get).not.toHaveBeenCalled()
+        expect(
+          info().queryByRole('region', { name: 'Generation details' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it('shows how the open asset was made while the flag is on', async () => {
+        const get = enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(
+          await info().findByRole('region', { name: 'Generation details' }),
+        ).toBeInTheDocument()
+        expect(get.mock.calls.map(([url]) => url)).toEqual([
+          expect.stringContaining(`/assets/${id}/lineage`),
+        ])
+      })
+
+      it.for([
+        { tag: 'input', explained: true },
+        { tag: 'temp', explained: false },
+        { tag: 'output', explained: false },
+      ])(
+        'without a readable run, calls a file tagged $tag an upload: $explained',
+        async ({ tag, explained }) => {
+          const get = enableLineagePanel().mockResolvedValue({
+            data: { ...runWithoutCapture, job: null },
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+          await vi.waitFor(() => expect(get).toHaveBeenCalled())
+          await vi.waitFor(() =>
+            expect(
+              info().queryByRole('region', {
+                name: 'Generation details',
+                busy: true,
+              }),
+            ).not.toBeInTheDocument(),
+          )
+
+          expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
+        },
+      )
+
+      it('leaves the focus on the dialog when the lineage arrives', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await info().findByText('Ran on')
+
+        expect(screen.getByRole('dialog')).toHaveFocus()
+      })
 
       it('shows neither the id nor the hash while the flag is off', async () => {
         const open = asset('a.png', { id, hash })
