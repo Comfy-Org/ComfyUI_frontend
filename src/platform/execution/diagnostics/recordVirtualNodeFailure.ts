@@ -15,7 +15,7 @@ function readMessage(error: unknown): string {
   }
 }
 
-/** Marks the virtual node whose `applyToGraph` threw while `graph`'s prompt was built, and opens the overlay if it is viewed. */
+/** Marks the virtual node whose `applyToGraph` threw while `graph`'s prompt was built, then asks the store to show the errors overlay. */
 export function recordVirtualNodeFailure({
   graph,
   node: { id, type },
