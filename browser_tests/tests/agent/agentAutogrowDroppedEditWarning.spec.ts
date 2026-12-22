@@ -106,9 +106,48 @@ test.describe(
       })
     })
 
-    test('keeps the warning hidden while undo is held, after delivery and on return', async ({
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5024680528
+    test('warns when a first deletion never reaches the host', async ({
       autogrowHandWiredLink: ctx,
     }) => {
+      const { page, hostSocket, topbar, vueNodes } = ctx
+      hostSocket.pauseSubscribes(WORKFLOW_ID)
+      await topbar.openBlankTabAndReturn()
+      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
+      await node.click()
+      await page.keyboard.press('Delete')
+      await expect(node).toBeHidden()
+      await page.clock.fastForward(11000)
+      await nextFrame(page)
+      await page.clock.fastForward(12000)
+      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
+      expect(Object.keys(ctx.host.graph().nodes)).toContain(
+        String(SOURCE_AGENT_ID),
+      )
+    })
+
+    test('shows a discarded edit after a refused subscription', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { page, hostSocket, topbar, vueNodes } = ctx
+      hostSocket.refuseSubscribes()
+      await topbar.openBlankTabAndReturn()
+      await expect
+        .poll(() => hostSocket.refusedSubscribeCount())
+        .toBeGreaterThan(0)
+      await hostSocket.waitForDelivery()
+      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
+      await node.click()
+      await page.keyboard.press('Delete')
+      await expect(node).toBeHidden()
+      await page.clock.fastForward(11000)
+      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
+      expect(Object.keys(ctx.host.graph().nodes)).toContain(
+        String(SOURCE_AGENT_ID),
+      )
+    })
+
+    async function holdUndo(ctx: AutogrowHandWiredLinkContext) {
       const { page, hostSocket, topbar, vueNodes } = ctx
       await expect
         .poll(() => image2Sources(ctx))
@@ -141,6 +180,57 @@ test.describe(
       expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
         String(SOURCE_AGENT_ID),
       )
+      return node
+    }
+
+    test('warns when undo remains stranded past the rebind grace period', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      await ctx.page.clock.fastForward(12000)
+      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
+      await expect(node).toBeVisible()
+      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
+        String(SOURCE_AGENT_ID),
+      )
+    })
+
+    test('warns when undo resubscription is refused', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      ctx.hostSocket.refuseSubscribes()
+      ctx.hostSocket.resumeSubscribe(WORKFLOW_ID)
+      await expect
+        .poll(() => ctx.hostSocket.refusedSubscribeCount())
+        .toBeGreaterThan(0)
+      await ctx.hostSocket.waitForDelivery()
+      await expect(node).toBeVisible()
+      await ctx.page.clock.fastForward(12000)
+      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
+      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
+        String(SOURCE_AGENT_ID),
+      )
+    })
+
+    test('warns when undo resubscription is abandoned', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      await ctx.topbar.getTab(1).click()
+      await expect(node).toBeHidden()
+      await ctx.page.clock.fastForward(12000)
+      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
+      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
+        String(SOURCE_AGENT_ID),
+      )
+    })
+
+    test('keeps the warning hidden while undo is held, after delivery and on return', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { page, hostSocket, topbar } = ctx
+      const node = await holdUndo(ctx)
       hostSocket.resumeSubscribe(WORKFLOW_ID)
       await expect
         .poll(() => Object.keys(ctx.host.graph().nodes))

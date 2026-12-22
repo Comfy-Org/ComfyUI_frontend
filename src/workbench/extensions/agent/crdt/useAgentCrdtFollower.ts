@@ -91,7 +91,10 @@ import {
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder,
 } from './unsyncedHumanOps'
-import { createWaitingEditTracker } from './waitingEditTracker'
+import {
+  createWaitingEditTracker,
+  WAITING_EDIT_THRESHOLD_MS,
+} from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
 
@@ -709,7 +712,7 @@ export function useAgentCrdtFollower(
       }),
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
-    noteUnboundLocalIntent: (target?: string, reason?: 'dropped') =>
+    noteUnboundLocalIntent: (target?: string, reason?: 'dropped' | 'held') =>
       follower.value?.noteUnboundLocalIntent(target, reason),
     retrySubscription: () => follower.value?.retrySubscription(),
     docInputNames: (nodeId: NodeId) =>
@@ -815,6 +818,7 @@ function startAgentCrdtFollower(
     () => bridge.resubscribe(),
     (reason, report) => {
       connected.value = false
+      finishRebind()
       terminal.value = reason
       if (report !== undefined && reason !== 'refused')
         events.onSyncGaveUp?.({ reason, ...report })
@@ -1021,10 +1025,18 @@ function startAgentCrdtFollower(
     waitingEdits.update([...waitingWorkflowIds, ...workflowsWithDroppedEdits])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
+  let rebindTimer: ReturnType<typeof setTimeout> | undefined
+  function finishRebind() {
+    clearTimeout(rebindTimer)
+    rebindingWorkflowId = null
+    recordUnsynced()
+  }
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
+    if (workflowId !== null && outcome.state === 'undeliverable')
+      workflowsWithDroppedEdits.add(workflowId)
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
     if (workflowId !== null && outcome.state === 'acknowledged')
@@ -1436,7 +1448,7 @@ function startAgentCrdtFollower(
     } | null
     const ok = detail?.ok === true
     if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
-    rebindingWorkflowId = null
+    if (detail?.workflowId === rebindingWorkflowId) finishRebind()
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
@@ -1661,6 +1673,7 @@ function startAgentCrdtFollower(
     if (!live) {
       if (connected.value) markCanvasStale('socket_closed')
       connected.value = false
+      finishRebind()
       lifecycle.onSocketClosed()
       return
     }
@@ -1721,8 +1734,12 @@ function startAgentCrdtFollower(
     subscribedWorkflowId.value = next
   }
   const retarget = (next: string | null): void => {
+    clearTimeout(rebindTimer)
     rebindingWorkflowId =
-      next !== null && senders.get(next)?.pending() === 0 ? next : null
+      next !== null && (senders.get(next)?.pending() ?? 0) === 0 ? next : null
+    // Allow one waiting interval for catch-up before timing pending edits.
+    if (rebindingWorkflowId !== null)
+      rebindTimer = setTimeout(finishRebind, WAITING_EDIT_THRESHOLD_MS)
     recordUnsynced()
     if (next === null) bridge.unsubscribe()
     else {
@@ -1835,6 +1852,7 @@ function startAgentCrdtFollower(
     // update twice after a remount.
     runFollowerTeardown([
       () => lifecycle.destroy(),
+      () => clearTimeout(rebindTimer),
       () => waitingEdits.destroy(),
       () => stopTransportStatus(),
       () => bridge.removeEventListener('doc_subscribed', onSubscribed),
@@ -1908,10 +1926,13 @@ function startAgentCrdtFollower(
       if (target !== null) projection.noteLocalWrites(operations, target)
       coalescer.enqueue(operations)
     },
-    noteUnboundLocalIntent: (target = workflowId.value, reason?: 'dropped') => {
+    noteUnboundLocalIntent: (
+      target = workflowId.value,
+      reason?: 'dropped' | 'held',
+    ) => {
       if (target === null) return
       workflowsWithUnsyncedOps.add(target)
-      if (reason === 'dropped') workflowsWithDroppedEdits.add(target)
+      if (reason !== 'held') workflowsWithDroppedEdits.add(target)
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>

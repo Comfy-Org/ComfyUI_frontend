@@ -90,7 +90,8 @@ export function retainDocOpMinterForPage(
     isEnabled: () => owner.inputs.isEnabled(),
     isDocBound: () =>
       owner.inputs.isTargetActive() && (session()?.subscriptionSent() ?? false),
-    onUnboundLocalIntent: () => session()?.noteUnboundLocalIntent(),
+    onUnboundLocalIntent: (reason) =>
+      session()?.noteUnboundLocalIntent(undefined, reason),
     onUnboundVisibleIntent: (rootGraph: LGraph) => {
       const workflowId = owner.inputs.visibleWorkflowIdFor(rootGraph)
       if (workflowId !== null) session()?.noteUnboundLocalIntent(workflowId)
