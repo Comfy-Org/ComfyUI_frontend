@@ -1260,7 +1260,9 @@ onMounted(async () => {
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
-    !restoringAbandonedTemplate && workspaceRunEntry.hasLinkedTemplateNavigation
+    !isSignedOutPreview() &&
+    !restoringAbandonedTemplate &&
+    workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template']
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>

@@ -376,6 +376,11 @@ describe('GraphCanvas first-run tour wiring', () => {
   })
 
   it('opens a preview without restoring a default workflow or loading a template', async () => {
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get',
+    ).mockReturnValue(true)
     vi.mocked(isSignedOutPreview).mockReturnValue(true)
     onTestFinished(() => {
       vi.mocked(isSignedOutPreview).mockReset()

@@ -20,6 +20,7 @@ import {
   isSignedOutPreview,
   opensAsAppForGuest,
   rememberGuestShareFiles,
+  signedOutPreviewShareId,
   takeGuestReturn,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
@@ -677,6 +678,35 @@ describe('useSharedWorkflowUrlLoader', () => {
     beforeEach(() => {
       vi.mocked(isSignedOutPreview).mockReturnValue(true)
       setRouteQuery({ share: 'share-id-1', preview: '1' })
+    })
+
+    it('loads the admitted share after the editor clears the query', async () => {
+      setRouteQuery({})
+      vi.mocked(signedOutPreviewShareId).mockReturnValueOnce('share-id-1')
+      const readShare = vi.mocked(useWorkflowShareService().getSharedWorkflow)
+      readShare.mockResolvedValue(makePayload())
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+      await expect(loadSharedWorkflowFromUrl()).resolves.toBe('loaded')
+      expect(readShare).toHaveBeenCalledExactlyOnceWith('share-id-1')
+      expect(mockLoadGraphData).toHaveBeenCalledOnce()
+    })
+
+    it('offers retry and keeps the share URL when the editor rejects the graph', async () => {
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        makePayload(),
+      )
+      mockLoadGraphData.mockResolvedValueOnce(false)
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+      await expect(loadSharedWorkflowFromUrl()).resolves.toBe('failed')
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Failed to load shared workflow',
+        action: { label: 'Retry', onClick: expect.any(Function) },
+      })
+      expect(useRouter().replace).not.toHaveBeenCalled()
+      expect(markSharedGraphLoaded).not.toHaveBeenCalled()
     })
 
     it('keeps the share link in the address so a refresh opens it again', async () => {
