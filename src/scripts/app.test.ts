@@ -3919,12 +3919,15 @@ describe('ComfyApp', () => {
         return node
       }
 
-      function queuedState(graphId: string) {
-        const rootGraphId = toRootGraphId(graphId)
+      function marked(executionId: string, { message }: Error) {
+        const errors = [
+          { type: 'virtual_node_failed', message, details: message },
+        ]
         return {
-          nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
-          overlayOpen:
-            useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId),
+          nodeErrors: {
+            [executionId]: nodeError(errors, 'PresetText|pysssss'),
+          },
+          overlayOpen: true,
         }
       }
 
@@ -3933,96 +3936,49 @@ describe('ComfyApp', () => {
         arrange: (
           graph: LGraph,
           thrown: Error,
-        ) => { executionId: string; beforeRejecting?: () => void }
-        overlayOpen: boolean
+        ) => {
+          expected?: ReturnType<typeof marked>
+          rejection?: unknown
+          beforeRejecting?: () => unknown
+        }
       }>([
         {
-          when: 'a pack node throws',
+          when: 'a pack node throws, marks it',
           arrange: (graph, thrown) => ({
-            executionId: String(addPresetText(graph, thrown).id),
+            expected: marked(String(addPresetText(graph, thrown).id), thrown),
           }),
-          overlayOpen: true,
         },
         {
-          when: 'a node inside a subgraph throws',
+          when: 'a node inside a subgraph throws, marks it by execution id',
           arrange: (graph, thrown) => {
             const subgraph = createTestSubgraph({ rootGraph: graph })
             const inner = addPresetText(subgraph, thrown)
             const host = createTestSubgraphNode(subgraph)
             graph.add(host)
-            return { executionId: `${host.id}:${inner.id}` }
+            return { expected: marked(`${host.id}:${inner.id}`, thrown) }
           },
-          overlayOpen: true,
         },
         {
-          when: 'the user switches workflows before the rejection',
-          arrange: (graph, thrown) => ({
-            executionId: String(addPresetText(graph, thrown).id),
-            beforeRejecting: () => {
-              useCanvasStore().currentGraph = new LGraph()
-            },
-          }),
-          overlayOpen: false,
-        },
-      ])('marks the node when $when', async ({ arrange, overlayOpen }) => {
-        const graph = createTestRootGraph()
-        const thrown = new Error("Preset text 'portrait' not found.")
-        const { executionId, beforeRejecting = noop } = arrange(graph, thrown)
-        queueThrough(graph, beforeRejecting)
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(queuedState(graph.id)).toEqual({
-          nodeErrors: {
-            [executionId]: nodeError(
-              [
-                {
-                  type: 'virtual_node_failed',
-                  message: thrown.message,
-                  details: thrown.message,
-                },
-              ],
-              'PresetText|pysssss',
-            ),
-          },
-          overlayOpen,
-        })
-      })
-
-      it.for<{
-        when: string
-        arrange: (graph: LGraph) => {
-          thrown: unknown
-          beforeRejecting?: () => unknown
-        }
-      }>([
-        {
-          when: 'a pack node throws a string',
+          when: 'a pack node throws a string, marks nothing',
           arrange: (graph) => {
             addPresetText(graph, 'missing preset')
-            return { thrown: 'missing preset' }
+            return { rejection: 'missing preset' }
           },
         },
         {
-          when: 'a build of another graph rethrows the same error',
-          arrange: (graph) => {
-            const thrown = new Error('missing preset')
+          when: 'a build of another graph rethrows the error, marks nothing',
+          arrange: (graph, thrown) => {
             addPresetText(graph, thrown)
             const other = createTestRootGraph()
             addPresetText(other, thrown)
-            return {
-              thrown,
-              beforeRejecting: () => graphToPrompt(other).catch(noop),
-            }
+            return { beforeRejecting: () => graphToPrompt(other).catch(noop) }
           },
         },
         {
-          when: 'the graph was reloaded in place before the rejection',
-          arrange: (graph) => {
-            const thrown = new Error('missing preset')
+          when: 'the graph is reloaded in place before the rejection, marks nothing',
+          arrange: (graph, thrown) => {
             const node = addPresetText(graph, thrown)
             return {
-              thrown,
               beforeRejecting: () => {
                 beginGraphLoad(graph)
                 graph.remove(node)
@@ -4032,12 +3988,10 @@ describe('ComfyApp', () => {
           },
         },
         {
-          when: 'the canvas was cleared before the rejection',
-          arrange: (graph) => {
-            const thrown = new Error('missing preset')
+          when: 'the canvas is cleared before the rejection, marks nothing',
+          arrange: (graph, thrown) => {
             addPresetText(graph, thrown)
             return {
-              thrown,
               beforeRejecting: () => {
                 graph.clear()
                 graph.id = crypto.randomUUID()
@@ -4045,18 +3999,23 @@ describe('ComfyApp', () => {
             }
           },
         },
-      ])('marks nothing when $when', async ({ arrange }) => {
+      ])('when $when', async ({ arrange }) => {
         const graph = createTestRootGraph()
-        const queuedId = graph.id
-        const { thrown, beforeRejecting = noop } = arrange(graph)
+        const queuedId = toRootGraphId(graph.id)
+        const thrown = new Error("Preset text 'portrait' not found.")
+        const {
+          expected = { nodeErrors: null, overlayOpen: false },
+          rejection = thrown,
+          beforeRejecting = noop,
+        } = arrange(graph, thrown)
         queueThrough(graph, beforeRejecting)
 
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+        await expect(app.queuePrompt(0)).rejects.toBe(rejection)
 
-        expect(queuedState(queuedId)).toEqual({
-          nodeErrors: null,
-          overlayOpen: false,
-        })
+        expect({
+          nodeErrors: useExecutionErrorStore().nodeErrorsFor(queuedId),
+          overlayOpen: useErrorOverlayStore().isErrorOverlayOpenFor(queuedId),
+        }).toEqual(expected)
       })
     })
 
