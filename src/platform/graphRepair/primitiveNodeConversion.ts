@@ -60,7 +60,6 @@ interface DrivenWidget {
 }
 
 const textReplacementProperty = 'Run widget replace on values'
-const legacyComboFilter = 'control_filter_list'
 
 const rangePropertiesByType: Record<string, readonly string[]> = {
   PrimitiveInt: ['min', 'max', 'step'],
@@ -238,11 +237,11 @@ function comboProbe(comboSource: string) {
 function comboMapping(
   widgets: IBaseWidget[],
   probe: NonNullable<ReturnType<typeof comboProbe>>,
-  comboSource: string
+  comboSource: string,
+  sourceFilter: IBaseWidget | undefined
 ): NonNullable<NodeReplacement['input_mapping']> {
   const [value, ...controls] = widgets
   const sourceControl = controls.find(isValueControlWidget)
-  const sourceFilter = controls.find(({ name }) => name === legacyComboFilter)
   return [
     { new_id: probe.source.name, set_value: comboSource },
     { old_id: value.name, new_id: probe.value.name },
@@ -253,19 +252,6 @@ function comboMapping(
       ? [{ old_id: sourceFilter.name, new_id: probe.filter.name }]
       : [])
   ]
-}
-
-function wouldActivateIgnoredFilter(
-  source: IBaseWidget,
-  controls: IBaseWidget[]
-): boolean {
-  const control = controls.find(isValueControlWidget)
-  const filter = controls.find(({ name }) => name === legacyComboFilter)
-  return (
-    (control?.value ?? 'fixed') !== 'fixed' &&
-    !!filter?.value &&
-    !source.linkedWidgets?.includes(filter)
-  )
 }
 
 function planCombo(
@@ -290,7 +276,13 @@ function planCombo(
     return skip('comboTargets')
   if (!comboOptions(probe.value).includes(source.value))
     return skip('valueChanged')
-  if (wouldActivateIgnoredFilter(source, widgets.slice(1)))
+  const linkedFilter = source.linkedWidgets?.find(
+    ({ type }) => type === 'string'
+  )
+  if (
+    !linkedFilter &&
+    widgets.slice(1).some(({ type, value }) => type === 'string' && value)
+  )
     return skip('comboFilter')
   return {
     ok: true,
@@ -298,7 +290,7 @@ function planCombo(
       old_node_id: 'PrimitiveNode',
       new_node_id: FrontendOnlyNodeType.PrimitiveCombo,
       old_widget_ids: widgets.map(({ name }) => name),
-      input_mapping: comboMapping(widgets, probe, comboSource),
+      input_mapping: comboMapping(widgets, probe, comboSource, linkedFilter),
       output_mapping: null,
       editorOnly: true
     },

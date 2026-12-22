@@ -1,7 +1,10 @@
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type {
+  ComboInputOptions,
+  ComfyNodeDef
+} from '@comfyorg/object-info-parser'
 
 import { nextValueForLinkedTarget } from '@/core/graph/widgets/valueControl'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
@@ -180,11 +183,14 @@ describe('planPrimitiveNodeConversion', () => {
 
 const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
 
-function connectedLegacyCombo(assetPicker: boolean) {
+function connectedLegacyCombo(
+  assetPicker: boolean,
+  controlOptions: ComboInputOptions = {}
+) {
   const type = assetPicker ? 'CheckpointLoaderSimple' : 'KSampler'
   const name = assetPicker ? 'ckpt_name' : 'sampler_name'
   const values = assetPicker ? ['a.safetensors', 'b.safetensors'] : SAMPLERS
-  const config = { control_after_generate: !assetPicker }
+  const config = { control_after_generate: !assetPicker, ...controlOptions }
   useNodeDefStore().addNodeDef({
     name: type,
     display_name: type,
@@ -288,12 +294,23 @@ describe('planPrimitiveNodeConversion for combos', () => {
     expect(target.getInputNode(0)).toBe(primitive)
   })
 
-  it('preserves a queue filter linked by the legacy COMBO constructor', () => {
-    const { graph, primitive } = connectedLegacyCombo(false)
+  it.for([
+    { options: {}, name: 'control_filter_list' },
+    {
+      options: { control_filter_list: 'sampler_filter' },
+      name: 'sampler_filter'
+    },
+    {
+      options: { control_prefix: 'sampler' },
+      name: 'sampler control_filter_list'
+    }
+  ])('preserves the linked queue filter $name', ({ options, name }) => {
+    const { graph, primitive } = connectedLegacyCombo(false, options)
     const [source, control, filter] = primitive.widgets ?? []
     assert.exists(source)
     assert.exists(control)
     assert.exists(filter)
+    expect(filter.name).toBe(name)
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
     source.value = 'heun'
     control.value = 'randomize'
@@ -321,6 +338,26 @@ describe('planPrimitiveNodeConversion for combos', () => {
         nodeId: converted.id
       })
     ).toBe('dpmpp_2m')
+  })
+
+  it('leaves a fixed Combo with a saved unlinked filter unchanged', () => {
+    const { graph, primitive, target } = connectedLegacyCombo(false, {
+      control_after_generate: false
+    })
+    const [source, control, filter] = primitive.widgets ?? []
+    assert.exists(source)
+    assert.exists(control)
+    assert.exists(filter)
+    expect(control.value).toBe('fixed')
+    expect(source.linkedWidgets).not.toContain(filter)
+    filter.value = '/^dpmpp_2m$/'
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+    convertPrimitiveNodes(graph, plan.convertible)
+
+    expect(plan.skipped.map(({ reason }) => reason)).toEqual(['comboFilter'])
+    expect(target.getInputNode(0)).toBe(primitive)
+    expect(filter.value).toBe('/^dpmpp_2m$/')
   })
 
   it('converts a combo driving matching inputs into a Combo primitive bound to the first input', () => {
