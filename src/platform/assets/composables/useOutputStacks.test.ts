@@ -181,6 +181,20 @@ describe('useOutputStacks', () => {
       await openingAfter
       expect(listedIds()).toEqual([job.id, 'cat'])
     })
+
+    it('keeps a job closed when its load ends after returning to the same search', async () => {
+      const { search, job, listedIds, toggleStack } = setup()
+      const files = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems).mockReturnValue(files.promise)
+      const opening = toggleStack(job)
+
+      search.value = 'cat'
+      search.value = ''
+      files.resolve([file('dog')])
+      await opening
+
+      expect(listedIds()).toEqual([job.id])
+    })
   })
 
   it('does not expand a job without an ID', async () => {

@@ -34,9 +34,11 @@ export function useOutputStacks({
   const stackChildrenByJobId = ref<Record<string, AssetItem[]>>({})
   const loadingStackJobIds = ref<Set<string>>(new Set())
 
+  let searchCount = 0
   watch(
     () => toValue(search),
     () => {
+      searchCount++
       expandedStackJobIds.value = new Set()
       stackChildrenByJobId.value = {}
       loadingStackJobIds.value = new Set()
@@ -106,9 +108,9 @@ export function useOutputStacks({
       nextLoading.add(jobId)
       loadingStackJobIds.value = nextLoading
 
-      const requestedSearch = toValue(search)
+      const requestedDuring = searchCount
       const children = await resolveStackChildren(asset)
-      if (toValue(search) !== requestedSearch) return
+      if (searchCount !== requestedDuring) return
 
       const afterLoading = new Set(loadingStackJobIds.value)
       afterLoading.delete(jobId)
