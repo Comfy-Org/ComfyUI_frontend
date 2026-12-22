@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col items-start gap-2 text-xs">
     <p role="status" class="m-0 text-white/70">
-      {{ t('assetLineage.cannotLoad') }}
+      {{ message ?? t('assetLineage.cannotLoad') }}
     </p>
     <p v-if="waitSeconds > 0" class="m-0 text-white/70 tabular-nums">
       {{ t('assetLineage.tryAgainIn', { seconds: waitSeconds }, waitSeconds) }}
@@ -23,7 +23,8 @@ import { useNow } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { retryAt = 0 } = defineProps<{
+const { retryAt = 0, message } = defineProps<{
+  message?: string
   /** Epoch milliseconds before which the server refuses another read. */
   retryAt?: number
 }>()

@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -25,9 +26,43 @@ setIngestApiAuth({
   attachRetryInterceptor: () => {},
 })
 
-const runWithoutCapture = {
-  job: { id: 'job', status: 'completed', create_time: '2026-12-12T15:41:00Z' },
+const runWithoutCapture: AssetLineageResponse = {
+  asset: {
+    id: 'asset',
+    hash: null,
+    edit: null,
+    sources: null,
+    sources_truncated: false,
+  },
+  job: {
+    id: 'job',
+    status: 'completed',
+    create_time: '2026-12-12T15:41:00Z',
+    run_by: null,
+  },
   capture: null,
+  inputs: [],
+  inputs_recorded: true,
+  inputs_complete: true,
+  stored_graph: 'intact',
+}
+
+function lineageInput(fields: Partial<LineageInput>): LineageInput {
+  return {
+    asset_id: null,
+    digest: null,
+    groups: [],
+    item_index: 0,
+    match: null,
+    node_id: '1',
+    reason: null,
+    slot: 'image',
+    slot_ref: null,
+    state: 'ok',
+    truncated: false,
+    via: null,
+    ...fields,
+  }
 }
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
@@ -1027,6 +1062,121 @@ describe('AssetDetailsModal', () => {
         await info().findByText('Ran on')
 
         expect(screen.getByRole('dialog')).toHaveFocus()
+      })
+
+      describe('opening a source', () => {
+        const photoId = '1f8fad5b-d9cb-469f-a165-70867728950e'
+        const copyId = '2f8fad5b-d9cb-469f-a165-70867728950e'
+        const names = new Map([
+          [photoId, 'photo-used.png'],
+          [copyId, 'copy.png'],
+        ])
+        const photo = lineageInput({ asset_id: photoId })
+        const copies = lineageInput({
+          state: 'ambiguous',
+          slot: 'mask',
+          groups: [
+            {
+              asset_ids: [copyId, photoId],
+              count: 2,
+              edit: null,
+              sources: [],
+              sources_truncated: false,
+            },
+          ],
+        })
+        const night = asset('night.png', { id, hash })
+        const viewer = () => screen.getByTestId('asset-details-image')
+        const filmstrip = () =>
+          within(screen.getByRole('list', { name: 'Assets in this list' }))
+
+        async function openNight() {
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo, copies] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset(names.get(at) ?? at, { id: at, tags: ['input'] }),
+            }
+          })
+          const props = await renderModal(night, [night, image])
+          await info().findByRole('button', { name: /photo-used\.png/ })
+          return { ...props, user: userEvent.setup() }
+        }
+
+        it('shows the source and comes back to the file it made', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+
+          expect(
+            screen.getByRole('dialog', { name: 'photo-used.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'photo-used.png')
+          expect(
+            await info().findByText('Made without any files'),
+          ).toBeVisible()
+
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          expect(
+            screen.getByRole('dialog', { name: 'night.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('lists the copies beside the same file, then opens one', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+
+          expect(screen.getByRole('dialog')).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('region', { name: 'Sources' }),
+          ).not.toBeInTheDocument()
+
+          await user.click(await info().findByRole('button', { name: /^copy/ }))
+          expect(viewer()).toHaveAttribute('alt', 'copy.png')
+
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().getByRole('region', { name: 'Same content as 2 files' }),
+          ).toBeVisible()
+        })
+
+        it('starts over when the dialog moves to another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await rerender({ asset: image, index: 1 })
+
+          expect(viewer()).toHaveAttribute('alt', 'photo.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('returns to the open file when it is picked in the filmstrip', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            filmstrip().getByRole('button', { name: 'night.png' }),
+          )
+
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+        })
       })
 
       it('shows neither the id nor the hash while the flag is off', async () => {
