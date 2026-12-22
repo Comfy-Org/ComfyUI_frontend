@@ -5723,6 +5723,7 @@
     "sources": "Sources",
     "tryAgain": "Try again",
     "tryAgainIn": "Try again in {seconds} second. | Try again in {seconds} seconds.",
+    "tryAgainInMinutes": "Try again in {minutes} minute. | Try again in {minutes} minutes.",
     "unavailable": "Unavailable",
     "unsavedWorkflow": "Unsaved workflow",
     "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",

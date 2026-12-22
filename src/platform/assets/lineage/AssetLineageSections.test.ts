@@ -268,6 +268,39 @@ describe('AssetLineageSections', () => {
     expect(screen.getByText('v3')).toBeInTheDocument()
   })
 
+  it.for([
+    ['60', 'Try again in 60 seconds.'],
+    ['61', 'Try again in 2 minutes.'],
+    ['2700', 'Try again in 45 minutes.'],
+  ])('counts a %s second rate limit as "%s"', async ([retryAfter, shown]) => {
+    vi.useFakeTimers()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText(shown)).toBeInTheDocument()
+  })
+
+  it('switches from minutes to seconds once a minute or less is left', async () => {
+    vi.useFakeTimers()
+    answers.set('/assets/a-1/lineage', refusal(429, { 'retry-after': '121' }))
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(screen.getByText('Try again in 3 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 60 seconds.')).toBeInTheDocument()
+  })
+
   it('offers the retry at once after any other failure', async () => {
     answers.set('/assets/a-1/lineage', refusal(500))
     renderSections({ assetId: 'a-1' })

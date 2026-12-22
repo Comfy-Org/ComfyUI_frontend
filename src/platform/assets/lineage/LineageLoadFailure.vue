@@ -4,7 +4,7 @@
       {{ message ?? t('assetLineage.cannotLoad') }}
     </p>
     <p v-if="waitSeconds > 0" class="m-0 text-white/70 tabular-nums">
-      {{ t('assetLineage.tryAgainIn', { seconds: waitSeconds }, waitSeconds) }}
+      {{ waitText }}
     </p>
     <Button
       variant="secondary"
@@ -37,4 +37,11 @@ const now = useNow({ interval: 1000 })
 const waitSeconds = computed(() =>
   Math.max(0, Math.ceil((retryAt - now.value.getTime()) / 1000)),
 )
+
+const waitText = computed(() => {
+  const seconds = waitSeconds.value
+  if (seconds <= 60) return t('assetLineage.tryAgainIn', { seconds }, seconds)
+  const minutes = Math.ceil(seconds / 60)
+  return t('assetLineage.tryAgainInMinutes', { minutes }, minutes)
+})
 </script>
