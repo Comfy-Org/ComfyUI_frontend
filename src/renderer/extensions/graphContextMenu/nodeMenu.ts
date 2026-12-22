@@ -22,6 +22,7 @@ export const NODE_MENU_SECTIONS = {
     'saveImage',
     'previewResolution',
     'downloadImages',
+    'howItWasMade',
   ],
   selection: ['rename', 'copy', 'duplicate'],
   actions: [

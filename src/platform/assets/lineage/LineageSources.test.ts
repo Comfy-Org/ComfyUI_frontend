@@ -412,6 +412,6 @@ describe('Copies', () => {
     expect(
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeDisabled()
-    expect(screen.getByText(/Try again in \d+ seconds\./)).toBeInTheDocument()
+    expect(screen.getByText('Try again in 59 minutes.')).toBeInTheDocument()
   })
 })

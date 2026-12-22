@@ -1113,13 +1113,52 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(deleteAssets).toHaveBeenCalledOnce()
   })
 
-  it('keeps the lightbox when asset management is off', async () => {
+  it('keeps the lightbox when asset management and lineage are off', async () => {
+    distribution.isCloud = true
     enableFlags('assets')
 
     await openFirstAsset('photo.png')
 
     expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  describe('with only lineage on', () => {
+    beforeEach(() => {
+      distribution.isCloud = true
+      enableFlags('assets', 'lineage_panel_enabled')
+    })
+
+    it.for([
+      'photo.png',
+      'clip.mp4',
+      'voice.flac',
+      'notes.txt',
+      'robot.glb',
+      'sky.exr',
+    ])('opens %s in the details modal', async (name) => {
+      await openFirstAsset(name)
+
+      expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(name)
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+      expect(openHdrViewer).not.toHaveBeenCalled()
+    })
+
+    it('opens nothing for a file no viewer shows', async () => {
+      await openFirstAsset('archive.zip')
+
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+    })
+
+    it('loads the next page of the list from the modal', async () => {
+      const { outputAssets } = useAssetsStore()
+      outputAssets.hasMore = true
+
+      await openFirstAsset('photo.png')
+
+      await vi.waitFor(() => expect(outputAssets.loadMore).toHaveBeenCalled())
+    })
   })
 
   it('opens an HDR image in the details modal, and its viewer from Controls', async () => {

@@ -1254,7 +1254,10 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'model_search'
     | 'download_failure'
     | 'new_tab'
+  /** Sign-in state at open; `unknown` while auth is still starting. */
+  auth_state: AgentPanelAuthState
 }
+export type AgentPanelAuthState = 'signed_in' | 'signed_out' | 'unknown'
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'

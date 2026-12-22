@@ -759,6 +759,7 @@
     "alpha": "Alpha"
   },
   "contextMenu": {
+    "How it was made": "How it was made",
     "Inputs": "Inputs",
     "Outputs": "Outputs",
     "Properties": "Properties",
@@ -4271,6 +4272,7 @@
       "billingAddress": {
         "title": "Update your billing address",
         "body": "We need a valid billing address to calculate tax on your next invoice.",
+        "autoTopUpSkippedBody": "We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.",
         "action": "Update billing address",
         "updated": "Your billing address is updated.",
         "openFailed": "Couldn't open your billing profile. Try again."
@@ -5693,6 +5695,7 @@
       "description": "Download this file's history as a ZIP to keep or share.",
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
+      "limited": "You've reached the hourly export limit.",
       "files": "File names and content hashes",
       "included": "What's included",
       "noPrompts": "Prompts aren't included.",
@@ -5714,6 +5717,7 @@
     },
     "noInputs": "Made without any files",
     "notCaptured": "Not captured",
+    "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
     "sameContentAs": "Same content as {file}",
@@ -5723,11 +5727,13 @@
     "sources": "Sources",
     "tryAgain": "Try again",
     "tryAgainIn": "Try again in {seconds} second. | Try again in {seconds} seconds.",
+    "tryAgainInMinutes": "Try again in {minutes} minute. | Try again in {minutes} minutes.",
     "unavailable": "Unavailable",
     "unsavedWorkflow": "Unsaved workflow",
     "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",
     "version": "v{version}",
     "versionEdited": "Version {version}, edited",
+    "versionNotChecked": "Version {version}, not checked",
     "workflow": "Workflow"
   },
   "nodeOutputsExport": {

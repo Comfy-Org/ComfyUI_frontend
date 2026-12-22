@@ -76,6 +76,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { exportHistory } from '@/platform/assets/lineage/exportHistory'
+import { retryWaitText } from '@/platform/assets/lineage/retryWaitText'
 import { createToastId } from '@/types/toastId'
 
 const NOTE =
@@ -105,14 +106,21 @@ function onOpenChange(open: boolean) {
   if (!open) close()
 }
 
+function failureMessage(outcome: Awaited<ReturnType<typeof exportHistory>>) {
+  if (outcome.status !== 'limited') return t('assetLineage.export.failed')
+  const limit = t('assetLineage.export.limited')
+  if (outcome.retryAfterSeconds <= 0) return limit
+  return `${limit} ${retryWaitText(outcome.retryAfterSeconds)}`
+}
+
 async function start() {
   request = new AbortController()
   phase.value = 'exporting'
   const outcome = await exportHistory(assetId, request.signal)
-  if (outcome === 'canceled') return
-  if (outcome === 'failed') {
+  if (outcome.status === 'canceled') return
+  if (outcome.status === 'failed' || outcome.status === 'limited') {
     phase.value = 'asking'
-    toast.error(t('assetLineage.export.failed'), { id: toastId })
+    toast.error(failureMessage(outcome), { id: toastId })
     return
   }
   phase.value = 'closed'

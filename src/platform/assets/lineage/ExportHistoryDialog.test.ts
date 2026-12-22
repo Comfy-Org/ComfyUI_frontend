@@ -28,6 +28,7 @@ setIngestApiAuth({
 
 const TASK_ID = '1396cc07-bab2-4f12-9b54-741f83f9224c'
 const FAILED = "Couldn't export the history. Try again."
+const LIMITED = "You've reached the hourly export limit."
 
 const running: Partial<TaskResponse> = { status: 'running' }
 const completed: Partial<TaskResponse> = {
@@ -48,13 +49,16 @@ function task(fields: Partial<TaskResponse>): TaskResponse {
   }
 }
 
-function refusal(status: number) {
+function refusal(
+  status: number,
+  headers: Partial<Record<string, string>> = {},
+) {
   return new AxiosError(
     'refused',
     undefined,
     undefined,
     undefined,
-    fromPartial<AxiosResponse>({ status, data: {}, headers: {} }),
+    fromPartial<AxiosResponse>({ status, data: {}, headers }),
   )
 }
 
@@ -165,18 +169,50 @@ describe('ExportHistoryDialog', () => {
   })
 
   it.for([
-    { why: 'the hourly limit is reached', status: 429, reports: 0 },
-    { why: 'the workspace cannot export', status: 404, reports: 0 },
-    { why: 'the server fails', status: 500, reports: 1 },
+    {
+      why: 'the hourly limit is reached for a while',
+      status: 429,
+      headers: { 'retry-after': '2700' },
+      shown: `${LIMITED} Try again in 45 minutes.`,
+      reports: 0,
+    },
+    {
+      why: 'the hourly limit ends within a minute',
+      status: 429,
+      headers: { 'retry-after': '30' },
+      shown: `${LIMITED} Try again in 30 seconds.`,
+      reports: 0,
+    },
+    {
+      why: 'the hourly limit is reached without a wait',
+      status: 429,
+      headers: {},
+      shown: LIMITED,
+      reports: 0,
+    },
+    {
+      why: 'the workspace cannot export',
+      status: 404,
+      headers: {},
+      shown: FAILED,
+      reports: 0,
+    },
+    {
+      why: 'the server fails',
+      status: 500,
+      headers: {},
+      shown: FAILED,
+      reports: 1,
+    },
   ])(
     'keeps the dialog open for another try when $why',
-    async ({ status, reports }) => {
-      const post = startsTask().mockRejectedValue(refusal(status))
+    async ({ status, headers, shown, reports }) => {
+      const post = startsTask().mockRejectedValue(refusal(status, headers))
       const { dialog, confirm } = await openDialog()
 
       await confirm()
 
-      expect(shownToasts()).toEqual([{ kind: 'error', title: FAILED }])
+      expect(shownToasts()).toEqual([{ kind: 'error', title: shown }])
       expect(
         dialog.getByRole('button', { name: 'Export history' }),
       ).toBeEnabled()

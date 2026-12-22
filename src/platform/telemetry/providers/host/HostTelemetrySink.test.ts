@@ -368,8 +368,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_PANEL_OPENED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentPanelOpened({ source: 'topbar_button' }),
-      properties: { source: 'topbar_button' },
+        sink.trackAgentPanelOpened({
+          source: 'topbar_button',
+          auth_state: 'signed_out',
+        }),
+      properties: { source: 'topbar_button', auth_state: 'signed_out' },
     },
     {
       name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
