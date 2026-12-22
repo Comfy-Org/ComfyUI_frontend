@@ -45,6 +45,14 @@ export function clearGuestCampaign() {
   safeSessionStorage.removeItem(CAMPAIGN_KEY)
 }
 
+function lookupFailed(error: unknown): false {
+  reportError(error, {
+    surface: 'platform',
+    errorType: 'hub_return_lookup_failed',
+  })
+  return false
+}
+
 async function isHubShareListed(): Promise<boolean> {
   try {
     const response = await fetch(
@@ -58,17 +66,14 @@ async function isHubShareListed(): Promise<boolean> {
     )
     if (response.status === 404) return false
     if (!response.ok)
-      throw new Error(`Share lookup returned ${response.status}`)
+      return lookupFailed(new Error(`Share lookup returned ${response.status}`))
     const result = zGetSignedOutShareResponse
       .pick({ share_id: true, listed: true })
-      .parse(await response.json())
-    return result.listed && result.share_id === HUB_SHARE_ID
+      .safeParse(await response.json())
+    if (!result.success) return lookupFailed(result.error)
+    return result.data.listed && result.data.share_id === HUB_SHARE_ID
   } catch (error) {
-    reportError(error, {
-      surface: 'platform',
-      errorType: 'hub_return_lookup_failed',
-    })
-    return false
+    return lookupFailed(error)
   }
 }
 

@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getAdditionalUserInfo } from 'firebase/auth'
 import type { User, UserCredential } from 'firebase/auth'
@@ -21,6 +22,7 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudAuthPage } from '@/platform/cloud/onboarding/composables/useCloudAuthPage'
 import { takeGuestReturn } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -100,6 +102,16 @@ describe('Hub signup return', () => {
     expect(takeGuestReturn('other')).toBe(false)
     expect(takeGuestReturn(share)).toBe(true)
     expect(takeGuestReturn(share)).toBe(false)
+  })
+
+  it('reports a lookup outage and keeps import confirmation', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+    expect(await finishSignup(hub)).toBe('/?share=4b74c301f4b2')
+    expect(takeGuestReturn(share)).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'hub_return_lookup_failed' }),
+    )
   })
 
   it('leaves a newer navigation alone when the lookup finishes', async () => {
