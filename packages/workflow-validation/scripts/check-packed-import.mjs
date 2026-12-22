@@ -1,11 +1,18 @@
 // Packs the package, installs the tarball in an empty project, and imports it,
 // so unresolved specifiers in the emitted ESM fail here instead of for consumers.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const packageDir = new URL('..', import.meta.url).pathname
+const packageDir = fileURLToPath(new URL('..', import.meta.url))
 const workDir = mkdtempSync(join(tmpdir(), 'workflow-validation-pack-'))
 
 try {
@@ -15,8 +22,8 @@ try {
     cwd: packageDir,
     stdio: 'inherit'
   })
-  const tarball = execFileSync('ls', [packDir], { encoding: 'utf8' }).trim()
-  execFileSync('mkdir', ['-p', consumerDir])
+  const tarball = readdirSync(packDir)[0]
+  mkdirSync(consumerDir, { recursive: true })
   writeFileSync(
     join(consumerDir, 'package.json'),
     JSON.stringify({ private: true, type: 'module' })

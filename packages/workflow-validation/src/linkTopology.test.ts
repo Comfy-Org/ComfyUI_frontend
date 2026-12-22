@@ -163,28 +163,20 @@ describe('validateLinkTopology', () => {
     expect(validateLinkTopology(graph)).toEqual([])
   })
 
-  it.for<[string, WorkflowGraph]>([
-    ['an empty graph', {}],
-    ['links without nodes', { links: [[7, 1, 0, 2, 0]] }],
+  it.for<[string, WorkflowGraph, string[]]>([
+    ['an empty graph', {}, []],
+    [
+      'links without nodes',
+      { links: [[7, 1, 0, 2, 0]] },
+      ['missing-origin-node', 'missing-target-node']
+    ],
     [
       'connected nodes without inputs or outputs',
-      { nodes: [{ id: 1 }, { id: 2 }], links: [[7, 1, 0, 2, 0]] }
+      { nodes: [{ id: 1 }, { id: 2 }], links: [[7, 1, 0, 2, 0]] },
+      ['origin-slot-out-of-bounds', 'target-slot-out-of-bounds']
     ]
-  ])('does not throw on sparse graph: %s', ([_name, graph]) => {
-    expect(() => validateLinkTopology(graph)).not.toThrow()
-  })
-
-  it('reports sparse graphs as errors rather than valid', () => {
-    expect(
-      validateLinkTopology({ links: [[7, 1, 0, 2, 0]] }).map((e) => e.kind)
-    ).toEqual(['missing-origin-node', 'missing-target-node'])
-    expect(
-      validateLinkTopology({
-        nodes: [{ id: 1 }, { id: 2 }],
-        links: [[7, 1, 0, 2, 0]]
-      }).map((e) => e.kind)
-    ).toEqual(['origin-slot-out-of-bounds', 'target-slot-out-of-bounds'])
-    expect(validateLinkTopology({})).toEqual([])
+  ])('handles sparse graph: %s', ([_name, graph, kinds]) => {
+    expect(validateLinkTopology(graph).map(({ kind }) => kind)).toEqual(kinds)
   })
 
   it('includes the subgraph id in the path of same-named sibling subgraphs', () => {

@@ -1558,6 +1558,9 @@ importers:
 
   packages/workflow-validation:
     devDependencies:
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.0.2(vitest@5.0.2)
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
