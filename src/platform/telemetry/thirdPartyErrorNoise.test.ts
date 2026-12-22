@@ -293,6 +293,12 @@ describe('wallet extension request rejections', () => {
       case: 'an Error instance with the same message',
       reason: new Error('user rejected the request'),
     },
+    {
+      case: 'an Error instance carrying the wallet code',
+      reason: Object.assign(new Error('user rejected the request'), {
+        code: 4001,
+      }),
+    },
     { case: 'another string reason', reason: 'request failed' },
     { case: 'another error code', reason: { code: 4100, message: 'nope' } },
   ])('keeps $case', ({ reason }) => {
