@@ -17,7 +17,11 @@ function capacity(overrides: Partial<RunCapacity> = {}): RunCapacity {
   }
 }
 
-function renderMeter(props: { capacity: RunCapacity; queued?: number }) {
+function renderMeter(props: {
+  capacity: RunCapacity
+  queued?: number
+  textOnly?: boolean
+}) {
   return render(RunCapacityMeter, { props, global: { plugins: [i18n] } })
 }
 
@@ -49,6 +53,13 @@ describe('RunCapacityMeter', () => {
     renderMeter({ capacity: capacity({ running: 3, waiting: 1 }), queued: 4 })
 
     expect(screen.getByText('· 4 waiting')).toBeInTheDocument()
+  })
+
+  it('leaves out the gauge when only the count is needed', () => {
+    renderMeter({ capacity: capacity(), textOnly: true })
+
+    expect(screen.getByText('2 of 3 running')).toBeInTheDocument()
+    expect(screen.queryByTestId('run-capacity-segment')).toBeNull()
   })
 
   it.for([3, 10])('draws one segment per slot at a limit of %i', (limit) => {

@@ -22,42 +22,37 @@
         v-model:selected-workflow-filter="selectedWorkflowFilter"
         v-model:selected-sort-mode="selectedSortMode"
         v-model:search-query="searchQuery"
-        class="px-4 py-2"
+        class="px-4 pt-2 pb-3"
         :hide-show-assets-action="true"
         :show-search="true"
         :search-placeholder="t('g.searchPlaceholder', { subject: t('g.jobs') })"
       />
+      <!-- The state of the queue, apart from the controls that filter the list. -->
       <div
-        class="@container mx-4 flex items-center justify-between gap-2 pb-2 text-xs leading-none"
+        class="flex h-11 items-center justify-between gap-2 border-t border-border/50 px-4 text-xs/4"
       >
-        <RunCapacityMeter v-if="capacity" :capacity :queued="queuedCount" />
-        <span v-else class="text-muted-foreground">{{
+        <RunCapacityMeter
+          v-if="capacity"
+          text-only
+          :capacity
+          :queued="queuedCount"
+        />
+        <span v-else class="truncate text-muted-foreground">{{
           activeQueueSummary
         }}</span>
-        <div v-if="canCancelQueue()" class="flex shrink-0 items-center gap-2">
-          <!-- The limit needs the room; the button keeps its tooltip. -->
-          <span :class="cn(capacity && '@max-xs:hidden')">
-            {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
-          </span>
-          <TextTooltip
-            :text="t('sideToolbar.queueProgressOverlay.clearQueueTooltip')"
-            side="bottom"
-          >
-            <Button
-              variant="destructive"
-              size="icon"
-              :aria-label="
-                t('sideToolbar.queueProgressOverlay.clearQueueTooltip')
-              "
-              :disabled="queuedCount === 0"
-              @click="clearQueuedWorkflows"
-            >
-              <i class="icon-[lucide--list-x]" />
-            </Button>
-          </TextTooltip>
-        </div>
+        <Button
+          v-if="canCancelQueue()"
+          variant="muted-textonly"
+          size="sm"
+          class="-mr-2 shrink-0 gap-1.5 hover:text-foreground"
+          :disabled="queuedCount === 0"
+          @click="clearQueuedWorkflows"
+        >
+          <i class="icon-[lucide--x] size-3.5" aria-hidden />
+          {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
+        </Button>
       </div>
-      <RunCapacitySection note-only class="px-4 pb-2" />
+      <RunCapacitySection note-only class="px-4 pb-4" />
     </template>
     <template #body>
       <div class="flex h-full min-h-0 flex-col">
@@ -93,8 +88,6 @@ import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
-import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
