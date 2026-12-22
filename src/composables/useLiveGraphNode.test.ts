@@ -31,14 +31,19 @@ function liveNode(resolve: () => LGraphNode | null | undefined) {
 }
 
 describe(useLiveGraphNode, () => {
-  it('follows a node replaced under its id in its own subgraph', () => {
-    const { subgraph, interior, interiorAtId } = graphWithSubgraph()
-    const { live } = liveNode(interiorAtId)
-    expect(live.value).toBe(interior)
+  it('follows an unlinked node replaced under its id in its own subgraph, even when read mid-remove', () => {
+    const { rootGraph, subgraph } = graphWithSubgraph()
+    const node = new LGraphNode('Node')
+    subgraph.add(node)
+    const { live, scope } = liveNode(() =>
+      rootGraph.subgraphs.get(subgraph.id)?.getNodeById(node.id),
+    )
+    scope.run(() => watchSyncEffect(() => void live.value))
+    expect(live.value).toBe(node)
 
-    subgraph.remove(interior)
-    const replacement = new LGraphNode('InteriorNode')
-    replacement.id = interior.id
+    subgraph.remove(node)
+    const replacement = new LGraphNode('Node')
+    replacement.id = node.id
     subgraph.add(replacement)
 
     expect(live.value).toBe(replacement)
