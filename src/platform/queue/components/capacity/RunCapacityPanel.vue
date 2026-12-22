@@ -5,7 +5,7 @@
   >
     <RunCapacityMeter v-if="!noteOnly" :capacity :queued />
     <RunCapacityNote
-      v-if="!dismissed || upgradedTo"
+      v-if="!noteHidden || upgradedTo"
       :capacity
       :upgraded-to="upgradedTo"
       :flat
@@ -23,7 +23,10 @@ import { computed } from 'vue'
 
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { productLink } from '@/platform/links/productLink'
-import { useSafeSessionStorage } from '@/platform/storage/useSafeStorage'
+import {
+  useSafeLocalStorage,
+  useSafeSessionStorage,
+} from '@/platform/storage/useSafeStorage'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 import type { RunCapacity } from './runCapacity'
@@ -35,6 +38,9 @@ const LIMITS_DOCS_URL = productLink(
   'https://docs.comfy.org/tutorials/partner-nodes/concurrency-limits',
   'parallel_runs_note',
 )
+
+/** After this many closes the note stays away for good. */
+const MAX_NOTE_CLOSES = 2
 
 const {
   capacity,
@@ -57,6 +63,13 @@ const dismissed = useSafeSessionStorage<boolean>(
   'Comfy.Queue.RunCapacityNoteDismissed',
   false,
 )
+const timesClosed = useSafeLocalStorage<number>(
+  'Comfy.Queue.RunCapacityNoteTimesClosed',
+  0,
+)
+const noteHidden = computed(
+  () => dismissed.value || timesClosed.value >= MAX_NOTE_CLOSES,
+)
 
 /** The limit when Upgrade was clicked, and the workspace it belongs to. */
 const upgradeFrom = useSafeSessionStorage<{
@@ -78,7 +91,10 @@ function onUpgrade() {
 }
 
 function onDismiss() {
-  if (upgradedTo.value === undefined) dismissed.value = true
+  if (upgradedTo.value === undefined) {
+    dismissed.value = true
+    timesClosed.value += 1
+  }
   upgradeFrom.value = { workspaceId: null, limit: 0 }
 }
 

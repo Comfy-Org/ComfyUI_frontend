@@ -55,6 +55,14 @@
         </Badge>
 
         <i
+          v-if="failed"
+          class="icon-[lucide--circle-alert] text-destructive"
+          data-testid="queue-status-failed"
+          aria-hidden
+        />
+        <span class="sr-only" aria-live="polite">{{ failed }}</span>
+
+        <i
           v-if="!outcome"
           :class="
             cn(
@@ -91,6 +99,7 @@ import type { BatchOutcome } from './queueStatusTypes'
 const {
   label,
   badge,
+  failed,
   progress,
   expanded = false,
   outcome = null,
@@ -99,6 +108,8 @@ const {
 } = defineProps<{
   label: string
   badge?: string
+  /** Says how many runs failed while others keep going. */
+  failed?: string
   /** Percent for the hairline under the pill; omitted while terminal. */
   progress?: number
   expanded?: boolean
@@ -128,6 +139,7 @@ const accessibleName = computed(() =>
   [
     label,
     badge,
+    failed,
     expanded ? t('queueStatus.hideRuns') : t('queueStatus.showRuns'),
   ]
     .filter(Boolean)

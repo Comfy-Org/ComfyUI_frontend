@@ -165,6 +165,52 @@ describe('useQueueRuns', () => {
     expect(outcome.value).toBe('cancelled')
   })
 
+  it('keeps a stopped run as cancelled until the batch ends', async () => {
+    const { rows, outcome, jobs, markStopped } = setup([
+      job('b', 'running'),
+      job('a', 'running'),
+    ])
+    markStopped(['a'])
+    expect(rows.value.map(({ status }) => status)).toEqual([
+      'running',
+      'running',
+    ])
+    jobs.value = [job('b', 'running')]
+    await nextTick()
+    expect(rows.value[1]).toMatchObject({
+      id: 'a',
+      status: 'cancelled',
+      subtitle: 'Cancelled',
+      canCancel: false,
+    })
+    jobs.value = [job('b', 'completed')]
+    await nextTick()
+    expect(rows.value).toEqual([])
+    expect(outcome.value).toBe('completed')
+  })
+
+  it('shows a stopped run as cancelled when the server reports a failure', async () => {
+    const { rows, jobs, markStopped } = setup([
+      job('b', 'running'),
+      job('a', 'running'),
+    ])
+    markStopped(['a'])
+    jobs.value = [job('b', 'running'), job('a', 'failed')]
+    await nextTick()
+    expect(rows.value[1]).toMatchObject({ id: 'a', status: 'cancelled' })
+  })
+
+  it('drops a waiting run that is removed from the queue', async () => {
+    const { rows, jobs, markStopped } = setup([
+      job('b', 'pending'),
+      job('a', 'running'),
+    ])
+    markStopped(['b'])
+    jobs.value = [job('b', 'cancelled'), job('a', 'running')]
+    await nextTick()
+    expect(rows.value.map(({ id }) => id)).toEqual(['a'])
+  })
+
   it('forgets the stop when new work starts', async () => {
     const { outcome, jobs, markStopped } = setup([job('a', 'running')])
     markStopped(['a'])

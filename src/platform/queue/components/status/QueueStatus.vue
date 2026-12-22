@@ -18,6 +18,7 @@
       <QueueStatusPill
         :label="pillLabel"
         :badge="pillBadge"
+        :failed="failedLabel"
         :progress="soleProgress"
         :expanded="panelOpen"
         :outcome="isActive ? null : outcome"
@@ -149,6 +150,9 @@ function close() {
 
 const running = computed(() => rows.filter((run) => run.status === 'running'))
 const queued = computed(() => rows.filter((run) => run.status === 'queued'))
+const failedCount = computed(
+  () => rows.filter((run) => run.status === 'failed').length,
+)
 const activeCount = computed(() => running.value.length + queued.value.length)
 const isActive = computed(() => activeCount.value > 0)
 const panelOpen = computed(
@@ -222,6 +226,11 @@ const pillBadge = computed(() => {
     count: queued.value.length,
   })
 })
+const failedLabel = computed(() =>
+  isActive.value && failedCount.value > 0
+    ? t('queueStatus.failedCount', { count: failedCount.value })
+    : undefined,
+)
 const idleLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.activeJobsShort', { count: 0 }, 0),
 )

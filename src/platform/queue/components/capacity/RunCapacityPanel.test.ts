@@ -50,6 +50,7 @@ function renderPanel(props: { noteOnly?: boolean } = {}) {
 describe('RunCapacityPanel', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
     workspace.activeWorkspaceId = 'mine'
     i18n.global.locale.value = 'en'
   })
@@ -74,6 +75,21 @@ describe('RunCapacityPanel', () => {
 
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('meter')).toBeInTheDocument()
+  })
+
+  it('comes back once in a later session, then stays away', async () => {
+    async function closeInNewSession() {
+      sessionStorage.clear()
+      const { user, unmount } = renderPanel()
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      unmount()
+    }
+    await closeInNewSession()
+    await closeInNewSession()
+    sessionStorage.clear()
+    renderPanel()
+
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('confirms the new limit once after an upgrade', async () => {

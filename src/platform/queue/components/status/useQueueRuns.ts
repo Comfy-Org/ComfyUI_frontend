@@ -41,9 +41,24 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
 
   /** Last state of each run in the batch, kept after it leaves the history. */
   const batch = reactive(new Map<string, JobState>())
+  const startedIds = reactive(new Set<string>())
+  const stoppedIds = reactive(new Set<string>())
   function recordBatch() {
-    for (const job of getJobs())
+    for (const job of getJobs()) {
       if (isActive(job) || batch.has(job.id)) batch.set(job.id, job.state)
+      if (isRunning(job)) startedIds.add(job.id)
+    }
+  }
+  function clearBatch() {
+    batch.clear()
+    startedIds.clear()
+    stoppedIds.clear()
+  }
+
+  /** A stopped run can leave the history, or come back as failed. */
+  function finalState(id: string): JobState | undefined {
+    const state = batch.get(id)
+    return stoppedIds.has(id) && state !== 'completed' ? 'cancelled' : state
   }
   watch(getJobs, recordBatch, { immediate: true })
 
@@ -145,17 +160,23 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     return { id, title: jobName(id) ?? t('g.untitled'), progress: 0 }
   }
 
+  /** A waiting run that is removed just leaves: it had nothing to stop. */
+  function endedRow(id: string): RunRow[] {
+    if (activeIds.value.includes(id)) return []
+    const row = { ...baseRow(id), canCancel: false }
+    const state = finalState(id)
+    if (state === 'failed')
+      return [{ ...row, status: state, subtitle: t('queueStatus.failedRow') }]
+    if (state === 'cancelled' && startedIds.has(id))
+      return [{ ...row, status: state, subtitle: t('queueStatus.cancelled') }]
+    return []
+  }
+
   const rows = computed<RunRow[]>(() => {
     if (activeJobs.value.length === 0) return []
-    const failed = [...batch].filter(([, state]) => state === 'failed')
     return [
       ...activeJobs.value.filter(isRunning).map(runningRow),
-      ...failed.map(([id]): RunRow => ({
-        ...baseRow(id),
-        canCancel: false,
-        status: 'failed',
-        subtitle: t('queueStatus.failedRow'),
-      })),
+      ...[...batch.keys()].flatMap(endedRow),
       ...activeJobs.value.filter((job) => !isRunning(job)).map(queuedRow),
     ]
   })
@@ -171,9 +192,10 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
   )
 
   function batchOutcome(): BatchOutcome {
-    const states = [...batch.values()]
+    const states = [...batch.keys()].map(finalState)
     if (stoppedByUser.value) return 'cancelled'
     if (states.includes('failed')) return 'failed'
+    if (states.includes('completed')) return 'completed'
     return states.includes('cancelled') ? 'cancelled' : 'completed'
   }
 
@@ -187,7 +209,7 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     if (previous.length === 0) return
     recordBatch()
     outcome.value = batchOutcome()
-    batch.clear()
+    clearBatch()
     lingerOutcome()
   })
 
@@ -198,6 +220,7 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
 
   /** Stopping the last runs is what the user did last, so it names the end. */
   function markStopped(ids: string[]) {
+    ids.forEach((id) => stoppedIds.add(id))
     if (activeIds.value.every((id) => ids.includes(id)))
       stoppedByUser.value = true
   }

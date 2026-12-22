@@ -1196,7 +1196,7 @@
       "activeJobsShort": "{count} active | {count} active",
       "activeJobsSuffix": "active jobs",
       "runningJobsLabel": "{count} running",
-      "queuedJobsLabel": "{count} queued",
+      "queuedJobsLabel": "{count} waiting",
       "runningQueuedSummary": "{running}, {queued}",
       "jobQueue": "Job Queue",
       "expandCollapsedQueue": "Expand job queue",
@@ -1704,7 +1704,7 @@
   "queue": {
     "failedToClearJobs": "Could not clear jobs. Please try again.",
     "initializingAlmostReady": "Initializing - Almost ready",
-    "inQueue": "In queue...",
+    "inQueue": "Waiting",
     "onHold": "On hold",
     "heldBudgetUsedUp": "Budget used up",
     "heldBudgetCheckUnavailable": "Held while budgets couldn't be checked",
@@ -1841,6 +1841,7 @@
     "showOnCanvasTooltip": "Show on canvas",
     "onCanvas": "On canvas",
     "failedRow": "Failed. Other runs keep going.",
+    "failedCount": "{count} failed",
     "details": "Details"
   },
   "menuLabels": {

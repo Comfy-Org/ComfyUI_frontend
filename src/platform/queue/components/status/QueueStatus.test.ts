@@ -49,6 +49,16 @@ function renderStatus(
 const chip = () => screen.getByTestId('queue-status-toast')
 
 describe('QueueStatus', () => {
+  it('marks the chip while a run of the batch has failed', async () => {
+    const { rerender } = renderStatus({
+      rows: [run('a', 'running'), run('b', 'failed')],
+    })
+    expect(screen.getByTestId('queue-status-failed')).toBeInTheDocument()
+    expect(chip()).toHaveAccessibleName(/1 failed/)
+    await rerender({ rows: [run('a', 'running'), run('b', 'cancelled')] })
+    expect(screen.queryByTestId('queue-status-failed')).toBeNull()
+  })
+
   it('counts against the limit once it is known', () => {
     renderStatus({
       rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],

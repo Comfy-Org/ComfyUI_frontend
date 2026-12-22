@@ -23,6 +23,12 @@
           data-testid="queue-status-row-failed-icon"
           aria-hidden
         />
+        <i
+          v-else-if="isCanceled"
+          class="icon-[lucide--circle-slash] size-3"
+          data-testid="queue-status-row-cancelled-icon"
+          aria-hidden
+        />
         <span class="truncate">{{ subtitle }}</span>
       </span>
     </div>
@@ -37,7 +43,7 @@
     >
       {{ t('queueStatus.details') }}
     </Button>
-    <div v-else class="flex shrink-0 items-center">
+    <div v-else-if="!isCanceled" class="flex shrink-0 items-center">
       <!-- Keyboard and screen readers use the row's title button instead. -->
       <TextTooltip
         v-if="run.canvas === 'available'"
@@ -104,6 +110,7 @@ const { t } = useI18n()
 
 const isRunning = computed(() => run.status === 'running')
 const isFailed = computed(() => run.status === 'failed')
+const isCanceled = computed(() => run.status === 'cancelled')
 const isOnCanvas = computed(() => run.canvas === 'shown')
 const subtitle = computed(() =>
   isOnCanvas.value

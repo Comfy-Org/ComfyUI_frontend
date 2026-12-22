@@ -116,6 +116,15 @@ describe('QueueStatusRow', () => {
     expect(screen.queryByTestId('queue-status-row-canvas')).toBeNull()
   })
 
+  it('says that a stopped run was cancelled, with nothing left to do', () => {
+    renderRow(run('cancelled', { subtitle: 'Cancelled' }))
+    expect(screen.getByText('Cancelled')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('queue-status-row-cancelled-icon'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('swaps the action for details on a failed job', async () => {
     const { emitted } = renderRow(run('failed', { subtitle: 'Failed' }))
     expect(screen.queryByTestId('queue-status-row-cancel')).toBeNull()

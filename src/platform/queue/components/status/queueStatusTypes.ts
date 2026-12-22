@@ -5,8 +5,8 @@ export type RunRow = {
   id: string
   title: string
   subtitle: string
-  /** `failed` stays in the list while the rest of the batch keeps running. */
-  status: 'running' | 'queued' | 'failed'
+  /** Failed and canceled runs stay in the list until the batch ends. */
+  status: 'running' | 'queued' | 'failed' | 'cancelled'
   progress: number
   /** Whether this person may stop or remove this run. */
   canCancel: boolean

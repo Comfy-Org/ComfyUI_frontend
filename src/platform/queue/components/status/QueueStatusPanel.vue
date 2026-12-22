@@ -121,9 +121,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-/** Failed rows stay visible but are not something "Cancel all" can stop. */
+/** Ended rows stay visible but are not something "Cancel all" can stop. */
 const cancellable = computed(() =>
-  rows.filter((run) => run.canCancel && run.status !== 'failed'),
+  rows.filter(
+    (run) =>
+      run.canCancel && (run.status === 'running' || run.status === 'queued'),
+  ),
 )
 const queuedCount = computed(
   () => cancellable.value.filter((run) => run.status === 'queued').length,

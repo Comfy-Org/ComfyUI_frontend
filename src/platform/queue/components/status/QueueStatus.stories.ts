@@ -1,14 +1,8 @@
-import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
-import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
-import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, onScopeDispose, ref, watch, watchEffect } from 'vue'
 
 import { i18n } from '@/i18n'
-import UnifiedPricingTable from '@/platform/billing/components/UnifiedPricingTable.vue'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type {
   RunCapacity,
@@ -20,9 +14,6 @@ import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStor
 import { setMockRunCapacity } from '@/platform/queue/testing/useRunCapacity'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import workflowCanvas from '@/storybook/assets/workflow-canvas.webp'
-import { personalPlans } from '@/storybook/mocks/personalPlans'
-import { setBillingCapabilitiesMock } from '@/storybook/mocks/useBillingCapabilities'
-import { setBillingContextMock } from '@/storybook/mocks/useBillingContext'
 import { setPaywallMock } from '@/storybook/mocks/useSubscriptionPaywall'
 
 import QueueStatus from './QueueStatus.vue'
@@ -76,6 +67,7 @@ type Args = {
   /** Runs that wait on something a bigger plan does not fix. */
   waitingElsewhere: ('provider' | 'machine')[]
   failed: number
+  cancelled: number
   /** Off is what production shows until Cloud reports a limit. */
   limitReported: boolean
   /** Runs move forward and finish on their own. */
@@ -85,7 +77,7 @@ type Args = {
 type Run = {
   id: string
   title: string
-  state: 'running' | 'waiting' | 'failed' | 'completed'
+  state: 'running' | 'waiting' | 'failed' | 'cancelled' | 'completed'
   progress: number
   elapsedMs: number
   elsewhere?: 'provider' | 'machine'
@@ -107,6 +99,8 @@ const PREVIEWS = [
 /** The two finished runs come first, so names restart from the third. */
 const SEEDED_BEFORE = WORKFLOWS.length - 2
 const TICK_MS = 250
+/** Where the real Upgrade button goes. */
+const PLANS_URL = 'https://platform.comfy.org/profile/billing/plans'
 const OUTCOME_LINGER_MS = 3000
 
 function useSimulatedRuns(args: Args) {
@@ -164,6 +158,7 @@ function useSimulatedRuns(args: Args) {
       addRun({ state: 'running', progress, elapsedMs: progress * 600 })
     }
     addRuns(args.failed, { state: 'failed' })
+    addRuns(args.cancelled, { state: 'cancelled' })
     addRuns(args.waiting)
     args.waitingElsewhere.forEach((elsewhere) => addRun({ elsewhere }))
   }
@@ -180,7 +175,11 @@ function useSimulatedRuns(args: Args) {
   }
 
   function cancel(shouldCancel: (run: Run) => boolean) {
-    runs.value = runs.value.filter((run) => !shouldCancel(run))
+    const stopped = inState('running').filter(shouldCancel)
+    runs.value = runs.value.filter(
+      (run) => run.state !== 'waiting' || !shouldCancel(run),
+    )
+    for (const run of stopped) run.state = 'cancelled'
     startNext()
     settle('cancelled')
   }
@@ -204,6 +203,7 @@ function useSimulatedRuns(args: Args) {
     if (run.state === 'running')
       return formatRunningSubtitle(run.progress, run.elapsedMs)
     if (run.state === 'failed') return t('queueStatus.failedRow')
+    if (run.state === 'cancelled') return t('queueStatus.cancelled')
     return waitingSubtitle(run, position)
   }
 
@@ -235,8 +235,9 @@ function useSimulatedRuns(args: Args) {
   const rows = computed<RunRow[]>(() => {
     const running = inState('running').map((run) => toRow(run, 'running'))
     const failed = inState('failed').map((run) => toRow(run, 'failed'))
+    const canceled = inState('cancelled').map((run) => toRow(run, 'cancelled'))
     const queued = inState('waiting').map((run, i) => toRow(run, 'queued', i))
-    return [...running, ...failed, ...queued]
+    return [...running, ...failed, ...canceled, ...queued]
   })
 
   const recents = computed<RecentResult[]>(() =>
@@ -287,35 +288,24 @@ const meta: Meta<Args> = {
     waiting: 2,
     waitingElsewhere: [],
     failed: 0,
+    cancelled: 0,
     limitReported: true,
     live: false,
   },
   render: (args) => ({
     components: {
       ComfyQueueButton,
-      Dialog,
-      DialogContent,
-      DialogOverlay,
-      DialogPortal,
-      DialogTitle,
       QueueStatus,
-      UnifiedPricingTable,
     },
     setup() {
       sessionStorage.removeItem('Comfy.Queue.RunCapacityNoteDismissed')
+      localStorage.removeItem('Comfy.Queue.RunCapacityNoteTimesClosed')
       sessionStorage.removeItem('Comfy.Queue.RunCapacityUpgradeFrom')
-      setBillingCapabilitiesMock({ canSubscribeSelfServe: true })
       useSettingStore().settingValues['Comfy.Queue.StatusToast'] = true
       useSettingStore().settingValues['Comfy.QueueButton.BatchCountLimit'] = 100
       const sim = useSimulatedRuns(args)
-      const plansOpen = ref(false)
       const queueSettings = useQueueSettingsStore()
 
-      watchEffect(() =>
-        setBillingContextMock({
-          plans: personalPlans(sim.plan.value.toUpperCase()),
-        }),
-      )
       watch(() => ({ ...args }), sim.reset, { immediate: true })
       const capacity = computed<RunCapacity | null>(() =>
         args.limitReported
@@ -329,7 +319,7 @@ const meta: Meta<Args> = {
       )
       watchEffect(() => setMockRunCapacity(capacity.value))
       setPaywallMock(() => {
-        plansOpen.value = true
+        window.open(PLANS_URL, '_blank', 'noopener,noreferrer')
       })
       onScopeDispose(() => setMockRunCapacity(null))
 
@@ -343,21 +333,8 @@ const meta: Meta<Args> = {
       ])
 
       useIntervalFn(() => {
-        if (args.live && !plansOpen.value) sim.advance()
+        if (args.live) sim.advance()
       }, TICK_MS)
-
-      function subscribe({ tierKey }: { tierKey: string }) {
-        if (tierKey === 'creator') sim.plan.value = 'Creator'
-        if (tierKey === 'pro') sim.plan.value = 'Pro'
-        plansOpen.value = false
-        sim.startNext()
-      }
-
-      function subscribeTeam() {
-        sim.plan.value = 'Team owner'
-        plansOpen.value = false
-        sim.startNext()
-      }
 
       return {
         workflowCanvas,
@@ -367,11 +344,8 @@ const meta: Meta<Args> = {
         showOnCanvas: (id: string) => (sim.pickedId.value = id),
         clearQueue: () => sim.cancel(({ state }) => state === 'waiting'),
         outcome: sim.outcome,
-        plansOpen,
         recents: sim.recents,
         rows: sim.rows,
-        subscribe,
-        subscribeTeam,
       }
     },
     template: `
@@ -391,17 +365,6 @@ const meta: Meta<Args> = {
           @cancel-all="cancelAll"
           @dismiss-outcome="outcome = null"
         />
-        <Dialog v-model:open="plansOpen">
-          <DialogPortal>
-            <DialogOverlay />
-            <DialogContent size="fit" surface="none" :aria-describedby="undefined">
-              <div class="flex max-h-[90vh] w-[min(1280px,95vw)] flex-col gap-4 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-6 shadow-2xl">
-                <DialogTitle class="m-0 text-center text-2xl">{{ $t('subscription.descriptionWorkspace') }}</DialogTitle>
-                <UnifiedPricingTable @subscribe="subscribe" @subscribe-team="subscribeTeam" />
-              </div>
-            </DialogContent>
-          </DialogPortal>
-        </Dialog>
       </div>
     `,
   }),
@@ -410,7 +373,7 @@ const meta: Meta<Args> = {
 export default meta
 type Story = StoryObj<Args>
 
-/** Two runs wait on the plan. Upgrade opens the plans; picking Pro starts them. */
+/** Two runs wait on the plan. Upgrade opens the plans on Platform; pick `plan` to simulate it. */
 export const RunsWaiting: Story = {}
 
 /** Everything moves: press Run, watch runs finish and the next ones start. */
@@ -463,6 +426,11 @@ export const MixedWaits: Story = {
 
 /** One run breaks and says so; the others keep going. */
 export const OneFails: Story = { args: { running: 2, failed: 1, waiting: 0 } }
+
+/** A stopped run says so until the batch ends. */
+export const OneCanceled: Story = {
+  args: { running: 2, cancelled: 1, waiting: 0 },
+}
 
 /** Nothing runs: the chip opens the recent results. */
 export const NothingRunning: Story = { args: { running: 0, waiting: 0 } }
