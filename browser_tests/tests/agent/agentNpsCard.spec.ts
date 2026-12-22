@@ -1,8 +1,7 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const NPS_STATE_KEY = 'Comfy.AgentPanel.npsSurvey'
 
@@ -16,7 +15,7 @@ test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
 
     test('asks inside the open panel, sends the score, and does not ask again', async ({
       agentPanel,
-      page
+      page,
     }) => {
       await agentPanel.open()
       const card = agentPanel.composerStack.getByTestId('agent-nps-card')
@@ -31,15 +30,15 @@ test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
         .poll(() =>
           page.evaluate(
             (key) => JSON.parse(localStorage.getItem(key) ?? '{}').shownAt,
-            NPS_STATE_KEY
-          )
+            NPS_STATE_KEY,
+          ),
         )
         .toEqual(expect.any(Number))
 
       await agentPanel.close()
       await agentPanel.open()
       await expect(
-        agentPanel.composerStack.getByTestId('agent-nps-card')
+        agentPanel.composerStack.getByTestId('agent-nps-card'),
       ).toHaveCount(0)
     })
   })
@@ -51,7 +50,7 @@ test.describe('Agent score question', { tag: ['@cloud', '@ui'] }, () => {
       await agentPanel.open()
       await expect(agentPanel.composer).toBeVisible()
       await expect(
-        agentPanel.composerStack.getByTestId('agent-nps-card')
+        agentPanel.composerStack.getByTestId('agent-nps-card'),
       ).toHaveCount(0)
     })
   })

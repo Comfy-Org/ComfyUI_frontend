@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed, useId, watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { storeToRefs } from 'pinia'
+import { computed, useId, watch } from 'vue'
+
 import {
   AGENT_NPS_SURVEY_ID,
   agentNpsCompletedTurnTick,
   isAgentNpsSurveyDue,
-  markAgentNpsSurveyShown
+  markAgentNpsSurveyShown,
 } from '@/workbench/extensions/agent/services/agent/agentNpsSurvey'
 import { useAgentNpsSurveyStore } from '@/workbench/extensions/agent/stores/agent/agentNpsSurveyStore'
 
@@ -30,7 +30,7 @@ const visible = computed(
   () =>
     !paused &&
     survey.offer !== 'closed' &&
-    (survey.offer === 'open' || due.value)
+    (survey.offer === 'open' || due.value),
 )
 
 watch(
@@ -44,7 +44,7 @@ watch(
     survey.open()
     telemetry?.trackInAppSurvey('shown', { surveyId: AGENT_NPS_SURVEY_ID })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function send() {
@@ -54,8 +54,8 @@ function send() {
     surveyId: AGENT_NPS_SURVEY_ID,
     responses: {
       score: String(score.value),
-      ...(why && { reason: why })
-    }
+      ...(why && { reason: why }),
+    },
   })
   survey.close()
 }

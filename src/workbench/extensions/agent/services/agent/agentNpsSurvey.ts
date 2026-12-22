@@ -14,7 +14,7 @@ const REASK_AFTER_MS = 90 * 24 * 60 * 60 * 1000
 const surveyStateSchema = z.object({
   turns: z.number().int().nonnegative().catch(0),
   roll: z.number().min(0).lt(1).optional().catch(undefined),
-  shownAt: z.number().optional().catch(undefined)
+  shownAt: z.number().optional().catch(undefined),
 })
 type SurveyState = z.infer<typeof surveyStateSchema>
 

@@ -4,7 +4,7 @@ import {
   agentNpsCompletedTurnTick,
   isAgentNpsSurveyDue,
   markAgentNpsSurveyShown,
-  recordAgentNpsCompletedTurn
+  recordAgentNpsCompletedTurn,
 } from './agentNpsSurvey'
 
 const STATE_KEY = 'Comfy.AgentPanel.npsSurvey'

@@ -1,10 +1,10 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useTelemetry } from '@comfyorg/telemetry'
 import { recordAgentNpsCompletedTurn } from '@/workbench/extensions/agent/services/agent/agentNpsSurvey'
 
 import AgentNpsCard from './AgentNpsCard.vue'
@@ -22,10 +22,10 @@ function renderCard(props: { paused?: boolean } = {}) {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
   return { ...view, user: userEvent.setup() }
 }
@@ -37,7 +37,7 @@ function surveyEvents() {
 function seedSampledUser(turns: number) {
   localStorage.setItem(
     'Comfy.AgentPanel.npsSurvey',
-    JSON.stringify({ turns, roll: 0.1 })
+    JSON.stringify({ turns, roll: 0.1 }),
   )
 }
 
@@ -71,9 +71,9 @@ describe('AgentNpsCard', () => {
     await user.click(screen.getByRole('button', { name: '9 out of 10' }))
     await user.type(
       screen.getByLabelText(
-        'What is the main reason for your score? (optional)'
+        'What is the main reason for your score? (optional)',
       ),
-      '  fast fixes  '
+      '  fast fixes  ',
     )
     await user.click(screen.getByRole('button', { name: 'Send' }))
 
@@ -82,8 +82,8 @@ describe('AgentNpsCard', () => {
       'sent',
       {
         surveyId: 'agent-panel-nps',
-        responses: { score: '9', reason: 'fast fixes' }
-      }
+        responses: { score: '9', reason: 'fast fixes' },
+      },
     ])
   })
 
@@ -95,7 +95,7 @@ describe('AgentNpsCard', () => {
     expect(screen.queryByText(QUESTION)).toBeNull()
     expect(surveyEvents().at(-1)).toEqual([
       'dismissed',
-      { surveyId: 'agent-panel-nps' }
+      { surveyId: 'agent-panel-nps' },
     ])
     first.unmount()
 
@@ -114,7 +114,7 @@ describe('AgentNpsCard', () => {
     expect(screen.getByText(QUESTION)).toBeVisible()
     expect(screen.getByRole('button', { name: '7 out of 10' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
     expect(surveyEvents()).toEqual([['shown', { surveyId: 'agent-panel-nps' }]])
   })
