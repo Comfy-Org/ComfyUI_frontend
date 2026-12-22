@@ -58,14 +58,9 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
-import { noop } from 'es-toolkit'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import {
-  beginGraphLoad,
-  endGraphLoad,
-  isGraphLoading,
-} from '@/core/graph/graphLoadState'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
@@ -3883,140 +3878,6 @@ describe('ComfyApp', () => {
       runImageOutput.recordCachedNodes(promptId, [])
       runImageOutput.observeExecutionCompleted(promptId)
       expect(trackRunImageOutput).not.toHaveBeenCalled()
-    })
-
-    describe('when a virtual node throws while the prompt is built', () => {
-      function queueThrough(graph: LGraph, beforeRejecting: () => unknown) {
-        prepareEmptyPromptQueue(app, graph)
-        useExecutionErrorStore().syncLegacyErrorFlags(graph)
-        vi.mocked(app.graphToPrompt).mockRestore()
-        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
-          true
-        const original = app.graphToPrompt
-        Reflect.set(app, 'graphToPrompt', async (...args: unknown[]) => {
-          try {
-            return await Reflect.apply(original, app, args)
-          } catch (error) {
-            await beforeRejecting()
-            throw error
-          }
-        })
-        onTestFinished(() => {
-          Reflect.deleteProperty(app, 'graphToPrompt')
-        })
-      }
-
-      function addPresetText(graph: LGraph, thrown: unknown) {
-        class PresetText extends LGraphNode {
-          override isVirtualNode = true
-          override applyToGraph() {
-            throw thrown
-          }
-        }
-        const node = new PresetText('Preset Text')
-        node.type = 'PresetText|pysssss'
-        graph.add(node)
-        return node
-      }
-
-      function marked(executionId: string, { message }: Error) {
-        const errors = [
-          { type: 'virtual_node_failed', message, details: message },
-        ]
-        return {
-          nodeErrors: {
-            [executionId]: nodeError(errors, 'PresetText|pysssss'),
-          },
-          overlayOpen: true,
-        }
-      }
-
-      it.for<{
-        when: string
-        arrange: (
-          graph: LGraph,
-          thrown: Error,
-        ) => {
-          expected?: ReturnType<typeof marked>
-          rejection?: unknown
-          beforeRejecting?: () => unknown
-        }
-      }>([
-        {
-          when: 'a pack node throws, marks it',
-          arrange: (graph, thrown) => ({
-            expected: marked(String(addPresetText(graph, thrown).id), thrown),
-          }),
-        },
-        {
-          when: 'a node inside a subgraph throws, marks it by execution id',
-          arrange: (graph, thrown) => {
-            const subgraph = createTestSubgraph({ rootGraph: graph })
-            const inner = addPresetText(subgraph, thrown)
-            const host = createTestSubgraphNode(subgraph)
-            graph.add(host)
-            return { expected: marked(`${host.id}:${inner.id}`, thrown) }
-          },
-        },
-        {
-          when: 'a pack node throws a string, marks nothing',
-          arrange: (graph) => {
-            addPresetText(graph, 'missing preset')
-            return { rejection: 'missing preset' }
-          },
-        },
-        {
-          when: 'a build of another graph rethrows the error, marks nothing',
-          arrange: (graph, thrown) => {
-            addPresetText(graph, thrown)
-            const other = createTestRootGraph()
-            addPresetText(other, thrown)
-            return { beforeRejecting: () => graphToPrompt(other).catch(noop) }
-          },
-        },
-        {
-          when: 'the graph is reloaded in place before the rejection, marks nothing',
-          arrange: (graph, thrown) => {
-            const node = addPresetText(graph, thrown)
-            return {
-              beforeRejecting: () => {
-                beginGraphLoad(graph)
-                graph.remove(node)
-                endGraphLoad(graph)
-              },
-            }
-          },
-        },
-        {
-          when: 'the canvas is cleared before the rejection, marks nothing',
-          arrange: (graph, thrown) => {
-            addPresetText(graph, thrown)
-            return {
-              beforeRejecting: () => {
-                graph.clear()
-                graph.id = crypto.randomUUID()
-              },
-            }
-          },
-        },
-      ])('when $when', async ({ arrange }) => {
-        const graph = createTestRootGraph()
-        const queuedId = toRootGraphId(graph.id)
-        const thrown = new Error("Preset text 'portrait' not found.")
-        const {
-          expected = { nodeErrors: null, overlayOpen: false },
-          rejection = thrown,
-          beforeRejecting = noop,
-        } = arrange(graph, thrown)
-        queueThrough(graph, beforeRejecting)
-
-        await expect(app.queuePrompt(0)).rejects.toBe(rejection)
-
-        expect({
-          nodeErrors: useExecutionErrorStore().nodeErrorsFor(queuedId),
-          overlayOpen: useErrorOverlayStore().isErrorOverlayOpenFor(queuedId),
-        }).toEqual(expected)
-      })
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

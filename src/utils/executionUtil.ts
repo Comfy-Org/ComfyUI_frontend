@@ -1,6 +1,3 @@
-import type { NodeError } from '@comfyorg/api-client/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
@@ -17,6 +14,7 @@ import {
   ExecutableNodeDTO,
   LGraphEventMode,
 } from '@/lib/litegraph/src/litegraph'
+import { recordVirtualNodeFailure } from '@/platform/execution/diagnostics/recordVirtualNodeFailure'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -51,39 +49,6 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
   return value
 }
 
-interface VirtualNodeFailure {
-  rootGraphId: RootGraphId
-  nodeErrors: Record<string, NodeError>
-}
-
-const virtualNodeFailures = new WeakMap<Error, VirtualNodeFailure>()
-
-/** The node errors naming the virtual node whose `applyToGraph` threw `error`. */
-export function virtualNodeFailureOf(
-  error: unknown,
-): VirtualNodeFailure | undefined {
-  return error instanceof Error ? virtualNodeFailures.get(error) : undefined
-}
-
-function tagVirtualNodeFailure(
-  error: unknown,
-  graph: LGraph,
-  { id, type }: Pick<ExecutableLGraphNode, 'id' | 'type'>,
-) {
-  if (!(error instanceof Error)) return
-  const { message } = error
-  virtualNodeFailures.set(error, {
-    rootGraphId: toRootGraphId(graph.id),
-    nodeErrors: {
-      [id]: {
-        class_type: type,
-        dependent_outputs: [],
-        errors: [{ type: 'virtual_node_failed', message, details: message }],
-      },
-    },
-  })
-}
-
 /**
  * Converts the current graph workflow for sending to the API.
  * @note Node widgets are updated before serialization to prepare queueing.
@@ -108,7 +73,7 @@ export const graphToPrompt = async (
       try {
         innerNode.applyToGraph?.()
       } catch (error) {
-        tagVirtualNodeFailure(error, graph, innerNode)
+        recordVirtualNodeFailure(graph, innerNode, error)
         return Promise.reject(error)
       }
     }

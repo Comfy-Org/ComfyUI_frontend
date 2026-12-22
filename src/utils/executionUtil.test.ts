@@ -1,7 +1,15 @@
 import type { CurveData } from '@comfyorg/graph-model/curve'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
 
 import { graphToPrompt } from './executionUtil'
 
@@ -265,6 +273,62 @@ describe('graphToPrompt _meta pack identity', () => {
       expect(output[String(node.id)]._meta).toEqual({
         title: 'FallbackIdentityNode',
         aux_id: 'aux/pack',
+      })
+    },
+  )
+})
+
+describe('graphToPrompt when a virtual node throws', () => {
+  function addThrowingNode(graph: LGraph, thrown: unknown) {
+    const node = makeNode('Preset Text', 'PresetText|pysssss', true)
+    node.type = 'PresetText|pysssss'
+    node.applyToGraph = () => {
+      throw thrown
+    }
+    graph.add(node)
+    return node
+  }
+
+  it.for([
+    {
+      case: 'a top-level node',
+      thrown: new Error('preset missing'),
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+    {
+      case: 'a node inside a subgraph, by execution id',
+      thrown: new Error('preset missing'),
+      add: (graph: LGraph, thrown: unknown) => {
+        const subgraph = createTestSubgraph({ rootGraph: graph })
+        const inner = addThrowingNode(subgraph, thrown)
+        const host = createTestSubgraphNode(subgraph)
+        graph.add(host)
+        return `${host.id}:${inner.id}`
+      },
+    },
+    {
+      case: 'a node that throws a string',
+      thrown: 'preset missing',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+  ])(
+    'marks $case and rejects with the thrown value',
+    async ({ thrown, add }) => {
+      const graph = createTestRootGraph()
+      const executionId = add(graph, thrown)
+
+      await expect(graphToPrompt(graph)).rejects.toBe(thrown)
+
+      const message = 'preset missing'
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+      ).toEqual({
+        [executionId]: nodeError(
+          [{ type: 'exception_during_validation', message, details: message }],
+          'PresetText|pysssss',
+        ),
       })
     },
   )

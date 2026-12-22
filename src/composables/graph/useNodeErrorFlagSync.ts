@@ -18,7 +18,6 @@ function setNodeHasErrors(node: LGraphNode, hasErrors: boolean): void {
     oldValue,
     newValue: hasErrors,
   })
-  node.setDirtyCanvas(true)
 }
 
 /**
@@ -81,6 +80,7 @@ function reconcileNodeErrorFlags(
         !!slot.name && !!ownErrors && hasErrorForSlot(ownErrors, slot.name)
     }
   })
+  rootGraph.setDirtyCanvas(true)
 }
 
 interface NodeErrorFlagSources {

@@ -660,25 +660,6 @@ describe('errorMessageResolver', () => {
     })
   })
 
-  it("names the failed virtual node with the node's own message", () => {
-    expect(
-      resolveRunErrorMessage({
-        kind: 'node_validation',
-        error: nodeValidationError(
-          'virtual_node_failed',
-          undefined,
-          "Preset text 'portrait' not found.",
-        ),
-        nodeDisplayName: 'Preset Text',
-      }),
-    ).toMatchObject({
-      catalogId: 'virtual_node_failed',
-      displayDetails:
-        "Preset Text failed while the workflow was being prepared: Preset text 'portrait' not found.",
-      displayItemLabel: 'Preset Text',
-    })
-  })
-
   it('resolves known prompt errors with run error rules', () => {
     expect(
       resolveRunErrorMessage({
