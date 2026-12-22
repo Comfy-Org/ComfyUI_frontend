@@ -200,20 +200,22 @@ function drain(tab: Tab): WireOpEnvelope[] {
 }
 
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
-  for (const { page, seedIds } of tabs)
-    await expect
-      .poll(
-        async () => {
-          for (const tab of tabs) drain(tab)
-          const doc = documentShape(host)
-          const canvas = await canvasShape(page, seedIds)
-          return JSON.stringify(doc) === JSON.stringify(canvas)
-            ? 'converged'
-            : { doc, canvas }
-        },
-        { timeout: 15_000 },
-      )
-      .toBe('converged')
+  await expect
+    .poll(
+      async () => {
+        for (const tab of tabs) drain(tab)
+        const doc = documentShape(host)
+        const expected = JSON.stringify(doc)
+        const canvases = await Promise.all(
+          tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+        )
+        return canvases.every((canvas) => JSON.stringify(canvas) === expected)
+          ? 'converged'
+          : { doc, canvases }
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('converged')
 }
 
 test.describe(
