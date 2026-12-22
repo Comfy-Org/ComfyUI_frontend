@@ -21,6 +21,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import type { WidgetAugmentation } from '@/platform/extensions/widgetAugmentation'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -61,6 +64,26 @@ function renderDialogHost() {
   return render(GlobalDialog, { global: { plugins: [i18n] } })
 }
 
+function stubNativeInsertText(editor: HTMLTextAreaElement) {
+  function insertText(_command: string, _showUI?: boolean, text?: string) {
+    editor.setRangeText(
+      text ?? '',
+      editor.selectionStart,
+      editor.selectionEnd,
+      'end',
+    )
+    editor.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  }
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'execCommand')
+  })
+}
+
 function openEditor(
   overrides: Partial<Parameters<typeof showTextEditor>[0]> = {},
 ) {
@@ -74,6 +97,30 @@ function openEditor(
     ...overrides,
   })
   return { onEdit, close }
+}
+
+type TextCompletion = Extract<WidgetAugmentation, { kind: 'text-completion' }>
+
+function openCompletionEditor(
+  ...completions: Omit<TextCompletion, 'kind' | 'target'>[]
+) {
+  const target = { nodeType: 'TestNode', widgetName: 'prompt' }
+  const source = ref('')
+  useExtensionStore().registerExtension({
+    name: 'test.completion',
+    widgetAugmentations: completions.map((completion) => ({
+      ...completion,
+      kind: 'text-completion',
+      target,
+    })),
+  })
+  renderDialogHost()
+  openEditor({
+    readText: () => source.value,
+    onEdit: (value) => (source.value = value),
+    augmentationTarget: target,
+  })
+  return screen.findByRole<HTMLTextAreaElement>('textbox')
 }
 
 beforeEach(() => {
@@ -225,6 +272,34 @@ describe('showTextEditor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('offers no suggestions when the caret only moves', async () => {
+    const user = userEvent.setup()
+    const source = ref('a portrait, studio')
+    useExtensionStore().registerExtension(widgetAugmentations)
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: {
+        nodeType: 'DevToolsNodeWithAugmentedTextarea',
+        widgetName: 'prompt',
+      },
+    })
+    const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+
+    await user.pointer({
+      target: editor,
+      offset: source.value.length,
+      keys: '[MouseLeft]',
+    })
+    await user.keyboard('{Home}{End}')
+
+    expect(editor.selectionStart).toBe('a portrait, studio'.length)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(editor).toHaveValue('a portrait, studio\n')
+  })
+
   it.for([
     {
       nodeType: 'DevToolsNodeWithAugmentedTextarea',
@@ -334,6 +409,491 @@ describe('showTextEditor', () => {
     })
   })
 
+  it('shows the label of a suggestion and inserts its text', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      suggest: () => [{ label: 'blue eyes', insert: 'blue_eyes' }, 'blue hair'],
+    })
+    stubNativeInsertText(editor)
+
+    await user.type(editor, 'a, blue')
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue eyes', 'blue hair'])
+    await user.keyboard('{Enter}')
+
+    expect(editor).toHaveValue('a, blue_eyes')
+  })
+
+  it.for([
+    { typed: 'red,blue', expected: 'red,blue eyes' },
+    { typed: 'red;blue', expected: 'red;blue eyes' },
+    { typed: 'red{Enter}blue', expected: 'red\nblue eyes' },
+  ])(
+    'ends the default query at a comma, semicolon or newline: $typed',
+    async ({ typed, expected }) => {
+      const user = userEvent.setup()
+      const editor = await openCompletionEditor({
+        id: 'tags',
+        suggest: (query) =>
+          ['blue eyes'].filter((tag) => tag.startsWith(query)),
+      })
+      stubNativeInsertText(editor)
+
+      await user.type(editor, typed)
+      await user.keyboard('{Enter}')
+
+      expect(editor).toHaveValue(expected)
+    },
+  )
+
+  it('merges identical suggestions from two providers and keeps distinct ones', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor(
+      {
+        id: 'aliases',
+        suggest: () => [
+          { label: 'blue hair', insert: 'blue_hair' },
+          'blue eyes',
+        ],
+      },
+      { id: 'tags', suggest: () => ['blue eyes', 'blue hair'] },
+    )
+    stubNativeInsertText(editor)
+
+    await user.type(editor, 'blue')
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue hair', 'blue eyes', 'blue hair'])
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+    expect(editor).toHaveValue('blue hair')
+  })
+
+  it('does not offer a suggestion with an empty label or insert', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      suggest: () => [
+        { label: 'blue eyes', insert: '' },
+        { label: '', insert: 'blue_hair' },
+        'blue sky',
+      ],
+    })
+
+    await user.type(editor, 'blue')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue sky'])
+  })
+
+  it('skips empty suggestions before keeping the first eight', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      suggest: () => [...Array.from({ length: 8 }, () => ''), 'blue sky'],
+    })
+
+    await user.type(editor, 'blue')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue sky'])
+  })
+
+  it.for([
+    {
+      reason: 'from each provider before merging them',
+      completions: [
+        {
+          id: 'tags',
+          suggest: () => [
+            ...Array.from({ length: 8 }, () => 'blue sky'),
+            'blue hair',
+          ],
+        },
+      ],
+      expected: ['blue sky'],
+    },
+    {
+      reason: 'across providers',
+      completions: [
+        {
+          id: 'first',
+          suggest: () => ['blue 0', 'blue 1', 'blue 2', 'blue 3'],
+        },
+        {
+          id: 'second',
+          suggest: () => ['blue 4', 'blue 5', 'blue 6', 'blue 7', 'blue 8'],
+        },
+      ],
+      expected: Array.from({ length: 8 }, (_, index) => `blue ${index}`),
+    },
+  ])(
+    'keeps at most eight suggestions $reason',
+    async ({ completions, expected }) => {
+      const user = userEvent.setup()
+      await openCompletionEditor(...completions)
+
+      await user.type(await screen.findByRole('textbox'), 'blue')
+
+      expect(
+        screen.getAllByRole('option').map((item) => item.textContent.trim()),
+      ).toEqual(expected)
+    },
+  )
+
+  it('reads each suggestion from the provider only once', async () => {
+    const user = userEvent.setup()
+    function readOnce(value: string) {
+      let read = false
+      return () => {
+        if (read) throw new Error('Suggestion read twice')
+        read = true
+        return value
+      }
+    }
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      suggest: () => {
+        const label = readOnce('blue sky')
+        const insert = readOnce('blue_sky')
+        return [
+          {
+            get label() {
+              return label()
+            },
+            get insert() {
+              return insert()
+            },
+          },
+        ]
+      },
+    })
+    stubNativeInsertText(editor)
+
+    await user.type(editor, 'blue')
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue sky'])
+    await user.keyboard('{Enter}')
+
+    expect(editor).toHaveValue('blue_sky')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('isolates a provider whose options fail when read', async () => {
+    const user = userEvent.setup()
+    const failure = new Error('Options unavailable')
+    const target = { nodeType: 'TestNode', widgetName: 'prompt' }
+    const source = ref('')
+    let typing = false
+    useExtensionStore().registerExtension({
+      name: 'test.completion',
+      widgetAugmentations: [
+        {
+          id: 'failing-options',
+          kind: 'text-completion',
+          target,
+          get delimiters() {
+            if (typing) throw failure
+            return ','
+          },
+          suggest: () => ['blue eyes'],
+        },
+        {
+          id: 'tags',
+          kind: 'text-completion',
+          target,
+          suggest: () => ['blue hair'],
+        },
+      ],
+    })
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: target,
+    })
+    const editor = await screen.findByRole('textbox')
+    typing = true
+
+    await user.type(editor, 'blue')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue hair'])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: {
+        extension: 'test.completion',
+        augmentation: 'failing-options',
+      },
+    })
+  })
+
+  it.for([
+    {
+      reason: 'a malformed ninth suggestion',
+      result: [...Array.from({ length: 8 }, (_, index) => `blue ${index}`), 42],
+    },
+    { reason: 'a suggestion without insert', result: [{ label: 'blue eyes' }] },
+    { reason: 'a result that is not an array', result: 'blue eyes' },
+  ])('isolates a provider that returns $reason', async ({ result }) => {
+    const user = userEvent.setup()
+    const malformed = { id: 'malformed', suggest: () => [] }
+    Reflect.set(malformed, 'suggest', () => result)
+    const editor = await openCompletionEditor(malformed, {
+      id: 'tags',
+      suggest: () => ['blue hair'],
+    })
+
+    await user.type(editor, 'blue')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['blue hair'])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: { extension: 'test.completion', augmentation: 'malformed' },
+    })
+  })
+
+  it('passes the widget and the text after the caret to the provider', async () => {
+    const user = userEvent.setup()
+    const suggest = vi.fn(() => ['blue eyes'])
+    const editor = await openCompletionEditor({ id: 'tags', suggest })
+    await user.type(editor, ', red hair')
+
+    await user.type(editor, 'blue', {
+      initialSelectionStart: 0,
+      initialSelectionEnd: 0,
+    })
+
+    expect(suggest).toHaveBeenLastCalledWith('blue', {
+      widget: { nodeType: 'TestNode', widgetName: 'prompt' },
+      textAfter: ', red hair',
+    })
+  })
+
+  it('refuses a provider that writes to the widget and gives the others it unchanged', async () => {
+    const user = userEvent.setup()
+    const widgetNames = new Set<string>()
+    const editor = await openCompletionEditor(
+      {
+        id: 'rename',
+        suggest: (_query, { widget }) => {
+          Object.assign(widget, { widgetName: 'other' })
+          return []
+        },
+      },
+      {
+        id: 'record',
+        suggest: (_query, { widget }) => {
+          widgetNames.add(widget.widgetName)
+          return []
+        },
+      },
+    )
+
+    await user.type(editor, 'blue')
+
+    expect(widgetNames).toEqual(new Set(['prompt']))
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: { extension: 'test.completion', augmentation: 'rename' },
+    })
+  })
+
+  it('ends the query only at the provider delimiters', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor({
+      id: 'upper',
+      delimiters: '(|',
+      suggest: (query) => [query.toUpperCase()],
+    })
+    stubNativeInsertText(editor)
+
+    await user.type(editor, '(red|a, blue')
+    await user.keyboard('{Enter}')
+
+    expect(editor).toHaveValue('(red|A, BLUE')
+  })
+
+  it('ends the query after a delimiter outside the Basic Multilingual Plane', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      delimiters: '🔹',
+      suggest: (query) => ['blue sky'].filter((tag) => tag.startsWith(query)),
+    })
+    stubNativeInsertText(editor)
+
+    await user.type(editor, 'red🔹blue')
+    await user.keyboard('{Enter}')
+
+    expect(editor).toHaveValue('red🔹blue sky')
+  })
+
+  it('keeps the same suggestion from providers whose queries start at different places', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor(
+      { id: 'phrases', suggest: () => ['sky'] },
+      { id: 'words', delimiters: ' ', suggest: () => ['sky'] },
+    )
+
+    await user.type(editor, 'a, red sk')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['sky', 'sky'])
+  })
+
+  it('does not split a character that shares a code unit with a delimiter', async () => {
+    const user = userEvent.setup()
+    const suggest = vi.fn(() => [])
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      delimiters: '🔹',
+      suggest,
+    })
+
+    await user.type(editor, 'x😀ab')
+
+    expect(suggest).toHaveBeenLastCalledWith('x😀ab', expect.anything())
+  })
+
+  it.for([
+    { keys: '{Enter}', expected: 'a, red sky' },
+    { keys: '{ArrowDown}{Enter}', expected: 'a, red skies' },
+  ])(
+    'replaces only the query of the provider whose suggestion is accepted: $keys',
+    async ({ keys, expected }) => {
+      const user = userEvent.setup()
+      const editor = await openCompletionEditor(
+        { id: 'phrases', suggest: () => ['red sky'] },
+        { id: 'words', delimiters: ' ', suggest: () => ['skies'] },
+      )
+      stubNativeInsertText(editor)
+
+      await user.type(editor, 'a, red sk')
+      await user.keyboard(keys)
+
+      expect(editor).toHaveValue(expected)
+    },
+  )
+
+  it.for([
+    { options: { minQueryLength: 1 }, typed: 'b', expected: ['blue eyes'] },
+    { options: { minQueryLength: 3 }, typed: 'bl', expected: [] },
+    { options: { minQueryLength: 2 }, typed: '😀', expected: [] },
+    { options: { minQueryLength: undefined }, typed: 'b', expected: [] },
+    {
+      options: { minQueryLength: undefined },
+      typed: 'bl',
+      expected: ['blue eyes'],
+    },
+  ])(
+    'offers suggestions once the query reaches minQueryLength: "$typed" with $options',
+    async ({ options, typed, expected }) => {
+      const user = userEvent.setup()
+      const editor = await openCompletionEditor({
+        id: 'tags',
+        ...options,
+        suggest: () => ['blue eyes'],
+      })
+
+      await user.type(editor, typed)
+
+      expect(
+        screen.queryAllByRole('option').map((item) => item.textContent.trim()),
+      ).toEqual(expected)
+    },
+  )
+
+  it('offers the entries of an empty box on a click and inserts the accepted one', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor(
+      {
+        id: 'plot',
+        openOnClick: true,
+        minQueryLength: 0,
+        suggest: (query) => (query === '' ? ['<1:v_label>'] : []),
+      },
+      { id: 'tags', minQueryLength: 1, suggest: () => ['blue eyes'] },
+    )
+    stubNativeInsertText(editor)
+
+    await user.click(editor)
+
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['<1:v_label>'])
+    await user.keyboard('{Enter}')
+    expect(editor).toHaveValue('<1:v_label>')
+  })
+
+  it('opens no suggestions on a click with a word before the caret', async () => {
+    const user = userEvent.setup()
+    const source = ref('a portrait, studio')
+    useExtensionStore().registerExtension(widgetAugmentations)
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: {
+        nodeType: 'DevToolsNodeWithAugmentedTextarea',
+        widgetName: 'prompt',
+      },
+    })
+    const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+
+    await user.pointer({
+      target: editor,
+      offset: source.value.length,
+      keys: '[MouseLeft]',
+    })
+
+    expect(editor.selectionStart).toBe(source.value.length)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.keyboard('{Backspace}')
+    expect(screen.queryAllByRole('option')).toHaveLength(2)
+  })
+
+  it('re-reads an open list with the providers that opened it', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor(
+      {
+        id: 'plot',
+        openOnClick: true,
+        minQueryLength: 0,
+        suggest: () => ['<1:v_label>'],
+      },
+      { id: 'tags', minQueryLength: 1, suggest: () => ['blue eyes'] },
+    )
+    const click = { target: editor, offset: 4, keys: '[MouseLeft]' }
+
+    await user.type(editor, 'blue')
+    await user.pointer(click)
+    await user.keyboard('{End}')
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['<1:v_label>', 'blue eyes'])
+
+    await user.keyboard('{Escape}')
+    await user.pointer(click)
+    await user.pointer(click)
+    await user.keyboard('{End}')
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim()),
+    ).toEqual(['<1:v_label>'])
+  })
+
   it('updates a widget hint from live text and removes it when its extension is disabled', async () => {
     const user = userEvent.setup()
     const source = ref('blue')
@@ -368,22 +928,19 @@ describe('showTextEditor', () => {
     expect(editor).toHaveValue('blue sky')
   })
 
-  it('applies a text action through live editing and locks it when read-only', async () => {
-    const insertText: Document['execCommand'] = (_command, _showUI, text) => {
-      editor.setRangeText(text ?? '')
-      editor.dispatchEvent(new Event('input', { bubbles: true }))
-      return true
-    }
-    Object.defineProperty(document, 'execCommand', {
-      configurable: true,
-      value: insertText,
-    })
-    onTestFinished(() => {
-      Reflect.deleteProperty(document, 'execCommand')
-    })
+  it('applies a text action for its widget through live editing and locks it when read-only', async () => {
     const user = userEvent.setup()
     const source = ref('blue_eyes, soft_focus')
     const readOnly = ref(false)
+    const transform = vi.fn((value: string) => value.replaceAll('_', ' '))
+    const widget = {
+      nodeType: 'TestNode',
+      widgetName: 'prompt',
+      nodeLocator: createNodeLocatorId(
+        'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        toNodeId(5),
+      ),
+    }
     useExtensionStore().registerExtension({
       name: 'test.action',
       widgetAugmentations: [
@@ -392,7 +949,7 @@ describe('showTextEditor', () => {
           kind: 'text-action',
           target: { nodeType: 'TestNode', widgetName: 'prompt' },
           label: 'Normalize tags',
-          transform: (value) => value.replaceAll('_', ' '),
+          transform,
         },
       ],
     })
@@ -401,11 +958,15 @@ describe('showTextEditor', () => {
       readText: () => source.value,
       readOnly: () => readOnly.value,
       onEdit: (value) => (source.value = value),
-      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' },
+      augmentationTarget: widget,
     })
     const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+    stubNativeInsertText(editor)
     await user.click(screen.getByRole('button', { name: 'Normalize tags' }))
 
+    expect(transform).toHaveBeenCalledExactlyOnceWith('blue_eyes, soft_focus', {
+      widget,
+    })
     expect(source.value).toBe('blue eyes, soft focus')
     expect(editor).toHaveValue('blue eyes, soft focus')
     expect(editor).toHaveFocus()

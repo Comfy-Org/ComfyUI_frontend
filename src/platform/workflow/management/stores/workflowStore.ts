@@ -32,6 +32,7 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
   LGraph,
   LGraphNode,
@@ -61,6 +62,7 @@ import type {
 import {
   createLeafNodeExecutionId,
   createNodeLocatorId,
+  isNodeLocatorId,
   parseNodeExecutionId,
   parseNodeLocatorId,
   tryNormalizeNodeExecutionId,
@@ -68,6 +70,7 @@ import {
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 import {
@@ -1337,6 +1340,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const nodeLocatorIdToNodeId = (locatorId: NodeLocatorId): NodeId | null =>
     parseNodeLocatorId(locatorId)?.localNodeId ?? null
 
+  /** The node a locator names in the open root graph `rootGraphId`, else null. */
+  function nodeLocatorIdToNode(
+    locatorId: NodeLocatorId,
+    rootGraphId: RootGraphId,
+  ): LGraphNode | null {
+    const appRoot = useApp().rootGraphOrUndefined
+    const rootGraph =
+      appRoot?.id === rootGraphId
+        ? appRoot
+        : openWorkflows.value.find(
+            (workflow) => workflow.graph?.id === rootGraphId,
+          )?.graph
+    return rootGraph && isNodeLocatorId(locatorId)
+      ? getNodeByLocatorId(rootGraph, locatorId)
+      : null
+  }
+
   /**
    * Convert a NodeLocatorId to an execution ID for a specific context
    * @param locatorId The NodeLocatorId
@@ -1455,6 +1475,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     nodeIdToNodeLocatorId,
     nodeToNodeLocatorId,
     nodeLocatorIdToNodeId,
+    nodeLocatorIdToNode,
     nodeLocatorIdToNodeExecutionId,
   }
 }) satisfies () => WorkflowStore

@@ -3,15 +3,15 @@ import { computed, shallowRef } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type {
+  AugmentedWidget,
   WidgetAugmentation,
-  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 
 const reportedSelectors = new WeakSet<WidgetAugmentation>()
 
 function matches(
   augmentation: WidgetAugmentation,
-  widget: WidgetAugmentationTarget,
+  widget: AugmentedWidget,
 ): boolean {
   const { target } = augmentation
   if (typeof target !== 'function')
@@ -41,16 +41,23 @@ interface Contribution {
 }
 
 export function useWidgetAugmentations(
-  target: () => WidgetAugmentationTarget | undefined,
+  target: () => AugmentedWidget | undefined,
 ) {
   const extensions = useExtensionStore()
   const failed = shallowRef(new Set<WidgetAugmentation>())
   const nodeType = computed(() => target()?.nodeType)
   const widgetName = computed(() => target()?.widgetName)
-  const widget = computed(() =>
+  const nodeLocator = computed(() => target()?.nodeLocator)
+  const rootGraphId = computed(() => target()?.rootGraphId)
+  const widget = computed<AugmentedWidget | undefined>(() =>
     nodeType.value === undefined || widgetName.value === undefined
       ? undefined
-      : { nodeType: nodeType.value, widgetName: widgetName.value },
+      : Object.freeze({
+          nodeType: nodeType.value,
+          widgetName: widgetName.value,
+          nodeLocator: nodeLocator.value,
+          rootGraphId: rootGraphId.value,
+        }),
   )
   const registrations = computed(() => {
     const current = widget.value

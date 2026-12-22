@@ -16,7 +16,11 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { app } from '@/scripts/app'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestRootGraph,
+  setupComplexPromotionFixture,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -26,7 +30,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetTextarea from './WidgetTextarea.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { TEST_WIDGET_GRAPH_ID, registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -439,6 +443,155 @@ describe('WidgetTextarea autocomplete', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(textarea).toHaveAttribute('readonly')
   })
+
+  it('tells a target predicate and a completion provider which node its widget is on', async () => {
+    const user = userEvent.setup()
+    const widget = {
+      nodeType: 'TestNode',
+      widgetName: 'test_textarea',
+      nodeLocator: '1',
+      rootGraphId: TEST_WIDGET_GRAPH_ID,
+    }
+    const target = vi.fn(() => true)
+    const suggest = vi.fn(() => ['blue eyes'])
+    useExtensionStore().registerExtension({
+      name: 'test.VueWidgetLocator',
+      widgetAugmentations: [
+        { id: 'tags', kind: 'text-completion', target, suggest },
+      ],
+    })
+    render(WidgetTextarea, {
+      props: { widgetId: createTextareaWidget(''), nodeType: 'TestNode' },
+      global: { plugins: [i18n] },
+    })
+
+    await user.type(screen.getByRole('textbox'), 'blue')
+
+    expect(await screen.findByRole('listbox')).toBeVisible()
+    expect(target).toHaveBeenCalledWith(widget)
+    expect(suggest).toHaveBeenLastCalledWith('blue', { widget, textAfter: '' })
+  })
+
+  it('tells a text action which node its widget is on', async () => {
+    const user = userEvent.setup()
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.VueWidgetAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: { nodeType: 'TestNode', widgetName: 'test_textarea' },
+          label: 'Speak text',
+          transform,
+        },
+      ],
+    })
+    render(WidgetTextarea, {
+      props: {
+        widgetId: createTextareaWidget('a fox'),
+        modelValue: 'a fox',
+        nodeType: 'TestNode',
+      },
+      global: { plugins: [i18n] },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a fox', {
+      widget: {
+        nodeType: 'TestNode',
+        widgetName: 'test_textarea',
+        nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
+      },
+    })
+  })
+})
+
+describe('WidgetTextarea on a promoted widget', () => {
+  it('tells a text action the host node, as the classic canvas does', async () => {
+    const { hostNode } = setupComplexPromotionFixture()
+    const id = hostNode.widgets[0]?.widgetId
+    assert.exists(id)
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.PromotedWidgetAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: () => true,
+          label: 'Speak text',
+          transform,
+        },
+      ],
+    })
+    render(WidgetTextarea, {
+      props: { widgetId: id, modelValue: '', nodeType: hostNode.type },
+      global: { plugins: [i18n] },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledWith(expect.any(String), {
+      widget: expect.objectContaining({
+        nodeLocator: useWorkflowStore().nodeToNodeLocatorId(hostNode),
+      }),
+    })
+  })
+})
+
+describe('WidgetTextarea shared widget descriptor', () => {
+  it("keeps the locator one pack's action receives when another pack writes to it", async () => {
+    const user = userEvent.setup()
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.A',
+      widgetAugmentations: [
+        {
+          id: 'meddle',
+          kind: 'hint',
+          target: (widget) => {
+            Object.assign(widget, { nodeLocator: 'someone-else' })
+            return false
+          },
+          text: () => '',
+        },
+      ],
+    })
+    useExtensionStore().registerExtension({
+      name: 'test.B',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: { nodeType: 'TestNode', widgetName: 'test_textarea' },
+          label: 'Speak text',
+          transform,
+        },
+      ],
+    })
+    render(WidgetTextarea, {
+      props: {
+        widgetId: createTextareaWidget('a fox'),
+        modelValue: 'a fox',
+        nodeType: 'TestNode',
+      },
+      global: { plugins: [i18n] },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Speak text' }))
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a fox', {
+      widget: {
+        nodeType: 'TestNode',
+        widgetName: 'test_textarea',
+        nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
+      },
+    })
+  })
 })
 
 describe('WidgetTextarea expand to editor', () => {
@@ -497,6 +650,37 @@ describe('WidgetTextarea expand to editor', () => {
     const dialog = await screen.findByRole('dialog')
     return { dialog, editor: within(dialog).getByRole('textbox') }
   }
+
+  it('tells a text action in the editor which node its widget is on', async () => {
+    const transform = vi.fn((value: string) => value)
+    useExtensionStore().registerExtension({
+      name: 'test.EditorAction',
+      widgetAugmentations: [
+        {
+          id: 'speak',
+          kind: 'text-action',
+          target: () => true,
+          label: 'Speak text',
+          transform,
+        },
+      ],
+    })
+    renderWithDialogHost()
+    const { dialog } = await openEditor()
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Speak text' }),
+    )
+
+    expect(transform).toHaveBeenCalledExactlyOnceWith('a portrait', {
+      widget: {
+        nodeType: '',
+        widgetName: 'text',
+        nodeLocator: '1',
+        rootGraphId: TEST_WIDGET_GRAPH_ID,
+      },
+    })
+  })
 
   it.for<{
     state: string

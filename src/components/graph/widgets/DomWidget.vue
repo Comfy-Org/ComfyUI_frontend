@@ -22,7 +22,14 @@
     <TextareaAugmentations
       v-if="widget.type === 'customtext' && isDOMWidget(widget)"
       :element="textareaElement"
-      :target="{ nodeType: widget.node.type ?? '', widgetName: widget.name }"
+      :target="{
+        nodeType: widget.node.type ?? '',
+        widgetName: widget.name,
+        nodeLocator: workflowStore.nodeToNodeLocatorId(widget.node),
+        rootGraphId: widget.node.graph
+          ? toRootGraphId(widget.node.graph.rootGraph.id)
+          : undefined,
+      }"
       :value="String(widget.value ?? '')"
       :enabled="
         widgetState.visible && !widgetState.readonly && !widget.computedDisabled
@@ -37,12 +44,14 @@ import { useElementBounding, useEventListener, whenever } from '@vueuse/core'
 import type { CSSProperties } from 'vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import TextareaAugmentations from '@/renderer/extensions/textEditor/components/TextareaAugmentations.vue'
 import { isComponentWidget, isDOMWidget } from '@/scripts/domWidget'
@@ -54,6 +63,7 @@ const { widgetState } = defineProps<{
   widgetState: DomWidgetState
 }>()
 const widget = widgetState.widget
+const workflowStore = useWorkflowStore()
 
 function textareaElement(): HTMLTextAreaElement | undefined {
   if (!isDOMWidget(widget)) return undefined

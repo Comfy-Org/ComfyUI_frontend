@@ -5,6 +5,7 @@ import type {
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import type {
   ChangeTrackerConstructor,
@@ -86,6 +87,10 @@ export interface WorkflowStore {
   nodeIdToNodeLocatorId: (nodeId: NodeId, subgraph?: Subgraph) => NodeLocatorId
   nodeToNodeLocatorId: (node: LGraphNode) => NodeLocatorId
   nodeLocatorIdToNodeId: (locatorId: NodeLocatorId) => NodeId | null
+  nodeLocatorIdToNode: (
+    locatorId: NodeLocatorId,
+    rootGraphId: RootGraphId,
+  ) => LGraphNode | null
   nodeLocatorIdToNodeExecutionId: (
     locatorId: NodeLocatorId,
     targetSubgraph?: Subgraph,

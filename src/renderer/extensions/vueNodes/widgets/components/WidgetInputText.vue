@@ -77,9 +77,11 @@ import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentat
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import PathCompletionDialog from '@/renderer/extensions/PathCompletionDialog.vue'
 import {
+  widgetHostNodeLocatorId,
   widgetLabel,
   widgetName,
   widgetOptions,
+  widgetRootGraphId,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -121,7 +123,14 @@ const isReadOnly = computed(() =>
 )
 
 const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
-  return nodeType ? { nodeType, widgetName: widgetName(widgetId) } : undefined
+  return nodeType
+    ? {
+        nodeType,
+        widgetName: widgetName(widgetId),
+        nodeLocator: widgetHostNodeLocatorId(widgetId),
+        rootGraphId: widgetRootGraphId(widgetId),
+      }
+    : undefined
 })
 const pathProvider = computed(() => {
   const providers = contributions.value.flatMap(({ augmentation }) =>
