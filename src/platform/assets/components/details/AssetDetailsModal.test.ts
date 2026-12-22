@@ -978,6 +978,28 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toEqual(expectedRows)
     })
 
+    it.for([
+      { assetManagementEnabled: true, lineagePanelEnabled: false, shown: 3 },
+      { assetManagementEnabled: true, lineagePanelEnabled: true, shown: 3 },
+      { assetManagementEnabled: false, lineagePanelEnabled: true, shown: 0 },
+    ])(
+      'shows $shown video rows with asset management $assetManagementEnabled and lineage $lineagePanelEnabled',
+      async ({ shown, ...flags }) => {
+        Object.assign(useFeatureFlags().flags, flags)
+        const metadata = { duration: 63, fps: 24, frame_count: 1510 }
+        const open = asset('clip.mp4', { metadata })
+        await renderModal(open, [open])
+
+        expect(rows()).toHaveLength(shown)
+        expect(
+          info().getByRole('button', { name: 'Open as workflow' }),
+        ).toBeVisible()
+        expect(
+          info().getByRole('button', { name: 'More options' }),
+        ).toBeVisible()
+      },
+    )
+
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
       await renderModal(open, [open])
