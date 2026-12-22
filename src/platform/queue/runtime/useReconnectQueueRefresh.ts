@@ -8,6 +8,7 @@ import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentific
 import { Semaphore, delay, partition, withTimeout } from 'es-toolkit'
 
 import { t } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -278,6 +279,9 @@ export function useReconnectQueueRefresh() {
       followedIds.add(executionStore.activeJobId)
     }
     const followed = [...followedIds]
+    // Nothing to reconcile: on cloud, a reconnect wave after an ingest rollout
+    // would otherwise refetch the job list (and its COUNT query) per browser.
+    if (isCloud && followed.length === 0) return
     await queueStore.updateFresh()
     const activeJobIds = new Set([
       ...queueStore.runningTasks.map((t) => t.jobId),
