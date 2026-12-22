@@ -795,6 +795,30 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(clearSelection).toHaveBeenCalledTimes(2)
     })
 
+    it('closes an open context menu when the search changes', async () => {
+      enableFlags('assets', 'asset_management')
+      const job_id = '11111111-1111-4111-8111-111111111111'
+      useAssetsStore().outputAssets.items = [{ ...folderAsset, id: job_id }]
+      mockServer().fetchApi.mockImplementation(async () =>
+        Response.json({
+          assets: [{ ...folderAsset, name: 'found.png', job_id }],
+          total: 1,
+          has_more: false,
+        }),
+      )
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      expect(await screen.findByRole('menu')).toBeVisible()
+
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(await screen.findByText('found.png')).toBeVisible()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+
     it('sends nothing when a folder is opened before typing pauses', async () => {
       enableFlags('assets', 'asset_management')
       const { requests } = mockServer()

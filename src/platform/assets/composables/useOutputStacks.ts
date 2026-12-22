@@ -1,5 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { computed, ref, toValue } from 'vue'
+import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
@@ -30,25 +30,35 @@ export function useOutputStacks({
   assets,
   search = '',
 }: UseOutputStacksOptions) {
-  const expandedStackKeys = ref<Set<string>>(new Set())
-  const stackChildrenByKey = ref<Record<string, AssetItem[]>>({})
-  const loadingStackKeys = ref<Set<string>>(new Set())
+  const expandedStackJobIds = ref<Set<string>>(new Set())
+  const stackChildrenByJobId = ref<Record<string, AssetItem[]>>({})
+  const loadingStackJobIds = ref<Set<string>>(new Set())
+
+  watch(
+    () => toValue(search),
+    () => {
+      expandedStackJobIds.value = new Set()
+      stackChildrenByJobId.value = {}
+      loadingStackJobIds.value = new Set()
+    },
+    { flush: 'sync' },
+  )
 
   const assetItems = computed<OutputStackListItem[]>(() => {
     const items: OutputStackListItem[] = []
 
     for (const asset of assets.value) {
-      const stackKey = getStackKey(asset)
+      const jobId = getStackJobId(asset)
       items.push({
         id: asset.id,
         asset,
       })
 
-      if (!stackKey || !expandedStackKeys.value.has(stackKey)) {
+      if (!jobId || !expandedStackJobIds.value.has(jobId)) {
         continue
       }
 
-      const children = stackChildrenByKey.value[stackKey] ?? []
+      const children = stackChildrenByJobId.value[jobId] ?? []
       for (const child of children) {
         items.push({
           id: child.id,
@@ -65,56 +75,58 @@ export function useOutputStacks({
     assetItems.value.map((item) => item.asset),
   )
 
-  function getStackKey(asset: AssetItem): string | null {
+  function getStackJobId(asset: AssetItem): string | null {
     const metadata = getOutputAssetMetadata(asset.user_metadata)
     if (!metadata || (metadata.outputCount ?? 0) <= 1) return null
-    return JSON.stringify([toValue(search), metadata.jobId])
+    return metadata.jobId
   }
 
   function isStackExpanded(asset: AssetItem): boolean {
-    const stackKey = getStackKey(asset)
-    if (!stackKey) return false
-    return expandedStackKeys.value.has(stackKey)
+    const jobId = getStackJobId(asset)
+    if (!jobId) return false
+    return expandedStackJobIds.value.has(jobId)
   }
 
   async function toggleStack(asset: AssetItem) {
-    const stackKey = getStackKey(asset)
-    if (!stackKey) return
+    const jobId = getStackJobId(asset)
+    if (!jobId) return
 
-    if (expandedStackKeys.value.has(stackKey)) {
-      const next = new Set(expandedStackKeys.value)
-      next.delete(stackKey)
-      expandedStackKeys.value = next
+    if (expandedStackJobIds.value.has(jobId)) {
+      const next = new Set(expandedStackJobIds.value)
+      next.delete(jobId)
+      expandedStackJobIds.value = next
       return
     }
 
-    if (!stackChildrenByKey.value[stackKey]?.length) {
-      if (loadingStackKeys.value.has(stackKey)) {
+    if (!stackChildrenByJobId.value[jobId]?.length) {
+      if (loadingStackJobIds.value.has(jobId)) {
         return
       }
-      const nextLoading = new Set(loadingStackKeys.value)
-      nextLoading.add(stackKey)
-      loadingStackKeys.value = nextLoading
+      const nextLoading = new Set(loadingStackJobIds.value)
+      nextLoading.add(jobId)
+      loadingStackJobIds.value = nextLoading
 
+      const requestedSearch = toValue(search)
       const children = await resolveStackChildren(asset)
+      if (toValue(search) !== requestedSearch) return
 
-      const afterLoading = new Set(loadingStackKeys.value)
-      afterLoading.delete(stackKey)
-      loadingStackKeys.value = afterLoading
+      const afterLoading = new Set(loadingStackJobIds.value)
+      afterLoading.delete(jobId)
+      loadingStackJobIds.value = afterLoading
 
       if (!children.length) {
         return
       }
 
-      stackChildrenByKey.value = {
-        ...stackChildrenByKey.value,
-        [stackKey]: children,
+      stackChildrenByJobId.value = {
+        ...stackChildrenByJobId.value,
+        [jobId]: children,
       }
     }
 
-    const nextExpanded = new Set(expandedStackKeys.value)
-    nextExpanded.add(stackKey)
-    expandedStackKeys.value = nextExpanded
+    const nextExpanded = new Set(expandedStackJobIds.value)
+    nextExpanded.add(jobId)
+    expandedStackJobIds.value = nextExpanded
   }
 
   async function resolveStackChildren(asset: AssetItem): Promise<AssetItem[]> {

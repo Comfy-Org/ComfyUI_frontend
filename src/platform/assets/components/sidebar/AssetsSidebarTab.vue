@@ -488,8 +488,6 @@ const setServerSearch = useDebounceFn(
   () => (searchQuery.value.trim() ? SERVER_SEARCH_DEBOUNCE_MS : 0),
 )
 
-// Both watchers are sync so that a tab change also clears the server search
-// before the new tab's list is created, which would otherwise request the old one.
 watch(
   activeTab,
   () => {
@@ -638,7 +636,10 @@ watch(
   { immediate: true },
 )
 
-watch(appliedServerSearch, clearSelection)
+watch(appliedServerSearch, () => {
+  clearSelection()
+  hideContextMenu()
+})
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
   const assetList = assets ?? visibleAssets.value
