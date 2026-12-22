@@ -31,14 +31,11 @@
       :capacity
       note-only
       flat
-      class="shrink-0 rounded-lg bg-secondary p-3"
+      class="relative my-1.5 shrink-0 rounded-lg bg-secondary p-3 before:absolute before:-inset-x-1.5 before:-top-1.5 before:border-t before:border-border/50"
       @upgrade="emit('upgrade')"
     />
 
-    <div
-      class="-mx-1.5 mt-1.5 shrink-0 border-t border-border/50"
-      aria-hidden
-    />
+    <div class="-mx-1.5 shrink-0 border-t border-border/50" aria-hidden />
     <div
       class="-mb-1.5 flex h-11 shrink-0 items-center justify-between gap-2 px-1"
       data-testid="queue-status-panel-footer"
