@@ -161,7 +161,12 @@ import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
+import {
+  unrefElement,
+  useAsyncState,
+  useDebounceFn,
+  useElementVisibility,
+} from '@vueuse/core'
 import {
   computed,
   defineAsyncComponent,
@@ -387,7 +392,16 @@ const sortBy = ref<MediaAssetSortOption>('newest')
 const isServerSorted = computed(
   () => flags.assetsEnabled && flags.assetManagementEnabled,
 )
-const sortedAssets = useServerSortedAssets(activeTab, sortBy, isServerSorted)
+const serverSearch = ref('')
+const appliedServerSearch = computed(() =>
+  isServerSorted.value ? serverSearch.value : '',
+)
+const sortedAssets = useServerSortedAssets(
+  activeTab,
+  sortBy,
+  serverSearch,
+  isServerSorted,
+)
 const currentAssets = computed(
   () =>
     sortedAssets.value ??
@@ -463,8 +477,31 @@ const baseAssets = computed(() => {
 const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
   useMediaAssetFiltering(baseAssets, {
     sortBy,
-    isSorted: () => isServerSorted.value && !isInFolderView.value,
+    isServerQueried: () => isServerSorted.value && !isInFolderView.value,
   })
+
+const SERVER_SEARCH_DEBOUNCE_MS = 300
+const setServerSearch = useDebounceFn(
+  (search: string) => {
+    if (!isInFolderView.value) serverSearch.value = search
+  },
+  () => (searchQuery.value.trim() ? SERVER_SEARCH_DEBOUNCE_MS : 0),
+)
+
+watch(
+  activeTab,
+  () => {
+    searchQuery.value = ''
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => (isInFolderView.value ? undefined : searchQuery.value.trim()),
+  (search) => {
+    if (search !== undefined) void setServerSearch(search)
+  },
+  { flush: 'sync' },
+)
 
 const {
   assetItems: listViewAssetItems,
@@ -473,6 +510,7 @@ const {
   toggleStack: toggleListViewStack,
 } = useOutputStacks({
   assets: filteredAssets,
+  search: appliedServerSearch,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
@@ -592,13 +630,16 @@ watch(
   activeTab,
   () => {
     clearSelection()
-    // Clear search when switching tabs
-    searchQuery.value = ''
     // Reset pagination state when tab changes
     if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true },
 )
+
+watch(appliedServerSearch, () => {
+  clearSelection()
+  hideContextMenu()
+})
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
   const assetList = assets ?? visibleAssets.value

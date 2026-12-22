@@ -1,6 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { computed, ref } from 'vue'
-import type { Ref } from 'vue'
+import { computed, ref, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -14,6 +14,7 @@ export type OutputStackListItem = {
 
 type UseOutputStacksOptions = {
   assets: Ref<AssetItem[]>
+  search?: MaybeRefOrGetter<string>
 }
 
 function withParentCanModify(
@@ -25,10 +26,25 @@ function withParentCanModify(
   return { ...child, can_modify: canModify }
 }
 
-export function useOutputStacks({ assets }: UseOutputStacksOptions) {
+export function useOutputStacks({
+  assets,
+  search = '',
+}: UseOutputStacksOptions) {
   const expandedStackJobIds = ref<Set<string>>(new Set())
   const stackChildrenByJobId = ref<Record<string, AssetItem[]>>({})
   const loadingStackJobIds = ref<Set<string>>(new Set())
+
+  let searchCount = 0
+  watch(
+    () => toValue(search),
+    () => {
+      searchCount++
+      expandedStackJobIds.value = new Set()
+      stackChildrenByJobId.value = {}
+      loadingStackJobIds.value = new Set()
+    },
+    { flush: 'sync' },
+  )
 
   const assetItems = computed<OutputStackListItem[]>(() => {
     const items: OutputStackListItem[] = []
@@ -92,7 +108,9 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
       nextLoading.add(jobId)
       loadingStackJobIds.value = nextLoading
 
+      const requestedDuring = searchCount
       const children = await resolveStackChildren(asset)
+      if (searchCount !== requestedDuring) return
 
       const afterLoading = new Set(loadingStackJobIds.value)
       afterLoading.delete(jobId)
