@@ -173,7 +173,9 @@ function pointerLabel(
   nodeTitle: string,
 ) {
   const count = unseen.value.length
-  const oneClient = unseen.value.every((u) => u.client.id === latest.client.id)
+  const oneClient = unseen.value.every(
+    (u) => u.client.label === latest.client.label,
+  )
   if (!oneClient) return t('outsideAgentEdits.nodesEdited', { count })
   return count === 1
     ? t('outsideAgentEdits.editedNode', {

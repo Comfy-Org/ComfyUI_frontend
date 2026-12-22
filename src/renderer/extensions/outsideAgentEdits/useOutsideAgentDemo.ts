@@ -30,10 +30,16 @@ const DEMO_CLIENT_NAMES: Record<string, string> = {
 const demoClientKey =
   new URLSearchParams(window.location.search).get('outsideAgentDemo') ?? ''
 
-/** Any other value (e.g. `?outsideAgentDemo=Zed`) plays as an unknown client. */
+/**
+ * `?outsideAgentDemo=none` plays a client that sends no name. Any other value
+ * (e.g. `?outsideAgentDemo=Zed`) plays as an unknown client with that name.
+ */
 export function demoClient(key = demoClientKey): OutsideClient {
-  const name = DEMO_CLIENT_NAMES[key.toLowerCase()] ?? (key || 'claude-code')
-  return resolveOutsideClient({ name })
+  const lower = key.toLowerCase()
+  if (lower === 'none') return resolveOutsideClient(undefined)
+  return resolveOutsideClient(
+    DEMO_CLIENT_NAMES[lower] ?? (key || 'claude-code'),
+  )
 }
 const STEP_GAP_MS = 1800
 
