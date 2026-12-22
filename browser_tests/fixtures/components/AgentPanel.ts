@@ -1,10 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-import { escapeRegExp } from 'es-toolkit'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import frMessages from '@/locales/fr/main.json' with { type: 'json' }
-
 import type { AgentAdmissionDenialMock } from '@e2e/fixtures/data/agent/agentAdmissionDenials'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
@@ -12,6 +5,12 @@ import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import frMessages from '@/locales/fr/main.json' with { type: 'json' }
 
 type AgentAttachmentOutcome =
   | 'attached'
@@ -24,31 +23,63 @@ const HAND_OVER_TIMEOUT = 5_000
 export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
+  public readonly reportAttachmentChips: Locator
   public readonly closeButton: Locator
+  public readonly chatControls: Locator
   public readonly composer: Locator
   public readonly composerAssetSection: Locator
   public readonly composerPromptArea: Locator
   public readonly composerStack: Locator
+  public readonly consentAcceptButton: Locator
+  public readonly consentContactFormButton: Locator
+  public readonly consentDialog: Locator
+  public readonly consentLoadError: Locator
+  public readonly consentRejectButton: Locator
+  public readonly conversation: Locator
+  public readonly conversationNewChatButton: Locator
   public readonly copiedButton: Locator
   public readonly copyReportButton: Locator
   public readonly creditsExhaustedPaywall: Locator
   public readonly creditTransitionNotice: Locator
   public readonly debugHeading: Locator
+  public readonly deletePendingButton: Locator
   public readonly dockedPanel: Locator
   public readonly dockedPanelShell: Locator
+  public readonly feedbackButton: Locator
   public readonly fileInput: Locator
+  public readonly footer: Locator
+  public readonly historyButton: Locator
+  public readonly historyRecentRegion: Locator
+  public readonly historyWorkflowsRegion: Locator
+  public readonly hostFenceNotice: Locator
+  public readonly inlinePaywallCard: Locator
+  public readonly loadFailedMessage: Locator
+  public readonly loadRetryButton: Locator
+  public readonly lowAllowanceNotice: Locator
+  public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
+  public readonly pendingSendError: Locator
+  public readonly referenceMenu: Locator
+  public readonly replyAssetThumbnails: Locator
+  public readonly replyAssetTiles: Locator
   public readonly resizeHandle: Locator
+  public readonly retryPendingButton: Locator
   public readonly root: Locator
   public readonly scrollAssetsRight: Locator
   public readonly sendButton: Locator
+  public readonly sendingSpinner: Locator
   public readonly serverLogsSwitch: Locator
   public readonly settingsSwitch: Locator
   public readonly stopButton: Locator
   public readonly suggestedPrompts: Locator
+  public readonly thinkingShortenedNotices: Locator
+  public readonly turnWaitBusyRow: Locator
+  public readonly turnWaitNotice: Locator
+  public readonly turnWaitNoticeDismissButton: Locator
+  public readonly turnWaitStartingRow: Locator
+  public readonly userMessageBubbles: Locator
   private readonly toasts: ToastHelper
-  public readonly workflowPicker: Locator
   public readonly workflowSwitch: Locator
   public readonly workSummary: Locator
 
@@ -59,73 +90,166 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.activityTrace)
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
+    this.reportAttachmentChips = this.attachmentChips.and(
+      page.locator('[data-attachment-name$="-report.md"]'),
+    )
     this.closeButton = this.root
-      .locator('header')
+      .locator('section > header')
+      .first()
       .getByRole('button', { name: enMessages.g.close, exact: true })
       .or(
-        this.root.locator('header').getByRole('button', {
+        this.root.locator('section > header').first().getByRole('button', {
           name: frMessages.g.close,
-          exact: true
-        })
+          exact: true,
+        }),
       )
+    this.chatControls = this.root.getByTestId('agent-panel-chat-controls')
     this.composer = this.root.getByRole('textbox', {
-      name: AGENT_COMPOSER_LABEL
+      name: AGENT_COMPOSER_LABEL,
     })
     this.composerStack = this.root.getByTestId('agent-composer-stack')
     this.composerAssetSection = this.root.getByTestId('composer-asset-section')
     this.composerPromptArea = this.root.getByTestId('composer-inline-input')
+    this.consentDialog = page.getByRole('dialog', {
+      name: enMessages.agent.consent.title,
+    })
+    this.consentAcceptButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.accept,
+    })
+    this.consentContactFormButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.contactForm,
+    })
+    this.consentLoadError = this.consentDialog.getByRole('alert')
+    this.consentRejectButton = this.consentDialog.getByRole('button', {
+      name: enMessages.agent.consent.reject,
+    })
+    this.conversation = this.root.getByTestId('agent-conversation')
+    this.conversationNewChatButton = this.conversation.getByRole('button', {
+      name: enMessages.agent.newChat,
+      exact: true,
+    })
     this.copiedButton = this.root.getByRole('button', { name: 'Copied' })
     this.copyReportButton = this.root.getByRole('button', {
-      name: 'Copy full report'
+      name: 'Copy full report',
     })
     this.creditsExhaustedPaywall = this.root.getByRole('alert').filter({
-      hasText: enMessages.agent.paywall.title
+      hasText: enMessages.agent.paywall.title,
     })
     this.creditTransitionNotice = this.root.getByTestId(
-      'agent-credit-transition-notice'
+      'agent-credit-transition-notice',
     )
     this.debugHeading = this.root.getByText('CRDT debug', { exact: true })
+    this.deletePendingButton = this.conversation.getByRole('button', {
+      name: enMessages.g.delete,
+      exact: true,
+    })
     this.dockedPanel = page.getByTestId('docked-agent-panel')
     this.dockedPanelShell = page.getByTestId('docked-agent-panel-shell')
+    this.feedbackButton = page.getByRole('button', {
+      name: enMessages.agent.feedbackCaption,
+    })
     this.fileInput = this.root.getByTestId('agent-file-input')
+    this.footer = this.root.getByTestId('agent-panel-footer')
+    this.historyButton = this.root.getByRole('button', {
+      name: enMessages.agent.showChatHistory,
+    })
+    this.historyRecentRegion = this.root.getByRole('region', {
+      name: enMessages.agent.historyRecent,
+    })
+    this.historyWorkflowsRegion = this.root.getByRole('region', {
+      name: enMessages.agent.workflows,
+    })
+    this.hostFenceNotice = this.root.getByTestId('agent-host-fence-notice')
+    this.inlinePaywallCard = this.conversation.getByRole('alert').filter({
+      hasText: enMessages.agent.paywall.title,
+    })
+    this.loadFailedMessage = this.dockedPanelShell.getByText(
+      enMessages.agent.loadFailed,
+    )
+    this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
+      name: enMessages.g.retry,
+    })
+    this.lowAllowanceNotice = this.composerStack.getByRole('status', {
+      name: enMessages.agent.lowAllowanceNoticeLabel,
+    })
+    this.newChatButton = this.root.locator('header').getByRole('button', {
+      name: enMessages.agent.newChat,
+      exact: true,
+    })
     this.nodeSelectionBanner = page.getByTestId('node-selection-mode-banner')
     this.openButton = page.getByRole('button', {
       name: enMessages.agent.entryButton,
-      exact: true
+      exact: true,
     })
+    this.pendingSendError = this.root.getByTestId('pending-send-error')
+    this.referenceMenu = this.root.getByTestId('agent-reference-menu')
+    this.replyAssetThumbnails = this.root.getByRole('img', {
+      name: /^mesh-\d+/,
+    })
+    this.replyAssetTiles = this.root.getByRole('button', { name: /^mesh-\d+$/ })
     this.resizeHandle = page.getByTestId('agent-panel-resize-handle')
+    this.retryPendingButton = this.conversation.getByRole('button', {
+      name: enMessages.g.retry,
+      exact: true,
+    })
     this.scrollAssetsRight = this.root.getByRole('button', {
-      name: enMessages.g.scrollRight
+      name: enMessages.g.scrollRight,
     })
     this.sendButton = this.root.getByRole('button', {
-      name: enMessages.agent.send
+      name: enMessages.agent.send,
     })
+    this.sendingSpinner = this.root.getByTestId('pending-send-spinner')
     this.serverLogsSwitch = this.root.getByRole('switch', {
-      name: 'Server logs'
+      name: 'Server logs',
     })
     this.settingsSwitch = this.root.getByRole('switch', { name: 'Settings' })
     this.stopButton = this.root.getByRole('button', {
       name: enMessages.agent.stop,
-      exact: true
+      exact: true,
     })
-    /**
-     * Includes hidden buttons: the compact empty state keeps every suggestion
-     * in the DOM and hides the overflow, so a visible-only locator cannot tell
-     * "hidden" from "never rendered". Resolved by position rather than by
-     * prompt text, which varies with distribution and starter-prompt variant.
-     */
     this.suggestedPrompts = this.root
       .getByTestId('suggested-prompts')
       .getByRole('button', { includeHidden: true })
-    this.workflowPicker = this.root.getByRole('button', {
-      name: enMessages.agent.switchWorkflow
+    this.thinkingShortenedNotices = this.root.getByTestId(
+      TestIds.agent.thinkingShortened,
+    )
+    this.turnWaitNotice = this.composerStack.getByRole('status')
+    this.turnWaitNoticeDismissButton = this.turnWaitNotice.getByRole('button', {
+      name: enMessages.agent.dismiss,
+      exact: true,
     })
+    this.turnWaitStartingRow = this.conversation.getByText(
+      enMessages.agent.turnWaitStarting,
+      { exact: true },
+    )
+    this.turnWaitBusyRow = this.conversation.getByText(
+      enMessages.agent.turnWaitBusy,
+      { exact: true },
+    )
+    this.userMessageBubbles = this.root.getByTestId('user-message-bubble')
     this.workflowSwitch = this.root.getByRole('switch', {
-      name: 'Workflow JSON'
+      name: 'Workflow JSON',
     })
     this.workSummary = this.root.getByRole('button', {
-      name: new RegExp(`^${escapeRegExp(enMessages.agent.worked)}`)
+      name: new RegExp(
+        `^(${[
+          enMessages.agent.worked,
+          enMessages.agent.workedNotConfirmedOnCanvas,
+        ]
+          .map(escapeRegExp)
+          .join('|')})`,
+      ),
     })
+  }
+
+  async openChatFromHistory(title: string): Promise<void> {
+    await this.historyButton.click()
+    const row = this.historyRecentRegion.getByRole('button', {
+      name: title,
+      exact: true,
+    })
+    await expect(row).toBeEnabled()
+    await row.click()
   }
 
   async scrollAssetsToEnd(): Promise<void> {
@@ -138,17 +262,23 @@ export class AgentPanel {
       const target = await this.composerAssetSection.evaluate((element) =>
         Math.min(
           element.scrollWidth - element.clientWidth,
-          element.scrollLeft + element.clientWidth
-        )
+          element.scrollLeft + element.clientWidth,
+        ),
       )
       await this.scrollAssetsRight.click()
       await expect
         .poll(() =>
-          this.composerAssetSection.evaluate((element) => element.scrollLeft)
+          this.composerAssetSection.evaluate((element) => element.scrollLeft),
         )
         .toBeCloseTo(target, 0)
     }
     await expect(this.scrollAssetsRight).toBeDisabled()
+  }
+
+  thinkingShortenedNoticeIn(roundText: string): Locator {
+    return this.activityRows
+      .filter({ hasText: roundText })
+      .getByTestId(TestIds.agent.thinkingShortened)
   }
 
   activityRow(label: string): Locator {
@@ -162,20 +292,20 @@ export class AgentPanel {
   previewAssetButton(name: string): Locator {
     return this.attachmentChip(name).getByRole('button', {
       name: enMessages.agent.previewAsset.replace('{name}', name),
-      exact: true
+      exact: true,
     })
   }
 
   async expectAttachmentFullyVisible(name: string): Promise<void> {
     const tray = this.root.getByRole('region', {
       name: enMessages.assetBrowser.assets,
-      exact: true
+      exact: true,
     })
     await expect
       .poll(async () => {
         const [card, viewport] = await Promise.all([
           this.attachmentChip(name).boundingBox(),
-          tray.boundingBox()
+          tray.boundingBox(),
         ])
         return (
           !!card &&
@@ -205,7 +335,7 @@ export class AgentPanel {
       return code < 0x20 || code === 0x7f ? `\\${code.toString(16)} ` : char
     })
     return this.attachmentChips.and(
-      this.page.locator(`[data-attachment-name="${escaped}"]`)
+      this.page.locator(`[data-attachment-name="${escaped}"]`),
     )
   }
 
@@ -214,7 +344,7 @@ export class AgentPanel {
     if (!box) throw new Error('Agent panel is not visible')
     return {
       preserveNativePropagation: true,
-      dropPosition: { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      dropPosition: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
     }
   }
 
@@ -224,17 +354,38 @@ export class AgentPanel {
 
   async dropGeneratedFile(
     dragDrop: DragDropHelper,
-    generatedFile: { name: string; type: string; byteLength: number }
+    generatedFile: { name: string; type: string; byteLength: number },
   ): Promise<void> {
     await dragDrop.dragAndDropGeneratedFile(
       generatedFile,
-      await this.dropOptions()
+      await this.dropOptions(),
     )
+  }
+
+  /** Drops a file on the panel without the canvas drag-and-drop harness. */
+  async dispatchFileDrop(file: {
+    name: string
+    type: string
+    contents: string
+  }): Promise<void> {
+    const dataTransfer = await this.page.evaluateHandle(
+      ({ name, type, contents }) => {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File([contents], name, { type }))
+        return transfer
+      },
+      file,
+    )
+    try {
+      await this.root.dispatchEvent('drop', { dataTransfer })
+    } finally {
+      await dataTransfer.dispose()
+    }
   }
 
   async handOverAttachment(
     fileName: string,
-    route: () => Promise<void>
+    route: () => Promise<void>,
   ): Promise<AgentAttachmentOutcome> {
     await route()
     const toastReading = (messages: string[]): Locator =>
@@ -244,7 +395,7 @@ export class AgentPanel {
         .replace('{name}', fileName)
         .split('{limit}')[0]
         .trimEnd(),
-      enMessages.agent.attachmentUploadFailed.replace('{name}', fileName)
+      enMessages.agent.attachmentUploadFailed.replace('{name}', fileName),
     ]
 
     return await Promise.any([
@@ -256,17 +407,17 @@ export class AgentPanel {
         .waitFor({ state: 'visible', timeout: HAND_OVER_TIMEOUT })
         .then(() => 'refused' as const),
       toastReading([
-        enMessages.toastMessages.fileLoadError.replace('{fileName}', fileName)
+        enMessages.toastMessages.fileLoadError.replace('{fileName}', fileName),
       ])
         .first()
         .waitFor({ state: 'visible', timeout: HAND_OVER_TIMEOUT })
-        .then(() => 'workflowError' as const)
+        .then(() => 'workflowError' as const),
     ]).catch(() => 'ignored' as const)
   }
 
   async removeAllAttachments(): Promise<void> {
     const removeName = new RegExp(
-      `^${escapeRegExp(enMessages.agent.removeAsset.replace('{name}', ''))}`
+      `^${escapeRegExp(enMessages.agent.removeAsset.replace('{name}', ''))}`,
     )
     for (let count = await this.attachmentChips.count(); count > 0; count--) {
       const chip = this.attachmentChips.first()
@@ -278,7 +429,27 @@ export class AgentPanel {
   }
 
   async open(timeout?: number): Promise<Locator> {
-    if (await this.root.isVisible()) return this.root
+    return this.openUntilVisible(this.root, timeout)
+  }
+
+  /** Opens the panel until its dock is on screen, whatever the dock draws. */
+  async openDock(timeout?: number): Promise<Locator> {
+    return this.openUntilVisible(this.dockedPanel, timeout)
+  }
+
+  /** Clicks the entry from a known-closed state, for flows the panel never reaches. */
+  async openFromClosed(): Promise<void> {
+    await expect(this.openButton).toBeVisible()
+    if ((await this.openButton.getAttribute('aria-pressed')) === 'true')
+      await this.close()
+    await this.openButton.click()
+  }
+
+  private async openUntilVisible(
+    target: Locator,
+    timeout?: number,
+  ): Promise<Locator> {
+    if (await target.isVisible()) return target
 
     const dropClickIfAlreadyOpen = await this.openButton.evaluateHandle(
       (button) => {
@@ -288,24 +459,24 @@ export class AgentPanel {
         }
         button.addEventListener('click', listener, true)
         return listener
-      }
+      },
     )
     try {
       await expect(async () => {
-        if (await this.root.isVisible()) return
+        if (await target.isVisible()) return
         await this.openButton.click({ timeout: 1_000 })
       }).toPass({ timeout })
     } finally {
       await this.openButton.evaluate(
         (button, listener) =>
           button.removeEventListener('click', listener, true),
-        dropClickIfAlreadyOpen
+        dropClickIfAlreadyOpen,
       )
       await dropClickIfAlreadyOpen.dispose()
     }
 
-    await expect(this.root).toBeVisible({ timeout })
-    return this.root
+    await expect(target).toBeVisible({ timeout })
+    return target
   }
 
   async close(): Promise<void> {
@@ -323,7 +494,7 @@ export class AgentPanel {
   async resizeTo(width: number, target: Locator = this.root): Promise<void> {
     const [panelBox, handleBox] = await Promise.all([
       target.boundingBox(),
-      this.resizeHandle.boundingBox()
+      this.resizeHandle.boundingBox(),
     ])
     if (!panelBox || !handleBox) {
       throw new Error('Agent panel and resize handle must be visible')
@@ -335,7 +506,7 @@ export class AgentPanel {
     await this.page.mouse.down()
     await this.page.mouse.move(
       handleCenterX - (width - panelBox.width),
-      handleY
+      handleY,
     )
     await this.page.mouse.up()
     await expect(target).toHaveCSS('width', `${width}px`)
@@ -343,7 +514,7 @@ export class AgentPanel {
 
   async suggestedPromptVisibility(): Promise<boolean[]> {
     return this.suggestedPrompts.evaluateAll((buttons) =>
-      buttons.map((button) => getComputedStyle(button).display !== 'none')
+      buttons.map((button) => getComputedStyle(button).display !== 'none'),
     )
   }
 
@@ -356,30 +527,11 @@ export class AgentPanel {
       .toEqual(expected)
   }
 
-  /**
-   * Picks the target without waiting for the picker label, which settles only
-   * once the target's save completes.
-   */
-  async chooseWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.workflowPicker.click()
-    await this.page.getByRole('menuitemradio', { name, exact: true }).click()
-  }
-
-  async selectWorkflow(name: string = 'Unsaved Workflow'): Promise<void> {
-    await this.chooseWorkflow(name)
-    await expect(this.workflowPicker).toHaveText(name)
-    await this.page.mouse.move(0, 0)
-    await this.workflowPicker.blur()
-    await expect(
-      this.page.getByRole('tooltip').filter({ visible: true })
-    ).toHaveCount(0)
-  }
-
   /** Denies every turn POST with this admission denial for the rest of the test. */
   async rejectEveryTurn({
     status,
     body,
-    retryAfterSeconds
+    retryAfterSeconds,
   }: AgentAdmissionDenialMock): Promise<void> {
     // Scoped to POST so the agent fixture's GET handler still serves history.
     await this.page.route('**/api/agent/threads/*/messages', async (route) => {
@@ -389,7 +541,7 @@ export class AgentPanel {
       await route.fulfill({
         ...jsonRoute(body),
         status,
-        headers: { 'Retry-After': String(retryAfterSeconds) }
+        headers: { 'Retry-After': String(retryAfterSeconds) },
       })
     })
   }
@@ -402,7 +554,7 @@ export class AgentPanel {
   async reload(): Promise<void> {
     await this.page.reload()
     await expect(
-      this.page.getByTestId(TestIds.topbar.integratedTabBarActions)
+      this.page.getByTestId(TestIds.topbar.integratedTabBarActions),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 30_000 })
     await expect(this.root).toBeVisible({ timeout: 30_000 })
   }
@@ -412,7 +564,7 @@ export class AgentPanel {
     const box = await this.composerPromptArea.boundingBox()
     if (!box) throw new Error('Composer prompt area is not visible')
     await this.composerPromptArea.click({
-      position: { x: 8, y: box.height - 6 }
+      position: { x: 8, y: box.height - 6 },
     })
   }
 
@@ -421,9 +573,38 @@ export class AgentPanel {
     await this.sendButton.click()
   }
 
+  async expectUserMessages(prompts: string[]): Promise<void> {
+    await expect(this.userMessageBubbles).toHaveText(prompts)
+  }
+
+  async expectTurnSettled(): Promise<void> {
+    await expect(
+      this.stopButton,
+      'the active turn must settle before another turn is composed',
+    ).toHaveCount(0)
+    await expect(this.composer).toHaveText('')
+  }
+
+  async expectTourCard(
+    title: string,
+    description: string,
+    progress: string,
+  ): Promise<Locator> {
+    const card = this.page.getByRole('dialog', { name: title, exact: true })
+    await expect(card).toBeVisible()
+    await expect(card).toHaveAccessibleDescription(description)
+    await expect(card.getByText(progress, { exact: true })).toBeVisible()
+    await expect(this.page.getByTestId('agent-coach-spotlight')).toBeVisible()
+    await expect(card).toBeInViewport({ ratio: 1 })
+    return card
+  }
+
+  tourSkipButton(card: Locator): Locator {
+    return card.getByRole('button', { name: enMessages.agent.skip })
+  }
+
   async enterNodeSelectionMode(): Promise<void> {
     await this.open()
-    await this.selectWorkflow()
     await this.root
       .getByRole('button', { name: enMessages.agent.addToPrompt })
       .click()

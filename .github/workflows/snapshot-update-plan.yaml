@@ -41,6 +41,11 @@ on:
       unavailable:
         description: Why the E2E run cannot supply the snapshots
         value: ${{ jobs.harvest.outputs.unavailable }}
+      missing:
+        description: Comma-separated E2E jobs that left no snapshot updates to commit
+        value: ${{ jobs.harvest.outputs.missing }}
+
+permissions: {}
 
 jobs:
   setup:
@@ -55,7 +60,7 @@ jobs:
     steps:
       - name: Verify sender permissions
         if: github.event_name == 'issue_comment' && github.event.comment.user.login == 'github-actions[bot]'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -68,7 +73,7 @@ jobs:
 
       - name: Get PR info
         id: pr-info
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ github.event.number || github.event.issue.number }}
         with:
@@ -86,7 +91,7 @@ jobs:
             core.setOutput('branch', pr.head.ref)
             core.setOutput('head-sha', pr.head.sha)
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/actions/upsert-comment-section
           persist-credentials: false
@@ -112,6 +117,7 @@ jobs:
     outputs:
       run-id: ${{ steps.harvest.outputs.run-id }}
       unavailable: ${{ steps.harvest.outputs.unavailable }}
+      missing: ${{ steps.harvest.outputs.missing }}
     steps:
       - name: Find the E2E run's snapshot updates
         id: harvest
@@ -131,9 +137,11 @@ jobs:
             exit 0
           }
 
-          run_id=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/${E2E_WORKFLOW}/runs" \
-            -f head_sha="$HEAD_SHA" -f branch="$BRANCH" -f event=pull_request -F per_page=20 \
-            --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0].id // empty')
+          run_id=$(gh api --paginate --slurp -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/${E2E_WORKFLOW}/runs" \
+            -f head_sha="$HEAD_SHA" -f branch="$BRANCH" -f event=pull_request -F per_page=100 |
+            jq -r '[.[].workflow_runs[]
+              | select((.display_title // "") | startswith("E2E metadata for ") | not)
+              | select(.conclusion != "cancelled" and .conclusion != "skipped")][0].id // empty')
           if [ -z "$run_id" ]; then
             unavailable "No E2E run exists for ${HEAD_SHA} on ${BRANCH}."
           fi
@@ -146,19 +154,34 @@ jobs:
           fi
           [ "$watch_status" -eq 0 ] || exit "$watch_status"
 
-          conclusions=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name | startswith(env.JOB_PREFIX)) | .conclusion')
-          if printf '%s' "$conclusions" | grep -qvE '^(success|failure|skipped)$'; then
+          jobs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+            --jq '.jobs[]
+              | select(.name | startswith(env.JOB_PREFIX))
+              | select((.steps | length) == 0 or any(.steps[]; .name == "Upload snapshot updates"))
+              | {id, name, conclusion}')
+          if [ "$(jq -s 'map(select(.conclusion | IN("success", "failure", "skipped") | not)) | length' <<< "$jobs")" -gt 0 ]; then
             unavailable "Some ${JOB_PREFIX} jobs in ${run_url} did not finish."
           fi
-          ran=$(printf '%s' "$conclusions" | grep -cE '^(success|failure)$' || true)
-          artifacts=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100" \
-            --jq '.artifacts[] | select((.name | startswith(env.ARTIFACT_PREFIX)) and (.expired | not)) | .name' | wc -l)
+          ran=$(jq -s 'map(select(.conclusion | IN("success", "failure"))) | length' <<< "$jobs")
           if [ "$ran" -eq 0 ]; then
             unavailable "No ${JOB_PREFIX} jobs ran in ${run_url}."
           fi
-          if [ "$artifacts" -ne "$ran" ]; then
-            unavailable "${artifacts} of ${ran} ${JOB_PREFIX} jobs in ${run_url} left a usable ${ARTIFACT_PREFIX}* artifact."
+
+          artifacts=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select((.name | startswith(env.ARTIFACT_PREFIX)) and (.expired | not)) | .name')
+          if [ -z "$artifacts" ]; then
+            unavailable "None of the ${ran} ${JOB_PREFIX} jobs in ${run_url} left a usable ${ARTIFACT_PREFIX}* artifact."
+          fi
+
+          missing=$(jq -rs --arg artifacts "$artifacts" '
+            ($artifacts | split("\n")) as $names
+            | map(select(.conclusion | IN("success", "failure"))
+              | select((.id | tostring) as $id | $names | any(endswith("-" + $id)) | not)
+              | .name)
+            | join(", ")' <<< "$jobs")
+          if [ -n "$missing" ]; then
+            echo "::warning::These ${JOB_PREFIX} jobs in ${run_url} left no usable ${ARTIFACT_PREFIX}* artifact, so their screenshots are not checked: ${missing}"
+            echo "missing=${missing}" >> "$GITHUB_OUTPUT"
           fi
 
           echo "run-id=${run_id}" >> "$GITHUB_OUTPUT"

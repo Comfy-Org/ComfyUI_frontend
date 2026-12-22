@@ -3,11 +3,12 @@ import {
   defaultFillSpec,
   fillSpecStamp,
   normalizeFillSpec,
-  renderFillBitmap
+  renderFillBitmap,
 } from '#/fill'
 import { generateId } from '#/id'
 import { defaultMode } from '#/mode'
-import type { FillData, Rect } from '#/node'
+import type { FillData } from '#/node'
+import type { CompactRect as Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeKind, RenderNodeCtx } from '#/nodeKind'
 
 const bitmapCache = new Map<
@@ -18,7 +19,7 @@ const bitmapCache = new Map<
 export function fillBitmap(
   node: FillData,
   w: number,
-  h: number
+  h: number,
 ): HTMLCanvasElement | null {
   const stamp = `${fillSpecStamp(node.fill)}|${w}x${h}`
   const hit = bitmapCache.get(node.id)
@@ -47,10 +48,10 @@ export const fillKind: NodeKind<FillData> = {
       locks: init.locks ?? {
         content: false,
         position: false,
-        visibility: false
+        visibility: false,
       },
       fill: init.fill ? normalizeFillSpec(init.fill) : defaultFillSpec(),
-      mask: init.mask
+      mask: init.mask,
     }
   },
 
@@ -66,7 +67,7 @@ export const fillKind: NodeKind<FillData> = {
       y: 0,
       w: ctx.region.w,
       h: ctx.region.h,
-      rotation: 0
+      rotation: 0,
     })
   },
 
@@ -76,5 +77,5 @@ export const fillKind: NodeKind<FillData> = {
 
   hitTest(): boolean {
     return false
-  }
+  },
 }

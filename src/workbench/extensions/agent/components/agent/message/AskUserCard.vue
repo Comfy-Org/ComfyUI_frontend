@@ -1,13 +1,13 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
-
 import type { AskUserPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { choosableCount } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+
 import AskUserAnswer from './AskUserAnswer.vue'
 import AskUserCheckboxOptions from './AskUserCheckboxOptions.vue'
 import AskUserRadioOptions from './AskUserRadioOptions.vue'
@@ -28,26 +28,26 @@ const otherText = ref('')
 
 const replacesSelection = computed(() => part.maxSelections === 1)
 const requiredSingleChoice = computed(
-  () => replacesSelection.value && part.minSelections > 0
+  () => replacesSelection.value && part.minSelections > 0,
 )
 const trimmedOther = computed(() =>
-  part.allowOther ? otherText.value.trim() : ''
+  part.allowOther ? otherText.value.trim() : '',
 )
 const count = computed(
-  () => selected.value.length + (trimmedOther.value ? 1 : 0)
+  () => selected.value.length + (trimmedOther.value ? 1 : 0),
 )
 const atMax = computed(() => count.value >= part.maxSelections)
 const canSubmit = computed(
   () =>
     !answering &&
     count.value >= part.minSelections &&
-    count.value <= part.maxSelections
+    count.value <= part.maxSelections,
 )
 
 function boundsHint(
   min: number,
   max: number,
-  choosable: number
+  choosable: number,
 ): string | undefined {
   if (min > 0) {
     if (min === max) return t('agent.askUser.chooseExactly', { min })
@@ -65,14 +65,14 @@ function boundsHint(
 const hint = computed(() =>
   requiredSingleChoice.value || part.resolution
     ? undefined
-    : boundsHint(part.minSelections, part.maxSelections, choosableCount(part))
+    : boundsHint(part.minSelections, part.maxSelections, choosableCount(part)),
 )
 
 const promptId = `${baseId}-prompt`
 const hintId = `${baseId}-hint`
 const otherId = `${baseId}-other`
 const otherDescribedBy = computed(() =>
-  hint.value ? `${promptId} ${hintId}` : promptId
+  hint.value ? `${promptId} ${hintId}` : promptId,
 )
 
 const singleValue = computed(() => selected.value[0])
@@ -98,13 +98,13 @@ const otherModel = computed({
   set: (value: string | number | undefined) => {
     otherText.value = String(value ?? '')
     if (replacesSelection.value && otherText.value.trim()) selected.value = []
-  }
+  },
 })
 
 const otherDisabled = computed(
   () =>
     answering ||
-    (!replacesSelection.value && atMax.value && !trimmedOther.value)
+    (!replacesSelection.value && atMax.value && !trimmedOther.value),
 )
 
 const IME_PROCESS_KEY_CODE = 229
@@ -137,7 +137,7 @@ function submit(): void {
     part.askId,
     trimmedOther.value
       ? { selected: chosen, other_text: trimmedOther.value }
-      : { selected: chosen }
+      : { selected: chosen },
   )
 }
 </script>
@@ -151,7 +151,7 @@ function submit(): void {
     <div class="flex min-w-0 flex-col gap-0.5 text-sm/5">
       <p
         :id="promptId"
-        class="m-0 font-medium wrap-break-word whitespace-pre-line text-foreground"
+        class="m-0 font-medium wrap-break-word whitespace-pre-line"
       >
         {{ part.prompt }}
       </p>
@@ -172,7 +172,7 @@ function submit(): void {
         :model-value="singleValue"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :disabled="answering"
         @update:model-value="chooseSingle"
       />
@@ -182,7 +182,7 @@ function submit(): void {
         :model-value="selected"
         :options="part.options"
         :id-prefix="baseId"
-        :labelled-by="promptId"
+        :labeled-by="promptId"
         :described-by="hint ? hintId : undefined"
         :disabled="answering"
         :full="!replacesSelection && atMax"
@@ -190,7 +190,7 @@ function submit(): void {
       />
 
       <div v-if="part.allowOther" class="flex flex-col gap-1 px-2 text-sm/5">
-        <label :for="otherId" class="text-foreground">
+        <label :for="otherId">
           {{ t('agent.askUser.other') }}
         </label>
         <Input

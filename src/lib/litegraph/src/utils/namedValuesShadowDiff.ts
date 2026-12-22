@@ -1,6 +1,5 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { isEqual } from 'es-toolkit'
-
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
 
 export interface NamedValuesShadowDiffResult {
   mismatchWidgetCount: number
@@ -13,31 +12,33 @@ export interface LegacyWidgetShadowEntry {
   value: unknown
 }
 
+/** Pairs each serialized widget with the value `configure()` assigns it positionally. */
 export function computeLegacyWidgetShadow(
   widgets: readonly IBaseWidget[],
-  widgetsValues: unknown[] | undefined
+  widgetsValues: ArrayLike<unknown> | undefined,
 ): LegacyWidgetShadowEntry[] {
   const shadow: LegacyWidgetShadowEntry[] = []
   if (!widgetsValues) return shadow
 
+  const positional = Array.from(widgetsValues)
   let i = 0
   for (const [widgetIndex, widget] of widgets.entries()) {
     if (widget.serialize === false) continue
-    if (i >= widgetsValues.length) break
-    shadow.push({ widgetIndex, name: widget.name, value: widgetsValues[i++] })
+    if (i >= positional.length) break
+    shadow.push({ widgetIndex, name: widget.name, value: positional[i++] })
   }
   return shadow
 }
 
 export function diffNamedValuesShadow(
   named: Record<string, unknown>,
-  legacy: readonly LegacyWidgetShadowEntry[]
+  legacy: readonly LegacyWidgetShadowEntry[],
 ): NamedValuesShadowDiffResult | null {
   if (legacy.length === 0) return null
 
   const legacyNames = new Set(legacy.map((entry) => entry.name))
   const namedOnlyCount = Object.keys(named).filter(
-    (name) => !legacyNames.has(name)
+    (name) => !legacyNames.has(name),
   ).length
 
   const mismatchWidgetCount =
@@ -46,6 +47,6 @@ export function diffNamedValuesShadow(
 
   return {
     mismatchWidgetCount,
-    checkedWidgetCount: legacy.length + namedOnlyCount
+    checkedWidgetCount: legacy.length + namedOnlyCount,
   }
 }

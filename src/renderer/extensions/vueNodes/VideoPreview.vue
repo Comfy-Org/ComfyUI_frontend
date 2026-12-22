@@ -25,7 +25,7 @@
       >
         <i class="mb-2 icon-[lucide--video-off] size-12" />
         <p class="text-sm">
-          {{ $t('g.videoFailedToLoad') }}
+          {{ $t(videoFailureMessageKey([errorCode])) }}
         </p>
         <p class="mt-1 text-xs">
           {{ getVideoFilename(currentVideoUrl) }}
@@ -41,11 +41,13 @@
       <!-- Main Video -->
       <video
         v-if="!videoError"
+        ref="videoEl"
+        data-testid="main-video"
         :src="currentVideoUrl"
         :class="
           cn(
             'absolute inset-0 size-full object-contain',
-            showLoader && 'invisible'
+            showLoader && 'invisible',
           )
         "
         preload="metadata"
@@ -70,7 +72,7 @@
           :aria-label="$t('g.downloadVideo')"
           @click="handleDownload"
         >
-          <i class="icon-[lucide--download] size-4" />
+          <i class="icon-[lucide--download]" />
         </Button>
 
         <!-- Close Button -->
@@ -82,7 +84,7 @@
           :aria-label="$t('g.removeVideo')"
           @click="handleRemove"
         >
-          <i class="icon-[lucide--x] size-4" />
+          <i class="icon-[lucide--x]" />
         </Button>
       </div>
 
@@ -98,7 +100,7 @@
           :aria-label="
             $t('g.viewVideoOfTotal', {
               index: index + 1,
-              total: imageUrls.length
+              total: imageUrls.length,
             })
           "
           @click="setCurrentIndex(index)"
@@ -106,7 +108,6 @@
       </div>
     </div>
 
-    <!-- Video Dimensions -->
     <div class="mt-2 text-center text-muted-foreground">
       <span
         v-if="videoError"
@@ -115,25 +116,34 @@
       >
         {{ $t('g.errorLoadingVideo') }}
       </span>
-      <span v-else-if="showLoader"> {{ $t('g.loading') }}... </span>
-      <span v-else>
-        {{ actualDimensions || $t('g.calculatingDimensions') }}
-      </span>
+      <template v-else>
+        {{
+          showLoader
+            ? `${$t('g.loading')}...`
+            : actualDimensions || $t('g.calculatingDimensions')
+        }}
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import Button from '@/components/ui/button/Button.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { computed, ref, watch } from 'vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  MEDIA_LOAD_TIMEOUT,
+  videoFailureMessageKey,
+} from '@/composables/node/useNodeImage'
+import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@/types/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 
 interface VideoPreviewProps {
   /** Array of video URLs to display */
@@ -143,6 +153,8 @@ interface VideoPreviewProps {
 }
 
 const props = defineProps<VideoPreviewProps>()
+
+const HAVE_METADATA = 1
 
 const { t } = useI18n()
 const nodeOutputStore = useNodeOutputStore()
@@ -154,8 +166,12 @@ const isFocused = ref(false)
 const actualDimensions = ref<string | null>(null)
 const videoError = ref(false)
 const showLoader = ref(false)
+const errorCode = ref<number>()
+let loadTimeout: ReturnType<typeof setTimeout> | undefined
+let stallReportedUrl: string | undefined
 
 const videoWrapperEl = ref<HTMLDivElement>()
+const videoEl = ref<HTMLVideoElement>()
 
 // Computed values
 const currentVideoUrl = computed(() => props.imageUrls[currentIndex.value])
@@ -183,7 +199,7 @@ watch(
     videoError.value = false
     showLoader.value = newUrls.length > 0
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Event handlers
@@ -197,19 +213,83 @@ const handleVideoLoad = (event: Event) => {
   }
 }
 
-const handleVideoError = () => {
+const handleVideoError = (event: Event) => {
   showLoader.value = false
   videoError.value = true
   actualDimensions.value = null
+  errorCode.value =
+    event.target instanceof HTMLVideoElement
+      ? event.target.error?.code
+      : undefined
+
+  const failedUrl = currentVideoUrl.value
+  if (!failedUrl || failedUrl === stallReportedUrl) return
+  const mediaErrorCode = errorCode.value
+  void describeImageLoadFailure(failedUrl).then((metadata) => {
+    useTelemetry()?.trackImageLoadFailed({
+      ...metadata,
+      source: 'node_video_preview',
+      attempts: 1,
+      timed_out: false,
+      media_error_code: mediaErrorCode,
+    })
+  })
 }
+
+const handleLoadStalled = (stalledUrl: string, video?: HTMLVideoElement) => {
+  loadTimeout = undefined
+  showLoader.value = false
+
+  if (video && video.readyState >= HAVE_METADATA) {
+    if (video.videoWidth && video.videoHeight) {
+      actualDimensions.value = `${video.videoWidth} x ${video.videoHeight}`
+    }
+    return
+  }
+
+  stallReportedUrl = stalledUrl
+  void describeImageLoadFailure(stalledUrl).then((metadata) => {
+    useTelemetry()?.trackImageLoadFailed({
+      ...metadata,
+      source: 'node_video_preview',
+      attempts: 1,
+      timed_out: true,
+    })
+  })
+}
+
+watch(
+  [showLoader, currentVideoUrl],
+  ([loading, url]) => {
+    if (loadTimeout !== undefined) {
+      clearTimeout(loadTimeout)
+      loadTimeout = undefined
+    }
+    if (!loading || !url) return
+    stallReportedUrl = undefined
+    loadTimeout = setTimeout(
+      () => handleLoadStalled(url, videoEl.value),
+      MEDIA_LOAD_TIMEOUT,
+    )
+  },
+  { immediate: true },
+)
+
+onScopeDispose(() => {
+  if (loadTimeout !== undefined) clearTimeout(loadTimeout)
+})
+
+watch(videoError, (hasError, hadError) => {
+  if (hadError && !hasError) stallReportedUrl = undefined
+})
 
 const handleDownload = () => {
   try {
-    downloadFile(currentVideoUrl.value)
+    downloadFile(currentVideoUrl.value, undefined, 'node_preview')
   } catch (error) {
     useToast().error(t('g.error'), {
       description: t('g.failedToDownloadVideo'),
-      duration: 3000
+      duration: 3000,
     })
   }
 }
@@ -255,7 +335,7 @@ const getNavigationDotClass = (index: number) =>
     'size-2 cursor-pointer rounded-full border-0 transition-all duration-200',
     index === currentIndex.value
       ? 'bg-foreground'
-      : 'bg-foreground/50 hover:bg-foreground/80'
+      : 'bg-foreground/50 hover:bg-foreground/80',
   )
 
 const handleKeyDown = (event: KeyboardEvent) => {
@@ -267,7 +347,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
       setCurrentIndex(
         currentIndex.value > 0
           ? currentIndex.value - 1
-          : props.imageUrls.length - 1
+          : props.imageUrls.length - 1,
       )
       break
     case 'ArrowRight':
@@ -275,7 +355,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
       setCurrentIndex(
         currentIndex.value < props.imageUrls.length - 1
           ? currentIndex.value + 1
-          : 0
+          : 0,
       )
       break
     case 'Home':
@@ -291,7 +371,10 @@ const handleKeyDown = (event: KeyboardEvent) => {
 
 const getVideoFilename = (url: string): string => {
   try {
-    return new URL(url).searchParams.get('filename') || 'Unknown file'
+    return (
+      new URL(url, window.location.href).searchParams.get('filename') ||
+      'Unknown file'
+    )
   } catch {
     return 'Invalid URL'
   }

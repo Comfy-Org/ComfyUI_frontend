@@ -11,7 +11,7 @@ function withoutAppSrcAlias(alias: AliasOptions = []): Alias[] {
     ? alias
     : Object.entries(alias).map(([find, replacement]) => ({
         find,
-        replacement
+        replacement,
       }))
   return entries.filter(({ find }) => find !== '@')
 }
@@ -19,23 +19,26 @@ function withoutAppSrcAlias(alias: AliasOptions = []): Alias[] {
 const config: StorybookConfig = {
   stories: [
     '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../apps/website/src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
+    '../packages/design-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../packages/account-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
   ],
-  staticDirs: ['../public', '../apps/website/public'],
+  staticDirs: [
+    '../public',
+    {
+      from: '../packages/design-system/src/components/media/__fixtures__/compare',
+      to: '/compare-fixtures',
+    },
+  ],
   addons: ['@storybook/addon-docs', '@storybook/addon-mcp'],
   framework: {
     name: '@storybook/vue3-vite',
-    options: {}
+    options: {},
   },
   async viteFinal(config) {
-    // Use dynamic import to avoid CJS deprecation warning
     const { mergeConfig } = await import('vite')
     const { default: tailwindcss } = await import('@tailwindcss/vite')
-
-    // Remove import-map plugins and replace the inherited Vue plugin below.
     if (config.plugins) {
       config.plugins = config.plugins
-        // Type guard: ensure we have valid plugin objects with names
         .filter(
           (plugin): plugin is NonNullable<typeof plugin> & { name: string } => {
             return (
@@ -45,132 +48,120 @@ const config: StorybookConfig = {
               'name' in plugin &&
               typeof plugin.name === 'string'
             )
-          }
+          },
         )
         .filter(
           (plugin) =>
-            !plugin.name.includes('import-map') && plugin.name !== 'vite:vue'
+            !plugin.name.includes('import-map') && plugin.name !== 'vite:vue',
         )
     }
 
     config.resolve = {
       ...config.resolve,
-      alias: withoutAppSrcAlias(config.resolve?.alias)
+      alias: withoutAppSrcAlias(config.resolve?.alias),
     }
 
     return mergeConfig(config, {
       plugins: [
-        // Keep public asset URLs intact so staticDirs can serve them directly.
         vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
         tailwindcss(),
         Icons({
           compiler: 'vue3',
           customCollections: {
             comfy: FileSystemIconLoader(
-              process.cwd() + '/packages/design-system/src/icons'
-            )
-          }
+              process.cwd() + '/packages/design-system/src/icons',
+            ),
+          },
         }),
         Components({
-          dts: false, // Disable dts generation in Storybook
+          dts: false,
           resolvers: [
             IconsResolver({
-              customCollections: ['comfy']
-            })
+              customCollections: ['comfy'],
+            }),
           ],
           dirs: [
             process.cwd() + '/src/components',
             process.cwd() + '/src/layout',
-            process.cwd() + '/src/views'
+            process.cwd() + '/src/views',
           ],
           deep: true,
-          extensions: ['vue']
-        })
+          extensions: ['vue'],
+        }),
       ],
       server: {
-        allowedHosts: true
+        allowedHosts: true,
       },
       resolve: {
         tsconfigPaths: true,
         alias: [
           {
-            find: '@comfyorg/website',
-            replacement: process.cwd() + '/apps/website'
+            find: '@comfyorg/design-system/css/style.css',
+            replacement: process.cwd() + '/.storybook/style.css',
           },
           {
-            find: 'astro:env/client',
-            replacement: process.cwd() + '/apps/website/src/test/astroEnv.ts'
-          },
-          {
-            find: /^\/animations\//,
-            replacement: process.cwd() + '/apps/website/public/animations/'
-          },
-          {
-            find: /^\/icons\//,
-            replacement: process.cwd() + '/apps/website/public/icons/'
-          },
-          {
-            find: '@/composables/queue/useJobList',
-            replacement: process.cwd() + '/src/storybook/mocks/useJobList.ts'
-          },
-          {
-            find: '@/composables/queue/useJobActions',
-            replacement: process.cwd() + '/src/storybook/mocks/useJobActions.ts'
-          },
-          {
-            find: '@/composables/billing/useBillingContext',
+            find: '@/platform/queue/composables/useJobList',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useBillingContext.ts'
+              process.cwd() + '/src/platform/queue/testing/useJobList.ts',
+          },
+          {
+            find: '@/platform/billing/composables/useBillingContext',
+            replacement:
+              process.cwd() + '/src/storybook/mocks/useBillingContext.ts',
+          },
+          {
+            find: '@/platform/billing/composables/useBillingUI',
+            replacement: process.cwd() + '/src/storybook/mocks/useBillingUI.ts',
           },
           {
             find: '@/composables/useFeatureFlags',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useFeatureFlags.ts'
+              process.cwd() + '/src/storybook/mocks/useFeatureFlags.ts',
           },
           {
             find: '@/platform/workspace/composables/useWorkspaceUI',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts'
+              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts',
           },
           {
-            find: '@/platform/workspace/composables/useBillingCapabilities',
+            find: '@/platform/billing/composables/useBillingCapabilities',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useBillingCapabilities.ts'
+              process.cwd() + '/src/storybook/mocks/useBillingCapabilities.ts',
           },
           {
             find: '@/platform/workspace/stores/teamWorkspaceStore',
             replacement:
-              process.cwd() + '/src/storybook/mocks/teamWorkspaceStore.ts'
+              process.cwd() + '/src/storybook/mocks/teamWorkspaceStore.ts',
           },
           {
-            find: '@/composables/auth/useCurrentUser',
+            find: '@/platform/auth/composables/useCurrentUser',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useCurrentUser.ts'
+              process.cwd() + '/src/storybook/mocks/useCurrentUser.ts',
           },
           {
             find: '@/platform/workspace/composables/useWorkspaceUI',
             replacement:
-              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts'
+              process.cwd() + '/src/storybook/mocks/useWorkspaceUI.ts',
           },
           {
             find: '@/base/credits/comfyCredits',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/creditsUtil.ts'
+              '/packages/shared-frontend-utils/src/creditsUtil.ts',
           },
           {
             find: '@/utils/formatUtil',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/formatUtil.ts'
+              '/packages/shared-frontend-utils/src/formatUtil.ts',
           },
           {
             find: '@/utils/networkUtil',
             replacement:
               process.cwd() +
-              '/packages/shared-frontend-utils/src/networkUtil.ts'
-          }
-        ]
+              '/packages/shared-frontend-utils/src/networkUtil.ts',
+          },
+        ],
       },
       build: {
         copyPublicDir: false,
@@ -178,17 +169,15 @@ const config: StorybookConfig = {
           treeshake: false,
           output: {
             keepNames: true,
-            strictExecutionOrder: true
+            strictExecutionOrder: true,
           },
           onwarn: (warning, warn) => {
-            // Suppress specific warnings
             if (
               warning.code === 'UNUSED_EXTERNAL_IMPORT' &&
               warning.message.includes('resolveComponent')
             ) {
               return
             }
-            // Suppress Storybook font asset warnings
             if (
               warning.code === 'UNRESOLVED_IMPORT' &&
               warning.message.includes('nunito-sans')
@@ -196,11 +185,11 @@ const config: StorybookConfig = {
               return
             }
             warn(warning)
-          }
+          },
         },
-        chunkSizeWarningLimit: 1000
-      }
+        chunkSizeWarningLimit: 1000,
+      },
     } satisfies InlineConfig)
-  }
+  },
 }
 export default config

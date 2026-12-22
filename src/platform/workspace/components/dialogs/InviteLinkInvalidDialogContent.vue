@@ -17,8 +17,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@/components/ui/button/Button.vue'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const dialogStore = useDialogStore()

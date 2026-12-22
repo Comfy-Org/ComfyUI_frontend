@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import type { SecretMetadata } from '@/platform/secrets/types'
+
 import SecretListItem from './SecretListItem.vue'
 
 vi.mock(import('@/platform/secrets/providers'), () => ({
@@ -13,7 +13,7 @@ vi.mock(import('@/platform/secrets/providers'), () => ({
     if (provider === 'civitai') return 'Civitai'
     return ''
   },
-  getProviderLogo: () => undefined
+  getProviderLogo: () => undefined,
 }))
 
 const i18n = createI18n({
@@ -24,14 +24,15 @@ const i18n = createI18n({
     en: {
       g: {
         edit: 'Edit',
-        delete: 'Delete'
+        delete: 'Delete',
+        loading: 'Loading',
       },
       secrets: {
         createdAt: 'Created {date}',
-        lastUsed: 'Last used {date}'
-      }
-    }
-  }
+        lastUsed: 'Last used {date}',
+      },
+    },
+  },
 })
 
 function formatExpectedDate(dateString: string): string {
@@ -39,7 +40,7 @@ function formatExpectedDate(dateString: string): string {
 }
 
 function createMockSecret(
-  overrides: Partial<SecretMetadata> = {}
+  overrides: Partial<SecretMetadata> = {},
 ): SecretMetadata {
   return {
     id: 'secret-1',
@@ -47,7 +48,7 @@ function createMockSecret(
     provider: 'huggingface',
     created_at: '2024-01-15T10:00:00Z',
     updated_at: '2024-01-15T10:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -59,8 +60,8 @@ function renderComponent(props: {
   return render(SecretListItem, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -100,7 +101,7 @@ describe('SecretListItem', () => {
       renderComponent({ secret })
 
       expect(
-        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`)
+        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`),
       ).toBeInTheDocument()
     })
 
@@ -110,8 +111,8 @@ describe('SecretListItem', () => {
 
       expect(
         screen.getByText(
-          `Last used ${formatExpectedDate(secret.last_used_at!)}`
-        )
+          `Last used ${formatExpectedDate(secret.last_used_at!)}`,
+        ),
       ).toBeInTheDocument()
     })
 
@@ -125,36 +126,36 @@ describe('SecretListItem', () => {
     it('renders formatted dates without escaped slash entities', () => {
       const secret = createMockSecret({
         created_at: '2026-02-06T10:00:00Z',
-        last_used_at: '2026-04-17T10:00:00Z'
+        last_used_at: '2026-04-17T10:00:00Z',
       })
       renderComponent({ secret })
 
       expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
       expect(
-        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`)
+        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`),
       ).toBeInTheDocument()
     })
 
     it('renders created date for ISO string with 4-digit fractional seconds', () => {
       const secret = createMockSecret({
-        created_at: '2026-04-18T10:04:55.6513Z'
+        created_at: '2026-04-18T10:04:55.6513Z',
       })
       renderComponent({ secret })
 
       expect(
-        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`)
+        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`),
       ).toBeInTheDocument()
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
     })
 
     it('renders created date for ISO string with 1-digit fractional seconds', () => {
       const secret = createMockSecret({
-        created_at: '2026-04-18T10:04:55.6Z'
+        created_at: '2026-04-18T10:04:55.6Z',
       })
       renderComponent({ secret })
 
       expect(
-        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`)
+        screen.getByText(`Created ${formatExpectedDate(secret.created_at)}`),
       ).toBeInTheDocument()
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
     })
@@ -177,14 +178,14 @@ describe('SecretListItem', () => {
 
     it('renders last used date for 4-digit fractional seconds', () => {
       const secret = createMockSecret({
-        last_used_at: '2026-04-18T11:00:00.6513Z'
+        last_used_at: '2026-04-18T11:00:00.6513Z',
       })
       renderComponent({ secret })
 
       expect(
         screen.getByText(
-          `Last used ${formatExpectedDate(secret.last_used_at!)}`
-        )
+          `Last used ${formatExpectedDate(secret.last_used_at!)}`,
+        ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
     })
@@ -193,34 +194,31 @@ describe('SecretListItem', () => {
   describe('loading state', () => {
     it('shows spinner when loading', () => {
       const secret = createMockSecret()
-      const { container } = renderComponent({ secret, loading: true })
+      renderComponent({ secret, loading: true })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeIcon has no ARIA role
-      expect(container.querySelector('.pi-spinner')).toBeInTheDocument()
+      expect(
+        screen.getByRole('status', { name: 'Loading' }),
+      ).toBeInTheDocument()
     })
 
     it('hides action buttons when loading', () => {
       const secret = createMockSecret()
-      const { container } = renderComponent({ secret, loading: true })
+      renderComponent({ secret, loading: true })
 
       expect(
-        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeIcon has no ARIA role
-        container.querySelector('.pi-pen-to-square')
+        screen.queryByRole('button', { name: 'Edit' }),
       ).not.toBeInTheDocument()
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeIcon has no ARIA role
-      expect(container.querySelector('.pi-trash')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Delete' }),
+      ).not.toBeInTheDocument()
     })
 
     it('shows action buttons when not loading', () => {
       const secret = createMockSecret()
-      const { container } = renderComponent({ secret, loading: false })
+      renderComponent({ secret, loading: false })
 
-      expect(
-        // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeIcon has no ARIA role
-        container.querySelector('.pi-pen-to-square')
-      ).toBeInTheDocument()
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeIcon has no ARIA role
-      expect(container.querySelector('.pi-trash')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     })
   })
 

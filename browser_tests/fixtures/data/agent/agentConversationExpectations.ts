@@ -21,10 +21,10 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
       groups: [
         [
           { label: 'Add node', count: 1, failed: false },
-          { label: 'Connect', count: 1, failed: false }
-        ]
-      ]
-    }
+          { label: 'Connect', count: 1, failed: false },
+        ],
+      ],
+    },
   ],
   'agent-l4-zimage-string-node-prompt': [
     {
@@ -34,53 +34,53 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Find nodes',
             count: 1,
-            failed: false
-          }
+            failed: false,
+          },
         ],
         [
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Validate',
             count: 1,
-            failed: true
+            failed: true,
           },
           {
             label: 'Show node',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'List model picks',
             count: 1,
-            failed: true
+            failed: true,
           },
           {
             label: 'List generate models',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-add-set-delete': [
     {
@@ -90,25 +90,25 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
+            failed: false,
+          },
+        ],
+      ],
     },
     {
       text: 'Done — the new node now reads "blurry, low quality". It\'s still not wired into the sampler, so it won\'t affect a render until I connect it as the negative prompt. Want me to do that?',
@@ -117,10 +117,10 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Set widget',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
+            failed: false,
+          },
+        ],
+      ],
     },
     {
       text: 'Removed — the canvas is back to the five original nodes.',
@@ -129,11 +129,11 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Delete node',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-asset-url-reply': [
     {
@@ -143,35 +143,25 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-batched-ops': [
     {
-      text: "Done — I'm now on your \"Text to image\" tab, and both new text prompt nodes are on the canvas with their CLIP inputs wired from the checkpoint loader. They're not connected to anything downstream yet, so tell me if you'd like one hooked up as a negative prompt.",
+      text: `I didn't need to switch tabs: you're already working in "Text to image." In one batched call I added two new CLIP Text Encode (Prompt) nodes (#2103823744920160 and #2869331123916993) and connected the CLIP output of Load Checkpoint (#4) to both of their CLIP inputs. Their prompt text is empty, and their outputs aren't connected to anything yet.`,
       groups: [
         [
           {
-            label: 'Switched tabs',
-            count: 1,
-            failed: false
-          },
-          {
-            label: 'Print workflow',
-            count: 1,
-            failed: false
-          },
-          {
             label: 'Apply ops',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-cancelled-turn': [
     {
@@ -181,23 +171,34 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Ls nodes',
             count: 1,
-            failed: false
-          }
+            failed: false,
+          },
         ],
         [
           {
             label: 'Add node',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
+  ],
+  'agent-rec-core-only-standard-node': [
+    {
+      text: "Added a node (#786984514593295) node to your canvas — it's a core node, so this keeps the workflow standard-only. It's in place as the starting point; let me know what you'd like to wire into it next (a CLIP source and a terminal output) to build out the rest.",
+      groups: [
+        [
+          { label: 'Show node', count: 1, failed: false },
+          { label: 'Add node', count: 1, failed: false },
+        ],
+      ],
+    },
   ],
   'agent-rec-clarifying-question': [
     {
@@ -207,20 +208,20 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'List workflows',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
+            failed: false,
+          },
+        ],
+      ],
     },
     {
       text: "Steps are now 30, and I've noted that as your default for next time. The graph still won't run as-is — the sampler has no negative prompt or image-size input wired in. Want me to add those?",
@@ -229,21 +230,21 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'List slots',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Saved a preference',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Set widget',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-clear-workflow': [
     {
@@ -253,26 +254,26 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Ls nodes',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Add node',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Clear canvas',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-refiner-between': [
     {
@@ -282,31 +283,31 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Validate',
             count: 1,
-            failed: true
-          }
-        ]
-      ]
-    }
+            failed: true,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-replace-prompt-encoder': [
     {
@@ -316,31 +317,31 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Delete node',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-set-widget-existing': [
     {
@@ -350,31 +351,31 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Ls nodes',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'List slots',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'List slots',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-text-only-answer': [
     {
@@ -384,16 +385,16 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-three-sequential-adds': [
     {
@@ -403,16 +404,16 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Add node',
             count: 3,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-tool-error': [
     {
@@ -422,16 +423,16 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Add node',
             count: 1,
-            failed: true
-          }
-        ]
-      ]
-    }
+            failed: true,
+          },
+        ],
+      ],
+    },
   ],
   'agent-rec-two-turn-dependent-edit': [
     {
@@ -441,25 +442,25 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
+            failed: false,
+          },
+        ],
+      ],
     },
     {
       text: 'Connected — the "blurry, low quality" text now feeds the negative input. The graph still won\'t run as-is: nothing is feeding the sampler\'s latent input, so it needs an empty latent (which is also where the image size gets set). Want me to add one?',
@@ -468,16 +469,30 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Connect',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
+  ],
+  'repro/pm-2147-extension-change-card': [
+    {
+      text: "I turned off comfy-cushions. Restart ComfyUI when you're ready and your nodes go back to their usual look.",
+      groups: [
+        [
+          {
+            label: 'Switched a node pack',
+            count: 1,
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'repro/pm-1135-asset-grid-fragmentation': [
     {
@@ -487,11 +502,11 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Generate image',
             count: 2,
-            failed: false
-          }
-        ]
-      ]
-    }
+            failed: false,
+          },
+        ],
+      ],
+    },
   ],
   'agent-workflow-editing-05': [
     {
@@ -501,40 +516,40 @@ export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
           {
             label: 'Switched tabs',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Print workflow',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Find nodes',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Apply ops',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'List slots',
             count: 1,
-            failed: false
+            failed: false,
           },
           {
             label: 'Set widget',
             count: 1,
-            failed: true
+            failed: true,
           },
           {
             label: 'Validate',
             count: 1,
-            failed: true
-          }
-        ]
-      ]
-    }
-  ]
+            failed: true,
+          },
+        ],
+      ],
+    },
+  ],
 }

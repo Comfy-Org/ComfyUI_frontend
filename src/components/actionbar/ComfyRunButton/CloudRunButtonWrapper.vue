@@ -1,6 +1,11 @@
 <template>
   <ComfyQueueButton
-    v-if="
+    v-if="canRunWorkflows"
+    :payment-recovery-lock="null"
+    @payment-recovery-click="showPaymentRecoveryDialog(refreshOnReturn)"
+  />
+  <ComfyQueueButton
+    v-else-if="
       !showsSubscribeToRunPrompt || paymentRecoveryLock || isSalesManagedPlan
     "
     :payment-recovery-lock="paymentRecoveryLock"
@@ -12,21 +17,23 @@
 import { useEventListener } from '@vueuse/core'
 import { computed } from 'vue'
 
-import ComfyQueueButton from '@/components/actionbar/ComfyRunButton/ComfyQueueButton.vue'
-import { useBillingContext } from '@/composables/billing/useBillingContext'
-import SubscribeToRunButton from '@/platform/cloud/subscription/components/SubscribeToRun.vue'
-import { isSalesManagedTier } from '@/platform/cloud/subscription/constants/tierPricing'
-import { usePaymentRecoveryDialog } from '@/platform/workspace/composables/usePaymentRecoveryDialog'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import SubscribeToRunButton from '@/platform/billing/subscription/components/SubscribeToRun.vue'
+import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
+import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
 
 const { showsSubscribeToRunPrompt, subscription, fetchStatus, fetchBalance } =
   useBillingContext()
+const { canRunWorkflows } = useBillingCapabilities()
 const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
   usePaymentRecoveryDialog()
 
 // A sales-managed plan has no self-serve checkout to upsell into; the run
 // button stays a run button and lapsed access routes through sales.
 const isSalesManagedPlan = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
+  isSalesManagedTier(subscription.value?.tier),
 )
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
@@ -48,7 +55,7 @@ function refreshStaleBillingState() {
   billingRefreshRequest = Promise.allSettled([
     fetchStatus(),
     fetchBalance(),
-    refreshCapabilities()
+    refreshCapabilities(),
   ]).then(() => undefined)
   void billingRefreshRequest.finally(() => {
     billingRefreshRequest = null

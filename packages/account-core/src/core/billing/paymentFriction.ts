@@ -2,7 +2,7 @@ import type {
   BillingDeclineReason,
   BillingOperationState,
   EmbeddedChallenge,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 
 export type PaymentFrictionSignal =
@@ -22,19 +22,19 @@ export type PaymentFrictionSignal =
  */
 export function paymentFrictionBetween(
   before: BillingOperationState | undefined,
-  after: BillingOperationState
+  after: BillingOperationState,
 ): readonly PaymentFrictionSignal[] {
   if (after.phase !== 'pending') return []
   const earlier = before?.phase === 'pending' ? before : undefined
   return [
     ...challengeSignals(earlier?.challenge, after.challenge),
-    ...declineSignals(earlier, after)
+    ...declineSignals(earlier, after),
   ]
 }
 
 function challengeSignals(
   before: EmbeddedChallenge | undefined,
-  after: EmbeddedChallenge | undefined
+  after: EmbeddedChallenge | undefined,
 ): readonly PaymentFrictionSignal[] {
   if (after === undefined) return []
   if (after.clientSecret !== before?.clientSecret) {
@@ -48,7 +48,7 @@ function challengeSignals(
 
 function declineSignals(
   before: PendingBillingOperation | undefined,
-  after: PendingBillingOperation
+  after: PendingBillingOperation,
 ): readonly PaymentFrictionSignal[] {
   const reason = after.declineReason
   if (reason === undefined || reason === before?.declineReason) return []

@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import Badge from '@/components/ui/badge/Badge.vue'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@/components/ui/button/Button.vue'
 
 const { isMaximized = false } = defineProps<{
   isMaximized?: boolean
@@ -21,10 +18,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const sizeToggleIcon = computed(() =>
-  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]'
+  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]',
 )
 const sizeToggleLabel = computed(() =>
-  isMaximized ? t('agent.minimize') : t('agent.maximize')
+  isMaximized ? t('agent.minimize') : t('agent.maximize'),
 )
 </script>
 
@@ -47,7 +44,7 @@ const sizeToggleLabel = computed(() =>
         class="size-6 shrink-0"
         @click="emit('startTour')"
       >
-        <span class="icon-[lucide--info] size-4" />
+        <i aria-hidden="true" class="icon-[lucide--info]" />
       </Button>
     </div>
     <Badge
@@ -66,7 +63,7 @@ const sizeToggleLabel = computed(() =>
         :aria-label="t('agent.newChat')"
         @click="emit('newChat')"
       >
-        <span class="icon-[lucide--plus] size-4" />
+        <i aria-hidden="true" class="icon-[lucide--plus]" />
       </Button>
       <Button
         :tooltip="sizeToggleLabel"
@@ -76,7 +73,7 @@ const sizeToggleLabel = computed(() =>
         :aria-label="sizeToggleLabel"
         @click="emit('toggleSize')"
       >
-        <span :class="cn(sizeToggleIcon, 'size-4')" />
+        <i aria-hidden="true" :class="sizeToggleIcon" />
       </Button>
       <Button
         :tooltip="t('agent.close')"
@@ -86,7 +83,7 @@ const sizeToggleLabel = computed(() =>
         :aria-label="t('agent.close')"
         @click="emit('close')"
       >
-        <span class="icon-[lucide--x] size-4" />
+        <i aria-hidden="true" class="icon-[lucide--x]" />
       </Button>
     </div>
   </header>

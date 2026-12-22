@@ -1,21 +1,37 @@
-import { render } from '@testing-library/vue'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 
+import AppToaster from '@/components/common/AppToaster.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-import { reportError } from '@/platform/telemetry/reportError'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
-
-import type { GraphOperation } from './graphOperations'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
+import type { GraphOperation } from './graphOperations'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
-vi.mock(import('@/platform/telemetry/reportError'))
-
 const WORKFLOW_ID = 'wf-rejected-widget-write'
+
+function samplerDef(): ComfyNodeDefV1 {
+  return {
+    name: 'Sampler',
+    display_name: 'Sampler',
+    category: 'test',
+    python_module: 'custom_nodes.test',
+    description: '',
+    input: { required: { seed: ['INT', {}] } },
+    output: [],
+    output_name: [],
+    output_is_list: [],
+    output_node: false,
+  }
+}
 
 /**
  * The exact text `agentDuplicateInsertOpaqueWidgetWrite.spec.ts` filters the
@@ -28,12 +44,12 @@ const WIDGET_EDIT: GraphOperation = {
   op: 'set_widget',
   node_id: 3,
   widget: 'seed',
-  value: 222_222
+  value: 222_222,
 }
 
 const PUNCTUATED_WIDGET_EDIT: GraphOperation = {
   ...WIDGET_EDIT,
-  widget: "Width/Height & 'x'"
+  widget: "Width/Height & 'x'",
 }
 
 const NODE_ADD: GraphOperation = {
@@ -48,8 +64,8 @@ const NODE_ADD: GraphOperation = {
     size: [300, 200],
     inputs: [],
     outputs: [],
-    widgets_values: { text: 'keep me' }
-  }
+    widgets_values: { text: 'keep me' },
+  },
 }
 
 const WORKFLOW_CLEAR: GraphOperation = { op: 'clear', removed_nodes: [9] }
@@ -57,12 +73,12 @@ const WORKFLOW_CLEAR: GraphOperation = { op: 'clear', removed_nodes: [9] }
 const NODE_DELETE: GraphOperation = {
   op: 'delete_node',
   node_id: 9,
-  removed_links: []
+  removed_links: [],
 }
 
 const PUNCTUATED_NODE_DELETE: GraphOperation = {
   ...NODE_DELETE,
-  node_id: 'node & <nine>'
+  node_id: 'node & <nine>',
 }
 
 const PUNCTUATED_LINK_CONNECT: GraphOperation = {
@@ -72,7 +88,7 @@ const PUNCTUATED_LINK_CONNECT: GraphOperation = {
   from_slot: 0,
   to_node: 2,
   to_slot: 0,
-  link_type: '*'
+  link_type: '*',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,7 +122,10 @@ function answerWithOpsResult(detail: Record<string, unknown>): void {
  * sender emitted, so a caller can require that its operations rode a single
  * frame rather than inferring it from an id count.
  */
-function mountFollower() {
+function mountFollower(
+  getGraph?: () => LGraph | null,
+  isTargetActive = ref(true),
+) {
   // The telemetry dedupe is per notifier and each mount makes a new one.
   vi.mocked(reportError).mockClear()
   agentSocket = createFakeAgentSocket()
@@ -122,25 +141,33 @@ function mountFollower() {
     defineComponent({
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
-          transport: agentSocket.transport
+          transport: agentSocket.transport,
+          getGraph,
+          isTargetActive,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
+  agentSocket.receive('doc_subscribed', {
+    v: 1,
+    workflow_id: WORKFLOW_ID,
+    ok: true,
+    seq: 0,
+  })
 
   async function submitBatch(
-    operations: GraphOperation[]
+    operations: GraphOperation[],
   ): Promise<string[][]> {
     const framesBefore = send.mock.calls.length
     follower.enqueueHumanOperations(operations)
     // The coalescer defers delivery to the end of the tick.
     await vi.waitFor(() =>
-      expect(send.mock.calls.length).toBeGreaterThan(framesBefore)
+      expect(send.mock.calls.length).toBeGreaterThan(framesBefore),
     )
     const frames = docOpsFrames(
-      send.mock.calls.slice(framesBefore).map(([frame]) => frame)
+      send.mock.calls.slice(framesBefore).map(([frame]) => frame),
     )
     if (frames.length === 0)
       throw new Error('the sender put no wire-shaped doc_ops frame on the wire')
@@ -166,8 +193,8 @@ function rejection(opId: string, code: string): Record<string, unknown> {
       index: 0,
       op_id: opId,
       code,
-      message: `node is absent from the pinned catalog (${code})`
-    }
+      message: `node is absent from the pinned catalog (${code})`,
+    },
   }
 }
 
@@ -187,7 +214,7 @@ function batchRefusal(code: string): Record<string, unknown> {
     applied: [],
     skipped: [],
     code,
-    message: `the host refused the batch (${code})`
+    message: `the host refused the batch (${code})`,
   }
 }
 
@@ -204,7 +231,7 @@ describe('a human edit the doc host rejects', () => {
     'opaque_widgets',
     'uncatalogued_widget_write',
     'unknown_widget',
-    'widget_out_of_range'
+    'widget_out_of_range',
   ])(
     'tells the user their widget edit was not saved when the host answers %s',
     async (code) => {
@@ -213,10 +240,126 @@ describe('a human edit the doc host rejects', () => {
       answerWithOpsResult(rejection(await submit(WIDGET_EDIT), code))
 
       expect(toastDescriptions()).toEqual([
-        expect.stringContaining(WIDGET_REJECTION_TEXT)
+        expect.stringContaining(WIDGET_REJECTION_TEXT),
       ])
-    }
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'error_applying_agent_widget_edit',
+          tags: expect.objectContaining({ outcome: 'host_rejected' }),
+        }),
+      )
+    },
   )
+
+  it('reports the rejected node id on the telemetry context', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        context: expect.objectContaining({ nodeId: WIDGET_EDIT.node_id }),
+      }),
+    )
+  })
+
+  it('reports the refused widget and a cause tag for a refused widget write', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'unknown_widget'))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ widget_cause: 'no_live_node' }),
+        context: expect.objectContaining({
+          nodeId: WIDGET_EDIT.node_id,
+          widget: WIDGET_EDIT.widget,
+          widgetCause: 'no_live_node',
+        }),
+      }),
+    )
+  })
+
+  function samplerGraph(): { graph: LGraph; node: LGraphNode } {
+    useNodeDefStore().addNodeDef(samplerDef())
+    const graph = new LGraph()
+    const node = new LGraphNode('Sampler', 'Sampler')
+    node.addWidget('number', 'seed', 1, () => {})
+    graph.add(node)
+    return { graph, node }
+  }
+
+  it('reports the live class and a declared cause when the widget node is on the canvas', async () => {
+    const { graph, node } = samplerGraph()
+    const { submit } = mountFollower(() => graph)
+    const edit: GraphOperation = { ...WIDGET_EDIT, node_id: node.id }
+
+    answerWithOpsResult(rejection(await submit(edit), 'unknown_widget'))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ widget_cause: 'declared_input' }),
+        context: expect.objectContaining({
+          classType: 'Sampler',
+          widget: 'seed',
+          widgetCause: 'declared_input',
+        }),
+      }),
+    )
+  })
+
+  it('does not read the visible graph for a late rejection after the workflow tab went inactive', async () => {
+    const { graph, node } = samplerGraph()
+    const active = ref(true)
+    const { submit } = mountFollower(() => graph, active)
+    const opId = await submit({ ...WIDGET_EDIT, node_id: node.id })
+    active.value = false
+    await nextTick()
+
+    answerWithOpsResult(rejection(opId, 'unknown_widget'))
+
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: expect.objectContaining({ widget_cause: 'no_live_node' }),
+          context: expect.not.objectContaining({ classType: 'Sampler' }),
+        }),
+      ),
+    )
+  })
+
+  it('reports no widget cause when a widget write is refused for an unrelated reason', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'malformed_op'))
+
+    const [, options] = vi.mocked(reportError).mock.calls[0]
+    expect(options.tags).not.toHaveProperty('widget_cause')
+    expect(options.context).not.toHaveProperty('widgetCause')
+  })
+
+  it('reports the rejected node id and class on the telemetry context when the rejected op added a node', async () => {
+    const { submit } = mountFollower()
+
+    answerWithOpsResult(
+      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write'),
+    )
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          nodeId: NODE_ADD.node_id,
+          classType: NODE_ADD.class_type,
+        }),
+      }),
+    )
+  })
 
   // `op_id` is optional on the wire — the relay omits it when it cannot map
   // the failing index. Resolving by index is the only path left, and a first-
@@ -236,19 +379,19 @@ describe('a human edit the doc host rejects', () => {
       failed: {
         index: 1,
         code: 'opaque_widgets',
-        message: 'node is absent from the pinned catalog'
-      }
+        message: 'node is absent from the pinned catalog',
+      },
     })
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
   // A deliberately non-conforming frame. The relay derives `index` and
   // `op_id` from one position and omits `op_id` rather than mis-state it, so
   // real traffic never disagrees; preferring the minted id over a
-  // host-supplied position is defence in depth at the trust boundary. Every
+  // host-supplied position is defense in depth at the trust boundary. Every
   // other fixture agrees on both or sends no `op_id`, so without this one an
   // index-only lookup satisfies them all.
   it('prefers the minted op_id over a disagreeing index', async () => {
@@ -268,12 +411,12 @@ describe('a human edit the doc host rejects', () => {
         index: 2,
         op_id: widgetOpId,
         code: 'opaque_widgets',
-        message: 'node is absent from the pinned catalog'
-      }
+        message: 'node is absent from the pinned catalog',
+      },
     })
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -287,8 +430,8 @@ describe('a human edit the doc host rejects', () => {
         kind: 'error',
         title: i18n.global.t('g.error'),
         description: expect.stringContaining(WIDGET_REJECTION_TEXT),
-        duration: expect.any(Number)
-      })
+        duration: expect.any(Number),
+      }),
     ])
   })
 
@@ -298,11 +441,11 @@ describe('a human edit the doc host rejects', () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
-      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write')
+      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write'),
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
+      expect.stringContaining(GENERIC_REJECTION_TEXT),
     ])
   })
 
@@ -311,37 +454,37 @@ describe('a human edit the doc host rejects', () => {
       label: 'widget write',
       operation: WIDGET_EDIT,
       code: 'unknown_widget',
-      reason: 'Rejected: node 3 seed (unknown_widget)'
+      reason: 'Rejected: node 3 seed (unknown_widget)',
     },
     {
       label: 'node add',
       operation: NODE_ADD,
       code: 'unknown_widget',
-      reason: 'Rejected: Note (unknown_widget)'
+      reason: 'Rejected: Note (unknown_widget)',
     },
     {
       label: 'widget write whose name carries punctuation',
       operation: PUNCTUATED_WIDGET_EDIT,
       code: 'unknown_widget',
-      reason: "Rejected: node 3 Width/Height & 'x' (unknown_widget)"
+      reason: "Rejected: node 3 Width/Height & 'x' (unknown_widget)",
     },
     {
       label: 'workflow clear',
       operation: WORKFLOW_CLEAR,
       code: 'malformed_op',
-      reason: 'Rejected: clearing the workflow (malformed_op)'
+      reason: 'Rejected: clearing the workflow (malformed_op)',
     },
     {
       label: 'node delete whose ID carries punctuation',
       operation: PUNCTUATED_NODE_DELETE,
       code: 'malformed_op',
-      reason: 'Rejected: node node & <nine> (malformed_op)'
+      reason: 'Rejected: node node & <nine> (malformed_op)',
     },
     {
       label: 'link connect whose ID carries punctuation',
       operation: PUNCTUATED_LINK_CONNECT,
       code: 'malformed_op',
-      reason: 'Rejected: link link & <nine> (malformed_op)'
+      reason: 'Rejected: link link & <nine> (malformed_op)',
     },
     {
       label: 'node field write',
@@ -349,11 +492,11 @@ describe('a human edit the doc host rejects', () => {
         op: 'set_node_field',
         node_id: 3,
         field: 'title',
-        value: 'renamed'
+        value: 'renamed',
       } satisfies GraphOperation,
       code: 'malformed_op',
-      reason: 'Rejected: node 3 title (malformed_op)'
-    }
+      reason: 'Rejected: node 3 title (malformed_op)',
+    },
   ])(
     'names what the host rejected and why for a $label',
     async ({ operation, code, reason }) => {
@@ -362,7 +505,7 @@ describe('a human edit the doc host rejects', () => {
       answerWithOpsResult(rejection(await submit(operation), code))
 
       expect(toastDescriptions()).toEqual([expect.stringContaining(reason)])
-    }
+    },
   )
 
   it('keeps the target but omits a blank rejection code', async () => {
@@ -372,8 +515,8 @@ describe('a human edit the doc host rejects', () => {
 
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`${GENERIC_REJECTION_TEXT}.*Rejected: node 3 seed$`)
-      )
+        new RegExp(`${GENERIC_REJECTION_TEXT}.*Rejected: node 3 seed$`),
+      ),
     ])
   })
 
@@ -383,15 +526,13 @@ describe('a human edit the doc host rejects', () => {
     follower.notifyWidgetWriteRefused(3, 'seed')
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`${WIDGET_REJECTION_TEXT}.*Rejected: node 3 seed$`)
-      )
+        new RegExp(`${WIDGET_REJECTION_TEXT}.*Rejected: node 3 seed$`),
+      ),
     ])
 
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
     expect(toastDescriptions()).toEqual([
-      expect.stringMatching(
-        new RegExp(`${WIDGET_REJECTION_TEXT}.*Rejected: node 3 seed$`)
-      )
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -399,11 +540,11 @@ describe('a human edit the doc host rejects', () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
-      rejection(await submit(WIDGET_EDIT), 'base_version_conflict')
+      rejection(await submit(WIDGET_EDIT), 'base_version_conflict'),
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
+      expect.stringContaining(GENERIC_REJECTION_TEXT),
     ])
   })
 
@@ -414,11 +555,11 @@ describe('a human edit the doc host rejects', () => {
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
-  it('speaks again once the throttle window has passed', async () => {
+  it('shows a later rejection after the throttle window', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     onTestFinished(() => {
       vi.useRealTimers()
@@ -427,30 +568,30 @@ describe('a human edit the doc host rejects', () => {
 
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
     await vi.advanceTimersByTimeAsync(10_001)
-    answerWithOpsResult(
-      rejection(await submit(PUNCTUATED_WIDGET_EDIT), 'unknown_widget')
-    )
-
-    expect(toastDescriptions()).toEqual([
-      expect.stringContaining('Rejected: node 3 seed (opaque_widgets)'),
-      expect.stringContaining(
-        "Rejected: node 3 Width/Height & 'x' (unknown_widget)"
-      )
-    ])
-  })
-
-  it('still speaks for a rejection of another kind inside that window', async () => {
-    const { submit } = mountFollower()
-
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
-    answerWithOpsResult(
-      rejection(await submit(WIDGET_EDIT), 'base_version_conflict')
-    )
 
     expect(toastDescriptions()).toEqual([
       expect.stringContaining(WIDGET_REJECTION_TEXT),
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
     ])
+  })
+
+  it('replaces the notice with the latest rejection instead of stacking it', async () => {
+    const { submit } = mountFollower()
+    render(AppToaster, { global: { plugins: [i18n] } })
+
+    answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
+    answerWithOpsResult(
+      rejection(await submit(WIDGET_EDIT), 'base_version_conflict'),
+    )
+
+    expect(toastDescriptions()).toEqual([
+      expect.stringContaining(GENERIC_REJECTION_TEXT),
+    ])
+    await nextTick()
+    expect(screen.getAllByTestId('toast')).toHaveLength(1)
+    const announcement = screen.getByRole('alert')
+    expect(announcement).toHaveTextContent(GENERIC_REJECTION_TEXT)
+    expect(announcement).not.toHaveTextContent(WIDGET_REJECTION_TEXT)
   })
 
   it('stays silent when the host applies the edit', async () => {
@@ -462,16 +603,12 @@ describe('a human edit the doc host rejects', () => {
       workflow_id: WORKFLOW_ID,
       ok: true,
       applied: [opId],
-      skipped: []
+      skipped: [],
     })
 
     expect(useToast().toasts).toEqual([])
   })
 
-  // The host refuses a whole batch with a top-level `code` and no `failed`
-  // entry. Read only from `failed`, every one of these collapses to
-  // 'unspecified' — and because the telemetry dedupe keys on that, the first
-  // would suppress the report for every later kind.
   it('classifies a batch-level refusal that carries no failed entry', async () => {
     const { submit } = mountFollower()
     await submit(WIDGET_EDIT)
@@ -480,57 +617,60 @@ describe('a human edit the doc host rejects', () => {
 
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`^${GENERIC_REJECTION_TEXT}.*Reason: catalog_mismatch$`)
-      )
+        new RegExp(`^${GENERIC_REJECTION_TEXT}.*Reason: catalog_mismatch$`),
+      ),
     ])
     expect(reportedCodes()).toEqual(['catalog_mismatch'])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_applying_agent_graph_edit',
+        tags: expect.objectContaining({ outcome: 'host_rejected' }),
+      }),
+    )
   })
 
-  // Asserted on telemetry rather than toasts: every generic notice renders the
-  // same string, so they share one throttle key and the second is swallowed on
-  // screen even though it is a different failure.
-  it('reports each distinct batch-level code once', async () => {
+  it('reports each rejected batch once even when rejection codes repeat', async () => {
     const { submit } = mountFollower()
 
-    // One pending batch per answer: the notifier runs when a batch SETTLES, so
-    // a result with nothing outstanding settles nothing and reports nothing.
     await submit(WIDGET_EDIT)
     answerWithOpsResult(batchRefusal('overloaded'))
+    answerWithOpsResult(batchRefusal('overloaded'))
     await submit(WIDGET_EDIT)
+    answerWithOpsResult(batchRefusal('overloaded'))
     answerWithOpsResult(batchRefusal('overloaded'))
     await submit(WIDGET_EDIT)
     answerWithOpsResult(batchRefusal('catalog_mismatch'))
 
-    expect(reportedCodes()).toEqual(['overloaded', 'catalog_mismatch'])
+    expect(reportedCodes()).toEqual([
+      'overloaded',
+      'overloaded',
+      'catalog_mismatch',
+    ])
   })
 
-  // Schema §4 aborts the remainder of a batch, so the prefix is still applied.
-  // Both partial branches are user-facing copy, so both are exercised: a wrong
-  // key on either would tell the user nothing was saved after a batch that
-  // saved a prefix. The rejected op's KIND picks the branch, so the two rows
-  // differ only in which op the host rejects.
   it.for([
     {
       branch: 'widget',
       ops: [NODE_ADD, WIDGET_EDIT],
       code: 'opaque_widgets',
-      expected: WIDGET_REJECTION_TEXT
+      expected: WIDGET_REJECTION_TEXT,
+      errorType: 'error_applying_agent_widget_edit',
     },
     {
       branch: 'generic',
       ops: [WIDGET_EDIT, NODE_ADD],
       code: 'uncatalogued_widget_write',
-      expected: GENERIC_REJECTION_TEXT
-    }
+      expected: GENERIC_REJECTION_TEXT,
+      errorType: 'error_applying_agent_graph_edit',
+    },
   ])(
     'does not claim nothing was saved when a batch applied a prefix ($branch)',
-    async ({ ops, code, expected }) => {
+    async ({ ops, code, expected, errorType }) => {
       const { submitBatch } = mountFollower()
-      const frames = await submitBatch(ops)
-      // EXACTLY one frame carrying BOTH ops: across two frames the host could
-      // never answer with one applied id and one failure index.
+      const frames = await submitBatch([NODE_DELETE, ...ops, NODE_DELETE])
       expect(frames).toHaveLength(1)
-      const [[appliedId, rejectedId]] = frames
+      const [[skippedId, appliedId, rejectedId, tailId]] = frames
       expect(rejectedId).toBeDefined()
 
       answerWithOpsResult({
@@ -538,19 +678,25 @@ describe('a human edit the doc host rejects', () => {
         workflow_id: WORKFLOW_ID,
         ok: false,
         applied: [appliedId],
-        skipped: [],
+        skipped: [skippedId],
         failed: {
-          index: 1,
+          index: 2,
           op_id: rejectedId,
           code,
-          message: 'node is absent from the pinned catalog'
-        }
+          message: 'node is absent from the pinned catalog',
+        },
       })
 
-      // Still carries the canonical substring the e2e spec filters on, so the
-      // partial variant cannot break that contract.
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType,
+          level: 'warning',
+          context: expect.objectContaining({ opIds: [rejectedId, tailId] }),
+        }),
+      )
       expect(toastDescriptions()).toEqual([expect.stringContaining(expected)])
       expect(toastDescriptions()[0]).toContain('some earlier edits were')
-    }
+    },
   )
 })

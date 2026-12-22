@@ -1,18 +1,22 @@
-import { render, screen } from '@testing-library/vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
+import type { Ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Bounds } from '@/renderer/core/layout/types'
-import { toNodeId } from '@/types/nodeId'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import type { Ref } from 'vue'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { app } from '@/scripts/app'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const cropHolder = vi.hoisted(() => ({
   state: null as Record<string, unknown> | null,
-  onEditEnd: undefined as (() => void) | undefined
+  onEditEnd: undefined as (() => void) | undefined,
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -32,7 +36,7 @@ function createDefaultCropState() {
     handleDragEnd: () => {},
     handleResizeStart: () => {},
     handleResizeMove: () => {},
-    handleResizeEnd: () => {}
+    handleResizeEnd: () => {},
   }
 }
 
@@ -41,7 +45,7 @@ vi.mock<unknown>(import('@/composables/useImageCrop'), async () => {
     ASPECT_RATIOS: {
       '1:1': 1,
       '4:3': 4 / 3,
-      custom: null
+      custom: null,
     },
     useImageCrop: (_nodeId: unknown, options: { onEditEnd?: () => void }) => {
       cropHolder.onEditEnd = options.onEditEnd
@@ -49,22 +53,22 @@ vi.mock<unknown>(import('@/composables/useImageCrop'), async () => {
         cropHolder.state = createDefaultCropState()
       }
       return cropHolder.state
-    }
+    },
   }
 })
 
 const upstreamHolder = vi.hoisted(() => ({
-  ref: null as Ref<unknown> | null
+  ref: null as Ref<unknown> | null,
 }))
 
 vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
-  const { ref } = await import('vue')
+  const { computed, ref } = await import('vue')
   return {
-    useUpstreamValue: () => {
-      upstreamHolder.ref = upstreamHolder.ref ?? ref<unknown>(undefined)
-      return upstreamHolder.ref
+    useUpstreamValue: (getLinkedUpstream: () => unknown) => {
+      const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
+      return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
     },
-    boundsExtractor: () => () => undefined
+    boundsExtractor: () => () => undefined,
   }
 })
 
@@ -82,19 +86,19 @@ const i18n = createI18n({
         ratio: 'Ratio',
         lockRatio: 'Lock aspect ratio',
         unlockRatio: 'Unlock aspect ratio',
-        custom: 'Custom'
+        custom: 'Custom',
       },
       boundingBox: { x: 'X', y: 'Y', width: 'Width', height: 'Height' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 const WidgetBoundingBoxStub = defineComponent({
   name: 'WidgetBoundingBox',
   props: {
     modelValue: { type: Object, default: () => ({}) },
-    disabled: { type: Boolean, default: false }
+    disabled: { type: Boolean, default: false },
   },
 
   emits: ['update:modelValue', 'editEnd'],
@@ -107,48 +111,63 @@ const WidgetBoundingBoxStub = defineComponent({
     <div data-testid="bbox-nudge-x"
       @click="$emit('update:modelValue', { ...modelValue, x: modelValue.x + 10 }); $emit('editEnd', 'x')"
     />
-  </div>`
+  </div>`,
 })
 
 function primeCropState(overrides: Record<string, unknown> = {}) {
   cropHolder.state = {
     ...createDefaultCropState(),
-    ...overrides
+    ...overrides,
   }
 }
 
-function makeWidget(
-  overrides: Partial<SimplifiedWidget<Bounds>> = {}
-): SimplifiedWidget<Bounds> {
-  return {
+function makeWidget({ disabled = false } = {}): WidgetId {
+  return registerTestWidget({
     name: 'crop',
     type: 'imagecrop',
     value: { x: 0, y: 0, width: 512, height: 512 },
+    options: { disabled },
+  })
+}
+
+function makeLinkedWidget() {
+  const graph = new LGraph()
+  vi.mocked(app).rootGraph = graph
+  const source = new LGraphNode('Source')
+  source.addOutput('bounds', 'BOUNDING_BOX')
+  graph.add(source)
+  const target = new LGraphNode('Target')
+  target.addInput('crop', 'BOUNDING_BOX', { widget: { name: 'crop' } })
+  graph.add(target)
+  const id = widgetId(graph.id, target.id, 'crop')
+  useWidgetValueStore().registerWidget(id, {
+    type: 'imagecrop',
+    value: { x: 0, y: 0, width: 512, height: 512 },
     options: {},
-    nodeLocatorId: createNodeLocatorId(null, toNodeId('1')),
-    ...overrides
-  }
+  })
+  source.connect(0, target, 0)
+  return id
 }
 
 function renderWidget(
-  widget: SimplifiedWidget<Bounds> = makeWidget(),
-  initialModel: Bounds = { x: 0, y: 0, width: 512, height: 512 }
+  widgetId: WidgetId = makeWidget(),
+  initialModel: Bounds = { x: 0, y: 0, width: 512, height: 512 },
 ) {
   const value = ref<Bounds>(initialModel)
   const nodeId = toNodeId(1)
   const Harness = defineComponent({
     components: { WidgetImageCrop },
-    setup: () => ({ value, widget, nodeId }),
+    setup: () => ({ value, widgetId, nodeId }),
     template:
-      '<WidgetImageCrop v-model="value" :widget="widget" :node-id="nodeId" />'
+      '<WidgetImageCrop v-model="value" :widget-id="widgetId" :node-id="nodeId" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
       stubs: {
-        WidgetBoundingBox: WidgetBoundingBoxStub
-      }
-    }
+        WidgetBoundingBox: WidgetBoundingBoxStub,
+      },
+    },
   })
   return { ...utils, value }
 }
@@ -178,7 +197,7 @@ describe('WidgetImageCrop', () => {
       primeCropState({ imageUrl: ref('/img.png'), isLoading: ref(false) })
       renderWidget()
       expect(
-        screen.getByRole('img', { name: 'Crop preview' })
+        screen.getByRole('img', { name: 'Crop preview' }),
       ).toBeInTheDocument()
       expect(screen.queryByText('Loading...')).toBeNull()
     })
@@ -192,7 +211,7 @@ describe('WidgetImageCrop', () => {
 
   describe('Disabled state', () => {
     it('hides the ratio controls when widget is disabled', () => {
-      renderWidget(makeWidget({ options: { disabled: true } }))
+      renderWidget(makeWidget({ disabled: true }))
       expect(screen.queryByText('Ratio')).toBeNull()
     })
 
@@ -202,7 +221,7 @@ describe('WidgetImageCrop', () => {
     })
 
     it('passes disabled=true to the bounding box child when disabled', () => {
-      renderWidget(makeWidget({ options: { disabled: true } }))
+      renderWidget(makeWidget({ disabled: true }))
       expect(screen.getByTestId('bbox-child').dataset.disabled).toBe('true')
     })
   })
@@ -253,20 +272,19 @@ describe('WidgetImageCrop', () => {
       expect(value.value).toEqual({ x: 1, y: 2, width: 3, height: 4 })
     })
 
-    it('uses upstream bounds when disabled and upstream is available', () => {
+    it('uses the upstream bounds while linked to an upstream node', () => {
       upstreamHolder.ref = ref<unknown>({
         x: 7,
         y: 8,
         width: 20,
-        height: 30
+        height: 30,
       })
-      renderWidget(
-        makeWidget({
-          options: { disabled: true },
-          linkedUpstream: { nodeId: toNodeId('n1') }
-        }),
-        { x: 0, y: 0, width: 512, height: 512 }
-      )
+      renderWidget(makeLinkedWidget(), {
+        x: 0,
+        y: 0,
+        width: 512,
+        height: 512,
+      })
       const parsed = JSON.parse(screen.getByTestId('bbox-child').dataset.model!)
       expect(parsed).toEqual({ x: 7, y: 8, width: 20, height: 30 })
     })

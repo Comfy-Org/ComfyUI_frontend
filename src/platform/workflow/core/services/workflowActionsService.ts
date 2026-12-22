@@ -4,14 +4,23 @@
  * job menu and media asset actions
  */
 
-import { downloadBlob } from '@/scripts/utils'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useDialogService } from '@/services/dialogService'
-import { appendJsonExt } from '@/utils/formatUtil'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import { t } from '@/i18n'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { downloadBlob } from '@/scripts/utils'
+import { useDialogService } from '@/services/dialogService'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
+import { appendJsonExt } from '@/utils/formatUtil'
+
+/** Outcome of opening a workflow; `handled` means the loader already showed the failure. */
+export interface WorkflowOpenResult {
+  success: boolean
+  error?: string
+  errorPresentation?: 'handled'
+}
 
 /**
  * Provides shared workflow actions
@@ -39,7 +48,7 @@ export function useWorkflowActionsService() {
    */
   const exportWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    defaultFilename: string
+    defaultFilename: string,
   ): Promise<{
     success: boolean
     cancelled?: boolean
@@ -57,9 +66,9 @@ export function useWorkflowActionsService() {
         const input = await dialogService.prompt({
           title: t('workflowService.exportWorkflow'),
           message: t('workflowService.enterFilenamePrompt'),
-          defaultValue: filename
+          defaultValue: filename,
         })
-        // User cancelled the prompt
+        // User canceled the prompt
         if (!input) return { success: false, cancelled: true }
         filename = appendJsonExt(input)
       }
@@ -74,7 +83,7 @@ export function useWorkflowActionsService() {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : 'Failed to export workflow'
+          error instanceof Error ? error.message : 'Failed to export workflow',
       }
     }
   }
@@ -95,30 +104,34 @@ export function useWorkflowActionsService() {
    */
   const openWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    filename: string
-  ): Promise<{
-    success: boolean
-    error?: string
-  }> => {
+    filename: string,
+  ): Promise<WorkflowOpenResult> => {
     if (!workflow) {
       return { success: false, error: 'No workflow data available' }
     }
 
     try {
       const temp = workflowStore.createTemporary(filename, workflow)
-      await workflowService.openWorkflow(temp)
-      return { success: true }
+      const opened = await workflowService.openWorkflow(temp, {
+        initiator: 'user',
+        opening: 'brought_in',
+      })
+      if (opened) return { success: true }
+      return { success: false, errorPresentation: 'handled' }
     } catch (error) {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : 'Failed to open workflow'
+          error instanceof Error ? error.message : 'Failed to open workflow',
+        errorPresentation: isGraphLoadFailurePresented(error)
+          ? 'handled'
+          : undefined,
       }
     }
   }
 
   return {
     exportWorkflowAction,
-    openWorkflowAction
+    openWorkflowAction,
   }
 }

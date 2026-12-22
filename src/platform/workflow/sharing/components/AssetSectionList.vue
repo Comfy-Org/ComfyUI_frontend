@@ -21,8 +21,8 @@
           <i
             :class="
               cn(
-                'icon-[lucide--chevron-right] size-4 text-muted-foreground transition-transform',
-                expandedSectionId === section.id && 'rotate-90'
+                'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
+                expandedSectionId === section.id && 'rotate-90',
               )
             "
           />
@@ -68,33 +68,33 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type { AssetInfo } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 
-import type { AssetInfo } from '@comfyorg/ingest-types'
 import ShareAssetThumbnail from '@/platform/workflow/sharing/components/ShareAssetThumbnail.vue'
 import { useAssetSections } from '@/platform/workflow/sharing/composables/useAssetSections'
-import Button from '@/components/ui/button/Button.vue'
-import Tooltip from '@/components/ui/tooltip/Tooltip.vue'
-import TooltipContent from '@/components/ui/tooltip/TooltipContent.vue'
-import TooltipTrigger from '@/components/ui/tooltip/TooltipTrigger.vue'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { items } = defineProps<{
   items: AssetInfo[]
 }>()
 
 const { sections, expandedSectionId, onSectionOpenChange } = useAssetSections(
-  () => items
+  () => items,
 )
 
 function onThumbnailError(name: string, previewUrl: string | null | undefined) {
   console.warn('[share][assets][thumbnail-error]', {
     name,
-    previewUrl: previewUrl ?? null
+    previewUrl: previewUrl ?? null,
   })
 }
 </script>

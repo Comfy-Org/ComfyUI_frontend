@@ -1,33 +1,34 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import type {
   RumActionEvent,
   RumErrorEvent,
   RumLongTaskEvent,
   RumResourceEvent,
-  RumViewEvent
+  RumViewEvent,
 } from '@datadog/browser-rum'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setAssertReporter } from '@/base/assert'
 import {
-  EXTENSION_FAILURES_TRUNCATED_FIELD,
-  EXTENSION_LOAD_ERROR_TYPE
-} from '@/platform/telemetry/extensionLoadTelemetry'
+  CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
+  CUSTOM_NODE_LOAD_ERROR_TYPE,
+} from '@/platform/telemetry/customNodeLoadTelemetry'
 
-import { classifyRumErrorOrigin, rumBeforeSend } from './datadogRumBeforeSend'
+import { rumBeforeSend } from './datadogRumBeforeSend'
+import { classifyTelemetryErrorOrigin } from './errorOrigin'
 
 function createErrorEvent(
   message: string,
   stack?: string,
-  source: RumErrorEvent['error']['source'] = 'source'
+  source: RumErrorEvent['error']['source'] = 'source',
 ): RumErrorEvent {
   return fromPartial<RumErrorEvent>({
     type: 'error',
     error: { message, source, stack },
     view: {
       url: 'https://user:secret@example.com/view?token=private',
-      referrer: 'https://user:secret@example.com/referrer?token=private'
-    }
+      referrer: 'https://user:secret@example.com/referrer?token=private',
+    },
   })
 }
 
@@ -46,7 +47,7 @@ describe('rumBeforeSend', () => {
 
   it('drops known third-party network noise', () => {
     const event = createErrorEvent(
-      'Failed to fetch https://px.ads.linkedin.com/pixel'
+      'Failed to fetch https://px.ads.linkedin.com/pixel',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(false)
@@ -54,7 +55,7 @@ describe('rumBeforeSend', () => {
 
   it('drops browser-extension messaging noise', () => {
     const event = createErrorEvent(
-      'Error: Invalid call to runtime.sendMessage(). Tab not found.'
+      'Error: Invalid call to runtime.sendMessage(). Tab not found.',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(false)
@@ -64,7 +65,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Assertion failed]: graph is corrupt',
       undefined,
-      'console'
+      'console',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(false)
@@ -74,7 +75,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Reported error]: canvas_layout_listener_failed Error: listener failed',
       undefined,
-      'console'
+      'console',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(false)
@@ -84,7 +85,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Reported error]: canvas_layout_listener_failed',
       undefined,
-      'custom'
+      'custom',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -94,7 +95,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Assertion failed]: graph is corrupt',
       undefined,
-      'custom'
+      'custom',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -110,7 +111,7 @@ describe('rumBeforeSend', () => {
     const secretUrl = 'https://user:secret@example.com/model.glb?token=private'
     const event = createErrorEvent(
       `failed ${secretUrl}`,
-      `at load (${secretUrl})`
+      `at load (${secretUrl})`,
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -129,11 +130,11 @@ describe('rumBeforeSend', () => {
           {
             message: `cause ${secretUrl}`,
             source: 'source',
-            type: 'Error'
-          }
-        ]
+            type: 'Error',
+          },
+        ],
       },
-      view: { url: 'https://example.com/' }
+      view: { url: 'https://example.com/' },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(false)
@@ -147,10 +148,10 @@ describe('rumBeforeSend', () => {
         message: 'failed',
         source: 'source',
         resource: { url: secretUrl },
-        handling_stack: `at ${secretUrl}`
+        handling_stack: `at ${secretUrl}`,
       },
       view: { url: secretUrl, referrer: secretUrl },
-      context: { model: { source: secretUrl } }
+      context: { model: { source: secretUrl } },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -158,10 +159,10 @@ describe('rumBeforeSend', () => {
     expect(event.error.handling_stack).toBe('at https://example.com/model.glb')
     expect(event.view).toMatchObject({
       url: 'https://example.com/model.glb',
-      referrer: 'https://example.com/model.glb'
+      referrer: 'https://example.com/model.glb',
     })
     expect(event.context?.model).toEqual({
-      source: 'https://example.com/model.glb'
+      source: 'https://example.com/model.glb',
     })
   })
 
@@ -171,17 +172,17 @@ describe('rumBeforeSend', () => {
       type: 'resource',
       resource: { url: secretUrl },
       view: { url: secretUrl, referrer: secretUrl },
-      context: { model: { source: secretUrl } }
+      context: { model: { source: secretUrl } },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
     expect(event.resource.url).toBe('https://example.com/model.glb')
     expect(event.view).toMatchObject({
       url: 'https://example.com/model.glb',
-      referrer: 'https://example.com/model.glb'
+      referrer: 'https://example.com/model.glb',
     })
     expect(event.context).toEqual({
-      model: { source: 'https://example.com/model.glb' }
+      model: { source: 'https://example.com/model.glb' },
     })
   })
 
@@ -190,17 +191,17 @@ describe('rumBeforeSend', () => {
     const event = fromPartial<RumLongTaskEvent>({
       type: 'long_task',
       long_task: {
-        scripts: [{ source_url: secretUrl, invoker: secretUrl }]
+        scripts: [{ source_url: secretUrl, invoker: secretUrl }],
       },
-      view: { url: secretUrl, referrer: secretUrl }
+      view: { url: secretUrl, referrer: secretUrl },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
     expect(event.long_task.scripts).toEqual([
       {
         source_url: 'https://example.com/model.glb',
-        invoker: 'https://example.com/model.glb'
-      }
+        invoker: 'https://example.com/model.glb',
+      },
     ])
   })
 
@@ -209,7 +210,7 @@ describe('rumBeforeSend', () => {
     const event = fromPartial<RumActionEvent>({
       type: 'action',
       action: { target: { name: `open ${secretUrl}` } },
-      view: { url: secretUrl, referrer: secretUrl }
+      view: { url: secretUrl, referrer: secretUrl },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -223,13 +224,13 @@ describe('rumBeforeSend', () => {
       view: {
         url: secretUrl,
         referrer: secretUrl,
-        performance: { lcp: { resource_url: secretUrl } }
-      }
+        performance: { lcp: { resource_url: secretUrl } },
+      },
     })
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
     expect(event.view.performance?.lcp?.resource_url).toBe(
-      'https://example.com/model.glb'
+      'https://example.com/model.glb',
     )
   })
 
@@ -238,7 +239,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Assertion failed]: fired before boot finished',
       undefined,
-      'console'
+      'console',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -249,7 +250,7 @@ describe('rumBeforeSend', () => {
     const event = createErrorEvent(
       '[Assertion failed]: handled by another telemetry sink',
       undefined,
-      'console'
+      'console',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -258,7 +259,7 @@ describe('rumBeforeSend', () => {
   it('keeps application errors and tags their origin', () => {
     const event = createErrorEvent(
       'Application failed',
-      'at render (https://cloud.comfy.org/assets/app.js:1:2)'
+      'at render (https://cloud.comfy.org/assets/app.js:1:2)',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
@@ -268,12 +269,12 @@ describe('rumBeforeSend', () => {
   it('tags custom extension errors with their folder', () => {
     const event = createErrorEvent(
       'Extension failed',
-      'at run (https://cloud.comfy.org/extensions/comfyui-foo/main.js:1:2)'
+      'at run (https://cloud.comfy.org/extensions/comfyui-foo/main.js:1:2)',
     )
 
     expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
     expect(event.context).toEqual({
-      error: { origin: 'extension', extension: 'comfyui-foo' }
+      error: { origin: 'extension', extension: 'comfyui-foo' },
     })
   })
 
@@ -283,56 +284,56 @@ describe('rumBeforeSend', () => {
       failures: [
         {
           ext: '/extensions/comfyui-foo/main.js',
-          stack: 'at load (https://cloud.comfy.org/assets/app.js:12:3)'
-        }
+          stack: 'at load (https://cloud.comfy.org/assets/app.js:12:3)',
+        },
       ],
-      expected: { origin: 'extension', extension: 'comfyui-foo' }
+      expected: { origin: 'extension', extension: 'comfyui-foo' },
     },
     {
       name: 'its preserved stack when no path is present',
       failures: [
         {
           stack:
-            'at load (https://cloud.comfy.org/extensions/comfyui-foo/main.js:12:3)'
-        }
+            'at load (https://cloud.comfy.org/extensions/comfyui-foo/main.js:12:3)',
+        },
       ],
-      expected: { origin: 'extension', extension: 'comfyui-foo' }
+      expected: { origin: 'extension', extension: 'comfyui-foo' },
     },
     {
       name: 'its path when no stack is present',
       failures: [{ ext: '/extensions/comfyui-foo/main.js' }],
-      expected: { origin: 'extension', extension: 'comfyui-foo' }
+      expected: { origin: 'extension', extension: 'comfyui-foo' },
     },
     {
       name: 'the folder every failure shares',
       failures: [
         { ext: '/extensions/comfyui-foo/main.js' },
-        { ext: '/extensions/comfyui-foo/nodes.js' }
+        { ext: '/extensions/comfyui-foo/nodes.js' },
       ],
-      expected: { origin: 'extension', extension: 'comfyui-foo' }
+      expected: { origin: 'extension', extension: 'comfyui-foo' },
     },
     {
       name: 'first-party when failures span two folders',
       failures: [
         { ext: '/extensions/comfyui-foo/main.js' },
-        { ext: '/extensions/comfyui-bar/main.js' }
+        { ext: '/extensions/comfyui-bar/main.js' },
       ],
-      expected: { origin: 'first_party' }
+      expected: { origin: 'first_party' },
     },
     {
       name: 'first-party when one failure has no extension signal',
       failures: [
         { ext: '/extensions/comfyui-foo/main.js' },
-        { message: 'broken' }
+        { message: 'broken' },
       ],
-      expected: { origin: 'first_party' }
-    }
+      expected: { origin: 'first_party' },
+    },
   ])('attributes a batched load failure to $name', ({ failures, expected }) => {
     const event = createErrorEvent(
       'Error loading extensions',
-      'at reportExtensionLoadFailures (https://cloud.comfy.org/assets/app.js:1:2)'
+      'at reportCustomNodeLoadFailures (https://cloud.comfy.org/assets/app.js:1:2)',
     )
-    event.context = { error_type: EXTENSION_LOAD_ERROR_TYPE, failures }
+    event.context = { error_type: CUSTOM_NODE_LOAD_ERROR_TYPE, failures }
 
     rumBeforeSend(event, fromPartial({}))
 
@@ -342,14 +343,14 @@ describe('rumBeforeSend', () => {
   it('keeps a truncated batch unattributed when its reported prefix shares a folder', () => {
     const event = createErrorEvent(
       'Error loading extensions',
-      'at reportExtensionLoadFailures (https://cloud.comfy.org/assets/app.js:1:2)'
+      'at reportCustomNodeLoadFailures (https://cloud.comfy.org/assets/app.js:1:2)',
     )
     event.context = {
-      error_type: EXTENSION_LOAD_ERROR_TYPE,
+      error_type: CUSTOM_NODE_LOAD_ERROR_TYPE,
       failures: Array.from({ length: 10 }, () => ({
-        ext: '/extensions/comfyui-foo/main.js'
+        ext: '/extensions/comfyui-foo/main.js',
       })),
-      [EXTENSION_FAILURES_TRUNCATED_FIELD]: true
+      [CUSTOM_NODE_FAILURES_TRUNCATED_FIELD]: true,
     }
 
     rumBeforeSend(event, fromPartial({}))
@@ -360,33 +361,33 @@ describe('rumBeforeSend', () => {
   it.for([
     {
       name: 'missing error type',
-      context: { failures: [{ ext: '/extensions/comfyui-foo/main.js' }] }
+      context: { failures: [{ ext: '/extensions/comfyui-foo/main.js' }] },
     },
     {
       name: 'non-array failures',
       context: {
-        error_type: EXTENSION_LOAD_ERROR_TYPE,
-        failures: { ext: '/extensions/comfyui-foo/main.js' }
-      }
+        error_type: CUSTOM_NODE_LOAD_ERROR_TYPE,
+        failures: { ext: '/extensions/comfyui-foo/main.js' },
+      },
     },
     {
       name: 'null failure',
       context: {
-        error_type: EXTENSION_LOAD_ERROR_TYPE,
-        failures: [null, { ext: '/extensions/comfyui-foo/main.js' }]
-      }
+        error_type: CUSTOM_NODE_LOAD_ERROR_TYPE,
+        failures: [null, { ext: '/extensions/comfyui-foo/main.js' }],
+      },
     },
     {
       name: 'non-string details',
       context: {
-        error_type: EXTENSION_LOAD_ERROR_TYPE,
-        failures: [{ ext: ['/extensions/comfyui-foo/main.js'] }]
-      }
-    }
+        error_type: CUSTOM_NODE_LOAD_ERROR_TYPE,
+        failures: [{ ext: ['/extensions/comfyui-foo/main.js'] }],
+      },
+    },
   ])('keeps malformed batched context first-party: $name', ({ context }) => {
     const event = createErrorEvent(
       'Error loading extensions',
-      'at report (https://cloud.comfy.org/assets/app.js:1:2)'
+      'at report (https://cloud.comfy.org/assets/app.js:1:2)',
     )
     event.context = context
 
@@ -399,14 +400,14 @@ describe('rumBeforeSend', () => {
     for (const message of [
       `[2026-08-27T20:58:34.782Z]  ${FIREBASE_ASSERTION}`,
       `[2026-08-27T20:58:34.783Z]  ${FIREBASE_ASSERTION}`,
-      'INTERNAL ASSERTION FAILED: Pending promise was never set'
+      'INTERNAL ASSERTION FAILED: Pending promise was never set',
     ]) {
       const event = createErrorEvent(message)
 
       expect(rumBeforeSend(event, fromPartial({}))).toBe(true)
       expect(event.error).toMatchObject({
         message,
-        fingerprint: FIREBASE_FINGERPRINT
+        fingerprint: FIREBASE_FINGERPRINT,
       })
     }
   })
@@ -421,20 +422,24 @@ describe('rumBeforeSend', () => {
   })
 })
 
-describe('classifyRumErrorOrigin', () => {
+describe('classifyTelemetryErrorOrigin', () => {
   it('uses the first recognizable in-app stack frame', () => {
     const stack = [
       'at external (https://cdn.example.com/library.js:1:2)',
       'at cloud (https://cloud.comfy.org/extensions/cloud/main.js:1:2)',
-      'at custom (https://cloud.comfy.org/extensions/comfyui-foo/main.js:1:2)'
+      'at custom (https://cloud.comfy.org/extensions/comfyui-foo/main.js:1:2)',
     ].join('\n')
 
-    expect(classifyRumErrorOrigin(stack)).toEqual({ origin: 'first_party' })
+    expect(classifyTelemetryErrorOrigin(stack)).toEqual({
+      origin: 'first_party',
+    })
   })
 
   it('classifies stacks without in-app frames as third party', () => {
     expect(
-      classifyRumErrorOrigin('at external (https://cdn.example.com/app.js:1:2)')
+      classifyTelemetryErrorOrigin(
+        'at external (https://cdn.example.com/app.js:1:2)',
+      ),
     ).toEqual({ origin: 'third_party' })
   })
 })

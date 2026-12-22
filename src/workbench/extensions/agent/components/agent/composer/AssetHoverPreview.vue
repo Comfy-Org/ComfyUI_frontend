@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { useElementHover } from '@vueuse/core'
-import { PopoverAnchor } from 'reka-ui'
-import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { ComponentInstance } from 'vue'
-
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
-import type { MediaKind } from '@/platform/assets/schemas/mediaAssetSchema'
-import AssetMediaPreview from './AssetMediaPreview.vue'
+import { useElementHover, useEventListener } from '@vueuse/core'
+import { PopoverAnchor, PopoverRoot } from 'reka-ui'
+import { computed, onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
+import type { ComponentInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import Popover from '@/components/ui/popover/Popover.vue'
-import PopoverContent from '@/components/ui/popover/PopoverContent.vue'
-import { useModalLiftedZIndex } from '@/composables/useModalLiftedZIndex'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { AssetPreviewMode } from '@/workbench/extensions/agent/types/assetPreview'
+
+import AssetMediaPreview from './AssetMediaPreview.vue'
 
 const { name, previewUrl, mediaUrl, mediaKind } = defineProps<{
   name: string
@@ -24,13 +22,13 @@ const { name, previewUrl, mediaUrl, mediaKind } = defineProps<{
 const { t } = useI18n()
 const kind = computed(() => mediaKind ?? getMediaTypeFromFilename(name))
 const playableKind = computed(() =>
-  kind.value === 'video' || kind.value === 'audio' ? kind.value : undefined
+  kind.value === 'video' || kind.value === 'audio' ? kind.value : undefined,
 )
 const player =
   useTemplateRef<ComponentInstance<typeof AssetMediaPreview>>('player')
 const mode = defineModel<AssetPreviewMode>('mode', { default: 'closed' })
 const open = computed(
-  () => mode.value === 'hover' || mode.value === 'interactive'
+  () => mode.value === 'hover' || mode.value === 'interactive',
 )
 const contentId = useId()
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
@@ -38,13 +36,12 @@ const content = useTemplateRef<HTMLDivElement>('content')
 const triggerPointerInside = useElementHover(trigger)
 const triggerHovered = useElementHover(trigger, {
   delayEnter: 250,
-  delayLeave: 150
+  delayLeave: 150,
 })
 const contentHovered = useElementHover(content, {
   delayLeave: 150,
-  triggerOnRemoval: true
+  triggerOnRemoval: true,
 })
-const contentStyle = useModalLiftedZIndex(open)
 
 watch(
   [triggerHovered, contentHovered, triggerPointerInside],
@@ -54,11 +51,11 @@ watch(
       closed: onTrigger && pointerInside,
       hover: true,
       interactive: false,
-      dismissed: !hovering && !pointerInside
+      dismissed: !hovering && !pointerInside,
     }
     if (acceptsHoverUpdate[mode.value])
       mode.value = hovering ? 'hover' : 'closed'
-  }
+  },
 )
 onBeforeUnmount(() => {
   mode.value = 'closed'
@@ -99,10 +96,21 @@ function onInteractOutside(event: Event): void {
   if (event.target instanceof Node && trigger.value?.contains(event.target))
     event.preventDefault()
 }
+
+function dismissOnEscape(event: KeyboardEvent): void {
+  if (!open.value || event.key !== 'Escape') return
+  if (event.defaultPrevented || event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  onEscape()
+  onOpenChange(false)
+}
+
+useEventListener(document, 'keydown', dismissOnEscape, { capture: true })
 </script>
 
 <template>
-  <Popover :open @update:open="onOpenChange">
+  <PopoverRoot :open @update:open="onOpenChange">
     <PopoverAnchor as-child>
       <button
         ref="trigger"
@@ -124,11 +132,10 @@ function onInteractOutside(event: Event): void {
       align="start"
       :side-offset="8"
       :collision-padding="16"
-      :style="contentStyle"
       :class="
         cn(
-          'z-1700 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border-border/50 bg-secondary p-0',
-          playableKind === 'audio' ? 'w-86' : 'w-80'
+          'max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border-border/50 bg-secondary p-0',
+          playableKind === 'audio' ? 'w-86' : 'w-80',
         )
       "
       @open-auto-focus="onOpenAutoFocus"
@@ -158,5 +165,5 @@ function onInteractOutside(event: Event): void {
         </div>
       </div>
     </PopoverContent>
-  </Popover>
+  </PopoverRoot>
 </template>

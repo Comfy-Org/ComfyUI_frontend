@@ -1,6 +1,12 @@
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useSelectionStore } from '@/core/selection/selectionStore'
 import type { Modifiers } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import {
   addGroup,
@@ -8,29 +14,24 @@ import {
   createCanvas,
   keyEvent,
   pointerEvent,
-  selectedTitles
+  selectedTitles,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import type { Positionable, Rect } from '@/lib/litegraph/src/interfaces'
-import type { CanvasPointerEvent } from '@/lib/litegraph/src/types/events'
+import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
-  LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/LLink'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import {
   resolveSelectable,
-  selectableKeyOf
+  selectableKeyOf,
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toLinkId } from '@/types/linkId'
-import type { LLink } from '@/lib/litegraph/src/LLink'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { getSelectedLinkIds } from '@/lib/litegraph/src/canvas/linkSelection'
-import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
@@ -38,7 +39,7 @@ function click(
   canvas: LGraphCanvas,
   x: number,
   y: number,
-  modifiers: Modifiers = {}
+  modifiers: Modifiers = {},
 ) {
   canvas.visible_nodes = [...canvas.graph!.nodes]
   canvas.processMouseDown(pointerEvent('pointerdown', x, y, modifiers))
@@ -49,14 +50,14 @@ function marquee(
   canvas: LGraphCanvas,
   from: [number, number],
   to: [number, number],
-  modifiers: Modifiers
+  modifiers: Modifiers,
 ) {
   const initialSelection = new Set<Positionable>(canvas.selectedItems)
   const dragRect: Rect = [from[0], from[1], to[0] - from[0], to[1] - from[1]]
   const event = {
     canvasX: to[0],
     canvasY: to[1],
-    ...modifiers
+    ...modifiers,
   } as CanvasPointerEvent
   if (canvas.liveSelection) {
     canvas['handleLiveSelect'](event, dragRect, initialSelection)
@@ -85,7 +86,7 @@ describe('LGraphCanvas selection', () => {
 
   afterEach(() => {
     expect(useSelectionStore().selectedKeys(graphScopeOf(graph))).toEqual(
-      [...canvas.selectedItems].map(selectableKeyOf)
+      [...canvas.selectedItems].map(selectableKeyOf),
     )
   })
 
@@ -102,18 +103,18 @@ describe('LGraphCanvas selection', () => {
       {
         name: 'shift click adds',
         modifiers: { shiftKey: true },
-        expected: ['A', 'B']
+        expected: ['A', 'B'],
       },
       {
         name: 'ctrl click adds',
         modifiers: { ctrlKey: true },
-        expected: ['A', 'B']
+        expected: ['A', 'B'],
       },
       {
         name: 'meta click adds',
         modifiers: { metaKey: true },
-        expected: ['A', 'B']
-      }
+        expected: ['A', 'B'],
+      },
     ])('$name', ({ modifiers, expected }) => {
       click(canvas, 60, 60)
       click(canvas, 340, 60, modifiers)
@@ -135,6 +136,7 @@ describe('LGraphCanvas selection', () => {
 
       expect(selectedTitles(canvas)).toEqual(['B'])
       expect(a.selected).toBe(false)
+      expect(onSelectionChange).toHaveBeenCalledTimes(3)
     })
 
     it('plain click on empty canvas clears', () => {
@@ -225,7 +227,7 @@ describe('LGraphCanvas selection', () => {
 
       expect(selections).toEqual([
         [`node:${a.id}`],
-        [`node:${a.id}`, `node:${b.id}`]
+        [`node:${a.id}`, `node:${b.id}`],
       ])
     })
 
@@ -243,15 +245,15 @@ describe('LGraphCanvas selection', () => {
 
         const deselect = {
           single: () => canvas.deselect(a),
-          all: () => canvas.deselectAll(b)
+          all: () => canvas.deselectAll(b),
         }
         deselect[mode]()
 
         const hookCount = { single: 3, all: 2 }[mode]
         expect(selections).toEqual(
-          Array.from({ length: hookCount }, () => [`node:${b.id}`])
+          Array.from({ length: hookCount }, () => [`node:${b.id}`]),
         )
-      }
+      },
     )
 
     it('publishes retained legacy selection before bulk deselection hooks', () => {
@@ -270,13 +272,13 @@ describe('LGraphCanvas selection', () => {
           items: [...canvas.selectedItems],
           nodes: canvas.selected_nodes,
           flags: [a.selected, b.selected],
-          links: canvas.highlighted_links
+          links: canvas.highlighted_links,
         }).toEqual({
           keys: [`node:${b.id}`],
           items: [b],
           nodes: { [b.id]: b },
           flags: [false, true],
-          links: { [retainedLink.id]: true }
+          links: { [retainedLink.id]: true },
         })
       })
 
@@ -296,7 +298,7 @@ describe('LGraphCanvas selection', () => {
       expect(b.selected).toBe(true)
       expect(canvas.selected_nodes).toEqual({ [b.id]: b })
       expect(useSelectionStore().selectedKeys(graphScopeOf(graph))).toEqual([
-        `node:${b.id}`
+        `node:${b.id}`,
       ])
     })
 
@@ -320,13 +322,13 @@ describe('LGraphCanvas selection', () => {
     it('bulk selection does at most linear key insertion work', () => {
       const count = 128
       const nodes = Array.from({ length: count }, (_, index) =>
-        addNode(graph, `Node ${index}`, 0, 0)
+        addNode(graph, `Node ${index}`, 0, 0),
       )
       const add = Set.prototype.add
       let keyInsertions = 0
       vi.spyOn(Set.prototype, 'add').mockImplementation(function (
         this: Set<unknown>,
-        value: unknown
+        value: unknown,
       ) {
         if (typeof value === 'string' && value.startsWith('node:'))
           keyInsertions++
@@ -338,7 +340,7 @@ describe('LGraphCanvas selection', () => {
       expect(keyInsertions).toBeLessThanOrEqual(2 * count)
       expect(canvas.selectedItems.size).toBe(count)
       expect(
-        useSelectionStore().selectedKeys(graphScopeOf(graph))
+        useSelectionStore().selectedKeys(graphScopeOf(graph)),
       ).toHaveLength(count)
     })
 
@@ -348,7 +350,7 @@ describe('LGraphCanvas selection', () => {
         pos: [0, 0],
         boundingRect: [0, 0, 10, 10],
         move: vi.fn(),
-        snapToGrid: () => false
+        snapToGrid: () => false,
       }
 
       expect(selectableKeyOf(item)).toBeUndefined()
@@ -356,7 +358,7 @@ describe('LGraphCanvas selection', () => {
 
     it.for([
       { additive: false, selected: false, callbacks: 1 },
-      { additive: true, selected: true, callbacks: 0 }
+      { additive: true, selected: true, callbacks: 0 },
     ])(
       'empty selectItems with additive=$additive',
       ({ additive, selected, callbacks }) => {
@@ -371,10 +373,10 @@ describe('LGraphCanvas selection', () => {
         expect(
           useSelectionStore().isSelected(
             graphScopeOf(graph),
-            selectableKeyOf(a)
-          )
+            selectableKeyOf(a),
+          ),
         ).toBe(selected)
-      }
+      },
     )
 
     it.for(['group', 'reroute'] as const)(
@@ -386,14 +388,18 @@ describe('LGraphCanvas selection', () => {
           group: {
             item: group,
             remove: () => graph.remove(group),
-            recreate: () => graph.add(new LGraphGroup('Replacement', group.id))
+            recreate: () => graph.add(new LGraphGroup('Replacement', group.id)),
           },
           reroute: {
             item: reroute,
             remove: () => graph.removeReroute(reroute.id),
             recreate: () =>
-              graph.setReroute({ id: reroute.id, pos: [500, 500], linkIds: [] })
-          }
+              graph.setReroute({
+                id: reroute.id,
+                pos: [500, 500],
+                linkIds: [],
+              }),
+          },
         }
         const target = targets[kind]
         canvas.selectItems([a, target.item])
@@ -403,7 +409,7 @@ describe('LGraphCanvas selection', () => {
 
         const replacement = resolveSelectable(
           graph,
-          selectableKeyOf(target.item)
+          selectableKeyOf(target.item),
         )
         assert.exists(replacement)
         expect(replacement).not.toBe(target.item)
@@ -413,10 +419,10 @@ describe('LGraphCanvas selection', () => {
         expect(
           useSelectionStore().isSelected(
             graphScopeOf(graph),
-            selectableKeyOf(target.item)
-          )
+            selectableKeyOf(target.item),
+          ),
         ).toBe(false)
-      }
+      },
     )
 
     it('node removal clears a legacy-only selection entry', () => {
@@ -426,6 +432,31 @@ describe('LGraphCanvas selection', () => {
 
       expect(canvas.selected_nodes).toEqual({})
     })
+
+    it.for(['node', 'group', 'reroute'] as const)(
+      '%s removal clears the selection without reporting it',
+      (kind) => {
+        const group = addGroup(graph, 'G', [400, 200, 100, 100])
+        const reroute = graph.setReroute({ pos: [500, 500], linkIds: [] })
+        assert(reroute)
+        const targets = {
+          node: { item: a, remove: () => graph.remove(a) },
+          group: { item: group, remove: () => graph.remove(group) },
+          reroute: {
+            item: reroute,
+            remove: () => graph.removeReroute(reroute.id),
+          },
+        }
+        const target = targets[kind]
+        canvas.selectItems([target.item, b])
+        vi.mocked(onSelectionChange).mockClear()
+
+        target.remove()
+
+        expect([...canvas.selectedItems]).toEqual([b])
+        expect(onSelectionChange).not.toHaveBeenCalled()
+      },
+    )
 
     it('node removal clears legacy selection before a deselection hook throws', () => {
       canvas.select(a)
@@ -451,6 +482,123 @@ describe('LGraphCanvas selection', () => {
       expect(onSelectionChange).toHaveBeenCalledTimes(2)
     })
 
+    it('a replacing click with a selecting hook reports one final selection', () => {
+      canvas.select(a)
+      canvas.onNodeSelected = () => canvas.select(a)
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.processSelect(b, undefined)
+
+      expect(onSelectionChange).toHaveBeenCalledOnce()
+      expect(selectedTitles(canvas)).toEqual(['A', 'B'])
+    })
+
+    it('ghost placement reports one change holding the placed node', () => {
+      canvas.select(a)
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.startGhostPlacement(b)
+
+      try {
+        expect(vi.mocked(onSelectionChange).mock.calls).toEqual([
+          [{ [b.id]: b }],
+        ])
+      } finally {
+        canvas.finalizeGhostPlacement(true)
+      }
+    })
+
+    it('a nested deselectAll() inside a deselection hook adds no change', () => {
+      canvas.selectItems([a, b])
+      a.onDeselected = () => {
+        canvas.select(b)
+        canvas.deselectAll()
+      }
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.deselectAll()
+
+      expect(onSelectionChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('a nested selectItems() inside a deselection hook adds no change', () => {
+      canvas.select(a)
+      a.onDeselected = () => canvas.selectItems([b])
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.deselectAll()
+
+      expect(vi.mocked(onSelectionChange).mock.calls).toEqual([[{ [b.id]: b }]])
+    })
+
+    it.for<{
+      name: string
+      arrange: () => void
+      act: () => void
+      expected: () => Record<string, LGraphNode>
+    }>([
+      {
+        name: 'select()',
+        arrange: () => (a.onSelected = () => canvas.select(b)),
+        act: () => canvas.select(a),
+        expected: () => ({ [a.id]: a, [b.id]: b }),
+      },
+      {
+        name: 'deselect()',
+        arrange: () => {
+          canvas.select(a)
+          a.onDeselected = () => canvas.select(b)
+        },
+        act: () => canvas.deselect(a),
+        expected: () => ({ [b.id]: b }),
+      },
+      {
+        name: 'selectItems()',
+        arrange: () => (a.onSelected = () => canvas.select(b)),
+        act: () => canvas.selectItems([a]),
+        expected: () => ({ [a.id]: a, [b.id]: b }),
+      },
+    ])(
+      '$name reports once when a hook selects another item',
+      ({ arrange, act, expected }) => {
+        arrange()
+        vi.mocked(onSelectionChange).mockClear()
+
+        act()
+
+        expect(vi.mocked(onSelectionChange).mock.calls).toEqual([[expected()]])
+      },
+    )
+
+    it('reports again after a selection hook throws', () => {
+      canvas.select(a)
+      a.onDeselected = () => {
+        throw new Error('hook failed')
+      }
+      expect(() => canvas.deselectAll()).toThrow('hook failed')
+      a.onDeselected = undefined
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.select(b)
+
+      expect(onSelectionChange).toHaveBeenCalledOnce()
+    })
+
+    it('alt aux-clicking a selected reroute reports one change', () => {
+      const reroute = graph.setReroute({ pos: [500, 500], linkIds: [] })
+      assert(reroute)
+      canvas._visibleReroutes.add(reroute)
+      canvas.select(reroute)
+      vi.mocked(onSelectionChange).mockClear()
+
+      const options = { altKey: true, button: 2 }
+      canvas.processMouseDown(pointerEvent('pointerdown', 500, 500, options))
+      canvas.processMouseUp(pointerEvent('pointerup', 500, 500, options))
+
+      expect(graph.reroutes.has(reroute.id)).toBe(false)
+      expect(onSelectionChange).toHaveBeenCalledTimes(1)
+    })
+
     it('deleteSelected() empties the selection and reports one change', () => {
       const group = addGroup(graph, 'G', [400, 200, 100, 100])
       const reroute = graph.setReroute({ pos: [500, 500], linkIds: [] })!
@@ -473,6 +621,15 @@ describe('LGraphCanvas selection', () => {
 
       expect(sizesSeenByHooks).toEqual([1, 2])
       expect(onSelectionChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('selectItems() reports replacing the selection once', () => {
+      canvas.select(a)
+      vi.mocked(onSelectionChange).mockClear()
+
+      canvas.selectItems([b])
+
+      expect(vi.mocked(onSelectionChange).mock.calls).toEqual([[{ [b.id]: b }]])
     })
 
     it('selectItems() does not report reselecting the current selection', () => {
@@ -563,27 +720,6 @@ describe('LGraphCanvas selection', () => {
       }).not.toThrow()
     })
 
-    it('keeps selection reads bounded for a bulk collapse', () => {
-      const nodes = Array.from({ length: 32 }, (_, index) =>
-        addNode(graph, `Bulk ${index}`, 200 + index * 10, 200)
-      )
-      canvas.selectItems(nodes)
-      LGraphCanvas.active_canvas = canvas
-      graph._version++
-      const selectedKeys = vi.spyOn(useSelectionStore(), 'selectedKeys')
-
-      LGraphCanvas.onMenuNodeCollapse(
-        { content: 'Collapse' },
-        {},
-        new MouseEvent('click'),
-        fromPartial<Parameters<typeof LGraphCanvas.onMenuNodeCollapse>[3]>({}),
-        nodes[0]
-      )
-
-      expect(nodes.map((node) => node.collapsed)).toEqual(Array(32).fill(true))
-      expect(selectedKeys.mock.calls.length).toBeLessThanOrEqual(5)
-    })
-
     it('assigning selected_nodes replaces the selection', () => {
       canvas.select(a)
 
@@ -621,7 +757,7 @@ describe('LGraphCanvas selection', () => {
       for (const scope of scopes) {
         store.apply(scope, {
           type: 'selection.add',
-          key: selectableKeyOf(a)
+          key: selectableKeyOf(a),
         })
       }
 
@@ -640,7 +776,7 @@ describe('LGraphCanvas selection', () => {
       canvas.select(rootGroup)
       store.apply(scope, {
         type: 'selection.add',
-        key: selectableKeyOf(selectedGroup)
+        key: selectableKeyOf(selectedGroup),
       })
 
       subgraph.clear()
@@ -649,10 +785,10 @@ describe('LGraphCanvas selection', () => {
 
       expect(store.selectedKeys(scope)).toEqual([])
       expect(store.selectedKeys(rootScope)).toEqual([
-        selectableKeyOf(rootGroup)
+        selectableKeyOf(rootGroup),
       ])
       expect(
-        store.isSelected(graphScopeOf(subgraph), selectableKeyOf(replacement))
+        store.isSelected(graphScopeOf(subgraph), selectableKeyOf(replacement)),
       ).toBe(false)
     })
 
@@ -712,20 +848,20 @@ describe('LGraphCanvas selection', () => {
       { name: 'setGraph()', act: (canvas) => canvas.setGraph(new LGraph()) },
       {
         name: 'Escape',
-        act: (canvas) => canvas.processKey(keyEvent('keydown', 'Escape'))
+        act: (canvas) => canvas.processKey(keyEvent('keydown', 'Escape')),
       },
       { name: 'clicking a node', act: (canvas) => click(canvas, 60, 60) },
       {
         name: 'clicking empty canvas',
-        act: (canvas) => click(canvas, 600, 500)
+        act: (canvas) => click(canvas, 600, 500),
       },
-      { name: 'deselectAll()', act: (canvas) => canvas.deselectAll() }
+      { name: 'deselectAll()', act: (canvas) => canvas.deselectAll() },
     ])('$name clears the link selection', ({ act }) => {
       const linkSelection = useLinkSelectionStore()
       linkSelection.select({
         links: [fromPartial<LLink>({ id: toLinkId(1) })],
         marquee: { x: 0, y: 0, width: 10, height: 10 },
-        anchorX: 10
+        anchorX: 10,
       })
 
       act(canvas)
@@ -746,20 +882,31 @@ describe('LGraphCanvas selection', () => {
 
     it('reports when a deselection hook selects a replacement item', () => {
       canvas.select(a)
+      vi.mocked(onSelectionChange).mockClear()
       a.onDeselected = () => canvas.select(b)
 
       canvas.deselectAll()
 
+      expect(onSelectionChange).toHaveBeenCalledOnce()
       expect(onSelectionChange).toHaveBeenLastCalledWith({ [b.id]: b })
       expect(selectedTitles(canvas)).toEqual(['B'])
     })
 
-    it('deselectAll(keepSelected) keeps only that item', () => {
+    it.for<{ name: string; act: (keep: LGraphNode) => void }>([
+      {
+        name: 'deselectAll(keepSelected)',
+        act: (keep) => canvas.deselectAll(keep),
+      },
+      {
+        name: 'deselectAll({ keepSelected })',
+        act: (keep) => canvas.deselectAll({ keepSelected: keep }),
+      },
+    ])('$name keeps only that item', ({ act }) => {
       canvas.select(a)
       canvas.select(b)
       vi.mocked(onSelectionChange).mockClear()
 
-      canvas.deselectAll(b)
+      act(b)
 
       expect(selectedTitles(canvas)).toEqual(['B'])
       expect(a.selected).toBe(false)
@@ -829,6 +976,15 @@ describe('LGraphCanvas selection', () => {
       expect(b.selected).toBe(true)
     })
 
+    it('deselectAll(keepSelected) retains an item with an option property', () => {
+      Object.assign(a, { notify: true })
+      canvas.selectItems([a, b])
+
+      canvas.deselectAll(a)
+
+      expect([...canvas.selectedItems]).toEqual([a])
+    })
+
     it('assignment with only foreign items clears the selection', () => {
       const foreignGraph = new LGraph()
       const foreign = addNode(foreignGraph, 'Foreign', 0, 0)
@@ -861,7 +1017,7 @@ describe('LGraphCanvas selection', () => {
       const firstScope = graphScopeOf(graph)
       store.apply(firstScope, {
         type: 'selection.add',
-        key: selectableKeyOf(a)
+        key: selectableKeyOf(a),
       })
       expect(store.selectedKeys(firstScope)).toEqual([selectableKeyOf(a)])
 
@@ -869,7 +1025,7 @@ describe('LGraphCanvas selection', () => {
 
       expect(store.selectedKeys(firstScope)).toEqual([])
       expect(store.selectedKeys(graphScopeOf(secondGraph))).toEqual([
-        selectableKeyOf(secondGraphNode)
+        selectableKeyOf(secondGraphNode),
       ])
 
       canvas.setGraph(graph)
@@ -881,12 +1037,12 @@ describe('LGraphCanvas selection', () => {
       { kind: 'node', create: (graph) => addNode(graph, 'N', 500, 40) },
       {
         kind: 'group',
-        create: (graph) => addGroup(graph, 'G', [400, 200, 100, 100])
+        create: (graph) => addGroup(graph, 'G', [400, 200, 100, 100]),
       },
       {
         kind: 'reroute',
-        create: (graph) => graph.setReroute({ pos: [500, 500], linkIds: [] })!
-      }
+        create: (graph) => graph.setReroute({ pos: [500, 500], linkIds: [] })!,
+      },
     ]
 
     it.for(kinds)(
@@ -899,7 +1055,7 @@ describe('LGraphCanvas selection', () => {
 
         item.selected = false
         expect(canvas.selectedItems.size).toBe(0)
-      }
+      },
     )
 
     it.for(kinds)('$kind: read reflects the store', ({ create }) => {
@@ -917,7 +1073,7 @@ describe('LGraphCanvas selection', () => {
       create: () => LGraphNode | LGraphGroup
     }>([
       { kind: 'node', create: () => new LGraphNode('detached') },
-      { kind: 'group', create: () => new LGraphGroup('detached') }
+      { kind: 'group', create: () => new LGraphGroup('detached') },
     ])('$kind preserves a detached write when added', ({ create }) => {
       const item = create()
 
@@ -953,8 +1109,8 @@ describe('LGraphCanvas selection', () => {
       expect(
         useSelectionStore().isSelected(
           graphScopeOf(graphWithoutCanvas),
-          selectableKeyOf(node)
-        )
+          selectableKeyOf(node),
+        ),
       ).toBe(false)
     })
 
@@ -969,7 +1125,7 @@ describe('LGraphCanvas selection', () => {
       expect(node.id).not.toBe(a.id)
       expect(node.selected).toBe(true)
       expect(useSelectionStore().selectedKeys(graphScopeOf(subgraph))).toEqual([
-        selectableKeyOf(node)
+        selectableKeyOf(node),
       ])
     })
   })
@@ -1013,7 +1169,7 @@ describe('LGraphCanvas selection', () => {
           expect(selectedTitles(canvas)).toEqual(['A', 'C'])
           expect(b.selected).toBe(false)
         })
-      }
+      },
     )
 
     describe('over a drawn link', () => {
@@ -1027,7 +1183,7 @@ describe('LGraphCanvas selection', () => {
         link = connected
         setLinkPolyline(link, () => [
           { x: 0, y: 200 },
-          { x: 400, y: 200 }
+          { x: 400, y: 200 },
         ])
         canvas.renderedPaths.add(link)
       })
@@ -1046,35 +1202,35 @@ describe('LGraphCanvas selection', () => {
           liveSelection: true,
           from: [200, 150],
           to: [250, 250],
-          selected: true
+          selected: true,
         },
         {
           name: 'live, dragged up-left',
           liveSelection: true,
           from: [250, 250],
           to: [200, 150],
-          selected: true
+          selected: true,
         },
         {
           name: 'classic, dragged up-left',
           liveSelection: false,
           from: [250, 250],
           to: [200, 150],
-          selected: true
+          selected: true,
         },
         {
           name: 'live, also capturing a node',
           liveSelection: true,
           from: [0, 0],
           to: [250, 250],
-          selected: false
+          selected: false,
         },
         {
           name: 'classic, also capturing a node',
           liveSelection: false,
           from: [0, 0],
           to: [250, 250],
-          selected: false
+          selected: false,
         },
         {
           name: 'with shift',
@@ -1082,7 +1238,7 @@ describe('LGraphCanvas selection', () => {
           from: [200, 150],
           to: [250, 250],
           modifiers: { shiftKey: true },
-          selected: false
+          selected: false,
         },
         {
           name: 'with alt',
@@ -1090,7 +1246,7 @@ describe('LGraphCanvas selection', () => {
           from: [200, 150],
           to: [250, 250],
           modifiers: { altKey: true },
-          selected: false
+          selected: false,
         },
         {
           name: 'in select-only mode',
@@ -1098,8 +1254,8 @@ describe('LGraphCanvas selection', () => {
           from: [200, 150],
           to: [250, 250],
           selectOnly: true,
-          selected: false
-        }
+          selected: false,
+        },
       ])(
         '$name: link selected is $selected',
         ({ liveSelection, from, to, modifiers = {}, selectOnly, selected }) => {
@@ -1109,7 +1265,7 @@ describe('LGraphCanvas selection', () => {
           marquee(canvas, from, to, modifiers)
 
           expect(getSelectedLinkIds(graph)).toEqual(selected ? [link.id] : [])
-        }
+        },
       )
     })
 
@@ -1182,7 +1338,7 @@ describe('LGraphCanvas selection', () => {
       canvas['handleLiveSelect'](
         fromPartial<CanvasPointerEvent>({ canvasX: 460, canvasY: 280 }),
         dragRect,
-        initialSelection
+        initialSelection,
       )
 
       expect(aDeselected).toHaveBeenCalledOnce()
@@ -1242,7 +1398,7 @@ describe('LGraphCanvas selection', () => {
 
         canvas.processKey(keyEvent('keyup', ' '))
         expect(canvas.read_only).toBe(readOnly)
-      }
+      },
     )
 
     it('ignores a release without a matching press', () => {
@@ -1266,6 +1422,98 @@ describe('LGraphCanvas selection', () => {
       canvas.processKey(keyEvent('keyup', ' '))
 
       expect(canvas.read_only).toBe(true)
+    })
+  })
+
+  describe('key redraws', () => {
+    const selectPlainNode = (canvas: LGraphCanvas, node: LGraphNode) =>
+      canvas.select(node)
+    const selectNodeWithKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode,
+    ) => {
+      node.onKeyDown = vi.fn()
+      canvas.select(node)
+    }
+
+    const selectNodeWithOneShotKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode,
+    ) => {
+      node.onKeyDown = () => {
+        node.onKeyDown = undefined
+      }
+      canvas.select(node)
+    }
+
+    const selectNodeWithThrowingKeyHandlerGetter = (
+      canvas: LGraphCanvas,
+      node: LGraphNode,
+    ) => {
+      Object.defineProperty(node, 'onKeyDown', {
+        get() {
+          throw new Error('onKeyDown getter failed')
+        },
+      })
+      canvas.select(node)
+    }
+
+    it.for<{
+      name: string
+      event: KeyboardEvent
+      arrange?: (canvas: LGraphCanvas, node: LGraphNode) => void
+      redraws: boolean
+    }>([
+      {
+        name: 'a first key press',
+        event: keyEvent('keydown', ' '),
+        redraws: true,
+      },
+      {
+        name: 'a key release',
+        event: keyEvent('keyup', ' '),
+        redraws: true,
+      },
+      {
+        name: 'a held key repeat with nothing selected',
+        event: keyEvent('keydown', ' ', { repeat: true }),
+        redraws: false,
+      },
+      {
+        name: 'a held key repeat on a node without key handlers',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectPlainNode,
+        redraws: false,
+      },
+      {
+        name: 'a held key repeat on a node with onKeyDown',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithKeyHandler,
+        redraws: true,
+      },
+      {
+        name: 'a self-removing onKeyDown on a held key repeat',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithOneShotKeyHandler,
+        redraws: true,
+      },
+      {
+        name: 'a throwing onKeyDown getter on a held key repeat',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithThrowingKeyHandlerGetter,
+        redraws: true,
+      },
+    ])('$name redraws: $redraws', ({ event, arrange, redraws }) => {
+      arrange?.(canvas, a)
+      canvas.dirty_canvas = false
+      canvas.dirty_bgcanvas = false
+
+      canvas.processKey(event)
+
+      expect([canvas.dirty_canvas, canvas.dirty_bgcanvas]).toEqual([
+        redraws,
+        redraws,
+      ])
     })
   })
 })

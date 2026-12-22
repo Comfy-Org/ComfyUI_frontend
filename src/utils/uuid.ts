@@ -1,8 +1,7 @@
 // Using a template string for this is resulting in complex type workarounds. No current benefit beyond dev reading.
-export type UUID = string
-
-/** Special-case zero-UUID, consisting entirely of zeros. Used as a default value. */
-export const zeroUuid = '00000000-0000-0000-0000-000000000000'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+export type { UUID } from '@comfyorg/graph-model/uuid'
 
 /** Pre-allocated storage for uuid random values. */
 const randomStorage = new Uint32Array(31)
@@ -42,7 +41,7 @@ export function createUuidv4(): UUID {
       (
         Number(a) ^
         ((random[i++] * 3.725_290_298_461_914e-9) >> (Number(a) * 0.25))
-      ).toString(16)
+      ).toString(16),
     )
   }
   throw new UuidGenerationError('Web Crypto is required to generate a UUID')

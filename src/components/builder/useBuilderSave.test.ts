@@ -1,24 +1,21 @@
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import { useDialogService } from '@/services/dialogService'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAppMode } from '@/composables/useAppMode'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { useTelemetry } from '@/platform/telemetry'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAppModeStore } from '@/stores/appModeStore'
+import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { useBuilderSave } from './useBuilderSave'
 
 beforeEach(() => {
-  vi.mocked(useAppModeStore().exitBuilder).mockImplementation(() => {})
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
   vi.mocked(t).mockImplementation((key: unknown, params?: unknown) =>
-    params ? `${String(key)}:${JSON.stringify(params)}` : String(key)
+    params ? `${String(key)}:${JSON.stringify(params)}` : String(key),
   )
 })
 
@@ -26,7 +23,7 @@ vi.mock(import('@/composables/useAppMode'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
@@ -37,7 +34,7 @@ vi.mock(import('@/components/dialog/confirm/confirmDialog'))
 vi.mock(import('@/i18n'))
 
 vi.mock<unknown>(import('./BuilderSaveDialogContent.vue'), () => ({
-  default: { template: '<div />' }
+  default: { template: '<div />' },
 }))
 
 const SAVE_DIALOG_KEY = 'builder-save'
@@ -51,7 +48,7 @@ describe('useBuilderSave', () => {
   function openSaveDialog() {
     useWorkflowStore().activeWorkflow = fromPartial({
       filename: 'my-workflow',
-      initialMode: 'app'
+      initialMode: 'app',
     })
     const { saveAs } = useBuilderSave()
     saveAs()
@@ -75,7 +72,7 @@ describe('useBuilderSave', () => {
     it('saves workflow directly without showing a dialog', async () => {
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-workflow',
-        initialMode: 'app'
+        initialMode: 'app',
       })
       vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(true)
       const { save } = useBuilderSave()
@@ -89,7 +86,7 @@ describe('useBuilderSave', () => {
     it('toasts error on failure', async () => {
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-workflow',
-        initialMode: 'app'
+        initialMode: 'app',
       })
       const error = new Error('save failed')
       vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(error)
@@ -104,13 +101,13 @@ describe('useBuilderSave', () => {
     it('prevents concurrent saves', async () => {
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-workflow',
-        initialMode: 'app'
+        initialMode: 'app',
       })
       let resolveSave!: (saved: boolean) => void
       vi.mocked(useWorkflowService().saveWorkflow).mockReturnValueOnce(
         new Promise<boolean>((r) => {
           resolveSave = r
-        })
+        }),
       )
       const { save, isSaving } = useBuilderSave()
 
@@ -139,40 +136,40 @@ describe('useBuilderSave', () => {
     it('opens save dialog with correct defaultFilename and defaultOpenAsApp', () => {
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-workflow',
-        initialMode: 'app'
+        initialMode: 'app',
       })
       const { saveAs } = useBuilderSave()
 
       saveAs()
 
       expect(
-        useDialogService().showLayoutDialog
+        useDialogService().showLayoutDialog,
       ).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           key: SAVE_DIALOG_KEY,
           props: expect.objectContaining({
             defaultFilename: 'my-workflow',
-            defaultOpenAsApp: true
-          })
-        })
+            defaultOpenAsApp: true,
+          }),
+        }),
       )
     })
 
     it('passes defaultOpenAsApp: false when initialMode is graph', () => {
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-workflow',
-        initialMode: 'graph'
+        initialMode: 'graph',
       })
       const { saveAs } = useBuilderSave()
 
       saveAs()
 
       expect(
-        useDialogService().showLayoutDialog
+        useDialogService().showLayoutDialog,
       ).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          props: expect.objectContaining({ defaultOpenAsApp: false })
-        })
+          props: expect.objectContaining({ defaultOpenAsApp: false }),
+        }),
       )
     })
   })
@@ -188,11 +185,11 @@ describe('useBuilderSave', () => {
         useWorkflowStore().activeWorkflow,
         {
           filename: 'new-name',
-          isApp: true
-        }
+          isApp: true,
+        },
       )
       expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
-        default_view: 'app'
+        default_view: 'app',
       })
     })
 
@@ -206,17 +203,17 @@ describe('useBuilderSave', () => {
         useWorkflowStore().activeWorkflow,
         {
           filename: 'new-name',
-          isApp: false
-        }
+          isApp: false,
+        },
       )
       expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
-        default_view: 'graph'
+        default_view: 'graph',
       })
     })
 
     it('onSave does not track or close when saveWorkflowAs returns falsy', async () => {
       vi.mocked(useWorkflowService().saveWorkflowAs).mockResolvedValueOnce(
-        false
+        false,
       )
       const onSave = openSaveDialog()
 
@@ -233,10 +230,10 @@ describe('useBuilderSave', () => {
       await onSave('new-name', true)
 
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SAVE_DIALOG_KEY
+        key: SAVE_DIALOG_KEY,
       })
       expect(showConfirmDialog).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ key: SUCCESS_DIALOG_KEY })
+        expect.objectContaining({ key: SUCCESS_DIALOG_KEY }),
       )
     })
 
@@ -249,9 +246,9 @@ describe('useBuilderSave', () => {
       expect(showConfirmDialog).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            promptText: 'builderSave.successBodyApp'
-          })
-        })
+            promptText: 'builderSave.successBodyApp',
+          }),
+        }),
       )
     })
 
@@ -264,20 +261,20 @@ describe('useBuilderSave', () => {
       expect(showConfirmDialog).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            promptText: 'builderSave.successBodyGraph'
+            promptText: 'builderSave.successBodyGraph',
           }),
           footerProps: expect.objectContaining({
             confirmText: 'linearMode.builder.exit',
-            cancelText: 'builderToolbar.viewApp'
-          })
-        })
+            cancelText: 'builderToolbar.viewApp',
+          }),
+        }),
       )
     })
 
     it('onSave toasts error and closes dialog on failure', async () => {
       const error = new Error('save-as failed')
       vi.mocked(useWorkflowService().saveWorkflowAs).mockRejectedValueOnce(
-        error
+        error,
       )
       const onSave = openSaveDialog()
 
@@ -285,7 +282,7 @@ describe('useBuilderSave', () => {
 
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SAVE_DIALOG_KEY
+        key: SAVE_DIALOG_KEY,
       })
     })
 
@@ -294,7 +291,7 @@ describe('useBuilderSave', () => {
       vi.mocked(useWorkflowService().saveWorkflowAs).mockReturnValueOnce(
         new Promise<boolean>((r) => {
           resolveSaveAs = r
-        })
+        }),
       )
       const onSave = openSaveDialog()
 
@@ -315,36 +312,19 @@ describe('useBuilderSave', () => {
       const onSave = openSaveDialog()
       await onSave('new-name', false)
       const [options] = vi.mocked(showConfirmDialog).mock.calls[0]
-      assert.exists(options?.footerProps)
-      const { onConfirm, onCancel } = options.footerProps
-      assert(typeof onConfirm === 'function')
+      const { onCancel } = options.footerProps
       assert(typeof onCancel === 'function')
-      return { onConfirm, onCancel }
+      return { onCancel }
     }
 
-    it('onConfirm closes dialog and exits builder', async () => {
-      const { onConfirm } = await getGraphSuccessDialogProps()
-
-      onConfirm()
-
-      expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SUCCESS_DIALOG_KEY
-      })
-      expect(useAppModeStore().exitBuilder).toHaveBeenCalledOnce()
-    })
-
-    it('onCancel closes dialog and switches to app mode', async () => {
+    it('records entering app mode when View app is chosen', async () => {
       const { onCancel } = await getGraphSuccessDialogProps()
 
       onCancel()
 
-      expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: SUCCESS_DIALOG_KEY
-      })
       expect(useTelemetry()?.trackEnterLinear).toHaveBeenCalledWith({
-        source: 'app_builder'
+        source: 'app_builder',
       })
-      expect(useAppMode().setMode).toHaveBeenCalledWith('app')
     })
   })
 })

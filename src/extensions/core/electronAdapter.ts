@@ -1,33 +1,43 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import log from 'loglevel'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { PYTHON_MIRROR } from '@/constants/uvMirrors'
 import { t } from '@/i18n'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { isDesktop } from '@/platform/distribution/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { checkMirrorReachable } from '@/utils/electronMirrorCheck'
-import { isDesktop } from '@/platform/distribution/types'
 import { electronAPI as getElectronAPI } from '@/utils/envUtil'
 
-void (async () => {
-  if (!isDesktop) return
+export async function registerElectronAdapterExtension(): Promise<boolean> {
+  if (!isDesktop) return false
 
   const electronAPI = getElectronAPI()
-  const desktopAppVersion = await electronAPI.getElectronVersion()
+  const desktopAppVersion = await electronAPI
+    .getElectronVersion()
+    .catch((error: unknown) => {
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_reading_desktop_app_version',
+      })
+      return undefined
+    })
+  if (desktopAppVersion === undefined) return false
+
   const workflowStore = useWorkflowStore()
   const toast = useToast()
   const { staticUrls, buildDocsUrl } = useExternalLink()
 
   const onChangeRestartApp = async (newValue: unknown, oldValue: unknown) => {
-    // Add a delay to allow changes to take effect before restarting.
     if (oldValue !== undefined && newValue !== oldValue) {
       await electronAPI.restartApp('Restart ComfyUI to apply changes.', 1500)
     }
   }
 
-  app.registerExtension({
+  useApp().registerExtension({
     name: 'Comfy.ElectronAdapter',
     settings: [
       {
@@ -36,7 +46,7 @@ void (async () => {
         name: 'Automatically check for updates',
         type: 'boolean',
         defaultValue: true,
-        onChange: onChangeRestartApp
+        onChange: onChangeRestartApp,
       },
       {
         id: 'Comfy-Desktop.SendStatistics',
@@ -44,7 +54,7 @@ void (async () => {
         name: 'Send anonymous usage metrics',
         type: 'boolean',
         defaultValue: true,
-        onChange: onChangeRestartApp
+        onChange: onChangeRestartApp,
       },
       {
         id: 'Comfy-Desktop.WindowStyle',
@@ -57,12 +67,12 @@ void (async () => {
         options: ['default', 'custom'],
         onChange: async (
           newValue: 'default' | 'custom',
-          oldValue?: 'default' | 'custom'
+          oldValue?: 'default' | 'custom',
         ) => {
           if (!oldValue) return
 
           await electronAPI.Config.setWindowStyle(newValue)
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.UV.PythonInstallMirror',
@@ -73,10 +83,10 @@ void (async () => {
         attrs: {
           validateUrlFn(mirror: string) {
             return checkMirrorReachable(
-              mirror + PYTHON_MIRROR.validationPathSuffix
+              mirror + PYTHON_MIRROR.validationPathSuffix,
             )
-          }
-        }
+          },
+        },
       },
       {
         id: 'Comfy-Desktop.UV.PypiInstallMirror',
@@ -85,8 +95,8 @@ void (async () => {
         type: 'url',
         defaultValue: '',
         attrs: {
-          validateUrlFn: checkMirrorReachable
-        }
+          validateUrlFn: checkMirrorReachable,
+        },
       },
       {
         id: 'Comfy-Desktop.UV.TorchInstallMirror',
@@ -95,105 +105,106 @@ void (async () => {
         type: 'url',
         defaultValue: '',
         attrs: {
-          validateUrlFn: checkMirrorReachable
-        }
-      }
+          validateUrlFn: checkMirrorReachable,
+        },
+      },
     ],
 
     commands: [
       {
         id: 'Comfy-Desktop.Folders.OpenLogsFolder',
         label: 'Open Logs Folder',
-        icon: 'pi pi-folder-open',
+        icon: 'icon-[lucide--folder-open]',
         function() {
           electronAPI.openLogsFolder()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Folders.OpenModelsFolder',
         label: 'Open Models Folder',
-        icon: 'pi pi-folder-open',
+        icon: 'icon-[lucide--folder-open]',
         async function() {
           await electronAPI.openModelsFolder()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Folders.OpenOutputsFolder',
         label: 'Open Outputs Folder',
-        icon: 'pi pi-folder-open',
+        icon: 'icon-[lucide--folder-open]',
         async function() {
           await electronAPI.openOutputsFolder()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Folders.OpenInputsFolder',
         label: 'Open Inputs Folder',
-        icon: 'pi pi-folder-open',
+        icon: 'icon-[lucide--folder-open]',
         async function() {
           await electronAPI.openInputsFolder()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Folders.OpenCustomNodesFolder',
         label: 'Open Custom Nodes Folder',
-        icon: 'pi pi-folder-open',
+        icon: 'icon-[lucide--folder-open]',
         async function() {
           await electronAPI.openCustomNodesFolder()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Folders.OpenModelConfig',
         label: 'Open extra_model_paths.yaml',
-        icon: 'pi pi-file',
+        icon: 'icon-[lucide--file]',
         async function() {
           await electronAPI.openModelConfig()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.OpenDevTools',
         label: 'Open DevTools',
-        icon: 'pi pi-code',
+        icon: 'icon-[lucide--code]',
         function() {
           electronAPI.openDevTools()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.OpenUserGuide',
         label: 'Desktop User Guide',
-        icon: 'pi pi-book',
+        icon: 'icon-[lucide--book]',
         function() {
           window.open(
             buildDocsUrl('/installation/desktop', {
+              campaign: 'desktop_menu',
               includeLocale: true,
-              platform: true
+              platform: true,
             }),
-            '_blank'
+            '_blank',
           )
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.CheckForUpdates',
         label: 'Check for Updates',
-        icon: 'pi pi-sync',
+        icon: 'icon-[lucide--refresh-cw]',
         async function() {
           try {
             const updateInfo = await electronAPI.checkForUpdates({
-              disableUpdateReadyAction: true
+              disableUpdateReadyAction: true,
             })
 
             if (!updateInfo.isUpdateAvailable) {
               toast.info(t('desktopUpdate.noUpdateFound'), {
-                duration: 5_000
+                duration: 5_000,
               })
               return
             }
 
             const proceed = await useDialogService().confirm({
               title: t('desktopUpdate.updateFoundTitle', {
-                version: updateInfo.version
+                version: updateInfo.version,
               }),
               message: t('desktopUpdate.updateAvailableMessage'),
-              type: 'default'
+              type: 'default',
             })
             if (proceed) {
               try {
@@ -201,69 +212,68 @@ void (async () => {
               } catch (error) {
                 log.error('Error installing update:', error)
                 toast.error(t('g.error'), {
-                  description: t('desktopUpdate.errorInstallingUpdate')
+                  description: t('desktopUpdate.errorInstallingUpdate'),
                 })
               }
             }
           } catch (error) {
             log.error('Error checking for updates:', error)
             toast.error(t('g.error'), {
-              description: t('desktopUpdate.errorCheckingUpdate')
+              description: t('desktopUpdate.errorCheckingUpdate'),
             })
           }
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Reinstall',
         label: 'Reinstall',
-        icon: 'pi pi-refresh',
+        icon: 'icon-[lucide--rotate-cw]',
         async function() {
           const proceed = await useDialogService().confirm({
             message: t('desktopMenu.confirmReinstall'),
             title: t('desktopMenu.reinstall'),
-            type: 'reinstall'
+            type: 'reinstall',
           })
 
           if (proceed) await electronAPI.reinstall()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Restart',
         label: 'Restart',
-        icon: 'pi pi-refresh',
+        icon: 'icon-[lucide--rotate-cw]',
         async function() {
           await electronAPI.restartApp()
-        }
+        },
       },
       {
         id: 'Comfy-Desktop.Quit',
         label: 'Quit',
-        icon: 'pi pi-sign-out',
+        icon: 'icon-[lucide--log-out]',
         async function() {
-          // Confirm if unsaved workflows are open
           if (workflowStore.modifiedWorkflows.length > 0) {
             const confirmed = await useDialogService().confirm({
               message: t('desktopMenu.confirmQuit'),
               title: t('desktopMenu.quit'),
-              type: 'default'
+              type: 'default',
             })
 
             if (!confirmed) return
           }
 
           await electronAPI.quit()
-        }
-      }
+        },
+      },
     ],
 
     menuCommands: [
       {
         path: ['Help'],
-        commands: ['Comfy-Desktop.OpenUserGuide']
+        commands: ['Comfy-Desktop.OpenUserGuide'],
       },
       {
         path: ['Help'],
-        commands: ['Comfy-Desktop.OpenDevTools']
+        commands: ['Comfy-Desktop.OpenDevTools'],
       },
       {
         path: ['Help', 'Open Folder'],
@@ -273,13 +283,13 @@ void (async () => {
           'Comfy-Desktop.Folders.OpenOutputsFolder',
           'Comfy-Desktop.Folders.OpenInputsFolder',
           'Comfy-Desktop.Folders.OpenCustomNodesFolder',
-          'Comfy-Desktop.Folders.OpenModelConfig'
-        ]
+          'Comfy-Desktop.Folders.OpenModelConfig',
+        ],
       },
       {
         path: ['Help'],
-        commands: ['Comfy-Desktop.CheckForUpdates', 'Comfy-Desktop.Reinstall']
-      }
+        commands: ['Comfy-Desktop.CheckForUpdates', 'Comfy-Desktop.Reinstall'],
+      },
     ],
 
     keybindings: [
@@ -287,17 +297,18 @@ void (async () => {
         commandId: 'Workspace.CloseWorkflow',
         combo: {
           key: 'w',
-          ctrl: true
-        }
-      }
+          ctrl: true,
+        },
+      },
     ],
 
     aboutPageBadges: [
       {
         label: 'ComfyUI_desktop v' + desktopAppVersion,
         url: staticUrls.githubElectron,
-        icon: 'pi pi-github'
-      }
-    ]
+        icon: 'icon-[lucide--github]',
+      },
+    ],
   })
-})()
+  return true
+}

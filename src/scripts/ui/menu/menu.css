@@ -20,22 +20,6 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-.primary .comfyui-button,
-.primary.comfyui-button {
-  background-color: var(--primary) !important;
-  color: var(--foreground) !important;
-}
-
-.primary .comfyui-button:not(:disabled):hover,
-.primary.comfyui-button:not(:disabled):hover {
-  background-color: color-mix(
-    in srgb,
-    var(--primary) 90%,
-    var(--background)
-  ) !important;
-  color: var(--foreground) !important;
-}
-
 /* Popup */
 .comfyui-popup {
   position: absolute;
@@ -43,7 +27,7 @@
   right: var(--right);
   bottom: var(--bottom);
   left: var(--left);
-  z-index: 2000;
+  z-index: var(--z-index-overlay);
   max-height: calc(100vh - var(--limit) - 10px);
   box-shadow: var(--shadow-md);
 }
@@ -119,4 +103,16 @@
 .comfyui-button-group > .comfyui-button-wrapper > .comfyui-button {
   padding: 4px 10px;
   border-radius: 0;
+}
+
+.primary .comfyui-button,
+.primary.comfyui-button {
+  background-color: var(--primary);
+  color: var(--foreground);
+}
+
+.primary .comfyui-button:not(:disabled):hover,
+.primary.comfyui-button:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--primary) 90%, var(--background));
+  color: var(--foreground);
 }

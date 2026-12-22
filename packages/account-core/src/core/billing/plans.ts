@@ -5,16 +5,46 @@
  * server for the actor that asked, so the response is cached under the scope it
  * was resolved for and no plan is filtered, ranked, or priced here.
  */
-import { zGetBillingPlansResponse } from '@comfyorg/ingest-types/zod'
-import type { z } from 'zod'
+import {
+  zGetBillingPlansResponse,
+  zPlanFeatureItem,
+  zSubscriptionPaymentRecovery,
+} from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PLANS_ROUTE = '/billing/plans'
 
-export type BillingPlansData = z.infer<typeof zGetBillingPlansResponse>
+const CompatiblePlanSchema = z.looseObject({
+  feature_items: z
+    .array(z.unknown())
+    .transform((items) =>
+      items.filter((item) => zPlanFeatureItem.safeParse(item).success),
+    )
+    .optional(),
+})
+
+const RecognizedPaymentRecoverySchema = z
+  .unknown()
+  .transform((recovery) =>
+    zSubscriptionPaymentRecovery.safeParse(recovery).success
+      ? recovery
+      : undefined,
+  )
+  .optional()
+
+const BillingPlansBodySchema = z
+  .looseObject({
+    plans: z.array(CompatiblePlanSchema),
+    subscription_payment_recovery: RecognizedPaymentRecoverySchema,
+  })
+  .pipe(zGetBillingPlansResponse)
+
+export type BillingPlansData = z.infer<typeof BillingPlansBodySchema>
 
 export type PlansScope = BillingScope
 
@@ -25,8 +55,7 @@ export interface PlansSnapshot {
   readonly readAt: number
 }
 
-export interface PlansReadOptions {
-  readonly signal?: AbortSignal
+export interface PlansReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
@@ -62,17 +91,17 @@ export function createPlansReader(options: PlansReaderOptions): PlansReader {
     transport,
     scopeSource,
     route: PLANS_ROUTE,
-    parse: (body) => zGetBillingPlansResponse.safeParse(body),
+    parse: (body) => BillingPlansBodySchema.safeParse(body),
     timeoutMs: (readOptions) => readOptions?.timeoutMs,
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { scope, data, readAt: now() }
-    })
+      value: { scope, data, readAt: now() },
+    }),
   })
 
   return {
     read: reader.read,
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

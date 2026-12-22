@@ -12,7 +12,7 @@
           :alt="
             t('g.galleryImagePosition', {
               index: activeIndex + 1,
-              total: images.length
+              total: images.length,
             })
           "
           class="h-auto max-h-64 w-full object-contain"
@@ -27,7 +27,7 @@
           :disabled="activeIndex === 0"
           @click="activeIndex--"
         >
-          <i class="icon-[lucide--chevron-left] size-4" aria-hidden="true" />
+          <i class="icon-[lucide--chevron-left]" aria-hidden="true" />
         </Button>
         <Button
           v-if="images.length > 1"
@@ -39,7 +39,7 @@
           :disabled="activeIndex === images.length - 1"
           @click="activeIndex++"
         >
-          <i class="icon-[lucide--chevron-right] size-4" aria-hidden="true" />
+          <i class="icon-[lucide--chevron-right]" aria-hidden="true" />
         </Button>
       </div>
 
@@ -60,13 +60,13 @@
               :class="
                 cn(
                   'size-12 shrink-0 overflow-hidden rounded-lg border-0 bg-transparent p-1 opacity-50 transition-opacity hover:opacity-100',
-                  index === activeIndex && 'opacity-100'
+                  index === activeIndex && 'opacity-100',
                 )
               "
               :aria-label="
                 t('g.galleryThumbnailPosition', {
                   index: index + 1,
-                  total: images.length
+                  total: images.length,
                 })
               "
               :aria-current="index === activeIndex ? 'true' : undefined"
@@ -87,12 +87,11 @@
 </template>
 
 <script setup lang="ts">
-import Button from '@/components/ui/button/Button.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({ inheritAttrs: false })
 
@@ -101,9 +100,9 @@ const images = computed(() =>
   Array.isArray(modelValue.value)
     ? modelValue.value.filter(
         (image): image is string =>
-          typeof image === 'string' && image.length > 0
+          typeof image === 'string' && image.length > 0,
       )
-    : []
+    : [],
 )
 const activeIndex = ref(0)
 const { t } = useI18n()
@@ -112,6 +111,6 @@ watch(
   () => images.value.length,
   (length) => {
     activeIndex.value = Math.max(0, Math.min(activeIndex.value, length - 1))
-  }
+  },
 )
 </script>

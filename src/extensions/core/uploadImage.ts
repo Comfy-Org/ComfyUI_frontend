@@ -1,23 +1,23 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { isMediaUploadComboInput } from '@/schemas/nodeDefSchema'
-import type { ComfyNodeDef, InputSpec } from '@/schemas/nodeDefSchema'
+import { isMediaUploadComboInput } from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 
-import { app } from '@/scripts/app'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { ComfyExtension } from '@/types/comfy'
 
 // Adds an upload button to the nodes
 
 const createUploadInput = (
   imageInputName: string,
-  imageInputOptions: InputSpec
+  imageInputOptions: InputSpec,
 ): InputSpec => [
   'IMAGEUPLOAD',
   {
     ...imageInputOptions[1],
-    imageInputName
-  }
+    imageInputName,
+  },
 ]
 
-app.registerExtension({
+export const uploadImageExtension: ComfyExtension = {
   name: 'Comfy.UploadImage',
   beforeRegisterNodeDef(_nodeType: typeof LGraphNode, nodeData: ComfyNodeDef) {
     const { input } = nodeData
@@ -25,7 +25,7 @@ app.registerExtension({
     if (!required) return
 
     const found = Object.entries(required).find(([_, input]) =>
-      isMediaUploadComboInput(input)
+      isMediaUploadComboInput(input),
     )
 
     // If media combo input found, attach upload input
@@ -33,5 +33,5 @@ app.registerExtension({
       const [inputName, inputSpec] = found
       required.upload = createUploadInput(inputName, inputSpec)
     }
-  }
-})
+  },
+}

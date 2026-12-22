@@ -1,20 +1,21 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 
+import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
-import { toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
 
 import { useWidgetValueHistory } from './useWidgetValueHistory'
 
 const defaultScope: WidgetHistoryScope = {
   rootGraphId: 'root',
-  widgetId: widgetId('root', toNodeId(1), 'bboxes')
+  widgetId: widgetId('root', toNodeId(1), 'bboxes'),
 }
 
 function setup(
   initial: unknown,
-  scope: WidgetHistoryScope | null = defaultScope
+  scope: WidgetHistoryScope | null = defaultScope,
 ) {
   const value = ref(initial)
   const history = useWidgetValueHistory({
@@ -22,7 +23,7 @@ function setup(
     read: () => value.value,
     apply: (next) => {
       value.value = next
-    }
+    },
   })
   const edit = (next: unknown, mergeKey?: string) => {
     value.value = next
@@ -39,7 +40,7 @@ function setupWithDelayedApply(initial: unknown) {
     read: () => value.value,
     apply: (next) => {
       pending.push(next)
-    }
+    },
   })
   const propagate = () => {
     value.value = pending.at(-1)
@@ -59,6 +60,23 @@ describe(useWidgetValueHistory, () => {
     history.redo()
     expect(value.value).toEqual(['a', 'b'])
     expect(history.canUndo.value).toBe(true)
+  })
+
+  it('exposes its undo and redo to node shortcuts while mounted', async () => {
+    const store = useWidgetHistoryStore()
+    const node = { rootGraphId: 'root', graphId: 'root', nodeId: '1' }
+    const mounted = effectScope()
+    const { value, edit } = mounted.run(() => setup(['a']))!
+    edit(['a', 'b'])
+
+    await store.latestTraveler(node, 'undo')?.travel()
+    expect(value.value).toEqual(['a'])
+
+    await store.latestTraveler(node, 'redo')?.travel()
+    expect(value.value).toEqual(['a', 'b'])
+
+    mounted.stop()
+    expect(store.latestTraveler(node, 'undo')).toBeUndefined()
   })
 
   it('records nothing when a commit does not change the value', () => {
@@ -136,7 +154,7 @@ describe(useWidgetValueHistory, () => {
       read: () => value.value,
       apply: (next) => {
         value.value = Math.round(Number(next))
-      }
+      },
     })
     value.value = 3
     history.commit()
@@ -156,7 +174,7 @@ describe(useWidgetValueHistory, () => {
       read: () => value.value,
       apply: (next: unknown) => {
         value.value = Number(next)
-      }
+      },
     }
     const canvas = useWidgetValueHistory(options)
     const appMode = useWidgetValueHistory(options)

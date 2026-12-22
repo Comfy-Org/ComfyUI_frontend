@@ -1,64 +1,26 @@
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { config as dotenvConfig } from 'dotenv'
-import MCR from 'monocart-coverage-reports'
-
 import { COVERAGE_OUTPUT_DIR } from '@e2e/coverageConfig'
-import { DEPLOY_ACTION_SEEN_SETTINGS } from '@e2e/fixtures/constants/workflowActions'
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-import {
-  ENTRY_PATHS,
-  TOUR_SEEN_SETTING
-} from '@/platform/onboarding/onboardingTours'
-import { NodeBadgeMode } from '@/types/nodeSource'
-import {
-  EMPTY_BILLING_BALANCE,
-  EMPTY_BILLING_PLANS,
-  LEGACY_PERSONAL_BILLING_STATUS
-} from '@e2e/fixtures/data/cloudWorkspace'
-import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
-import {
-  UNSUBSCRIBED,
-  ZERO_BALANCE
-} from '@e2e/fixtures/data/subscriptionFixtures'
-import { ComfyActionbar } from '@e2e/fixtures/components/Actionbar'
-import { ComfyTemplates } from '@e2e/fixtures/components/Templates'
 import { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { comfyExpect } from '@e2e/fixtures/utils/customMatchers'
-import {
-  installCustomNodeBlankStartup,
-  runWithCollectedCleanup
-} from '@e2e/fixtures/utils/customNodeSuite'
-import {
-  collectConsoleErrors,
-  recordStartupConsoleErrors
-} from '@e2e/fixtures/utils/consoleErrorCollector'
-import { trackVisibleErrors } from '@e2e/fixtures/utils/errorSurfaces'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import { nextFrame, sleep } from '@e2e/fixtures/utils/timing'
-import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
+import { ComfyActionbar } from '@e2e/fixtures/components/Actionbar'
 import { BottomPanel } from '@e2e/fixtures/components/BottomPanel'
+import { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
 import { ComfyNodeSearchBox } from '@e2e/fixtures/components/ComfyNodeSearchBox'
 import { ComfyNodeSearchBoxV2 } from '@e2e/fixtures/components/ComfyNodeSearchBoxV2'
 import { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { CurrentUserPopover } from '@e2e/fixtures/components/CurrentUserPopover'
 import { MediaLightbox } from '@e2e/fixtures/components/MediaLightbox'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
+import { ComfyTemplates } from '@e2e/fixtures/components/Templates'
 import { TemplatesDialog } from '@e2e/fixtures/components/TemplatesDialog'
 import { TitleEditor } from '@e2e/fixtures/components/TitleEditor'
+import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import {
-  AssetsSidebarTab,
-  ModelLibrarySidebarTab,
-  NodeLibrarySidebarTab,
-  NodeLibrarySidebarTabV2,
-  SidebarTab,
-  WorkflowsSidebarTab
-} from '@e2e/fixtures/components/SidebarTab'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
+  EMPTY_BILLING_BALANCE,
+  EMPTY_BILLING_PLANS,
+  PERSONAL_BILLING_STATUS,
+} from '@e2e/fixtures/data/cloudWorkspace'
 import { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
 import { AssetsHelper } from '@e2e/fixtures/helpers/AssetsHelper'
 import { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
@@ -66,7 +28,11 @@ import { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import {
+  FeatureFlagHelper,
+  drainPageFeatureMerges,
+  mergeContextServerFeatures,
+} from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
 import { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
@@ -75,116 +41,36 @@ import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
 import { SubgraphHelper } from '@e2e/fixtures/helpers/SubgraphHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  collectConsoleErrors,
+  recordStartupConsoleErrors,
+} from '@e2e/fixtures/utils/consoleErrorCollector'
+import { comfyExpect } from '@e2e/fixtures/utils/customMatchers'
+import {
+  installCustomNodeBlankStartup,
+  runWithCollectedCleanup,
+} from '@e2e/fixtures/utils/customNodeSuite'
+import { trackVisibleErrors } from '@e2e/fixtures/utils/errorSurfaces'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { nextFrame, sleep } from '@e2e/fixtures/utils/timing'
+import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
+import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import { config as dotenvConfig } from 'dotenv'
+import { MCR } from 'monocart-coverage-reports'
+
+import {
+  ENTRY_PATHS,
+  TOUR_SEEN_SETTING,
+} from '@/platform/onboarding/onboardingTours'
+import { NodeBadgeMode } from '@/types/nodeSource'
 
 dotenvConfig()
-
-class ComfyPropertiesPanel {
-  readonly root: Locator
-  readonly panelTitle: Locator
-  readonly searchBox: Locator
-  readonly titleEditor: TitleEditor
-  readonly toggleButton: Locator
-  readonly closeButton: Locator
-
-  constructor(readonly page: Page) {
-    this.root = page.getByTestId(TestIds.propertiesPanel.root)
-    this.panelTitle = this.root.locator('h3')
-    this.searchBox = this.root.getByPlaceholder(/^Search/)
-    this.titleEditor = new TitleEditor(this.root)
-    this.toggleButton = page.getByRole('button', {
-      name: 'Toggle properties panel'
-    })
-    this.closeButton = this.root.getByRole('button', {
-      name: 'Toggle properties panel'
-    })
-  }
-}
-
-class ComfyMenu {
-  private _appsTab: SidebarTab | null = null
-  private _jobHistoryTab: SidebarTab | null = null
-  private _assetsTab: AssetsSidebarTab | null = null
-  private _modelLibraryTab: ModelLibrarySidebarTab | null = null
-  private _nodeLibraryTab: NodeLibrarySidebarTab | null = null
-  private _nodeLibraryTabV2: NodeLibrarySidebarTabV2 | null = null
-  private _workflowsTab: WorkflowsSidebarTab | null = null
-  private _topbar: Topbar | null = null
-
-  public readonly sideToolbar: Locator
-  public readonly propertiesPanel: ComfyPropertiesPanel
-  public readonly modeToggleButton: Locator
-  public readonly buttons: Locator
-
-  constructor(public readonly page: Page) {
-    this.sideToolbar = page.getByTestId(TestIds.sidebar.toolbar)
-    this.modeToggleButton = page.getByTestId(TestIds.sidebar.modeToggle)
-    this.propertiesPanel = new ComfyPropertiesPanel(page)
-    this.buttons = this.sideToolbar.locator('.side-bar-button')
-  }
-
-  get modelLibraryTab() {
-    this._modelLibraryTab ??= new ModelLibrarySidebarTab(this.page)
-    return this._modelLibraryTab
-  }
-
-  get nodeLibraryTab() {
-    this._nodeLibraryTab ??= new NodeLibrarySidebarTab(this.page)
-    return this._nodeLibraryTab
-  }
-
-  get nodeLibraryTabV2() {
-    this._nodeLibraryTabV2 ??= new NodeLibrarySidebarTabV2(this.page)
-    return this._nodeLibraryTabV2
-  }
-
-  get appsTab() {
-    this._appsTab ??= new SidebarTab(this.page, 'apps')
-    return this._appsTab
-  }
-
-  get jobHistoryTab() {
-    this._jobHistoryTab ??= new SidebarTab(this.page, 'job-history')
-    return this._jobHistoryTab
-  }
-
-  get assetsTab() {
-    this._assetsTab ??= new AssetsSidebarTab(this.page)
-    return this._assetsTab
-  }
-
-  get workflowsTab() {
-    this._workflowsTab ??= new WorkflowsSidebarTab(this.page)
-    return this._workflowsTab
-  }
-
-  get topbar() {
-    this._topbar ??= new Topbar(this.page)
-    return this._topbar
-  }
-
-  async toggleTheme() {
-    const currentTheme = await this.getThemeId()
-    await this.modeToggleButton.click()
-    await this.page.waitForFunction(
-      (prevTheme) => {
-        const settings = window.app?.ui.settings
-        return (
-          settings &&
-          settings.getSettingValue('Comfy.ColorPalette') !== prevTheme
-        )
-      },
-      currentTheme,
-      { timeout: 5000 }
-    )
-  }
-
-  async getThemeId() {
-    return await this.page.evaluate(async () => {
-      return await window.app!.ui.settings.getSettingValue('Comfy.ColorPalette')
-    })
-  }
-}
 
 export class ComfyPage {
   public readonly url: string
@@ -195,7 +81,6 @@ export class ComfyPage {
   public readonly widgetTextBox: Locator
 
   // Buttons
-  public readonly resetViewButton: Locator
   public readonly queueButton: Locator // Run button in Legacy UI
   public readonly runButton: Locator // Run button (renamed "Queue" -> "Run")
 
@@ -213,6 +98,7 @@ export class ComfyPage {
   public readonly templatesDialog: TemplatesDialog
   public readonly titleEditor: TitleEditor
   public readonly mediaLightbox: MediaLightbox
+  public readonly newTabStart: NewTabStartScreen
   public readonly vueNodes: VueNodeHelpers
   public readonly appMode: AppModeHelper
   public readonly subgraph: SubgraphHelper
@@ -248,14 +134,13 @@ export class ComfyPage {
 
   constructor(
     public readonly page: Page,
-    public readonly request: APIRequestContext
+    public readonly request: APIRequestContext,
   ) {
     this.url = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
     this.apiUrl = resolveSetupApiUrl()
     this.canvas = page.locator('#graph-canvas')
     this.selectionToolbox = page.getByTestId(TestIds.selectionToolbox.root)
     this.widgetTextBox = page.getByPlaceholder('text').nth(1)
-    this.resetViewButton = page.getByRole('button', { name: 'Reset View' })
     this.queueButton = page.getByRole('button', { name: 'Queue Prompt' })
     this.runButton = page.getByTestId(TestIds.topbar.queueButton)
     this.workflowUploadInput = page.locator('#comfy-file-input')
@@ -270,10 +155,11 @@ export class ComfyPage {
     this.templatesDialog = new TemplatesDialog(page)
     this.titleEditor = new TitleEditor(page)
     this.mediaLightbox = new MediaLightbox(page)
+    this.newTabStart = new NewTabStartScreen(page)
     this.vueNodes = new VueNodeHelpers(page)
     this.appMode = new AppModeHelper(this)
     this.subgraph = new SubgraphHelper(this)
-    this.canvasOps = new CanvasHelper(page, this.canvas, this.resetViewButton)
+    this.canvasOps = new CanvasHelper(page, this.canvas)
     this.nodeOps = new NodeOperationsHelper(this)
     this.settings = new SettingsHelper(page)
     this.keyboard = new KeyboardHelper(page, this.canvas)
@@ -293,6 +179,33 @@ export class ComfyPage {
     this.cloudAuth = new CloudAuthHelper(page)
   }
 
+  async expectNodeCount(
+    count: number,
+    options?: Parameters<typeof comfyExpect.poll>[1],
+  ): Promise<void> {
+    await comfyExpect
+      .poll(() => this.nodeOps.getGraphNodesCount(), options)
+      .toBe(count)
+  }
+
+  async expectNodeCountMinimum(
+    count: number,
+    options?: Parameters<typeof comfyExpect.poll>[1],
+  ): Promise<void> {
+    await comfyExpect
+      .poll(() => this.nodeOps.getGraphNodesCount(), options)
+      .toBeGreaterThanOrEqual(count)
+  }
+
+  async expectNodeCountMaximum(
+    count: number,
+    options?: Parameters<typeof comfyExpect.poll>[1],
+  ): Promise<void> {
+    await comfyExpect
+      .poll(() => this.nodeOps.getGraphNodesCount(), options)
+      .toBeLessThanOrEqual(count)
+  }
+
   async setupUser(username: string) {
     const res = await this.request.get(`${this.apiUrl}/api/users`)
     if (res.status() !== 200)
@@ -300,7 +213,7 @@ export class ComfyPage {
 
     const apiRes = await res.json()
     const user = Object.entries(apiRes?.users ?? {}).find(
-      ([, name]) => name === username
+      ([, name]) => name === username,
     )
     const id = user?.[0]
 
@@ -309,7 +222,7 @@ export class ComfyPage {
 
   async createUser(username: string) {
     const resp = await this.request.post(`${this.apiUrl}/api/users`, {
-      data: { username }
+      data: { username },
     })
 
     if (resp.status() !== 200) {
@@ -328,7 +241,7 @@ export class ComfyPage {
 
   async setupSettings({
     userId,
-    settings = {}
+    settings = {},
   }: {
     userId: string
     settings?: Record<string, unknown>
@@ -347,15 +260,15 @@ export class ComfyPage {
           'Comfy.EnableTooltips': false,
           'Comfy.TutorialCompleted': true,
           [TOUR_SEEN_SETTING]: [...ENTRY_PATHS],
-          ...DEPLOY_ACTION_SEEN_SETTINGS,
           'Comfy.Queue.MaxHistoryItems': 64,
           'Comfy.SnapToGrid.GridSize': testComfySnapToGridGridSize,
           'Comfy.VersionCompatibility.DisableWarnings': true,
           'Comfy.RightSidePanel.ShowErrorsTab': false,
+          'Comfy.Workflow.DefaultGraph': 'Stable Diffusion 1.5',
           ...settings,
-          'Comfy.userId': userId
-        }
-      }
+          'Comfy.userId': userId,
+        },
+      },
     )
 
     if (resp.status() !== 200) {
@@ -367,7 +280,7 @@ export class ComfyPage {
     clearStorage = true,
     initialLocalStorage = {},
     mockReleases = true,
-    url
+    url,
   }: {
     clearStorage?: boolean
     initialLocalStorage?: Record<string, string>
@@ -384,7 +297,7 @@ export class ComfyPage {
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify([])
+            body: JSON.stringify([]),
           })
         } else {
           await route.fallback()
@@ -394,10 +307,16 @@ export class ComfyPage {
 
     if (clearStorage) {
       await this.page.goto(`${this.url}/api/users`)
-      await this.page.evaluate((id) => {
+      await this.page.evaluate(async (id) => {
         localStorage.clear()
         sessionStorage.clear()
         localStorage.setItem('Comfy.userId', id)
+        await new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase('comfy-workflow-drafts')
+          request.onsuccess = () => resolve()
+          request.onerror = () => resolve()
+          request.onblocked = () => resolve()
+        })
       }, this.id)
 
       for (const [k, v] of Object.entries(initialLocalStorage))
@@ -408,6 +327,9 @@ export class ComfyPage {
 
     await this.page.waitForFunction(() => document.fonts.ready)
     await this.waitForAppReady()
+    await this.page.mouse.move(-1, -1)
+    if ((await this.settings.getSetting('Comfy.UseNewMenu')) === 'Disabled')
+      await this.startInFocusMode()
   }
 
   /**
@@ -424,12 +346,12 @@ export class ComfyPage {
         // window.app.extensionManager => GraphView ready
         () => window.app?.extensionManager,
         null,
-        { timeout: readyFuseMs }
+        { timeout: readyFuseMs },
       )
       const loadingOverlay = this.page.getByTestId(TestIds.app.loadingOverlay)
       await loadingOverlay.waitFor({
         state: 'attached',
-        timeout: readyFuseMs
+        timeout: readyFuseMs,
       })
       await loadingOverlay.waitFor({ state: 'hidden', timeout: readyFuseMs })
     } catch (error) {
@@ -460,11 +382,11 @@ export class ComfyPage {
               .querySelector(`[data-testid="${loadingOverlayTestId}"]`)
               ?.getAttribute('aria-busy') === 'true',
           signInVisible: !!document.querySelector(
-            '[data-testid*="sign-in"], [class*="SignIn"], form[action*="signin"]'
+            '[data-testid*="sign-in"], [class*="SignIn"], form[action*="signin"]',
           ),
-          bodyText: document.body.innerText.slice(0, 300)
+          bodyText: document.body.innerText.slice(0, 300),
         }),
-        TestIds.app.loadingOverlay
+        TestIds.app.loadingOverlay,
       )
       return (
         `url=${state.url} title=${JSON.stringify(state.title)} ` +
@@ -510,7 +432,7 @@ export class ComfyPage {
    */
   async attachScreenshot(
     name: string,
-    options: { runInCI?: boolean; fullPage?: boolean } = {}
+    options: { runInCI?: boolean; fullPage?: boolean } = {},
   ) {
     const { runInCI = false, fullPage = false } = options
 
@@ -522,23 +444,24 @@ export class ComfyPage {
     const testInfo = comfyPageFixture.info()
     await testInfo.attach(name, {
       body: await this.page.screenshot({ fullPage }),
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
   }
 
-  async closeMenu() {
+  private async startInFocusMode() {
     await this.page.locator('button.comfy-close-menu-btn').click()
+    await this.canvasOps.moveMouseToEmptyArea()
     await this.nextFrame()
   }
 
   async clickDialogButton(prompt: string, buttonText: string = 'Yes') {
     const modal = this.page.locator(
-      `.comfy-modal-content:has-text("${prompt}")`
+      `.comfy-modal-content:has-text("${prompt}")`,
     )
     await modal.waitFor({ state: 'visible' })
     await modal
       .locator('.comfyui-button', {
-        hasText: buttonText
+        hasText: buttonText,
       })
       .click()
     await modal.waitFor({ state: 'hidden' })
@@ -546,27 +469,6 @@ export class ComfyPage {
 
   get domWidgets(): Locator {
     return this.page.locator('.dom-widget')
-  }
-
-  async expectScreenshot(
-    locator: Locator,
-    name: string | string[],
-    options?: {
-      animations?: 'disabled' | 'allow'
-      caret?: 'hide' | 'initial'
-      mask?: Array<Locator>
-      maskColor?: string
-      maxDiffPixelRatio?: number
-      maxDiffPixels?: number
-      omitBackground?: boolean
-      scale?: 'css' | 'device'
-      stylePath?: string | Array<string>
-      threshold?: number
-      timeout?: number
-    }
-  ): Promise<void> {
-    await this.nextFrame()
-    await comfyExpect(locator).toHaveScreenshot(name, options)
   }
 
   async setFocusMode(focusMode: boolean) {
@@ -593,8 +495,8 @@ class ComfyFiles {
   }) {
     this.teardownCallbacks.push(() =>
       this.comfyPage.request.delete(
-        `${this.comfyPage.url}/api/devtools/view?${new URLSearchParams(file)}`
-      )
+        `${this.comfyPage.url}/api/devtools/view?${new URLSearchParams(file)}`,
+      ),
     )
   }
 }
@@ -614,36 +516,31 @@ export const comfyPageFixture = base.extend<{
   comfyMouse: ComfyMouse
   comfyFiles: ComfyFiles
 }>({
-  // Allows configuring feature flags for tests with before initial setup:
-  // `test.use({ initialFeatureFlags: { my_flag: true } })`.
   initialFeatureFlags: [{}, { option: true }],
 
   initialLocalStorage: [{}, { option: true }],
-  // Allows seeding user settings before initial page load:
-  // `test.use({ initialSettings: { 'Comfy.Locale': 'zh' } })`. Merged on top of
-  // the fixture's defaults so per-test values win.
   initialSettings: [{}, { option: true }],
   initialUrl: [undefined, { option: true }],
   mockReleases: [true, { option: true }],
-  // Set `false` to open a cloud tab that holds no Firebase login.
   firebaseLogin: [true, { option: true }],
 
   page: async ({ page, browserName }, use) => {
-    if (browserName !== 'chromium' || !COLLECT_COVERAGE) {
-      return use(page)
-    }
-
-    await page.coverage.startJSCoverage({ resetOnNavigation: false })
+    const collectCoverage = browserName === 'chromium' && COLLECT_COVERAGE
+    if (collectCoverage)
+      await page.coverage.startJSCoverage({ resetOnNavigation: false })
     await use(page)
-    // A closed page has no coverage to collect
-    if (page.isClosed()) return
-    const coverage = await page.coverage.stopJSCoverage()
-
-    const mcr = MCR({
-      outputDir: COVERAGE_OUTPUT_DIR,
-      reports: []
-    })
-    await mcr.add(coverage)
+    try {
+      if (!page.isClosed()) await drainPageFeatureMerges(page)
+    } finally {
+      if (collectCoverage && !page.isClosed()) {
+        const coverage = await page.coverage.stopJSCoverage()
+        const mcr = MCR({
+          outputDir: COVERAGE_OUTPUT_DIR,
+          reports: [],
+        })
+        await mcr.add(coverage)
+      }
+    }
   },
 
   comfyPage: async (
@@ -655,10 +552,10 @@ export const comfyPageFixture = base.extend<{
       initialSettings,
       initialUrl,
       mockReleases,
-      firebaseLogin
+      firebaseLogin,
     },
     use,
-    testInfo
+    testInfo,
   ) => {
     const comfyPage = new ComfyPage(page, request)
 
@@ -690,31 +587,35 @@ export const comfyPageFixture = base.extend<{
         userId,
         settings: {
           ...(isVueNodes && { 'Comfy.VueNodes.Enabled': true }),
-          ...initialSettings
-        }
+          ...initialSettings,
+        },
       })
       if (testInfo.tags.includes('@cloud')) {
         const context = page.context()
-        await context.route('**/api/auth/session', (route) =>
-          route.fulfill({ status: 204 })
+        const appOrigin = new URL(comfyPage.url).origin
+        cleanups.push(
+          await mergeContextServerFeatures(context, appOrigin, {
+            assets: true,
+          }),
         )
+        await mockWebSessionServer(context)
         await context.route('**/api/billing/status', (route) =>
-          route.fulfill({ json: LEGACY_PERSONAL_BILLING_STATUS })
+          route.fulfill({
+            json: {
+              ...PERSONAL_BILLING_STATUS,
+              is_active: true,
+              subscription_status: undefined,
+            },
+          }),
         )
         await context.route('**/api/billing/capabilities', (route) =>
-          route.fulfill({ json: createBillingCapabilities('ws-personal') })
+          route.fulfill({ json: createBillingCapabilities('ws-personal') }),
         )
         await context.route('**/api/billing/balance', (route) =>
-          route.fulfill({ json: EMPTY_BILLING_BALANCE })
+          route.fulfill({ json: EMPTY_BILLING_BALANCE }),
         )
         await context.route('**/api/billing/plans', (route) =>
-          route.fulfill({ json: EMPTY_BILLING_PLANS })
-        )
-        await context.route('**/customers/cloud-subscription-status', (route) =>
-          route.fulfill({ json: UNSUBSCRIBED })
-        )
-        await context.route('**/customers/balance', (route) =>
-          route.fulfill({ json: ZERO_BALANCE })
+          route.fulfill({ json: EMPTY_BILLING_PLANS }),
         )
         await mockWorkspace(context, workspace('personal', 'owner'), [])
       }
@@ -733,7 +634,7 @@ export const comfyPageFixture = base.extend<{
       await comfyPage.setup({
         initialLocalStorage,
         url: initialUrl,
-        mockReleases
+        mockReleases,
       })
 
       if (startupErrorCollector) {
@@ -742,14 +643,12 @@ export const comfyPageFixture = base.extend<{
       }
 
       if (isCustomNodes) {
-        await comfyExpect
-          .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-          .toBe(0)
+        await comfyPage.expectNodeCount(0)
       }
 
       if (testInfo.tags.includes('@cloud')) {
         await comfyPage.featureFlags.setServerFlagsPersistent({
-          asset_deletion_enabled: true
+          asset_deletion_enabled: true,
         })
       }
 
@@ -774,7 +673,14 @@ export const comfyPageFixture = base.extend<{
     const comfyFiles = new ComfyFiles(comfyPage)
     await use(comfyFiles)
     await comfyFiles.teardown()
-  }
+  },
+})
+
+export const mockCloudComfyPageFixture = comfyPageFixture.extend({
+  comfyPage: async ({ page, request }, use, testInfo) => {
+    testInfo.setTimeout(Math.max(testInfo.timeout, 45_000))
+    await use(new ComfyPage(page, request))
+  },
 })
 
 export { comfyExpect }

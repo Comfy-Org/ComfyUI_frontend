@@ -1,14 +1,14 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useApp } from '@/scripts/appInstance'
 import { uploadTempFile } from '@/services/uploadTempFile'
-
-import { app } from '@/scripts/app'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import type { ComfyExtension } from '@/types/comfy'
 
 const webcamReady = new WeakMap<LGraphNode, Promise<HTMLVideoElement>>()
 
-app.registerExtension({
+export const webcamCaptureExtension: ComfyExtension = {
   name: 'Comfy.WebcamCapture',
   getCustomWidgets() {
     return {
@@ -16,7 +16,7 @@ app.registerExtension({
         let resolveVideo: (video: HTMLVideoElement) => void = () => undefined
         webcamReady.set(
           node,
-          new Promise((resolve) => (resolveVideo = resolve))
+          new Promise((resolve) => (resolveVideo = resolve)),
         )
 
         const container = document.createElement('div')
@@ -30,7 +30,7 @@ app.registerExtension({
           try {
             const stream = await navigator.mediaDevices.getUserMedia({
               video: true,
-              audio: false
+              audio: false,
             })
             container.replaceChildren(video)
 
@@ -38,7 +38,7 @@ app.registerExtension({
             video.addEventListener(
               'loadedmetadata',
               () => resolveVideo(video),
-              false
+              false,
             )
             video.srcObject = stream
             await video.play()
@@ -68,7 +68,7 @@ app.registerExtension({
         void loadVideo()
 
         return { widget: node.addDOMWidget(inputName, 'WEBCAM', container) }
-      }
+      },
     }
   },
   nodeCreated(node: LGraphNode) {
@@ -79,7 +79,7 @@ app.registerExtension({
     const w = node.widgets?.find((w) => w.name === 'width')
     const h = node.widgets?.find((w) => w.name === 'height')
     const captureOnQueue = node.widgets?.find(
-      (w) => w.name === 'capture_on_queue'
+      (w) => w.name === 'capture_on_queue',
     )
     if (!camera || !w || !h || !captureOnQueue) return
 
@@ -105,7 +105,7 @@ app.registerExtension({
       img.onload = () => {
         node.imgs = [img]
         nodeOutputStore.setNodePreviewsByNodeId(node.id, [data])
-        app.canvas.setDirty(true)
+        useApp().canvas.setDirty(true)
       }
       img.src = data
     }
@@ -115,7 +115,7 @@ app.registerExtension({
       'waiting for camera...',
       'capture',
       capture,
-      {}
+      {},
     )
     btn.disabled = true
     btn.serializeValue = () => undefined
@@ -131,8 +131,8 @@ app.registerExtension({
       // Upload image to temp storage
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((blob) =>
-          blob ? resolve(blob) : reject(new Error('Failed to capture webcam'))
-        )
+          blob ? resolve(blob) : reject(new Error('Failed to capture webcam')),
+        ),
       )
       const name = `${+new Date()}.png`
       const file = new File([blob], name)
@@ -158,5 +158,5 @@ app.registerExtension({
       btn.disabled = false
       btn.label = t('g.capture')
     })
-  }
-})
+  },
+}

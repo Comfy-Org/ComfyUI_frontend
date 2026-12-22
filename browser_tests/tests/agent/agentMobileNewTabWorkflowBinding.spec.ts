@@ -1,17 +1,16 @@
-import { devices, expect, mergeTests } from '@playwright/test'
-import type { Route } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { devices, expect, mergeTests } from '@playwright/test'
+import type { Route } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 // PM-1933: a cloud mobile-web reporter said the agent "is disconnected from my
 // workflow and gets lost", and the intake form's "what happened instead"
@@ -49,6 +48,7 @@ const SAVED_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 // A workflow the account has never seen, standing in for a server-side mint.
 const MINTED_WORKFLOW_ID = 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f'
 const THREAD_ID = '59dbdbf7-ec7f-4a51-93b2-602668f3f1b4'
+const SAVED_THREAD_ID = '6a8c9e0f-1b2d-4c3e-9a4b-5c6d7e8f9a01'
 
 const FIRST_MESSAGE_ID = '5c7e1a2b-8d4f-4e93-a016-3b8c5d9e0f12'
 const SECOND_MESSAGE_ID = '7a1c3e5d-2b4f-4068-9c13-5e7a9b0d1f24'
@@ -59,6 +59,7 @@ const NEW_TAB = 'Unsaved Workflow (2)'
 const FIRST_PROMPT = 'Optimise my workflow for speed'
 const SECOND_PROMPT = 'Now reduce the step count'
 const THIRD_PROMPT = 'Finally simplify the labels'
+const THIRD_REPLY = 'Labels simplified.'
 
 // Android Chrome as reported: Pixel 5 is 393x851 CSS px against the reporter's
 // 394x853, and the panel's layout breakpoints are the point. Top-level because
@@ -67,29 +68,26 @@ const THIRD_PROMPT = 'Finally simplify the labels'
 test.use({
   ...devices['Pixel 5'],
   hasTouch: true,
-  connectWebSocketToServer: false
+  connectWebSocketToServer: false,
 })
 
 test.describe(
   'Agent workflow binding on cloud mobile web, opened from a new tab',
   { tag: ['@cloud', '@agent'] },
   () => {
-    test('follows the tab on screen rather than a saved workflow, and holds a hand-picked target across the next turn', async ({
+    test('follows the tab on screen rather than a saved workflow, and switches to the saved tab chat on return', async ({
       page,
       workflowSelection,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       test.setTimeout(60_000)
 
-      const posted: AgentPostMessageRequest[] = []
+      const posted: ParsedAgentPostMessageRequest[] = []
       let nextAck: AgentTurnAccepted = {
         thread_id: THREAD_ID,
         message_id: FIRST_MESSAGE_ID,
-        workflow_id: MINTED_WORKFLOW_ID
+        workflow_id: MINTED_WORKFLOW_ID,
       }
-      // Registered from the test body so it resolves ahead of the selection
-      // fixture's thread-list route, which would otherwise answer the POST
-      // with a list instead of an accepted turn.
       await page.route('**/api/agent/threads/*/messages', (route: Route) => {
         const request = route.request()
         if (request.method() !== 'POST') return route.fallback()
@@ -97,63 +95,76 @@ test.describe(
         return route.fulfill({ ...jsonRoute(nextAck), status: 202 })
       })
 
-      // The workflow chip is disabled while a turn is in flight, so a turn
-      // that never ends would make "the binding survived the next turn"
-      // untestable (and is itself what the reporter sat through: this thread
-      // waited 101s and 121s for a first reply). Close each turn over the
-      // socket the way the server would.
-      const finishTurn = async (messageId: string): Promise<void> => {
+      const finishTurn = async (
+        messageId: string,
+        expectedBubbles: number,
+        threadId = THREAD_ID,
+        reply?: string,
+      ): Promise<void> => {
+        await expect(agentPanel.userMessageBubbles).toHaveCount(expectedBubbles)
         const socket = await getAgentSocket()
+        if (reply !== undefined) {
+          socket.send(
+            JSON.stringify({
+              type: 'agent_message_delta',
+              data: {
+                delta: reply,
+                message_id: messageId,
+                thread_id: threadId,
+              },
+            }),
+          )
+        }
         socket.send(
           JSON.stringify({
             type: 'agent_message_done',
-            data: { message_id: messageId, thread_id: THREAD_ID }
-          })
+            data: { message_id: messageId, thread_id: threadId },
+          }),
         )
+        await expect(agentPanel.sendButton).toBeVisible()
       }
 
       const agentPanel = new AgentPanel(page)
       const panel = agentPanel.root
-      const picker = agentPanel.workflowPicker
       const topbar = new Topbar(page)
       const newBlankTab = page.getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
 
       await test.step('the account already has a saved workflow', async () => {
+        await expect(topbar.integratedTabBarActions).toHaveAttribute(
+          'data-agent-gate-settled',
+          'true',
+          { timeout: 15_000 },
+        )
+        await workflowSelection.suppressActivationNudge()
         await agentPanel.open()
-        await agentPanel.chooseWorkflow(SAVED_TAB)
+        await agentPanel.close()
+        const saving = topbar.saveWorkflowAs(SAVED_TAB)
         await expect.poll(() => workflowSelection.savedPaths.length).toBe(1)
         workflowSelection.finishSave(true)
-        await expect(picker).toHaveText(SAVED_TAB)
+        await saving
+        await agentPanel.open()
       })
 
-      // Reading 2 says the user cannot tell which graph the agent holds on a
-      // phone. The measurement behind that: the panel is the entire viewport,
-      // so the canvas and the tab strip are gone while it is open and the chip
-      // is the whole of what the user can see about the binding.
       await test.step('at a phone width the panel is the entire viewport', async () => {
         const viewport = page.viewportSize()
         expect(
           viewport,
-          'the device descriptor must set a viewport'
+          'the device descriptor must set a viewport',
         ).not.toBeNull()
         const box = await agentPanel.dockedPanel.boundingBox()
         expect(box, 'the docked panel must have a layout box').not.toBeNull()
         expect(
           box!.width,
-          'the panel floor is wider than the reported viewport, so it fills it'
+          'the panel floor is wider than the reported viewport, so it fills it',
         ).toBe(viewport!.width)
         expect(box!.height).toBe(viewport!.height)
         expect(box!.y).toBe(0)
         await expect(
-          picker,
-          'the chip is the only affordance naming the bound workflow at this width'
-        ).toBeVisible()
-        await expect(
           agentPanel.closeButton,
-          'and the close control is the only way back to the canvas'
+          'and the close control is the only way back to the canvas',
         ).toBeVisible()
       })
 
@@ -163,15 +174,8 @@ test.describe(
         await expect(topbar.getActiveTab()).toHaveText(NEW_TAB)
       })
 
-      await test.step('the user reopens the Agent and starts a chat on that tab', async () => {
+      await test.step('the user reopens the Agent on that tab', async () => {
         await agentPanel.open()
-        await panel
-          .getByRole('button', { name: enMessages.agent.newChat })
-          .click()
-        await expect(
-          picker,
-          'a new chat targets the tab on screen, not the account-saved workflow'
-        ).toHaveText(NEW_TAB)
       })
 
       await test.step('the first turn names the tab on screen, not the saved workflow', async () => {
@@ -179,65 +183,62 @@ test.describe(
         await expect.poll(() => posted.length).toBe(1)
         expect(
           posted[0].workflow_id ?? null,
-          'the blank tab has no cloud id yet, so the turn cannot name one'
+          'the blank tab has no cloud id yet, so the turn cannot name one',
         ).toBeNull()
         expect(
           posted[0].current_tab_unbound,
-          'the turn must say a tab IS selected but unbound, not that none is'
+          'the turn must say a tab IS selected but unbound, not that none is',
         ).toBe(true)
         expect(posted[0].current_tab).toBeUndefined()
         expect(
           posted[0].workflow_id ?? null,
-          'the agent must not silently retarget the account-saved workflow'
+          'the agent must not silently retarget the account-saved workflow',
         ).not.toBe(SAVED_WORKFLOW_ID)
       })
 
-      await test.step('the minted workflow the server returns stays named in the chip', async () => {
-        await finishTurn(FIRST_MESSAGE_ID)
-        await expect(picker).toHaveText(NEW_TAB)
+      await test.step('the minted workflow the server returns stays bound on the next turn', async () => {
+        await finishTurn(FIRST_MESSAGE_ID, 1)
 
         nextAck = {
           ...nextAck,
-          message_id: SECOND_MESSAGE_ID
+          message_id: SECOND_MESSAGE_ID,
         }
         await agentPanel.sendMessage(SECOND_PROMPT)
         await expect.poll(() => posted.length).toBe(2)
         expect(
           posted[1].workflow_id,
-          'the turn after minting must carry the minted workflow id'
+          'the turn after minting must carry the minted workflow id',
         ).toBe(MINTED_WORKFLOW_ID)
-        await finishTurn(SECOND_MESSAGE_ID)
+        await finishTurn(SECOND_MESSAGE_ID, 2)
       })
 
-      // PM-1933 acceptance scenario 2: "a hand-picked binding holds".
-      await test.step('the user hand-picks the saved workflow from the chip', async () => {
-        await expect(picker).toBeEnabled()
-        await agentPanel.chooseWorkflow(SAVED_TAB)
-        await expect(picker).toHaveText(SAVED_TAB)
+      await test.step('the user activates the saved workflow tab', async () => {
+        await agentPanel.close()
+        await topbar.getWorkflowTab(SAVED_TAB).click()
+        await expect(topbar.getActiveTab()).toHaveText(SAVED_TAB)
+        await agentPanel.open()
       })
 
-      await test.step('the next turn is still bound to that pick, with no re-selection', async () => {
+      await test.step('the next turn is bound to that saved workflow', async () => {
         nextAck = {
-          ...nextAck,
+          thread_id: SAVED_THREAD_ID,
           message_id: THIRD_MESSAGE_ID,
-          workflow_id: SAVED_WORKFLOW_ID
+          workflow_id: SAVED_WORKFLOW_ID,
         }
         await agentPanel.sendMessage(THIRD_PROMPT)
         await expect.poll(() => posted.length).toBe(3)
         expect(
           posted[2].workflow_id,
-          'the turn after a hand-pick must carry the workflow the user picked'
+          'switching to the saved tab must carry that workflow id',
         ).toBe(SAVED_WORKFLOW_ID)
         expect(
           posted[2].current_tab_unbound,
-          'a bound pick is not an unbound tab'
+          'a bound tab is not an unbound tab',
         ).toBeUndefined()
-        await finishTurn(THIRD_MESSAGE_ID)
-        await expect(
-          picker,
-          'the binding must survive the turn without a second hand-pick'
-        ).toHaveText(SAVED_TAB)
+        await finishTurn(THIRD_MESSAGE_ID, 1, SAVED_THREAD_ID, THIRD_REPLY)
+        await expect(panel.getByText(THIRD_REPLY)).toBeVisible()
+        await expect(panel.getByRole('note')).toHaveCount(0)
       })
     })
-  }
+  },
 )

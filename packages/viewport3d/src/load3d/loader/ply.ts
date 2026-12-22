@@ -1,3 +1,4 @@
+import type { Vector3 } from '@comfyorg/shared-frontend-utils/geometry'
 /**
  * PLY (Polygon File Format) decoder
  * Parses ASCII PLY files and extracts vertex positions and colors
@@ -5,10 +6,7 @@
 interface PLYHeader {
   vertexCount: number
   hasColor: boolean
-  propertyIndices: {
-    x: number
-    y: number
-    z: number
+  propertyIndices: Vector3 & {
     red: number
     green: number
     blue: number
@@ -72,9 +70,9 @@ function parsePLYHeader(lines: string[]): PLYHeader | null {
       z: zIndex,
       red: redIndex,
       green: greenIndex,
-      blue: blueIndex
+      blue: blueIndex,
     },
-    headerEndLine
+    headerEndLine,
   }
 }
 
@@ -125,7 +123,7 @@ function parsePLYVertices(lines: string[], header: PLYHeader): PLYData {
   return {
     positions,
     colors,
-    vertexCount: vertexIndex
+    vertexCount: vertexIndex,
   }
 }
 
@@ -160,12 +158,12 @@ const GAUSSIAN_SPLAT_PROPERTIES = [
   'rot_0',
   'rot_1',
   'rot_2',
-  'rot_3'
+  'rot_3',
 ]
 
 function readPLYHeaderLines(arrayBuffer: ArrayBuffer): string[] | null {
   const text = new TextDecoder('latin1').decode(
-    arrayBuffer.slice(0, PLY_HEADER_SCAN_BYTES)
+    arrayBuffer.slice(0, PLY_HEADER_SCAN_BYTES),
   )
   const lines = text.split('\n').map((line) => line.trim())
   const end = lines.indexOf('end_header')

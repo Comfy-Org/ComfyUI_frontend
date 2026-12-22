@@ -3,12 +3,16 @@
  * Supports both job-based and asset-based workflow extraction
  */
 
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getJobApiPrompt,
+  getJobWorkflow,
+} from '@/platform/queue/services/jobOutputCache'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { getJobApiPrompt, getJobWorkflow } from '@/services/jobOutputCache'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 /**
@@ -57,7 +61,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
       return {
         workflow,
-        filename: baseFilename
+        filename: baseFilename,
       }
     }
   } catch (error) {
@@ -66,7 +70,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
   return {
     workflow: null,
-    filename: baseFilename
+    filename: baseFilename,
   }
 }
 
@@ -81,7 +85,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
  * @returns The stored API-format graph, or undefined when there is none
  */
 export async function extractApiPromptFromAsset(
-  asset: AssetItem
+  asset: AssetItem,
 ): Promise<unknown> {
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (!metadata?.jobId) return undefined

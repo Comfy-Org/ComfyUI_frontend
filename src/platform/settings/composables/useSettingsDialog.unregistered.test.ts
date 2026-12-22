@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it } from 'vitest'
 
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { reportError } from '@/platform/telemetry/reportError'
 import { useDialogStore } from '@/stores/dialogStore'
-
-vi.mock(import('@/platform/telemetry/reportError'))
 
 describe('useSettingsDialog without a registered component', () => {
   it('show() reports the failure and opens no dialog', () => {
@@ -12,7 +10,7 @@ describe('useSettingsDialog without a registered component', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'failure_opening_settings_dialog',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })

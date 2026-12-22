@@ -17,17 +17,16 @@
         :aria-label="t('g.close')"
         @click="markSeen"
       >
-        <i class="icon-[lucide--x] size-4" />
+        <i class="icon-[lucide--x]" />
       </Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@/components/ui/button/Button.vue'
 
 import { getSurveyConfig } from './surveyRegistry'
 import { useErrorSurveyPopoverState } from './useErrorSurveyPopoverState'
@@ -39,13 +38,13 @@ const { t } = useI18n()
 const config = getSurveyConfig('error-panel')
 
 const { isEligible, markSurveyShown } = useSurveyEligibility(
-  () => config ?? { featureId: 'error-panel', typeformId: '' }
+  () => config ?? { featureId: 'error-panel', typeformId: '' },
 )
 
 const { open } = useErrorSurveyPopoverState()
 
 const shouldRenderCta = computed(
-  () => !!config && isEligible.value && isTypeformIdValid(config.typeformId)
+  () => !!config && isEligible.value && isTypeformIdValid(config.typeformId),
 )
 
 function markSeen() {

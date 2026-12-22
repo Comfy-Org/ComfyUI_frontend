@@ -4,39 +4,39 @@ import { computed } from 'vue'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
-// Capture the initial title injected by Vite (e.g. for SEO on cloud.comfy.org)
-const DEFAULT_TITLE =
-  typeof document !== 'undefined' && document.title ? document.title : 'ComfyUI'
 const TITLE_SUFFIX = ' - ComfyUI'
 
 export const useBrowserTabTitle = () => {
+  const defaultTitle = document.title || 'ComfyUI'
   const executionStore = useExecutionStore()
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
   const workspaceStore = useWorkspaceStore()
+  const titlePrefixes = useBrowserTabTitleStore()
 
   const executionText = computed(() =>
     executionStore.isIdle
       ? ''
-      : `[${Math.round(executionStore.executionProgress * 100)}%]`
+      : `[${Math.round(executionStore.executionProgress * 100)}%]`,
   )
 
   const newMenuEnabled = computed(
-    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled',
   )
 
   const isAutoSaveEnabled = computed(
-    () => settingStore.get('Comfy.Workflow.AutoSave') === 'after delay'
+    () => settingStore.get('Comfy.Workflow.AutoSave') === 'after delay',
   )
 
   const isActiveWorkflowModified = computed(
-    () => !!workflowStore.activeWorkflow?.isModified
+    () => !!workflowStore.activeWorkflow?.isModified,
   )
   const isActiveWorkflowPersisted = computed(
-    () => !!workflowStore.activeWorkflow?.isPersisted
+    () => !!workflowStore.activeWorkflow?.isPersisted,
   )
 
   const shouldShowUnsavedIndicator = computed(() => {
@@ -48,34 +48,31 @@ export const useBrowserTabTitle = () => {
   })
 
   const isUnsavedText = computed(() =>
-    shouldShowUnsavedIndicator.value ? ' *' : ''
+    shouldShowUnsavedIndicator.value ? ' *' : '',
   )
   const workflowNameText = computed(() => {
     const workflowName = workflowStore.activeWorkflow?.filename
     return workflowName
       ? isUnsavedText.value + workflowName + TITLE_SUFFIX
-      : DEFAULT_TITLE
+      : defaultTitle
   })
 
   const nodeExecutionTitle = computed(() => {
-    // Check if any nodes are in progress
     const nodeProgressEntries = Object.entries(
-      executionStore.nodeProgressStates
+      executionStore.nodeProgressStates,
     )
     const runningNodes = nodeProgressEntries.filter(
-      ([_, state]) => state.state === 'running'
+      ([_, state]) => state.state === 'running',
     )
 
     if (runningNodes.length === 0) {
       return ''
     }
 
-    // If multiple nodes are running
     if (runningNodes.length > 1) {
       return `${executionText.value}[${runningNodes.length} ${t('g.nodesRunning', 'nodes running')}]`
     }
 
-    // If only one node is running
     const [, state] = runningNodes[0]
     const progress = Math.round((state.value / state.max) * 100)
     const nodeLabel =
@@ -89,9 +86,12 @@ export const useBrowserTabTitle = () => {
   const workflowTitle = computed(
     () =>
       executionText.value +
-      (newMenuEnabled.value ? workflowNameText.value : DEFAULT_TITLE)
+      (newMenuEnabled.value ? workflowNameText.value : defaultTitle),
   )
 
-  const title = computed(() => nodeExecutionTitle.value || workflowTitle.value)
+  const title = computed(
+    () =>
+      titlePrefixes.prefix + (nodeExecutionTitle.value || workflowTitle.value),
+  )
   useTitle(title)
 }

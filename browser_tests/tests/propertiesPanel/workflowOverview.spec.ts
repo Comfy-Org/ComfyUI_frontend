@@ -1,13 +1,12 @@
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { expect } from '@playwright/test'
 
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
-
 test.describe('Properties panel - Workflow Overview', () => {
-  let panel: PropertiesPanelHelper
+  let panel: PropertiesPanel
 
   test.beforeEach(async ({ comfyPage }) => {
-    panel = new PropertiesPanelHelper(comfyPage.page)
+    panel = new PropertiesPanel(comfyPage.page)
     await comfyPage.actionbar.propertiesButton.click()
     await expect(panel.root).toBeVisible()
   })
@@ -27,7 +26,7 @@ test.describe('Properties panel - Workflow Overview', () => {
   })
 
   test('should switch to Nodes tab and list all workflow nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await panel.switchToTab('Nodes')
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBeGreaterThan(0)
@@ -53,7 +52,7 @@ test.describe('Properties panel - Workflow Overview', () => {
   test('should show Nodes section with toggles', async () => {
     await panel.switchToTab('Settings')
     await expect(
-      panel.contentArea.getByRole('button', { name: 'NODES' })
+      panel.contentArea.getByRole('button', { name: 'NODES' }),
     ).toBeVisible()
   })
 

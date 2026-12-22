@@ -17,7 +17,7 @@
         <TreeVirtualizer
           v-slot="{ item }"
           :estimate-size="36"
-          :text-content="(item) => item.value.label ?? ''"
+          :text-content="(item) => item.label ?? ''"
         >
           <TreeExplorerV2Node
             :item="
@@ -26,7 +26,7 @@
             @node-click="
               (
                 node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-                e: MouseEvent
+                e: MouseEvent,
               ) => emit('nodeClick', node, e)
             "
           >
@@ -40,32 +40,28 @@
         </TreeVirtualizer>
       </TreeRoot>
     </ContextMenuTrigger>
-    <ContextMenuPortal>
-      <ContextMenuContent :class="menuContentClass">
-        <MenuItems :items="menuItems" />
-      </ContextMenuContent>
-    </ContextMenuPortal>
+    <ContextMenuContent>
+      <MenuItems :items="menuItems" />
+    </ContextMenuContent>
   </ContextMenuRoot>
 </template>
 
 <script setup lang="ts">
-import type { FlattenedItem } from 'reka-ui'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
+import MenuItems from '@comfyorg/design-system/menu/MenuItems'
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
-  ContextMenuPortal,
-  ContextMenuContent,
   TreeRoot,
-  TreeVirtualizer
+  TreeVirtualizer,
 } from 'reka-ui'
-import { computed, provide, ref } from 'vue'
+import type { FlattenedItem } from 'reka-ui'
+import { computed, provide, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import MenuItems from '@/components/ui/menu/MenuItems.vue'
-import { menuContentClass } from '@/components/ui/menu/menuStyles'
-import type { MenuItem } from '@/components/ui/menu/types'
-import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 import { InjectKeyContextMenuNode } from '@/types/treeExplorerTypes'
@@ -78,18 +74,18 @@ const { showContextMenu = false } = defineProps<{
 }>()
 
 const expandedKeys = defineModel<string[]>('expandedKeys', {
-  default: () => []
+  default: () => [],
 })
 
 const emit = defineEmits<{
   nodeClick: [
     node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-    event: MouseEvent
+    event: MouseEvent,
   ]
 }>()
 
 const contextMenuNode = ref<RenderedTreeExplorerNode<ComfyNodeDefImpl> | null>(
-  null
+  null,
 )
 provide(InjectKeyContextMenuNode, contextMenuNode)
 
@@ -104,27 +100,40 @@ const isCurrentNodeBookmarked = computed(() => {
 })
 
 const isCurrentNodeUserBlueprint = computed(() =>
-  subgraphStore.isUserBlueprint(contextMenuNode.value?.data?.name)
+  subgraphStore.isUserBlueprint(contextMenuNode.value?.data?.name),
 )
 
-const menuItems = computed<MenuItem[]>(() => [
-  {
-    label: isCurrentNodeBookmarked.value
-      ? t('sideToolbar.nodeLibraryTab.sections.unfavoriteNode')
-      : t('sideToolbar.nodeLibraryTab.sections.favoriteNode'),
-    icon: isCurrentNodeBookmarked.value
-      ? 'icon-[ph--star-fill]'
-      : 'icon-[lucide--star]',
-    command: handleToggleBookmark
-  },
-  {
-    label: t('g.delete'),
-    icon: 'icon-[lucide--trash-2]',
-    visible: isCurrentNodeUserBlueprint.value,
-    class: 'text-destructive',
-    command: handleDeleteBlueprint
-  }
-])
+const menuItems = computed<MenuItem[]>(() => {
+  const precedingItems: MenuItem[] = [
+    {
+      label: isCurrentNodeBookmarked.value
+        ? t('sideToolbar.nodeLibraryTab.sections.unfavoriteNode')
+        : t('sideToolbar.nodeLibraryTab.sections.favoriteNode'),
+      icon: isCurrentNodeBookmarked.value
+        ? 'icon-[ph--star-fill]'
+        : 'icon-[lucide--star]',
+      command: handleToggleBookmark,
+    },
+  ]
+  const hasDelete = isCurrentNodeUserBlueprint.value
+  const hasPrecedingVisibleItem = precedingItems.some(
+    (item) => !item.separator && toValue(item.visible) !== false,
+  )
+  return [
+    ...precedingItems,
+    {
+      separator: true,
+      visible: hasDelete && hasPrecedingVisibleItem,
+    },
+    {
+      label: t('g.delete'),
+      icon: 'icon-[lucide--trash-2]',
+      visible: hasDelete,
+      class: 'text-destructive',
+      command: handleDeleteBlueprint,
+    },
+  ]
+})
 
 function preventEmptyContextMenu(event: Event) {
   if (!contextMenuNode.value?.data) event.preventDefault()

@@ -1,6 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { parsePreloadError } from '@/utils/preloadErrorUtil'
 
-import { reportError } from './reportError'
+import { isExtensionImportError } from './customNodeLoadTelemetry'
 
 /**
  * Whether a failed resource is one we ship, and can therefore act on.
@@ -51,7 +53,7 @@ export function reportResourceLoadError(url: string, tagName: string): void {
   reportError(new Error(`Resource load failed: ${url}`), {
     surface: 'platform',
     errorType: 'resource_load_error',
-    tags: { tag_name: tagName }
+    tags: { tag_name: tagName },
   })
 }
 
@@ -63,7 +65,7 @@ export function reportPreloadError(error: Error): void {
       url: info.url,
       fileType: info.fileType,
       chunkName: info.chunkName,
-      message: info.message
+      message: info.message,
     })
     return
   }
@@ -73,12 +75,23 @@ export function reportPreloadError(error: Error): void {
     errorType: 'vite_preload_error',
     tags: {
       file_type: info.fileType,
-      chunk_name: info.chunkName ?? undefined
+      chunk_name: info.chunkName ?? undefined,
     },
     context: {
       url: info.url,
       fileType: info.fileType,
-      chunkName: info.chunkName
-    }
+      chunkName: info.chunkName,
+    },
+  })
+}
+
+/**
+ * Reports a preload failure that was left to reject at its importer, unless
+ * the extension loader caught it, since that loader reports it with the
+ * extension's path as `error_loading_extension`.
+ */
+export function reportPreloadErrorUnlessExtensionImport(error: Error): void {
+  setTimeout(() => {
+    if (!isExtensionImportError(error)) reportPreloadError(error)
   })
 }

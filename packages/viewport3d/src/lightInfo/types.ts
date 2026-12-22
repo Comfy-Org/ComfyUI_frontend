@@ -1,10 +1,6 @@
+import type { Vector3 as Vec3 } from '@comfyorg/shared-frontend-utils/geometry'
 export type LightInfoType = 'directional' | 'point' | 'spot'
-
-export interface Vec3 {
-  x: number
-  y: number
-  z: number
-}
+export type { Vector3 as Vec3 } from '@comfyorg/shared-frontend-utils/geometry'
 
 export interface LightInfoEntry {
   type: LightInfoType
@@ -19,16 +15,27 @@ export interface LightInfoEntry {
   castShadow?: boolean
 }
 
+export interface LightEnvironment {
+  color: string
+  groundColor?: string
+  intensity: number
+}
+
+export interface LightInfoSet {
+  lights: LightInfoEntry[]
+  environment?: LightEnvironment
+}
+
 export const LIGHT_TYPES: readonly LightInfoType[] = [
   'directional',
   'point',
-  'spot'
+  'spot',
 ]
 
 export const LIGHT_TYPE_LABEL_KEYS: Record<LightInfoType, string> = {
   directional: 'lightInfo.directional',
   point: 'lightInfo.point',
-  spot: 'lightInfo.spot'
+  spot: 'lightInfo.spot',
 }
 
 export function createDefaultLight(type: LightInfoType): LightInfoEntry {
@@ -38,7 +45,7 @@ export function createDefaultLight(type: LightInfoType): LightInfoEntry {
       color: '#ffffff',
       intensity: 25,
       position: { x: 1.2, y: 2, z: 1.2 },
-      radius: 0.1
+      radius: 0.1,
     }
   }
   if (type === 'spot') {
@@ -50,7 +57,7 @@ export function createDefaultLight(type: LightInfoType): LightInfoEntry {
       target: { x: 0, y: 0, z: 0 },
       innerConeAngle: 30,
       outerConeAngle: 45,
-      radius: 0.1
+      radius: 0.1,
     }
   }
   return {
@@ -59,7 +66,7 @@ export function createDefaultLight(type: LightInfoType): LightInfoEntry {
     intensity: 1.5,
     position: { x: 0, y: 1.8, z: 1.8 },
     target: { x: 0, y: 0, z: 0 },
-    radius: 0.5
+    radius: 0.5,
   }
 }
 
@@ -67,7 +74,7 @@ function cloneLight(light: LightInfoEntry): LightInfoEntry {
   return {
     ...light,
     position: { ...light.position },
-    ...(light.target ? { target: { ...light.target } } : {})
+    ...(light.target ? { target: { ...light.target } } : {}),
   }
 }
 

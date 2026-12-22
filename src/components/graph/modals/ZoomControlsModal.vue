@@ -2,11 +2,10 @@
   <div
     v-if="visible"
     ref="modalRoot"
-    class="absolute right-0 bottom-[62px] z-1300 flex w-[250px] justify-center border-0! bg-inherit!"
+    class="absolute right-0 bottom-[62px] flex w-[250px] justify-center border-0! bg-inherit!"
   >
     <div
       class="w-4/5 rounded-lg border bg-background p-2 text-foreground shadow-lg select-none"
-      :style="filteredMinimapStyles"
       @click.stop
     >
       <div class="flex flex-col gap-1">
@@ -64,11 +63,9 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import FormNumberField from '@/components/common/FormNumberField.vue'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useMinimap } from '@/renderer/extensions/minimap/composables/useMinimap'
-import { useCommandStore } from '@/stores/commandStore'
 
-const minimap = useMinimap()
 const commandStore = useCommandStore()
 const canvasStore = useCanvasStore()
 const { formatKeySequence } = useCommandStore()
@@ -98,21 +95,14 @@ const stopRepeat = () => {
     interval.value = null
   }
 }
-const filteredMinimapStyles = computed(() => {
-  return {
-    ...minimap.containerStyles.value,
-    height: undefined,
-    width: undefined
-  }
-})
 const zoomInCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomIn'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomIn')),
 )
 const zoomOutCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomOut'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomOut')),
 )
 const zoomToFitCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.FitView'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.FitView')),
 )
 const modalRoot = useTemplateRef<HTMLDivElement>('modalRoot')
 
@@ -122,6 +112,6 @@ watch(
     if (!visible) return
     await nextTick()
     modalRoot.value?.querySelector('input')?.focus()
-  }
+  },
 )
 </script>

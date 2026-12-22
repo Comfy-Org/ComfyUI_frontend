@@ -1,13 +1,28 @@
-import type { LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import type { NodeExecutionId, NodeLocatorId } from '@/types/nodeIdentification'
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  NodeExecutionId,
+  NodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-import type { ComfyWorkflow, LoadedComfyWorkflow } from './comfyWorkflow'
+import type { LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
+
+import type {
+  ChangeTrackerConstructor,
+  ComfyWorkflow,
+  LoadedComfyWorkflow,
+} from './comfyWorkflow'
+
+export type WorkflowRenameResult = boolean | 'bookmarks-not-updated'
 
 export interface WorkflowStore {
+  provideChangeTracker: (tracker: ChangeTrackerConstructor) => void
   activeWorkflow: LoadedComfyWorkflow | null
   attachWorkflow: (workflow: ComfyWorkflow, openIndex?: number) => void
+  forkProjectWorkflow: (
+    workflow: ComfyWorkflow,
+    name: string,
+  ) => Promise<ComfyWorkflow | null>
   isActive: (workflow: ComfyWorkflow) => boolean
   openWorkflows: ComfyWorkflow[]
   openedWorkflowIndexShift: (shift: number) => ComfyWorkflow | null
@@ -22,16 +37,27 @@ export interface WorkflowStore {
   closeWorkflow: (workflow: ComfyWorkflow) => Promise<void>
   createTemporary: (
     path?: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ) => ComfyWorkflow
   createNewTemporary: (
     path?: string,
-    workflowData?: ComfyWorkflowJSON
+    workflowData?: ComfyWorkflowJSON,
   ) => ComfyWorkflow
-  renameWorkflow: (workflow: ComfyWorkflow, newPath: string) => Promise<void>
-  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<void>
+  isPathClaimable: (workflow: ComfyWorkflow, path: string) => boolean
+  renameWorkflow: (
+    workflow: ComfyWorkflow,
+    newPath: string,
+  ) => Promise<WorkflowRenameResult>
+  /** `onFileRemoved` runs once the file is gone, before local cleanup. */
+  deleteWorkflow: (
+    workflow: ComfyWorkflow,
+    options?: { onFileRemoved?: () => void },
+  ) => Promise<boolean>
   saveAs: (existingWorkflow: ComfyWorkflow, path: string) => ComfyWorkflow
-  saveWorkflow: (workflow: ComfyWorkflow) => Promise<void>
+  saveWorkflow: (
+    workflow: ComfyWorkflow,
+    options?: { overwrite?: boolean },
+  ) => Promise<void>
 
   workflows: ComfyWorkflow[]
   bookmarkedWorkflows: ComfyWorkflow[]
@@ -42,6 +68,15 @@ export interface WorkflowStore {
   isSyncLoading: boolean
   loadWorkflows: () => Promise<void>
   reorderWorkflows: (from: number, to: number) => void
+
+  /**
+   * `true` once startup has finished restoring the previous session's open
+   * tabs, including unsaved drafts recreated from local storage. Until then,
+   * a workflow with no open tab may simply not have been restored yet.
+   */
+  tabsRestored: boolean
+  /** Called once startup tab restoration settles, including when startup fails first. */
+  markTabsRestored: () => void
 
   /** `true` if any subgraph is currently being viewed. */
   isSubgraphActive: boolean
@@ -54,6 +89,13 @@ export interface WorkflowStore {
   nodeLocatorIdToNodeId: (locatorId: NodeLocatorId) => NodeId | null
   nodeLocatorIdToNodeExecutionId: (
     locatorId: NodeLocatorId,
-    targetSubgraph?: Subgraph
+    targetSubgraph?: Subgraph,
   ) => NodeExecutionId | null
 }
+
+/** `reported`: the store already told the user, or the session ended. */
+export type SyncWorkflowsOutcome =
+  | 'synced'
+  | 'superseded'
+  | 'failed'
+  | 'reported'

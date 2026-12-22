@@ -19,21 +19,19 @@
         :data-validation-state="validationState"
         @click="validateUrl(modelValue)"
       >
-        <i :class="cn(validationIcon, 'size-4')" />
+        <i :class="validationIcon" />
       </InputGroupButton>
     </InputGroupAddon>
   </InputGroup>
 </template>
 
 <script setup lang="ts">
+import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
+import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
+import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
+import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import InputGroup from '@/components/ui/input-group/InputGroup.vue'
-import InputGroupAddon from '@/components/ui/input-group/InputGroupAddon.vue'
-import InputGroupButton from '@/components/ui/input-group/InputGroupButton.vue'
-import InputGroupInput from '@/components/ui/input-group/InputGroupInput.vue'
 import { isValidUrl } from '@/utils/formatUtil'
 import { checkUrlReachable } from '@/utils/networkUtil'
 import { ValidationState } from '@/utils/validationUtil'
@@ -41,7 +39,7 @@ import { ValidationState } from '@/utils/validationUtil'
 const {
   modelValue,
   validateUrlFn,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   modelValue: string
   validateUrlFn?: (url: string) => Promise<boolean>
@@ -79,7 +77,7 @@ watch(
   async (newValue: string) => {
     internalValue.value = cleanInput(newValue)
     await validateUrl(newValue)
-  }
+  },
 )
 
 watch(validationState, (newState) => {
@@ -146,6 +144,6 @@ const validateUrl = async (value: string) => {
 
 // Add inheritAttrs option to prevent attrs from being applied to root element
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 </script>

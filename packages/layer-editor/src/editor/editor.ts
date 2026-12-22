@@ -1,3 +1,8 @@
+import type {
+  Size2D,
+  CompactRect as Rect,
+  Point2D as Vec2,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { BakeRasterCommand, snapshotRaster } from '#/commands/bakeContent'
 import { AddNodeCommand, ReorderCommand } from '#/commands/structure'
 import type { Compositor, CompositeInput } from '#/compositor'
@@ -11,10 +16,8 @@ import type {
   ChannelData,
   GroupData,
   RasterData,
-  Rect,
   SceneNode,
   Transform,
-  Vec2
 } from '#/node'
 import { getNodeKind } from '#/nodeKind'
 import {
@@ -22,7 +25,7 @@ import {
   bakePlaced,
   drawPlacedInto,
   isIdentityPlacement,
-  placedBounds
+  placedBounds,
 } from '#/render/bake'
 import { placeBitmap } from '#/render/place'
 import type { PlacedEntry } from '#/render/renderStack'
@@ -37,7 +40,7 @@ import {
   applyResize,
   applyRotate,
   hitHandle,
-  insideBox
+  insideBox,
 } from '#/tools/transformMath'
 import { isTransformTool } from '#/tools/transformTool'
 import { SetSelectionCommand, snapshotSelection } from '#/commands/selection'
@@ -51,7 +54,7 @@ import {
   maskBoundary,
   maskBounds,
   maskFromCanvas,
-  maskToCanvas
+  maskToCanvas,
 } from './selectionMath'
 import { OverlayList } from './overlayList'
 
@@ -85,7 +88,7 @@ function emptyDocument(width: number, height: number): Document {
     transform: { x: 0, y: 0, w: width, h: height, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
     children: [],
-    passThrough: false
+    passThrough: false,
   }
   return { version: 2, width, height, root, channels: [] }
 }
@@ -122,7 +125,7 @@ export interface Editor {
     contentId: string,
     width: number,
     height: number,
-    name?: string
+    name?: string,
   ): void
   anchorFloating(target?: 'active' | 'new'): void
   cancelFloating(): void
@@ -159,7 +162,7 @@ export function createEditor(opts: EditorOptions): Editor {
       entry.canvas,
       floating.transform,
       doc.width,
-      doc.height
+      doc.height,
     )
     if (!canvas) return []
     return [
@@ -167,11 +170,11 @@ export function createEditor(opts: EditorOptions): Editor {
         texture: {
           source: canvas,
           rect: { x: 0, y: 0, w: doc.width, h: doc.height },
-          linear: false
+          linear: false,
         },
         opacity: 1,
-        mode: resolveMode(defaultMode('normal'))
-      }
+        mode: resolveMode(defaultMode('normal')),
+      },
     ]
   }
   function render(region?: Rect | null): void {
@@ -179,14 +182,14 @@ export function createEditor(opts: EditorOptions): Editor {
       doc,
       { content, compositor, devicePixelRatio: 1, placedCache },
       floatingInputs(),
-      region
+      region,
     )
   }
   function selectionChannel(): ChannelData | null {
     if (!doc.selectionId) return null
     return (
       doc.channels.find(
-        (ch) => ch.id === doc.selectionId && ch.role === 'selection'
+        (ch) => ch.id === doc.selectionId && ch.role === 'selection',
       ) ?? null
     )
   }
@@ -208,13 +211,13 @@ export function createEditor(opts: EditorOptions): Editor {
         overlay.add({
           type: 'line',
           a: { x: g.pos, y: 0 },
-          b: { x: g.pos, y: doc.height }
+          b: { x: g.pos, y: doc.height },
         })
       } else {
         overlay.add({
           type: 'line',
           a: { x: 0, y: g.pos },
-          b: { x: doc.width, y: g.pos }
+          b: { x: doc.width, y: g.pos },
         })
       }
     }
@@ -298,7 +301,7 @@ export function createEditor(opts: EditorOptions): Editor {
       currentMask: currentSelectionMask,
       none: () => {
         commitSelection('Select None', null, null)
-      }
+      },
     },
     floatSelection: () => false,
     compositePixels: () => {
@@ -309,7 +312,7 @@ export function createEditor(opts: EditorOptions): Editor {
     },
     zoom: () => zoomLevel,
     snapGrid: () => snapGridSize,
-    requestRender: refresh
+    requestRender: refresh,
   }
 
   function makeTool(): void {
@@ -345,7 +348,7 @@ export function createEditor(opts: EditorOptions): Editor {
   function combineSelectionMask(
     label: string,
     shapeMask: GrayMask,
-    op: SelectionOp
+    op: SelectionOp,
   ): boolean {
     let result = shapeMask
     if (op !== 'replace') {
@@ -362,7 +365,7 @@ export function createEditor(opts: EditorOptions): Editor {
   function commitSelection(
     label: string,
     canvas: HTMLCanvasElement | null,
-    bounds: Rect | null
+    bounds: Rect | null,
   ): boolean {
     const before = snapshotSelection(doc)
     doc.channels = doc.channels.filter((ch) => ch.role !== 'selection')
@@ -372,7 +375,7 @@ export function createEditor(opts: EditorOptions): Editor {
         role: 'selection',
         contentId: content.register(canvas),
         enabled: true,
-        bounds
+        bounds,
       }
       doc.channels.push(channel)
       doc.selectionId = channel.id
@@ -386,8 +389,8 @@ export function createEditor(opts: EditorOptions): Editor {
         doc,
         before,
         snapshotSelection(doc),
-        content
-      )
+        content,
+      ),
     )
     refresh()
     return true
@@ -396,7 +399,7 @@ export function createEditor(opts: EditorOptions): Editor {
   function addNodeInternal(
     node: SceneNode,
     index?: number,
-    parent?: GroupData
+    parent?: GroupData,
   ): void {
     const into = parent ?? doc.root
     const at = index ?? into.children.length
@@ -409,7 +412,7 @@ export function createEditor(opts: EditorOptions): Editor {
   function anchorInto(
     node: RasterData,
     item: FloatingItem,
-    floatCanvas: HTMLCanvasElement
+    floatCanvas: HTMLCanvasElement,
   ): boolean {
     const targetEntry = content.get(node.contentId)
     if (!targetEntry) return false
@@ -443,14 +446,14 @@ export function createEditor(opts: EditorOptions): Editor {
             maskEntry.canvas,
             oldTransform,
             { x: ux, y: uy, w: uw, h: uh },
-            'white'
+            'white',
           )
         : null
       if (bakedMask) {
         node.mask = {
           ...node.mask,
           contentId: content.register(bakedMask),
-          url: undefined
+          url: undefined,
         }
       }
     }
@@ -460,20 +463,18 @@ export function createEditor(opts: EditorOptions): Editor {
         node,
         before,
         snapshotRaster(node),
-        content
-      )
+        content,
+      ),
     )
     return true
   }
 
   function anchorAsNewLayer(
     item: FloatingItem,
-    entry: {
+    entry: Size2D & {
       canvas: HTMLCanvasElement
-      width: number
-      height: number
       uploadedUrl: string | null
-    }
+    },
   ): void {
     const kind = getNodeKind('raster')
     if (isIdentityPlacement(item.transform, entry.width, entry.height)) {
@@ -484,8 +485,8 @@ export function createEditor(opts: EditorOptions): Editor {
           url: entry.uploadedUrl ?? undefined,
           naturalWidth: entry.width,
           naturalHeight: entry.height,
-          transform: { ...item.transform }
-        } as Partial<RasterData>) as SceneNode
+          transform: { ...item.transform },
+        } as Partial<RasterData>) as SceneNode,
       )
       return
     }
@@ -498,8 +499,8 @@ export function createEditor(opts: EditorOptions): Editor {
           url: entry.uploadedUrl ?? undefined,
           naturalWidth: entry.width,
           naturalHeight: entry.height,
-          transform: { ...item.transform }
-        } as Partial<RasterData>) as SceneNode
+          transform: { ...item.transform },
+        } as Partial<RasterData>) as SceneNode,
       )
       return
     }
@@ -515,9 +516,9 @@ export function createEditor(opts: EditorOptions): Editor {
           y: baked.bounds.y,
           w: baked.bounds.w,
           h: baked.bounds.h,
-          rotation: 0
-        }
-      } as Partial<RasterData>) as SceneNode
+          rotation: 0,
+        },
+      } as Partial<RasterData>) as SceneNode,
     )
   }
 
@@ -573,7 +574,7 @@ export function createEditor(opts: EditorOptions): Editor {
       floating.transform = applyMove(
         s.before,
         pt.x - s.start.x,
-        pt.y - s.start.y
+        pt.y - s.start.y,
       )
     } else if (s.mode === 'resize') {
       floating.transform = applyResize(s.before, s.handle, pt, 1, e.shiftKey)
@@ -583,7 +584,7 @@ export function createEditor(opts: EditorOptions): Editor {
         s.before.rotation,
         s.grab,
         pt,
-        e.shiftKey ? Math.PI / 12 : 0
+        e.shiftKey ? Math.PI / 12 : 0,
       )
     }
     refresh()
@@ -666,7 +667,7 @@ export function createEditor(opts: EditorOptions): Editor {
       const to = Math.max(0, Math.min(toIndex, toParent.children.length))
       toParent.children.splice(to, 0, node)
       history.push(
-        new ReorderCommand('Reorder', node, parent, index, toParent, to)
+        new ReorderCommand('Reorder', node, parent, index, toParent, to),
       )
       refresh()
       return true
@@ -700,8 +701,8 @@ export function createEditor(opts: EditorOptions): Editor {
           loc.parent,
           loc.index,
           toParent,
-          to
-        )
+          to,
+        ),
       )
       refresh()
       return true
@@ -735,7 +736,7 @@ export function createEditor(opts: EditorOptions): Editor {
       return commitSelection(
         'Select All',
         fullSelectionCanvas(doc.width, doc.height),
-        rect
+        rect,
       )
     },
     selectNone() {
@@ -763,8 +764,8 @@ export function createEditor(opts: EditorOptions): Editor {
               : y,
           w: width,
           h: height,
-          rotation: 0
-        }
+          rotation: 0,
+        },
       }
       floatSession = { mode: 'idle' }
       refresh()
@@ -778,6 +779,6 @@ export function createEditor(opts: EditorOptions): Editor {
       floatSession = { mode: 'idle' }
       collectGarbage()
       refresh()
-    }
+    },
   }
 }

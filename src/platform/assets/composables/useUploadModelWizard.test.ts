@@ -1,16 +1,16 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { AsyncUploadResponse } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AsyncUploadResponse } from '@/platform/assets/schemas/assetSchema'
-import type { AssetDownloadWsMessage } from '@/platform/remote/comfyui/execution/types'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { taskService } from '@/platform/tasks/services/taskService'
 import { api } from '@/scripts/api'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
-import { useAssetsStore } from '@/stores/assetsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 import { useUploadModelWizard } from './useUploadModelWizard'
@@ -20,31 +20,9 @@ vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
     getAssetMetadata: vi.fn(),
     uploadAssetAsync: vi.fn(),
     uploadAssetFromBase64: vi.fn(),
-    deleteAsset: vi.fn()
-  }
+    deleteAsset: vi.fn(),
+  },
 }))
-
-vi.mock<unknown>(
-  import('@/platform/assets/importSources/civitaiImportSource'),
-  () => ({
-    civitaiImportSource: {
-      name: 'Civitai',
-      hostnames: ['civitai.com', 'civitai.red'],
-      fetchMetadata: vi.fn()
-    }
-  })
-)
-
-vi.mock<unknown>(
-  import('@/platform/assets/importSources/huggingfaceImportSource'),
-  () => ({
-    huggingfaceImportSource: {
-      name: 'HuggingFace',
-      hostnames: ['huggingface.co'],
-      fetchMetadata: vi.fn()
-    }
-  })
-)
 
 vi.mock(import('@/scripts/api'))
 
@@ -52,8 +30,16 @@ vi.mock<unknown>(import('@/i18n'), () => ({
   st: (_key: string, fallback: string) => fallback,
   t: (key: string) => key,
   te: () => false,
-  d: (date: Date) => date.toISOString()
+  d: (date: Date) => date.toISOString(),
 }))
+
+function assetDownloadListener() {
+  const listener = vi
+    .mocked(api.addEventListener)
+    .mock.calls.findLast(([type]) => type === 'asset_download')?.[1]
+  if (typeof listener !== 'function') throw new Error('no listener')
+  return listener
+}
 
 describe('useUploadModelWizard', () => {
   const modelTypes = ref([{ name: 'Checkpoint', value: 'checkpoints' }])
@@ -61,7 +47,7 @@ describe('useUploadModelWizard', () => {
 
   beforeEach(() => {
     vi.mocked(api.getServerFeature).mockImplementation(
-      (_name, defaultValue) => defaultValue
+      (_name, defaultValue) => defaultValue,
     )
   })
 
@@ -72,14 +58,14 @@ describe('useUploadModelWizard', () => {
       setup() {
         result = factory()
         return () => null
-      }
+      },
     })
     app.use(
       createI18n({
         legacy: false,
         locale: 'en',
-        messages: { en: enMessages }
-      })
+        messages: { en: enMessages },
+      }),
     )
     app.mount(host)
     mountedApps.push(app)
@@ -110,7 +96,7 @@ describe('useUploadModelWizard', () => {
       new Promise((resolve) => {
         finishPreview = () =>
           resolve(fromPartial({ id: 'preview-id', created_new: true }))
-      })
+      }),
     )
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -120,7 +106,9 @@ describe('useUploadModelWizard', () => {
 
     const upload = wizard.uploadModel()
     await vi.waitFor(() => {
-      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledOnce()
+      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['preview'], inDefaultProject: true }),
+      )
     })
     wizard.resetWizard()
     finishPreview()
@@ -140,7 +128,7 @@ describe('useUploadModelWizard', () => {
       new Promise((resolve) => {
         finishPreview = () =>
           resolve(fromPartial({ id: 'shared-preview', created_new: false }))
-      })
+      }),
     )
     const wizard = setupUploadModelWizard(modelTypes)
     wizard.wizardData.value.url = 'https://civitai.com/models/shared-preview'
@@ -166,18 +154,18 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-1',
         name: 'model.safetensors',
-        tags: ['models', 'checkpoints']
-      })
+        tags: ['models', 'checkpoints'],
+      }),
     })
     let finishRefresh!: () => void
     const refreshPending = new Promise<void>((resolve) => {
       finishRefresh = resolve
     })
     vi.spyOn(useModelToNodeStore(), 'getAllNodeProviders').mockReturnValue([
-      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
     ])
     vi.spyOn(useAssetsStore(), 'updateModelsForNodeType').mockReturnValue(
-      refreshPending
+      refreshPending,
     )
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -203,7 +191,7 @@ describe('useUploadModelWizard', () => {
     vi.mocked(assetService.uploadAssetAsync).mockReturnValue(
       new Promise((resolve) => {
         finishUpload = resolve
-      })
+      }),
     )
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -220,16 +208,16 @@ describe('useUploadModelWizard', () => {
       task: {
         task_id: 'task-after-reset',
         status: 'created',
-        message: 'Download queued'
-      }
+        message: 'Download queued',
+      },
     })
 
     await expect(upload).resolves.toBeNull()
     expect(useAssetDownloadStore().downloadList).toEqual([
       expect.objectContaining({
         taskId: 'task-after-reset',
-        modelType: 'checkpoints'
-      })
+        modelType: 'checkpoints',
+      }),
     ])
     expect(wizard.currentStep.value).toBe(1)
   })
@@ -241,10 +229,10 @@ describe('useUploadModelWizard', () => {
     vi.mocked(assetService.uploadAssetAsync).mockReturnValue(
       new Promise((resolve) => {
         finishUpload = resolve
-      })
+      }),
     )
     vi.spyOn(useModelToNodeStore(), 'getAllNodeProviders').mockReturnValue([
-      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
     ])
     const refresh = vi
       .spyOn(useAssetsStore(), 'updateModelsForNodeType')
@@ -263,8 +251,8 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-after-reset',
         name: 'model.safetensors',
-        tags: ['models', 'checkpoints']
-      })
+        tags: ['models', 'checkpoints'],
+      }),
     })
 
     await expect(upload).resolves.toBeNull()
@@ -280,15 +268,15 @@ describe('useUploadModelWizard', () => {
       .mockReturnValueOnce(
         new Promise((_, reject) => {
           failFirstUpload = reject
-        })
+        }),
       )
       .mockResolvedValueOnce({
         type: 'async',
         task: {
           task_id: 'replacement-task',
           status: 'created',
-          message: 'Download queued'
-        }
+          message: 'Download queued',
+        },
       })
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -304,7 +292,7 @@ describe('useUploadModelWizard', () => {
     wizard.selectedModelType.value = 'checkpoints'
     await expect(wizard.uploadModel()).resolves.toMatchObject({
       taskId: 'replacement-task',
-      status: 'processing'
+      status: 'processing',
     })
 
     failFirstUpload(new Error('stale failure'))
@@ -323,8 +311,8 @@ describe('useUploadModelWizard', () => {
       task: {
         task_id: 'task-123',
         status: 'created',
-        message: 'Download queued'
-      }
+        message: 'Download queued',
+      },
     }
     vi.mocked(assetService.uploadAssetAsync).mockResolvedValue(asyncResponse)
 
@@ -338,7 +326,7 @@ describe('useUploadModelWizard', () => {
       filename: 'model',
       modelType: 'checkpoints',
       taskId: 'task-123',
-      status: 'processing'
+      status: 'processing',
     })
 
     expect(wizard.uploadStatus.value).toBe('processing')
@@ -351,13 +339,10 @@ describe('useUploadModelWizard', () => {
       bytes_total: 1000,
       bytes_downloaded: 1000,
       progress: 100,
-      status: 'completed' as const
+      status: 'completed' as const,
     }
     const event = new CustomEvent('asset_download', { detail })
-    const handler = vi
-      .mocked(api.addEventListener)
-      .mock.calls.find((c) => c[0] === 'asset_download')?.[1]
-    assert.exists(handler)
+    const handler = assetDownloadListener()
     handler(event)
 
     await nextTick()
@@ -374,8 +359,8 @@ describe('useUploadModelWizard', () => {
       task: {
         task_id: 'task-fail',
         status: 'created',
-        message: 'Download queued'
-      }
+        message: 'Download queued',
+      },
     }
     vi.mocked(assetService.uploadAssetAsync).mockResolvedValue(asyncResponse)
 
@@ -387,9 +372,7 @@ describe('useUploadModelWizard', () => {
     expect(wizard.uploadStatus.value).toBe('processing')
 
     // Simulate WebSocket: download fails
-    const handler = vi
-      .mocked(api.addEventListener)
-      .mock.calls.find((c) => c[0] === 'asset_download')?.[1]
+    const handler = assetDownloadListener()
 
     const failEvent = new CustomEvent('asset_download', {
       detail: {
@@ -400,11 +383,10 @@ describe('useUploadModelWizard', () => {
         bytes_downloaded: 500,
         progress: 50,
         status: 'failed' as const,
-        error: 'Network error'
-      }
+        error: 'Network error',
+      },
     })
 
-    assert.exists(handler)
     handler(failEvent)
 
     await nextTick()
@@ -422,16 +404,16 @@ describe('useUploadModelWizard', () => {
         task: {
           task_id: 'task-first',
           status: 'created',
-          message: 'Download queued'
-        }
+          message: 'Download queued',
+        },
       })
       .mockResolvedValueOnce({
         type: 'async',
         task: {
           task_id: 'task-second',
           status: 'created',
-          message: 'Download queued'
-        }
+          message: 'Download queued',
+        },
       })
 
     let finishRefresh: (() => void) | undefined
@@ -441,10 +423,10 @@ describe('useUploadModelWizard', () => {
     const assetsStore = useAssetsStore()
     const modelToNodeStore = useModelToNodeStore()
     vi.spyOn(modelToNodeStore, 'getAllNodeProviders').mockReturnValue([
-      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
     ])
     vi.spyOn(assetsStore, 'updateModelsForNodeType').mockReturnValueOnce(
-      refreshPending
+      refreshPending,
     )
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -452,10 +434,7 @@ describe('useUploadModelWizard', () => {
     wizard.selectedModelType.value = 'checkpoints'
     await wizard.uploadModel()
 
-    const handler = vi
-      .mocked(api.addEventListener)
-      .mock.calls.findLast((call) => call[0] === 'asset_download')?.[1]
-    assert.exists(handler)
+    const handler = assetDownloadListener()
     handler(
       new CustomEvent('asset_download', {
         detail: {
@@ -465,9 +444,9 @@ describe('useUploadModelWizard', () => {
           bytes_total: 1000,
           bytes_downloaded: 1000,
           progress: 100,
-          status: 'completed'
-        }
-      })
+          status: 'completed',
+        },
+      }),
     )
     await nextTick()
 
@@ -488,9 +467,9 @@ describe('useUploadModelWizard', () => {
           bytes_total: 1000,
           bytes_downloaded: 1000,
           progress: 100,
-          status: 'completed'
-        }
-      })
+          status: 'completed',
+        },
+      }),
     )
 
     await vi.waitFor(() => {
@@ -506,21 +485,21 @@ describe('useUploadModelWizard', () => {
       task: {
         task_id: 'task-cancelled',
         status: 'created',
-        message: 'Download queued'
-      }
+        message: 'Download queued',
+      },
     })
 
     const assetsStore = useAssetsStore()
     const modelToNodeStore = useModelToNodeStore()
     vi.spyOn(modelToNodeStore, 'getAllNodeProviders').mockReturnValue([
-      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+      fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
     ])
     const updateModels = vi
       .spyOn(assetsStore, 'updateModelsForNodeType')
       .mockResolvedValue()
     vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
       ok: true,
-      value: 'cancelling'
+      value: 'cancelling',
     })
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -528,16 +507,13 @@ describe('useUploadModelWizard', () => {
     wizard.selectedModelType.value = 'checkpoints'
     await wizard.uploadModel()
 
-    const handler = vi
-      .mocked(api.addEventListener)
-      .mock.calls.findLast((call) => call[0] === 'asset_download')?.[1]
-    assert.exists(handler)
+    const handler = assetDownloadListener()
 
     await useAssetDownloadStore().cancelDownload('task-cancelled')
     await nextTick()
 
     expect(wizard.uploadStatus.value).toBe('error')
-    expect(wizard.uploadError.value).toBe('Cancelled')
+    expect(wizard.uploadError.value).toBe('Canceled')
 
     handler(
       new CustomEvent('asset_download', {
@@ -548,9 +524,9 @@ describe('useUploadModelWizard', () => {
           bytes_total: 1000,
           bytes_downloaded: 1000,
           progress: 100,
-          status: 'completed'
-        }
-      })
+          status: 'completed',
+        },
+      }),
     )
     await vi.waitFor(() => {
       expect(wizard.uploadStatus.value).toBe('success')
@@ -560,7 +536,7 @@ describe('useUploadModelWizard', () => {
 
   it.for([
     { label: 'premature failure', status: 'failed', error: 'Network error' },
-    { label: 'confirmed cancellation', status: 'cancelled', error: undefined }
+    { label: 'confirmed cancellation', status: 'cancelled', error: undefined },
   ] as const)(
     'recovers an upload reported as a $label when it later completes',
     async ({ status, error }) => {
@@ -569,13 +545,17 @@ describe('useUploadModelWizard', () => {
       const taskId = `task-recover-${status}`
       vi.mocked(assetService.uploadAssetAsync).mockResolvedValue({
         type: 'async',
-        task: { task_id: taskId, status: 'created', message: 'Download queued' }
+        task: {
+          task_id: taskId,
+          status: 'created',
+          message: 'Download queued',
+        },
       })
 
       const assetsStore = useAssetsStore()
       const modelToNodeStore = useModelToNodeStore()
       vi.spyOn(modelToNodeStore, 'getAllNodeProviders').mockReturnValue([
-        fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+        fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
       ])
       const updateModels = vi
         .spyOn(assetsStore, 'updateModelsForNodeType')
@@ -586,16 +566,13 @@ describe('useUploadModelWizard', () => {
       wizard.selectedModelType.value = 'checkpoints'
       await wizard.uploadModel()
 
-      const handler = vi
-        .mocked(api.addEventListener)
-        .mock.calls.findLast((call) => call[0] === 'asset_download')?.[1]
-      assert.exists(handler)
+      const handler = assetDownloadListener()
 
-      function dispatchDownload(
+      const dispatchDownload = (
         detail: Partial<AssetDownloadWsMessage> &
-          Pick<AssetDownloadWsMessage, 'status'>
-      ) {
-        handler!(
+          Pick<AssetDownloadWsMessage, 'status'>,
+      ) =>
+        handler(
           new CustomEvent('asset_download', {
             detail: {
               task_id: taskId,
@@ -604,11 +581,10 @@ describe('useUploadModelWizard', () => {
               bytes_total: 1000,
               bytes_downloaded: 500,
               progress: 50,
-              ...detail
-            }
-          })
+              ...detail,
+            },
+          }),
         )
-      }
 
       dispatchDownload({ status, error })
       await nextTick()
@@ -621,7 +597,7 @@ describe('useUploadModelWizard', () => {
         status: 'completed',
         asset_id: 'asset-late',
         bytes_downloaded: 1000,
-        progress: 100
+        progress: 100,
       })
 
       await vi.waitFor(() => {
@@ -629,7 +605,7 @@ describe('useUploadModelWizard', () => {
         expect(wizard.uploadError.value).toBe('')
         expect(updateModels).toHaveBeenCalledWith('CheckpointLoaderSimple')
       })
-    }
+    },
   )
 
   it('accepts civitai.red model URLs', async () => {
@@ -641,8 +617,8 @@ describe('useUploadModelWizard', () => {
       task: {
         task_id: 'task-red',
         status: 'created',
-        message: 'Download queued'
-      }
+        message: 'Download queued',
+      },
     }
     vi.mocked(assetService.uploadAssetAsync).mockResolvedValue(asyncResponse)
 
@@ -663,15 +639,15 @@ describe('useUploadModelWizard', () => {
       content_length: 100,
       final_url: 'https://civitai.com/models/12345',
       filename: 'lora.safetensors',
-      tags: ['loras']
+      tags: ['loras'],
     })
 
     const wizard = setupUploadModelWizard(
       ref([
         { name: 'Checkpoint', value: 'checkpoints' },
-        { name: 'LoRA', value: 'loras' }
+        { name: 'LoRA', value: 'loras' },
       ]),
-      { requiredModelType: 'checkpoints' }
+      { requiredModelType: 'checkpoints' },
     )
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
 
@@ -688,12 +664,12 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-1',
         name: 'model.safetensors',
-        tags: ['models', 'checkpoints']
-      })
+        tags: ['models', 'checkpoints'],
+      }),
     })
 
     const wizard = setupUploadModelWizard(modelTypes, {
-      requiredModelType: 'checkpoints'
+      requiredModelType: 'checkpoints',
     })
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
     wizard.selectedModelType.value = 'loras'
@@ -704,9 +680,9 @@ describe('useUploadModelWizard', () => {
       expect.objectContaining({
         tags: ['models', 'checkpoints'],
         user_metadata: expect.objectContaining({
-          model_type: 'checkpoints'
-        })
-      })
+          model_type: 'checkpoints',
+        }),
+      }),
     )
     expect(result?.modelType).toBe('checkpoints')
   })
@@ -719,15 +695,15 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-1',
         name: 'model.safetensors',
-        tags: ['models', 'model_type:checkpoints']
-      })
+        tags: ['models', 'model_type:checkpoints'],
+      }),
     })
     vi.mocked(api.getServerFeature).mockImplementation((name, defaultValue) =>
-      name === 'supports_model_type_tags' ? true : defaultValue
+      name === 'supports_model_type_tags' ? true : defaultValue,
     )
 
     const wizard = setupUploadModelWizard(modelTypes, {
-      requiredModelType: 'checkpoints'
+      requiredModelType: 'checkpoints',
     })
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
 
@@ -750,9 +726,9 @@ describe('useUploadModelWizard', () => {
         name: 'asset-record-display-name.safetensors',
         tags: ['models', 'checkpoints'],
         user_metadata: {
-          filename: 'models/checkpoints/canonical-model.safetensors'
-        }
-      })
+          filename: 'models/checkpoints/canonical-model.safetensors',
+        },
+      }),
     })
 
     const wizard = setupUploadModelWizard(modelTypes)
@@ -762,7 +738,7 @@ describe('useUploadModelWizard', () => {
       final_url:
         'https://civitai.com/api/download/models/canonical-model.safetensors',
       filename: 'metadata-model.safetensors',
-      tags: ['checkpoints']
+      tags: ['checkpoints'],
     }
     wizard.selectedModelType.value = 'checkpoints'
 
@@ -771,7 +747,7 @@ describe('useUploadModelWizard', () => {
     expect(result).toEqual({
       filename: 'models/checkpoints/canonical-model.safetensors',
       modelType: 'checkpoints',
-      status: 'success'
+      status: 'success',
     })
   })
 
@@ -783,16 +759,16 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-lora',
         name: 'model.safetensors',
-        tags: ['models', 'loras']
-      })
+        tags: ['models', 'loras'],
+      }),
     })
 
     const wizard = setupUploadModelWizard(
       ref([
         { name: 'Checkpoint', value: 'checkpoints' },
-        { name: 'LoRA', value: 'loras' }
+        { name: 'LoRA', value: 'loras' },
       ]),
-      { requiredModelType: 'checkpoints' }
+      { requiredModelType: 'checkpoints' },
     )
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
 
@@ -804,7 +780,7 @@ describe('useUploadModelWizard', () => {
       importedModelType: 'loras',
       importedModelTypeLabel: 'LoRA',
       requiredModelType: 'checkpoints',
-      requiredModelTypeLabel: 'Checkpoint'
+      requiredModelTypeLabel: 'Checkpoint',
     })
   })
 
@@ -816,16 +792,16 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-1',
         name: 'model.safetensors',
-        tags: ['models', 'model_type:checkpoints']
-      })
+        tags: ['models', 'model_type:checkpoints'],
+      }),
     })
 
     const wizard = setupUploadModelWizard(
       ref([
         { name: 'Checkpoint', value: 'checkpoints' },
-        { name: 'LoRA', value: 'loras' }
+        { name: 'LoRA', value: 'loras' },
       ]),
-      { requiredModelType: 'checkpoints' }
+      { requiredModelType: 'checkpoints' },
     )
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
 
@@ -843,16 +819,16 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-lora',
         name: 'model.safetensors',
-        tags: ['models', 'model_type:loras']
-      })
+        tags: ['models', 'model_type:loras'],
+      }),
     })
 
     const wizard = setupUploadModelWizard(
       ref([
         { name: 'Checkpoint', value: 'checkpoints' },
-        { name: 'LoRA', value: 'loras' }
+        { name: 'LoRA', value: 'loras' },
       ]),
-      { requiredModelType: 'checkpoints' }
+      { requiredModelType: 'checkpoints' },
     )
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
 
@@ -863,7 +839,7 @@ describe('useUploadModelWizard', () => {
       importedModelType: 'loras',
       importedModelTypeLabel: 'LoRA',
       requiredModelType: 'checkpoints',
-      requiredModelTypeLabel: 'Checkpoint'
+      requiredModelTypeLabel: 'Checkpoint',
     })
   })
 
@@ -875,15 +851,15 @@ describe('useUploadModelWizard', () => {
       asset: fromPartial({
         id: 'asset-lora',
         name: 'model.safetensors',
-        tags: ['models', 'loras']
-      })
+        tags: ['models', 'loras'],
+      }),
     })
 
     const wizard = setupUploadModelWizard(
       ref([
         { name: 'Checkpoint', value: 'checkpoints' },
-        { name: 'LoRA', value: 'loras' }
-      ])
+        { name: 'LoRA', value: 'loras' },
+      ]),
     )
     wizard.wizardData.value.url = 'https://civitai.com/models/12345'
     wizard.selectedModelType.value = 'checkpoints'
@@ -893,8 +869,8 @@ describe('useUploadModelWizard', () => {
     expect(result).toEqual(
       expect.objectContaining({
         modelType: 'checkpoints',
-        status: 'success'
-      })
+        status: 'success',
+      }),
     )
     expect(wizard.uploadStatus.value).toBe('success')
     expect(wizard.uploadTypeMismatch.value).toBeNull()

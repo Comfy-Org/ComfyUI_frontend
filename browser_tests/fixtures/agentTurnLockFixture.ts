@@ -1,6 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page, WebSocketRoute } from '@playwright/test'
-
 import type {
   AgentAnswerAccepted,
   AgentCancelAccepted,
@@ -8,28 +5,50 @@ import type {
   AgentMessage,
   AgentPendingAsk,
   AgentThreadListResponse,
-  AgentTurnAccepted
+  AgentTurnAccepted,
 } from '@comfyorg/ingest-types'
 import {
   zAgentPendingAsk,
-  zAgentPostMessageRequest
+  zAgentPostMessageRequest,
 } from '@comfyorg/ingest-types/zod'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Locator, Page, WebSocketRoute } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
 import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
   AgentWsEvent,
-  zTurnInProgressError
+  zTurnInProgressError,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { webSocketFixture } from '@e2e/fixtures/ws'
+import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
 
 const zAnswerRequest = z.object({ selected: z.array(z.string()) })
+const zWireInteger = z.coerce.number().int().safe()
+
+function pendingAskForWire(
+  ask: z.infer<typeof zAgentPendingAsk>,
+): AgentPendingAsk {
+  if (ask.kind !== 'run_approval') return ask
+  return {
+    ...ask,
+    context: {
+      ...ask.context,
+      doc_seq:
+        ask.context.doc_seq === undefined
+          ? undefined
+          : zWireInteger.parse(ask.context.doc_seq),
+    },
+  }
+}
 
 const THREAD_ID = 'b9d0a2a1-0f2c-4f1a-9a5e-6b0f4f2c1d77'
 const TURN_ID = '2dd4f367-3399-4cb4-8127-547f531c289a'
@@ -48,17 +67,22 @@ const TURN_IN_PROGRESS: TurnInProgressBody = {
   error: TURN_IN_PROGRESS_MESSAGE,
   type: 'TURN_IN_PROGRESS',
   active_message_id: TURN_ID,
-  turn_id: TURN_ID
+  turn_id: TURN_ID,
 }
 
-const TURN_THINKING_TEXT = 'Wiring the audio output node.'
+export const TURN_THINKING_TEXT = 'Wiring the audio output node.'
+export const LATE_THINKING_TEXT = 'Back online, so I can finish the wiring.'
 export const POST_RECONNECT_TEXT = 'Reconnected, and the graph is ready.'
 export const PERSISTED_BEFORE_TOOL_TEXT = 'Prepared the graph. '
 export const PERSISTED_AFTER_TOOL_TEXT = 'Audio output connected.'
 
 const TURN_THINKING_EVENT: AgentWsEvent = {
   type: 'agent_thinking',
-  data: { delta: TURN_THINKING_TEXT, message_id: TURN_ID, thread_id: THREAD_ID }
+  data: {
+    delta: TURN_THINKING_TEXT,
+    message_id: TURN_ID,
+    thread_id: THREAD_ID,
+  },
 }
 
 const TURN_TOOL_EVENT: AgentWsEvent = {
@@ -69,8 +93,17 @@ const TURN_TOOL_EVENT: AgentWsEvent = {
     status: 'success',
     duration_ms: 1300,
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
+}
+
+export const LATE_THINKING_EVENT: AgentWsEvent = {
+  type: 'agent_thinking',
+  data: {
+    delta: LATE_THINKING_TEXT,
+    message_id: TURN_ID,
+    thread_id: THREAD_ID,
+  },
 }
 
 export const POST_RECONNECT_EVENT: AgentWsEvent = {
@@ -78,21 +111,29 @@ export const POST_RECONNECT_EVENT: AgentWsEvent = {
   data: {
     delta: POST_RECONNECT_TEXT,
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 export const TURN_DONE_EVENT: AgentWsEvent = {
   type: 'agent_message_done',
-  data: { message_id: TURN_ID, thread_id: THREAD_ID }
+  data: { message_id: TURN_ID, thread_id: THREAD_ID },
 }
 
 const FOREIGN_TURN_DONE_EVENT: AgentWsEvent = {
   type: 'agent_message_done',
-  data: { message_id: FOREIGN_TURN_ID, thread_id: THREAD_ID }
+  data: { message_id: FOREIGN_TURN_ID, thread_id: THREAD_ID },
 }
 
 const RUN_APPROVAL_ASK_ID = `${TURN_ID}:call-run-workflow`
+
+/**
+ * The workflow this ask names. Not exported: it is the same workflow the
+ * panel's picker and tab already name, so a spec that matched it as text
+ * would resolve to three elements. `approvalWorkflowLink` below is the
+ * locator a spec should assert on instead.
+ */
+const APPROVAL_WORKFLOW_NAME = 'Unsaved Workflow'
 
 /**
  * The option ids this ask offers. Declared separately because `AgentWsEvent`
@@ -101,36 +142,42 @@ const RUN_APPROVAL_ASK_ID = `${TURN_ID}:call-run-workflow`
  */
 const RUN_APPROVAL_OPTION_IDS = ['run', 'cancel'] as const
 
+/** The option id the panel's Run button answers with. */
+export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
+
 /**
  * The frame the server sends when a turn parks waiting for the user to approve
  * a run. Shaped after `pendingRunApproval`'s reader and cloud's `asks` writer:
  * the turn does not proceed until an answer posts back, so a client that drops
  * this frame strands the user with no way to answer and no error.
  */
-export const RUN_APPROVAL_EVENT: AgentWsEvent = {
+export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
     message_id: TURN_ID,
     thread_id: THREAD_ID,
     ask_id: RUN_APPROVAL_ASK_ID,
     kind: 'run_approval',
-    prompt: 'Run workflow “Unsaved Workflow”?',
-    context: { workflow_id: WORKFLOW_ID, workflow_name: 'Unsaved Workflow' },
+    prompt: `Run workflow “${APPROVAL_WORKFLOW_NAME}”?`,
+    context: {
+      workflow_id: WORKFLOW_ID,
+      workflow_name: APPROVAL_WORKFLOW_NAME,
+    },
     options: [
       {
         id: RUN_APPROVAL_OPTION_IDS[0],
-        label: enMessages.agent.runApproval.run
+        label: enMessages.agent.runApproval.run,
       },
       {
         id: RUN_APPROVAL_OPTION_IDS[1],
-        label: enMessages.agent.runApproval.cancel
-      }
+        label: enMessages.agent.runApproval.cancel,
+      },
     ],
     min_selections: 1,
     max_selections: 1,
-    allow_other: false
-  }
-}
+    allow_other: false,
+  },
+} satisfies AgentWsEvent
 
 export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   type: 'agent_ask_resolved',
@@ -139,14 +186,14 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
     thread_id: THREAD_ID,
     ask_id: RUN_APPROVAL_ASK_ID,
     status: 'answered',
-    selected: [RUN_APPROVAL_OPTION_IDS[0]]
-  }
+    selected: [RUN_APPROVAL_OPTION_IDS[0]],
+  },
 }
 
 /**
- * The server's half of a turn, modelled on the real single-active-turn guard:
+ * The server's half of a turn, modeled on the real single-active-turn guard:
  * an assistant row goes `streaming` when a turn starts and only leaves that
- * state when the turn completes, fails, or is cancelled. Dropping the client's
+ * state when the turn completes, fails, or is canceled. Dropping the client's
  * socket does not touch it — that asymmetry is what these specs exercise.
  *
  * `transcript()` is the REST hydration input the minimize/restore specs read,
@@ -157,7 +204,7 @@ export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
  *
  * One deliberate infidelity beyond that: the assistant row's `id` is `TURN_ID`,
  * so row id and turn id coincide where the real server mints them separately.
- * That keeps these specs on the turn-lock behaviour they exist for.
+ * That keeps these specs on the turn-lock behavior they exist for.
  */
 interface Deferred {
   promise: Promise<void>
@@ -178,8 +225,10 @@ class TurnLockServer {
   private foreignPrompt: string | undefined
   private rejected = 0
   private posts = 0
+  private transcriptReads = 0
   private readonly answered: string[][] = []
-  private pendingAsk: AgentPendingAsk | undefined
+  private pendingAsk: z.infer<typeof zAgentPendingAsk> | undefined
+  private followedByStreamingRow = false
   private heldTranscript:
     | {
         threadId?: string
@@ -203,6 +252,14 @@ class TurnLockServer {
     return this.posts
   }
 
+  get transcriptReadCount(): number {
+    return this.transcriptReads
+  }
+
+  countTranscriptRead(): void {
+    this.transcriptReads++
+  }
+
   countPost(): void {
     this.posts++
   }
@@ -221,9 +278,10 @@ class TurnLockServer {
     this.pendingAsk = undefined
   }
 
-  recordAsk(event: AgentWsEvent): void {
-    if (event.type === 'agent_ask')
-      this.pendingAsk = zAgentPendingAsk.parse(event.data)
+  recordAsk(event: AgentWsEvent, followedByStreamingRow = false): void {
+    if (event.type !== 'agent_ask') return
+    this.pendingAsk = zAgentPendingAsk.parse(event.data)
+    this.followedByStreamingRow = followedByStreamingRow
   }
 
   completeTurn(): void {
@@ -238,7 +296,7 @@ class TurnLockServer {
       requested: requested.promise,
       markRequested: requested.resolve,
       released: released.promise,
-      release: released.resolve
+      release: released.resolve,
     }
   }
 
@@ -271,7 +329,7 @@ class TurnLockServer {
           role: 'user',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: 'show my earlier workflow' }
+          content: { text: 'show my earlier workflow' },
         },
         {
           id: 'other-assistant',
@@ -281,8 +339,8 @@ class TurnLockServer {
           role: 'assistant',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: 'Here it is.' }
-        }
+          content: { text: 'Here it is.' },
+        },
       ]
     const rows: AgentMessage[] = [
       {
@@ -293,8 +351,8 @@ class TurnLockServer {
         role: 'user',
         status: 'complete',
         workflow_id: WORKFLOW_ID,
-        content: { text: this.prompt }
-      }
+        content: { text: this.prompt },
+      },
     ]
     if (!this.streaming || this.foreignPrompt !== undefined) {
       rows.push(
@@ -306,7 +364,7 @@ class TurnLockServer {
           role: 'assistant',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: PERSISTED_BEFORE_TOOL_TEXT }
+          content: { text: PERSISTED_BEFORE_TOOL_TEXT },
         },
         {
           id: 'tool-row',
@@ -322,10 +380,14 @@ class TurnLockServer {
                 id: 'call-add-node',
                 tool_call_id: 'call-add-node',
                 tool_name: 'add_node',
-                status: 'success'
-              }
-            ]
-          }
+                status: 'success',
+              },
+            ],
+            thinking: [
+              { text: TURN_THINKING_TEXT, tool_call_id: 'call-add-node' },
+              { text: LATE_THINKING_TEXT },
+            ],
+          },
         },
         {
           id: 'final-row',
@@ -335,8 +397,8 @@ class TurnLockServer {
           role: 'assistant',
           status: 'complete',
           workflow_id: WORKFLOW_ID,
-          content: { text: PERSISTED_AFTER_TOOL_TEXT }
-        }
+          content: { text: PERSISTED_AFTER_TOOL_TEXT },
+        },
       )
       if (this.foreignPrompt !== undefined)
         rows.push(
@@ -348,7 +410,7 @@ class TurnLockServer {
             role: 'user',
             status: 'complete',
             workflow_id: WORKFLOW_ID,
-            content: { text: this.foreignPrompt }
+            content: { text: this.foreignPrompt },
           },
           {
             id: FOREIGN_TURN_ID,
@@ -357,8 +419,8 @@ class TurnLockServer {
             seq: 6,
             role: 'assistant',
             status: 'streaming',
-            workflow_id: WORKFLOW_ID
-          }
+            workflow_id: WORKFLOW_ID,
+          },
         )
       return rows
     }
@@ -370,8 +432,21 @@ class TurnLockServer {
       role: 'assistant',
       status: 'streaming',
       workflow_id: WORKFLOW_ID,
-      pending_ask: this.pendingAsk
+      pending_ask:
+        this.pendingAsk === undefined
+          ? undefined
+          : pendingAskForWire(this.pendingAsk),
     })
+    if (this.pendingAsk && this.followedByStreamingRow)
+      rows.push({
+        id: 'later-streaming-row',
+        thread_id: THREAD_ID,
+        turn_id: TURN_ID,
+        seq: 3,
+        role: 'assistant',
+        status: 'streaming',
+        workflow_id: WORKFLOW_ID,
+      })
     return rows
   }
 
@@ -393,14 +468,14 @@ class TurnLockServer {
       : {
           ...TURN_IN_PROGRESS,
           active_message_id: FOREIGN_TURN_ID,
-          turn_id: FOREIGN_TURN_ID
+          turn_id: FOREIGN_TURN_ID,
         }
   }
 }
 
 async function routeTurnLock(
   page: Page,
-  server: TurnLockServer
+  server: TurnLockServer,
 ): Promise<void> {
   await page.route('**/api/agent/threads?*', (route) =>
     route.fulfill(
@@ -415,7 +490,7 @@ async function routeTurnLock(
             message_count: 2,
             created_at: '2026-09-30T00:00:00Z',
             updated_at: '2026-09-30T00:02:00Z',
-            last_message_at: '2026-09-30T00:02:00Z'
+            last_message_at: '2026-09-30T00:02:00Z',
           },
           {
             id: OTHER_THREAD_ID,
@@ -426,29 +501,30 @@ async function routeTurnLock(
             message_count: 2,
             created_at: '2026-09-29T00:00:00Z',
             updated_at: '2026-09-29T00:02:00Z',
-            last_message_at: '2026-09-29T00:02:00Z'
-          }
+            last_message_at: '2026-09-29T00:02:00Z',
+          },
         ],
-        pagination: { offset: 0, limit: 100, total: 2, has_more: false }
-      } satisfies AgentThreadListResponse)
-    )
+        pagination: { offset: 0, limit: 100, total: 2, has_more: false },
+      } satisfies AgentThreadListResponse),
+    ),
   )
   await page.route('**/api/agent/threads/*/messages', async (route) => {
     if (route.request().method() === 'GET') {
       const path = new URL(route.request().url()).pathname.split('/')
       const threadId = decodeURIComponent(path.at(-2) ?? '')
       await server.waitForTranscriptRelease(threadId)
+      server.countTranscriptRead()
       return route.fulfill(jsonRoute(server.transcript(threadId)))
     }
     server.countPost()
     if (server.turnIsStreaming)
       return route.fulfill({ ...jsonRoute(server.rejectPost()), status: 409 })
     const request = zAgentPostMessageRequest.parse(
-      route.request().postDataJSON()
+      route.request().postDataJSON(),
     )
     return route.fulfill({
       ...jsonRoute(server.startTurn(request.content)),
-      status: 202
+      status: 202,
     })
   })
 
@@ -461,7 +537,7 @@ async function routeTurnLock(
       return route.fulfill({
         status: 404,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'unknown thread or ask' })
+        body: JSON.stringify({ error: 'unknown thread or ask' }),
       })
 
     let body: unknown
@@ -479,7 +555,7 @@ async function routeTurnLock(
       return route.fulfill({
         status: 422,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'selection not offered by this ask' })
+        body: JSON.stringify({ error: 'selection not offered by this ask' }),
       })
 
     server.recordAnswer(selected)
@@ -500,50 +576,54 @@ export class AgentTurnLockHarness {
   public readonly sendButton: Locator
   public readonly stopButton: Locator
   public readonly runApprovalButton: Locator
+  public readonly approvalCard: Locator
+  public readonly approvalWorkflowLink: Locator
   public readonly workSummary: Locator
   public readonly workingRow: Locator
   public readonly liveProgressRow: Locator
   public readonly userBubbles: Locator
+  public readonly promptQueue: Locator
   public readonly turnInProgressNotice: Locator
+  public readonly agentPanel: AgentPanel
   private readonly entryButton: Locator
   private readonly dock: Locator
-  private readonly agentPanel: AgentPanel
 
   constructor(
     private readonly page: Page,
     private readonly server: TurnLockServer,
-    private readonly finishSave: (success: boolean) => void,
-    private readonly savedPaths: () => number,
     private readonly getAgentSocket: () => Promise<WebSocketRoute>,
-    private readonly nextAgentSocket: () => Promise<WebSocketRoute>
+    private readonly nextAgentSocket: () => Promise<WebSocketRoute>,
   ) {
     this.agentPanel = new AgentPanel(page)
     this.panel = this.agentPanel.root
     this.composer = this.panel.getByRole('textbox')
     this.sendButton = this.panel.getByRole('button', {
       name: enMessages.agent.send,
-      exact: true
+      exact: true,
     })
     this.stopButton = this.panel.getByRole('button', {
       name: enMessages.agent.stop,
-      exact: true
+      exact: true,
     })
     this.runApprovalButton = this.panel.getByRole('button', {
       name: enMessages.agent.runApproval.run,
-      exact: true
+      exact: true,
     })
-    // WorkSummary.vue renders three labels off the elapsed total: `worked`
-    // alone, `workedForSeconds`, or `workedForMinutes`. Anchoring on the
-    // shared `worked` stem matches all three, so the negative assertions on
-    // this locator cannot go vacuous when a turn is shorter or longer than the
-    // fixture's tool duration, or when the copy is reworded.
+    this.approvalCard = this.panel.getByText(
+      enMessages.agent.runApproval.question,
+      { exact: true },
+    )
+    this.approvalWorkflowLink = this.panel.getByRole('button', {
+      name: APPROVAL_WORKFLOW_NAME,
+      exact: true,
+    })
     this.workSummary = this.panel.getByRole('button', {
       name: new RegExp(
-        `^${enMessages.agent.worked.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
-      )
+        `^(${escapeRegExp(enMessages.agent.worked)}(?: for .+)?|${escapeRegExp(enMessages.agent.workedNotConfirmedOnCanvas)})$`,
+      ),
     })
     this.workingRow = this.panel.getByText(enMessages.agent.working, {
-      exact: true
+      exact: true,
     })
     // The two status rows a live turn can show in this fixture's scenarios.
     // `working` needs every part settled (AgentMessage.vue's `composing`), so
@@ -557,9 +637,10 @@ export class AgentTurnLockHarness {
       .filter({ visible: true })
       .first()
     this.userBubbles = this.panel.getByTestId('user-message-bubble')
+    this.promptQueue = this.panel.getByTestId('agent-prompt-queue')
     this.turnInProgressNotice = this.panel.getByText(
       enMessages.agent.sendTurnInProgress,
-      { exact: true }
+      { exact: true },
     )
     this.entryButton = this.agentPanel.openButton
     this.dock = page.getByTestId('docked-agent-panel')
@@ -573,29 +654,21 @@ export class AgentTurnLockHarness {
     return this.server.postAttempts
   }
 
+  async waitForRecoveryExhausted(): Promise<void> {
+    const hydrationRead = 1
+    await expect
+      .poll(() => this.server.transcriptReadCount, { timeout: 90_000 })
+      .toBeGreaterThanOrEqual(TURN_RECOVERY_DELAYS_MS.length + hydrationRead)
+  }
+
   /** Opens the panel on a blank workflow and points the composer at that tab. */
   async openOnBlankWorkflow(): Promise<void> {
     await expect(
-      this.page.getByTestId(TestIds.topbar.integratedTabBarActions)
+      this.page.getByTestId(TestIds.topbar.integratedTabBarActions),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 15_000 })
+    await new Topbar(this.page).saveWorkflowAs(APPROVAL_WORKFLOW_NAME)
     await this.agentPanel.open()
-    await this.page
-      .getByRole('button', {
-        name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
-      })
-      .click()
     await expect(this.panel).toBeVisible()
-    // Not AgentPanel.selectWorkflow(): it asserts the picker label straight
-    // after the menu click, but under this fixture the label only settles once
-    // the pending workflow save is released below.
-    await this.agentPanel.workflowPicker.click()
-    await this.page
-      .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-      .click()
-    await expect.poll(() => this.savedPaths()).toBe(1)
-    this.finishSave(true)
-    await expect(this.agentPanel.workflowPicker).toHaveText('Unsaved Workflow')
   }
 
   /** Sends a prompt and streams it to the point where a user sees work happening. */
@@ -632,7 +705,7 @@ export class AgentTurnLockHarness {
 
   async waitForForeignTurnCancellation(): Promise<void> {
     const request = await this.page.waitForRequest(
-      '**/api/agent/threads/*/messages/*/cancel'
+      '**/api/agent/threads/*/messages/*/cancel',
     )
     const segments = new URL(request.url()).pathname
       .split('/')
@@ -653,6 +726,23 @@ export class AgentTurnLockHarness {
   /** Makes an ask available through transcript hydration, independently of WS delivery. */
   primePendingAsk(event: AgentWsEvent): void {
     this.server.recordAsk(event)
+  }
+
+  /**
+   * Parks the live turn on a run-approval ask the way the service does while
+   * it waits for the user: the assistant row stays `streaming` (so posts keep
+   * returning 409) and starts carrying `pending_ask`. No frame is pushed --
+   * that models the `agent_ask` a dropped socket never delivered.
+   */
+  parkOnApproval({
+    followedByStreamingRow = false,
+  }: { followedByStreamingRow?: boolean } = {}): void {
+    this.server.recordAsk(RUN_APPROVAL_EVENT, followedByStreamingRow)
+  }
+
+  /** The frame the server pushes once it accepts an answer to the approval. */
+  resolveApproval(ws: WebSocketRoute): void {
+    this.push(ws, RUN_APPROVAL_RESOLVED_EVENT)
   }
 
   /** True only when a test explicitly primed transcript-based recovery. */
@@ -744,7 +834,10 @@ export class AgentTurnLockHarness {
     await this.panel
       .getByRole('button', { name: enMessages.agent.showChatHistory })
       .click()
-    await this.panel.getByRole('button', { name: title, exact: true }).click()
+    await this.panel
+      .getByRole('region', { name: enMessages.agent.historyRecent })
+      .getByRole('button', { name: title, exact: true })
+      .click()
     await expect(this.panel.getByTestId('user-message-bubble')).toBeVisible()
   }
 
@@ -776,24 +869,30 @@ export class AgentTurnLockHarness {
 
 export const agentTurnLockTest = mergeTests(
   agentTest,
-  workflowSelectionTest,
-  webSocketFixture
-).extend<{ turnLock: AgentTurnLockHarness }>({
+  webSocketFixture,
+).extend<{
+  turnLockFeatures: Partial<RemoteConfig> | undefined
+  turnLock: AgentTurnLockHarness
+}>({
+  turnLockFeatures: [undefined, { option: true }],
   turnLock: async (
-    { page, workflowSelection, getAgentSocket, nextAgentSocket },
-    use
+    {
+      page,
+      agentFlagEnabled,
+      turnLockFeatures,
+      getAgentSocket,
+      nextAgentSocket,
+    },
+    use,
   ) => {
     const server = new TurnLockServer()
-    await routeTurnLock(page, server)
+    await bootAgentApp(page, agentFlagEnabled, {
+      features: turnLockFeatures,
+      beforeNavigate: (targetPage) => routeTurnLock(targetPage, server),
+    })
+    await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
     await use(
-      new AgentTurnLockHarness(
-        page,
-        server,
-        workflowSelection.finishSave,
-        () => workflowSelection.savedPaths.length,
-        getAgentSocket,
-        nextAgentSocket
-      )
+      new AgentTurnLockHarness(page, server, getAgentSocket, nextAgentSocket),
     )
-  }
+  },
 })

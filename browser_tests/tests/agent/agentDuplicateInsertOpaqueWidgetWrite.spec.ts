@@ -1,56 +1,27 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page, WebSocketRoute } from '@playwright/test'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   BLANK_WORKFLOW,
   agentTest,
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import {
+  nodesWithoutGeometry,
+  overlappingNodePairs,
+} from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Locator, Page, WebSocketRoute } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
-
-/**
- * Repro for the Memie Osuga / stagingcloud in-app-agent report: asking the
- * agent for "a z-turbo image workflow" made it call `insert_workflow` TWICE
- * with two different op ids, landing two perfectly-overlapping copies of the
- * same template (confirmed via the report's own CRDT debug log: two disjoint
- * `insert:<opId>:root:node:<id>` namespaces sharing the same three local
- * node ids). Duplicate-insert-with-no-dedup is intentional frontend behavior
- * (`agentInsertWorkflow.templates.test.ts`'s "the same template inserted
- * twice produces two independent, fully-wired pipelines"), so this repro
- * does not treat that half as a defect -- it documents the VISUAL overlap
- * that duplication produces on a real canvas, which no test asserted before,
- * and then the FRONTEND-observable half of the actual complaint: a widget
- * write the doc host rejects with an `opaque_widgets`-shaped failure
- * (`<node> is absent from the pinned catalog, so its widgets_values is
- * stored opaquely (schema §1.2) and is not name-addressable`). The follower
- * now puts the refused register back from the document
- * (`AgentCrdtProjection.revertRejected`), so the widget no longer keeps
- * showing a value the shared document never took. The rejection notifier
- * also tells the human that the write was refused.
- *
- * PM-1716 made that divergence VISIBLE rather than silent: `rejectedOpNotice`
- * matches the host's `code` against the applier's rejection vocabulary and
- * raises a toast. The divergence itself is unchanged and is still pinned
- * below -- a rejected write is not rolled back on the canvas.
- *
- * `opaque_widgets` is a cloud doc-host error code the frontend never
- * produces, so this repro injects the host's raw wire response directly
- * rather than trying to make the real `comfy-multi-player` applier produce
- * it -- exactly what a real doc host running this rejection logic would put
- * on the wire.
- */
 
 const WORKFLOW_ID = 'b3f1c4a2-0000-4000-8000-000000000030'
 const MESSAGE_ID = 'b3f1c4a2-0000-4000-8000-000000000031'
@@ -71,7 +42,7 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: ['CLIP'],
     output_is_list: [false],
-    output_name: ['CLIP']
+    output_name: ['CLIP'],
   },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
@@ -83,12 +54,12 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: {
       required: {
         clip: ['CLIP', { forceInput: true }],
-        text: ['STRING', { default: '', multiline: true }]
-      }
+        text: ['STRING', { default: '', multiline: true }],
+      },
     },
     output: ['CONDITIONING'],
     output_is_list: [false],
-    output_name: ['CONDITIONING']
+    output_name: ['CONDITIONING'],
   },
   KSampler: {
     name: 'KSampler',
@@ -106,19 +77,19 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
         seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
         control_after_generate: [
           ['fixed', 'increment', 'decrement', 'randomize'],
-          { default: 'fixed' }
+          { default: 'fixed' },
         ],
         steps: ['INT', { default: 20, min: 1, max: 10000 }],
         cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
         sampler_name: [['euler'], { default: 'euler' }],
         scheduler: [['simple'], { default: 'simple' }],
-        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }]
-      }
+        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }],
+      },
     },
     output: ['LATENT'],
     output_is_list: [false],
-    output_name: ['LATENT']
-  }
+    output_name: ['LATENT'],
+  },
 }
 
 const catalog: WidgetCatalog = {
@@ -133,10 +104,10 @@ const catalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 // The z-image-turbo-shaped template: a CLIP source, a text-encode node
@@ -155,7 +126,7 @@ function templateWorkflow(): Extract<
         pos: [40, 300],
         size: [180, 80],
         inputs: [],
-        outputs: [{ name: 'CLIP', type: 'CLIP', links: [10] }]
+        outputs: [{ name: 'CLIP', type: 'CLIP', links: [10] }],
       },
       {
         id: 2,
@@ -164,7 +135,7 @@ function templateWorkflow(): Extract<
         size: [240, 120],
         inputs: [{ name: 'clip', type: 'CLIP', link: 10 }],
         outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [20] }],
-        widgets_values: [PROMPT_TEXT]
+        widgets_values: [PROMPT_TEXT],
       },
       {
         id: 3,
@@ -175,29 +146,29 @@ function templateWorkflow(): Extract<
           { name: 'model', type: 'MODEL', link: null },
           { name: 'positive', type: 'CONDITIONING', link: 20 },
           { name: 'negative', type: 'CONDITIONING', link: null },
-          { name: 'latent_image', type: 'LATENT', link: null }
+          { name: 'latent_image', type: 'LATENT', link: null },
         ],
         outputs: [],
-        widgets_values: [SEED_VALUE, 'fixed', 20, 8, 'euler', 'simple', 1]
-      }
+        widgets_values: [SEED_VALUE, 'fixed', 20, 8, 'euler', 'simple', 1],
+      },
     ],
     links: [
       [10, 1, 0, 2, 0, 'CLIP'],
-      [20, 2, 0, 3, 1, 'CONDITIONING']
-    ]
+      [20, 2, 0, 3, 1, 'CONDITIONING'],
+    ],
   }
 }
 
 function insertWorkflowOp(
-  opId: string
+  opId: string,
 ): Extract<Op, { op: 'insert_workflow' }> {
   return {
     op_id: opId.padEnd(32, '0'),
-    actor: 'agent:e2e',
+    actor: 'agent:e2e:turn-1',
     base_version: 1,
-    stamp: [1, 'agent:e2e'],
+    stamp: [1, 'agent:e2e:turn-1'],
     op: 'insert_workflow',
-    workflow: templateWorkflow()
+    workflow: templateWorkflow(),
   }
 }
 
@@ -231,55 +202,40 @@ async function ksamplerNodeIds(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     window
       .app!.graph.nodes.filter((node) => node.type === 'KSampler')
-      .map((node) => String(node.id))
+      .map((node) => String(node.id)),
   )
 }
 
-/**
- * Boots the agent-enabled app, sends one turn, and lands two `insert_workflow`
- * ops with different op ids -- each carrying its own fresh copy of the same
- * three-node template, exactly like the two disjoint `insert:<opId>:...`
- * namespaces in the report's CRDT debug log.
- */
 async function driveThroughDuplicateInsert(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ): Promise<DuplicateInsertHandles> {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await page.addInitScript(() => {
     localStorage.setItem('Comfy.Agent.CrdtFollower', 'true')
   })
   await bootAgentApp(page, true, {
-    settings: { 'Comfy.VueNodes.Enabled': true },
     objectInfo: nodeDefs,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, {
         message_id: MESSAGE_ID,
         thread_id: THREAD_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
+    },
   })
   await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
   const agentPanel = new AgentPanel(page)
   await agentPanel.open()
   const socket = await getAgentSocket()
-  const outboundFrames: string[] = []
-  socket.onMessage((message) => outboundFrames.push(String(message)))
-  await agentPanel.selectWorkflow()
-  await agentPanel.sendMessage('Create a z-turbo image workflow')
-
-  await expect
-    .poll(() => outboundFrames, { timeout: 15_000 })
-    .toContainEqual(
-      expect.stringMatching(
-        new RegExp(
-          `doc_subscribe.*${WORKFLOW_ID}|${WORKFLOW_ID}.*doc_subscribe`
-        )
-      )
-    )
+  const outboundFrames = await subscribeAgentWorkflow({
+    agentPanel,
+    socket,
+    workflowId: WORKFLOW_ID,
+    prompt: 'Create a z-turbo image workflow',
+  })
 
   const host = new HostDoc(WORKFLOW_ID, { nodes: [], links: [] }, catalog)
   for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
@@ -288,18 +244,14 @@ async function driveThroughDuplicateInsert(
     .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
     .toBe(0)
 
-  // First `insert_workflow`: the agent's own first (unnecessary) tool call.
   socket.send(JSON.stringify(applyInsertWorkflow(host, 'insert-zturbo-op-a')))
   await expect.poll(() => ksamplerNodeIds(page)).toHaveLength(1)
   const [copyANodeId] = await ksamplerNodeIds(page)
 
-  // Second `insert_workflow`, a DIFFERENT op id, the SAME template -- the
-  // duplicate call the report's debug log caught (two disjoint
-  // `insert:<opId>:root:node:<id>` namespaces holding the same 3 node ids).
   socket.send(JSON.stringify(applyInsertWorkflow(host, 'insert-zturbo-op-b')))
   await expect.poll(() => ksamplerNodeIds(page)).toHaveLength(2)
   const copyBNodeId = (await ksamplerNodeIds(page)).find(
-    (id) => id !== copyANodeId
+    (id) => id !== copyANodeId,
   )!
 
   return {
@@ -308,7 +260,7 @@ async function driveThroughDuplicateInsert(
     socket,
     outboundFrames,
     copyANodeId,
-    copyBNodeId
+    copyBNodeId,
   }
 }
 
@@ -316,42 +268,17 @@ interface RejectedWidgetEditHandles extends DuplicateInsertHandles {
   seedInput: Locator
 }
 
-/**
- * Extends {@link driveThroughDuplicateInsert} with a human edit of copy B's
- * `seed` widget, then answers the client's `doc_ops` batch with a raw
- * `doc_ops_result` the way a real doc host would for a node whose class is
- * absent from its pinned catalog -- `ok: false`, a `failed` entry naming the
- * rejected op, and (per the applier's contract) no accompanying `doc_update`,
- * since nothing landed.
- */
 async function driveThroughRejectedWidgetEdit(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ): Promise<RejectedWidgetEditHandles> {
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
   const { vueNodes, socket, outboundFrames, copyBNodeId } = handles
 
-  // The two copies sit at IDENTICAL canvas coordinates (the overlap under
-  // test in the other spec), which a real human could not click through
-  // either -- move copy B's node clear of copy A's before driving a normal,
-  // pointer-based edit, so this edit deterministically lands on the specific
-  // node id under test rather than whichever copy happens to render on top.
-  await page.evaluate(
-    ({ nodeId, dy }) => {
-      const node = window.app!.graph.nodes.find(
-        (candidate) => String(candidate.id) === nodeId
-      )
-      if (!node) throw new Error(`node ${nodeId} not found`)
-      node.pos = [node.pos[0], node.pos[1] + dy]
-      window.app!.graph.setDirtyCanvas(true, true)
-    },
-    { nodeId: copyBNodeId, dy: 600 }
-  )
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
   const seedInput = vueNodes
     .getNodeLocator(copyBNodeId)
-    .getByLabel('seed', { exact: true })
-    .getByRole('spinbutton')
+    .getByRole('spinbutton', { name: 'seed', exact: true })
 
   const framesBeforeEdit = outboundFrames.length
   await seedInput.fill(String(EDITED_SEED_VALUE))
@@ -367,7 +294,7 @@ async function driveThroughRejectedWidgetEdit(
         JSON.parse(frame) as {
           type: string
           data: { ops: Array<{ op_id: string }> }
-        }
+        },
     )
     .find((frame) => frame.type === 'doc_ops')
   if (!opsFrame) throw new Error('expected a doc_ops frame for the widget edit')
@@ -386,16 +313,12 @@ async function driveThroughRejectedWidgetEdit(
           index: 0,
           op_id: rejectedOpId,
           code: 'opaque_widgets',
-          message: `${copyBNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`
-        }
-      }
-    })
+          message: `${copyBNodeId} is absent from the pinned catalog, so its widgets_values is stored opaquely (schema §1.2) and is not name-addressable`,
+        },
+      },
+    }),
   )
 
-  // Give the browser's own event loop a couple of turns to run the
-  // `doc_ops_result` listener the injected WS message wakes -- it is a
-  // synchronous handler (`useAgentCrdtFollower.ts`'s `onOpsResult`), so by
-  // the time these resolve it has already run, without an arbitrary sleep.
   await nextFrame(page)
   await nextFrame(page)
 
@@ -404,14 +327,16 @@ async function driveThroughRejectedWidgetEdit(
 
 test.describe(
   'Agent duplicate insert_workflow + opaque widget-write rejection',
-  { tag: ['@cloud', '@agent', '@canvas', '@node', '@widget'] },
+  {
+    tag: ['@cloud', '@agent', '@canvas', '@node', '@widget', '@vue-nodes'],
+  },
   () => {
     test.use({ connectWebSocketToServer: false })
     test.describe.configure({ timeout: 60_000 })
 
-    test('two insert_workflow calls with different op ids leave two fully overlapping, visually indistinguishable copies of the template', async ({
+    test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({
       page,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const { vueNodes, copyANodeId, copyBNodeId } =
         await driveThroughDuplicateInsert(page, getAgentSocket)
@@ -420,25 +345,21 @@ test.describe(
         await page.evaluate(
           () =>
             window.app!.graph.nodes.filter((n) => n.type === 'AgentClipSource')
-              .length
-        )
+              .length,
+        ),
       ).toBe(2)
       expect(
         await page.evaluate(
           () =>
             window.app!.graph.nodes.filter((n) => n.type === 'CLIPTextEncode')
-              .length
-        )
+              .length,
+        ),
       ).toBe(2)
 
       await page
         .getByRole('button', { name: 'Fit View (.)', exact: true })
         .click()
 
-      // `Fit View` pans/zooms with a brief transition; wait for copy A's box
-      // to stop moving (two consecutive identical reads) before comparing it
-      // to copy B's, or the comparison below races the animation instead of
-      // measuring the settled overlap.
       let previousBoxA: Awaited<ReturnType<Locator['boundingBox']>> = null
       await expect
         .poll(async () => {
@@ -452,19 +373,20 @@ test.describe(
         })
         .toBe(true)
 
-      // Nobody previously asserted the resulting VISUAL overlap: the same
-      // template inserted twice renders both copies at pixel-identical
-      // positions, so a human cannot tell them apart on canvas.
       const boxA = await vueNodes.getNodeLocator(copyANodeId).boundingBox()
       const boxB = await vueNodes.getNodeLocator(copyBNodeId).boundingBox()
       expect(boxA).not.toBeNull()
-      expect(boxB).toEqual(boxA)
+      expect(boxB).not.toBeNull()
+      expect(boxB!.width).toBeCloseTo(boxA!.width, 0)
+      await expect(vueNodes.nodes).toHaveCount(6)
+      await expect.poll(() => nodesWithoutGeometry(vueNodes.nodes)).toEqual([])
+      await expect.poll(() => overlappingNodePairs(vueNodes.nodes)).toEqual([])
     })
 
     test('a rejected widget edit is reported and rolled back to the value the shared document kept', async ({
       page,
       toast,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const { host, seedInput, copyBNodeId } =
         await driveThroughRejectedWidgetEdit(page, getAgentSocket)
@@ -476,10 +398,10 @@ test.describe(
 
       const projected = host.projection()
       const sampler = projected.nodes.find(
-        (node) => String(node.id) === copyBNodeId
+        (node) => String(node.id) === copyBNodeId,
       )
       expect(sampler?.widgets_values).toEqual(
-        expect.arrayContaining([SEED_VALUE])
+        expect.arrayContaining([SEED_VALUE]),
       )
 
       // `toastErrors` is not filtered on `:visible` (only `visibleToasts` is)
@@ -487,9 +409,9 @@ test.describe(
       // alone would accept a message the user never sees. Filter to the text
       // and require it on screen.
       const rejectionToast = toast.toastErrors.filter({
-        hasText: 'Widget edit was rejected and was not saved'
+        hasText: 'Widget edit was rejected and was not saved',
       })
       await expect(rejectionToast).toBeVisible({ timeout: 3_000 })
     })
-  }
+  },
 )

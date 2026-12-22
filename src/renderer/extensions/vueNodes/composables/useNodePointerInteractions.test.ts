@@ -1,3 +1,5 @@
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 
@@ -5,23 +7,22 @@ import {
   addNode,
   createCanvas,
   pointerEvent,
-  selectedTitles
+  selectedTitles,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import type {
   PointerEventOptions,
-  PointerEventType
+  PointerEventType,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { Positionable } from '@/lib/litegraph/src/interfaces'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
 import { useNodePointerInteractions } from '@/renderer/extensions/vueNodes/composables/useNodePointerInteractions'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
-import type { NodeState } from '@/types/nodeState'
 import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
@@ -31,7 +32,7 @@ vi.mock(import('@/renderer/extensions/vueNodes/layout/useNodeDrag'), () => {
     startDrag: vi.fn(),
     handleDrag: vi.fn(),
     endDrag: vi.fn(),
-    cancelDrag: vi.fn()
+    cancelDrag: vi.fn(),
   }
   return { useNodeDrag: () => drag }
 })
@@ -40,10 +41,10 @@ vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeZIndex'),
   () => {
     const zIndex: ReturnType<typeof useNodeZIndex> = {
-      bringNodeToFront: vi.fn()
+      bringNodeToFront: vi.fn(),
     }
     return { useNodeZIndex: () => zIndex }
-  }
+  },
 )
 
 const DRIFT = CanvasPointer.maxClickDrift
@@ -65,7 +66,7 @@ function mountNode(nodeState: NodeState) {
   const interactions = scope.run(() => useNodePointerInteractions(nodeState))
   if (!interactions) throw new Error('interactions require an active scope')
   const element = document.createElement('div')
-  const { pointerHandlers } = interactions
+  const { pointerHandlers, isDragging } = interactions
   element.addEventListener('pointerdown', pointerHandlers.onPointerdown)
   element.addEventListener('pointermove', pointerHandlers.onPointermove)
   element.addEventListener('pointerup', pointerHandlers.onPointerup)
@@ -76,7 +77,7 @@ function mountNode(nodeState: NodeState) {
     type: PointerEventType,
     x: number,
     y: number,
-    options?: PointerEventOptions
+    options?: PointerEventOptions,
   ) {
     const event = pointerEvent(type, x, y, options)
     element.dispatchEvent(event)
@@ -87,6 +88,7 @@ function mountNode(nodeState: NodeState) {
     element,
     scope,
     pointerHandlers,
+    isDragging,
     press: (x: number, y: number, options?: PointerEventOptions) =>
       dispatch('pointerdown', x, y, options),
     move: (x: number, y: number, options?: PointerEventOptions) =>
@@ -94,7 +96,7 @@ function mountNode(nodeState: NodeState) {
     release: (x: number, y: number, options?: PointerEventOptions) =>
       dispatch('pointerup', x, y, options),
     cancel: (options?: PointerEventOptions) =>
-      dispatch('pointercancel', 0, 0, options)
+      dispatch('pointercancel', 0, 0, options),
   }
 }
 
@@ -109,7 +111,7 @@ function contextMenuOn(element: Element) {
 function controlNodePointerEvents() {
   const handles = ref(true)
   useCanvasInteractions().shouldHandleNodePointerEvents = computed(
-    () => handles.value
+    () => handles.value,
   )
   return () => {
     handles.value = false
@@ -134,20 +136,20 @@ describe('useNodePointerInteractions', () => {
       click: 'a plain click replacing the selection',
       modifiers: {},
       preselect: ['Second'],
-      emitted: [['First']]
+      emitted: [['First']],
     },
     {
       click: 'a shift click adding a node',
       modifiers: { shiftKey: true },
       preselect: ['Second'],
-      emitted: [['First', 'Second']]
+      emitted: [['First', 'Second']],
     },
     {
       click: 'a ctrl click removing a node',
       modifiers: { ctrlKey: true },
       preselect: ['First', 'Second'],
-      emitted: [['Second']]
-    }
+      emitted: [['Second']],
+    },
   ])(
     '$click reports selection changes like the classic canvas',
     async ({ modifiers, preselect, emitted }) => {
@@ -155,7 +157,7 @@ describe('useNodePointerInteractions', () => {
       const node = mountNode(createNodeState({ id: first.id }))
       const byTitle: Record<string, LGraphNode> = {
         First: first,
-        Second: second
+        Second: second,
       }
       canvas.selectItems(preselect.map((title) => byTitle[title]))
       const reported: Positionable[][] = []
@@ -167,9 +169,9 @@ describe('useNodePointerInteractions', () => {
       node.release(10, 10, modifiers)
 
       expect(reported).toEqual(
-        emitted.map((titles) => titles.map((title) => byTitle[title]))
+        emitted.map((titles) => titles.map((title) => byTitle[title])),
       )
-    }
+    },
   )
 
   it('press brings the node to front before release', async () => {
@@ -224,7 +226,7 @@ describe('useNodePointerInteractions', () => {
       links: new Map(),
       nodes: new Map(),
       reroutes: new Map(),
-      subgraphs: new Map()
+      subgraphs: new Map(),
     })
     const { bringNodeToFront } = useNodeZIndex()
     const node = mountNode(createNodeState({ id: first.id }))
@@ -255,7 +257,7 @@ describe('useNodePointerInteractions', () => {
 
   it.for([
     { name: 'plain', modifiers: {}, selected: ['First'] },
-    { name: 'ctrl', modifiers: { ctrlKey: true }, selected: ['Second'] }
+    { name: 'ctrl', modifiers: { ctrlKey: true }, selected: ['Second'] },
   ])(
     'a $name second click inside the double-click window is a click',
     async ({ modifiers, selected }) => {
@@ -269,7 +271,7 @@ describe('useNodePointerInteractions', () => {
       node.release(10, 10, modifiers)
 
       expect(selectedTitles(canvas)).toEqual(selected)
-    }
+    },
   )
 
   it('movement inside the click drift stays a click and never flags a drag', async () => {
@@ -303,6 +305,21 @@ describe('useNodePointerInteractions', () => {
     expect(selectedTitles(canvas)).toEqual(['First'])
   })
 
+  it('reports dragging only on the pressed node', async () => {
+    const { first, second } = await setup()
+    const pressed = mountNode(createNodeState({ id: first.id }))
+    const other = mountNode(createNodeState({ id: second.id }))
+
+    pressed.press(10, 10)
+    pressed.move(10 + DRIFT + 1, 10)
+
+    expect(pressed.isDragging.value).toBe(true)
+    expect(other.isDragging.value).toBe(false)
+
+    pressed.release(40, 10)
+    expect(pressed.isDragging.value).toBe(false)
+  })
+
   it('movement past the click drift selects and drags without toggling on release', async () => {
     const { canvas, first, second } = await setup()
     const { startDrag, handleDrag, endDrag } = useNodeDrag()
@@ -322,6 +339,34 @@ describe('useNodePointerInteractions', () => {
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)
     expect(selectedTitles(canvas)).toEqual(['First', 'Second'])
   })
+
+  it.for([
+    { canvasAllowsInteraction: true },
+    { canvasAllowsInteraction: false },
+  ])(
+    'a node whose classic onMouseDown returns true neither selects nor drags when canvas allow_interaction is $canvasAllowsInteraction',
+    async ({ canvasAllowsInteraction }) => {
+      const { canvas, first, second } = await setup()
+      canvas.allow_interaction = canvasAllowsInteraction
+      first.onMouseDown = () => true
+      const node = mountNode(createNodeState({ id: first.id }))
+      node.scope.run(() => useNodeMouseCallbacks(first.id, node.element))
+      await nextTick()
+      canvas.select(second)
+      onTestFinished(() => {
+        window.dispatchEvent(
+          new PointerEvent('pointercancel', { pointerId: 1 }),
+        )
+      })
+
+      node.press(10, 10)
+      node.move(10 + DRIFT + 1, 10)
+      node.release(40, 10)
+
+      expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
+      expect(selectedTitles(canvas)).toEqual(['Second'])
+    },
+  )
 
   it('plain drag of a selected node keeps the multi-selection', async () => {
     const { canvas, first, second } = await setup()
@@ -377,8 +422,8 @@ describe('useNodePointerInteractions', () => {
       new PointerEvent('pointerdown', {
         bubbles: true,
         buttons: 1,
-        pointerId: 1
-      })
+        pointerId: 1,
+      }),
     )
 
     expect(node.element.hasPointerCapture(1)).toBe(false)
@@ -394,7 +439,7 @@ describe('useNodePointerInteractions', () => {
 
     node.element.releasePointerCapture(1)
     node.element.dispatchEvent(
-      new PointerEvent('lostpointercapture', { pointerId: 1 })
+      new PointerEvent('lostpointercapture', { pointerId: 1 }),
     )
     node.release(40, 10)
 
@@ -409,7 +454,7 @@ describe('useNodePointerInteractions', () => {
     node.press(10, 10)
 
     node.element.dispatchEvent(
-      new PointerEvent('lostpointercapture', { pointerId: 2 })
+      new PointerEvent('lostpointercapture', { pointerId: 2 }),
     )
     node.move(40, 10)
 
@@ -500,7 +545,7 @@ describe('useNodePointerInteractions', () => {
       expect(endDrag).not.toHaveBeenCalled()
       expect(cancelDrag).not.toHaveBeenCalled()
       expect(layoutStore.isDraggingVueNodes.value).toBe(true)
-    }
+    },
   )
 
   it('cancel while dragging cancels the drag without ending it', async () => {
@@ -530,7 +575,7 @@ describe('useNodePointerInteractions', () => {
     node.move(40, 10)
 
     expect(() =>
-      node.pointerHandlers.onPointerup(pointerEvent('pointerup', 40, 10))
+      node.pointerHandlers.onPointerup(pointerEvent('pointerup', 40, 10)),
     ).toThrow('end failed')
 
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)
@@ -567,7 +612,7 @@ describe('useNodePointerInteractions', () => {
   it('pinned node selects on click without raising or capturing', async () => {
     const { canvas, second } = await setup()
     const node = mountNode(
-      createNodeState({ id: second.id, flags: { pinned: true } })
+      createNodeState({ id: second.id, flags: { pinned: true } }),
     )
 
     node.press(310, 10)
@@ -615,7 +660,7 @@ describe('useNodePointerInteractions', () => {
   it('forwards presses to the canvas while node pointer events are disabled', async () => {
     const { canvas, first } = await setup()
     useCanvasInteractions().shouldHandleNodePointerEvents = computed(
-      () => false
+      () => false,
     )
     const node = mountNode(createNodeState({ id: first.id }))
 
@@ -626,6 +671,36 @@ describe('useNodePointerInteractions', () => {
     expect(forwardEventToCanvas).toHaveBeenCalledWith(down)
     expect(forwardEventToCanvas).toHaveBeenCalledWith(up)
     expect(selectedTitles(canvas)).toEqual([])
+  })
+
+  it('a non-interactive canvas passes the press to the canvas without selecting or dragging', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    const down = node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    const up = node.release(40 + DRIFT, 10)
+
+    const { forwardEventToCanvas } = useCanvasInteractions()
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(down)
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(up)
+    expect(selectedTitles(canvas)).toEqual([])
+    expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
+  })
+
+  it('a node that allows interaction still selects and drags on a non-interactive canvas', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    first.flags.allow_interaction = true
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    node.release(40 + DRIFT, 10)
+
+    expect(selectedTitles(canvas)).toEqual(['First'])
+    expect(useNodeDrag().startDrag).toHaveBeenCalledOnce()
   })
 
   it('a release after the canvas turns read-only ends a drag with snapping', async () => {
@@ -639,7 +714,7 @@ describe('useNodePointerInteractions', () => {
     const up = node.release(40, 10)
 
     expect(useCanvasInteractions().forwardEventToCanvas).toHaveBeenCalledWith(
-      up
+      up,
     )
     expect(useNodeDrag().endDrag).toHaveBeenCalledExactlyOnceWith(up, first.id)
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)

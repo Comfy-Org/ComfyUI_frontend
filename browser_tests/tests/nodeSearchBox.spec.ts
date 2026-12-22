@@ -1,17 +1,32 @@
+import { ok } from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import {
+  expectRegionScreenshot,
+  screenshotRegion,
+} from '@e2e/fixtures/utils/screenshotRegion'
 
 async function waitForSearchInsertion(
   comfyPage: ComfyPage,
-  initialNodeCount: number
+  initialNodeCount: number,
 ) {
   await expect(comfyPage.searchBox.input).toHaveCount(0)
-  await expect
-    .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-    .toBe(initialNodeCount + 1)
+  await comfyPage.expectNodeCount(initialNodeCount + 1)
+}
+
+async function getNodeRefsAddedSince(
+  comfyPage: ComfyPage,
+  initialNodes: NodeReference[],
+): Promise<NodeReference[]> {
+  const initialIds = new Set(initialNodes.map(({ id }) => id))
+  const nodes = await comfyPage.nodeOps.getAllNodeRefs()
+  return nodes.filter(({ id }) => !initialIds.has(id))
 }
 
 test.describe('Node search box', { tag: '@node' }, () => {
@@ -20,14 +35,50 @@ test.describe('Node search box', { tag: '@node' }, () => {
       'Comfy.UseNewMenu': 'Disabled',
       'Comfy.LinkRelease.Action': 'search box',
       'Comfy.LinkRelease.ActionShift': 'search box',
-      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
-    }
+      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+    },
   })
 
-  test(`Can trigger on empty canvas double click`, async ({ comfyPage }) => {
-    await comfyPage.canvasOps.doubleClick()
-    await expect(comfyPage.searchBox.input).toHaveCount(1)
-  })
+  for (const { renderer, tag, previewId } of [
+    { renderer: 'canvas', tag: '@node', previewId: 'node-preview' },
+    { renderer: 'Vue', tag: '@vue-nodes', previewId: 'node-preview-body' },
+  ]) {
+    test(
+      `opens centered on the viewport with ${renderer} previews`,
+      { tag },
+      async ({ comfyPage }) => {
+        await comfyPage.canvasOps.doubleClick()
+        await expect(comfyPage.searchBox.input).toHaveCount(1)
+        await comfyPage.searchBox.typeQuery('KSampler')
+        await expect(comfyPage.searchBox.resultOptions.first()).toBeVisible()
+
+        const dialog = comfyPage.page.getByRole('dialog')
+        const preview = comfyPage.page.getByTestId(previewId)
+
+        await test.step('center search at 1920px with preview visible', async () => {
+          await comfyPage.page.setViewportSize({ width: 1920, height: 720 })
+          await expect(async () => {
+            const box = await dialog.boundingBox()
+            ok(box)
+            expect(box.x + box.width / 2).toBeCloseTo(960, 0)
+            expect(box.y + box.height / 2).toBeCloseTo(360, 0)
+          }).toPass({ timeout: 5000 })
+          await expect(preview).toBeInViewport({ ratio: 1 })
+        })
+
+        await test.step('center search at 1280px with preview hidden', async () => {
+          await comfyPage.page.setViewportSize({ width: 1280, height: 720 })
+          await expect(async () => {
+            const box = await dialog.boundingBox()
+            ok(box)
+            expect(box.x + box.width / 2).toBeCloseTo(640, 0)
+            expect(box.y + box.height / 2).toBeCloseTo(360, 0)
+          }).toPass({ timeout: 5000 })
+          await expect(preview).toBeHidden()
+        })
+      },
+    )
+  }
 
   test(`Can trigger on group body double click`, async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('groups/single_group_only')
@@ -36,43 +87,65 @@ test.describe('Node search box', { tag: '@node' }, () => {
     await expect(comfyPage.searchBox.input).toHaveCount(1)
   })
 
+  test('A left click right after a canvas menu choice does not open search', async ({
+    comfyPage,
+  }) => {
+    await test.step('Right-click the canvas, choose Paste, then click the same spot', async () => {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+        button: 'right',
+      })
+      await comfyPage.contextMenu.clickMenuItemExact('Paste')
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace)
+      await comfyPage.nextFrame()
+      await expect(comfyPage.searchBox.input).toHaveCount(0)
+    })
+
+    await test.step('Double-click elsewhere on the canvas to open search', async () => {
+      await comfyPage.canvasOps.doubleClick()
+      await expect(comfyPage.searchBox.input).toHaveCount(1)
+    })
+  })
+
   test('Can trigger on link release', async ({ comfyPage }) => {
     await comfyPage.canvasOps.disconnectEdge()
     await expect(comfyPage.searchBox.input).toHaveCount(1)
   })
 
-  test('New user (1.24.1+) gets search box by default on link release', async ({
-    comfyPage
-  }) => {
-    // Start fresh to test new user behavior
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({ clearStorage: true })
-    // Simulate new user with 1.24.1+ installed version
-    await comfyPage.settings.setSetting('Comfy.InstalledVersion', '1.24.1')
-    await comfyPage.settings.setSetting(
-      'Comfy.NodeSearchBoxImpl',
-      'v1 (legacy)'
-    )
-    // Don't set LinkRelease settings explicitly to test versioned defaults
+  test.describe('New user defaults', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Disabled',
+        'Comfy.InstalledVersion': '1.24.1',
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+      },
+    })
 
-    await comfyPage.canvasOps.disconnectEdge()
-    await expect(comfyPage.searchBox.input).toHaveCount(1)
-    await expect(comfyPage.searchBox.input).toBeVisible()
+    test('New user (1.24.1+) gets search box by default on link release', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.canvasOps.disconnectEdge()
+      await expect(comfyPage.searchBox.input).toHaveCount(1)
+      await expect(comfyPage.searchBox.input).toBeVisible()
+    })
   })
 
   test('Can add node', { tag: '@screenshot' }, async ({ comfyPage }) => {
-    const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
+    const initialNodes = await comfyPage.nodeOps.getAllNodeRefs()
     await comfyPage.canvasOps.doubleClick()
     await expect(comfyPage.searchBox.input).toHaveCount(1)
     await comfyPage.searchBox.fillAndSelectFirstNode('KSampler', {
-      exact: true
+      exact: true,
     })
-    await waitForSearchInsertion(comfyPage, initialNodeCount)
-    await expect(comfyPage.canvas).toHaveScreenshot('added-node.png')
+    await waitForSearchInsertion(comfyPage, initialNodes.length)
+    await expectRegionScreenshot(
+      comfyPage.page,
+      await getNodeRefsAddedSince(comfyPage, initialNodes),
+      'added-node.png',
+    )
   })
 
   test('Enter adds the top match after typing a query', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const initialSamplers =
       await comfyPage.nodeOps.getNodeRefsByType('KSamplerAdvanced')
@@ -87,7 +160,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
   })
 
   test('One Escape closes the search while results are listed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.executeCommand('Workspace.SearchBox.Toggle')
     await comfyPage.searchBox.typeQuery('KSampler')
@@ -99,14 +172,17 @@ test.describe('Node search box', { tag: '@node' }, () => {
   })
 
   test('Can auto link node', { tag: '@screenshot' }, async ({ comfyPage }) => {
-    const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
+    const initialNodes = await comfyPage.nodeOps.getAllNodeRefs()
     await comfyPage.canvasOps.disconnectEdge()
-    // Select the second item as the first item is always reroute
     await comfyPage.searchBox.fillAndSelectFirstNode('CLIPTextEncode', {
-      suggestionIndex: 0
+      suggestionIndex: 0,
     })
-    await waitForSearchInsertion(comfyPage, initialNodeCount)
-    await expect(comfyPage.canvas).toHaveScreenshot('auto-linked-node.png')
+    await waitForSearchInsertion(comfyPage, initialNodes.length)
+    const region = await screenshotRegion(comfyPage.page, [
+      ...(await comfyPage.nodeOps.getNodeRefsByType('CheckpointLoaderSimple')),
+      ...(await getNodeRefsAddedSince(comfyPage, initialNodes)),
+    ])
+    await region.expectScreenshot('auto-linked-node.png')
   })
 
   test(
@@ -117,12 +193,10 @@ test.describe('Node search box', { tag: '@node' }, () => {
       await comfyPage.workflow.loadWorkflow('links/batch_move_links')
       const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
 
-      // Get the CLIP output slot (index 1) from the first CheckpointLoaderSimple node (id: 4)
       const checkpointNode = await comfyPage.nodeOps.getNodeRefById(4)
       const clipOutputSlot = await checkpointNode.getOutput(1)
       const outputSlotPos = await clipOutputSlot.getPosition()
 
-      // Use a position in the empty canvas area (top-left corner)
       const emptySpacePos = { x: 5, y: 5 }
 
       await comfyPage.page.keyboard.down('Shift')
@@ -130,36 +204,42 @@ test.describe('Node search box', { tag: '@node' }, () => {
       await comfyPage.page.keyboard.up('Shift')
 
       await comfyPage.searchBox.fillAndSelectFirstNode('Load Checkpoint', {
-        exact: true
+        exact: true,
       })
       await waitForSearchInsertion(comfyPage, initialNodeCount)
       await expect
         .poll(() =>
-          comfyPage.nodeOps.getNodeRefsByType('CheckpointLoaderSimple')
+          comfyPage.nodeOps.getNodeRefsByType('CheckpointLoaderSimple'),
         )
         .toHaveLength(3)
-      await expect(comfyPage.canvas).toHaveScreenshot(
-        'auto-linked-node-batch.png'
+      await expectRegionScreenshot(
+        comfyPage.page,
+        await comfyPage.nodeOps.getAllNodeRefs(),
+        'auto-linked-node-batch.png',
       )
-    }
+    },
   )
 
   test(
     'Link release connecting to node with no slots',
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
-      const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
+      const initialNodes = await comfyPage.nodeOps.getAllNodeRefs()
       await comfyPage.canvasOps.disconnectEdge()
       await expect(comfyPage.searchBox.input).toHaveCount(1)
       await comfyPage.searchBox.removeFilter(0)
       await comfyPage.searchBox.fillAndSelectFirstNode('KSampler', {
-        exact: true
+        exact: true,
       })
-      await waitForSearchInsertion(comfyPage, initialNodeCount)
-      await expect(comfyPage.canvas).toHaveScreenshot(
-        'added-node-no-connection.png'
-      )
-    }
+      await waitForSearchInsertion(comfyPage, initialNodes.length)
+      const region = await screenshotRegion(comfyPage.page, [
+        ...(await comfyPage.nodeOps.getNodeRefsByType(
+          'CheckpointLoaderSimple',
+        )),
+        ...(await getNodeRefsAddedSince(comfyPage, initialNodes)),
+      ])
+      await region.expectScreenshot('added-node-no-connection.png')
+    },
   )
 
   test('Has correct aria-labels on search results', async ({ comfyPage }) => {
@@ -176,17 +256,16 @@ test.describe('Node search box', { tag: '@node' }, () => {
   })
 
   test('@mobile Can trigger on empty canvas tap', async ({ comfyPage }) => {
-    await comfyPage.closeMenu()
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     const screenCenter = {
       x: 200,
-      y: 400
+      y: 400,
     }
     await comfyPage.canvas.tap({
-      position: screenCenter
+      position: screenCenter,
     })
     await comfyPage.canvas.tap({
-      position: screenCenter
+      position: screenCenter,
     })
     await expect(comfyPage.searchBox.input).not.toHaveCount(0)
   })
@@ -194,7 +273,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
   test.describe('Filtering', () => {
     const expectFilterChips = async (
       comfyPage: ComfyPage,
-      expectedTexts: string[]
+      expectedTexts: string[],
     ) => {
       const chips = comfyPage.searchBox.filterChips
 
@@ -207,7 +286,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
           const chip = chips.nth(index)
           await expect(chip).toContainText(text)
           await expect(chip).toBeVisible()
-        })
+        }),
       )
     }
 
@@ -222,10 +301,10 @@ test.describe('Node search box', { tag: '@node' }, () => {
 
     for (const { key, target } of [
       { key: 'Tab', target: 'Add' },
-      { key: 'Shift+Tab', target: 'Input Type' }
+      { key: 'Shift+Tab', target: 'Input Type' },
     ]) {
       test(`${key} leaves the filter dropdown for ${target}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.searchBox.filterButton.click()
         const panel = comfyPage.searchBox.filterSelectionPanel
@@ -235,7 +314,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
           .click()
         const search = comfyPage.page.getByRole('combobox', {
           name: 'Search',
-          exact: true
+          exact: true,
         })
         await expect(search).toBeFocused()
 
@@ -243,13 +322,13 @@ test.describe('Node search box', { tag: '@node' }, () => {
 
         await expect(search).toBeHidden()
         await expect(
-          panel.root.getByRole('button', { name: target, exact: true })
+          panel.root.getByRole('button', { name: target, exact: true }),
         ).toBeFocused()
       })
     }
 
     test('Outer click dismisses filter panel but keeps search box visible', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.searchBox.filterButton.click()
       const panel = comfyPage.searchBox.filterSelectionPanel
@@ -270,8 +349,8 @@ test.describe('Node search box', { tag: '@node' }, () => {
         await comfyPage.searchBox.filterButton.click()
         await expect(
           comfyPage.searchBox.filterSelectionPanel.root.getByRole('button', {
-            name: 'Close'
-          })
+            name: 'Close',
+          }),
         ).toBeFocused()
       })
 
@@ -279,7 +358,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
         const panel = comfyPage.searchBox.filterSelectionPanel
         await panel.root.dispatchEvent('keydown', {
           key: 'Escape',
-          isComposing: true
+          isComposing: true,
         })
         await expect(panel.header).toBeVisible()
         await expect(comfyPage.searchBox.input).toBeVisible()
@@ -289,19 +368,19 @@ test.describe('Node search box', { tag: '@node' }, () => {
       })
 
       test('keeps search open when the filter has keyboard focus', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.page.keyboard.press('Escape')
 
         await expect(
-          comfyPage.searchBox.filterSelectionPanel.header
+          comfyPage.searchBox.filterSelectionPanel.header,
         ).toBeHidden()
         await expect(comfyPage.searchBox.input).toBeVisible()
         await expect(comfyPage.searchBox.input).toBeFocused()
       })
 
       test('keeps search open after clicking the filter heading', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.searchBox.filterSelectionPanel.root
           .getByRole('heading', { name: 'Add node filter condition' })
@@ -309,7 +388,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
         await comfyPage.page.keyboard.press('Escape')
 
         await expect(
-          comfyPage.searchBox.filterSelectionPanel.header
+          comfyPage.searchBox.filterSelectionPanel.header,
         ).toBeHidden()
         await expect(comfyPage.searchBox.input).toBeVisible()
         await expect(comfyPage.searchBox.input).toBeFocused()
@@ -327,7 +406,7 @@ test.describe('Node search box', { tag: '@node' }, () => {
     })
 
     test('Does not add duplicate filter with same type and value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.searchBox.addFilter('MODEL', 'Input Type')
       await comfyPage.searchBox.addFilter('MODEL', 'Input Type')
@@ -383,6 +462,39 @@ test.describe('Node search box', { tag: '@node' }, () => {
       await comfyPage.searchBox.removeFilter(0)
       await expect(comfyPage.searchBox.input).toHaveFocus()
     })
+
+    test('Shift+Home and Shift+End select the query while results are open', async ({
+      comfyPage,
+    }) => {
+      const { input, resultsListbox } = comfyPage.searchBox
+      const query = 'KSampler'
+      await input.fill(query)
+      await expect(resultsListbox).toBeVisible()
+
+      const selection = () =>
+        input.evaluate((element: HTMLInputElement) => [
+          element.selectionStart,
+          element.selectionEnd,
+        ])
+
+      await test.step('Shift+Home selects back to the start', async () => {
+        await input.press('ArrowLeft')
+        await expect
+          .poll(selection)
+          .toEqual([query.length - 1, query.length - 1])
+        await input.press('Shift+Home')
+        await expect.poll(selection).toEqual([0, query.length - 1])
+      })
+
+      await test.step('Shift+End selects forward to the end', async () => {
+        await input.press('ArrowLeft')
+        await input.press('ArrowRight')
+        await input.press('Shift+End')
+        await expect.poll(selection).toEqual([1, query.length])
+      })
+
+      await expect(resultsListbox).toBeVisible()
+    })
   })
 })
 
@@ -392,8 +504,8 @@ test.describe('Release context menu', { tag: '@node' }, () => {
       'Comfy.UseNewMenu': 'Disabled',
       'Comfy.LinkRelease.Action': 'context menu',
       'Comfy.LinkRelease.ActionShift': 'search box',
-      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
-    }
+      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+    },
   })
 
   test(
@@ -402,78 +514,78 @@ test.describe('Release context menu', { tag: '@node' }, () => {
     async ({ comfyPage }) => {
       await comfyPage.canvasOps.disconnectEdge()
       const contextMenu = comfyPage.page.locator('.litecontextmenu')
-      // Wait for context menu with correct title (slot name | slot type)
-      // The title shows the output slot name and type from the disconnected link
       await expect(contextMenu.locator('.litemenu-title')).toContainText(
-        'CLIP | CLIP'
+        'CLIP | CLIP',
       )
       await comfyPage.page.mouse.move(10, 10)
-      await comfyPage.expectScreenshot(
-        comfyPage.canvas,
-        'link-release-context-menu.png'
-      )
-    }
+      await comfyPage.nextFrame()
+      const region = await screenshotRegion(comfyPage.page, [
+        contextMenu,
+        ...(await comfyPage.nodeOps.getNodeRefsByType(
+          'CheckpointLoaderSimple',
+        )),
+      ])
+      await region.expectScreenshot('link-release-context-menu.png')
+    },
   )
 
   test(
     'Can search and add node from context menu',
     { tag: '@screenshot' },
     async ({ comfyPage, comfyMouse }) => {
-      const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
+      const initialNodes = await comfyPage.nodeOps.getAllNodeRefs()
       await comfyPage.canvasOps.disconnectEdge()
       await comfyMouse.move({ x: 10, y: 10 })
       await comfyPage.contextMenu.clickMenuItem('Search')
       await comfyPage.nextFrame()
       await comfyPage.searchBox.fillAndSelectFirstNode('CLIP Prompt')
-      await waitForSearchInsertion(comfyPage, initialNodeCount)
-      await expect(comfyPage.canvas).toHaveScreenshot(
-        'link-context-menu-search.png'
-      )
-    }
+      await waitForSearchInsertion(comfyPage, initialNodes.length)
+      const region = await screenshotRegion(comfyPage.page, [
+        ...(await comfyPage.nodeOps.getNodeRefsByType(
+          'CheckpointLoaderSimple',
+        )),
+        ...(await getNodeRefsAddedSince(comfyPage, initialNodes)),
+      ])
+      await region.expectScreenshot('link-context-menu-search.png')
+    },
   )
 
-  test('Existing user (pre-1.24.1) gets context menu by default on link release', async ({
-    comfyPage
-  }) => {
-    // Start fresh to test existing user behavior
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({ clearStorage: true })
-    // Simulate existing user with pre-1.24.1 version
-    await comfyPage.settings.setSetting('Comfy.InstalledVersion', '1.23.0')
-    await comfyPage.settings.setSetting(
-      'Comfy.NodeSearchBoxImpl',
-      'v1 (legacy)'
-    )
-    // Don't set LinkRelease settings explicitly to test versioned defaults
+  test.describe('Existing user defaults', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Disabled',
+        'Comfy.InstalledVersion': '1.23.0',
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+      },
+    })
 
-    await comfyPage.canvasOps.disconnectEdge()
-    // Context menu should appear, search box should not
-    await expect(comfyPage.searchBox.input).toHaveCount(0)
-    const contextMenu = comfyPage.page.locator('.litecontextmenu')
-    await expect(contextMenu).toBeVisible()
+    test('Existing user (pre-1.24.1) gets context menu by default on link release', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.canvasOps.disconnectEdge()
+      await expect(comfyPage.searchBox.input).toHaveCount(0)
+      const contextMenu = comfyPage.page.locator('.litecontextmenu')
+      await expect(contextMenu).toBeVisible()
+    })
   })
 
-  test('Explicit setting overrides versioned defaults', async ({
-    comfyPage
-  }) => {
-    // Start fresh and simulate new user who should get search box by default
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({ clearStorage: true })
-    await comfyPage.settings.setSetting('Comfy.InstalledVersion', '1.24.1')
-    // But explicitly set to context menu (overriding versioned default)
-    await comfyPage.settings.setSetting(
-      'Comfy.LinkRelease.Action',
-      'context menu'
-    )
-    await comfyPage.settings.setSetting(
-      'Comfy.NodeSearchBoxImpl',
-      'v1 (legacy)'
-    )
+  test.describe('Explicit link release setting', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Disabled',
+        'Comfy.InstalledVersion': '1.24.1',
+        'Comfy.LinkRelease.Action': 'context menu',
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+      },
+    })
 
-    await comfyPage.canvasOps.disconnectEdge()
-    // Context menu should appear due to explicit setting, not search box
-    await expect(comfyPage.searchBox.input).toHaveCount(0)
-    const contextMenu = comfyPage.page.locator('.litecontextmenu')
-    await expect(contextMenu).toBeVisible()
+    test('Explicit setting overrides versioned defaults', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.canvasOps.disconnectEdge()
+      await expect(comfyPage.searchBox.input).toHaveCount(0)
+      const contextMenu = comfyPage.page.locator('.litecontextmenu')
+      await expect(contextMenu).toBeVisible()
+    })
   })
 })

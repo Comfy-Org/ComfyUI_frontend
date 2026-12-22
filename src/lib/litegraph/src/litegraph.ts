@@ -1,17 +1,17 @@
 import type {
   ContextMenu,
-  LGraphNode
-} from '@/lib/litegraph/src/types/entityRegistry'
+  LGraphNode,
+} from '@comfyorg/graph-model/entityRegistry'
+import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
+import type { ConnectingLink } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { LiteGraphGlobal } from './LiteGraphGlobal'
-import type { Point } from './interfaces'
-import type { ConnectingLink } from './types/slots'
-import type { IContextMenuOptions } from './types/contextMenu'
 import { registerLiteGraphInstance } from './litegraphInstance'
 import { loadPolyfills } from './polyfills'
-import type { CanvasEventDetail } from './types/events'
+import type { IContextMenuOptions } from './types/contextMenu'
 
-// Must remain above LiteGraphGlobal (circular dependency due to abstract factory behaviour in `configure`)
+// Must remain above LiteGraphGlobal (circular dependency due to abstract factory behavior in `configure`)
 export { Subgraph } from './subgraph/Subgraph'
 
 export const LiteGraph = new LiteGraphGlobal()
@@ -46,7 +46,7 @@ type ContextMenuEventListener = (
   options: IContextMenuOptions,
   event: MouseEvent,
   parentMenu: ContextMenu | undefined,
-  node: LGraphNode
+  node: LGraphNode,
 ) => boolean | void
 
 export interface LinkReleaseContextExtended {
@@ -57,7 +57,7 @@ export interface LiteGraphCanvasEvent extends CustomEvent<CanvasEventDetail> {}
 
 // End backwards compat
 
-export type { CanvasInteractionModeReader } from './canvas/CanvasInteractionMode'
+export type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 export { LinkConnector } from './canvas/LinkConnector'
 export { isOverNodeInput, isOverNodeOutput } from './canvas/measureSlots'
 export { CanvasPointer } from './CanvasPointer'
@@ -68,35 +68,40 @@ export { ContextMenu } from './ContextMenu'
 export { DragAndScale } from './DragAndScale'
 
 export { Rectangle } from './infrastructure/Rectangle'
-export type { SubgraphEventMap } from './infrastructure/SubgraphEventMap'
+export type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
 export type {
   CanvasColour,
   ColorOption,
   INodeSlot,
   ISlotType,
-  Point,
   Positionable,
-  Size,
-  SlotIndex
-} from './interfaces'
+  SlotIndex,
+} from '@comfyorg/graph-model/interfaces'
+export type {
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
 export type {
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from './types/contextMenu'
-export type { LinkNetwork } from './types/linkNetwork'
-export type { INodeInputSlot, INodeOutputSlot } from './types/slots'
+export type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
+export type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
 export {
   LGraph,
   type LGraphTriggerAction,
   type LGraphTriggerParam,
   type GraphAddOptions,
-  type SubgraphId
+  type SubgraphId,
 } from './LGraph'
-export type { LGraphTriggerEvent } from './types/graphTriggers'
+export type { LGraphTriggerEvent } from '@comfyorg/graph-model/graphTriggers'
 export { LGraphBadge } from './LGraphBadge'
 export { LGraphCanvas } from './LGraphCanvas'
 export { LGraphGroup } from './LGraphGroup'
-export type { GroupId } from '@/types/groupId'
+export type { GroupId } from '@comfyorg/graph-model/groupId'
 export { LGraphNode } from './LGraphNode'
 export { LLink } from './LLink'
 export { createBounds } from './measure'
@@ -104,25 +109,25 @@ export { Reroute, type RerouteId } from './Reroute'
 export {
   type ExecutableLGraphNode,
   ExecutableNodeDTO,
-  type ExecutionId
+  type ExecutionId,
 } from './subgraph/ExecutableNodeDTO'
 export { SubgraphNode } from './subgraph/SubgraphNode'
-export type { CanvasPointerEvent } from './types/events'
+export type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 export {
   EaseFunction,
   LGraphEventMode,
   LinkDirection,
   LinkMarkerShape,
-  RenderShape
-} from './types/globalEnums'
+  RenderShape,
+} from '@comfyorg/graph-model/globalEnums'
 export type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
   ISerialisedGraph,
   ISerialisedNode,
-  SerialisableGraph
-} from './types/serialisation'
-export type { IWidget } from './types/widgets'
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
+export type { IWidget } from '@comfyorg/graph-model/widgets'
 export { isColorable } from './utils/type'
 export { createUuidv4 } from '@/utils/uuid'
 export type { UUID } from '@/utils/uuid'
@@ -130,7 +135,7 @@ export { truncateText } from './utils/textUtils'
 export {
   evaluateInput,
   getWidgetStep,
-  resolveNodeRootGraphId
+  resolveNodeRootGraphId,
 } from './utils/widget'
 export { distributeSpace, type SpaceRequest } from './utils/spaceDistribution'
 
@@ -145,16 +150,20 @@ export { LGraphButton } from './LGraphButton'
 export { MovingOutputLink } from './canvas/MovingOutputLink'
 export { ToOutputRenderLink } from './canvas/ToOutputRenderLink'
 export { ToInputFromIoNodeLink } from './canvas/ToInputFromIoNodeLink'
-export type { TWidgetType, TWidgetValue, IWidgetOptions } from './types/widgets'
+export type {
+  TWidgetType,
+  TWidgetValue,
+  IWidgetOptions,
+} from '@comfyorg/graph-model/widgets'
 export {
   findUsedSubgraphIds,
   getDirectSubgraphIds,
   isSubgraphInput,
-  isSubgraphOutput
+  isSubgraphOutput,
 } from './subgraph/subgraphUtils'
 export { NodeInputSlot } from './node/NodeInputSlot'
 export { NodeOutputSlot } from './node/NodeOutputSlot'
-export { inputAsSerialisable, outputAsSerialisable } from './node/slotUtils'
+export { inputAsSerializable, outputAsSerializable } from './node/slotUtils'
 export { MovingInputLink } from './canvas/MovingInputLink'
 export { ToInputRenderLink } from './canvas/ToInputRenderLink'
 export { LiteGraphGlobal } from './LiteGraphGlobal'
@@ -162,7 +171,7 @@ export type { CreateNodeOptions } from './LiteGraphGlobal'
 
 type RegisteredLinkReleaseContextExtended = LinkReleaseContextExtended
 
-declare module './types/entityRegistry' {
+declare module '@comfyorg/graph-model/entityRegistry' {
   interface LinkReleaseContextExtended extends RegisteredLinkReleaseContextExtended {}
 }
 export type { LGraphNodeConstructor } from './types/nodeConstructor'

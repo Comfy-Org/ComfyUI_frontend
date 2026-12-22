@@ -1,3 +1,4 @@
+import type { Quaternion } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls'
 
@@ -7,12 +8,12 @@ export type CameraHandleMode = 'translate' | 'rotate'
 
 export interface CameraHandleTransform {
   position: THREE.Vector3Like
-  quaternion: { x: number; y: number; z: number; w: number }
+  quaternion: Quaternion
 }
 
 type ChangeListener = (
   transform: CameraHandleTransform,
-  mode: CameraHandleMode
+  mode: CameraHandleMode,
 ) => void
 
 export class CameraHandle {
@@ -28,7 +29,7 @@ export class CameraHandle {
     camera: THREE.Camera,
     domElement: HTMLElement,
     private readonly onDraggingChange: DraggingChangeListener,
-    private readonly onChange: ChangeListener
+    private readonly onChange: ChangeListener,
   ) {
     this.proxy = new THREE.Object3D()
     this.proxy.name = 'CameraInfoCameraProxy'
@@ -80,10 +81,7 @@ export class CameraHandle {
     return this.mode
   }
 
-  setSubject(
-    position: THREE.Vector3Like,
-    quaternion: { x: number; y: number; z: number; w: number }
-  ): void {
+  setSubject(position: THREE.Vector3Like, quaternion: Quaternion): void {
     const samePosition =
       this.proxy.position.x === position.x &&
       this.proxy.position.y === position.y &&
@@ -101,7 +99,7 @@ export class CameraHandle {
         quaternion.x,
         quaternion.y,
         quaternion.z,
-        quaternion.w
+        quaternion.w,
       )
       this.proxy.updateMatrixWorld(true)
     } finally {
@@ -130,16 +128,16 @@ export class CameraHandle {
         position: {
           x: this.proxy.position.x,
           y: this.proxy.position.y,
-          z: this.proxy.position.z
+          z: this.proxy.position.z,
         },
         quaternion: {
           x: this.proxy.quaternion.x,
           y: this.proxy.quaternion.y,
           z: this.proxy.quaternion.z,
-          w: this.proxy.quaternion.w
-        }
+          w: this.proxy.quaternion.w,
+        },
       },
-      this.mode
+      this.mode,
     )
   }
 }

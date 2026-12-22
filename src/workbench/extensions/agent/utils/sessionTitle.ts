@@ -1,36 +1,70 @@
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import { once } from 'es-toolkit'
+
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import type {
+  ChatHistoryItem,
+  HistoryGroups,
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 const MAX_DERIVED_TITLE_LENGTH = 60
 
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const graphemeSegmenter = once(() => {
+  // oxlint-disable-next-line no-restricted-properties
+  const Segmenter = Intl.Segmenter
+  return typeof Segmenter === 'function'
+    ? new Segmenter(undefined, { granularity: 'grapheme' })
+    : undefined
+})
 
-/** First user message, trimmed and capped at 60 graphemes. */
+function truncatedTitle(text: string): string {
+  const segmenter = graphemeSegmenter()
+  const title: string[] = []
+
+  for (const item of segmenter ? segmenter.segment(text) : text) {
+    const segment = typeof item === 'string' ? item : item.segment
+    title.push(segment)
+    if (title.length === MAX_DERIVED_TITLE_LENGTH) break
+  }
+
+  return title.join('').trimEnd()
+}
+
+/**
+ * First user message, trimmed and capped at 60 graphemes, or 60 Unicode code
+ * points when the browser does not provide `Intl.Segmenter`.
+ */
 export function deriveSessionTitle(
-  entries: ConversationEntry[]
+  entries: ConversationEntry[],
 ): string | undefined {
   const firstUser = entries.find(
     (entry): entry is Extract<ConversationEntry, { role: 'user' }> =>
-      entry.role === 'user'
+      entry.role === 'user' && entry.pending?.status !== 'failed',
   )
   const text = firstUser?.text.trim() ?? ''
-  return (
-    Array.from(graphemes.segment(text), ({ segment }) => segment)
-      .slice(0, MAX_DERIVED_TITLE_LENGTH)
-      .join('')
-      .trimEnd() || undefined
-  )
+  return truncatedTitle(text) || undefined
+}
+
+function applyCurrentTitle(
+  item: ChatHistoryItem,
+  title: string,
+): ChatHistoryItem {
+  if (!item.isCurrent || item.session.titleSource !== 'fallback') return item
+  return {
+    ...item,
+    session: { ...item.session, title },
+  }
 }
 
 export function withCurrentSessionTitle(
   groups: HistoryGroups,
-  title: string | undefined
+  title: string | undefined,
 ): HistoryGroups {
   if (!title) return groups
   return {
-    ...groups,
-    current: groups.current.map((session) =>
-      session.titleSource === 'fallback' ? { ...session, title } : session
-    )
+    recent: groups.recent.map((item) => applyCurrentTitle(item, title)),
+    workflows: groups.workflows.map((group) => ({
+      ...group,
+      items: group.items.map((item) => applyCurrentTitle(item, title)),
+    })),
   }
 }

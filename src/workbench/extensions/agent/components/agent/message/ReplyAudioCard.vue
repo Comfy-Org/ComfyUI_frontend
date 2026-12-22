@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import { toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Slider from '@/components/ui/slider/Slider.vue'
-import Button from '@/components/ui/button/Button.vue'
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
+import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 
 const { asset, title } = defineProps<{ asset: ReplyAsset; title: string }>()
 
@@ -26,8 +25,21 @@ const {
   muted,
   volumeIcon,
   toggleMute,
-  seekToRatio
-} = useWaveAudioPlayer({ src: toRef(() => asset.url), waveform: false })
+  seekToRatio,
+} = useWaveAudioPlayer({
+  src: toRef(() => asset.url),
+  surface: 'agent',
+  waveform: false,
+})
+
+function reportLoadError(event: Event): void {
+  if (event.currentTarget instanceof HTMLAudioElement) {
+    reportReplyMediaLoadFailure(
+      'audio',
+      event.currentTarget.currentSrc || asset.url,
+    )
+  }
+}
 
 function onScrub(value: number[] | undefined): void {
   if (value?.length) seekToRatio(value[0] / 100)
@@ -48,6 +60,7 @@ async function download(): Promise<void> {
       class="hidden"
       :src="asset.url"
       preload="metadata"
+      @error="reportLoadError"
     />
     <Button
       type="button"
@@ -57,13 +70,9 @@ async function download(): Promise<void> {
       class="shrink-0"
       @click="togglePlayPause"
     >
-      <span
-        :class="
-          cn(
-            'size-4',
-            isPlaying ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'
-          )
-        "
+      <i
+        aria-hidden="true"
+        :class="isPlaying ? 'icon-[lucide--pause]' : 'icon-[lucide--play]'"
       />
     </Button>
     <div class="flex min-w-0 flex-1 flex-col">
@@ -91,7 +100,7 @@ async function download(): Promise<void> {
             class="size-6 rounded-lg"
             @click="toggleMute"
           >
-            <span :class="cn('size-4', volumeIcon)" />
+            <i aria-hidden="true" :class="volumeIcon" />
           </Button>
           <Button
             type="button"
@@ -101,7 +110,7 @@ async function download(): Promise<void> {
             class="size-6 rounded-lg"
             @click="download"
           >
-            <span class="icon-[lucide--download] size-4" />
+            <i aria-hidden="true" class="icon-[lucide--download]" />
           </Button>
         </div>
       </div>

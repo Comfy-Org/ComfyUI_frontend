@@ -7,13 +7,14 @@
   >
     <div class="flex gap-x-0.5">
       <div
-        :inert="isActionBarsHidden"
-        :aria-hidden="isActionBarsHidden"
+        :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+        :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
         :class="
           cn(
             'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            startScreenChromeClass,
             isActionBarsHidden &&
-              'max-h-0 -translate-x-8 overflow-hidden opacity-0'
+              'max-h-0 -translate-x-8 overflow-hidden opacity-0',
           )
         "
       >
@@ -23,13 +24,14 @@
       <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
         <div
           data-testid="top-menu-actionbars"
-          :inert="isActionBarsHidden"
-          :aria-hidden="isActionBarsHidden"
+          :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+          :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
           :class="
             cn(
               'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
+              startScreenChromeClass,
               isActionBarsHidden &&
-                'max-h-0 translate-x-8 overflow-hidden opacity-0'
+                'max-h-0 translate-x-8 overflow-hidden opacity-0',
             )
           "
         >
@@ -41,7 +43,7 @@
                 'pointer-events-auto relative z-1 flex flex-col',
                 isActionbarContainerEmpty
                   ? 'has-[.border-dashed]:floating-panel'
-                  : 'floating-panel'
+                  : 'floating-panel',
               )
             "
           >
@@ -50,7 +52,7 @@
                 cn(
                   'actionbar-container relative flex items-center gap-2',
                   isActionbarContainerEmpty &&
-                    'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto'
+                    'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto',
                 )
               "
             >
@@ -67,10 +69,20 @@
                 @update:progress-target="updateProgressTarget"
               />
               <CurrentUserButton
-                v-if="isLoggedIn && !isIntegratedTabBar"
+                v-if="
+                  isLoggedIn &&
+                  !isIntegratedTabBar &&
+                  !flags.billingNewUxEnabled
+                "
                 class="shrink-0"
               />
-              <LoginButton v-else-if="!isIntegratedTabBar" />
+              <LoginButton
+                v-else-if="
+                  !isLoggedIn &&
+                  !isIntegratedTabBar &&
+                  !flags.billingNewUxEnabled
+                "
+              />
               <Button
                 v-if="managerState.shouldShowExtensionsButton.value"
                 :tooltip="t('menu.manageExtensions')"
@@ -80,14 +92,30 @@
                 :aria-label="t('menu.manageExtensions')"
                 @click="openCustomNodeManager"
               >
-                <i class="icon-[comfy--extensions-blocks] size-4" />
+                <i class="icon-[comfy--extensions-blocks]" />
                 <span
                   v-if="shouldShowRedDot"
                   class="absolute top-0.5 right-1 size-2 rounded-full bg-destructive"
                 />
               </Button>
+              <CloudButton
+                v-if="isCloudButtonShown || hasCloudUploadRecovery"
+                :show-cloud-action="isCloudButtonShown"
+              />
               <Button
-                v-if="isCloud"
+                v-if="!isCloudButtonShown && isDeployButtonShown"
+                :tooltip="t('deployToComfyApi.buttonLabel')"
+                tooltip-side="bottom"
+                variant="secondary"
+                size="icon"
+                :aria-label="t('deployToComfyApi.buttonLabel')"
+                data-testid="run-bar-deploy"
+                @click="openDeployInstallationDialog"
+              >
+                <i class="icon-[lucide--rocket]" />
+              </Button>
+              <Button
+                v-if="isCloud && canShareWorkflow()"
                 :tooltip="t('actionbar.shareTooltip')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -96,24 +124,24 @@
                 @click="() => openShareDialog().catch(toastErrorHandler)"
                 @pointerenter="prefetchShareDialog"
               >
-                <i class="icon-[comfy--send] size-4" />
+                <i class="icon-[comfy--send]" />
               </Button>
-              <div v-if="!isRightSidePanelOpen" class="relative">
+              <div v-if="!isPropertiesPanelOpen" class="relative">
                 <Button
                   :tooltip="t('rightSidePanel.togglePanel')"
                   tooltip-side="bottom"
                   :class="
                     cn(
                       showErrorIndicatorOnPanelButton &&
-                        'outline-1 outline-destructive'
+                        'outline-1 outline-destructive',
                     )
                   "
                   variant="secondary"
                   size="icon"
                   :aria-label="t('rightSidePanel.togglePanel')"
-                  @click="openRightSidePanel"
+                  @click="openPropertiesPanel"
                 >
-                  <i class="icon-[lucide--panel-right] size-4" />
+                  <i class="icon-[lucide--panel-right]" />
                 </Button>
                 <Badge
                   v-if="showErrorIndicatorOnPanelButton"
@@ -129,7 +157,10 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
-        <ErrorOverlay v-if="!isActionBarsHidden" />
+        <ErrorOverlay
+          v-if="!isActionBarsHidden"
+          @view-errors="viewErrorsInGraph"
+        />
         <QueueProgressOverlay
           v-if="isQueueProgressOverlayEnabled"
           v-model:expanded="isQueueOverlayExpanded"
@@ -165,58 +196,104 @@
 </template>
 
 <script setup lang="ts">
-import { useLocalStorage, useMutationObserver } from '@vueuse/core'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useMutationObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
-import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
 import SubgraphBreadcrumb from '@/components/breadcrumb/SubgraphBreadcrumb.vue'
-import QueueInlineProgressSummary from '@/components/queue/QueueInlineProgressSummary.vue'
-import QueueNotificationBannerHost from '@/components/queue/QueueNotificationBannerHost.vue'
-import QueueProgressOverlay from '@/components/queue/QueueProgressOverlay.vue'
-import ErrorOverlay from '@/components/error/ErrorOverlay.vue'
+import CloudButton from '@/components/CloudButton.vue'
 import ActionBarButtons from '@/components/topbar/ActionBarButtons.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import LoginButton from '@/components/topbar/LoginButton.vue'
-import Badge from '@/components/ui/badge/Badge.vue'
-import Button from '@/components/ui/button/Button.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useQueueFeatureFlags } from '@/composables/queue/useQueueFeatureFlags'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import FreeTierQuota from '@/platform/cloud/subscription/components/FreeTierQuota.vue'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@/platform/telemetry'
-import { app } from '@/scripts/app'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
-import { useQueueUIStore } from '@/stores/queueStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
+import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
+import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
+import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
+import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { isCloud } from '@/platform/distribution/types'
+import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
+import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
+import QueueInlineProgressSummary from '@/platform/queue/components/QueueInlineProgressSummary.vue'
+import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
+import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
+import { useQueueUIStore } from '@/platform/queue/stores/queueStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import {
   openShareDialog,
-  prefetchShareDialog
+  prefetchShareDialog,
 } from '@/platform/workflow/sharing/composables/lazyShareDialog'
-import { useConflictAcknowledgment } from '@/workbench/extensions/manager/composables/useConflictAcknowledgment'
-import { useManagerDialog } from '@/workbench/extensions/manager/composables/useManagerDialog'
-import { useManagerState } from '@/workbench/extensions/manager/composables/useManagerState'
-import { useManagerSurveyDialog } from '@/workbench/extensions/manager/composables/useManagerSurveyDialog'
-import { ManagerTab } from '@/workbench/extensions/manager/types/comfyManagerTypes'
-import { cn } from '@comfyorg/tailwind-utils'
+import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
+import { openCloudExtensions } from '@/platform/workspace/platformFrame/openCloudExtensions'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useApp } from '@/scripts/appInstance'
+import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 const settingStore = useSettingStore()
 const workspaceStore = useWorkspaceStore()
-const rightSidePanelStore = useRightSidePanelStore()
+const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const isActionBarsHidden = computed(() => canvasStore.isPickingNodes)
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass,
+} = useStartScreenChrome('top')
 const managerState = useManagerState()
 const managerSurveyDialog = useManagerSurveyDialog()
 const { isLoggedIn } = useCurrentUser()
 const { t } = useI18n()
 const { toastErrorHandler } = useErrorHandling()
+const { flags } = useFeatureFlags()
+const { canShareWorkflow } = useProjectPermissions()
+const cloudWorkflowCheck = isCloud ? undefined : useCloudWorkflowCheckStore()
+const isCloudButtonShown = computed(
+  () =>
+    !isCloud &&
+    pendingServerFact(
+      'BE-27740',
+      flags.openOnCloudEnabled && !cloudWorkflowCheck?.isSwitchedOffOnCloud,
+    ) &&
+    canHandOffToCloud(),
+)
+const localModelUploads = isCloud ? undefined : useLocalModelUploadStore()
+const hasCloudUploadRecovery = computed(
+  () =>
+    localModelUploads !== undefined &&
+    canHandOffToCloud() &&
+    (localModelUploads.isUploading ||
+      localModelUploads.retryBatches.some(localModelUploads.canFinish)),
+)
+const isDeployButtonShown = computed(() => flags.deployToCloud)
+function openDeployInstallationDialog() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'run_bar_deploy_clicked',
+    element_group: 'top_menu',
+  })
+  openDeployToComfyApiDialog({ deploysInstallation: true }).catch(
+    toastErrorHandler,
+  )
+}
 const executionErrorStore = useExecutionErrorStore()
 const actionBarButtonStore = useActionBarButtonStore()
 const queueUIStore = useQueueUIStore()
@@ -225,45 +302,46 @@ const { shouldShowRedDot: shouldShowConflictRedDot } =
   useConflictAcknowledgment()
 const isTopMenuHovered = ref(false)
 const actionbarCardRef = ref<HTMLElement>()
-const isActionbarDocked = useLocalStorage('Comfy.MenuPosition.Docked', true)
+const isActionbarDocked = useSafeLocalStorage('Comfy.MenuPosition.Docked', true)
 const actionbarPosition = computed(() => settingStore.get('Comfy.UseNewMenu'))
 const isActionbarEnabled = computed(
-  () => actionbarPosition.value !== 'Disabled'
+  () => actionbarPosition.value !== 'Disabled',
 )
 const isActionbarFloating = computed(
-  () => isActionbarEnabled.value && !isActionbarDocked.value
+  () => isActionbarEnabled.value && !isActionbarDocked.value,
 )
-/**
- * Whether the actionbar container has any visible docked buttons
- * (excluding ComfyActionbar, which uses position:fixed when floating
- * and does not contribute to the container's visual layout).
- */
 const hasDockedButtons = computed(() => {
   if (actionBarButtonStore.buttons.length > 0) return true
   if (hasLegacyContent.value) return true
   if (!isIntegratedTabBar.value) return true
   if (managerState.shouldShowExtensionsButton.value) return true
+  if (
+    isCloudButtonShown.value ||
+    hasCloudUploadRecovery.value ||
+    isDeployButtonShown.value
+  )
+    return true
   if (isCloud) return true
-  if (!isRightSidePanelOpen.value) return true
+  if (!isPropertiesPanelOpen.value) return true
   return false
 })
 const isActionbarContainerEmpty = computed(
-  () => isActionbarFloating.value && !hasDockedButtons.value
+  () => isActionbarFloating.value && !hasDockedButtons.value,
 )
 const isIntegratedTabBar = computed(
-  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy'
+  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy',
 )
 const { isQueuePanelV2Enabled, isRunProgressBarEnabled } =
   useQueueFeatureFlags()
 const isQueueProgressOverlayEnabled = computed(
-  () => !isQueuePanelV2Enabled.value && !isActionBarsHidden.value
+  () => !isQueuePanelV2Enabled.value && !isActionBarsHidden.value,
 )
 const shouldShowInlineProgressSummary = computed(
   () =>
     isQueuePanelV2Enabled.value &&
     isActionbarEnabled.value &&
     isRunProgressBarEnabled.value &&
-    !isActionBarsHidden.value
+    !isActionBarsHidden.value,
 )
 const progressTarget = ref<HTMLElement | null>(null)
 function updateProgressTarget(target: HTMLElement | null) {
@@ -276,36 +354,40 @@ const inlineProgressSummaryTarget = computed(() => {
   return progressTarget.value
 })
 const shouldHideInlineProgressSummary = computed(
-  () => isQueueProgressOverlayEnabled.value && isQueueOverlayExpanded.value
+  () => isQueueProgressOverlayEnabled.value && isQueueOverlayExpanded.value,
 )
 
 const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
+const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
-  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
+  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),
+)
+
+const hasErrorsToShow = computed(
+  () =>
+    isErrorsTabEnabled.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError,
 )
 
 const showErrorIndicatorOnPanelButton = computed(
   () =>
-    isErrorsTabEnabled.value &&
-    hasAnyError.value &&
-    !isRightSidePanelOpen.value &&
-    !isErrorOverlayOpen.value
+    hasErrorsToShow.value &&
+    !isPropertiesPanelOpen.value &&
+    !executionErrorStore.isErrorOverlayOpenFor(canvasStore.rootGraphId),
 )
 
-// Right side panel toggle
-const { isOpen: isRightSidePanelOpen } = storeToRefs(rightSidePanelStore)
+const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)
 
-function openRightSidePanel() {
+function openPropertiesPanel() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_opened',
-    element_group: 'top_menu'
+    element_group: 'top_menu',
   })
-  rightSidePanelStore.togglePanel()
+  propertiesPanelStore.openPanel(hasErrorsToShow.value ? 'errors' : undefined)
 }
 
 const legacyCommandsContainerRef = ref<HTMLElement>()
@@ -331,14 +413,14 @@ useMutationObserver(
       checkLegacyContent()
     })
   },
-  { childList: true, subtree: true }
+  { childList: true, subtree: true },
 )
 
 onMounted(() => {
   const container = legacyCommandsContainerRef.value
   if (!container) return
-  app.menu.element.style.width = 'fit-content'
-  container.appendChild(app.menu.element)
+  useApp().menu.element.style.width = 'fit-content'
+  container.appendChild(useApp().menu.element)
   checkLegacyContent()
 })
 
@@ -349,13 +431,13 @@ onBeforeUnmount(() => {
 
 const openCustomNodeManager = async () => {
   if (isCloud) {
-    managerSurveyDialog.show()
+    if (!(await openCloudExtensions())) managerSurveyDialog.show()
     return
   }
   try {
     await useManagerDialog().openManager({
       initialTab: ManagerTab.All,
-      showToastOnLegacyError: false
+      showToastOnLegacyError: false,
     })
   } catch (error) {
     try {

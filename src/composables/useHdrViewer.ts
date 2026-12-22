@@ -1,3 +1,5 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { WebGLViewport } from '@comfyorg/viewport3d/three/WebGLViewport'
 import * as THREE from 'three'
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader'
@@ -6,18 +8,17 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { ChromaticityCoords, GamutName } from '@/renderer/hdr/colorGamut'
 import {
   detectGamutFromChromaticities,
-  gamutToSrgbMatrix
+  gamutToSrgbMatrix,
 } from '@/renderer/hdr/colorGamut'
-import {
-  HDR_VIEWER_FRAGMENT_SHADER,
-  HDR_VIEWER_VERTEX_SHADER
-} from '@/renderer/hdr/hdrViewerShader'
 import type { ChannelHistograms, ImageStats } from '@/renderer/hdr/hdrStats'
 import {
   computeChannelHistograms,
-  computeImageStats
+  computeImageStats,
 } from '@/renderer/hdr/hdrStats'
-import { WebGLViewport } from '@comfyorg/viewport3d/three/WebGLViewport'
+import {
+  HDR_VIEWER_FRAGMENT_SHADER,
+  HDR_VIEWER_VERTEX_SHADER,
+} from '@/renderer/hdr/hdrViewerShader'
 import { getImageFilenameFromUrl } from '@/utils/hdrFormatUtil'
 
 const MIN_ZOOM = 0.05
@@ -32,7 +33,7 @@ export const CHANNEL_MODES: ChannelMode[] = [
   'g',
   'b',
   'a',
-  'luminance'
+  'luminance',
 ]
 
 const CHANNEL_INDEX: Record<ChannelMode, number> = {
@@ -41,12 +42,10 @@ const CHANNEL_INDEX: Record<ChannelMode, number> = {
   g: 2,
   b: 3,
   a: 4,
-  luminance: 5
+  luminance: 5,
 }
 
-interface PixelReadout {
-  x: number
-  y: number
+interface PixelReadout extends Point2D {
   r: number
   g: number
   b: number
@@ -67,7 +66,7 @@ function createLoader(url: string) {
 
 function makeReader(
   data: ArrayLike<number>,
-  type: THREE.TextureDataType
+  type: THREE.TextureDataType,
 ): (index: number) => number {
   if (type === THREE.HalfFloatType) {
     return (index) => THREE.DataUtils.fromHalfFloat(data[index])
@@ -76,7 +75,7 @@ function makeReader(
 }
 
 function loadHdrTexture(
-  url: string
+  url: string,
 ): Promise<{ texture: THREE.DataTexture; gamut: GamutName }> {
   return new Promise((resolve, reject) => {
     createLoader(url).load(
@@ -85,11 +84,11 @@ function loadHdrTexture(
         const chromaticities = (texData as ExrTexData).header?.chromaticities
         resolve({
           texture,
-          gamut: detectGamutFromChromaticities(chromaticities)
+          gamut: detectGamutFromChromaticities(chromaticities),
         })
       },
       undefined,
-      reject
+      reject,
     )
   })
 }
@@ -107,6 +106,8 @@ export function useHdrViewer() {
   const stats = ref<ImageStats | null>(null)
   const histograms = shallowRef<ChannelHistograms | null>(null)
   const pixel = ref<PixelReadout | null>(null)
+  const fitted = ref(true)
+  const pixelScale = ref<number | null>(null)
 
   const histogram = computed<Uint32Array | null>(() => {
     const channelHistograms = histograms.value
@@ -158,7 +159,7 @@ export function useHdrViewer() {
     const el = containerRef.value
     return {
       width: el?.clientWidth || 1,
-      height: el?.clientHeight || 1
+      height: el?.clientHeight || 1,
     }
   }
 
@@ -174,14 +175,51 @@ export function useHdrViewer() {
     camera.updateProjectionMatrix()
   }
 
+  function syncPixelScale() {
+    if (!camera || !imageHeight) return
+    pixelScale.value = (containerSize().height * camera.zoom) / imageHeight
+  }
+
+  function fitZoom() {
+    const { width, height } = containerSize()
+    return Math.min(1, width / height / imageAspect)
+  }
+
+  function setCameraZoom(zoom: number) {
+    if (!camera) return
+    const floor = Math.min(MIN_ZOOM, fitZoom())
+    camera.zoom = THREE.MathUtils.clamp(zoom, floor, MAX_ZOOM)
+    camera.updateProjectionMatrix()
+    syncPixelScale()
+    requestRender()
+  }
+
   function fitView() {
     if (!camera) return
-    const { width, height } = containerSize()
-    const containerAspect = width / height
-    camera.zoom = Math.min(1, containerAspect / imageAspect)
     camera.position.set(0, 0, 1)
-    camera.updateProjectionMatrix()
-    requestRender()
+    fitted.value = true
+    setCameraZoom(fitZoom())
+  }
+
+  function leaveFit(zoom: number) {
+    if (!camera) return
+    const before = camera.zoom
+    setCameraZoom(zoom)
+    if (camera.zoom !== before) fitted.value = false
+  }
+
+  function zoomForPixelScale(scale: number) {
+    return (scale * imageHeight) / containerSize().height
+  }
+
+  function zoomBy(factor: number) {
+    if (camera) leaveFit(camera.zoom * factor)
+  }
+
+  function zoomToPixelScale(scale: number) {
+    if (!imageHeight) return
+    fitted.value = false
+    setCameraZoom(zoomForPixelScale(scale))
   }
 
   function applyUniforms() {
@@ -201,7 +239,7 @@ export function useHdrViewer() {
       m[5],
       m[6],
       m[7],
-      m[8]
+      m[8],
     )
     requestRender()
   }
@@ -230,8 +268,8 @@ export function useHdrViewer() {
         uClipWarnings: { value: false },
         uClipRange: { value: new THREE.Vector2(0, 1) },
         uCheckerboard: { value: true },
-        uCheckerSize: { value: CHECKER_CSS_PX * renderer.getPixelRatio() }
-      }
+        uCheckerSize: { value: CHECKER_CSS_PX * renderer.getPixelRatio() },
+      },
     })
 
     mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material)
@@ -239,10 +277,14 @@ export function useHdrViewer() {
   }
 
   function resize() {
-    if (!renderer) return
+    const el = containerRef.value
+    if (!renderer || !el?.clientWidth || !el.clientHeight) return
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
+    if (fitted.value) fitView()
+    else if (pixelScale.value !== null)
+      setCameraZoom(zoomForPixelScale(pixelScale.value))
     requestRender()
   }
 
@@ -269,7 +311,7 @@ export function useHdrViewer() {
     histograms.value = computeChannelHistograms(
       readSample,
       data.length,
-      imageChannels
+      imageChannels,
     )
   }
 
@@ -320,47 +362,53 @@ export function useHdrViewer() {
   function onWheel(event: WheelEvent) {
     if (!camera) return
     event.preventDefault()
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = THREE.MathUtils.clamp(
-      camera.zoom * factor,
-      MIN_ZOOM,
-      MAX_ZOOM
-    )
-    camera.zoom = nextZoom
-    camera.updateProjectionMatrix()
-    requestRender()
+    zoomBy(Math.exp(-event.deltaY * 0.001))
   }
 
-  let dragStart: { x: number; y: number; camX: number; camY: number } | null =
-    null
+  let dragStart:
+    | (Point2D & { camX: number; camY: number; pointerId: number })
+    | null = null
 
   function onPointerDown(event: PointerEvent) {
-    if (!camera) return
+    if (!camera || dragStart) return
     dragStart = {
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       camX: camera.position.x,
-      camY: camera.position.y
+      camY: camera.position.y,
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!camera || !dragStart) return
+    if (!camera || event.pointerId !== dragStart?.pointerId) return
+    if (event.buttons === 0) {
+      endDrag()
+      return
+    }
     const { height } = containerSize()
     const worldPerPixel = 1 / (height * camera.zoom)
     camera.position.x =
       dragStart.camX - (event.clientX - dragStart.x) * worldPerPixel
     camera.position.y =
       dragStart.camY + (event.clientY - dragStart.y) * worldPerPixel
+    if (event.clientX !== dragStart.x || event.clientY !== dragStart.y)
+      fitted.value = false
     requestRender()
   }
 
-  function onPointerUp() {
+  function onPointerUp(event: PointerEvent) {
+    if (event.pointerId === dragStart?.pointerId) endDrag()
+  }
+
+  function endDrag() {
     dragStart = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
   }
 
   function onHoverMove(event: PointerEvent) {
@@ -377,12 +425,12 @@ export function useHdrViewer() {
     const col = THREE.MathUtils.clamp(
       Math.floor(hit.uv.x * imageWidth),
       0,
-      imageWidth - 1
+      imageWidth - 1,
     )
     const row = THREE.MathUtils.clamp(
       Math.floor(hit.uv.y * imageHeight),
       0,
-      imageHeight - 1
+      imageHeight - 1,
     )
     const base = (row * imageWidth + col) * imageChannels
     pixel.value = {
@@ -391,7 +439,7 @@ export function useHdrViewer() {
       r: readSample(base),
       g: readSample(base + 1),
       b: readSample(base + 2),
-      a: imageChannels === 4 ? readSample(base + 3) : null
+      a: imageChannels === 4 ? readSample(base + 3) : null,
     }
   }
 
@@ -402,6 +450,7 @@ export function useHdrViewer() {
   function dispose() {
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
 
     if (renderer) {
       renderer.domElement.removeEventListener('wheel', onWheel)
@@ -426,7 +475,7 @@ export function useHdrViewer() {
 
   watch(
     [exposureStops, dither, clipWarnings, checkerboard, gamut, channel],
-    applyUniforms
+    applyUniforms,
   )
 
   onUnmounted(dispose)
@@ -444,9 +493,13 @@ export function useHdrViewer() {
     stats,
     histogram,
     pixel,
+    fitted,
+    pixelScale,
     mount,
     dispose,
     fitView,
-    normalizeExposure
+    zoomBy,
+    zoomToPixelScale,
+    normalizeExposure,
   }
 }

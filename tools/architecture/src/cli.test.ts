@@ -3,13 +3,14 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
-import { buildCatalog, parseCodeowners } from './catalog'
+import { buildCatalog, importEdges, parseCodeowners } from './catalog'
 import { formatReport, main, runArchitecture } from './cli'
 import { loadArchitectureConfiguration } from './records'
 
@@ -22,24 +23,19 @@ const record = {
   id: 'images',
   capability: 'Images',
   description: 'Image fixture',
-  modules: [
-    { path: 'src/images/**', role: 'domain' },
-    { path: 'src/imageView.vue', role: 'presentation' }
-  ],
+  modules: [{ path: 'src/images/**' }, { path: 'src/imageView.vue' }],
   publicEntryPoints: ['src/images/index.ts'],
-  allowedDependencies: [],
-  allowedConsumers: [],
   characterizationScenarios: [
-    { name: 'keeps its contract', checks: ['src/images/index.test.ts'] }
+    { name: 'keeps its contract', checks: ['src/images/index.test.ts'] },
   ],
   adrs: [],
   compatibilityPromises: ['keeps its contract'],
-  deepImports: 'enforced'
+  deepImports: 'enforced',
 }
 
 function createRepository(
   overrides: Record<string, unknown> = {},
-  files: Record<string, string> = {}
+  files: Record<string, string> = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'comfyui-architecture-'))
   roots.push(root)
@@ -50,12 +46,12 @@ function createRepository(
     'src/imageView.vue': '<template />',
     'docs/architecture/domains/records/images.domain.json': JSON.stringify({
       ...record,
-      ...overrides
+      ...overrides,
     }),
     'docs/architecture/domains/exceptions.json': JSON.stringify({
-      exceptions: []
+      exceptions: [],
     }),
-    ...files
+    ...files,
   }
   for (const [filename, text] of Object.entries(contents)) {
     mkdirSync(dirname(join(root, filename)), { recursive: true })
@@ -69,45 +65,105 @@ describe('loadArchitectureConfiguration', () => {
     {
       name: 'an unknown record field',
       overrides: { owners: ['@images-team'] },
-      error: 'Unrecognized key: "owners"'
+      error: 'Unrecognized key: "owners"',
     },
     {
       name: 'a glob other than a trailing /**',
-      overrides: { modules: [{ path: 'src/images/*.ts', role: 'domain' }] },
-      error: 'must be a src/ file or a src/ directory ending in /**'
+      overrides: { modules: [{ path: 'src/images/*.ts' }] },
+      error: 'must be a file or a directory ending in /** under src/',
     },
     {
-      name: 'an unknown domain reference',
-      overrides: { allowedDependencies: ['media'] },
-      error: 'images references unknown domain media'
+      name: 'a claim on all of src',
+      overrides: { modules: [{ path: 'src/**' }] },
+      error: 'must be a file or a directory ending in /** under src/',
+    },
+    {
+      name: 'a package path outside the package src directory',
+      overrides: {
+        modules: [{ path: 'packages/widgets/vite.config.ts' }],
+      },
+      error: 'must be a file or a directory ending in /** under src/',
     },
     {
       name: 'a module path claimed twice',
       overrides: {
-        modules: [
-          ...record.modules,
-          { path: 'src/images/**', role: 'application' }
-        ]
+        modules: [...record.modules, { path: 'src/images/**' }],
       },
-      error: 'src/images/** is claimed by more than one module'
+      error: 'src/images/** is claimed by more than one module',
     },
     {
       name: 'a missing characterization check',
       overrides: {
-        characterizationScenarios: [{ name: 'x', checks: ['src/gone.test.ts'] }]
+        characterizationScenarios: [
+          { name: 'x', checks: ['src/gone.test.ts'] },
+        ],
       },
-      error: 'images references missing file src/gone.test.ts'
+      error: 'images references missing file src/gone.test.ts',
     },
     {
       name: 'a public entry point outside the domain',
       overrides: { publicEntryPoints: ['src/other.ts'] },
-      error: 'public entry point is outside its modules'
-    }
+      error: 'public entry point is outside its modules',
+    },
+    {
+      name: 'a stylesheet entry point outside the domain',
+      overrides: { publicEntryPoints: ['src/other.css'] },
+      error: 'public entry point is outside its modules',
+    },
   ])('rejects $name', ({ overrides, error }) => {
-    const root = createRepository(overrides, { 'src/other.ts': '' })
+    const root = createRepository(overrides, {
+      'src/other.ts': '',
+      'src/other.css': '',
+    })
     expect(loadArchitectureConfiguration(root)).toEqual({
       ok: false,
-      errors: [expect.stringContaining(error)]
+      errors: [expect.stringContaining(error)],
+    })
+  })
+
+  it('accepts a public stylesheet within the domain modules', () => {
+    const root = createRepository(
+      { publicEntryPoints: ['src/images/style.css'] },
+      { 'src/images/style.css': '' },
+    )
+
+    expect(loadArchitectureConfiguration(root).ok).toBe(true)
+  })
+
+  it('gives each unlisted test the domain of its sibling source file, or else of the longest file path its name extends', () => {
+    const root = createRepository(
+      {},
+      {
+        'src/imageView.test.ts': '',
+        'src/imageView.compact.vue': '<template />',
+        'src/imageView.compact.test.ts': '',
+        'src/imageView.compact.cloud.test.ts': '',
+        'src/imageView.unlisted.ts': '',
+        'src/imageView.unlisted.test.ts': '',
+        'src/imageViewer.test.ts': '',
+        'docs/architecture/domains/records/compact.domain.json': JSON.stringify(
+          {
+            ...record,
+            id: 'compact',
+            modules: [{ path: 'src/imageView.compact.vue' }],
+            publicEntryPoints: [],
+          },
+        ),
+      },
+    )
+    const config = loadValidConfiguration(root)
+    expect(
+      Object.fromEntries(
+        [...config.claims].map(([file, claim]) => [file, claim.record.id]),
+      ),
+    ).toEqual({
+      'src/images/index.ts': 'images',
+      'src/images/index.test.ts': 'images',
+      'src/imageView.vue': 'images',
+      'src/imageView.test.ts': 'images',
+      'src/imageView.compact.vue': 'compact',
+      'src/imageView.compact.test.ts': 'compact',
+      'src/imageView.compact.cloud.test.ts': 'compact',
     })
   })
 
@@ -116,19 +172,19 @@ describe('loadArchitectureConfiguration', () => {
       {},
       {
         'docs/architecture/domains/records/broken.domain.json': '{',
-        'docs/architecture/domains/exceptions.json': '[]'
-      }
+        'docs/architecture/domains/exceptions.json': '[]',
+      },
     )
     expect(loadArchitectureConfiguration(root)).toEqual({
       ok: false,
       errors: [
         expect.stringContaining(
-          'Could not parse docs/architecture/domains/records/broken.domain.json as JSON'
+          'Could not parse docs/architecture/domains/records/broken.domain.json as JSON',
         ),
         expect.stringContaining(
-          'docs/architecture/domains/exceptions.json is invalid'
-        )
-      ]
+          'docs/architecture/domains/exceptions.json is invalid',
+        ),
+      ],
     })
   })
 })
@@ -138,11 +194,11 @@ describe('runArchitecture', () => {
     const root = createRepository()
     expect(runArchitecture(root, 'update')).toEqual({
       errors: [],
-      warnings: []
+      warnings: [],
     })
     expect(runArchitecture(root, 'check')).toEqual({
       errors: [],
-      warnings: []
+      warnings: [],
     })
   })
 
@@ -152,24 +208,45 @@ describe('runArchitecture', () => {
     expect(
       readFileSync(
         join(root, 'docs/architecture/domains/boundaries.json'),
-        'utf8'
-      )
-    ).toContain('"patterns": ["src/images/**"]')
+        'utf8',
+      ),
+    ).toContain('"patterns": ["src/images/**", "src/imageView.vue"]')
   })
 
   it('warns about unclassified files and stale or redundant module paths without failing', () => {
-    const file = 'docs/architecture/domains/records/images.domain.json'
+    const images = 'docs/architecture/domains/records/images.domain.json'
+    const viewer = 'docs/architecture/domains/records/viewer.domain.json'
     const root = createRepository(
       {
         modules: [
           ...record.modules,
-          { path: 'src/gone/**', role: 'domain' },
-          { path: 'src/images/index.ts', role: 'application' },
-          { path: 'src/images/index.test.ts', role: 'application' },
-          { path: 'src/images/extra/**', role: 'domain' }
-        ]
+          { path: 'src/gone/**' },
+          { path: 'src/images/extra/**' },
+          { path: 'src/images/hidden/a.ts' },
+          { path: 'src/images/view.wide.ts' },
+          { path: 'src/images/view.cloud.test.ts' },
+        ],
       },
-      { 'src/brandNew.ts': '', 'src/images/extra/a.ts': '' }
+      {
+        'src/images/view.ts': '',
+        'src/images/view.test.ts': '',
+        'src/images/view.cloud.test.ts': '',
+        'src/images/view.wide.ts': '',
+        'src/images/view.wide.cloud.test.ts': '',
+        'src/brandNew.ts': '',
+        'src/images/extra/a.ts': '',
+        'src/images/hidden/a.ts': '',
+        [viewer]: JSON.stringify({
+          ...record,
+          id: 'viewer',
+          modules: [
+            { path: 'src/images/hidden/**' },
+            { path: 'src/images/view.ts' },
+            { path: 'src/images/view.test.ts' },
+          ],
+          publicEntryPoints: [],
+        }),
+      },
     )
     runArchitecture(root, 'update')
     expect(runArchitecture(root, 'check')).toEqual({
@@ -177,37 +254,45 @@ describe('runArchitecture', () => {
       warnings: [
         {
           message: expect.stringContaining(
-            'images path claims no source files because more specific paths claim all of them: src/images/**'
+            'images path matches no source files: src/gone/**',
           ),
-          file
+          file: images,
         },
         {
           message: expect.stringContaining(
-            'images path matches no source files: src/gone/**'
+            'viewer path claims no source files because more specific paths claim all of them: src/images/hidden/**',
           ),
-          file
+          file: viewer,
         },
         {
           message: expect.stringContaining(
-            'images path repeats the role of the enclosing src/images/**: src/images/extra/**'
+            'images path repeats the domain of the enclosing src/images/**: src/images/extra/**',
           ),
-          file
+          file: images,
         },
         {
           message: expect.stringContaining(
-            'src/brandNew.ts is not claimed by any domain'
+            'viewer path repeats the domain of its subject src/images/view.ts: src/images/view.test.ts',
           ),
-          file: 'src/brandNew.ts'
-        }
-      ]
+          file: viewer,
+        },
+        {
+          message: expect.stringContaining(
+            'src/brandNew.ts is not claimed by any domain',
+          ),
+          file: 'src/brandNew.ts',
+        },
+      ],
     })
   })
 
   it('reports invalid records as errors instead of throwing', () => {
-    const root = createRepository({ allowedDependencies: ['media'] })
+    const root = createRepository({
+      characterizationScenarios: [{ name: 'x', checks: ['src/gone.test.ts'] }],
+    })
     expect(runArchitecture(root, 'check')).toEqual({
-      errors: ['images references unknown domain media'],
-      warnings: []
+      errors: ['images references missing file src/gone.test.ts'],
+      warnings: [],
     })
   })
 
@@ -216,10 +301,10 @@ describe('runArchitecture', () => {
     runArchitecture(root, 'update')
     writeFileSync(
       join(root, 'docs/architecture/domains/records/images.domain.json'),
-      JSON.stringify({ ...record, deepImports: 'inventory' })
+      JSON.stringify({ ...record, deepImports: 'inventory' }),
     )
     expect(runArchitecture(root, 'check').errors).toEqual([
-      'docs/architecture/domains/boundaries.json is out of date; run pnpm architecture:update'
+      'docs/architecture/domains/boundaries.json is out of date; run pnpm architecture:update',
     ])
   })
 
@@ -228,14 +313,14 @@ describe('runArchitecture', () => {
       {},
       {
         'src/legacy.ts':
-          '// fallow-ignore-next-line boundary-violation\nimport "./images/internal"'
-      }
+          '// fallow-ignore-next-line boundary-violation\nimport "./images/internal"',
+      },
     )
     runArchitecture(root, 'update')
     expect(runArchitecture(root, 'check').errors).toEqual([
       expect.stringContaining(
-        'anonymous-suppression:src/legacy.ts:boundary-violation#1 is a new architecture suppression'
-      )
+        'anonymous-suppression:src/legacy.ts:boundary-violation#1 is a new architecture suppression',
+      ),
     ])
   })
 })
@@ -257,18 +342,18 @@ describe('main', () => {
     {
       name: 'two modes',
       args: ['--check', '--update'],
-      error: 'Pass exactly one of'
+      error: 'Pass exactly one of',
     },
     {
       name: 'an unknown option',
       args: ['--chek'],
-      error: "Could not parse arguments: Unknown option '--chek'"
+      error: "Could not parse arguments: Unknown option '--chek'",
     },
     {
       name: 'an empty --report path',
       args: ['--check', '--report='],
-      error: '--report requires a file path'
-    }
+      error: '--report requires a file path',
+    },
   ])('reports $name as an error', ({ args, error }) => {
     const { exitCode, output } = runMain(args, createRepository())
     expect(exitCode).toBe(1)
@@ -292,24 +377,26 @@ describe('main', () => {
     const reportFile = join(reportDirectory, 'report.md')
     const { exitCode, summary } = runMain(
       ['--check', '--report', reportFile],
-      root
+      root,
     )
     expect(exitCode).toBe(0)
     expect(summary).toBe('Architecture check passed with 1 warning(s)\n')
     expect(readFileSync(reportFile, 'utf8')).toContain(
-      '- src/brandNew.ts is not claimed by any domain'
+      '- src/brandNew.ts is not claimed by any domain',
     )
   })
 
   it('writes the errors to --report when the check fails', () => {
-    const root = createRepository({ allowedDependencies: ['media'] })
+    const root = createRepository({
+      characterizationScenarios: [{ name: 'x', checks: ['src/gone.test.ts'] }],
+    })
     const reportDirectory = mkdtempSync(join(tmpdir(), 'architecture-report-'))
     roots.push(reportDirectory)
     const reportFile = join(reportDirectory, 'report.md')
     const { exitCode } = runMain(['--check', '--report', reportFile], root)
     expect(exitCode).toBe(1)
     expect(readFileSync(reportFile, 'utf8')).toBe(
-      '### Errors (1)\n\n- images references unknown domain media\n'
+      '### Errors (1)\n\n- images references missing file src/gone.test.ts\n',
     )
   })
 
@@ -318,7 +405,7 @@ describe('main', () => {
     runArchitecture(root, 'update')
     const { exitCode, output } = runMain(
       ['--check', '--report', join(root, 'missing/report.md')],
-      root
+      root,
     )
     expect(exitCode).toBe(1)
     expect(output).toContain('Could not write')
@@ -328,12 +415,12 @@ describe('main', () => {
 describe('formatReport', () => {
   const report = {
     errors: ['records/a.json is invalid:\n  id: 100% wrong'],
-    warnings: [{ message: 'src/new.ts is unclaimed', file: 'src/new.ts' }]
+    warnings: [{ message: 'src/new.ts is unclaimed', file: 'src/new.ts' }],
   }
 
   it('lists warnings and errors as plain text', () => {
     expect(formatReport(report, 'text')).toBe(
-      'Warnings (1):\n- src/new.ts is unclaimed\nErrors (1):\n- records/a.json is invalid:\n  id: 100% wrong\n'
+      'Warnings (1):\n- src/new.ts is unclaimed\nErrors (1):\n- records/a.json is invalid:\n  id: 100% wrong\n',
     )
   })
 
@@ -342,34 +429,34 @@ describe('formatReport', () => {
       formatReport(
         {
           errors: [],
-          warnings: [{ message: 'unclaimed', file: 'src/a,b:c%.ts' }]
+          warnings: [{ message: 'unclaimed', file: 'src/a,b:c%.ts' }],
         },
-        'github'
-      )
+        'github',
+      ),
     ).toBe('::warning file=src/a%2Cb%3Ac%25.ts,title=Architecture::unclaimed\n')
   })
 
   it('emits one escaped GitHub Actions annotation per finding', () => {
     expect(formatReport(report, 'github')).toBe(
       '::warning file=src/new.ts,title=Architecture::src/new.ts is unclaimed\n' +
-        '::error title=Architecture::records/a.json is invalid:%0A  id: 100%25 wrong\n'
+        '::error title=Architecture::records/a.json is invalid:%0A  id: 100%25 wrong\n',
     )
   })
 
   it('renders errors and warnings as Markdown lists', () => {
     expect(formatReport(report, 'markdown')).toBe(
       '### Errors (1)\n\n- records/a.json is invalid:\n    id: 100% wrong\n\n' +
-        '### Warnings (1)\n\n- src/new.ts is unclaimed\n'
+        '### Warnings (1)\n\n- src/new.ts is unclaimed\n',
     )
   })
 
   it.for([
     { count: 50, lastLine: '- src/file49.ts is unclaimed' },
-    { count: 51, lastLine: '- …and 1 more' }
+    { count: 51, lastLine: '- …and 1 more' },
   ])('lists at most 50 of $count findings', ({ count, lastLine }) => {
     const warnings = Array.from({ length: count }, (_, i) => ({
       message: `src/file${i}.ts is unclaimed`,
-      file: `src/file${i}.ts`
+      file: `src/file${i}.ts`,
     }))
     const lines = formatReport({ errors: [], warnings }, 'markdown')
       .trimEnd()
@@ -384,24 +471,25 @@ describe('formatReport', () => {
       name: 'an HTML comment that could close the PR report section',
       message: 'src/<!-- section:architecture:end -->&.ts is unclaimed',
       rendered:
-        '- src/&lt;!-- section:architecture:end --&gt;&amp;.ts is unclaimed'
+        '- src/&lt;!-- section:architecture:end --&gt;&amp;.ts is unclaimed',
     },
     {
       name: 'underscores in a __mocks__ directory',
       message: 'src/composables/__mocks__/useAppMode.ts is unclaimed',
-      rendered: '- src/composables/\\_\\_mocks\\_\\_/useAppMode.ts is unclaimed'
+      rendered:
+        '- src/composables/\\_\\_mocks\\_\\_/useAppMode.ts is unclaimed',
     },
     {
       name: 'a ** glob in a stale module path',
       message: 'minimap path matches no source files: src/minimap/**',
-      rendered: '- minimap path matches no source files: src/minimap/\\*\\*'
-    }
+      rendered: '- minimap path matches no source files: src/minimap/\\*\\*',
+    },
   ])('escapes $name', ({ message, rendered }) => {
     expect(
       formatReport(
         { errors: [], warnings: [{ message, file: 'src/x.ts' }] },
-        'markdown'
-      )
+        'markdown',
+      ),
     ).toContain(rendered)
   })
 
@@ -421,11 +509,12 @@ describe('buildCatalog', () => {
     const root = createRepository()
     const catalog = buildCatalog(
       loadValidConfiguration(root),
-      parseCodeowners('/src/ @fallback\n/src/images/ @images-team\n')
+      parseCodeowners('/src/ @fallback\n/src/images/ @images-team\n'),
+      [],
     )
     expect(catalog.domains[0].modules).toEqual([
-      { path: 'src/images/**', role: 'domain', owners: ['@images-team'] },
-      { path: 'src/imageView.vue', role: 'presentation', owners: ['@fallback'] }
+      { path: 'src/images/**', owners: ['@images-team'] },
+      { path: 'src/imageView.vue', owners: ['@fallback'] },
     ])
   })
 
@@ -437,47 +526,104 @@ describe('buildCatalog', () => {
         'docs/architecture/domains/records/viewer.domain.json': JSON.stringify({
           ...record,
           id: 'viewer',
-          modules: [{ path: 'src/images/viewer/**', role: 'presentation' }],
-          publicEntryPoints: []
-        })
-      }
+          modules: [{ path: 'src/images/viewer/**' }],
+          publicEntryPoints: [],
+        }),
+      },
     )
     const catalog = buildCatalog(
       loadValidConfiguration(root),
       parseCodeowners(
-        '/src/images/ @images-team\n/src/images/viewer/ @viewer-team\n'
-      )
+        '/src/images/ @images-team\n/src/images/viewer/ @viewer-team\n',
+      ),
+      [],
     )
     expect(
       catalog.domains.map(({ id, sourceFileCount, modules }) => ({
         id,
         sourceFileCount,
-        owners: modules[0].owners
-      }))
+        owners: modules[0].owners,
+      })),
     ).toEqual([
       { id: 'images', sourceFileCount: 3, owners: ['@images-team'] },
-      { id: 'viewer', sourceFileCount: 1, owners: ['@viewer-team'] }
+      { id: 'viewer', sourceFileCount: 1, owners: ['@viewer-team'] },
     ])
   })
 
-  it('reports source coverage from directory and exact module paths', () => {
+  it('reports the imports each domain makes into other domains from the Fallow module graph', () => {
     const root = createRepository(
       {},
       {
-        'src/zeta.tsx': '',
-        'src/imageView.test.ts': '',
-        'src/images/nested/deep.vue': '<template />',
-        'src/README.md': '',
-        'apps/desktop/main.ts': ''
-      }
+        'src/images/viewer/Viewer.vue': '<template />',
+        'src/zeta.ts': '',
+        'docs/architecture/domains/records/viewer.domain.json': JSON.stringify({
+          ...record,
+          id: 'viewer',
+          modules: [{ path: 'src/images/viewer/**' }],
+          publicEntryPoints: [],
+        }),
+      },
     )
-    const catalog = buildCatalog(loadValidConfiguration(root), [])
-    expect(catalog.domains[0].sourceFileCount).toBe(4)
-    expect(catalog.coverage).toEqual({
-      total: 6,
-      classified: 4,
-      unclassified: 2,
-      unclassifiedFiles: ['src/imageView.test.ts', 'src/zeta.tsx']
-    })
+    const dot = [
+      'digraph fallow {',
+      '  n0 [label="src/images/viewer/Viewer.vue", fillcolor="#30a46c"];',
+      '  n1 [label="src/images/index.ts", fillcolor="#30a46c"];',
+      '  n2 [label="src/imageView.vue", fillcolor="#30a46c"];',
+      '  n3 [label="src/zeta.ts", fillcolor="#30a46c"];',
+      '  n4 [label="src/images/index.test.ts", fillcolor="#30a46c"];',
+      '  n0 -> n1;',
+      '  n0 -> n2;',
+      '  n0 -> n3;',
+      '  n4 -> n1;',
+      '  n1 -> n0;',
+      '}',
+    ].join('\n')
+    const catalog = buildCatalog(
+      loadValidConfiguration(root),
+      [],
+      importEdges(dot),
+    )
+    expect(
+      catalog.domains.map(({ id, dependencies }) => ({ id, dependencies })),
+    ).toEqual([
+      { id: 'images', dependencies: [{ domain: 'viewer', imports: 1 }] },
+      { id: 'viewer', dependencies: [{ domain: 'images', imports: 2 }] },
+    ])
   })
+
+  it.for(['packages', 'tools'])(
+    'reports coverage of src and %s source from directory and exact module paths',
+    (workspace) => {
+      const root = createRepository(
+        {
+          modules: [
+            ...record.modules,
+            { path: `${workspace}/widgets/src/index.ts` },
+          ],
+        },
+        {
+          'src/zeta.tsx': '',
+          'src/imageViewer.test.ts': '',
+          'src/images/nested/deep.vue': '<template />',
+          'src/README.md': '',
+          'apps/desktop/main.ts': '',
+          [`${workspace}/widgets/src/index.ts`]: '',
+          [`${workspace}/widgets/src/legacy.ts`]: '',
+          [`${workspace}/widgets/vite.config.ts`]: '',
+        },
+      )
+      const catalog = buildCatalog(loadValidConfiguration(root), [], [])
+      expect(catalog.domains[0].sourceFileCount).toBe(5)
+      expect(catalog.coverage).toEqual({
+        total: 8,
+        classified: 5,
+        unclassified: 3,
+        unclassifiedFiles: [
+          `${workspace}/widgets/src/legacy.ts`,
+          'src/imageViewer.test.ts',
+          'src/zeta.tsx',
+        ].sort(),
+      })
+    },
+  )
 })

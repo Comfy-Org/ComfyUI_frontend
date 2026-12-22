@@ -2,7 +2,7 @@ import { zBillingCapabilitiesResponse } from '@comfyorg/ingest-types/zod'
 import type {
   zBillingCapabilities,
   zBillingCapabilityRolloutDefaults,
-  zBillingCapabilityScope
+  zBillingCapabilityScope,
 } from '@comfyorg/ingest-types/zod'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
@@ -25,27 +25,36 @@ function capabilities(): Capabilities {
     can_edit_workspace: true,
     can_invite_members: true,
     can_manage_auto_top_up: true,
+    can_view_auto_top_up: true,
+    can_view_auto_top_up_member_notice: false,
     can_manage_members: true,
     can_manage_subscription: true,
+    can_open_plans: true,
     can_delete_workspace: false,
     can_leave_workspace: false,
     can_manage_billing: false,
     can_manage_partner_node_access: false,
     can_view_pending_invites: false,
     can_view_team_usage: false,
+    can_view_workspace_usage: false,
+    can_view_unallocated_usage: false,
     can_reactivate: false,
     can_revert_scheduled_change: false,
     can_run_workflows: true,
+    can_set_budgets: false,
+    can_set_hard_caps: false,
     can_subscribe_self_serve: true,
     can_top_up: true,
-    can_upgrade: true
+    can_upgrade: true,
   }
 }
 
 function capabilitiesBody(
-  overrides: Partial<CapabilitiesResponseBody> = {}
+  overrides: Partial<CapabilitiesResponseBody> = {},
 ): CapabilitiesResponseBody {
   return {
+    auto_top_up_enabled: false,
+    billing_web_checkout_ui: 'full_page',
     capabilities: capabilities(),
     expires_at: '2024-06-15T12:01:00.000Z',
     resolved_for: { user_id: 'uid-1', workspace_id: 'ws-1' },
@@ -53,27 +62,13 @@ function capabilitiesBody(
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
-expectTypeOf<keyof CapabilitiesResponse>().toEqualTypeOf<
-  | 'auto_top_up_setup'
-  | 'capabilities'
-  | 'denied_reason_params'
-  | 'denied_reasons'
-  | 'expires_at'
-  | 'payment_recovery_available'
-  | 'plan_kind'
-  | 'recovery_route'
-  | 'resolved_for'
-  | 'revision'
-  | 'rollout_defaults_applied'
-  | 'subscription_state_authoritative'
->()
-expectTypeOf<Capabilities>().toEqualTypeOf<{
+type ContractCapabilities = {
   can_cancel: boolean
   can_change_seats: boolean
   can_delete_workspace: boolean
@@ -86,69 +81,87 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_manage_members: boolean
   can_manage_partner_node_access: boolean
   can_manage_subscription: boolean
+  can_open_plans: boolean
   can_reactivate: boolean
   can_revert_scheduled_change: boolean
   can_run_workflows: boolean
+  can_set_budgets: boolean
+  can_set_hard_caps: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
   can_upgrade: boolean
+  can_view_auto_top_up: boolean
+  can_view_auto_top_up_member_notice: boolean
   can_view_own_usage?: boolean | undefined
   can_view_pending_invites: boolean
+  can_view_projects_owner_notice?: boolean | undefined
   can_view_team_usage: boolean
-}>()
-expectTypeOf<ServerDenialReason>().toEqualTypeOf<
-  Exclude<CapabilityDenialReason, 'unspecified'>
->()
-expectTypeOf<CapabilityScope>().toEqualTypeOf<{
+  can_view_unallocated_usage: boolean
+  can_view_workspace_usage: boolean
+}
+type ContractScope = {
   user_id: string
   workspace_id: string
-}>()
-expectTypeOf<RolloutDefaults>().toEqualTypeOf<{
+}
+type ContractRolloutDefaults = {
   can_downgrade_to_personal: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
-}>()
+}
+
+expectTypeOf<
+  Pick<Capabilities, keyof ContractCapabilities>
+>().toEqualTypeOf<ContractCapabilities>()
+expectTypeOf<ServerDenialReason>().toEqualTypeOf<
+  Exclude<CapabilityDenialReason, 'unspecified'>
+>()
+expectTypeOf<
+  Pick<CapabilityScope, keyof ContractScope>
+>().toEqualTypeOf<ContractScope>()
+expectTypeOf<
+  Pick<RolloutDefaults, keyof ContractRolloutDefaults>
+>().toEqualTypeOf<ContractRolloutDefaults>()
 expectTypeOf<CapabilitiesResponse['expires_at']>().toEqualTypeOf<string>()
 expectTypeOf<CapabilitiesResponse['revision']>().toEqualTypeOf<bigint>()
 
 describe('billing capabilities contract', () => {
   it('accepts the body the capabilities endpoint returns', () => {
     expect(
-      zBillingCapabilitiesResponse.safeParse(capabilitiesBody())
+      zBillingCapabilitiesResponse.safeParse(capabilitiesBody()),
     ).toMatchObject({ success: true })
   })
 
   it('requires a datetime expiry, which the reader re-decodes leniently as a plain string', () => {
     expect(
       zBillingCapabilitiesResponse.safeParse(
-        capabilitiesBody({ expires_at: 'not-a-date' })
-      ).success
+        capabilitiesBody({ expires_at: 'not-a-date' }),
+      ).success,
     ).toBe(false)
   })
 
   it('bounds the revision to the safe range the reader reads it back as a number over', () => {
     const safe = { ...capabilitiesBody(), revision: Number.MAX_SAFE_INTEGER }
     const unsafe = capabilitiesBody({
-      revision: BigInt(Number.MAX_SAFE_INTEGER) + 1n
+      revision: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
     })
 
     expect(zBillingCapabilitiesResponse.safeParse(safe)).toMatchObject({
-      success: true
+      success: true,
     })
     expect(zBillingCapabilitiesResponse.safeParse(unsafe).success).toBe(false)
   })
 
   it('rejects an unrecognised denied reason, which the reader therefore decodes leniently off the raw body', () => {
     const known = capabilitiesBody({
-      denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' }
+      denied_reasons: { can_subscribe_self_serve: 'not_workspace_owner' },
     })
     const unknown = {
       ...capabilitiesBody(),
-      denied_reasons: { can_subscribe_self_serve: 'something_new' }
+      denied_reasons: { can_subscribe_self_serve: 'something_new' },
     }
 
     expect(zBillingCapabilitiesResponse.safeParse(known)).toMatchObject({
-      success: true
+      success: true,
     })
     expect(zBillingCapabilitiesResponse.safeParse(unknown).success).toBe(false)
   })

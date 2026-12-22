@@ -7,27 +7,21 @@ describe('selectBillingPresentation', () => {
     expect(
       selectBillingPresentation({
         embeddedCheckoutAvailable: true,
-        billingRail: 'stripe'
-      })
+        billingRail: 'stripe',
+      }),
     ).toBe('embedded')
     expect(
       selectBillingPresentation({
         embeddedCheckoutAvailable: false,
-        billingRail: 'stripe'
-      })
+        billingRail: 'stripe',
+      }),
     ).toBe('hosted')
-    for (const billingRail of [
-      'legacy_stripe',
-      'metronome',
-      undefined
-    ] as const) {
-      expect(
-        selectBillingPresentation({
-          embeddedCheckoutAvailable: true,
-          billingRail
-        })
-      ).toBe('hosted')
-    }
+    expect(
+      selectBillingPresentation({
+        embeddedCheckoutAvailable: true,
+        billingRail: undefined,
+      }),
+    ).toBe('hosted')
   })
 
   it('follows the backend when it answered with a page and no challenge', () => {
@@ -35,16 +29,16 @@ describe('selectBillingPresentation', () => {
       selectBillingPresentation({
         embeddedCheckoutAvailable: true,
         billingRail: 'stripe',
-        hostedUrl: 'https://billing.example/pay'
-      })
+        hostedUrl: 'https://billing.example/pay',
+      }),
     ).toBe('hosted')
     expect(
       selectBillingPresentation({
         embeddedCheckoutAvailable: true,
         billingRail: 'stripe',
         hostedUrl: 'https://billing.example/pay',
-        clientSecret: 'pi_secret'
-      })
+        clientSecret: 'pi_secret',
+      }),
     ).toBe('embedded')
   })
 })

@@ -1,5 +1,5 @@
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { CORE_KEYBINDINGS } from '@/platform/keybindings/defaults'
-import { useCommandStore } from '@/stores/commandStore'
 
 export function registerCoreKeybindingCommands() {
   const commandStore = useCommandStore()

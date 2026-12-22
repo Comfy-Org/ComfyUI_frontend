@@ -10,7 +10,7 @@
           class="w-full justify-between px-4 py-1 text-sm"
         >
           <i
-            class="icon-[lucide--circle-alert] size-4 shrink-0 text-warning"
+            class="icon-[lucide--circle-alert] text-warning"
             aria-hidden="true"
           />
           <span class="flex-1 text-left text-sm text-muted-foreground">
@@ -20,8 +20,8 @@
           <i
             :class="
               cn(
-                'icon-[lucide--chevron-right] size-4 shrink-0 text-muted-foreground transition-transform',
-                isWarningExpanded && 'rotate-90'
+                'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
+                isWarningExpanded && 'rotate-90',
               )
             "
           />
@@ -49,17 +49,17 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { AssetInfo } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { ref } from 'vue'
 
-import type { AssetInfo } from '@comfyorg/ingest-types'
 import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@/components/ui/button/Button.vue'
 
 const { items } = defineProps<{
   items: AssetInfo[]

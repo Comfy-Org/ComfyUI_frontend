@@ -1,9 +1,6 @@
-import { effectScope, watch } from 'vue'
-
+import type { Dictionary } from '@comfyorg/graph-model/interfaces'
+import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import type {
   CameraConfig,
   CameraState,
@@ -12,14 +9,15 @@ import type {
   GizmoConfig,
   ModelConfig,
   SceneConfig,
-  StoredModelConfig
+  StoredModelConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { Dictionary } from '@/lib/litegraph/src/interfaces'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { effectScope, watch } from 'vue'
+
+import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import type { NodeProperty } from '@/lib/litegraph/src/LGraphNode'
-import type {
-  IBaseWidget,
-  INumericWidget
-} from '@/lib/litegraph/src/types/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
@@ -47,24 +45,24 @@ const DEFAULT_GIZMO: GizmoConfig = {
   mode: 'translate',
   position: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0 },
-  scale: { x: 1, y: 1, z: 1 }
+  scale: { x: 1, y: 1, z: 1 },
 }
 
 class Load3DConfiguration {
   constructor(
     private load3d: Load3d,
-    private properties?: Dictionary<NodeProperty | undefined>
+    private properties?: Dictionary<NodeProperty | undefined>,
   ) {}
 
   configureForSaveMesh(
     loadFolder: 'input' | 'output' | 'temp',
     filePath: string,
-    options?: { silentOnNotFound?: boolean }
+    options?: { silentOnNotFound?: boolean },
   ) {
     this.setupModelHandlingForSaveMesh(
       filePath,
       loadFolder,
-      options?.silentOnNotFound ?? false
+      options?.silentOnNotFound ?? false,
     )
     this.setupDefaultProperties()
   }
@@ -74,7 +72,7 @@ class Load3DConfiguration {
       setting.modelWidget,
       setting.loadFolder,
       setting.cameraState,
-      setting.silentOnNotFound ?? false
+      setting.silentOnNotFound ?? false,
     )
     this.setupTargetSize(setting.width, setting.height)
     this.setupReactiveHandling(setting, onModelWidgetUpdate)
@@ -83,7 +81,7 @@ class Load3DConfiguration {
 
   private setupReactiveHandling(
     setting: Load3DConfigurationSettings,
-    onModelWidgetUpdate: (value: IBaseWidget['value']) => Promise<void>
+    onModelWidgetUpdate: (value: IBaseWidget['value']) => Promise<void>,
   ): void {
     const scope = effectScope()
     scope.run(() => {
@@ -93,7 +91,7 @@ class Load3DConfiguration {
           void onModelWidgetUpdate(value)
           setting.onSceneInvalidated?.()
         },
-        { flush: 'sync' }
+        { flush: 'sync' },
       )
 
       const { width, height } = setting
@@ -104,7 +102,7 @@ class Load3DConfiguration {
             this.load3d.setTargetSize(nextWidth, nextHeight)
             setting.onSceneInvalidated?.()
           },
-          { flush: 'sync' }
+          { flush: 'sync' },
         )
       }
     })
@@ -120,16 +118,16 @@ class Load3DConfiguration {
   private setupModelHandlingForSaveMesh(
     filePath: string,
     loadFolder: 'input' | 'output' | 'temp',
-    silentOnNotFound: boolean
+    silentOnNotFound: boolean,
   ) {
     const onModelWidgetUpdate = this.createModelUpdateHandler(
       loadFolder,
       undefined,
-      silentOnNotFound
+      silentOnNotFound,
     )
 
     if (filePath) {
-      void onModelWidgetUpdate(filePath)
+      void onModelWidgetUpdate(filePath, isKeepingLoadedModel(this.load3d))
     }
   }
 
@@ -137,15 +135,20 @@ class Load3DConfiguration {
     modelWidget: IBaseWidget,
     loadFolder: string,
     cameraState?: CameraState,
-    silentOnNotFound: boolean = false
+    silentOnNotFound: boolean = false,
   ) {
     const onModelWidgetUpdate = this.createModelUpdateHandler(
       loadFolder,
       cameraState,
-      silentOnNotFound
+      silentOnNotFound,
     )
     if (modelWidget.value && modelWidget.value !== LOAD3D_NONE_MODEL) {
-      void onModelWidgetUpdate(modelWidget.value)
+      void onModelWidgetUpdate(
+        modelWidget.value,
+        isKeepingLoadedModel(this.load3d),
+      )
+    } else if (isKeepingLoadedModel(this.load3d)) {
+      this.load3d.clearModel()
     }
 
     return onModelWidgetUpdate
@@ -172,7 +175,7 @@ class Load3DConfiguration {
       showGrid: useSettingStore().get('Comfy.Load3D.ShowGrid'),
       backgroundColor:
         '#' + useSettingStore().get('Comfy.Load3D.BackgroundColor'),
-      backgroundImage: ''
+      backgroundImage: '',
     }
   }
 
@@ -183,7 +186,7 @@ class Load3DConfiguration {
 
     return {
       cameraType: useSettingStore().get('Comfy.Load3D.CameraType'),
-      fov: 35
+      fov: 35,
     }
   }
 
@@ -192,7 +195,7 @@ class Load3DConfiguration {
       enabled: false,
       hdriPath: '',
       showAsBackground: false,
-      intensity: 1
+      intensity: 1,
     }
 
     if (this.properties && 'Light Config' in this.properties) {
@@ -201,13 +204,13 @@ class Load3DConfiguration {
         intensity:
           saved.intensity ??
           useSettingStore().get('Comfy.Load3D.LightIntensity'),
-        hdri: { ...hdriDefaults, ...saved.hdri }
+        hdri: { ...hdriDefaults, ...saved.hdri },
       }
     }
 
     return {
       intensity: useSettingStore().get('Comfy.Load3D.LightIntensity'),
-      hdri: hdriDefaults
+      hdri: hdriDefaults,
     }
   }
 
@@ -220,7 +223,7 @@ class Load3DConfiguration {
       materialMode: 'original',
       showSkeleton: false,
       ...stored,
-      gizmo: { ...DEFAULT_GIZMO, ...stored?.gizmo }
+      gizmo: { ...DEFAULT_GIZMO, ...stored?.gizmo },
     }
     if (stored) stored.gizmo = config.gizmo
     return config
@@ -272,10 +275,10 @@ class Load3DConfiguration {
   private createModelUpdateHandler(
     loadFolder: string,
     cameraState?: CameraState,
-    silentOnNotFound: boolean = false
+    silentOnNotFound: boolean = false,
   ) {
     let isFirstLoad = true
-    return async (value: IBaseWidget['value']) => {
+    return async (value: IBaseWidget['value'], keepLoadedModel = false) => {
       if (!value || value === LOAD3D_NONE_MODEL) {
         this.load3d.clearModel()
         return
@@ -283,7 +286,7 @@ class Load3DConfiguration {
 
       const { filepath: filename, rootFolder: folder } = parseAnnotatedPath(
         value as string,
-        loadFolder
+        loadFolder,
       )
 
       this.setResourceFolder(filename)
@@ -291,9 +294,14 @@ class Load3DConfiguration {
       const modelUrl = api.apiURL(
         Load3dUtils.getResourceURL(
           ...Load3dUtils.splitFilePath(filename),
-          folder
-        )
+          folder,
+        ),
       )
+
+      if (keepLoadedModel && this.isShowingModel(modelUrl)) {
+        isFirstLoad = false
+        return
+      }
 
       const outcome = await this.load3d.loadModel(modelUrl, filename)
       reportLoadModelOutcome(outcome, { silentOnNotFound })
@@ -313,6 +321,14 @@ class Load3DConfiguration {
 
       this.load3d.emitModelReady()
     }
+  }
+
+  private isShowingModel(modelUrl: string): boolean {
+    const { currentModel, originalURL } = this.load3d.modelManager
+    return (
+      currentModel !== null &&
+      Load3dUtils.isSameResourceURL(originalURL, modelUrl)
+    )
   }
 
   private setResourceFolder(filename: string): void {

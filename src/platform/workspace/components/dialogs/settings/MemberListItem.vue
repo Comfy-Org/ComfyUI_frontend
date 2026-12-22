@@ -4,14 +4,14 @@
     :class="
       cn(
         'grid w-full items-center border-b border-border/30 p-2 last:border-0',
-        isSingleSeatPlan ? 'grid-cols-1' : gridCols
+        isSingleSeatPlan ? 'grid-cols-1' : gridCols,
       )
     "
   >
     <div class="flex items-center gap-3">
       <UserAvatar
         v-if="isCurrentUser && photoUrl"
-        class="size-8"
+        :label="$t('auth.login.userAvatar')"
         :photo-url="photoUrl"
         icon-class="size-5"
       />
@@ -41,11 +41,7 @@
         cn('text-sm text-muted-foreground', !showCreditsColumn && 'text-right')
       "
     >
-      {{
-        member.role === 'owner'
-          ? $t('workspaceSwitcher.roleOwner')
-          : $t('workspaceSwitcher.roleMember')
-      }}
+      {{ roleLabel }}
     </span>
     <div v-if="showCreditsColumn" class="text-sm tabular-nums">
       <div v-if="hasCreditLimit" class="flex flex-col gap-1">
@@ -88,15 +84,15 @@
 </template>
 
 <script setup lang="ts">
-import type { MenuItem } from '@/components/ui/menu/types'
+import Button from '@comfyorg/design-system/button/Button'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Menu from '@/components/ui/menu/Menu.vue'
-import UserAvatar from '@/components/common/UserAvatar.vue'
-import Button from '@/components/ui/button/Button.vue'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   member,
@@ -104,7 +100,7 @@ const {
   showCreditsColumn = false,
   canManageMembers = false,
   isSingleSeatPlan = false,
-  menuItems = []
+  menuItems = [],
 } = defineProps<{
   member: WorkspaceMember
   isCurrentUser: boolean
@@ -118,10 +114,15 @@ const {
 }>()
 
 const { n, t } = useI18n()
+const roleLabel = computed(() => {
+  if (member.role === 'owner') return t('workspaceSwitcher.roleOwner')
+  if (member.workspaceAdmin) return t('workspaceSwitcher.roleWorkspaceAdmin')
+  return t('workspaceSwitcher.roleMember')
+})
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
-    member.monthlyCreditLimit !== undefined
+    member.monthlyCreditLimit !== undefined,
 )
 const hasCreditUsage = computed(() => member.creditsUsedThisMonth !== undefined)
 const creditsLabel = computed(() => {
@@ -142,11 +143,11 @@ const creditUsagePercent = computed(() => {
 const creditUsageValueText = computed(() =>
   t('subscription.monthlyUsageProgress', {
     used: n(member.creditsUsedThisMonth ?? 0),
-    total: n(member.monthlyCreditLimit ?? 0)
-  })
+    total: n(member.monthlyCreditLimit ?? 0),
+  }),
 )
 
 const memberInitial = computed(() =>
-  (member.name?.trim() || member.email).charAt(0).toUpperCase()
+  (member.name?.trim() || member.email).charAt(0).toUpperCase(),
 )
 </script>

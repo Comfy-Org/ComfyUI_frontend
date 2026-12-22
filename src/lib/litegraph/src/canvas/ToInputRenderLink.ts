@@ -2,20 +2,20 @@ import type {
   LGraphNode,
   LLink,
   Reroute,
-  SubgraphOutput
-} from '@/lib/litegraph/src/types/entityRegistry'
-
-import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LinkConnectorEventMap } from '@/lib/litegraph/src/infrastructure/LinkConnectorEventMap'
-import type { Point, SlotIndex } from '@/lib/litegraph/src/interfaces'
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
+import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
+import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
-} from '@/lib/litegraph/src/types/slots'
-import type { LinkNetwork } from '@/lib/litegraph/src/types/linkNetwork'
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
+import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
-import { LinkDirection } from '@/lib/litegraph/src/types/globalEnums'
 
 import type { RenderLink } from './RenderLink'
 
@@ -32,12 +32,12 @@ export class ToInputRenderLink implements RenderLink {
     readonly node: LGraphNode,
     readonly fromSlot: INodeOutputSlot,
     readonly fromReroute?: Reroute,
-    public dragDirection: LinkDirection = LinkDirection.CENTER
+    public dragDirection: LinkDirection = LinkDirection.CENTER,
   ) {
     const outputIndex = node.outputs.indexOf(fromSlot)
     if (outputIndex === -1)
       throw new Error(
-        `Creating render link for node [${this.node.id}] failed: Slot index not found.`
+        `Creating render link for node [${this.node.id}] failed: Slot index not found.`,
       )
 
     this.fromSlotIndex = outputIndex
@@ -57,7 +57,7 @@ export class ToInputRenderLink implements RenderLink {
   connectToInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const { node: outputNode, fromSlot, fromReroute } = this
     if (node === outputNode) return
@@ -66,19 +66,19 @@ export class ToInputRenderLink implements RenderLink {
       fromSlot,
       node,
       input,
-      fromReroute?.id
+      fromReroute?.id,
     )
     events.dispatch('link-created', newLink)
   }
 
   connectToSubgraphOutput(
     output: SubgraphOutput,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const newLink = output.connect(
       this.fromSlot,
       this.node,
-      this.fromReroute?.id
+      this.fromReroute?.id,
     )
     events.dispatch('link-created', newLink)
   }
@@ -88,10 +88,10 @@ export class ToInputRenderLink implements RenderLink {
     {
       node: inputNode,
       input,
-      link
+      link,
     }: { node: LGraphNode; input: INodeInputSlot; link: LLink },
     events: CustomEventTarget<LinkConnectorEventMap>,
-    originalReroutes: Reroute[]
+    originalReroutes: Reroute[],
   ) {
     const { node: outputNode, fromSlot, fromReroute } = this
 
@@ -105,7 +105,7 @@ export class ToInputRenderLink implements RenderLink {
       fromSlot,
       inputNode,
       input,
-      link.parentId
+      link.parentId,
     )
 
     // Connecting from the final reroute of a floating reroute chain
@@ -145,6 +145,6 @@ export class ToInputRenderLink implements RenderLink {
 
 type RegisteredToInputRenderLink = ToInputRenderLink
 
-declare module '../types/entityRegistry' {
+declare module '@comfyorg/graph-model/entityRegistry' {
   interface ToInputRenderLink extends RegisteredToInputRenderLink {}
 }

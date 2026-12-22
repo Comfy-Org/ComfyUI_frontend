@@ -3,15 +3,13 @@ import type {
   LGraphGroup,
   LGraphNode,
   Subgraph,
-  SubgraphNode
-} from '@/lib/litegraph/src/types/entityRegistry'
+  SubgraphNode,
+} from '@comfyorg/graph-model/entityRegistry'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ConnectingLink } from '@comfyorg/graph-model/slots'
 
 import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
-
-import type { SerializedNodeId } from '@/types/nodeId'
-import type { ConnectingLink } from '@/lib/litegraph/src/types/slots'
-
-import type { CanvasPointerEvent } from '@/lib/litegraph/src/types/events'
 
 export interface LGraphCanvasEventMap {
   /** The active graph has changed. */

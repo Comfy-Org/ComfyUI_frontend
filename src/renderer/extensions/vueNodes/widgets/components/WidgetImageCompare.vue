@@ -26,6 +26,7 @@
     <div
       v-if="beforeImage || afterImage"
       ref="containerRef"
+      data-media-overlay
       data-testid="image-compare-viewport"
       class="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-node py-4"
     >
@@ -50,7 +51,6 @@
         "
       />
 
-      <!-- Circular drag handle -->
       <div
         v-if="hasCompareImages"
         class="pointer-events-none absolute top-0 z-10 h-full w-6"
@@ -80,29 +80,28 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useMouseInElement } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import { useImageCompareImages } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareImages'
-import { app } from '@/scripts/app'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
+import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 import BatchNavigation from './BatchNavigation.vue'
 
-const { widget, nodeId } = defineProps<{
-  widget: SimplifiedWidget<string[]>
+const { widgetId, nodeId } = defineProps<{
+  widgetId: WidgetId
   nodeId: NodeId
 }>()
 
-const node = computed(() => {
-  const locatorId = widget.nodeLocatorId
-  const owner = locatorId && getNodeByLocatorId(app.rootGraph, locatorId)
-  return owner || app.canvas.graph?.getNodeById(nodeId)
-})
+const node = useWidgetHostNode(
+  () => nodeId,
+  () => widgetNodeLocatorId(widgetId),
+)
 
-const { beforeImages, afterImages } = useImageCompareImages(node)
+const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
 
 const containerRef = ref<HTMLElement | null>(null)
 const sliderPosition = ref(50)
@@ -118,7 +117,7 @@ watch([elementX, elementWidth, isOutside], ([x, width, outside]) => {
 })
 
 const showBatchNav = computed(
-  () => beforeImages.value.length > 1 || afterImages.value.length > 1
+  () => beforeImages.value.length > 1 || afterImages.value.length > 1,
 )
 
 watch(beforeImages, (images) => {
@@ -133,6 +132,6 @@ const beforeImage = computed(() => beforeImages.value[beforeIndex.value] ?? '')
 const afterImage = computed(() => afterImages.value[afterIndex.value] ?? '')
 
 const hasCompareImages = computed(() =>
-  Boolean(beforeImage.value && afterImage.value)
+  Boolean(beforeImage.value && afterImage.value),
 )
 </script>

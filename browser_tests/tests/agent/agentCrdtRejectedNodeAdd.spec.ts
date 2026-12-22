@@ -1,12 +1,6 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -14,12 +8,16 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { pinCanvasTransform } from '@e2e/fixtures/utils/pinCanvasTransform'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 /**
  * Extracted from the superseded frontend #18210 (`claude/pending-op-tracker-
@@ -52,26 +50,6 @@ const MESSAGE_ID = 'f18210000-0000-4000-8000-000000000003'
 const THREAD_ID = 'f18210000-0000-4000-8000-000000000004'
 
 /**
- * Fixes the canvas at 1:1 with a small origin offset, so the seed node sits in
- * the top-left corner and there is empty canvas below it to open the node
- * search box over. Pinning it is not optional: `loadIntoBootWorkflow` runs
- * `FitView`, whose zoom depends on how much graph there is, and a single seed
- * node fits by filling the viewport — a hard-coded screen point then lands on
- * the seed node's own `seed` widget instead of empty canvas. Related, and
- * worth reading before trusting any coordinate here:
- * `docs/env-and-harness-traps.md` on the default-graph viewport.
- */
-async function pinCanvasTransform(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const canvas = window.app!.canvas
-    canvas.ds.scale = 1
-    canvas.ds.offset = [40, 40]
-    canvas.setDirty(true, true)
-  })
-  await nextFrame(page)
-}
-
-/**
  * A screen point that is empty canvas: directly below the seed node, which the
  * pinned transform parks in the top-left corner. Measured rather than
  * hard-coded, and checked against the node's own box, so this fails loudly
@@ -79,7 +57,7 @@ async function pinCanvasTransform(page: Page): Promise<void> {
  */
 async function emptyCanvasPointBelow(
   page: Page,
-  node: Locator
+  node: Locator,
 ): Promise<{ x: number; y: number }> {
   const box = await node.boundingBox()
   if (!box) throw new Error('the seed node is not on screen')
@@ -92,37 +70,43 @@ async function emptyCanvasPointBelow(
   // failing. Reported as the point itself, not as the node's lower edge.
   if (point.y > viewport.height - 80 || point.x > viewport.width - 80)
     throw new Error(
-      `no empty canvas below the seed node: the aimed point is (${point.x}, ${point.y}) in a ${viewport.width}x${viewport.height}px viewport`
+      `no empty canvas below the seed node: the aimed point is (${point.x}, ${point.y}) in a ${viewport.width}x${viewport.height}px viewport`,
     )
   return point
 }
 
-/**
- * `CLIPTextEncode` is the class the person adds and the host refuses;
- * `KSampler` seeds both the canvas and the document so the refusal can be
- * shown to remove the added node and nothing else.
- */
-const ADDED_CLASS = 'CLIPTextEncode'
+const ADDED_CLASS = 'UncataloguedDynamicGroup'
 const SEED_CLASS = 'KSampler'
 const SEED_NODE_ID = '1'
 
 const nodeDefs: Record<string, ComfyNodeDef> = {
   [ADDED_CLASS]: {
     name: ADDED_CLASS,
-    display_name: 'CLIP Text Encode',
+    display_name: 'Uncatalogued Dynamic Group',
     description: '',
-    category: 'conditioning',
-    python_module: 'nodes',
+    category: 'testing',
+    python_module: 'browser_tests.agent_crdt_rejected_node_add',
     output_node: false,
     input: {
       required: {
-        clip: ['CLIP', { forceInput: true }],
-        text: ['STRING', { default: '', multiline: true }]
-      }
+        rows: [
+          'COMFY_DYNAMICGROUP_V3',
+          {
+            min: 1,
+            max: 2,
+            group_name: 'Row',
+            template: {
+              required: {
+                value: ['STRING', { default: 'uncatalogued' }],
+              },
+            },
+          },
+        ],
+      },
     },
-    output: ['CONDITIONING'],
+    output: ['STRING'],
     output_is_list: [false],
-    output_name: ['CONDITIONING']
+    output_name: ['STRING'],
   },
   [SEED_CLASS]: {
     name: SEED_CLASS,
@@ -138,29 +122,17 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
         negative: ['CONDITIONING', { forceInput: true }],
         latent_image: ['LATENT', { forceInput: true }],
         seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-        steps: ['INT', { default: 20, min: 1, max: 10000 }]
-      }
+        steps: ['INT', { default: 20, min: 1, max: 10000 }],
+      },
     },
     output: ['LATENT'],
     output_is_list: [false],
-    output_name: ['LATENT']
-  }
+    output_name: ['LATENT'],
+  },
 }
 
-/**
- * The host's catalog describes `KSampler` and NOT `CLIPTextEncode`. That is
- * not a contrived gap: the widget catalog is a sha256-pinned projection of
- * one `object_info` (KEEP-ALIVE 12, pinned at mint via `meta.catalog_version`),
- * so a browser talking to a newer server can create a class the pinned catalog
- * has never described. `wireNodeSnapshot` mints NAME-KEYED `widgets_values`
- * for any non-virtual class, and the real applier refuses a name-keyed payload
- * it cannot project — `uncatalogued_widget_write`, raised by
- * `rejectUnprojectableWidgets`, because accepting it would make the whole
- * document unprojectable on every later read. No wire frame is fabricated
- * here; the verdict below is the applier's own.
- */
 const catalog: WidgetCatalog = {
-  types: { [SEED_CLASS]: { widget_order: ['seed', 'steps'] } }
+  types: { [SEED_CLASS]: { widget_order: ['seed', 'steps'] } },
 }
 
 /** The document seed, in the applier's own workflow shape. */
@@ -175,13 +147,13 @@ const hostSeed: WorkflowJSON = {
         { name: 'model', type: 'MODEL', link: null },
         { name: 'positive', type: 'CONDITIONING', link: null },
         { name: 'negative', type: 'CONDITIONING', link: null },
-        { name: 'latent_image', type: 'LATENT', link: null }
+        { name: 'latent_image', type: 'LATENT', link: null },
       ],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
-      widgets_values: [0, 20]
-    }
+      widgets_values: [0, 20],
+    },
   ],
-  links: []
+  links: [],
 }
 
 /** The same seed as the canvas holds it; the follower merges into this graph. */
@@ -201,15 +173,15 @@ const canvasSeed: ComfyWorkflowJSON = {
         { name: 'model', type: 'MODEL', link: null },
         { name: 'positive', type: 'CONDITIONING', link: null },
         { name: 'negative', type: 'CONDITIONING', link: null },
-        { name: 'latent_image', type: 'LATENT', link: null }
+        { name: 'latent_image', type: 'LATENT', link: null },
       ],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [0, 20]
-    }
+      widgets_values: [0, 20],
+    },
   ],
   links: [],
-  version: 0.4
+  version: 0.4,
 }
 
 function nodeIdsOfType(page: Page, type: string): Promise<string[]> {
@@ -218,7 +190,7 @@ function nodeIdsOfType(page: Page, type: string): Promise<string[]> {
       window
         .app!.graph.nodes.filter((node) => node.type === nodeType)
         .map((node) => String(node.id)),
-    type
+    type,
   )
 }
 
@@ -230,14 +202,14 @@ function nodeIdsOfType(page: Page, type: string): Promise<string[]> {
 async function addThroughSearchBox(
   page: Page,
   type: string,
-  at: { x: number; y: number }
+  at: { x: number; y: number },
 ): Promise<string> {
   // Derived from the def rather than hard-coded, so a call with a different
   // `type` cannot silently assert another class's display name.
   const displayName = nodeDefs[type]?.display_name
   if (!displayName)
     throw new Error(
-      `no mocked node def for ${type}, so its result row is unverifiable`
+      `no mocked node def for ${type}, so its result row is unverifiable`,
     )
   await page.mouse.dblclick(at.x, at.y, { delay: 5 })
   const dialog = page.getByRole('search')
@@ -255,7 +227,7 @@ async function addThroughSearchBox(
   const added = await nodeIdsOfType(page, type)
   if (added.length !== 1)
     throw new Error(
-      `the search box add produced ${added.length} ${type} nodes, expected 1`
+      `the search box add produced ${added.length} ${type} nodes, expected 1`,
     )
   return added[0]
 }
@@ -269,14 +241,14 @@ test.describe(
     test('leaves the canvas and tells the person it was refused', async ({
       page,
       agentFlagEnabled,
-      toast
+      toast,
     }) => {
       const host = new HostDoc(WORKFLOW_ID, hostSeed, catalog)
       const hostSocket = new AgentFollowerHostSocket(
         page,
         WORKFLOW_ID,
         host,
-        'hold'
+        'hold',
       )
       await hostSocket.install()
 
@@ -285,24 +257,23 @@ test.describe(
         settings: {
           'Comfy.Graph.CanvasInfo': false,
           'Comfy.NodeSearchBoxImpl': 'default',
-          'Comfy.NodeSearchBoxImpl.FollowCursor': true
+          'Comfy.NodeSearchBoxImpl.FollowCursor': true,
         },
         objectInfo: nodeDefs,
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadIntoBootWorkflow(page, canvasSeed)
 
       const vueNodes = new VueNodeHelpers(page)
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
-      await agentPanel.selectWorkflow()
       await agentPanel.sendMessage('Have a look at this workflow')
       await hostSocket.waitForSubscribe()
       const seedNode = vueNodes.getNodeLocator(SEED_NODE_ID)
@@ -315,7 +286,7 @@ test.describe(
           const addedNodeId = await addThroughSearchBox(
             page,
             ADDED_CLASS,
-            addAt
+            addAt,
           )
           await expect(vueNodes.getNodeLocator(addedNodeId)).toBeVisible()
           await expect
@@ -323,7 +294,7 @@ test.describe(
               hostSocket
                 .heldClientOps()
                 .map((op) => op.op)
-                .filter((op) => op === 'add_node')
+                .filter((op) => op === 'add_node'),
             )
             .toEqual(['add_node'])
           return addedNodeId
@@ -339,16 +310,16 @@ test.describe(
               expect.objectContaining({
                 outcome: 'rejected',
                 reason: expect.objectContaining({
-                  code: 'uncatalogued_widget_write'
-                })
-              })
-            ])
+                  code: 'uncatalogued_widget_write',
+                }),
+              }),
+            ]),
           )
       })
 
       await test.step('the person is told the edit was refused', async () => {
         const rejectionToast = toast.withText(
-          `${enMessages.agent.editRejected.generic} Rejected: ${ADDED_CLASS} (uncatalogued_widget_write)`
+          `${enMessages.agent.editRejected.generic} Rejected: ${ADDED_CLASS} (uncatalogued_widget_write)`,
         )
         await expect(rejectionToast).toBeVisible({ timeout: 10_000 })
       })
@@ -359,5 +330,5 @@ test.describe(
         await expect(vueNodes.getNodeLocator(SEED_NODE_ID)).toBeVisible()
       })
     })
-  }
+  },
 )

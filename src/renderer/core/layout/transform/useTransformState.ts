@@ -1,3 +1,5 @@
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { createSharedComposable } from '@vueuse/core'
 /**
  * Composable for managing transform state synchronized with LiteGraph canvas
  *
@@ -52,17 +54,9 @@
 import { computed, reactive, readonly } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createSharedComposable } from '@vueuse/core'
 
-interface Point {
-  x: number
-  y: number
-}
-
-interface Camera {
-  x: number
-  y: number
-  z: number // scale/zoom
+interface Camera extends Point {
+  z: number
 }
 
 function useTransformStateIndividual() {
@@ -70,7 +64,7 @@ function useTransformStateIndividual() {
   const camera = reactive<Camera>({
     x: 0,
     y: 0,
-    z: 1
+    z: 1,
   })
 
   // Computed transform string for CSS
@@ -82,7 +76,7 @@ function useTransformStateIndividual() {
     // Using the 3D versions of scale and translate can provide a smoother experience
     // when dealing with a large number of nodes.
     transform: `scale3d(${camera.z}, ${camera.z}, ${camera.z}) translate3d(${camera.x}px, ${camera.y}px, 0)`,
-    transformOrigin: '0 0'
+    transformOrigin: '0 0',
   }))
 
   /**
@@ -116,7 +110,15 @@ function useTransformStateIndividual() {
   const screenToCanvas = (point: Point): Point => {
     return {
       x: point.x / camera.z - camera.x,
-      y: point.y / camera.z - camera.y
+      y: point.y / camera.z - camera.y,
+    }
+  }
+
+  /** Converts canvas coordinates to screen coordinates; the inverse of {@link screenToCanvas}. */
+  function canvasToScreen(point: Point): Point {
+    return {
+      x: (point.x + camera.x) * camera.z,
+      y: (point.y + camera.y) * camera.z,
     }
   }
 
@@ -124,10 +126,11 @@ function useTransformStateIndividual() {
     camera: readonly(camera),
     transformStyle,
     syncWithCanvas,
-    screenToCanvas
+    screenToCanvas,
+    canvasToScreen,
   }
 }
 
 export const useTransformState = createSharedComposable(
-  useTransformStateIndividual
+  useTransformStateIndividual,
 )

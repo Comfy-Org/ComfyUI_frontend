@@ -12,12 +12,52 @@ afterEach(() => {
 })
 
 describe('clipspace image paste', () => {
+  it('copies and pastes the selected original behind a display preview', () => {
+    const graph = new LGraph()
+    const source = new LGraphNode('source')
+    const target = new LGraphNode('target')
+    graph.add(source)
+    graph.add(target)
+    const first = document.createElement('img')
+    first.src = 'blob:first-display'
+    first.dataset.fullSrc = 'http://localhost/view?filename=first.png'
+    const selected = document.createElement('img')
+    selected.src = 'blob:second-display'
+    selected.dataset.fullSrc = 'http://localhost/view?filename=second.png'
+    source.imgs = [first, selected]
+    source.imageIndex = 1
+    target.imgs = []
+    useNodeOutputStore().setNodeOutputImages(source, [
+      { filename: 'first.png' },
+      { filename: 'second.png' },
+    ])
+
+    copyToClipspace(source)
+
+    assert.exists(clipspace.current)
+    expect(clipspace.current.selectedIndex).toBe(1)
+    expect(clipspace.current.original_imgs?.map((img) => img.src)).toEqual([
+      'http://localhost/view?filename=first.png',
+      'http://localhost/view?filename=second.png',
+    ])
+
+    pasteFromClipspace(target)
+
+    expect(target.imgs.map((img) => img.src)).toEqual([
+      'http://localhost/view?filename=second.png',
+    ])
+    expect(target.imageIndex).toBe(0)
+    expect(useNodeOutputStore().getNodeOutputs(target)?.images).toEqual([
+      { filename: 'second.png' },
+    ])
+  })
+
   it.for([
     { mode: 'selected', expected: [{ filename: 'second.png' }] },
     {
       mode: 'all',
-      expected: [{ filename: 'first.png' }, { filename: 'second.png' }]
-    }
+      expected: [{ filename: 'first.png' }, { filename: 'second.png' }],
+    },
   ])(
     'pastes $mode store-backed images without legacy previews',
     ({ mode, expected }) => {
@@ -28,7 +68,7 @@ describe('clipspace image paste', () => {
       graph.add(target)
       useNodeOutputStore().setNodeOutputImages(source, [
         { filename: 'first.png' },
-        { filename: 'second.png' }
+        { filename: 'second.png' },
       ])
       source.imageIndex = 1
       copyToClipspace(source)
@@ -38,9 +78,9 @@ describe('clipspace image paste', () => {
       pasteFromClipspace(target)
 
       expect(useNodeOutputStore().getNodeOutputs(target)?.images).toEqual(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it.for([
@@ -48,13 +88,13 @@ describe('clipspace image paste', () => {
     {
       name: 'negative selection',
       selectedIndex: -1,
-      filenames: ['first.png']
+      filenames: ['first.png'],
     },
     {
       name: 'out-of-range selection',
       selectedIndex: 1,
-      filenames: ['first.png']
-    }
+      filenames: ['first.png'],
+    },
   ])(
     'preserves images and pastes widgets with $name',
     ({ selectedIndex, filenames }) => {
@@ -72,25 +112,25 @@ describe('clipspace image paste', () => {
       source.addWidget('text', 'prompt', 'pasted text', () => {})
       useNodeOutputStore().setNodeOutputImages(
         source,
-        filenames.map((filename) => ({ filename }))
+        filenames.map((filename) => ({ filename })),
       )
       const originalImage = new Image()
       originalImage.src = 'original.png'
       target.imgs = [originalImage]
       useNodeOutputStore().setNodeOutputImages(target, [
-        { filename: 'original.png' }
+        { filename: 'original.png' },
       ])
       const imageWidget = target.addWidget(
         'text',
         'image',
         'original.png',
-        () => {}
+        () => {},
       )
       const promptWidget = target.addWidget(
         'text',
         'prompt',
         'old text',
-        () => {}
+        () => {},
       )
       copyToClipspace(source)
 
@@ -98,10 +138,10 @@ describe('clipspace image paste', () => {
 
       expect(target.imgs).toEqual([originalImage])
       expect(useNodeOutputStore().getNodeOutputs(target)?.images).toEqual([
-        { filename: 'original.png' }
+        { filename: 'original.png' },
       ])
       expect(imageWidget.value).toBe('original.png')
       expect(promptWidget.value).toBe('pasted text')
-    }
+    },
   )
 })

@@ -1,6 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test(
   'Sidebar close button closes the panel and clears its sidebar icon',
@@ -10,14 +10,15 @@ test(
     await tab.open()
     await expect(tab.selectedTabButton).toBeVisible()
 
-    await comfyPage.page.mouse.move(0, 0)
-    await expect(tab.panelHeader).toHaveScreenshot(
-      'workflows-sidebar-header.png'
+    await comfyPage.page.mouse.move(-1, -1)
+    await expectElementScreenshot(
+      tab.panelHeader,
+      'workflows-sidebar-header.png',
     )
 
     await tab.closeButton.click()
 
     await expect(tab.closeButton).toBeHidden()
     await expect(tab.selectedTabButton).toBeHidden()
-  }
+  },
 )

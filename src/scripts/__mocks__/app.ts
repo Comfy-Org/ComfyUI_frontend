@@ -1,3 +1,4 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { TestRunner, assert, vi } from 'vitest'
 import type { ShallowRef } from 'vue'
 import { shallowRef } from 'vue'
@@ -8,7 +9,6 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
   ComfyApp as RealComfyApp,
-  sanitizeNodeName as realSanitizeNodeName
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -34,10 +34,12 @@ const canvasActions = vi.mockObject<
   Pick<
     RealComfyApp['canvas'],
     | '_deserializeItems'
+    | 'adjustMouseEvent'
     | 'copyToClipboard'
     | 'deleteSelected'
     | 'emitAfterChange'
     | 'emitBeforeChange'
+    | 'finalizeGhostPlacement'
     | 'getWidgetAtCursor'
     | 'pasteFromClipboard'
     | 'processMouseDown'
@@ -58,6 +60,7 @@ const canvasActions = vi.mockObject<
     _deserializeItems() {
       assert.fail('Configure app.canvas._deserializeItems for this test')
     },
+    adjustMouseEvent() {},
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
@@ -69,19 +72,25 @@ const canvasActions = vi.mockObject<
     processMouseWheel() {},
     emitBeforeChange() {},
     emitAfterChange() {},
-    getWidgetAtCursor: () => undefined
+    finalizeGhostPlacement() {},
+    getWidgetAtCursor: () => undefined,
   },
-  { spy: true }
+  { spy: true },
 )
 
 const actions = vi.mockObject<
   Pick<
     RealComfyApp,
     | 'clean'
+    | 'fetchNodeDefs'
+    | 'getNodeDefs'
     | 'getPreviewFormatParam'
     | 'getRandParam'
     | 'graphToPrompt'
     | 'handleFile'
+    | 'hasPendingCamera'
+    | 'isApiJson'
+    | 'loadApiJson'
     | 'loadGraphData'
     | 'openClipspace'
     | 'queuePrompt'
@@ -89,6 +98,7 @@ const actions = vi.mockObject<
     | 'refreshMissingModels'
     | 'registerExtension'
     | 'registerNodeDef'
+    | 'reloadNodeDefs'
     | 'setup'
     | 'showErrorOnFileLoad'
   >
@@ -98,6 +108,8 @@ const actions = vi.mockObject<
     async loadGraphData() {
       return false
     },
+    isApiJson: (_data): _data is ComfyApiWorkflow => false,
+    async loadApiJson() {},
     async queuePrompt() {
       return false
     },
@@ -105,19 +117,31 @@ const actions = vi.mockObject<
       assert.fail('Configure app.graphToPrompt for this test')
     },
     registerExtension() {},
+    async getNodeDefs() {
+      return {}
+    },
+    async fetchNodeDefs() {
+      return { ok: true, defs: {} }
+    },
     async registerNodeDef() {},
+    async reloadNodeDefs() {
+      return true
+    },
     async refreshMissingModels() {
       assert.fail('Configure app.refreshMissingModels for this test')
     },
-    async refreshComboInNodes() {},
+    async refreshComboInNodes() {
+      return true
+    },
     clean() {},
     openClipspace() {},
     getPreviewFormatParam: () => '',
     getRandParam: () => '',
     async handleFile() {},
-    showErrorOnFileLoad() {}
+    hasPendingCamera: () => false,
+    showErrorOnFileLoad() {},
   },
-  { spy: true }
+  { spy: true },
 )
 
 const apiActions: Pick<
@@ -125,7 +149,7 @@ const apiActions: Pick<
   'addEventListener' | 'removeEventListener'
 > = {
   addEventListener: vi.fn(),
-  removeEventListener: vi.fn()
+  removeEventListener: vi.fn(),
 }
 
 const settings: Pick<
@@ -135,25 +159,27 @@ const settings: Pick<
   addSetting: vi.fn(() => {
     assert.fail('Configure app.ui.settings.addSetting for this test')
   }),
-  dispatchChange: vi.fn()
+  dispatchChange: vi.fn(),
 }
 
 const setting: RealComfyApp['extensionManager']['setting'] = {
   get: vi.fn(() => undefined),
-  set: vi.fn()
+  set: vi.fn(),
 }
 
 const uiActions: Pick<RealComfyApp['ui'], 'restoreMenuPosition'> = {
-  restoreMenuPosition: vi.fn()
+  restoreMenuPosition: vi.fn(),
 }
 
 type AppState = {
-  -readonly [K in
-    | 'configuringGraph'
-    | 'lastExecutionError'
-    | 'nodeOutputs'
-    | 'nodePreviewImages'
-    | 'vueAppReady']: RealComfyApp[K]
+  -readonly [
+    K in
+      | 'configuringGraph'
+      | 'lastExecutionError'
+      | 'nodeOutputs'
+      | 'nodePreviewImages'
+      | 'vueAppReady'
+  ]: RealComfyApp[K]
 } & {
   rootGraph: ShallowRef<RealComfyApp['rootGraphOrUndefined']>
   canvas: Canvas
@@ -185,7 +211,7 @@ function createState(): AppState {
       settings: { ...settings },
       autoQueueEnabled: false,
       autoQueueMode: 'instant',
-      menuContainer: document.createElement('div')
+      menuContainer: document.createElement('div'),
     },
     menu: { element: document.createElement('div') },
     extensionManager: { setting: { ...setting } },
@@ -205,8 +231,8 @@ function createState(): AppState {
       read_only: false,
       selectOnly: false,
       isDragging: false,
-      linkConnector: new LinkConnector(() => {})
-    }
+      linkConnector: new LinkConnector(() => {}),
+    },
   }
 }
 
@@ -258,6 +284,12 @@ export const app = {
   get isGraphReady() {
     return state().rootGraph.value !== undefined
   },
+  createRootGraph: vi.fn(() => new LGraph()),
+  enqueueGraphLoad: vi.fn(<T>(operation: () => Promise<T>) => operation()),
+  activateRootGraph: vi.fn((graph: LGraph) => {
+    state().rootGraph.value = graph
+    state().canvas.setGraph(graph)
+  }),
   get nodeOutputs() {
     return state().nodeOutputs
   },
@@ -299,7 +331,7 @@ export const app = {
   },
   get extensionManager() {
     return state().extensionManager
-  }
+  },
 }
 
 export const ComfyApp = {
@@ -316,9 +348,9 @@ export const ComfyApp = {
       copyToClipspace() {},
       pasteFromClipspace() {},
       onClipspaceEditorSave() {},
-      onClipspaceEditorClosed() {}
+      onClipspaceEditorClosed() {},
     },
-    { spy: true }
+    { spy: true },
   ),
   get clipspace() {
     return state().clipspace.clipspace
@@ -331,12 +363,8 @@ export const ComfyApp = {
   },
   set clipspace_return_node(value: typeof RealComfyApp.clipspace_return_node) {
     state().clipspace.clipspace_return_node = value
-  }
+  },
 }
-
-export const sanitizeNodeName = vi.fn<typeof realSanitizeNodeName>(() => {
-  assert.fail('Configure sanitizeNodeName for this test')
-})
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =
   '$$comfy_animation_preview'

@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import Pagination from '@comfyorg/design-system/pagination/Pagination'
 import { useI18n } from 'vue-i18n'
-
-import Pagination from '@/components/ui/pagination/Pagination.vue'
 
 defineProps<{
   total: number

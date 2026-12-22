@@ -1,20 +1,16 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
-import {
-  PENDING_SUBSCRIPTION_CHECKOUT_EVENT,
-  PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY
-} from '@/platform/cloud/subscription/utils/subscriptionCheckoutTracker'
-import type { BillingStatusResponse } from '@/platform/workspace/api/workspaceApi'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { BillingStatusResponse } from '@comfyorg/billing-core'
 import {
   createBalance,
   createSubscriptionStatus,
   UNSUBSCRIBED,
-  ZERO_BALANCE
+  ZERO_BALANCE,
 } from '@e2e/fixtures/data/subscriptionFixtures'
 import type { BalanceResponse } from '@e2e/fixtures/data/subscriptionFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 export interface SubscriptionConfig {
   status: BillingStatusResponse
@@ -26,37 +22,37 @@ function emptyConfig(): SubscriptionConfig {
   return {
     status: createSubscriptionStatus(UNSUBSCRIBED),
     balance: createBalance(ZERO_BALANCE),
-    features: { subscription_required: true }
+    features: { subscription_required: true },
   }
 }
 
 export type SubscriptionOperator = (
-  config: SubscriptionConfig
+  config: SubscriptionConfig,
 ) => SubscriptionConfig
 
 function withSubscriptionStatus(
-  overrides: Partial<BillingStatusResponse>
+  overrides: Partial<BillingStatusResponse>,
 ): SubscriptionOperator {
   return (config) => ({
     ...config,
-    status: { ...config.status, ...overrides }
+    status: { ...config.status, ...overrides },
   })
 }
 
 export function withActiveSubscription(
-  tier: NonNullable<BillingStatusResponse['subscription_tier']> = 'CREATOR'
+  tier: NonNullable<BillingStatusResponse['subscription_tier']> = 'CREATOR',
 ): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: true,
     subscription_tier: tier,
-    renewal_date: '2099-12-31T00:00:00.000Z'
+    renewal_date: '2099-12-31T00:00:00.000Z',
   })
 }
 
 export function withFreeTier(): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: true,
-    subscription_tier: 'FREE'
+    subscription_tier: 'FREE',
   })
 }
 
@@ -68,16 +64,16 @@ export function withFreeTierEnabled(): SubscriptionOperator {
       free_tier_balance: {
         allowance: 100,
         used: 0,
-        remaining: 100
-      }
-    }
+        remaining: 100,
+      },
+    },
   })
 }
 
 export function withUnsubscribed(): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: false,
-    subscription_tier: 'FREE'
+    subscription_tier: 'FREE',
   })
 }
 
@@ -92,7 +88,7 @@ export class SubscriptionHelper {
 
   constructor(
     private readonly page: Page,
-    config: SubscriptionConfig = emptyConfig()
+    config: SubscriptionConfig = emptyConfig(),
   ) {
     this.statusResponse = { ...config.status }
     this.balanceResponse = { ...config.balance }
@@ -103,7 +99,7 @@ export class SubscriptionHelper {
     await this.page.addInitScript(() => {
       window.__CONFIG__ = {
         ...window.__CONFIG__,
-        subscription_required: true
+        subscription_required: true,
       }
     })
 
@@ -116,7 +112,7 @@ export class SubscriptionHelper {
     }
     this.routeHandlers.push({
       pattern: featuresPattern,
-      handler: featuresHandler
+      handler: featuresHandler,
     })
     await this.page.route(featuresPattern, featuresHandler)
 
@@ -126,47 +122,13 @@ export class SubscriptionHelper {
     }
     this.routeHandlers.push({ pattern: statusPattern, handler: statusHandler })
     await this.page.route(statusPattern, statusHandler)
-
-    const balancePattern = '**/customers/balance'
-    const balanceHandler = async (route: Route) => {
-      await route.fulfill({ json: this.balanceResponse })
-    }
-    this.routeHandlers.push({
-      pattern: balancePattern,
-      handler: balanceHandler
-    })
-    await this.page.route(balancePattern, balanceHandler)
-
-    const checkoutPattern = '**/customers/cloud-subscription-checkout**'
-    const checkoutHandler = async (route: Route) => {
-      await route.fulfill({
-        json: { checkout_url: 'https://checkout.stripe.com/mock' }
-      })
-    }
-    this.routeHandlers.push({
-      pattern: checkoutPattern,
-      handler: checkoutHandler
-    })
-    await this.page.route(checkoutPattern, checkoutHandler)
-
-    const billingPortalPattern = '**/customers/billing'
-    const billingPortalHandler = async (route: Route) => {
-      await route.fulfill({
-        json: { billing_portal_url: 'https://billing.example/portal' }
-      })
-    }
-    this.routeHandlers.push({
-      pattern: billingPortalPattern,
-      handler: billingPortalHandler
-    })
-    await this.page.route(billingPortalPattern, billingPortalHandler)
   }
 
   configure(...operators: SubscriptionOperator[]): void {
     const config = operators.reduce<SubscriptionConfig>((cfg, op) => op(cfg), {
       status: { ...this.statusResponse },
       balance: { ...this.balanceResponse },
-      features: { ...this.featuresResponse }
+      features: { ...this.featuresResponse },
     })
     this.statusResponse = { ...config.status }
     this.balanceResponse = { ...config.balance }
@@ -179,44 +141,6 @@ export class SubscriptionHelper {
 
   setBalance(overrides: Partial<BalanceResponse>): void {
     this.balanceResponse = { ...this.balanceResponse, ...overrides }
-  }
-
-  /**
-   * Seed localStorage with a pending checkout attempt so that
-   * `recoverPendingSubscriptionCheckout` triggers a status re-fetch on
-   * the next `visibilitychange` event. Must be called after navigation.
-   */
-  async seedPendingCheckout(
-    tier: string = 'standard',
-    cycle: string = 'monthly'
-  ): Promise<void> {
-    const storageKey = PENDING_SUBSCRIPTION_CHECKOUT_STORAGE_KEY
-    await this.page.evaluate(
-      ([key, t, c]) => {
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            attempt_id: `test-${Date.now()}`,
-            started_at_ms: Date.now(),
-            tier: t,
-            cycle: c,
-            checkout_type: 'new'
-          })
-        )
-      },
-      [storageKey, tier, cycle] as const
-    )
-  }
-
-  /**
-   * Notify the app that a pending checkout attempt needs to be recovered.
-   */
-  async triggerSubscriptionRefetch(): Promise<void> {
-    const eventName = PENDING_SUBSCRIPTION_CHECKOUT_EVENT
-    await this.page.evaluate(
-      (name) => window.dispatchEvent(new Event(name)),
-      eventName
-    )
   }
 
   /**
@@ -255,7 +179,7 @@ export class SubscriptionHelper {
    */
   async dismissSubscriptionDialogIfOpen(): Promise<void> {
     const dialog = this.page.locator(
-      '[data-dialog-key="subscription-required"]'
+      '[data-dialog-key="subscription-required"]',
     )
     // `expect().toBeVisible()` throws a Playwright AssertionError (not
     // errors.TimeoutError) when the element is absent — both cases mean
@@ -291,7 +215,7 @@ export function createSubscriptionHelper(
 ): SubscriptionHelper {
   const config = operators.reduce<SubscriptionConfig>(
     (cfg, op) => op(cfg),
-    emptyConfig()
+    emptyConfig(),
   )
   return new SubscriptionHelper(page, config)
 }

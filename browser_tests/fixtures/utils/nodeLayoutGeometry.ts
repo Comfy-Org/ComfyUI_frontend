@@ -1,3 +1,7 @@
+import type {
+  Bounds,
+  RectTuple,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator, Page } from '@playwright/test'
 
 /**
@@ -8,12 +12,8 @@ import type { Locator, Page } from '@playwright/test'
  * test.
  */
 
-interface NodeBox {
+interface NodeBox extends Bounds {
   id: string
-  x: number
-  y: number
-  width: number
-  height: number
   /**
    * False in the cases where `boundingBox()` would have returned null, plus
    * `visibility: hidden`, which reserves a box while drawing nothing.
@@ -46,39 +46,59 @@ async function readNodeBoxes(nodes: Locator): Promise<NodeBox[]> {
           element.getClientRects().length > 0 &&
           rect.width > 0 &&
           rect.height > 0 &&
-          getComputedStyle(element).visibility !== 'hidden'
+          getComputedStyle(element).visibility !== 'hidden',
       }
-    })
+    }),
   )
 }
 
-/**
- * Overlapping node pairs, as `"<idA> and <idB> overlap by WxHpx"`.
- *
- * Sub-pixel rounding in the compositor reports a hairline intersection between boxes
- * that abut exactly, so a pair counts only past one pixel in both axes.
- */
-export async function overlappingNodePairs(nodes: Locator): Promise<string[]> {
-  const boxes = await readNodeBoxes(nodes)
+type IdentifiedBox = Bounds & { id: string }
 
-  const found: string[] = []
+export function overlappingBoxPairs(boxes: readonly IdentifiedBox[]) {
+  const found: {
+    a: string
+    b: string
+    width: number
+    height: number
+  }[] = []
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i]
       const b = boxes[j]
-      if (!a.drawn || !b.drawn) continue
 
       const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
       const height =
         Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
       if (width > 1 && height > 1) {
-        found.push(
-          `${a.id} and ${b.id} overlap by ${Math.round(width)}x${Math.round(height)}px`
-        )
+        found.push({ a: a.id, b: b.id, width, height })
       }
     }
   }
-  return found.sort()
+  return found
+}
+
+function isDrawn(box: NodeBox): boolean {
+  return box.drawn
+}
+
+function describeOverlap({
+  a,
+  b,
+  width,
+  height,
+}: ReturnType<typeof overlappingBoxPairs>[number]): string {
+  return `${a} and ${b} overlap by ${Math.round(width)}x${Math.round(height)}px`
+}
+
+export async function overlappingNodePairs(nodes: Locator): Promise<string[]> {
+  const boxes = await readNodeBoxes(nodes)
+  return overlappingBoxPairs(boxes.filter(isDrawn)).map(describeOverlap).sort()
+}
+
+export function gap(a: RectTuple, b: RectTuple): number {
+  const dx = Math.max(0, b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]))
+  const dy = Math.max(0, b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]))
+  return Math.hypot(dx, dy)
 }
 
 export async function nodesWithoutGeometry(nodes: Locator): Promise<string[]> {
@@ -99,7 +119,7 @@ export async function nodesWithoutGeometry(nodes: Locator): Promise<string[]> {
  */
 export async function nodesOutsideViewport(
   page: Page,
-  nodes: Locator
+  nodes: Locator,
 ): Promise<string[]> {
   const viewport = page.viewportSize()
   if (!viewport)
@@ -113,7 +133,7 @@ export async function nodesOutsideViewport(
         box.x < 0 ||
         box.y < 0 ||
         box.x + box.width > viewport.width ||
-        box.y + box.height > viewport.height
+        box.y + box.height > viewport.height,
     )
     .map((box) => box.id)
     .sort()

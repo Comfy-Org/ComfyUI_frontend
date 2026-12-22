@@ -1,6 +1,6 @@
 import type { AxiosError, AxiosResponse } from 'axios'
 import axios from 'axios'
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import type { components, operations } from '@/types/comfyRegistryTypes'
@@ -14,31 +14,19 @@ type GetReleasesParams = operations['getReleaseNotes']['parameters']['query']
 type ErrorResponse = components['schemas']['ErrorResponse']
 
 const releaseApiClient = axios.create({
-  baseURL: getComfyApiBaseUrl(),
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 })
 
-// Release service for fetching release notes
 export const useReleaseService = () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
-  watch(
-    () => getComfyApiBaseUrl(),
-    (url) => {
-      releaseApiClient.defaults.baseURL = url
-    }
-  )
-
-  // No transformation needed - API response matches the generated type
-
-  // Handle API errors with context
   const handleApiError = (
     err: unknown,
     context: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): string => {
     if (!axios.isAxiosError(err))
       return err instanceof Error
@@ -72,11 +60,10 @@ export const useReleaseService = () => {
     return `${context}: ${axiosError.message}`
   }
 
-  // Execute API request with error handling
   const executeApiRequest = async <T>(
     apiCall: () => Promise<AxiosResponse<T>>,
     errorContext: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): Promise<T | null> => {
     isLoading.value = true
     error.value = null
@@ -85,7 +72,6 @@ export const useReleaseService = () => {
       const response = await apiCall()
       return response.data
     } catch (err) {
-      // Don't treat cancellations as errors
       if (isAbortError(err)) return null
 
       error.value = handleApiError(err, errorContext, routeSpecificErrors)
@@ -95,29 +81,29 @@ export const useReleaseService = () => {
     }
   }
 
-  // Fetch release notes from API
   const getReleases = async (
     params: GetReleasesParams,
-    options: { signal?: AbortSignal; deployEnvironment?: string } = {}
+    options: { signal?: AbortSignal; deployEnvironment?: string } = {},
   ): Promise<ReleaseNote[] | null> => {
     const { signal, deployEnvironment } = options
     const endpoint = '/releases'
     const errorContext = 'Failed to get releases'
     const routeSpecificErrors = {
-      400: 'Invalid project or version parameter'
+      400: 'Invalid project or version parameter',
     }
 
     const apiResponse = await executeApiRequest(
       () =>
         releaseApiClient.get<ReleaseNote[]>(endpoint, {
+          baseURL: getComfyApiBaseUrl(),
           params,
           signal,
           headers: deployEnvironment
             ? { 'Comfy-Env': deployEnvironment }
-            : undefined
+            : undefined,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
 
     return apiResponse
@@ -126,6 +112,6 @@ export const useReleaseService = () => {
   return {
     isLoading,
     error,
-    getReleases
+    getReleases,
   }
 }

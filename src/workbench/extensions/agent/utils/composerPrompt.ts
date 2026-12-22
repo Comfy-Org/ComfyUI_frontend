@@ -1,13 +1,14 @@
 import type {
   ComposerInsertionPoint,
   ComposerPrompt,
-  ComposerReference
+  ComposerReference,
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
   composerReferenceKey,
-  composerReferenceName
+  composerReferenceName,
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
+
 import { assetReferenceText, nodeReferenceText } from './agentMessageText'
 import { promptReferenceParts } from './promptReferenceParts'
 import { serializeSkillReference } from './skillReferenceText'
@@ -15,15 +16,15 @@ import { serializeSkillReference } from './skillReferenceText'
 export function insertComposerReference(
   prompt: ComposerPrompt,
   reference: ComposerReference,
-  insertion: ComposerInsertionPoint
+  insertion: ComposerInsertionPoint,
 ): { prompt: ComposerPrompt; insertion: ComposerInsertionPoint } {
   const textOffset = Math.min(
     prompt.text.length,
-    Math.max(0, insertion.textOffset)
+    Math.max(0, insertion.textOffset),
   )
   const referenceIndex = Math.min(
     prompt.references.length,
-    Math.max(0, insertion.referenceIndex)
+    Math.max(0, insertion.referenceIndex),
   )
   const needsSpace = prompt.text[textOffset] !== ' '
   const references = prompt.references.map((item, index) => ({
@@ -33,20 +34,23 @@ export function insertComposerReference(
       (item.textOffset > textOffset ||
         (item.textOffset === textOffset && index >= referenceIndex))
         ? item.textOffset + 1
-        : item.textOffset
+        : item.textOffset,
   }))
   references.splice(referenceIndex, 0, { ...reference, textOffset })
+  let caretReferenceIndex = referenceIndex + 1
+  while (references[caretReferenceIndex]?.textOffset === textOffset)
+    caretReferenceIndex++
   return {
     prompt: {
       text: needsSpace
         ? `${prompt.text.slice(0, textOffset)} ${prompt.text.slice(textOffset)}`
         : prompt.text,
-      references
+      references,
     },
     insertion: {
       textOffset: textOffset + 1,
-      referenceIndex: referenceIndex + 1
-    }
+      referenceIndex: caretReferenceIndex,
+    },
   }
 }
 
@@ -71,9 +75,9 @@ export function composerPromptForSend(prompt: ComposerPrompt): PromptSnapshot {
       skillReference = {
         ...skill,
         textOffset: text.length,
-        workflowIndex: workflowReferences.length
+        workflowIndex: workflowReferences.length,
       }
-    } else {
+    } else if (reference.kind !== 'error') {
       const name = composerReferenceName(reference)
       text +=
         reference.kind === 'node'
@@ -84,26 +88,34 @@ export function composerPromptForSend(prompt: ComposerPrompt): PromptSnapshot {
   return {
     text: text + prompt.text.slice(offset),
     workflowReferences,
-    ...(skillReference ? { skillReference } : {})
+    ...(skillReference ? { skillReference } : {}),
   }
 }
 
 export function sameComposerReferenceOrder(
   a: ComposerPrompt,
-  b: ComposerPrompt
+  b: ComposerPrompt,
 ): boolean {
   return (
     a.references.length === b.references.length &&
     a.references.every(
       (reference, index) =>
         composerReferenceKey(reference) ===
-        composerReferenceKey(b.references[index])
+        composerReferenceKey(b.references[index]),
     )
   )
 }
 
+export function promptSkillCount(
+  prompt: Pick<ComposerPrompt, 'references'>,
+): 0 | 1 {
+  return prompt.references.some((reference) => reference.kind === 'skill')
+    ? 1
+    : 0
+}
+
 export function composerPromptForSubmission(
-  prompt: ComposerPrompt
+  prompt: ComposerPrompt,
 ): Pick<PromptSnapshot, 'text' | 'workflowReferences'> {
   const snapshot = composerPromptForSend(prompt)
   let text = ''
@@ -111,7 +123,7 @@ export function composerPromptForSubmission(
   for (const part of promptReferenceParts(
     snapshot.text,
     snapshot.workflowReferences,
-    snapshot.skillReference
+    snapshot.skillReference,
   )) {
     if (part.type === 'text') text += part.text
     else if (part.type === 'skill')

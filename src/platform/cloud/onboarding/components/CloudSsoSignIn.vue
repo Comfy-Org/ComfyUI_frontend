@@ -34,16 +34,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import Message from '@comfyorg/design-system/message/Message'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
-import Message from '@/components/ui/message/Message.vue'
 import { readSsoHint } from '@/platform/auth/session/ssoReentryStorage'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LABEL_CLASS
+  CLOUD_AUTH_LABEL_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
 import type { SsoSignInState } from '@/platform/cloud/onboarding/sso/ssoSignInState'
 import { isSsoBusy } from '@/platform/cloud/onboarding/sso/ssoSignInState'
@@ -53,7 +53,7 @@ const FEEDBACK: Partial<
 > = {
   'not-sso': { key: 'auth.sso.notSso', severity: 'info' },
   'invalid-email': { key: 'auth.sso.invalidEmail', severity: 'error' },
-  unavailable: { key: 'auth.sso.unavailable', severity: 'error' }
+  unavailable: { key: 'auth.sso.unavailable', severity: 'error' },
 }
 
 const { state } = defineProps<{ state: SsoSignInState }>()

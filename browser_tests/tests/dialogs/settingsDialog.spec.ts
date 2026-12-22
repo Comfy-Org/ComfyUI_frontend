@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test'
-
-import type { Keybinding } from '@/platform/keybindings/types'
+import type { Keybinding } from '@comfyorg/keybindings/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 const MOCK_COMFYUI_VERSION = '9.99.0-e2e-test'
 
@@ -11,7 +11,7 @@ test.describe('Settings dialog - extension actions', { tag: '@ui' }, () => {
   test.use({ viewport: { width: 1920, height: 1080 } })
 
   test('opens the actions menu from its trigger without closing the dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -22,35 +22,57 @@ test.describe('Settings dialog - extension actions', { tag: '@ui' }, () => {
   })
 })
 
-test.describe('Settings dialog', { tag: '@ui' }, () => {
-  test('About panel renders mocked version from server', async ({
-    comfyPage
-  }) => {
-    const stats = {
-      ...mockSystemStats,
-      system: {
-        ...mockSystemStats.system,
-        comfyui_version: MOCK_COMFYUI_VERSION
-      }
-    }
-    await comfyPage.page.route('**/system_stats**', async (route) => {
-      await route.fulfill({ json: stats })
+test.describe(
+  'Settings dialog - left panel',
+  { tag: ['@ui', '@screenshot'] },
+  () => {
+    test('outlines the search field against the panel at rest', async ({
+      comfyPage,
+    }) => {
+      const dialog = comfyPage.settingDialog
+      await dialog.open()
+      await expect(dialog.searchBox).toBeFocused()
+      await dialog.searchBox.blur()
+      await expect(dialog.searchBox).not.toBeFocused()
+
+      await expectElementScreenshot(
+        dialog.leftPanel,
+        'settings-left-panel.png',
+        { threshold: 0.05 },
+      )
     })
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
+  },
+)
 
-    const dialog = comfyPage.settingDialog
-    await dialog.open()
-    await dialog.goToAboutPanel()
+test.describe('Settings dialog', { tag: '@ui' }, () => {
+  test.describe('About panel', () => {
+    test.beforeEach(async ({ page }) => {
+      const stats = {
+        ...mockSystemStats,
+        system: {
+          ...mockSystemStats.system,
+          comfyui_version: MOCK_COMFYUI_VERSION,
+        },
+      }
+      await page.route('**/system_stats**', async (route) => {
+        await route.fulfill({ json: stats })
+      })
+    })
 
-    const aboutPanel = comfyPage.page.getByTestId('about-panel')
-    await expect(aboutPanel).toBeVisible()
-    await expect(aboutPanel).toContainText(MOCK_COMFYUI_VERSION)
-    await expect(aboutPanel).toContainText('ComfyUI_frontend')
+    test('renders mocked version from server', async ({ comfyPage }) => {
+      const dialog = comfyPage.settingDialog
+      await dialog.open()
+      await dialog.goToAboutPanel()
+
+      const aboutPanel = comfyPage.page.getByTestId('about-panel')
+      await expect(aboutPanel).toBeVisible()
+      await expect(aboutPanel).toContainText(MOCK_COMFYUI_VERSION)
+      await expect(aboutPanel).toContainText('ComfyUI_frontend')
+    })
   })
 
   test('Toggling a boolean setting through UI persists the value', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const settingId = 'Comfy.Validation.Workflows'
     const initialValue = await comfyPage.settings.getSetting<boolean>(settingId)
@@ -105,7 +127,7 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
   })
 
   test('Search can be cleared to restore all settings', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.settingDialog
     await dialog.open()
@@ -162,7 +184,7 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
 
       await comfyPage.page.reload({ waitUntil: 'domcontentloaded' })
       await comfyPage.page.waitForFunction(
-        () => window.app && window.app.extensionManager
+        () => window.app && window.app.extensionManager,
       )
 
       await expect
@@ -172,8 +194,8 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(
-            () => window.LiteGraph!.middle_click_slot_add_default_node
-          )
+            () => window.LiteGraph!.middle_click_slot_add_default_node,
+          ),
         )
         .toBe(!initialValue)
     } finally {
@@ -182,7 +204,7 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
   })
 
   test('Dropdown setting can be changed and persists', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const settingId = 'Comfy.UseNewMenu'
     const initialValue = await comfyPage.settings.getSetting<string>(settingId)
@@ -210,7 +232,7 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
       const targetValue = initialValue === 'Top' ? 'Disabled' : 'Top'
       const targetOption = comfyPage.page.getByRole('option', {
         name: targetValue,
-        exact: true
+        exact: true,
       })
       await expect(targetOption).toBeVisible()
       await targetOption.click()
@@ -259,23 +281,23 @@ test.describe(
       await comfyPage.page.keyboard.press('Control+,')
 
       const settingsDialog = comfyPage.page.getByTestId(
-        TestIds.dialogs.settings
+        TestIds.dialogs.settings,
       )
       await expect(settingsDialog).toBeVisible()
       await settingsDialog
         .locator('nav [role="button"]', { hasText: 'Keybinding' })
         .click()
       await expect(
-        comfyPage.page.getByPlaceholder('Search Keybindings...')
+        comfyPage.page.getByPlaceholder('Search Keybindings...'),
       ).toBeVisible()
 
       const newBlankWorkflowRow = comfyPage.page.locator('tr', {
-        has: comfyPage.page.getByRole('cell', { name: 'New Blank Workflow' })
+        has: comfyPage.page.getByRole('cell', { name: 'New Blank Workflow' }),
       })
       await newBlankWorkflowRow.click()
 
       const addKeybindingButton = newBlankWorkflowRow.locator(
-        '.icon-\\[lucide--plus\\]'
+        '.icon-\\[lucide--plus\\]',
       )
       await addKeybindingButton.click()
 
@@ -286,7 +308,7 @@ test.describe(
         (req) =>
           req.url().includes('/api/settings') &&
           !req.url().includes('/api/settings/') &&
-          req.method() === 'POST'
+          req.method() === 'POST',
       )
 
       const saveButton = comfyPage.page
@@ -301,10 +323,10 @@ test.describe(
           key: 'n',
           ctrl: false,
           alt: true,
-          shift: false
-        }
+          shift: false,
+        },
       }
       expect(request.postData()).toContain(JSON.stringify(expectedSetting))
     })
-  }
+  },
 )

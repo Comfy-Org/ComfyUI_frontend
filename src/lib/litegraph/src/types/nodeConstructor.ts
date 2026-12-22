@@ -1,10 +1,18 @@
-import type { LGraphNode } from './entityRegistry'
-import type { Size } from '@/lib/litegraph/src/interfaces'
-import type { RenderShape, TitleMode } from './globalEnums'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { SizeTuple as Size } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type {
+  NODE_CREATION_GRAPH_FACTORY,
+  NodeConstructionCapability,
+} from '@/lib/litegraph/src/nodeConstruction'
 
 export interface LGraphNodeConstructor<T extends LGraphNode = LGraphNode> {
   new (title: string, type?: string): T
 
+  [NODE_CREATION_GRAPH_FACTORY]?: NodeConstructionCapability
   title?: string
   desc?: string
   priority?: number
@@ -23,4 +31,8 @@ export interface LGraphNodeConstructor<T extends LGraphNode = LGraphNode> {
   keepAllLinksOnBypass: boolean
   resizeHandleSize?: number
   resizeEdgeSize?: number
+
+  comfyClass?: string
+  nodeData?: ComfyNodeDefV1 & ComfyNodeDefV2 & { [key: symbol]: unknown }
+  category?: string
 }

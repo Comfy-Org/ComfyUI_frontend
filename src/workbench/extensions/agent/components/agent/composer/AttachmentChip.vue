@@ -1,18 +1,17 @@
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import TagRemoveButton from '@comfyorg/design-system/chip/TagRemoveButton'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import TagRemoveButton from '@/components/chip/TagRemoveButton.vue'
-import Tooltip from '@/components/ui/tooltip/Tooltip.vue'
-import TooltipContent from '@/components/ui/tooltip/TooltipContent.vue'
-import TooltipTrigger from '@/components/ui/tooltip/TooltipTrigger.vue'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import type { MediaKind } from '@/platform/assets/schemas/mediaAssetSchema'
-
-import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { AssetPreviewMode } from '@/workbench/extensions/agent/types/assetPreview'
+import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import AssetHoverPreview from './AssetHoverPreview.vue'
 import AssetThumbnail from './AssetThumbnail.vue'
 
@@ -23,7 +22,7 @@ const {
   mediaKind,
   uploading = false,
   validationError,
-  highlighted = false
+  highlighted = false,
 } = defineProps<{
   name: string
   previewUrl?: string
@@ -35,7 +34,7 @@ const {
 }>()
 const emit = defineEmits<{ remove: [] }>()
 const previewMode = defineModel<AssetPreviewMode>('previewMode', {
-  default: 'closed'
+  default: 'closed',
 })
 
 const { t } = useI18n()
@@ -43,14 +42,17 @@ const { t } = useI18n()
 const kind = computed(() => mediaKind ?? getMediaTypeFromFilename(name))
 const VALIDATION_MESSAGES = {
   'invalid-video': 'agent.attachmentInvalidVideo',
-  'unsupported-type': 'agent.attachmentUnsupportedType'
+  'unsupported-type': 'agent.attachmentUnsupportedType',
 } as const satisfies Record<AttachmentValidationError, string>
 
+const outlined = computed(
+  () => !!validationError || (kind.value === 'image' && !previewUrl),
+)
 const invalidThumbnailKind = computed(() =>
-  validationError === 'unsupported-type' ? 'other' : mediaKind
+  validationError === 'unsupported-type' ? 'other' : mediaKind,
 )
 const validationMessage = computed(
-  () => validationError && t(VALIDATION_MESSAGES[validationError], { name })
+  () => validationError && t(VALIDATION_MESSAGES[validationError], { name }),
 )
 </script>
 
@@ -64,7 +66,7 @@ const validationMessage = computed(
     :class="
       cn(
         'group/attachment relative flex size-20 shrink-0 items-center justify-center rounded-lg p-1 data-highlighted:ring-2 data-highlighted:ring-foreground data-highlighted:ring-inset',
-        validationError && 'ring-1 ring-border ring-inset'
+        outlined && 'ring-1 ring-border ring-inset',
       )
     "
   >
@@ -86,8 +88,9 @@ const validationMessage = computed(
             aria-hidden="true"
             class="pointer-events-none absolute right-1 bottom-1 flex size-5 items-center justify-center rounded-full bg-background/80"
           >
-            <span
-              class="icon-[lucide--triangle-alert] size-3 text-destructive"
+            <i
+              aria-hidden="true"
+              class="icon-[comfy--circle-alert-filled] size-3 text-destructive"
             />
           </span>
         </span>
@@ -116,7 +119,7 @@ const validationMessage = computed(
         aria-hidden="true"
         class="pointer-events-none absolute right-1 bottom-1 flex size-5 items-center justify-center rounded-full bg-background/80"
       >
-        <span class="icon-[lucide--play] size-3" />
+        <i aria-hidden="true" class="icon-[lucide--play] size-3" />
       </span>
       <span
         v-if="uploading"
@@ -124,7 +127,8 @@ const validationMessage = computed(
         :aria-label="$t('agent.uploading')"
         class="absolute inset-0 flex items-center justify-center bg-background/60"
       >
-        <span
+        <i
+          aria-hidden="true"
           class="icon-[lucide--loader-circle] size-5 animate-spin text-muted-foreground"
         />
       </span>

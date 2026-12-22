@@ -1,9 +1,13 @@
 <template>
-  <AppDialogPanel body-class="flex flex-col gap-6 text-sm" @close="onClose">
+  <AppDialogPanel
+    body-class="flex flex-col gap-6 text-sm"
+    class="w-lg max-w-full"
+    @close="onClose"
+  >
     <template #title>
       {{
         $t('workspacePanel.members.creditLimitDialog.title', {
-          name: memberName
+          name: memberName,
         })
       }}
     </template>
@@ -31,7 +35,7 @@
           <span
             class="flex h-10 items-center gap-2 rounded-lg bg-secondary px-4"
           >
-            <i class="icon-[lucide--coins] size-4 shrink-0 text-credit" />
+            <i class="icon-[lucide--coins] text-credit" />
             <input
               v-model="limitModel"
               inputmode="numeric"
@@ -62,10 +66,10 @@
       </div>
     </div>
     <p v-if="showWarning" class="m-0 flex gap-1 text-credit">
-      <i class="mt-0.5 icon-[lucide--triangle-alert] size-4 shrink-0" />
+      <i class="mt-0.5 icon-[lucide--triangle-alert]" />
       {{
         $t('workspacePanel.members.creditLimitDialog.warning', {
-          credits: $n(creditsUsed ?? 0)
+          credits: $n(creditsUsed ?? 0),
         })
       }}
     </p>
@@ -90,11 +94,11 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -110,7 +114,7 @@ const workspaceStore = useTeamWorkspaceStore()
 const { n } = useI18n()
 const modeGroupName = useId()
 const mode = ref<'limited' | 'unlimited'>(
-  currentLimit !== null && currentLimit !== undefined ? 'limited' : 'unlimited'
+  currentLimit !== null && currentLimit !== undefined ? 'limited' : 'unlimited',
 )
 const limitInput = ref(currentLimit?.toString() ?? '')
 const limitModel = computed({
@@ -121,27 +125,27 @@ const limitModel = computed({
   },
   set: (value: string) => {
     limitInput.value = value.replace(/[^0-9]/g, '')
-  }
+  },
 })
 const parsedLimit = computed(() => Number(limitInput.value))
 const hasValidLimit = computed(
-  () => Number.isSafeInteger(parsedLimit.value) && parsedLimit.value > 0
+  () => Number.isSafeInteger(parsedLimit.value) && parsedLimit.value > 0,
 )
 const canUpdate = computed(
-  () => mode.value === 'unlimited' || hasValidLimit.value
+  () => mode.value === 'unlimited' || hasValidLimit.value,
 )
 const showError = computed(
   () =>
     mode.value === 'limited' &&
     limitInput.value.length > 0 &&
-    !hasValidLimit.value
+    !hasValidLimit.value,
 )
 const showWarning = computed(
   () =>
     mode.value === 'limited' &&
     creditsUsed !== undefined &&
     hasValidLimit.value &&
-    parsedLimit.value <= creditsUsed
+    parsedLimit.value <= creditsUsed,
 )
 
 function onClose() {
@@ -152,7 +156,7 @@ function onUpdate() {
   if (!canUpdate.value) return
   workspaceStore.setMemberCreditLimit(
     memberId,
-    mode.value === 'limited' ? parsedLimit.value : null
+    mode.value === 'limited' ? parsedLimit.value : null,
   )
   onClose()
 }

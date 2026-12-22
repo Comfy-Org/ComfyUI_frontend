@@ -1,3 +1,4 @@
+import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
 
 import { computeSubjectTransform } from '#/cameraInfo/cameraTransform'
@@ -9,7 +10,7 @@ import {
   DEFAULT_CAMERA_ANGLE_STATE,
   DEFAULT_SUBJECT_FACE_LABELS,
   SUBJECT_CENTER,
-  SUBJECT_HEIGHT
+  SUBJECT_HEIGHT,
 } from './types'
 import type { CameraAngleState, SubjectFaceLabels } from './types'
 
@@ -65,7 +66,7 @@ function makeFaceTexture(label: string): THREE.CanvasTexture | null {
 function makeFaceMaterial(label: string): THREE.MeshBasicMaterial {
   const texture = makeFaceTexture(label)
   return new THREE.MeshBasicMaterial(
-    texture ? { map: texture } : { color: FACE_COLOR }
+    texture ? { map: texture } : { color: FACE_COLOR },
   )
 }
 
@@ -78,10 +79,7 @@ function centerCropToSquare(texture: THREE.Texture): void {
 }
 
 function textureAspect(texture: THREE.Texture): number {
-  const image = texture.image as
-    | { width?: number; height?: number }
-    | null
-    | undefined
+  const image = texture.image as Partial<Size2D> | null | undefined
   const width = image?.width ?? 0
   const height = image?.height ?? 0
   return width > 0 && height > 0 ? width / height : 1
@@ -106,7 +104,7 @@ export class SubjectBox implements SceneOverlay {
 
   constructor(
     initialState: CameraAngleState = DEFAULT_CAMERA_ANGLE_STATE,
-    options: SubjectBoxOptions = {}
+    options: SubjectBoxOptions = {},
   ) {
     this.state = clampState(initialState)
     this.loadTexture = options.loadTexture ?? loadTextureWithThree
@@ -115,7 +113,7 @@ export class SubjectBox implements SceneOverlay {
     this.group.position.set(
       SUBJECT_CENTER.x,
       SUBJECT_CENTER.y,
-      SUBJECT_CENTER.z
+      SUBJECT_CENTER.z,
     )
 
     this.frontMaterial = new THREE.MeshBasicMaterial({ color: FRONT_COLOR })
@@ -125,7 +123,7 @@ export class SubjectBox implements SceneOverlay {
       makeFaceMaterial(labels.top),
       makeFaceMaterial(labels.bottom),
       this.frontMaterial,
-      makeFaceMaterial(labels.back)
+      makeFaceMaterial(labels.back),
     ]
 
     const geometry = this.buildGeometry()
@@ -135,8 +133,8 @@ export class SubjectBox implements SceneOverlay {
       new THREE.LineBasicMaterial({
         color: EDGE_COLOR,
         transparent: true,
-        opacity: 0.6
-      })
+        opacity: 0.6,
+      }),
     )
     this.group.add(this.box)
     this.group.add(this.edges)
@@ -145,7 +143,7 @@ export class SubjectBox implements SceneOverlay {
       CAMERA_ANGLE_FOV,
       1,
       SUBJECT_CAMERA_NEAR,
-      SUBJECT_CAMERA_FAR
+      SUBJECT_CAMERA_FAR,
     )
     this.subjectCamera.name = 'CameraAngleSubjectCamera'
     this.placeSubjectCamera()

@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import {
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 
@@ -15,18 +15,18 @@ const PLAIN_NAMESPACE = 'test_plain'
 const strippedDefinition = {
   namespace: STRIPPED_NAMESPACE,
   keys: ['one_time_code'],
-  stripAfterCapture: true
+  stripAfterCapture: true,
 }
 
 const plainDefinition = {
   namespace: PLAIN_NAMESPACE,
-  keys: ['plain_code', 'plain_source']
+  keys: ['plain_code', 'plain_source'],
 }
 
 const dependentDefinition = {
   namespace: PLAIN_NAMESPACE,
   keys: ['primary', 'dependent'],
-  requiredKey: 'primary'
+  requiredKey: 'primary',
 }
 
 const REJECT_REPEATED_NAMESPACE = 'test_reject_repeated'
@@ -34,15 +34,15 @@ const REJECT_REPEATED_NAMESPACE = 'test_reject_repeated'
 const rejectRepeatedDefinition = {
   namespace: REJECT_REPEATED_NAMESPACE,
   keys: ['workspace'],
-  rejectRepeated: true as const
+  rejectRepeated: true as const,
 }
 
 function createTestRouter(
-  history: RouterHistory = createMemoryHistory()
+  history: RouterHistory = createMemoryHistory(),
 ): Router {
   return createRouter({
     history,
-    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
   })
 }
 
@@ -62,8 +62,24 @@ describe('installPreservedQueryTracker', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/?keep=a+b#frag')
     expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
-      'otc_abc123'
+      'otc_abc123',
     )
+  })
+
+  it('completes navigation and keeps the stash in memory when sessionStorage is blocked', async () => {
+    vi.spyOn(globalThis, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Access is denied', 'SecurityError')
+    })
+    const router = createTestRouter()
+    installPreservedQueryTracker(router, [strippedDefinition, plainDefinition])
+
+    await router.push('/?one_time_code=otc_abc123&plain_code=alpha')
+
+    expect(router.currentRoute.value.fullPath).toBe('/?plain_code=alpha')
+    expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
+      'otc_abc123',
+    )
+    expect(getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code')).toBe('alpha')
   })
 
   it('keeps params of non-strip namespaces in the URL and still captures them', async () => {
@@ -73,7 +89,7 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?plain_code=alpha&plain_source=beta')
 
     expect(router.currentRoute.value.fullPath).toBe(
-      '/?plain_code=alpha&plain_source=beta'
+      '/?plain_code=alpha&plain_source=beta',
     )
     expect(getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code')).toBe('alpha')
     expect(getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_source')).toBe('beta')
@@ -88,7 +104,7 @@ describe('installPreservedQueryTracker', () => {
 
     expect(getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code')).toBe('gamma')
     expect(
-      getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_source')
+      getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_source'),
     ).toBeUndefined()
   })
 
@@ -134,13 +150,13 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?one_time_code=')
     expect(router.currentRoute.value.fullPath).toBe('/')
     expect(
-      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')
+      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code'),
     ).toBeUndefined()
 
     await router.push('/?one_time_code')
     expect(router.currentRoute.value.fullPath).toBe('/')
     expect(
-      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')
+      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code'),
     ).toBeUndefined()
   })
 
@@ -150,14 +166,14 @@ describe('installPreservedQueryTracker', () => {
 
     await router.push('/?one_time_code=otc_abc123')
     expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
-      'otc_abc123'
+      'otc_abc123',
     )
 
     await router.push('/?one_time_code=')
 
     expect(router.currentRoute.value.fullPath).toBe('/')
     expect(
-      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')
+      getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code'),
     ).toBeUndefined()
   })
 
@@ -169,24 +185,23 @@ describe('installPreservedQueryTracker', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/')
     expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
-      'otc_A'
+      'otc_A',
     )
   })
 
   it('strips keys of multiple marked namespaces in a single redirect', async () => {
     const router = createTestRouter()
     let navigationAttempts = 0
-    router.beforeEach((_to, _from, next) => {
+    router.beforeEach(() => {
       navigationAttempts++
-      next()
     })
     installPreservedQueryTracker(router, [
       strippedDefinition,
       {
         namespace: SECOND_STRIPPED_NAMESPACE,
         keys: ['second_code'],
-        stripAfterCapture: true
-      }
+        stripAfterCapture: true,
+      },
     ])
 
     await router.push('/?one_time_code=otc_x&second_code=sc_y&keep=1')
@@ -194,10 +209,10 @@ describe('installPreservedQueryTracker', () => {
     expect(router.currentRoute.value.fullPath).toBe('/?keep=1')
     expect(navigationAttempts).toBe(2)
     expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
-      'otc_x'
+      'otc_x',
     )
     expect(
-      getPreservedQueryParam(SECOND_STRIPPED_NAMESPACE, 'second_code')
+      getPreservedQueryParam(SECOND_STRIPPED_NAMESPACE, 'second_code'),
     ).toBe('sc_y')
   })
 
@@ -211,7 +226,7 @@ describe('installPreservedQueryTracker', () => {
 
     router.go(-1)
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe('/start')
+      expect(router.currentRoute.value.fullPath).toBe('/start'),
     )
   })
 
@@ -236,7 +251,7 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?workspace=ws-team&workspace=ws-personal')
 
     expect(getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace')).toBe(
-      'ws-team,ws-personal'
+      'ws-team,ws-personal',
     )
   })
 
@@ -247,7 +262,7 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?workspace=ws-team')
 
     expect(getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace')).toBe(
-      'ws-team'
+      'ws-team',
     )
   })
 
@@ -258,7 +273,7 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?one_time_code=otc_A&one_time_code=otc_B')
 
     expect(getPreservedQueryParam(STRIPPED_NAMESPACE, 'one_time_code')).toBe(
-      'otc_A'
+      'otc_A',
     )
   })
 
@@ -269,7 +284,7 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?workspace')
 
     expect(getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace')).toBe(
-      ','
+      ',',
     )
   })
 
@@ -280,20 +295,58 @@ describe('installPreservedQueryTracker', () => {
     await router.push('/?workspace&workspace=ws-team')
 
     expect(getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace')).toBe(
-      ',ws-team'
+      ',ws-team',
     )
+  })
+
+  it('clears a stale rejectRepeated value when the URL supplies an empty value', async () => {
+    const router = createTestRouter()
+    installPreservedQueryTracker(router, [rejectRepeatedDefinition])
+
+    await router.push('/?workspace=ws-team')
+    await router.push('/?workspace=')
+
+    expect(router.currentRoute.value.fullPath).toBe('/?workspace=')
+    expect(
+      getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace'),
+    ).toBeUndefined()
+  })
+
+  it('stashes an empty markEmpty value as a bare comma in place of a stale value', async () => {
+    const router = createTestRouter()
+    installPreservedQueryTracker(router, [
+      { ...rejectRepeatedDefinition, markEmpty: true },
+    ])
+
+    await router.push('/?workspace=ws-team')
+    await router.push('/?workspace=')
+
+    expect(router.currentRoute.value.fullPath).toBe('/?workspace=')
+    expect(getPreservedQueryParam(REJECT_REPEATED_NAMESPACE, 'workspace')).toBe(
+      ',',
+    )
+  })
+
+  it('keeps a plain namespace stash when the URL supplies an empty value', async () => {
+    const router = createTestRouter()
+    installPreservedQueryTracker(router, [plainDefinition])
+
+    await router.push('/?plain_code=abc')
+    await router.push('/?plain_code=')
+
+    expect(getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code')).toBe('abc')
   })
 
   it('drops a bare param of a non-rejectRepeated namespace like any empty value', async () => {
     const router = createTestRouter()
     installPreservedQueryTracker(router, [
-      { namespace: PLAIN_NAMESPACE, keys: ['plain_code'] }
+      { namespace: PLAIN_NAMESPACE, keys: ['plain_code'] },
     ])
 
     await router.push('/?plain_code')
 
     expect(
-      getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code')
+      getPreservedQueryParam(PLAIN_NAMESPACE, 'plain_code'),
     ).toBeUndefined()
   })
 })

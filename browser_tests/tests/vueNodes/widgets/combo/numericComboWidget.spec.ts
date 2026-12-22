@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,18 +8,17 @@ test.describe(
   { tag: ['@widget', '@vue-nodes'] },
   () => {
     test('Valid numeric defaults are not marked invalid', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      await comfyPage.menu.topbar.newWorkflowButton.click()
-      await comfyPage.nextFrame()
+      await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
       await comfyPage.searchBoxV2.addNode('Node With Numeric Combo')
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'Node With Numeric Combo'
+        'Node With Numeric Combo',
       )
       const duration = node.root.getByRole('combobox', {
         name: 'duration',
-        exact: true
+        exact: true,
       })
 
       await expect(duration).toHaveText('5')
@@ -27,27 +26,26 @@ test.describe(
     })
 
     test('Price badge updates after selecting a numeric option', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      await comfyPage.menu.topbar.newWorkflowButton.click()
-      await comfyPage.nextFrame()
+      await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
       await comfyPage.searchBoxV2.addNode('Node With Numeric Combo')
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'Node With Numeric Combo'
+        'Node With Numeric Combo',
       )
-      const priceBadge = node.priceBadge.required
+      const priceBadge = node.priceBadge
       await expect(priceBadge).toBeVisible()
-      await expect(priceBadge).toHaveText('211')
+      await expect(priceBadge).toHaveText('211 credits/Run')
 
       await comfyPage.vueNodes.selectComboOption(
         'Node With Numeric Combo',
         'duration',
-        '10'
+        '10',
       )
 
       await expect(priceBadge).toBeVisible()
-      await expect(priceBadge).toHaveText('422')
+      await expect(priceBadge).toHaveText('422 credits/Run')
     })
-  }
+  },
 )

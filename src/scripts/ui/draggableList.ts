@@ -23,21 +23,8 @@
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 */
-const styleElement = document.createElement('style')
-styleElement.textContent = `
-        .draggable-item {
-            position: relative;
-            will-change: transform;
-            user-select: none;
-        }
-        .draggable-item.is-idle {
-            transition: 0.25s ease transform;
-        }
-        .draggable-item.is-draggable {
-            z-index: 10;
-        }
-    `
-document.head.append(styleElement)
+export const draggableItemClass =
+  'draggable-item drag-handle relative cursor-grab select-none will-change-transform [&.is-draggable]:z-10 [&.is-draggable]:cursor-grabbing [&.is-idle]:transition-transform [&.is-idle]:duration-250 [&.is-idle]:ease-[ease]'
 
 export class DraggableList extends EventTarget {
   listContainer: HTMLElement
@@ -67,7 +54,7 @@ export class DraggableList extends EventTarget {
   getAllItems() {
     if (!this.items.length) {
       this.items = Array.from(
-        this.listContainer.querySelectorAll(this.itemSelector)
+        this.listContainer.querySelectorAll(this.itemSelector),
       )
       this.items.forEach((element) => {
         element.classList.add('is-idle')
@@ -78,7 +65,7 @@ export class DraggableList extends EventTarget {
 
   getIdleItems() {
     return this.getAllItems().filter((item) =>
-      item.classList.contains('is-idle')
+      item.classList.contains('is-idle'),
     )
   }
 
@@ -94,7 +81,7 @@ export class DraggableList extends EventTarget {
     source: EventTarget,
     event: string,
     listener: (event: Event) => void,
-    options?: AddEventListenerOptions | boolean
+    options?: AddEventListenerOptions | boolean,
   ) {
     const boundListener = listener.bind(this)
     source.addEventListener(event, boundListener, options)
@@ -127,16 +114,16 @@ export class DraggableList extends EventTarget {
 
     this.offDrag.push(this.on(document, 'mousemove', this.drag))
     this.offDrag.push(
-      this.on(document, 'touchmove', this.drag, { passive: false })
+      this.on(document, 'touchmove', this.drag, { passive: false }),
     )
 
     this.dispatchEvent(
       new CustomEvent('dragstart', {
         detail: {
           element: this.draggableItem,
-          position: this.getAllItems().indexOf(this.draggableItem)
-        }
-      })
+          position: this.getAllItems().indexOf(this.draggableItem),
+        },
+      }),
     )
   }
 
@@ -267,7 +254,7 @@ export class DraggableList extends EventTarget {
 
     const items = Array.from(
       { length: allItems.length },
-      (_, index) => reorderedItems[index] ?? draggableItem
+      (_, index) => reorderedItems[index] ?? draggableItem,
     )
     return { items, oldPosition }
   }
@@ -285,9 +272,9 @@ export class DraggableList extends EventTarget {
         detail: {
           element: draggableItem,
           oldPosition,
-          newPosition: items.indexOf(draggableItem)
-        }
-      })
+          newPosition: items.indexOf(draggableItem),
+        },
+      }),
     )
   }
 

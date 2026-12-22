@@ -1,44 +1,43 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   Asset,
   GetAllSettingsResponse,
   GetSettingByIdResponse,
-  ListAssetsResponse
+  ListAssetsResponse,
 } from '@comfyorg/ingest-types'
-
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import {
   assetRequestIncludesTag,
-  createCloudAssetsFixture
+  createCloudAssetsFixture,
 } from '@e2e/fixtures/assetApiFixture'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
-import type { WorkspaceStore } from '@e2e/types/globals'
-import {
-  routeObjectInfoFromSetupApi,
-  setComboInputOptions
-} from '@e2e/fixtures/utils/objectInfo'
 import { loadWorkflowAndOpenErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
-  selectVuePromotedMediaByTitle,
-  setPromotedMediaHostOptionsAndValue
-} from '@e2e/fixtures/utils/promotedMissingMedia'
-import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  routeObjectInfoFromSetupApi,
+  setComboInputOptions,
+} from '@e2e/fixtures/utils/objectInfo'
+import {
+  selectVuePromotedMediaByTitle,
+  setPromotedMediaHostOptionsAndValue,
+} from '@e2e/fixtures/utils/promotedMissingMedia'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
-import type { RawJobListItem } from '@/platform/remote/comfyui/jobs/jobTypes'
-import type { ComboInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { toNodeId } from '@/types/nodeId'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const ossTest = mergeTests(test, jobsRouteFixture)
 
 test.use({
-  initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+  initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
 })
 
 const outputHash =
@@ -60,20 +59,20 @@ const emptyMediaLoaderNodes = [
     nodeType: 'LoadImage',
     widgetName: 'image',
     serverOnlyOption: 'server-only-image.png',
-    position: { x: 150, y: 150 }
+    position: { x: 150, y: 150 },
   },
   {
     nodeType: 'LoadVideo',
     widgetName: 'file',
     serverOnlyOption: 'server-only-video.mp4',
-    position: { x: 450, y: 150 }
+    position: { x: 450, y: 150 },
   },
   {
     nodeType: 'LoadAudio',
     widgetName: 'audio',
     serverOnlyOption: 'server-only-audio.wav',
-    position: { x: 750, y: 150 }
-  }
+    position: { x: 750, y: 150 },
+  },
 ]
 
 const cloudOutputAsset: Asset & { hash?: string } = {
@@ -83,9 +82,10 @@ const cloudOutputAsset: Asset & { hash?: string } = {
   size: 4_194_304,
   mime_type: 'image/png',
   tags: ['output'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
-  last_access_time: '2026-05-01T00:00:00Z'
+  last_access_time: '2026-05-01T00:00:00Z',
 }
 
 const cloudUploadedVideoAsset: Asset & { hash?: string } = {
@@ -95,9 +95,10 @@ const cloudUploadedVideoAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'video/mp4',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
-  last_access_time: '2026-05-01T00:00:00Z'
+  last_access_time: '2026-05-01T00:00:00Z',
 }
 
 // The Cloud test app starts with a default LoadImage node. Keep that baseline
@@ -109,9 +110,10 @@ const cloudDefaultGraphInputAsset: Asset & { hash?: string } = {
   size: 1_024,
   mime_type: 'image/png',
   tags: ['input'],
+  can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
-  last_access_time: '2026-05-01T00:00:00Z'
+  last_access_time: '2026-05-01T00:00:00Z',
 }
 
 interface CloudUploadAssetState {
@@ -120,11 +122,11 @@ interface CloudUploadAssetState {
 
 async function routeCloudBootstrapApis(
   page: Page,
-  settings: GetAllSettingsResponse
+  settings: GetAllSettingsResponse,
 ) {
   await page.route('**/api/settings**', async (route) => {
     const completedSurveySetting: GetSettingByIdResponse = {
-      value: { usage: 'personal' }
+      value: { usage: 'personal' },
     }
     const body = route
       .request()
@@ -136,21 +138,21 @@ async function routeCloudBootstrapApis(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
   })
   await page.route('**/api/userdata**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([])
+      body: JSON.stringify([]),
     })
   })
   await page.route('**/i18n', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
     })
   })
 }
@@ -165,7 +167,7 @@ const cloudOutputTest = createCloudAssetsFixture([cloudOutputAsset]).extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 const cloudEmptyMediaInputsTest = createCloudAssetsFixture([]).extend({
@@ -177,10 +179,10 @@ const cloudEmptyMediaInputsTest = createCloudAssetsFixture([]).extend({
       (objectInfo) => {
         for (const node of emptyMediaLoaderNodes) {
           setComboInputOptions(objectInfo, node.nodeType, node.widgetName, [
-            node.serverOnlyOption
+            node.serverOnlyOption,
           ])
         }
-      }
+      },
     )
 
     try {
@@ -188,7 +190,7 @@ const cloudEmptyMediaInputsTest = createCloudAssetsFixture([]).extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 const cloudUploadAssetStateByPage = new WeakMap<Page, CloudUploadAssetState>()
 const cloudUploadRaceTest = test.extend<{
@@ -199,14 +201,14 @@ const cloudUploadRaceTest = test.extend<{
     const unrouteObjectInfo = await routeObjectInfoFromSetupApi(page)
 
     const state: CloudUploadAssetState = {
-      isUploadedAssetAvailable: false
+      isUploadedAssetAvailable: false,
     }
     cloudUploadAssetStateByPage.set(page, state)
 
     const assetsRouteHandler = async (route: Route) => {
       const allAssets = [
         cloudDefaultGraphInputAsset,
-        ...(state.isUploadedAssetAvailable ? [cloudUploadedVideoAsset] : [])
+        ...(state.isUploadedAssetAvailable ? [cloudUploadedVideoAsset] : []),
       ]
       const includeTags =
         new URL(route.request().url()).searchParams
@@ -215,19 +217,19 @@ const cloudUploadRaceTest = test.extend<{
           .filter(Boolean) ?? []
       const assets = includeTags.length
         ? allAssets.filter((asset) =>
-            asset.tags?.some((tag) => includeTags.includes(tag))
+            asset.tags?.some((tag) => includeTags.includes(tag)),
           )
         : allAssets
       const response: ListAssetsResponse = {
         assets,
         total: assets.length,
-        has_more: false
+        has_more: false,
       }
 
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(response)
+        body: JSON.stringify(response),
       })
     }
 
@@ -245,7 +247,7 @@ const cloudUploadRaceTest = test.extend<{
       const state = cloudUploadAssetStateByPage.get(page)
       if (state) state.isUploadedAssetAvailable = true
     })
-  }
+  },
 })
 
 function getErrorOverlay(comfyPage: ComfyPage) {
@@ -253,7 +255,7 @@ function getErrorOverlay(comfyPage: ComfyPage) {
 }
 
 async function getCachedMissingMediaWarningNames(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<string[] | null> {
   return await comfyPage.page.evaluate(() => {
     const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -262,7 +264,7 @@ async function getCachedMissingMediaWarningNames(
 
     return (
       workflow.pendingWarnings?.missingMediaCandidates?.map(
-        (candidate) => candidate.name
+        (candidate) => candidate.name,
       ) ?? []
     )
   })
@@ -271,19 +273,19 @@ async function getCachedMissingMediaWarningNames(
 async function expectNoErrorsTab(comfyPage: ComfyPage) {
   await expect(getErrorOverlay(comfyPage)).toBeHidden()
 
-  const panel = new PropertiesPanelHelper(comfyPage.page)
+  const panel = new PropertiesPanel(comfyPage.page)
   await panel.open(comfyPage.actionbar.propertiesButton)
   await expect(
-    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab)
+    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab),
   ).toBeHidden()
 }
 
 async function closeTemplatesDialogIfOpen(comfyPage: ComfyPage) {
   const templatesDialog = comfyPage.page.getByRole('dialog').filter({
-    has: comfyPage.templates.content
+    has: comfyPage.templates.content,
   })
   const closeButton = templatesDialog.getByRole('button', {
-    name: 'Close dialog'
+    name: 'Close dialog',
   })
   await closeButton
     .waitFor({ state: 'visible', timeout: 1_000 })
@@ -299,10 +301,10 @@ async function getMediaLoaderWidgetValues(comfyPage: ComfyPage) {
   return await comfyPage.page.evaluate((nodes) => {
     return nodes.map(({ nodeType, widgetName }) => {
       const node = window.app!.graph.nodes.find(
-        (graphNode) => graphNode.type === nodeType
+        (graphNode) => graphNode.type === nodeType,
       )
       const widget = node?.widgets?.find(
-        (candidate) => candidate.name === widgetName
+        (candidate) => candidate.name === widgetName,
       )
       return widget?.value ?? null
     })
@@ -311,7 +313,7 @@ async function getMediaLoaderWidgetValues(comfyPage: ComfyPage) {
 
 async function delayNextUpload(
   comfyPage: ComfyPage,
-  uploadResult?: { name: string; subfolder: string; type: 'input' }
+  uploadResult?: { name: string; subfolder: string; type: 'input' },
 ) {
   let releaseUpload!: () => void
   let resolveUploadStarted!: () => void
@@ -329,7 +331,7 @@ async function delayNextUpload(
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(uploadResult)
+        body: JSON.stringify(uploadResult),
       })
       return
     }
@@ -344,7 +346,7 @@ async function delayNextUpload(
       const uploadResponse = comfyPage.page.waitForResponse(
         (response) =>
           response.url().includes('/upload/image') && response.status() === 200,
-        { timeout: 10_000 }
+        { timeout: 10_000 },
       )
       releaseUpload()
       try {
@@ -352,7 +354,7 @@ async function delayNextUpload(
       } finally {
         await comfyPage.page.unroute('**/upload/image', uploadRouteHandler)
       }
-    }
+    },
   }
 }
 
@@ -362,10 +364,10 @@ async function expectLoadVideoUploading(comfyPage: ComfyPage) {
       () =>
         comfyPage.page.evaluate(() =>
           window.app!.graph.nodes.some(
-            (node) => node.type === 'LoadVideo' && node.isUploading
-          )
+            (node) => node.type === 'LoadVideo' && node.isUploading,
+          ),
         ),
-      { timeout: 5_000 }
+      { timeout: 5_000 },
     )
     .toBe(true)
 }
@@ -394,8 +396,8 @@ async function expectNoMissingMediaForObservationWindow(comfyPage: ComfyPage) {
       },
       {
         timeout: missingMediaObservationMs + missingMediaPollMs * 5,
-        intervals: [missingMediaPollMs]
-      }
+        intervals: [missingMediaPollMs],
+      },
     )
     .toBe(true)
 }
@@ -409,8 +411,8 @@ function outputHistoryJobs(): RawJobListItem[] {
         subfolder: '',
         type: 'output',
         nodeId: '1',
-        mediaType: 'images'
-      }
+        mediaType: 'images',
+      },
     }),
     createRouteMockJob({
       id: 'history-output-video',
@@ -419,8 +421,8 @@ function outputHistoryJobs(): RawJobListItem[] {
         subfolder: '',
         type: 'output',
         nodeId: '2',
-        mediaType: 'video'
-      }
+        mediaType: 'video',
+      },
     }),
     createRouteMockJob({
       id: 'history-output-audio',
@@ -429,9 +431,9 @@ function outputHistoryJobs(): RawJobListItem[] {
         subfolder: '',
         type: 'output',
         nodeId: '3',
-        mediaType: 'audio'
-      }
-    })
+        mediaType: 'audio',
+      },
+    }),
   ]
 }
 
@@ -444,7 +446,7 @@ ossTest.describe(
       async ({ comfyPage }) => {
         await loadWorkflowAndOpenErrorsTab(
           comfyPage,
-          'missing/missing_media_temp_annotation'
+          'missing/missing_media_temp_annotation',
         )
 
         const rows = comfyPage.page.getByTestId(TestIds.dialogs.missingMediaRow)
@@ -452,10 +454,10 @@ ossTest.describe(
         await expect(
           rows.getByRole('button', {
             name: 'Missing permanent image - image',
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
-      }
+      },
     )
 
     ossTest(
@@ -465,11 +467,11 @@ ossTest.describe(
         await jobsRoutes.mockJobsQueue([])
 
         await comfyPage.workflow.loadWorkflow(
-          'missing/missing_media_output_annotations'
+          'missing/missing_media_output_annotations',
         )
 
         await expectNoErrorsTab(comfyPage)
-      }
+      },
     )
 
     ossTest(
@@ -479,12 +481,12 @@ ossTest.describe(
         const delayedUpload = await delayNextUpload(comfyPage)
 
         await comfyPage.dragDrop.dragAndDropFile(plainVideoFileName, {
-          dropPosition: graphDropPosition
+          dropPosition: graphDropPosition,
         })
         await delayedUpload.waitForUploadStarted()
         comfyFiles.deleteAfterTest({
           filename: plainVideoFileName,
-          type: 'input'
+          type: 'input',
         })
 
         await expectLoadVideoUploading(comfyPage)
@@ -492,9 +494,9 @@ ossTest.describe(
 
         await delayedUpload.finishUpload()
         await expect(getErrorOverlay(comfyPage)).toBeHidden()
-      }
+      },
     )
-  }
+  },
 )
 
 ossTest.describe(
@@ -504,7 +506,7 @@ ossTest.describe(
     ossTest.beforeEach(async ({ page, jobsRoutes }) => {
       await routeObjectInfoFromSetupApi(page, (objectInfo) => {
         setComboInputOptions(objectInfo, 'LoadImage', 'image', [
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         ])
         setComboInputOptions(objectInfo, 'LoadVideo', 'file', ['clip.mp4'])
         setComboInputOptions(objectInfo, 'LoadAudio', 'audio', ['other.wav'])
@@ -517,23 +519,23 @@ ossTest.describe(
       'keeps an exact output option selectable with empty history',
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'missing/missing_media_output_annotations'
+          'missing/missing_media_output_annotations',
         )
 
         await expect(comfyPage.vueNodes.nodes).toHaveCount(3)
         const dropdown = new WidgetSelectDropdownFixture(
-          comfyPage.vueNodes.getWidgetRowByLabel('Load Image', 'image')
+          comfyPage.vueNodes.getWidgetRowByLabel('Load Image', 'image'),
         )
         await expect(dropdown.selection).toHaveText(
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         )
         await dropdown.selectOption('ComfyUI_00001_.png [output]')
         await expect(dropdown.selection).toHaveText(
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         )
-      }
+      },
     )
-  }
+  },
 )
 
 ossTest.describe(
@@ -551,7 +553,7 @@ ossTest.describe(
         }
 
         const outputOptions: ComboInputSpec['options'] = [
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         ]
         await route.fulfill({ json: outputOptions })
       })
@@ -566,11 +568,11 @@ ossTest.describe(
         const outputOptionsResponse = comfyPage.page.waitForResponse(
           (response) =>
             response.url().includes('/internal/files/output') &&
-            response.status() === 200
+            response.status() === 200,
         )
 
         await comfyPage.workflow.loadWorkflow(
-          'missing/missing_media_remote_output_option'
+          'missing/missing_media_remote_output_option',
         )
         await (await outputOptionsResponse).finished()
         await expect
@@ -581,7 +583,7 @@ ossTest.describe(
                 ?.widgets?.find((candidate) => candidate.name === 'image')
               const values = widget?.options.values
               return Array.isArray(values) ? values : []
-            }, toNodeId(1))
+            }, toNodeId(1)),
           )
           .toEqual(['ComfyUI_00001_.png [output]'])
 
@@ -593,29 +595,29 @@ ossTest.describe(
 
         await comfyPage.page.unroute('**/internal/files/output**')
         await comfyPage.page.route('**/internal/files/output**', (route) =>
-          route.fulfill({ status: 503 })
+          route.fulfill({ status: 503 }),
         )
 
         await comfyPage.workflow.loadWorkflow(
-          'missing/missing_media_remote_output_option'
+          'missing/missing_media_remote_output_option',
         )
 
         const dropdown = new WidgetSelectDropdownFixture(
           comfyPage.vueNodes.getWidgetRowByLabel(
             'Load Image (from Outputs)',
-            'image'
-          )
+            'image',
+          ),
         )
         await expect(dropdown.selection).toHaveText(
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         )
         await dropdown.selectOption('ComfyUI_00001_.png [output]')
         await expect(dropdown.selection).toHaveText(
-          'ComfyUI_00001_.png [output]'
+          'ComfyUI_00001_.png [output]',
         )
-      }
+      },
     )
-  }
+  },
 )
 
 test.describe(
@@ -623,36 +625,36 @@ test.describe(
   { tag: ['@ui', '@vue-nodes', '@widget', '@subgraph'] },
   () => {
     test('shows missing media on the promoted host and not the interior widget', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, promotedMediaWorkflow)
 
       const missingMediaRow = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaRow
+        TestIds.dialogs.missingMediaRow,
       )
       await expect(missingMediaRow).toHaveCount(1)
       await expect(missingMediaRow).toContainText(
-        `${promotedMediaHostTitle} - ${promotedMediaHostWidgetName}`
+        `${promotedMediaHostTitle} - ${promotedMediaHostWidgetName}`,
       )
 
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await panel.close()
       await comfyPage.subgraph.enterSubgraphWithFallback(
-        String(promotedMediaHostNodeId)
+        String(promotedMediaHostNodeId),
       )
       await panel.open(comfyPage.actionbar.propertiesButton)
       await expect(missingMediaRow).toHaveCount(1)
       await expect(missingMediaRow).toContainText(
-        `${promotedMediaHostTitle} - ${promotedMediaHostWidgetName}`
+        `${promotedMediaHostTitle} - ${promotedMediaHostWidgetName}`,
       )
     })
 
     test('clears promoted missing media after selecting a valid host image', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, promotedMediaWorkflow)
       const missingMediaRow = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaRow
+        TestIds.dialogs.missingMediaRow,
       )
       await expect(missingMediaRow).toHaveCount(1)
 
@@ -660,23 +662,23 @@ test.describe(
         comfyPage,
         promotedMediaHostTitle,
         promotedMediaHostWidgetName,
-        validPromotedMedia
+        validPromotedMedia,
       )
 
       await expectNoErrorsTab(comfyPage)
       await expect(missingMediaRow).toHaveCount(0)
 
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await panel.close()
       await comfyPage.subgraph.enterSubgraphWithFallback(
-        String(promotedMediaHostNodeId)
+        String(promotedMediaHostNodeId),
       )
       await expectNoErrorsTab(comfyPage)
       await expect(missingMediaRow).toHaveCount(0)
     })
 
     test('keeps a host-only option value resolved after a promoted media rescan', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, promotedMediaWorkflow)
 
@@ -686,14 +688,14 @@ test.describe(
         promotedMediaLeafNodeId,
         promotedMediaHostWidgetName,
         promotedMediaLeafWidgetName,
-        hostOnlyPromotedMedia
+        hostOnlyPromotedMedia,
       )
       expect(
         optionState,
-        'Expected the uploaded value only in the promoted host options'
+        'Expected the uploaded value only in the promoted host options',
       ).toEqual({
         hostValue: hostOnlyPromotedMedia,
-        leafIncludesValue: false
+        leafIncludesValue: false,
       })
 
       await expectNoErrorsTab(comfyPage)
@@ -705,12 +707,12 @@ test.describe(
 
       await comfyPage.keyboard.bypass()
       await expect(host.getByText('Bypassed', { exact: true })).toBeHidden()
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await panel.open(comfyPage.actionbar.propertiesButton)
       await expect(panel.errorsTab).toBeHidden()
       await expect(getErrorOverlay(comfyPage)).toBeHidden()
     })
-  }
+  },
 )
 
 cloudEmptyMediaInputsTest.describe(
@@ -730,24 +732,24 @@ cloudEmptyMediaInputsTest.describe(
           await comfyPage.nodeOps.addNode(
             node.nodeType,
             undefined,
-            node.position
+            node.position,
           )
         }
 
         await expect
           .poll(() =>
             cloudAssetRequests.some((url) =>
-              assetRequestIncludesTag(url, 'input')
-            )
+              assetRequestIncludesTag(url, 'input'),
+            ),
           )
           .toBe(true)
         await expect
           .poll(() => getMediaLoaderWidgetValues(comfyPage))
           .toEqual(['', '', ''])
         await expectNoErrorsTab(comfyPage)
-      }
+      },
     )
-  }
+  },
 )
 
 cloudOutputTest.describe(
@@ -763,7 +765,7 @@ cloudOutputTest.describe(
       async ({ comfyPage }) => {
         await loadWorkflowAndOpenErrorsTab(
           comfyPage,
-          'missing/missing_media_temp_annotation'
+          'missing/missing_media_temp_annotation',
         )
 
         const rows = comfyPage.page.getByTestId(TestIds.dialogs.missingMediaRow)
@@ -771,22 +773,22 @@ cloudOutputTest.describe(
         await expect(
           rows.getByRole('button', {
             name: 'Missing permanent image - image',
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
-      }
+      },
     )
 
     cloudOutputTest(
       'resolves compact annotated output media from output assets',
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'missing/missing_media_cloud_output_annotation'
+          'missing/missing_media_cloud_output_annotation',
         )
 
         await expectNoMissingMediaForObservationWindow(comfyPage)
         await expectNoErrorsTab(comfyPage)
-      }
+      },
     )
 
     cloudOutputTest(
@@ -794,20 +796,20 @@ cloudOutputTest.describe(
       async ({ comfyPage }) => {
         await loadWorkflowAndOpenErrorsTab(
           comfyPage,
-          'missing/missing_media_output_annotations'
+          'missing/missing_media_output_annotations',
         )
 
         const missingMediaRows = comfyPage.page.getByTestId(
-          TestIds.dialogs.missingMediaRow
+          TestIds.dialogs.missingMediaRow,
         )
         await expect(missingMediaRows).toHaveText([
           'Load Image - image',
           'Load Video - file',
-          'Load Audio - audio'
+          'Load Audio - audio',
         ])
-      }
+      },
     )
-  }
+  },
 )
 
 cloudUploadRaceTest.describe(
@@ -825,16 +827,16 @@ cloudUploadRaceTest.describe(
         const delayedUpload = await delayNextUpload(comfyPage, {
           name: plainVideoFileName,
           subfolder: '',
-          type: 'input'
+          type: 'input',
         })
 
         await comfyPage.dragDrop.dragAndDropFile(plainVideoFileName, {
-          dropPosition: graphDropPosition
+          dropPosition: graphDropPosition,
         })
         await delayedUpload.waitForUploadStarted()
         comfyFiles.deleteAfterTest({
           filename: plainVideoFileName,
-          type: 'input'
+          type: 'input',
         })
 
         await expectLoadVideoUploading(comfyPage)
@@ -843,7 +845,7 @@ cloudUploadRaceTest.describe(
         markUploadedCloudAssetAvailable()
         await delayedUpload.finishUpload()
         await expect(getErrorOverlay(comfyPage)).toBeHidden()
-      }
+      },
     )
-  }
+  },
 )

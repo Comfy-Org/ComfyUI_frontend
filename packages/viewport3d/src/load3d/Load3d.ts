@@ -1,3 +1,4 @@
+import type { Vector3 } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils'
 
@@ -24,9 +25,13 @@ import type {
   LoadModelOutcome,
   MaterialMode,
   Model3DTransform,
-  UpDirection
+  ModelAnimationState,
+  UpDirection,
 } from './interfaces'
+import type { LightInfoSet } from '#/lightInfo/types'
 import { computeLetterboxedViewport, isLoad3dActive } from './load3dViewport'
+import { computeModelStats } from './modelStats'
+import type { ModelStats } from './modelStats'
 
 export type Load3dDeps = Viewport3dDeps & {
   hdriManager: HDRIManager
@@ -41,7 +46,7 @@ export type Load3dDeps = Viewport3dDeps & {
 
 function positionThumbnailCamera(
   camera: THREE.PerspectiveCamera,
-  box: THREE.Box3
+  box: THREE.Box3,
 ) {
   const size = box.getSize(new THREE.Vector3())
   const center = box.getCenter(new THREE.Vector3())
@@ -51,7 +56,7 @@ function positionThumbnailCamera(
   camera.position.set(
     center.x + distance * 0.7,
     center.y + distance * 0.5,
-    center.z + distance * 0.7
+    center.z + distance * 0.7,
   )
   camera.lookAt(center)
   camera.updateProjectionMatrix()
@@ -76,7 +81,7 @@ class Load3d extends Viewport3d {
   constructor(
     container: HTMLElement,
     deps: Load3dDeps,
-    options: Load3DOptions = {}
+    options: Load3DOptions = {},
   ) {
     super(container, deps, options)
 
@@ -92,7 +97,7 @@ class Load3d extends Viewport3d {
     this.loaderManager.init()
     this.animationManager.init()
     this.gizmoManager.setPointerNdcSource((clientX, clientY) =>
-      this.clientPointToNdc(clientX, clientY)
+      this.clientPointToNdc(clientX, clientY),
     )
     this.gizmoManager.init()
 
@@ -139,7 +144,7 @@ class Load3d extends Viewport3d {
       mouseOnViewer: this.STATUS_MOUSE_ON_VIEWER,
       recording: this.isRecording(),
       initialRenderDone: this.INITIAL_RENDER_DONE,
-      animationPlaying: this.animationManager.isAnimationPlaying
+      animationPlaying: this.animationManager.isAnimationPlaying,
     })
   }
 
@@ -159,7 +164,7 @@ class Load3d extends Viewport3d {
       try {
         if (this.getSourceFormat() !== format) {
           throw new Error(
-            `Cannot export ${format} without converting from the loaded ${this.getSourceFormat() ?? 'unknown'} source`
+            `Cannot export ${format} without converting from the loaded ${this.getSourceFormat() ?? 'unknown'} source`,
           )
         }
         await ModelExporter.exportDirect(originalURL, filename, format)
@@ -255,6 +260,10 @@ class Load3d extends Viewport3d {
     this.forceRender()
   }
 
+  getLightInfo(): LightInfoSet {
+    return this.lightingManager.getLightInfo()
+  }
+
   setLightIntensity(intensity: number): void {
     this.lightingManager.setLightIntensity(intensity)
     this.forceRender()
@@ -263,7 +272,7 @@ class Load3d extends Viewport3d {
   async setBackgroundImage(uploadPath: string): Promise<void> {
     await this.sceneManager.setBackgroundImage(
       uploadPath,
-      uploadPath && this.resolveImageURL(uploadPath)
+      uploadPath && this.resolveImageURL(uploadPath),
     )
 
     if (
@@ -276,21 +285,21 @@ class Load3d extends Viewport3d {
       if (this.shouldMaintainAspectRatio()) {
         const { width, height } = computeLetterboxedViewport(
           { width: containerWidth, height: containerHeight },
-          this.targetAspectRatio
+          this.targetAspectRatio,
         )
 
         this.sceneManager.updateBackgroundSize(
           this.sceneManager.backgroundTexture,
           this.sceneManager.backgroundMesh,
           width,
-          height
+          height,
         )
       } else {
         this.sceneManager.updateBackgroundSize(
           this.sceneManager.backgroundTexture,
           this.sceneManager.backgroundMesh,
           containerWidth,
-          containerHeight
+          containerHeight,
         )
       }
     }
@@ -310,18 +319,18 @@ class Load3d extends Viewport3d {
 
   setCameraFromMatrices(
     extrinsics: readonly (readonly number[])[],
-    intrinsics: readonly (readonly number[])[]
+    intrinsics: readonly (readonly number[])[],
   ): void {
     const { position, target, fovYDegrees } = computeCameraFromMatrices(
       extrinsics,
-      intrinsics
+      intrinsics,
     )
     const current = this.cameraManager.getCameraState()
     this.setCameraState({
       position: new THREE.Vector3(position[0], position[1], position[2]),
       target: new THREE.Vector3(target[0], target[1], target[2]),
       zoom: current.zoom,
-      cameraType: current.cameraType
+      cameraType: current.cameraType,
     })
     this.setFOV(fovYDegrees)
   }
@@ -342,7 +351,7 @@ class Load3d extends Viewport3d {
   async loadModel(
     url: string,
     originalFileName?: string,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): Promise<LoadModelOutcome> {
     this._loadGeneration += 1
     const loadGeneration = this._loadGeneration
@@ -390,7 +399,7 @@ class Load3d extends Viewport3d {
   private async _loadModelInternal(
     url: string,
     originalFileName?: string,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): Promise<LoadModelOutcome> {
     const shouldRetainView = this.hasLoadedModel
     const savedCameraState = shouldRetainView
@@ -409,17 +418,18 @@ class Load3d extends Viewport3d {
     const outcome = await this.loaderManager.loadModel(
       url,
       originalFileName,
-      options
+      options,
     )
 
     if (outcome !== 'loaded') {
+      if (outcome !== 'cancelled') this.forceRender()
       return outcome
     }
 
     if (this.modelManager.currentModel) {
       this.animationManager.setupModelAnimations(
         this.modelManager.currentModel,
-        this.modelManager.originalModel
+        this.modelManager.originalModel,
       )
       this.hasLoadedModel = true
     }
@@ -462,6 +472,7 @@ class Load3d extends Viewport3d {
     this.modelManager.clearModel()
     this.adapterRef.current = null
     this.hasLoadedModel = false
+    this.eventManager.emitEvent('modelCleared', null)
     this.forceRender()
   }
 
@@ -512,10 +523,11 @@ class Load3d extends Viewport3d {
   public async startRecording(): Promise<void> {
     this.viewHelperManager.visibleViewHelper(false)
 
-    return this.recordingManager.startRecording(
+    await this.recordingManager.startRecording(
       this.targetWidth,
-      this.targetHeight
+      this.targetHeight,
     )
+    this.renderLoop?.wake()
   }
 
   public stopRecording(): void {
@@ -556,6 +568,7 @@ class Load3d extends Viewport3d {
 
   public toggleAnimation(play?: boolean): void {
     this.animationManager.toggleAnimation(play)
+    this.renderLoop?.wake()
   }
 
   public hasAnimations(): boolean {
@@ -564,6 +577,12 @@ class Load3d extends Viewport3d {
 
   public hasSkeleton(): boolean {
     return this.modelManager.hasSkeleton()
+  }
+
+  public async getModelStats(signal?: AbortSignal): Promise<ModelStats | null> {
+    const model = this.modelManager.currentModel
+    if (!model || this.isSplatModel()) return null
+    return computeModelStats(model, signal)
   }
 
   public setShowSkeleton(show: boolean): void {
@@ -588,12 +607,16 @@ class Load3d extends Viewport3d {
     this.forceRender()
   }
 
+  public getAppliedAnimation(): ModelAnimationState | null {
+    return this.animationManager.getAppliedAnimation()
+  }
+
   public captureThumbnail(
     width: number = 256,
-    height: number = 256
+    height: number = 256,
   ): Promise<string> {
     const capture = this.thumbnailCaptureQueue.then(() =>
-      this.captureThumbnailNow(width, height)
+      this.captureThumbnailNow(width, height),
     )
     this.thumbnailCaptureQueue = capture.catch(() => {})
     return capture
@@ -601,7 +624,7 @@ class Load3d extends Viewport3d {
 
   private async captureThumbnailNow(
     width: number,
-    height: number
+    height: number,
   ): Promise<string> {
     if (!this.modelManager.currentModel) {
       throw new Error('No model loaded for thumbnail capture')
@@ -625,13 +648,13 @@ class Load3d extends Viewport3d {
       positionThumbnailCamera(this.cameraManager.perspectiveCamera, box)
 
       this.controlsManager.controls.target.copy(
-        box.getCenter(new THREE.Vector3())
+        box.getCenter(new THREE.Vector3()),
       )
       this.controlsManager.controls.update()
 
       if (this.isSplatModel()) {
         await this.sceneManager.whenSplatsSorted(
-          this.cameraManager.perspectiveCamera
+          this.cameraManager.perspectiveCamera,
         )
       }
 
@@ -669,9 +692,9 @@ class Load3d extends Viewport3d {
   }
 
   public applyGizmoTransform(
-    position: { x: number; y: number; z: number },
-    rotation: { x: number; y: number; z: number },
-    scale?: { x: number; y: number; z: number }
+    position: Vector3,
+    rotation: Vector3,
+    scale?: Vector3,
   ): void {
     if (!this.getCurrentModelCapabilities().gizmoTransform) return
     this.gizmoManager.applyTransform(position, rotation, scale)
@@ -685,9 +708,9 @@ class Load3d extends Viewport3d {
   }
 
   public getGizmoTransform(): {
-    position: { x: number; y: number; z: number }
-    rotation: { x: number; y: number; z: number }
-    scale: { x: number; y: number; z: number }
+    position: Vector3
+    rotation: Vector3
+    scale: Vector3
   } {
     return this.gizmoManager.getTransform()
   }

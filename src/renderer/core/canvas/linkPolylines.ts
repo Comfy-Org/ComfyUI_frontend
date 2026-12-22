@@ -1,5 +1,5 @@
-import type { LinkSegment } from '@/lib/litegraph/src/interfaces'
-import type { Point } from '@/renderer/core/layout/types'
+import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 interface LazyPolyline {
   compute: () => readonly Point[]
@@ -10,13 +10,13 @@ const polylines = new WeakMap<LinkSegment, LazyPolyline>()
 
 export function setLinkPolyline(
   segment: LinkSegment,
-  compute: () => readonly Point[]
+  compute: () => readonly Point[],
 ) {
   polylines.set(segment, { compute })
 }
 
 export function getLinkPolyline(
-  segment: LinkSegment
+  segment: LinkSegment,
 ): readonly Point[] | undefined {
   const polyline = polylines.get(segment)
   if (!polyline) return undefined

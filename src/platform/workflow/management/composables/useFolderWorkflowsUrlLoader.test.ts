@@ -1,13 +1,13 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
   capturePreservedQuery,
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { reportError } from '@/platform/telemetry/reportError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
@@ -17,13 +17,12 @@ import { useFolderWorkflowsUrlLoader } from './useFolderWorkflowsUrlLoader'
 
 vi.mock(import('vue-router'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
-vi.mock(import('@/platform/telemetry/reportError'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock<unknown>(import('@/scripts/api'), () => ({
@@ -32,17 +31,17 @@ vi.mock<unknown>(import('@/scripts/api'), () => ({
     storeUserData: vi.fn(),
     listUserDataFullInfo: vi.fn(),
     apiURL: vi.fn(),
-    addEventListener: vi.fn()
-  }
+    addEventListener: vi.fn(),
+  },
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { canvas: {} }
+  app: { canvas: {} },
 }))
 
 function serveWorkflowFiles(paths: string[]) {
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue(
-    paths.map((path) => ({ path, modified: 1, size: 1 }))
+    paths.map((path) => ({ path, modified: 1, size: 1 })),
   )
 }
 
@@ -70,7 +69,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
       'build/a.json',
       'build/notes.txt',
       'build/nested/c.json',
-      'other/x.json'
+      'other/x.json',
     ])
     Object.assign(useRoute().query, { workflows: 'build', other: 'keep' })
 
@@ -80,13 +79,13 @@ describe('useFolderWorkflowsUrlLoader', () => {
     expect(opened).toBe(true)
     expect(openTabPaths()).toEqual([
       'workflows/build/a.json',
-      'workflows/build/b.json'
+      'workflows/build/b.json',
     ])
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledExactlyOnceWith(
-      useWorkflowStore().getWorkflowByPath('workflows/build/a.json')
+      useWorkflowStore().getWorkflowByPath('workflows/build/a.json'),
     )
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'keep' }
+      query: { other: 'keep' },
     })
   })
 
@@ -98,10 +97,10 @@ describe('useFolderWorkflowsUrlLoader', () => {
 
     expect(openTabPaths()).toEqual([
       'workflows/build/2.json',
-      'workflows/build/10.json'
+      'workflows/build/10.json',
     ])
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledExactlyOnceWith(
-      useWorkflowStore().getWorkflowByPath('workflows/build/2.json')
+      useWorkflowStore().getWorkflowByPath('workflows/build/2.json'),
     )
   })
 
@@ -110,7 +109,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
     const workflowStore = useWorkflowStore()
     await workflowStore.loadWorkflows()
     workflowStore.openWorkflowsInBackground({
-      right: ['workflows/mine.json', 'workflows/build/b.json']
+      right: ['workflows/mine.json', 'workflows/build/b.json'],
     })
     Object.assign(useRoute().query, { workflows: 'build' })
 
@@ -119,7 +118,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
     expect(openTabPaths()).toEqual([
       'workflows/mine.json',
       'workflows/build/b.json',
-      'workflows/build/a.json'
+      'workflows/build/a.json',
     ])
   })
 
@@ -130,14 +129,14 @@ describe('useFolderWorkflowsUrlLoader', () => {
     { condition: 'the value holds a slash', folder: 'build/nested' },
     { condition: 'the value holds a backslash', folder: 'build\\nested' },
     { condition: 'the value climbs out of the folder', folder: '..' },
-    { condition: 'the value climbs out mid-path', folder: 'build..' }
+    { condition: 'the value climbs out mid-path', folder: 'build..' },
   ])(
     'opens nothing and drops the param when $condition',
     async ({ folder }) => {
       serveWorkflowFiles([
         'notes/readme.txt',
         'build/nested/c.json',
-        'build../d.json'
+        'build../d.json',
       ])
       Object.assign(useRoute().query, { workflows: folder, other: 'keep' })
 
@@ -149,14 +148,14 @@ describe('useFolderWorkflowsUrlLoader', () => {
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
       expect(useRouter().replace).toHaveBeenCalledWith({
-        query: { other: 'keep' }
+        query: { other: 'keep' },
       })
-    }
+    },
   )
 
   it.for([
     { condition: 'a repeated param', marker: 'a,b' },
-    { condition: 'a bare param', marker: ',' }
+    { condition: 'a bare param', marker: ',' },
   ])(
     'opens nothing when the stash holds the tracker marker for $condition',
     async ({ marker }) => {
@@ -170,9 +169,9 @@ describe('useFolderWorkflowsUrlLoader', () => {
       expect(openTabPaths()).toEqual([])
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(
-        getPreservedQueryParam(WORKFLOWS_NAMESPACE, 'workflows')
+        getPreservedQueryParam(WORKFLOWS_NAMESPACE, 'workflows'),
       ).toBeUndefined()
-    }
+    },
   )
 
   it('opens nothing for a repeated param in the URL that the tracker also stashed', async () => {
@@ -187,7 +186,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
     expect(openTabPaths()).toEqual([])
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'keep' }
+      query: { other: 'keep' },
     })
   })
 
@@ -197,7 +196,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
     Object.assign(useRoute().query, {
       workspace: 'ws-1',
       deployment: 'dep-1',
-      workflows: 'build'
+      workflows: 'build',
     })
 
     const opened =
@@ -217,11 +216,11 @@ describe('useFolderWorkflowsUrlLoader', () => {
     expect(opened).toBe(true)
     expect(openTabPaths()).toEqual([
       'workflows/build/a.json',
-      'workflows/build/b.json'
+      'workflows/build/b.json',
     ])
     expect(
       getPreservedQueryParam(WORKFLOWS_NAMESPACE, 'workflows'),
-      'a stash left behind would reopen the folder on every reload'
+      'a stash left behind would reopen the folder on every reload',
     ).toBeUndefined()
     expect(sessionStorage.getItem('Comfy.PreservedQuery.workflows')).toBeNull()
   })
@@ -234,7 +233,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
     await useFolderWorkflowsUrlLoader().openFolderWorkflowsFromUrl()
 
     expect(getPreservedQueryParam(WORKFLOWS_NAMESPACE, 'workflows')).toBe(
-      undefined
+      undefined,
     )
   })
 
@@ -249,7 +248,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
 
     expect(opened).toBe(true)
     expect(getPreservedQueryParam(WORKFLOWS_NAMESPACE, 'workflows')).toBe(
-      'build'
+      'build',
     )
   })
 
@@ -267,7 +266,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
   it('reports a workflow that fails to open and resolves false', async () => {
     serveWorkflowFiles(['build/a.json'])
     vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(
-      new Error('load failed')
+      new Error('load failed'),
     )
     Object.assign(useRoute().query, { workflows: 'build' })
 
@@ -278,8 +277,8 @@ describe('useFolderWorkflowsUrlLoader', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'error_opening_link_folder_workflows'
-      })
+        errorType: 'error_opening_link_folder_workflows',
+      }),
     )
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -287,9 +286,9 @@ describe('useFolderWorkflowsUrlLoader', () => {
   it.for([
     {
       outcome: 'rejects',
-      fail: () => Promise.reject(new Error('load failed'))
+      fail: () => Promise.reject(new Error('load failed')),
     },
-    { outcome: 'resolves false', fail: () => Promise.resolve(false) }
+    { outcome: 'resolves false', fail: () => Promise.resolve(false) },
   ])(
     'leaves the open tabs unchanged when the first workflow $outcome',
     async ({ fail }) => {
@@ -297,7 +296,7 @@ describe('useFolderWorkflowsUrlLoader', () => {
       const workflowStore = useWorkflowStore()
       await workflowStore.loadWorkflows()
       workflowStore.openWorkflowsInBackground({
-        right: ['workflows/mine.json']
+        right: ['workflows/mine.json'],
       })
       vi.mocked(useWorkflowService().openWorkflow).mockImplementation(fail)
       Object.assign(useRoute().query, { workflows: 'build' })
@@ -307,6 +306,6 @@ describe('useFolderWorkflowsUrlLoader', () => {
 
       expect(opened).toBe(false)
       expect(openTabPaths()).toEqual(['workflows/mine.json'])
-    }
+    },
   )
 })

@@ -1,13 +1,16 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { transferReplacementOwnership } from '@/core/graph/nodeShell/nodeShellState'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@/lib/litegraph/src/types/serialisation'
-import { toOwningGraphId, toRootGraphId } from '@/types/graphScopeId'
-import type { GraphScope } from '@/types/graphScopeId'
-import type { NodeState } from '@/types/nodeState'
-import { toNodeId } from '@/types/nodeId'
 import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 import type { UUID } from '@/utils/uuid'
 
@@ -21,7 +24,7 @@ function node(id: number, graphId: UUID = rootA): NodeState {
 function graphScope(rootGraphId: UUID, owningGraphId: UUID): GraphScope {
   return {
     rootGraphId: toRootGraphId(rootGraphId),
-    owningGraphId: toOwningGraphId(owningGraphId)
+    owningGraphId: toOwningGraphId(owningGraphId),
   }
 }
 
@@ -29,7 +32,7 @@ describe('useNodeDataStore', () => {
   it('re-runs consumers when membership changes', () => {
     const store = useNodeDataStore()
     const ids = computed(() =>
-      store.getGraphNodesFor(rootA, rootA).map((n) => n.id)
+      store.getGraphNodesFor(rootA, rootA).map((n) => n.id),
     )
     expect(ids.value).toEqual([])
 
@@ -51,7 +54,7 @@ describe('useNodeDataStore', () => {
 
     expect(store.getGraphNodesFor(rootA, rootA).map((n) => n.id)).toEqual([
       '1',
-      '3'
+      '3',
     ])
     expect(store.getGraphNodesFor(rootA, sub).map((n) => n.id)).toEqual(['2'])
   })
@@ -77,7 +80,7 @@ describe('useNodeDataStore', () => {
     store.registerNode(graphScope(rootA, rootA), registered)
 
     expect(
-      store.registerNode(graphScope(rootA, 'sub-1'), registered)
+      store.registerNode(graphScope(rootA, 'sub-1'), registered),
     ).toBeUndefined()
     expect(registered.graphId).toBe(rootA)
     expect(store.getGraphNodesFor(rootA, rootA)).toEqual([registered])
@@ -120,7 +123,7 @@ describe('useNodeDataStore', () => {
     const replacement = node(1, 'sub-1')
     const reRegistered = store.registerNode(
       graphScope(rootA, 'sub-1'),
-      replacement
+      replacement,
     )
     expect(reRegistered).toBeDefined()
     expect(store.getGraphNodesFor(rootA, rootA)).toEqual([])
@@ -137,13 +140,13 @@ describe('nodeDataStore registration via LGraph', () => {
 
   function unknownNodeSerialization(
     node: LGraphNode,
-    type = 'missing/Node'
+    type = 'missing/Node',
   ): ISerialisedNode {
     return {
       ...node.serialize(),
       type,
       properties: { preserved: true },
-      widgets_values: [42]
+      widgets_values: [42],
     }
   }
 
@@ -160,7 +163,7 @@ describe('nodeDataStore registration via LGraph', () => {
     expect(loaded.last_serialization).toBe(state?.lastSerialization)
     expect(loaded.last_serialization).toMatchObject({
       type: 'missing/Node',
-      widgets_values: [42]
+      widgets_values: [42],
     })
 
     graph.remove(loaded)
@@ -181,20 +184,20 @@ describe('nodeDataStore registration via LGraph', () => {
     loaded.last_serialization = {
       ...loaded.last_serialization,
       pos: [1, 2],
-      mode: 1
+      mode: 1,
     }
 
     expect(loaded.serialize()).toEqual({
       ...fallback,
       pos: [300, 400],
-      mode: 2
+      mode: 2,
     })
     const serialized = structuredClone(graph.asSerialisable())
     graph.clear()
     expect(new LGraph(serialized).nodes[0]?.serialize()).toEqual({
       ...fallback,
       pos: [300, 400],
-      mode: 2
+      mode: 2,
     })
   })
 
@@ -210,7 +213,7 @@ describe('nodeDataStore registration via LGraph', () => {
     expect(original.last_serialization.type).toBe('missing/Node')
     expect(replacement.last_serialization).toBeUndefined()
     expect(
-      registeredState(graph, replacement)?.lastSerialization
+      registeredState(graph, replacement)?.lastSerialization,
     ).toBeUndefined()
   })
 
@@ -239,7 +242,7 @@ describe('nodeDataStore registration via LGraph', () => {
     expect(state?.inputs.map((i) => i.name)).toEqual([
       'first',
       'second',
-      'third'
+      'third',
     ])
 
     // A pure permutation — the case that rules out index-based keying.
@@ -247,7 +250,7 @@ describe('nodeDataStore registration via LGraph', () => {
     expect(state?.inputs.map((i) => i.name)).toEqual([
       'third',
       'second',
-      'first'
+      'first',
     ])
 
     lgraphNode.removeInput(1)

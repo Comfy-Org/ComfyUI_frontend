@@ -17,7 +17,7 @@
         {{ $t('secrets.modelProviders') }}
       </h3>
       <Button @click="openCreateDialog">
-        <i class="pi pi-plus mr-1" />
+        <i class="mr-1 icon-[lucide--plus]" />
         {{ $t('secrets.addSecret') }}
       </Button>
     </div>
@@ -65,16 +65,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import Button from '@/components/ui/button/Button.vue'
 import AppSpinner from '@/components/common/AppSpinner.vue'
-import { useDialogStore } from '@/stores/dialogStore'
-
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useSecrets } from '@/platform/secrets/composables/useSecrets'
 import type { SecretMetadata } from '@/platform/secrets/types'
+import { useDialogStore } from '@/stores/dialogStore'
+
 import SecretFormDialog from './SecretFormDialog.vue'
 import SecretListItem from './SecretListItem.vue'
 
@@ -89,7 +89,7 @@ const {
   existingProviders,
   fetchSecrets,
   fetchProviders,
-  deleteSecret
+  deleteSecret,
 } = useSecrets()
 
 const createDialogVisible = ref(false)
@@ -109,17 +109,18 @@ function confirmDelete(secret: SecretMetadata) {
   const dialog = showConfirmDialog({
     headerProps: { title: t('secrets.deleteConfirmTitle') },
     props: {
-      promptText: t('secrets.deleteConfirmMessage', { name: secret.name })
+      promptText: t('secrets.deleteConfirmMessage', { name: secret.name }),
     },
     footerProps: {
+      cancelText: t('g.cancel'),
       confirmText: t('g.delete'),
       confirmVariant: 'destructive',
       onCancel: () => dialogStore.closeDialog(dialog),
       onConfirm: async () => {
         dialogStore.closeDialog(dialog)
         await deleteSecret(secret)
-      }
-    }
+      },
+    },
   })
 }
 

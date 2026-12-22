@@ -1,21 +1,30 @@
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import type { Locator, Page } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
-import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+type ComfyPageHost = ComfyPageCore & {
+  readonly command: CommandHelper
+  readonly contextMenu: ContextMenu
+  readonly settings: SettingsHelper
+}
 
 export class SettingDialog extends BaseDialog {
   public readonly categories: Locator
   public readonly contentArea: Locator
   public readonly extensionActionsButton: Locator
   public readonly keybindingPanel: KeybindingPanel
+  public readonly leftPanel: Locator
   public readonly searchBox: Locator
 
   constructor(
     page: Page,
-    public readonly comfyPage: ComfyPage
+    public readonly comfyPage: ComfyPageHost,
   ) {
     super(page, TestIds.dialogs.settings)
     this.categories = this.root.locator('nav').getByRole('button')
@@ -24,7 +33,11 @@ export class SettingDialog extends BaseDialog {
       .getByRole('columnheader')
       .getByRole('button', { name: 'More Options' })
     this.keybindingPanel = new KeybindingPanel(page, comfyPage)
-    this.searchBox = this.root.getByPlaceholder(/Search/)
+    const searchField = page.getByPlaceholder(/Search/)
+    this.searchBox = this.root.locator(searchField)
+    this.leftPanel = this.root
+      .getByRole('navigation')
+      .filter({ has: searchField })
   }
 
   async open() {
@@ -36,11 +49,11 @@ export class SettingDialog extends BaseDialog {
     await this.category('Extension').click()
     await expect(this.extensionActionsButton).toHaveAttribute(
       'aria-haspopup',
-      'menu'
+      'menu',
     )
     await this.extensionActionsButton.click()
     await expect(
-      this.comfyPage.contextMenu.menuItem('Enable Selected')
+      this.comfyPage.contextMenu.menuItem('Enable Selected'),
     ).toBeVisible()
   }
 
@@ -55,7 +68,7 @@ export class SettingDialog extends BaseDialog {
     await this.page
       .getByRole('option', {
         name: locale === 'zh' ? '中文' : 'English',
-        exact: true
+        exact: true,
       })
       .click()
     await expect
@@ -94,13 +107,13 @@ export class SettingDialog extends BaseDialog {
     await expect.poll(() => this.comfyPage.settings.getSetting(id)).toBe(value)
   }
 
-  category(name: string) {
-    return this.root.locator('nav').getByRole('button', { name })
+  category(name: string, options: { exact?: boolean } = {}) {
+    return this.root.locator('nav').getByRole('button', { name, ...options })
   }
 
   async goToAboutPanel() {
     const aboutButton = this.root.locator('nav').getByRole('button', {
-      name: 'About'
+      name: 'About',
     })
     await aboutButton.click()
     await this.page.locator('.about-container').waitFor()

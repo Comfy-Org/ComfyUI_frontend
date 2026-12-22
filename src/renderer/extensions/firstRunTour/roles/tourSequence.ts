@@ -1,4 +1,4 @@
-import type { NodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { ResolvedRoles } from './resolveTourRoles'
 import type { TourMediaKind } from './tourRolePins'
@@ -14,12 +14,12 @@ export function sequenceBuilder({
   source,
   promptHost,
   sink,
-  mediaKind
+  mediaKind,
 }: ResolvedRoles): TourStep[] {
   return [
     ...(source ? [{ kind: 'upload' as const, nodeId: source }] : []),
     ...(promptHost ? [{ kind: 'prompt' as const, nodeId: promptHost }] : []),
     { kind: 'run' as const },
-    ...(sink ? [{ kind: 'result' as const, nodeId: sink, mediaKind }] : [])
+    ...(sink ? [{ kind: 'result' as const, nodeId: sink, mediaKind }] : []),
   ]
 }

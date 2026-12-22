@@ -1,13 +1,14 @@
+import { matchesGlob } from 'node:path'
+
 import { assert, describe, expect, it } from 'vitest'
 
 import { buildBoundaries } from './boundaries'
-import { claimFiles, matchesModulePath } from './records'
 import type { DomainRecord } from './schema'
 
 function domain(
   id: string,
   modules: DomainRecord['modules'],
-  options: Partial<DomainRecord> = {}
+  options: Partial<DomainRecord> = {},
 ): DomainRecord {
   return {
     id,
@@ -15,25 +16,19 @@ function domain(
     description: `${id} fixture`,
     modules,
     publicEntryPoints: [],
-    allowedDependencies: [],
-    allowedConsumers: [],
     characterizationScenarios: [{ name: 'contract', checks: ['x.test.ts'] }],
     adrs: [],
     compatibilityPromises: ['keeps its contract'],
     deepImports: 'enforced',
-    ...options
+    ...options,
   }
 }
 
 function fallowAllows(records: DomainRecord[], from: string, to: string) {
-  const claims = claimFiles(
-    records,
-    records.flatMap(({ publicEntryPoints }) => publicEntryPoints)
-  )
-  const { zones, rules } = buildBoundaries({ records, claims }).boundaries
+  const { zones, rules } = buildBoundaries(records).boundaries
   const zoneOf = (file: string) =>
     zones.find(({ patterns }) =>
-      patterns.some((pattern) => matchesModulePath(file, pattern))
+      patterns.some((pattern) => matchesGlob(file, pattern)),
     )?.name
   const rule = rules.find(({ from: zone }) => zone === zoneOf(from))
   const target = zoneOf(to)
@@ -46,25 +41,19 @@ const images = (options: Partial<DomainRecord> = {}) =>
   domain(
     'images',
     [
-      { path: 'src/images/model/**', role: 'domain' },
-      { path: 'src/images/app/**', role: 'application' },
-      { path: 'src/images/ui/**', role: 'presentation' }
+      { path: 'src/images/model/**' },
+      { path: 'src/images/app/**' },
+      { path: 'src/images/ui/**' },
     ],
-    { publicEntryPoints: ['src/images/app/index.ts'], ...options }
+    { publicEntryPoints: ['src/images/app/index.ts'], ...options },
   )
 const editor = (options: Partial<DomainRecord> = {}) =>
   domain(
     'editor',
-    [
-      { path: 'src/editor/model/**', role: 'domain' },
-      { path: 'src/editor/app/**', role: 'application' }
-    ],
-    options
+    [{ path: 'src/editor/model/**' }, { path: 'src/editor/app/**' }],
+    options,
   )
-const approved = [
-  images({ allowedConsumers: ['editor'] }),
-  editor({ allowedDependencies: ['images'] })
-]
+const both = [images(), editor()]
 
 describe('buildBoundaries', () => {
   it.for([
@@ -73,123 +62,137 @@ describe('buildBoundaries', () => {
       records: [images()],
       from: 'src/legacy/a.ts',
       to: 'src/images/app/store.ts',
-      allowed: false
+      allowed: false,
+    },
+    {
+      name: 'unclassified package code may not deep-import an enforced domain',
+      records: [images()],
+      from: 'packages/widgets/src/a.ts',
+      to: 'src/images/app/store.ts',
+      allowed: false,
+    },
+    {
+      name: 'unclassified tooling may not deep-import an enforced domain',
+      records: [images()],
+      from: 'tools/widgets/src/a.ts',
+      to: 'src/images/app/store.ts',
+      allowed: false,
     },
     {
       name: 'unclassified code may deep-import an inventory domain',
       records: [images({ deepImports: 'inventory' })],
       from: 'src/legacy/a.ts',
       to: 'src/images/app/store.ts',
-      allowed: true
+      allowed: true,
     },
     {
       name: 'unclassified code may import a public entry point',
       records: [images()],
       from: 'src/legacy/a.ts',
       to: 'src/images/app/index.ts',
-      allowed: true
+      allowed: true,
     },
     {
       name: 'domain code may import unclassified code',
       records: [images()],
       from: 'src/images/model/a.ts',
       to: 'src/legacy/a.ts',
-      allowed: true
+      allowed: true,
     },
     {
-      name: 'presentation may import application in its domain',
-      records: [images()],
-      from: 'src/images/ui/a.vue',
-      to: 'src/images/app/store.ts',
-      allowed: true
-    },
-    {
-      name: 'application may not import presentation in its domain',
+      name: 'any file may import any other file in its domain',
       records: [images()],
       from: 'src/images/app/store.ts',
       to: 'src/images/ui/a.vue',
-      allowed: false
+      allowed: true,
     },
     {
-      name: 'a public entry point keeps its role direction',
-      records: [images()],
-      from: 'src/images/app/index.ts',
-      to: 'src/images/ui/a.vue',
-      allowed: false
-    },
-    {
-      name: 'a domain needs reciprocal permission to use another domain',
-      records: [images(), editor({ allowedDependencies: ['images'] })],
+      name: 'another domain may import a public entry point',
+      records: both,
       from: 'src/editor/app/a.ts',
       to: 'src/images/app/index.ts',
-      allowed: false
+      allowed: true,
     },
     {
-      name: 'an approved domain may import a public entry point',
-      records: approved,
-      from: 'src/editor/app/a.ts',
-      to: 'src/images/app/index.ts',
-      allowed: true
-    },
-    {
-      name: 'an approved domain may not deep-import an enforced domain',
-      records: approved,
+      name: 'another domain may deep-import an inventory domain',
+      records: [images({ deepImports: 'inventory' }), editor()],
       from: 'src/editor/app/a.ts',
       to: 'src/images/app/store.ts',
-      allowed: false
+      allowed: true,
+    },
+    {
+      name: 'another domain may not deep-import an enforced domain',
+      records: both,
+      from: 'src/editor/app/a.ts',
+      to: 'src/images/app/store.ts',
+      allowed: false,
     },
     {
       name: 'a nested directory claims its files from the enclosing directory',
       records: [
         images(),
-        domain('viewer', [
-          { path: 'src/images/ui/viewer/**', role: 'presentation' }
-        ])
+        domain('viewer', [{ path: 'src/images/ui/viewer/**' }]),
       ],
       from: 'src/images/ui/viewer/a.vue',
       to: 'src/images/app/store.ts',
-      allowed: false
+      allowed: false,
     },
     {
       name: 'a file path claims its file from a directory nested inside its own domain',
       records: [
-        domain('viewer', [
-          { path: 'src/images/ui/viewer/**', role: 'presentation' }
-        ]),
+        domain('viewer', [{ path: 'src/images/ui/viewer/**' }]),
         images({
           modules: [
             ...images().modules,
-            { path: 'src/images/ui/viewer/legacy.ts', role: 'application' }
-          ]
-        })
+            { path: 'src/images/ui/viewer/legacy.ts' },
+          ],
+        }),
       ],
       from: 'src/images/ui/viewer/legacy.ts',
       to: 'src/images/app/store.ts',
-      allowed: true
+      allowed: true,
     },
     {
-      name: 'a public entry point under a nested path takes that path’s role',
+      name: 'an enforced domain named inventory stays closed to deep imports',
       records: [
-        images({
-          modules: [
-            ...images().modules,
-            { path: 'src/images/model/view/**', role: 'presentation' }
-          ],
-          publicEntryPoints: ['src/images/model/view/index.ts']
-        })
+        images({ deepImports: 'inventory' }),
+        domain('inventory', [{ path: 'src/stock/**' }]),
       ],
-      from: 'src/images/model/view/index.ts',
-      to: 'src/images/ui/a.vue',
-      allowed: true
+      from: 'src/legacy/a.ts',
+      to: 'src/stock/store.ts',
+      allowed: false,
     },
-    {
-      name: 'role direction applies across approved domains',
-      records: approved,
-      from: 'src/editor/model/a.ts',
-      to: 'src/images/app/index.ts',
-      allowed: false
-    }
   ])('$name', ({ records, from, to, allowed }) => {
     expect(fallowAllows(records, from, to)).toBe(allowed)
+  })
+
+  it('emits no internal zone for a domain whose modules are all public entry points', () => {
+    const webcam = domain('webcam', [{ path: 'src/ext/webcam.ts' }], {
+      publicEntryPoints: ['src/ext/webcam.ts'],
+    })
+    const names = buildBoundaries([webcam]).boundaries.zones.map(
+      ({ name }) => name,
+    )
+    expect(names).toContain('webcam/public')
+    expect(names).not.toContain('webcam')
+  })
+
+  it('keeps the internal zone when a domain mixes an exact public module with a private one', () => {
+    const mixed = domain(
+      'mixed',
+      [{ path: 'src/ext/mixed.ts' }, { path: 'src/ext/internal.ts' }],
+      { publicEntryPoints: ['src/ext/mixed.ts'] },
+    )
+    const names = buildBoundaries([mixed]).boundaries.zones.map(
+      ({ name }) => name,
+    )
+    expect(names).toEqual(expect.arrayContaining(['mixed/public', 'mixed']))
+  })
+
+  it('keeps the internal zone when a domain has modules beyond its public entry points', () => {
+    const names = buildBoundaries([images()]).boundaries.zones.map(
+      ({ name }) => name,
+    )
+    expect(names).toEqual(expect.arrayContaining(['images/public', 'images']))
   })
 })

@@ -1,4 +1,5 @@
 import {
+  OPAQUE_WIDGETS_KEY,
   SCHEMA_VERSION,
   applyOps,
   hasAppliedOp,
@@ -6,24 +7,28 @@ import {
   mint,
   nodesMap,
   project,
-  readGraph
+  readGraph,
 } from '@comfyorg/comfy-multi-player'
 import type {
   ApplyOutcome,
   GraphSnapshot,
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import * as Y from 'yjs'
 
-import type { ExportedSubgraph } from '@/lib/litegraph/src/types/serialisation'
 import type { ServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
 const HOST_ACTOR = 'agent:comfy:host'
@@ -34,7 +39,7 @@ type HostLinkTuple = [
   fromSlot: number,
   toNode: string | number,
   toSlot: number,
-  type: string
+  type: string,
 ]
 
 // The shape the fake host puts on the wire; production's parseServerDocFrame
@@ -83,7 +88,8 @@ export class HostDoc {
   constructor(
     private readonly workflowId: string,
     seed: WorkflowJSON,
-    private readonly catalog: WidgetCatalog
+    private readonly catalog: WidgetCatalog,
+    private readonly lineageSeq = 1,
   ) {
     this.doc = mint(seed, catalog)
   }
@@ -122,7 +128,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -133,8 +139,9 @@ export class HostDoc {
         v: DOC_PROTOCOL_VERSION,
         workflow_id: this.workflowId,
         ok: true,
-        seq: this.seq
-      }
+        seq: this.seq,
+        ...(this.lineageSeq !== 0 && { lineage_seq: this.lineageSeq }),
+      } satisfies DocSubscribedData,
     }
   }
 
@@ -159,8 +166,8 @@ export class HostDoc {
         v: DOC_PROTOCOL_VERSION,
         workflow_id: this.workflowId,
         ok: false,
-        reason
-      }
+        reason,
+      },
     }
   }
 
@@ -175,27 +182,29 @@ export class HostDoc {
     const before = Y.encodeStateVector(this.doc)
     const ops = mintWireOps(operations as GraphOperation[], {
       actor: HOST_ACTOR,
-      baseVersion: this.seq
+      baseVersion: this.seq,
     })
     const result = applyOps(this.doc, ops, this.catalog)
     const rejected = result.outcomes.filter((o) => o.outcome !== 'applied')
     if (rejected.length > 0)
       throw new Error(
-        `conversation graph_ops did not apply: ${JSON.stringify(rejected)}`
+        `conversation graph_ops did not apply: ${JSON.stringify(rejected)}`,
       )
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      ops.map((op) => op.op_id)
+      ops.map((op) => op.op_id),
     )
   }
 
-  seedDefinition(definition: ExportedSubgraph): HostFrame {
+  seedDefinition(
+    definition: ExportedSubgraph | TupleLinkSubgraph | SparseIoSubgraph,
+  ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },
-      this.catalog
+      this.catalog,
     )
       .getMap<unknown>('definitions')
       .get(definition.id)
@@ -207,7 +216,38 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
+    )
+  }
+
+  /** Moves the same node ID from a subgraph to the root and connects its link in one frame. */
+  transferInteriorNodeToRoot(
+    definitionId: string,
+    nodeId: number,
+    moved: WorkflowJSON,
+    link: HostLinkTuple,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const minted = mint(moved, this.catalog)
+    const rootNode = nodesMap(minted).get(String(nodeId))
+    const interior = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    const interiorNodes = interior?.get('nodes')
+    if (!(rootNode instanceof Y.Map) || !(interiorNodes instanceof Y.Map))
+      throw new Error(`Host node ${String(nodeId)} cannot be transferred`)
+    this.doc.transact(() => {
+      interiorNodes.delete(String(nodeId))
+      nodesMap(this.doc).set(String(nodeId), rootNode.clone())
+      const tuple = new Y.Array<unknown>()
+      tuple.push(link)
+      linksMap(this.doc).set(String(link[0]), tuple)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
     )
   }
 
@@ -220,7 +260,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -241,14 +281,32 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
+    )
+  }
+
+  setDocumentNodeProperties(
+    nodeId: number,
+    properties: Record<string, unknown>,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const node = nodesMap(this.doc).get(String(nodeId))
+    if (!(node instanceof Y.Map)) {
+      throw new Error(`Host node ${String(nodeId)} does not exist`)
+    }
+    node.set('properties', properties)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
     )
   }
 
   /** Test-only replacement preserving the caller's named-widget key order. */
   replaceDocumentWidgets(
     nodeId: number,
-    entries: readonly (readonly [string, unknown])[]
+    entries: readonly (readonly [string, unknown])[],
   ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const node = nodesMap(this.doc).get(String(nodeId))
@@ -262,53 +320,70 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
-  // A batch the client minted itself (envelope included), answered the way
-  // the relay answers a human write: one `doc_ops_result`, then the delta as
-  // a `doc_update` when anything landed. The applier stays the only judge.
-  //
-  // Per `ApplyOutcome`'s contract (comfy-multi-player `dist/types.d.ts`
-  // ~L456-461): `applied` counts every op that consumed its `op_id` THIS
-  // call, including LWW-dropped writes and delete-wins no-ops (protocol-level
-  // applies); `skipped` is idempotency only — an `op_id` the document had
-  // already applied before this call OR earlier in this same batch. This
-  // fixture derives that split by walking `outcomes` in order and advancing a
-  // seen-ID set as it goes (seeded from `hasAppliedOp`, the ADR-004 read
-  // surface, `dist/read.d.ts` L133), so a same-batch duplicate op_id is
-  // classified by position, not just by pre-batch state — without the
-  // package's deprecated `result.applied`/`result.skipped` accessors
-  // (`dist/applier.js` L183-199, marked "Remove in 0.3").
-  //
-  // `ops` is typed `WireOpEnvelope`, not `Op`: a deferred kind such as
-  // `reset_doc` must reach the real applier verbatim so its `op_deferred` +
-  // abort-remainder verdict runs, rather than being filtered out upstream
-  // (`parseWireOps`). `applyOps`'s declared parameter is `Op[]`, but its own
-  // `ApplyFailure.op` field is typed `WireOp` because a rejected `reset_doc`
-  // genuinely reaches it (`dist/types.d.ts` ~L437-440) — the cast below
-  // matches that documented runtime contract; `WireOpEnvelope` only claims
-  // the two fields `parseWireOps` actually validated upstream of this call.
+  replaceOpaqueWidgetValues(
+    nodeId: number,
+    values: readonly unknown[],
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const node = nodesMap(this.doc).get(String(nodeId))
+    if (!(node instanceof Y.Map)) {
+      throw new Error(`Host node ${String(nodeId)} does not exist`)
+    }
+    if (!Array.isArray(node.get(OPAQUE_WIDGETS_KEY))) {
+      throw new Error(`Host node ${String(nodeId)} has no opaque widget values`)
+    }
+    node.set(OPAQUE_WIDGETS_KEY, [...values])
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  /** Runs `steps` as one host step: a single `doc_update` at the next seq. */
+  coalesce<T>(steps: () => T): { value: T; update: HostFrame } {
+    const before = Y.encodeStateVector(this.doc)
+    const seq = this.seq
+    const value = steps()
+    this.seq = seq + 1
+    const update = this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+    return { value, update }
+  }
+
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {
     const before = Y.encodeStateVector(this.doc)
     const seen = new Set(
-      ops.filter((op) => hasAppliedOp(this.doc, op.op_id)).map((o) => o.op_id)
+      ops.filter((op) => hasAppliedOp(this.doc, op.op_id)).map((o) => o.op_id),
     )
     const { outcomes } = applyOps(this.doc, ops as Op[], this.catalog)
     const applied: string[] = []
     const skipped: string[] = []
+    const lwwDropped: string[] = []
     for (const outcome of outcomes) {
       if (outcome.outcome === 'rejected') continue
       if (seen.has(outcome.op_id)) {
         skipped.push(outcome.op_id)
+      } else if (outcome.outcome === 'lww-dropped') {
+        skipped.push(outcome.op_id)
+        lwwDropped.push(outcome.op_id)
+        seen.add(outcome.op_id)
       } else {
         applied.push(outcome.op_id)
         seen.add(outcome.op_id)
       }
     }
     const rejected = outcomes.find(isRejected)
-    if (applied.length > 0) this.seq += 1
+    const consumed = applied.length + lwwDropped.length > 0
+    if (consumed) this.seq += 1
     const result: HostFrame = {
       type: 'doc_ops_result',
       data: {
@@ -316,33 +391,34 @@ export class HostDoc {
         workflow_id: this.workflowId,
         ok: rejected === undefined,
         seq: this.seq,
+        lineage_seq: this.lineageSeq,
         applied,
         skipped,
+        ...(lwwDropped.length > 0 && { lww_dropped: lwwDropped }),
         ...(rejected && {
           failed: {
             index: outcomes.indexOf(rejected),
             op_id: rejected.op_id,
             code: rejected.reason.code,
-            message: rejected.reason.message
-          }
-        })
-      }
+            message: rejected.reason.message,
+          },
+        }),
+      },
     }
-    const update =
-      applied.length > 0
-        ? this.updateFrame(
-            Y.encodeStateAsUpdate(this.doc, before),
-            advisoryActor(ops[0]),
-            applied
-          )
-        : null
+    const update = consumed
+      ? this.updateFrame(
+          Y.encodeStateAsUpdate(this.doc, before),
+          advisoryActor(ops[0]),
+          applied,
+        )
+      : null
     return { result, update, outcomes }
   }
 
   private updateFrame(
     update: Uint8Array,
     actor: string,
-    opIds: string[]
+    opIds: string[],
   ): HostFrame {
     return {
       type: 'doc_update',
@@ -350,10 +426,11 @@ export class HostDoc {
         v: DOC_PROTOCOL_VERSION,
         workflow_id: this.workflowId,
         seq: this.seq,
+        lineage_seq: this.lineageSeq,
         update_b64: toBase64(update),
         actor,
-        op_ids: opIds
-      }
+        op_ids: opIds,
+      } satisfies DocUpdateData,
     }
   }
 }

@@ -7,18 +7,23 @@
       class="size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
       :draggable="false"
     />
-    <div v-else class="flex size-full items-center justify-center bg-muted">
-      <i class="pi pi-image text-3xl text-muted-foreground" />
+    <div
+      v-else
+      role="img"
+      :aria-label="$t('g.imageFailedToLoad')"
+      class="flex size-full items-center justify-center bg-muted"
+    >
+      <i class="icon-[lucide--image] size-7.5 text-muted-foreground" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { whenever } from '@vueuse/core'
 
 import { useImageQuiet } from '@/composables/useImageQuiet'
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
-import { getAssetDisplayName } from '@/platform/assets/utils/assetMetadataUtils'
 
 const { asset } = defineProps<{
   asset: AssetMeta
@@ -30,13 +35,13 @@ const emit = defineEmits<{
 
 const { state, error, isReady } = useImageQuiet({
   src: asset.src ?? '',
-  alt: getAssetDisplayName(asset)
+  alt: getAssetDisplayName(asset),
 })
 
 whenever(
   () =>
     isReady.value && state.value?.naturalWidth && state.value?.naturalHeight,
   () =>
-    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight)
+    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight),
 )
 </script>

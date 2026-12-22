@@ -4,7 +4,7 @@ import { access, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 
-import { smokeCommand } from './dev-agent-commands'
+import { smokeCommand, standaloneEnv } from './dev-agent-commands'
 import type { Options } from './dev-agent-options'
 import { PROJECT_ROOT, USAGE, parseOptions } from './dev-agent-options'
 import { preflightAgent } from './dev-agent-preflight'
@@ -13,53 +13,23 @@ import {
   assertFree,
   spawnGroup,
   supervise,
-  waitForStartup
+  waitForStartup,
 } from './dev-agent-supervisor'
 
 async function assertWorkspacePackage(): Promise<void> {
   const manifest = JSON.parse(
-    await readFile(resolve(PROJECT_ROOT, 'package.json'), 'utf8')
+    await readFile(resolve(PROJECT_ROOT, 'package.json'), 'utf8'),
   ) as { dependencies?: Record<string, string> }
   const dependency = manifest.dependencies?.['@comfyorg/comfy-multi-player']
   if (dependency?.startsWith('link:')) {
     throw new Error(
-      '@comfyorg/comfy-multi-player must not be pnpm linked; use the in-workspace package'
+      '@comfyorg/comfy-multi-player must not be pnpm linked; use the in-workspace package',
     )
   }
   if (!dependency?.startsWith('workspace:')) {
     console.warn(
-      '[dev-agent-integration] @comfyorg/comfy-multi-player is the published package; edits to it will not hot-reload until it is an in-workspace dependency'
+      '[dev-agent-integration] @comfyorg/comfy-multi-player is the published package; edits to it will not hot-reload until it is an in-workspace dependency',
     )
-  }
-}
-
-function standaloneEnv(
-  options: Options,
-  dataDir: string,
-  token: string
-): NodeJS.ProcessEnv {
-  const env = { ...process.env }
-  for (const key of [
-    'AGENT_M2M_SECRET',
-    'AGENT_RUNNER_ENDPOINT',
-    'DB_CONNECTION_STRING',
-    'DOC_HOST_ENDPOINT',
-    'REDIS_URL'
-  ]) {
-    delete env[key]
-  }
-  return {
-    ...env,
-    AGENT_BIND_ADDR: '127.0.0.1',
-    AGENT_COMFY_URL: options.comfyUrl,
-    AGENT_CRDT_MODE: 'off',
-    AGENT_DATA_DIR: dataDir,
-    AGENT_ENGINE: 'inline',
-    AGENT_SESSION_TOKEN: token,
-    AGENT_STANDALONE: 'true',
-    AGENT_TARGET: 'local',
-    HEALTH_PORT: String(options.healthPort),
-    PORT: String(options.agentPort)
   }
 }
 
@@ -78,14 +48,14 @@ async function run(options: Options): Promise<number> {
       options.airBin,
       ['-c', '.air.toml'],
       agentDir,
-      standaloneEnv(options, dataDir, token)
+      standaloneEnv(options, dataDir, token),
     )
     supervisor.watch(agent)
     const startupResult = await waitForStartup(
       agent,
       `${agentUrl}/health`,
       'Standalone agent',
-      supervisor
+      supervisor,
     )
     if (startupResult !== null) return await supervisor.stop(startupResult)
     const frontendUrl = `http://127.0.0.1:${options.frontendPort}`
@@ -100,7 +70,7 @@ async function run(options: Options): Promise<number> {
         '127.0.0.1',
         '--port',
         String(options.frontendPort),
-        '--strictPort'
+        '--strictPort',
       ],
       PROJECT_ROOT,
       {
@@ -109,15 +79,15 @@ async function run(options: Options): Promise<number> {
         DEV_AGENT_SESSION_TOKEN: token,
         DEV_AGENT_URL: agentUrl,
         DEV_SERVER_COMFYUI_URL: options.comfyUrl,
-        VITE_AGENT_STANDALONE: 'true'
-      }
+        VITE_AGENT_STANDALONE: 'true',
+      },
     )
     supervisor.watch(frontend)
     const frontendStartupResult = await waitForStartup(
       frontend,
       frontendUrl,
       'Vite',
-      supervisor
+      supervisor,
     )
     if (frontendStartupResult !== null) {
       return await supervisor.stop(frontendStartupResult)
@@ -125,7 +95,7 @@ async function run(options: Options): Promise<number> {
     process.stdout.write(
       `\nAgent integration environment ready: ${frontendUrl}\n` +
         `Playwright: ${smokeCommand(frontendUrl)}\n` +
-        'Press Ctrl-C to stop the frontend and standalone agent.\n\n'
+        'Press Ctrl-C to stop the frontend and standalone agent.\n\n',
     )
 
     const exitCode = await supervisor.exitRequested

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-1" data-testid="bounding-box">
     <WidgetHistoryButtons
-      v-if="widget"
+      v-if="widgetId"
       class="self-end"
       :can-undo
       :can-redo
@@ -54,24 +54,24 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, nextTick } from 'vue'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import type { Bounds } from '@/renderer/core/layout/types'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 
 const {
   disabled = false,
-  widget,
-  nodeId
+  widgetId,
+  nodeId,
 } = defineProps<{
   disabled?: boolean
-  widget?: SimplifiedWidget
+  widgetId?: WidgetId
   nodeId?: NodeId
 }>()
 
@@ -80,15 +80,15 @@ const emit = defineEmits<{
 }>()
 
 const modelValue = defineModel<Bounds>({
-  default: () => ({ x: 0, y: 0, width: 512, height: 512 })
+  default: () => ({ x: 0, y: 0, width: 512, height: 512 }),
 })
 
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
-  scope: () => (widget ? widgetHistoryScope(widget, nodeId) : null),
+  scope: () => (widgetId ? widgetHistoryScope(widgetId, nodeId) : null),
   read: () => modelValue.value,
   apply: (value) => {
     if (isBoundsObject(value)) modelValue.value = value
-  }
+  },
 })
 
 function boundsField(field: keyof Bounds) {
@@ -98,7 +98,7 @@ function boundsField(field: keyof Bounds) {
       modelValue.value = { ...modelValue.value, [field]: value }
       emit('editEnd', field)
       void nextTick(() => commit(field))
-    }
+    },
   })
 }
 

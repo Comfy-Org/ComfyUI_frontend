@@ -1,5 +1,9 @@
 <template>
-  <BaseModalLayout :content-title="$t('assetBrowser.checkpoints')">
+  <BaseModalLayout
+    :labels="modalLayoutLabels"
+    :content-title="$t('assetBrowser.checkpoints')"
+    @close="onClose"
+  >
     <template #leftPanel>
       <LeftSidePanel v-model="selectedNavItem" :nav-items="tempNavigation">
         <template #header-icon>
@@ -114,42 +118,45 @@
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Tag from '@comfyorg/design-system/chip/Tag'
+import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
+import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
+import CardTop from '@comfyorg/design-system/content-card/CardTop'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type {
+  NavGroupData,
+  NavItemData,
+} from '@comfyorg/design-system/lib/navigation/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import CardBottom from '@/components/card/CardBottom.vue'
-import CardContainer from '@/components/card/CardContainer.vue'
-import CardTop from '@/components/card/CardTop.vue'
-import Tag from '@/components/chip/Tag.vue'
-import Menu from '@/components/ui/menu/Menu.vue'
-import type { MenuItem } from '@/components/ui/menu/types'
-import SearchInput from '@/components/ui/search-input/SearchInput.vue'
 import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import Button from '@/components/ui/button/Button.vue'
-import BaseModalLayout from '@/components/widget/layout/BaseModalLayout.vue'
-import LeftSidePanel from '@/components/widget/panel/LeftSidePanel.vue'
-import type { NavGroupData, NavItemData } from '@/types/navTypes'
-import { OnCloseKey } from '@/types/widgetTypes'
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 import { createGridStyle } from '@/utils/gridUtil'
 
 const frameworkOptions = ref([
   { name: 'Vue', value: 'vue' },
   { name: 'React', value: 'react' },
   { name: 'Angular', value: 'angular' },
-  { name: 'Svelte', value: 'svelte' }
+  { name: 'Svelte', value: 'svelte' },
 ])
 
 const projectOptions = ref([
   { name: 'Project A', value: 'proj-a' },
   { name: 'Project B', value: 'proj-b' },
-  { name: 'Project C', value: 'proj-c' }
+  { name: 'Project C', value: 'proj-c' },
 ])
 
 const sortOptions = ref([
   { name: 'Popular', value: 'popular' },
   { name: 'Latest', value: 'latest' },
-  { name: 'A → Z', value: 'az' }
+  { name: 'A → Z', value: 'az' },
 ])
 
 const tempNavigation = ref<(NavItemData | NavGroupData)[]>([
@@ -159,16 +166,16 @@ const tempNavigation = ref<(NavItemData | NavGroupData)[]>([
     items: [
       { id: 'tag-sd15', label: 'SD 1.5', icon: 'icon-[lucide--tag]' },
       { id: 'tag-sdxl', label: 'SDXL', icon: 'icon-[lucide--tag]' },
-      { id: 'tag-utility', label: 'Utility', icon: 'icon-[lucide--tag]' }
-    ]
+      { id: 'tag-utility', label: 'Utility', icon: 'icon-[lucide--tag]' },
+    ],
   },
   {
     title: 'CATEGORIES',
     items: [
       { id: 'cat-models', label: 'Models', icon: 'icon-[lucide--layers]' },
-      { id: 'cat-nodes', label: 'Nodes', icon: 'icon-[lucide--grid-3x3]' }
-    ]
-  }
+      { id: 'cat-nodes', label: 'Nodes', icon: 'icon-[lucide--grid-3x3]' },
+    ],
+  },
 ])
 
 const { onClose } = defineProps<{
@@ -180,16 +187,16 @@ const moreMenuItems: MenuItem[] = [
   {
     label: () => t('g.settings'),
     icon: 'icon-[lucide--download]',
-    command: () => {}
+    command: () => {},
   },
   {
     label: () => t('g.profile'),
     icon: 'icon-[lucide--scroll]',
-    command: () => {}
-  }
+    command: () => {},
+  },
 ]
 
-provide(OnCloseKey, onClose)
+const modalLayoutLabels = useModalLayoutLabels()
 
 const searchQuery = ref<string>('')
 const searchText = ref<string>('')

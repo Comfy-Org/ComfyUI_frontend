@@ -1,11 +1,14 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { toOwningGraphId, toRootGraphId } from '@/types/graphScopeId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 import { nodeBadges } from './badgeSystem'
@@ -21,8 +24,8 @@ vi.mock<unknown>(import('@/composables/node/useNodePricing'), () => {
       hasDynamicPricing: () => true,
       getRelevantWidgetNames: () => [],
       getInputNames: () => ['image'],
-      getInputGroupPrefixes: () => ['ref_images']
-    })
+      getInputGroupPrefixes: () => ['ref_images'],
+    }),
   }
 })
 
@@ -62,7 +65,7 @@ describe('badge derivation pricing input connectivity', () => {
       originSlot: 0,
       targetNodeId: toNodeId(5),
       targetSlot: slot,
-      type: 'IMAGE'
+      type: 'IMAGE',
     })
   }
 
@@ -79,7 +82,7 @@ describe('badge derivation pricing input connectivity', () => {
     const topology = linkStore.getInputSlotLink(
       scopeOf(graphId),
       toNodeId(5),
-      0
+      0,
     )!
     linkStore.deleteLink(scopeOf(graphId), topology)
     expect(nodeBadges(node).at(-1)?.text).toBe('$disconnected')

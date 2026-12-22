@@ -1,7 +1,7 @@
-import type { LGraphNode } from '@/lib/litegraph/src/types/entityRegistry'
-import type { INodeInputSlot } from '@/lib/litegraph/src/types/slots'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 
-import { isWidgetValue } from '@/lib/litegraph/src/types/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 /**
@@ -13,7 +13,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 export function adoptPromotedWidgetValue(
   hostInput: INodeInputSlot,
   targetNode: LGraphNode,
-  targetSlot: number
+  targetSlot: number,
 ): void {
   const { widgetId } = hostInput
   if (!widgetId) return

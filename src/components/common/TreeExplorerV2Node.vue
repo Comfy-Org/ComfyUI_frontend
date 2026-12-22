@@ -20,7 +20,7 @@
       @dragstart="handleDragStart"
       @dragend="handleDragEnd"
     >
-      <i class="icon-[comfy--node] size-4 shrink-0 text-muted-foreground" />
+      <i class="icon-[comfy--node] text-muted-foreground" />
       <span class="min-w-0 flex-1 truncate">
         <slot name="node" :node="item.value">
           {{ item.value.label }}
@@ -73,14 +73,12 @@
         v-if="item.hasChildren"
         :class="
           cn(
-            'icon-[lucide--chevron-down] size-4 shrink-0 text-muted-foreground transition-transform',
-            !isExpanded && '-rotate-90'
+            'icon-[lucide--chevron-down] text-muted-foreground transition-transform',
+            !isExpanded && '-rotate-90',
           )
         "
       />
-      <i
-        :class="cn(item.value.icon, 'size-4 shrink-0 text-muted-foreground')"
-      />
+      <i :class="cn(item.value.icon, 'text-muted-foreground')" />
       <span class="min-w-0 flex-1 truncate">
         <slot name="folder" :node="item.value">
           {{ item.value.label }}
@@ -100,23 +98,26 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import {
+  treeItemClass,
+  treeItemIndent,
+} from '@comfyorg/design-system/lib/tree/treeStyles'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { FlattenedItem } from 'reka-ui'
 import { TreeItem } from 'reka-ui'
 import { computed, inject, useTemplateRef } from 'vue'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 import { useNodePreviewAndDrag } from '@/composables/node/useNodePreviewAndDrag'
-import Button from '@/components/ui/button/Button.vue'
-import { treeItemClass, treeItemIndent } from '@/components/ui/tree/treeStyles'
-import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { InjectKeyContextMenuNode } from '@/types/treeExplorerTypes'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const { item } = defineProps<{
@@ -126,7 +127,7 @@ const { item } = defineProps<{
 const emit = defineEmits<{
   nodeClick: [
     node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-    event: MouseEvent
+    event: MouseEvent,
   ]
 }>()
 
@@ -143,7 +144,7 @@ const isBookmarked = computed(() => {
 })
 
 const isUserBlueprint = computed(() =>
-  subgraphStore.isUserBlueprint(nodeDef.value?.name)
+  subgraphStore.isUserBlueprint(nodeDef.value?.name),
 )
 
 function toggleBookmark() {
@@ -171,13 +172,13 @@ const {
   handleMouseEnter: baseHandleMouseEnter,
   handleMouseLeave,
   handleDragStart: baseHandleDragStart,
-  handleDragEnd
+  handleDragEnd,
 } = useNodePreviewAndDrag(nodeDef, previewRef)
 
 function handleClick(
   e: MouseEvent,
   handleToggle: () => void,
-  handleSelect: () => void
+  handleSelect: () => void,
 ) {
   handleSelect()
   if (item.value.type === 'folder') {

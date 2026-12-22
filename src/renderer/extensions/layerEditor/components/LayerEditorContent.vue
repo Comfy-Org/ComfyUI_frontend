@@ -8,7 +8,7 @@
         :disabled="!session.canUndo.value"
         @click="onRestore"
       >
-        <i class="icon-[lucide--rotate-ccw] size-4" />
+        <i class="icon-[lucide--rotate-ccw]" />
         {{ t('g.restore') }}
       </Button>
     </Teleport>
@@ -16,7 +16,11 @@
       <LayerPanel :session="session" />
       <div class="relative flex min-h-0 min-w-0 flex-1">
         <LayerEditorCanvas :session="session" />
-        <LayerEditorToolbar :session="session" />
+        <LayerEditorToolbar
+          :session="session"
+          :exporting="exporting"
+          @export-psd="exportPsd"
+        />
       </div>
       <LayerPropertiesPanel :session="session" />
     </div>
@@ -24,28 +28,29 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import LayerEditorCanvas from '@comfyorg/layer-editor-ui/LayerEditorCanvas'
+import LayerEditorToolbar from '@comfyorg/layer-editor-ui/LayerEditorToolbar'
+import LayerPanel from '@comfyorg/layer-editor-ui/LayerPanel'
+import LayerPropertiesPanel from '@comfyorg/layer-editor-ui/LayerPropertiesPanel'
+import {
+  isTextEditingTarget,
+  useLayerEditorSession,
+} from '@comfyorg/layer-editor/vue'
 import { useEventListener } from '@vueuse/core'
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import LayerEditorCanvas from '@/renderer/extensions/layerEditor/components/LayerEditorCanvas.vue'
-import LayerEditorToolbar from '@/renderer/extensions/layerEditor/components/LayerEditorToolbar.vue'
-import LayerPanel from '@/renderer/extensions/layerEditor/components/LayerPanel.vue'
-import LayerPropertiesPanel from '@/renderer/extensions/layerEditor/components/LayerPropertiesPanel.vue'
-import Button from '@/components/ui/button/Button.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useLayerEditorExport } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
 import {
   saveCompositorLayerState,
-  saveCompositorPreview
-} from '@/renderer/extensions/compositor/composables/compositorSave'
-import { loadCompositorSession } from '@/renderer/extensions/compositor/composables/compositorSession'
-import { useCompositorAutoSave } from '@/renderer/extensions/compositor/composables/useCompositorAutoSave'
-import {
-  isTextEditingTarget,
-  useLayerEditorSession
-} from '@/renderer/extensions/layerEditor/composables/useLayerEditorSession'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+  saveCompositorPreview,
+} from '@/renderer/extensions/layerEditor/compositor/compositorSave'
+import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
+import { useCompositorAutoSave } from '@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 const { node, mode = 'images' } = defineProps<{
@@ -55,6 +60,7 @@ const { node, mode = 'images' } = defineProps<{
 
 const { t } = useI18n()
 const session = useLayerEditorSession()
+const { exporting, exportPsd } = useLayerEditorExport(session)
 const changeTracker =
   mode === 'compositor'
     ? useWorkflowStore().activeWorkflow?.changeTracker
@@ -66,7 +72,7 @@ let closed = false
 function layerName(url: string, index: number): string {
   try {
     const filename = new URL(url, window.location.origin).searchParams.get(
-      'filename'
+      'filename',
     )
     if (filename) return filename.replace(/\.[^.]+$/, '')
   } catch {
@@ -95,7 +101,7 @@ function onRestore(): void {
 
 async function loadCompositorLayers(): Promise<number> {
   return loadCompositorSession(session, node, (i) =>
-    t('layerEditor.layerN', { n: i + 1 })
+    t('layerEditor.layerN', { n: i + 1 }),
   )
 }
 
@@ -117,12 +123,12 @@ function finalizeCompositorSession(): void {
         node.graph?.setDirtyCanvas(true)
       } else {
         useToast().error(t('g.error'), {
-          description: t('compositor.saveFailed')
+          description: t('compositor.saveFailed'),
         })
       }
     } else if (sessionHasEdits()) {
       useToast().error(t('g.error'), {
-        description: t('compositor.saveFailed')
+        description: t('compositor.saveFailed'),
       })
     }
   } finally {
@@ -138,7 +144,7 @@ onMounted(() => {
         if (closed) return
         if (failed > 0) {
           useToast().warning(t('layerEditor.title'), {
-            description: t('layerEditor.layersFailedToLoad', { count: failed })
+            description: t('layerEditor.layersFailedToLoad', { count: failed }),
           })
           return
         }
@@ -148,7 +154,7 @@ onMounted(() => {
         console.error('[Compositor] Loading layers failed:', err)
         if (closed) return
         useToast().error(t('g.error'), {
-          description: t('layerEditor.loadFailed')
+          description: t('layerEditor.loadFailed'),
         })
       })
     return
@@ -160,7 +166,7 @@ onMounted(() => {
     .then((failed) => {
       if (closed || failed === 0) return
       useToast().warning(t('layerEditor.title'), {
-        description: t('layerEditor.layersFailedToLoad', { count: failed })
+        description: t('layerEditor.layersFailedToLoad', { count: failed }),
       })
     })
     .catch((err) => console.error('[LayerEditor] Loading images failed:', err))

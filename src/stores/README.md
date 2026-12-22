@@ -143,8 +143,8 @@ The following table lists ALL 46 store instances in the system as of 2026-01-29:
 | userStore.ts                 | useUserStore                  | Manages user data and preferences                       | User       |
 | versionCompatibilityStore.ts | useVersionCompatibilityStore  | Manages frontend/backend version compatibility warnings | Core       |
 | widgetStore.ts               | useWidgetStore                | Manages widget configurations                           | Widgets    |
+| workflowBookmarkStore.ts     | useWorkflowBookmarkStore      | Manages workflow bookmarks and favorites                | Workflows  |
 | workflowStore.ts             | useWorkflowStore              | Handles workflow data and operations                    | Workflows  |
-| workflowStore.ts             | useWorkflowBookmarkStore      | Manages workflow bookmarks and favorites                | Workflows  |
 | workflowTemplatesStore.ts    | useWorkflowTemplatesStore     | Manages workflow templates                              | Workflows  |
 | workspaceStore.ts            | useWorkspaceStore             | Manages overall workspace state                         | Workspace  |
 
@@ -152,13 +152,12 @@ The following table lists ALL 46 store instances in the system as of 2026-01-29:
 
 Located in `stores/workspace/`:
 
-| File                 | Store                | Description                                 | Category |
-| -------------------- | -------------------- | ------------------------------------------- | -------- |
-| bottomPanelStore.ts  | useBottomPanelStore  | Controls bottom panel visibility and state  | UI       |
-| colorPaletteStore.ts | useColorPaletteStore | Manages color palette configurations        | UI       |
-| nodeHelpStore.ts     | useNodeHelpStore     | Handles node help and documentation display | UI       |
-| searchBoxStore.ts    | useSearchBoxStore    | Manages search box functionality            | UI       |
-| sidebarTabStore.ts   | useSidebarTabStore   | Controls sidebar tab states and navigation  | UI       |
+| File                | Store               | Description                                 | Category |
+| ------------------- | ------------------- | ------------------------------------------- | -------- |
+| bottomPanelStore.ts | useBottomPanelStore | Controls bottom panel visibility and state  | UI       |
+| nodeHelpStore.ts    | useNodeHelpStore    | Handles node help and documentation display | UI       |
+| searchBoxStore.ts   | useSearchBoxStore   | Manages search box functionality            | UI       |
+| sidebarTabStore.ts  | useSidebarTabStore  | Controls sidebar tab states and navigation  | UI       |
 
 ## Store Development Guidelines
 
@@ -213,7 +212,7 @@ export const useExampleStore = defineStore('example', () => {
     itemCount,
     hasError,
     addItem,
-    fetchItems
+    fetchItems,
   }
 })
 ```
@@ -227,6 +226,7 @@ Stores in ComfyUI frequently use these patterns:
 ```typescript
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+
 import { api } from '@/scripts/api'
 
 export const useDataStore = defineStore('data', () => {
@@ -250,7 +250,7 @@ export const useDataStore = defineStore('data', () => {
     data,
     loading,
     error,
-    fetchData
+    fetchData,
   }
 })
 ```
@@ -260,6 +260,7 @@ export const useDataStore = defineStore('data', () => {
 ```typescript
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
+
 import { useOtherStore } from './otherStore'
 
 export const useComposedStore = defineStore('composed', () => {
@@ -283,7 +284,7 @@ export const useComposedStore = defineStore('composed', () => {
   return {
     localState,
     derivedValue,
-    complexAction
+    complexAction,
   }
 })
 ```
@@ -315,7 +316,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
   return {
     theme,
     fontSize,
-    setTheme
+    setTheme,
   }
 })
 ```
@@ -338,8 +339,8 @@ import { useExampleStore } from '@/stores/exampleStore'
 // Mock API dependencies
 vi.mock(import('@/scripts/api'), () => ({
   api: {
-    getData: vi.fn()
-  }
+    getData: vi.fn(),
+  },
 }))
 
 describe('useExampleStore', () => {

@@ -1,21 +1,42 @@
-import { getActivePinia } from 'pinia'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widgets'
 import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { IWidgetResolutionPreviewOptions } from '@/lib/litegraph/src/types/widgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { widgetId } from '@/types/widgetId'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import WidgetResolutionPreview from './WidgetResolutionPreview.vue'
+import { registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/utils/litegraphUtil'))
+
+const liveGraphNodes = vi.hoisted(() => ({
+  reloads: new Set<() => void>(),
+}))
+
+vi.mock(import('@/composables/useLiveGraphNode'), async () => {
+  const { computed, onScopeDispose, shallowRef } = await import('vue')
+  return {
+    useLiveGraphNode: (resolve) => {
+      const node = shallowRef(resolve() ?? undefined)
+      const reload = () => (node.value = resolve() ?? undefined)
+      liveGraphNodes.reloads.add(reload)
+      onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
+      return computed(() => node.value)
+    },
+  }
+})
+
+function reloadGraph() {
+  for (const reload of liveGraphNodes.reloads) reload()
+}
 
 const GRAPH_ID = 'test-graph'
 const NODE_ID = toNodeId(1)
@@ -25,9 +46,9 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      g: { megapixelsValue: '{count} MP' }
-    }
-  }
+      g: { megapixelsValue: '{count} MP' },
+    },
+  },
 })
 
 let pinia: Pinia
@@ -46,14 +67,14 @@ function registerSibling(name: string, type: string, value: unknown) {
   useWidgetValueStore().registerWidget(widgetId(GRAPH_ID, NODE_ID, name), {
     type,
     value: value as never,
-    options: {}
+    options: {},
   })
 }
 
 function registerDefaultSiblings(
   aspectRatio: string,
   megapixels: number,
-  multiple: number
+  multiple: number,
 ) {
   registerSibling('aspect_ratio', 'combo', aspectRatio)
   registerSibling('megapixels', 'number', megapixels)
@@ -61,15 +82,15 @@ function registerDefaultSiblings(
 }
 
 function renderPreview(options: IWidgetResolutionPreviewOptions = {}) {
-  const widget: SimplifiedWidget<null, IWidgetResolutionPreviewOptions> = {
+  const id = registerTestWidget({
     name: 'preview',
     type: 'resolutionpreview',
     value: null,
-    options
-  }
+    options,
+  })
   return render(WidgetResolutionPreview, {
-    props: { widget, nodeId: NODE_ID },
-    global: { plugins: [pinia, i18n] }
+    props: { widgetId: id, nodeId: NODE_ID },
+    global: { plugins: [pinia, i18n] },
   })
 }
 
@@ -89,7 +110,7 @@ describe('WidgetResolutionPreview', () => {
     ['4:3 (Standard)', '1184 × 888'],
     ['9:16 (Portrait Widescreen)', '768 × 1368'],
     ['16:9 (Widescreen)', '1368 × 768'],
-    ['21:9 (Ultrawide)', '1568 × 672']
+    ['21:9 (Ultrawide)', '1568 × 672'],
   ] as const)(
     'matches the backend for %s at 1.0 MP ×8',
     ([label, expected]) => {
@@ -97,7 +118,7 @@ describe('WidgetResolutionPreview', () => {
       renderPreview()
 
       expect(displayedValue()).toBe(expected)
-    }
+    },
   )
 
   it('matches the backend for a non-default multiple', () => {
@@ -130,11 +151,36 @@ describe('WidgetResolutionPreview', () => {
 
     useWidgetValueStore().setValue(
       widgetId(GRAPH_ID, NODE_ID, 'aspect_ratio'),
-      '16:9 (Widescreen)'
+      '16:9 (Widescreen)',
     )
     await nextTick()
 
     expect(displayedValue()).toBe('1368 × 768')
+  })
+
+  it('follows sibling changes on the node a reload put in place', async () => {
+    registerDefaultSiblings('16:9 (Widescreen)', 1.0, 8)
+    renderPreview()
+    const staleNode = resolveNode(NODE_ID)
+    const graph = staleNode?.graph
+    assert.exists(staleNode, 'Expected a node in a graph')
+    assert.exists(graph, 'Expected a node in a graph')
+    graph.remove(staleNode)
+    const reloadedNode = new LGraphNode('Resolution')
+    reloadedNode.id = NODE_ID
+    graph.add(reloadedNode)
+    registerDefaultSiblings('16:9 (Widescreen)', 1.0, 8)
+    vi.mocked(resolveNode).mockReturnValue(reloadedNode)
+    reloadGraph()
+    await nextTick()
+
+    useWidgetValueStore().setValue(
+      widgetId(GRAPH_ID, NODE_ID, 'aspect_ratio'),
+      '1:1 (Square)',
+    )
+    await nextTick()
+
+    expect(displayedValue()).toBe('1024 × 1024')
   })
 
   it('reads siblings through the configured widget names', () => {
@@ -144,7 +190,7 @@ describe('WidgetResolutionPreview', () => {
     renderPreview({
       ratio_widget: 'ratio',
       megapixels_widget: 'mp',
-      multiple_widget: 'resolution_steps'
+      multiple_widget: 'resolution_steps',
     })
 
     expect(displayedValue()).toBe('864 × 480')
@@ -172,26 +218,26 @@ describe('WidgetResolutionPreview', () => {
       desc: 'a zero-component ratio',
       ratio: '0:1 (Degenerate)',
       mp: 1.0,
-      multiple: 8
+      multiple: 8,
     },
     {
       desc: 'non-positive megapixels',
       ratio: '1:1 (Square)',
       mp: 0,
-      multiple: 8
+      multiple: 8,
     },
     {
       desc: 'a non-numeric megapixels value',
       ratio: '1:1 (Square)',
       mp: '1.0',
-      multiple: 8
+      multiple: 8,
     },
     {
       desc: 'a non-positive multiple',
       ratio: '1:1 (Square)',
       mp: 1.0,
-      multiple: 0
-    }
+      multiple: 0,
+    },
   ])('renders the placeholder for $desc', ({ ratio, mp, multiple }) => {
     registerSibling('aspect_ratio', 'combo', ratio)
     registerSibling('megapixels', 'number', mp)

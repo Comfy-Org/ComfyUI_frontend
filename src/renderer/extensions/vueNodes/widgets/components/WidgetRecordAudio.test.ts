@@ -1,60 +1,57 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 const { useAudioRecorderMock, useAudioPlaybackMock, useAudioWaveformMock } =
   vi.hoisted(() => ({
     useAudioRecorderMock: vi.fn(),
     useAudioPlaybackMock: vi.fn(),
-    useAudioWaveformMock: vi.fn()
+    useAudioWaveformMock: vi.fn(),
   }))
-const appMock = vi.hoisted(() => ({
-  app: {
-    canvas: {
-      graph: {
-        getNodeById: vi.fn<(id: string) => unknown>(() => null)
-      }
-    }
-  }
-}))
 const isDOMWidgetMock = vi.hoisted(() => vi.fn(() => false))
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'),
   () => ({
-    useAudioRecorder: useAudioRecorderMock
-  })
+    useAudioRecorder: useAudioRecorderMock,
+  }),
 )
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioPlayback'),
   () => ({
-    useAudioPlayback: useAudioPlaybackMock
-  })
+    useAudioPlayback: useAudioPlaybackMock,
+  }),
 )
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'),
   () => ({
-    useAudioWaveform: useAudioWaveformMock
-  })
+    useAudioWaveform: useAudioWaveformMock,
+  }),
 )
 
-vi.mock<unknown>(import('@/scripts/app'), () => appMock)
+vi.mock(import('@/scripts/app'))
 
 vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
-  isDOMWidget: isDOMWidgetMock
+  isDOMWidget: isDOMWidgetMock,
 }))
 
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { useAudioPlayback } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioPlayback'
 import { useAudioRecorder } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'
 import type { useAudioWaveform } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'
+import { app } from '@/scripts/app'
+
 import WidgetRecordAudio from './WidgetRecordAudio.vue'
 
 type RecorderOptions = NonNullable<Parameters<typeof useAudioRecorder>[0]>
@@ -65,7 +62,7 @@ const recorder = {
   mediaRecorder: ref<MediaRecorder | null>(null),
   startRecording: vi.fn(async () => {}),
   stopRecording: vi.fn(),
-  dispose: vi.fn()
+  dispose: vi.fn(),
 } satisfies ReturnType<typeof useAudioRecorder>
 
 const playback = {
@@ -78,7 +75,7 @@ const playback = {
   resetAudioElement: vi.fn(async () => {}),
   getCurrentTime: vi.fn(() => 0),
   getDuration: vi.fn(() => 0),
-  playbackTimerInterval: ref<ReturnType<typeof setInterval> | null>(null)
+  playbackTimerInterval: ref<ReturnType<typeof setInterval> | null>(null),
 } satisfies ReturnType<typeof useAudioPlayback>
 
 const waveform = {
@@ -89,7 +86,7 @@ const waveform = {
   setupRecordingVisualization: vi.fn(async () => {}),
   setupPlaybackVisualization: vi.fn(async () => true),
   stopWaveform: vi.fn(),
-  dispose: vi.fn()
+  dispose: vi.fn(),
 } satisfies ReturnType<typeof useAudioWaveform>
 
 const i18n = createI18n({
@@ -105,10 +102,10 @@ const i18n = createI18n({
         listening: 'Listening...',
         playing: 'Playing...',
         ready: 'Ready',
-        micPermissionDenied: 'Microphone permission denied'
-      }
-    }
-  }
+        micPermissionDenied: 'Microphone permission denied',
+      },
+    },
+  },
 })
 
 const ButtonStub = defineComponent({
@@ -116,16 +113,20 @@ const ButtonStub = defineComponent({
   inheritAttrs: false,
   props: { disabled: { type: Boolean, default: false } },
   template:
-    '<button v-bind="$attrs" :disabled="disabled" type="button"><slot /></button>'
+    '<button v-bind="$attrs" :disabled="disabled" type="button"><slot /></button>',
 })
 
 function renderWidget(props: { readonly?: boolean; nodeId?: NodeId } = {}) {
   return render(WidgetRecordAudio, {
     global: {
       plugins: [i18n, getActivePinia()!],
-      stubs: { Button: ButtonStub }
+      stubs: { Button: ButtonStub },
     },
-    props: { readonly: false, nodeId: toNodeId('n1'), ...props }
+    props: {
+      readonly: false,
+      nodeId: toNodeId('n1'),
+      ...props,
+    },
   })
 }
 
@@ -150,7 +151,7 @@ describe('WidgetRecordAudio', () => {
 
     waveform.waveformBars.value = []
 
-    appMock.app.canvas.graph.getNodeById.mockReset().mockReturnValue(null)
+    useCanvasStore().currentGraph = app.rootGraph
     isDOMWidgetMock.mockReset().mockReturnValue(false)
   })
 
@@ -158,7 +159,7 @@ describe('WidgetRecordAudio', () => {
     it('renders the Start Recording button', () => {
       renderWidget()
       expect(
-        screen.getByRole('button', { name: /Start Recording/i })
+        screen.getByRole('button', { name: /Start Recording/i }),
       ).toBeInTheDocument()
     })
 
@@ -171,7 +172,7 @@ describe('WidgetRecordAudio', () => {
     it('disables the Start Recording button when readonly is true', () => {
       renderWidget({ readonly: true })
       expect(
-        screen.getByRole('button', { name: /Start Recording/i })
+        screen.getByRole('button', { name: /Start Recording/i }),
       ).toBeDisabled()
     })
 
@@ -204,7 +205,7 @@ describe('WidgetRecordAudio', () => {
     it('renders a stop button while recording', () => {
       renderWidget()
       expect(
-        screen.getByRole('button', { name: /Stop Recording/i })
+        screen.getByRole('button', { name: /Stop Recording/i }),
       ).toBeInTheDocument()
     })
 
@@ -218,7 +219,7 @@ describe('WidgetRecordAudio', () => {
     it('disables the Start Recording button while recording', () => {
       renderWidget()
       expect(
-        screen.getByRole('button', { name: /Start Recording/i })
+        screen.getByRole('button', { name: /Start Recording/i }),
       ).toBeDisabled()
     })
   })
@@ -236,7 +237,7 @@ describe('WidgetRecordAudio', () => {
     it('renders the play button', () => {
       renderWidget()
       expect(
-        screen.getByRole('button', { name: /Play Recording/i })
+        screen.getByRole('button', { name: /Play Recording/i }),
       ).toBeInTheDocument()
     })
   })
@@ -255,7 +256,7 @@ describe('WidgetRecordAudio', () => {
     it('renders the stop playback button', () => {
       renderWidget()
       expect(
-        screen.getByRole('button', { name: /Stop Playback/i })
+        screen.getByRole('button', { name: /Stop Playback/i }),
       ).toBeInTheDocument()
     })
 
@@ -271,30 +272,35 @@ describe('WidgetRecordAudio', () => {
     function createAudioWidget(initialSrc = '') {
       const element = document.createElement('audio')
       element.src = initialSrc
-      return {
-        name: 'audioUI',
-        type: 'audio',
-        element
-      }
+      return Object.assign(
+        fromPartial<IBaseWidget>({ name: 'audioUI', type: 'audio' }),
+        { element },
+      )
     }
 
-    function primeAudioWidgetInNode(widgets: { element: HTMLAudioElement }[]) {
-      appMock.app.canvas.graph.getNodeById.mockReturnValue({ widgets })
+    function primeAudioWidgetInNode(
+      widget: ReturnType<typeof createAudioWidget>,
+      id?: NodeId,
+    ): NodeId {
+      const node = new LGraphNode('RecordAudio')
+      if (id !== undefined) node.id = id
+      node.addCustomWidget(widget)
+      app.rootGraph.add(node)
       isDOMWidgetMock.mockReturnValue(true)
+      return node.id
     }
 
     beforeEach(() => {
       vi.spyOn(URL, 'createObjectURL').mockImplementation(
         (blob: Blob | MediaSource) =>
-          blob instanceof Blob ? `blob:fake/${blob.size}` : 'blob:fake/media'
+          blob instanceof Blob ? `blob:fake/${blob.size}` : 'blob:fake/media',
       )
       vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     })
 
     it('replaces the audio widget element src with a new blob URL when a recording completes', async () => {
       const audioWidget = createAudioWidget()
-      primeAudioWidgetInNode([audioWidget])
-      renderWidget()
+      renderWidget({ nodeId: primeAudioWidgetInNode(audioWidget) })
 
       const blob = new Blob(['audio-bytes'], { type: 'audio/webm' })
       await getRecorderOptions().onRecordingComplete?.(blob)
@@ -302,12 +308,32 @@ describe('WidgetRecordAudio', () => {
       expect(audioWidget.element.src).toContain('blob:fake/')
     })
 
+    it('attaches the recording to the node a reloaded graph holds', async () => {
+      vi.mocked(URL.createObjectURL)
+        .mockReturnValueOnce('blob:fake/first')
+        .mockReturnValueOnce('blob:fake/second')
+      const staleWidget = createAudioWidget()
+      const nodeId = primeAudioWidgetInNode(staleWidget)
+      renderWidget({ nodeId })
+      await getRecorderOptions().onRecordingComplete?.(new Blob(['x']))
+      const staleNode = app.rootGraph.getNodeById(nodeId)
+      assert.exists(staleNode, 'Expected the stale node in the graph')
+      app.rootGraph.remove(staleNode)
+      const reloadedWidget = createAudioWidget()
+      primeAudioWidgetInNode(reloadedWidget, nodeId)
+
+      app.rootGraph.events.dispatch('configured')
+      await getRecorderOptions().onRecordingComplete?.(new Blob(['y']))
+
+      expect(reloadedWidget.element.src).toBe('blob:fake/second')
+      expect(staleWidget.element.src).toBe('blob:fake/first')
+    })
+
     it('revokes the previous blob URL before replacing it', async () => {
       vi.mocked(URL.createObjectURL).mockReturnValue('blob:fake/new')
 
       const audioWidget = createAudioWidget('blob:stale-existing')
-      primeAudioWidgetInNode([audioWidget])
-      renderWidget()
+      renderWidget({ nodeId: primeAudioWidgetInNode(audioWidget) })
 
       await getRecorderOptions().onRecordingComplete?.(new Blob(['x']))
 
@@ -319,9 +345,9 @@ describe('WidgetRecordAudio', () => {
       vi.mocked(URL.createObjectURL).mockReturnValue('blob:fake/new')
 
       const audioWidget = createAudioWidget('originally-empty')
-      primeAudioWidgetInNode([audioWidget])
+      const nodeId = primeAudioWidgetInNode(audioWidget)
       isDOMWidgetMock.mockReturnValue(false)
-      renderWidget()
+      renderWidget({ nodeId })
 
       await getRecorderOptions().onRecordingComplete?.(new Blob(['x']))
 

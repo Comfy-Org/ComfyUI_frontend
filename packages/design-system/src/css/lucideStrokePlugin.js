@@ -1,6 +1,6 @@
+import { loadIconSet } from '@iconify/tailwind4/lib/helpers/loader.js'
 import { getIconsCSSData } from '@iconify/utils/lib/css/icons'
 import { matchIconName } from '@iconify/utils/lib/icon/name'
-import { loadIconSet } from '@iconify/tailwind4/lib/helpers/loader.js'
 import plugin from 'tailwindcss/plugin'
 
 import { COMFY_ICON_PREFIX, loadComfyIconSet } from './comfyIconSet.js'
@@ -25,7 +25,7 @@ const STROKE_WIDTHS = ['1', '1.3', '1.5', '2', '2.5']
 const LUCIDE_PREFIX = 'lucide'
 const SUPPORTED_PREFIXES = new Set([LUCIDE_PREFIX, COMFY_ICON_PREFIX])
 
-const SCALE = 1.2
+const SIZE = 'calc(var(--spacing) * 4)'
 
 const STROKE_WIDTH_ATTR_RE = /stroke-width="[^"]*"/g
 
@@ -51,24 +51,23 @@ function getDynamicCSSRulesWithStroke(icon, strokeWidth) {
   const iconSet = resolveIconSet(prefix)
   if (!iconSet) {
     throw new Error(
-      `Cannot load icon set for "${prefix}". Install "@iconify-json/${prefix}" as dev dependency?`
+      `Cannot load icon set for "${prefix}". Install "@iconify-json/${prefix}" as dev dependency?`,
     )
   }
   const generated = getIconsCSSData(iconSet, [name], {
     iconSelector: '.icon',
     customise: (content) =>
-      content.replace(STROKE_WIDTH_ATTR_RE, `stroke-width="${strokeWidth}"`)
+      content.replace(STROKE_WIDTH_ATTR_RE, `stroke-width="${strokeWidth}"`),
   })
   if (generated.css.length !== 1) {
     throw new Error(`Cannot find "${icon}". Bad icon name?`)
   }
-  if (generated.common?.rules) {
-    generated.common.rules.height = SCALE + 'em'
-    generated.common.rules.width = SCALE + 'em'
-  }
   return {
     ...generated.common?.rules,
-    ...generated.css[0].rules
+    ...generated.css[0].rules,
+    width: SIZE,
+    height: SIZE,
+    'flex-shrink': '0',
   }
 }
 
@@ -82,7 +81,7 @@ export default plugin(({ matchComponents }) => {
           if (err instanceof InvalidIconProbeError) return {}
           throw err
         }
-      }
+      },
     })
   }
 })

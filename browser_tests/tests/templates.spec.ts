@@ -1,20 +1,22 @@
+import type { WorkflowTemplates } from '@comfyorg/api-client/templateTypes'
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { getWav } from '@e2e/fixtures/components/AudioPreview'
+import { Tooltip } from '@e2e/fixtures/components/Tooltip'
+import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  hasElementFlashed,
+  trackElementFlash,
+} from '@e2e/fixtures/utils/flashDetector'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import { getWav } from '@e2e/fixtures/components/AudioPreview'
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { Tooltip } from '@e2e/fixtures/components/Tooltip'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { trackElementFlash } from '@e2e/fixtures/utils/flashDetector'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import type { WorkflowTemplates } from '@/platform/workflow/templates/types/template'
-
 async function checkTemplateFileExists(
   page: Page,
-  filename: string
+  filename: string,
 ): Promise<boolean> {
   const response = await page.request.head(
-    new URL(`/templates/${filename}`, page.url()).toString()
+    new URL(`/templates/${filename}`, page.url()).toString(),
   )
   return response.ok()
 }
@@ -24,40 +26,29 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await context.route(
       'https://comfyanonymous.github.io/ComfyUI_examples/',
       (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
     )
   })
 
   test('should have a JSON workflow file for each template', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.slow()
     const templates = await comfyPage.templates.getAllTemplates()
     for (const template of templates) {
       const exists = await checkTemplateFileExists(
         comfyPage.page,
-        `${template.name}.json`
+        `${template.name}.json`,
       )
       expect(exists, `Missing workflow: ${template.name}`).toBe(true)
     }
   })
 
   test('Can load template workflows', async ({ comfyPage }) => {
-    await comfyPage.page.route(
-      /^https:\/\/raw\.githubusercontent\.com\/Comfy-Org\/workflow_templates\/[a-f0-9]{40}\/input\/transparent_rgb_gaming_mouse\.png$/,
-      (route) =>
-        route.fulfill({
-          path: assetPath('test_upload_image.png'),
-          contentType: 'image/png'
-        })
-    )
-
-    // Clear the workflow
     await comfyPage.menu.workflowsTab.open()
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+    await comfyPage.expectNodeCount(0)
 
-    // Load a template
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
     await expect(comfyPage.templates.content).toBeVisible()
 
@@ -65,38 +56,108 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     const firstPopularTemplate = comfyPage.templates.allTemplateCards.first()
     await expect(firstPopularTemplate).toBeVisible()
     await firstPopularTemplate.click()
+    await comfyPage.page
+      .getByRole('button', { name: 'Just open', exact: true })
+      .click()
     await expect(comfyPage.templates.content).toBeHidden()
 
-    // Ensure we now have some nodes
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBeGreaterThan(0)
+    await comfyPage.expectNodeCountMinimum(1)
   })
 
-  test('dialog should open Popular for first-time users', async ({
-    comfyPage
-  }) => {
-    // Set the tutorial as not completed to mark the user as a first-time user
-    await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
+  test.describe('first-time user', () => {
+    test.use({ initialSettings: { 'Comfy.TutorialCompleted': false } })
 
-    // Load the page
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({ clearStorage: true })
+    test('first launch shows the start screen with Popular templates, not the dialog', async ({
+      comfyPage,
+    }) => {
+      const { newTabStart } = comfyPage
+      await comfyPage.workflow.setupWorkflowsDirectory({})
 
-    await expect(comfyPage.templates.content).toBeVisible()
-    await expect(
-      comfyPage.page.getByRole('heading', { name: 'Popular', exact: true })
-    ).toBeVisible()
-    await comfyPage.page.getByRole('button', { name: 'Filters' }).click()
-    await expect(
-      comfyPage.page
-        .getByRole('combobox', { name: 'Sort by' })
-        .filter({ visible: true })
-    ).toHaveText('Popular')
+      await expect(newTabStart.root).toBeVisible()
+      await expect(newTabStart.listHeading('Popular templates')).toBeVisible()
+      await expect(comfyPage.templates.content).toBeHidden()
+    })
+
+    test('dialog should open Popular for first-time users', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.newTabStart.chips
+        .getByRole('button', { name: 'Templates' })
+        .click()
+      await expect(comfyPage.templates.content).toBeVisible()
+      await expect(
+        comfyPage.page.getByRole('heading', { name: 'Popular', exact: true }),
+      ).toBeVisible()
+      await comfyPage.page.getByRole('button', { name: 'Filters' }).click()
+      await expect(
+        comfyPage.page
+          .getByRole('combobox', { name: 'Sort by' })
+          .filter({ visible: true }),
+      ).toHaveText('Popular')
+    })
+
+    test('only the first open lands on Popular, later opens and sessions land on All Templates sorted by Newest', async ({
+      comfyPage,
+    }) => {
+      const dialog = comfyPage.templatesDialog
+
+      await test.step('first open lands on Popular', async () => {
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
+        await expect(dialog.filterByHeading('Popular')).toBeVisible()
+        await expect
+          .poll(() =>
+            comfyPage.settings.getSetting('Comfy.Templates.HasOpenedLibrary'),
+          )
+          .toBe(true)
+      })
+
+      await test.step('reopening in the same session lands on All Templates + Newest', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(comfyPage.templates.content).toBeHidden()
+        await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+        await expect(dialog.filterByHeading('All Templates')).toBeVisible()
+        await dialog.openFilters()
+        await expect(dialog.sortSelect).toHaveText('Newest')
+      })
+
+      await test.step('a later session where the user still counts as new lands on All Templates + Newest', async () => {
+        await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
+        await comfyPage.page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith('Comfy.Workflow.')) localStorage.removeItem(key)
+          }
+        })
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await expect(comfyPage.newTabStart.root).toBeVisible()
+        await comfyPage.newTabStart.chips
+          .getByRole('button', { name: 'Templates' })
+          .click()
+        await expect(dialog.filterByHeading('All Templates')).toBeVisible()
+        await dialog.openFilters()
+        await expect(dialog.sortSelect).toHaveText('Newest')
+      })
+
+      await test.step('that session still counts the user as new, so only the opened-library flag keeps Popular away', async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(comfyPage.templates.content).toBeHidden()
+        await comfyPage.settings.setSetting(
+          'Comfy.Templates.HasOpenedLibrary',
+          false,
+        )
+        await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+        await expect(dialog.filterByHeading('Popular')).toBeVisible()
+      })
+
+      await expect
+        .poll(() => comfyPage.settings.getSetting('Comfy.Templates.SortBy'))
+        .toBe('newest')
+    })
   })
 
   test("dialog should preserve a returning user's Popular sort", async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.TutorialCompleted', true)
     await comfyPage.settings.setSetting('Comfy.Templates.SortBy', 'popular')
@@ -107,60 +168,92 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await expect(
       comfyPage.page.getByRole('heading', {
         name: 'All Templates',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
     await comfyPage.templatesDialog.openFilters()
     await expect(
-      comfyPage.templatesDialog.getCombobox('Sort by').filter({ visible: true })
+      comfyPage.templatesDialog
+        .getCombobox('Sort by')
+        .filter({ visible: true }),
     ).toHaveText('Popular')
     await expect
       .poll(() => comfyPage.settings.getSetting('Comfy.Templates.SortBy'))
       .toBe('popular')
   })
 
-  test('dialog should not be shown when first-time user opens a shared workflow link', async ({
-    comfyPage
-  }) => {
-    await comfyPage.page.route(
-      '**/workflows/published/test-share-id',
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            share_id: 'test-share-id',
-            workflow_id: 'wf-1',
-            name: 'Shared Workflow',
-            listed: true,
-            publish_time: new Date().toISOString(),
-            workflow_json: {
-              version: 0.4,
-              nodes: [],
-              links: [],
-              groups: [],
-              config: {},
-              extra: {}
-            },
-            assets: []
-          })
-        })
-      }
-    )
-
-    await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
-
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({
-      clearStorage: true,
-      url: '/?share=test-share-id'
+  test.describe('with a saved sort preference', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.TutorialCompleted': true,
+        'Comfy.Templates.SortBy': 'alphabetical',
+      },
     })
 
-    await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.openSharedWorkflowTitle)
-    ).toBeVisible()
+    test('visiting the Popular category does not overwrite the saved sort', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
+      await expect(comfyPage.templates.content).toBeVisible()
 
-    await expect(comfyPage.templates.content).toBeHidden()
+      const dialog = comfyPage.templatesDialog
+      await dialog.openFilters()
+      await expect(dialog.sortSelect).toHaveText('A → Z')
+
+      await dialog.navItem('Popular').click()
+      await expect(dialog.sortSelect).toHaveText('Popular')
+
+      await dialog.navItem('All Templates').click()
+      await expect(dialog.sortSelect).toHaveText('A → Z')
+      await expect
+        .poll(() => comfyPage.settings.getSetting('Comfy.Templates.SortBy'))
+        .toBe('alphabetical')
+    })
+  })
+
+  test.describe('first-time shared workflow', () => {
+    test.use({
+      initialSettings: { 'Comfy.TutorialCompleted': false },
+      initialUrl: '/?share=test-share-id',
+    })
+
+    test.beforeEach(async ({ page }) => {
+      await page.route(
+        '**/workflows/published/test-share-id',
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              share_id: 'test-share-id',
+              workflow_id: 'wf-1',
+              name: 'Shared Workflow',
+              listed: true,
+              publish_time: new Date().toISOString(),
+              workflow_json: {
+                version: 0.4,
+                nodes: [],
+                links: [],
+                groups: [],
+                config: {},
+                extra: {},
+              },
+              assets: [],
+            }),
+          })
+        },
+      )
+    })
+
+    test('dialog should not be shown when first-time user opens a shared workflow link', async ({
+      comfyPage,
+    }) => {
+      await expect(
+        comfyPage.page.getByTestId(TestIds.dialogs.openSharedWorkflowTitle),
+      ).toBeVisible()
+
+      await expect(comfyPage.templates.content).toBeHidden()
+    })
   })
 
   test('Uses proper locale files for templates', async ({ comfyPage }) => {
@@ -173,20 +266,20 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
 
     // Validate that French-localized strings from the templates index are rendered
     await expect(
-      dialog.getByRole('heading', { name: 'Modèles', exact: true })
+      dialog.getByRole('heading', { name: 'Modèles', exact: true }),
     ).toBeVisible()
     await expect(
-      dialog.getByRole('button', { name: 'Tous les modèles', exact: true })
+      dialog.getByRole('button', { name: 'Tous les modèles', exact: true }),
     ).toBeVisible()
 
     // Ensure the English fallback copy is not shown anywhere
     await expect(
-      comfyPage.page.getByText('All Templates', { exact: true })
+      comfyPage.page.getByText('All Templates', { exact: true }),
     ).toHaveCount(0)
   })
 
   test('Falls back to English templates when locale file not found', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Pick a shipped LTR locale and simulate its template index returning 404.
     // (Previously this test used 'de', but unsupported locales are now
@@ -201,18 +294,18 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
         await route.fulfill({
           status: 404,
           headers: { 'Content-Type': 'text/plain' },
-          body: 'Not Found'
+          body: 'Not Found',
         })
-      }
+      },
     )
 
     await comfyPage.settings.setSetting('Comfy.Locale', locale)
 
     const localeRequestPromise = comfyPage.page.waitForRequest(
-      `**/templates/index.${locale}.json`
+      `**/templates/index.${locale}.json`,
     )
     const englishRequestPromise = comfyPage.page.waitForRequest(
-      '**/templates/index.json'
+      '**/templates/index.json',
     )
 
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
@@ -232,17 +325,17 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
   })
 
   test('template cards are dynamically sized and responsive', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open templates dialog
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
     await comfyPage.templates.content.waitFor({ state: 'visible' })
 
     const templateGrid = comfyPage.page.getByTestId(
-      'template-workflows-content'
+      'template-workflows-content',
     )
     const nav = comfyPage.page.locator(
-      'header[data-component-id="LeftPanelHeader"]'
+      'header[data-component-id="LeftPanelHeader"]',
     )
 
     await comfyPage.templates.expectMinimumCardCount(1)
@@ -276,16 +369,14 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       const sortBySelect = comfyPage.templatesDialog.getCombobox(/Sort/)
       await expect(sortBySelect).toBeVisible()
 
-      // Screenshot the filter bar containing MultiSelect and SingleSelect
       const filterBar = comfyPage.templatesDialog.filterBar
       await expect(filterBar).toBeVisible()
-      await expect(filterBar).toHaveScreenshot(
+      await expectElementScreenshot(
+        filterBar,
         'template-filter-bar-select-components.png',
-        {
-          mask: [comfyPage.toast.visibleToasts]
-        }
+        { mask: [comfyPage.toast.visibleToasts] },
       )
-    }
+    },
   )
 
   test(
@@ -305,25 +396,25 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
                 mediaType: 'image',
                 mediaSubtype: 'webp',
                 description: 'A template with tags.',
-                tags: ['Relight', 'Image Edit']
+                tags: ['Relight', 'Image Edit'],
               },
               {
                 name: 'no-tags',
                 title: 'No Tags',
                 mediaType: 'image',
                 mediaSubtype: 'webp',
-                description: 'A template without tags.'
-              }
-            ]
-          }
+                description: 'A template without tags.',
+              },
+            ],
+          },
         ]
         await route.fulfill({
           status: 200,
           body: JSON.stringify(response),
           headers: {
             'Content-Type': 'application/json',
-            'Cache-Control': 'no-store'
-          }
+            'Cache-Control': 'no-store',
+          },
         })
       })
 
@@ -333,8 +424,8 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
           path: 'browser_tests/assets/example.webp',
           headers: {
             'Content-Type': 'image/webp',
-            'Cache-Control': 'no-store'
-          }
+            'Cache-Control': 'no-store',
+          },
         })
       })
 
@@ -342,24 +433,25 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       await expect(comfyPage.templates.content).toBeVisible()
 
       const taggedCard = comfyPage.page.getByTestId(
-        TestIds.templates.workflowCard('tagged-template')
+        TestIds.templates.workflowCard('tagged-template'),
       )
       await expect(taggedCard).toBeVisible()
       await expect(taggedCard.getByText('Relight')).toBeVisible()
       await expect(taggedCard.getByText('Image Edit')).toBeVisible()
 
       const templateGrid = comfyPage.page.getByTestId(TestIds.templates.content)
-      await expect(templateGrid).toHaveScreenshot(
-        'template-cards-with-overlay-tags.png'
+      await expectElementScreenshot(
+        templateGrid,
+        'template-cards-with-overlay-tags.png',
       )
-    }
+    },
   )
 
   test('overflow tag disclosure opens on hover, focus, and tap without loading the workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+    await comfyPage.expectNodeCount(0)
 
     await comfyPage.page.route('**/templates/index.json', async (route) => {
       const response: WorkflowTemplates[] = [
@@ -374,18 +466,18 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
               mediaType: 'image',
               mediaSubtype: 'webp',
               description: 'A template with more tags than fit.',
-              tags: ['Relight', 'Image Edit', 'Upscale', 'Inpaint']
-            }
-          ]
-        }
+              tags: ['Relight', 'Image Edit', 'Upscale', 'Inpaint'],
+            },
+          ],
+        },
       ]
       await route.fulfill({
         status: 200,
         body: JSON.stringify(response),
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     })
 
@@ -395,8 +487,8 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
         path: 'browser_tests/assets/example.webp',
         headers: {
           'Content-Type': 'image/webp',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     })
 
@@ -404,7 +496,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await expect(comfyPage.templates.content).toBeVisible()
 
     const card = comfyPage.page.getByTestId(
-      TestIds.templates.workflowCard('many-tags')
+      TestIds.templates.workflowCard('many-tags'),
     )
     await expect(card).toBeVisible()
 
@@ -414,7 +506,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     const surface = tooltips.surface(disclosure)
 
     // toBeVisible() misses occlusion; assert the bubble is the top element at
-    // its centre so it can't regress behind the z-1702 dialog. Await the open
+    // its center so it can't regress behind the z-1702 dialog. Await the open
     // state first so the hit-test doesn't race the enter animation.
     const expectOnTop = async () => {
       await expect(surface).toHaveAttribute('data-state', /-open$/)
@@ -428,13 +520,13 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
             try {
               const top = document.elementFromPoint(
                 r.x + r.width / 2,
-                r.y + r.height / 2
+                r.y + r.height / 2,
               )
               return !!top && el.contains(top)
             } finally {
               el.style.pointerEvents = ''
             }
-          })
+          }),
         )
         .toBe(true)
     }
@@ -443,7 +535,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await overflow.hover()
     await expect(disclosure).toHaveText('Upscale, Inpaint')
     await expectOnTop()
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await expect(disclosure).toBeHidden()
 
     await overflow.focus()
@@ -457,7 +549,7 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await expect(disclosure).toBeVisible()
     await expectOnTop()
     await expect(comfyPage.templates.content).toBeVisible()
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+    await comfyPage.expectNodeCount(0)
   })
 
   test('Can open associated tutorial', async ({ comfyPage }) => {
@@ -475,18 +567,18 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
               mediaType: 'audio',
               mediaSubtype: 'wav',
               description: 'This template has a tutorial',
-              tutorialUrl
-            }
-          ]
-        }
+              tutorialUrl,
+            },
+          ],
+        },
       ]
       await route.fulfill({
         status: 200,
         body: JSON.stringify(response),
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     })
 
@@ -496,13 +588,13 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
         body: getWav(),
         headers: {
           'Content-Type': 'image/x-wav',
-          'Cache-Control': 'no-store'
-        }
+          'Cache-Control': 'no-store',
+        },
       })
     })
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
     const card = comfyPage.page.getByTestId(
-      'template-workflow-template-with-tutorial'
+      'template-workflow-template-with-tutorial',
     )
     await card.hover()
     const tutorialButton = card.getByRole('button', { name: 'See a tutorial' })
@@ -518,28 +610,24 @@ test.describe(
   'Templates deeplink (new user)',
   { tag: ['@slow', '@workflow'] },
   () => {
+    test.use({
+      initialSettings: { 'Comfy.TutorialCompleted': false },
+      initialUrl: '/?template=image_z_image_turbo',
+    })
+
+    test.beforeEach(async ({ page }) => {
+      await trackElementFlash(page, TestIds.templates.content)
+    })
+
     test('templates dialog never flashes when first-time user opens a template link', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      const templatesFlash = await trackElementFlash(
-        comfyPage.page,
-        TestIds.templates.content
-      )
+      await comfyPage.expectNodeCountMinimum(1)
 
-      await comfyPage.settings.setSetting('Comfy.TutorialCompleted', false)
-
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-      await comfyPage.setup({
-        clearStorage: true,
-        url: '/?template=image_z_image_turbo'
-      })
-
-      await expect
-        .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-        .toBeGreaterThan(0)
-
-      expect(await templatesFlash.hasFlashed()).toBe(false)
+      expect(
+        await hasElementFlashed(comfyPage.page, TestIds.templates.content),
+      ).toBe(false)
       await expect(comfyPage.templates.content).toBeHidden()
     })
-  }
+  },
 )

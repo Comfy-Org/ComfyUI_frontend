@@ -20,12 +20,11 @@
 </template>
 
 <script setup lang="ts">
+import NumberField from '@comfyorg/design-system/number-field/NumberField'
+import NumberFieldDecrement from '@comfyorg/design-system/number-field/NumberFieldDecrement'
+import NumberFieldIncrement from '@comfyorg/design-system/number-field/NumberFieldIncrement'
+import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import type { HTMLAttributes } from 'vue'
-
-import NumberField from '@/components/ui/number-field/NumberField.vue'
-import NumberFieldDecrement from '@/components/ui/number-field/NumberFieldDecrement.vue'
-import NumberFieldIncrement from '@/components/ui/number-field/NumberFieldIncrement.vue'
-import NumberFieldInput from '@/components/ui/number-field/NumberFieldInput.vue'
 
 const { class: className = 'w-32' } = defineProps<{
   class?: HTMLAttributes['class']

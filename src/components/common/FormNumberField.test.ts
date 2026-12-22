@@ -10,13 +10,13 @@ import InputSlider from './InputSlider.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { increment: 'Increase', decrement: 'Decrease' } } }
+  messages: { en: { g: { increment: 'Increase', decrement: 'Decrease' } } },
 })
 
 describe('assembled number controls', () => {
   it.for([
     { name: 'slider', component: InputSlider },
-    { name: 'knob', component: InputKnob }
+    { name: 'knob', component: InputKnob },
   ])(
     '$name preserves fractional formatting and snaps typed values',
     async ({ component }) => {
@@ -27,9 +27,9 @@ describe('assembled number controls', () => {
           min: 0,
           max: 10,
           step: 0.125,
-          ariaLabelledby: 'strength-label'
+          ariaLabelledby: 'strength-label',
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       const label = document.createElement('span')
       label.id = 'strength-label'
@@ -44,14 +44,14 @@ describe('assembled number controls', () => {
       } finally {
         label.remove()
       }
-    }
+    },
   )
 
   it('keeps nullable settings values and translated stepping controls', async () => {
     const user = userEvent.setup()
     const { emitted } = render(FormNumberField, {
       props: { modelValue: null, min: 2, max: 8, step: 2, ariaLabel: 'Count' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue('')
@@ -68,10 +68,10 @@ describe('assembled number controls', () => {
         min: 0,
         max: 2000,
         ariaLabel: 'Amount',
-        formatOptions: { useGrouping: false, maximumFractionDigits: 0 }
+        formatOptions: { useGrouping: false, maximumFractionDigits: 0 },
       },
       slots: { prefix: '<span>$</span>', suffix: '<span>%</span>' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const input = screen.getByRole('spinbutton', { name: 'Amount' })

@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  errorResponseFromBody,
-  isWorkspaceBillingRequiredError,
-  parseErrorResponse
-} from './errors'
+import { errorResponseFromBody, parseErrorResponse } from './errors'
 
 describe('errorResponseFromBody', () => {
   it('passes through a canonical body with details', () => {
     const body = {
       code: 'FILE_TOO_LARGE',
       message: 'File too large',
-      details: { max_bytes: 1024 }
+      details: { max_bytes: 1024 },
     }
     expect(errorResponseFromBody(body, 'fallback')).toEqual(body)
   })
@@ -19,7 +15,7 @@ describe('errorResponseFromBody', () => {
   it('passes through a canonical body without details', () => {
     const result = errorResponseFromBody(
       { code: 'NOT_FOUND', message: 'Asset not found' },
-      'fallback'
+      'fallback',
     )
     expect(result).toEqual({ code: 'NOT_FOUND', message: 'Asset not found' })
     expect('details' in result).toBe(false)
@@ -29,8 +25,8 @@ describe('errorResponseFromBody', () => {
     expect(errorResponseFromBody({ message: 'Forbidden' }, 'fallback')).toEqual(
       {
         code: 'UNKNOWN_ERROR',
-        message: 'Forbidden'
-      }
+        message: 'Forbidden',
+      },
     )
   })
 
@@ -39,19 +35,22 @@ describe('errorResponseFromBody', () => {
       errorResponseFromBody(
         {
           error: 'WORKSPACE_BILLING_REQUIRED',
-          message: 'Use workspace billing'
+          message: 'Use workspace billing',
         },
-        'fallback'
-      )
+        'fallback',
+      ),
     ).toEqual({
       code: 'WORKSPACE_BILLING_REQUIRED',
-      message: 'Use workspace billing'
+      message: 'Use workspace billing',
     })
   })
 
   it('ignores a prose `error` value that is not code-shaped', () => {
     expect(
-      errorResponseFromBody({ error: 'Forbidden', message: 'nope' }, 'fallback')
+      errorResponseFromBody(
+        { error: 'Forbidden', message: 'nope' },
+        'fallback',
+      ),
     ).toEqual({ code: 'UNKNOWN_ERROR', message: 'nope' })
   })
 
@@ -59,8 +58,8 @@ describe('errorResponseFromBody', () => {
     expect(errorResponseFromBody({ code: 'RATE_LIMITED' }, 'fallback')).toEqual(
       {
         code: 'RATE_LIMITED',
-        message: 'fallback'
-      }
+        message: 'fallback',
+      },
     )
   })
 
@@ -68,7 +67,7 @@ describe('errorResponseFromBody', () => {
     for (const body of [undefined, null, 42, true, ['x']]) {
       expect(errorResponseFromBody(body, 'fallback')).toEqual({
         code: 'UNKNOWN_ERROR',
-        message: 'fallback'
+        message: 'fallback',
       })
     }
   })
@@ -76,23 +75,23 @@ describe('errorResponseFromBody', () => {
   it('uses a plain-string body as the message', () => {
     expect(errorResponseFromBody('Service Unavailable', 'fallback')).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'Service Unavailable'
+      message: 'Service Unavailable',
     })
   })
 
   it('trims surrounding whitespace off a raw body', () => {
     expect(errorResponseFromBody('  upstream error  ', 'fallback')).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'upstream error'
+      message: 'upstream error',
     })
   })
 
   it('caps the raw body at the length limit', () => {
     expect(errorResponseFromBody('a'.repeat(500), 'fallback').message).toBe(
-      'a'.repeat(500)
+      'a'.repeat(500),
     )
     expect(errorResponseFromBody('a'.repeat(501), 'fallback').message).toBe(
-      'fallback'
+      'fallback',
     )
   })
 
@@ -100,14 +99,14 @@ describe('errorResponseFromBody', () => {
     const htmlPage = `<!DOCTYPE html>${'<p>Bad Gateway</p>'.repeat(100)}`
     expect(errorResponseFromBody(htmlPage, 'Bad Gateway')).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'Bad Gateway'
+      message: 'Bad Gateway',
     })
   })
 
   it('keeps prose that merely mentions a bracketed token', () => {
     expect(
       errorResponseFromBody('connection to <backend-01> refused', 'fallback')
-        .message
+        .message,
     ).toBe('connection to <backend-01> refused')
   })
 
@@ -115,11 +114,11 @@ describe('errorResponseFromBody', () => {
     for (const page of [
       '<html><body>Unauthorized</body></html>',
       '<!DOCTYPE html><title>502</title>',
-      '  </div>'
+      '  </div>',
     ]) {
       expect(errorResponseFromBody(page, 'Bad Gateway')).toEqual({
         code: 'UNKNOWN_ERROR',
-        message: 'Bad Gateway'
+        message: 'Bad Gateway',
       })
     }
   })
@@ -127,42 +126,42 @@ describe('errorResponseFromBody', () => {
   it('falls back for a blank-string body', () => {
     expect(errorResponseFromBody('   ', 'fallback')).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'fallback'
+      message: 'fallback',
     })
   })
 
   it('treats empty-string code and message as missing', () => {
     expect(
-      errorResponseFromBody({ code: '', message: '' }, 'fallback')
+      errorResponseFromBody({ code: '', message: '' }, 'fallback'),
     ).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'fallback'
+      message: 'fallback',
     })
   })
 
   it('ignores non-string code and message values', () => {
     expect(
-      errorResponseFromBody({ code: 42, message: {} }, 'fallback')
+      errorResponseFromBody({ code: 42, message: {} }, 'fallback'),
     ).toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'fallback'
+      message: 'fallback',
     })
   })
 
   it('drops non-object details', () => {
     const result = errorResponseFromBody(
       { code: 'X', message: 'y', details: 'not an object' },
-      'fallback'
+      'fallback',
     )
     expect('details' in result).toBe(false)
     const arrayDetails = errorResponseFromBody(
       { code: 'X', message: 'y', details: [1, 2] },
-      'fallback'
+      'fallback',
     )
     expect('details' in arrayDetails).toBe(false)
     const nullDetails = errorResponseFromBody(
       { code: 'X', message: 'y', details: null },
-      'fallback'
+      'fallback',
     )
     expect('details' in nullDetails).toBe(false)
   })
@@ -177,7 +176,7 @@ describe('parseErrorResponse', () => {
     return {
       status: overrides.status ?? 500,
       statusText: overrides.statusText ?? 'Internal Server Error',
-      text: overrides.text ?? (async () => '{}')
+      text: overrides.text ?? (async () => '{}'),
     } as Response
   }
 
@@ -187,13 +186,13 @@ describe('parseErrorResponse', () => {
         JSON.stringify({
           code: 'INVALID_INPUT',
           message: 'Bad field',
-          details: { field: 'name' }
-        })
+          details: { field: 'name' },
+        }),
     })
     await expect(parseErrorResponse(response)).resolves.toEqual({
       code: 'INVALID_INPUT',
       message: 'Bad field',
-      details: { field: 'name' }
+      details: { field: 'name' },
     })
   })
 
@@ -201,11 +200,11 @@ describe('parseErrorResponse', () => {
     const response = makeResponse({
       text: async () => 'upstream connect error',
       statusText: 'Bad Gateway',
-      status: 502
+      status: 502,
     })
     await expect(parseErrorResponse(response)).resolves.toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'upstream connect error'
+      message: 'upstream connect error',
     })
   })
 
@@ -214,11 +213,11 @@ describe('parseErrorResponse', () => {
       const response = makeResponse({
         text: async () => raw,
         statusText: 'Bad Gateway',
-        status: 502
+        status: 502,
       })
       await expect(parseErrorResponse(response)).resolves.toEqual({
         code: 'UNKNOWN_ERROR',
-        message: 'Bad Gateway'
+        message: 'Bad Gateway',
       })
     }
   })
@@ -227,11 +226,11 @@ describe('parseErrorResponse', () => {
     const response = makeResponse({
       text: async () => '',
       statusText: 'Bad Gateway',
-      status: 502
+      status: 502,
     })
     await expect(parseErrorResponse(response)).resolves.toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'Bad Gateway'
+      message: 'Bad Gateway',
     })
   })
 
@@ -241,11 +240,11 @@ describe('parseErrorResponse', () => {
         throw new TypeError('stream failed')
       },
       statusText: 'Bad Gateway',
-      status: 502
+      status: 502,
     })
     await expect(parseErrorResponse(response)).resolves.toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'Bad Gateway'
+      message: 'Bad Gateway',
     })
   })
 
@@ -253,30 +252,11 @@ describe('parseErrorResponse', () => {
     const response = makeResponse({
       text: async () => '',
       statusText: '',
-      status: 402
+      status: 402,
     })
     await expect(parseErrorResponse(response)).resolves.toEqual({
       code: 'UNKNOWN_ERROR',
-      message: 'HTTP 402'
+      message: 'HTTP 402',
     })
-  })
-})
-
-describe('isWorkspaceBillingRequiredError', () => {
-  const refusal = (status?: number, code = 'WORKSPACE_BILLING_REQUIRED') =>
-    Object.assign(new Error('refused'), { status, code })
-
-  it('matches the 409 refusal code', () => {
-    expect(isWorkspaceBillingRequiredError(refusal(409))).toBe(true)
-  })
-
-  it('requires the 409 status', () => {
-    expect(isWorkspaceBillingRequiredError(refusal(403))).toBe(false)
-    expect(isWorkspaceBillingRequiredError(refusal(undefined))).toBe(false)
-  })
-
-  it('ignores other codes and non-errors', () => {
-    expect(isWorkspaceBillingRequiredError(refusal(409, 'OTHER'))).toBe(false)
-    expect(isWorkspaceBillingRequiredError({ status: 409 })).toBe(false)
   })
 })

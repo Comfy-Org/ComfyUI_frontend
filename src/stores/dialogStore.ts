@@ -1,8 +1,7 @@
+import type { DialogContentSize } from '@comfyorg/design-system/lib/dialog/dialog.variants'
 import { defineStore } from 'pinia'
 import { markRaw, ref } from 'vue'
 import type { Component, Ref } from 'vue'
-
-import type { DialogContentSize } from '@/components/ui/dialog/dialog.variants'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
 export interface DialogComponentProps {
@@ -13,6 +12,8 @@ export interface DialogComponentProps {
    * sections, so the dialog frame adds no padding around them.
    */
   flush?: boolean
+  /** Keeps the top where the dialog opened, so a taller state grows downward. */
+  growsDown?: boolean
   /** The component renders the whole panel: its surface, size and close button. */
   headless?: boolean
   maximizable?: boolean
@@ -26,6 +27,8 @@ export interface DialogComponentProps {
    * `onClose`, which never fires on eviction.
    */
   onRemoved?: () => void
+  /** Where focus goes when the dialog is closed from the keyboard, instead of back to what was focused before it opened. */
+  returnFocusTo?: () => HTMLElement | null
   /**
    * Hides the header close button while keeping `closable` dismissal paths
    * (Escape, programmatic close) available. Defaults to shown.
@@ -51,7 +54,7 @@ export interface DialogInstance {
 export interface ShowDialogOptions<
   H extends Component = Component,
   B extends Component = Component,
-  F extends Component = Component
+  F extends Component = Component,
 > {
   key?: string
   title?: string
@@ -94,12 +97,12 @@ export const useDialogStore = defineStore('dialog', () => {
    */
   function insertDialogByPriority(dialog: DialogInstance) {
     const insertIndex = dialogStack.value.findIndex(
-      (d) => d.priority <= dialog.priority
+      (d) => d.priority <= dialog.priority,
     )
     dialogStack.value.splice(
       insertIndex === -1 ? dialogStack.value.length : insertIndex,
       0,
-      dialog
+      dialog,
     )
   }
 
@@ -144,7 +147,7 @@ export const useDialogStore = defineStore('dialog', () => {
   function createDialog<
     H extends Component = Component,
     B extends Component = Component,
-    F extends Component = Component
+    F extends Component = Component,
   >(options: ShowDialogOptions<H, B, F> & { key: string }) {
     const evicted =
       dialogStack.value.length >= 10 ? dialogStack.value.shift() : undefined
@@ -169,8 +172,8 @@ export const useDialogStore = defineStore('dialog', () => {
         closable: true,
         dismissOnPointerDownOutside: true,
         ...options.dialogComponentProps,
-        maximized: options.dialogComponentProps?.maximized ?? false
-      }
+        maximized: options.dialogComponentProps?.maximized ?? false,
+      },
     }
 
     insertDialogByPriority(dialog)
@@ -183,7 +186,7 @@ export const useDialogStore = defineStore('dialog', () => {
   function showDialog<
     H extends Component = Component,
     B extends Component = Component,
-    F extends Component = Component
+    F extends Component = Component,
   >(options: ShowDialogOptions<H, B, F>) {
     const dialogKey = options.key || genDialogKey()
 
@@ -231,14 +234,14 @@ export const useDialogStore = defineStore('dialog', () => {
     if (options.contentProps) {
       dialog.contentProps = {
         ...dialog.contentProps,
-        ...options.contentProps
+        ...options.contentProps,
       }
     }
 
     if (options.dialogComponentProps) {
       dialog.dialogComponentProps = {
         ...dialog.dialogComponentProps,
-        ...options.dialogComponentProps
+        ...options.dialogComponentProps,
       }
     }
 
@@ -253,6 +256,6 @@ export const useDialogStore = defineStore('dialog', () => {
     showExtensionDialog,
     isDialogOpen,
     updateDialog,
-    activeKey
+    activeKey,
   }
 })

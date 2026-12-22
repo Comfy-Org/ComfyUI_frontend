@@ -1,14 +1,13 @@
-import type { Page } from '@playwright/test'
-
-import type { Point } from '@/lib/litegraph/src/interfaces'
-import type { NodeId } from '@/types/nodeId'
-
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
+import { DefaultGraphNewMenuPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Page } from '@playwright/test'
 
 const CONDITIONING_INPUTS = ['positive', 'negative']
 
@@ -27,7 +26,7 @@ async function conditioningLinks(page: Page) {
     const right = sampler.pos[0] - 4
     const top = Math.min(...app.graph.nodes.map((node) => node.pos[1]))
     const bottom = Math.max(
-      ...app.graph.nodes.map((node) => node.pos[1] + node.size[1])
+      ...app.graph.nodes.map((node) => node.pos[1] + node.size[1]),
     )
     const blockingEdges = app.graph.nodes
       .filter((node) => node !== sampler)
@@ -46,7 +45,7 @@ async function conditioningLinks(page: Page) {
     }
     const conditioningIds = new Set(drawn.map((link) => link.id))
     const otherPaths = [...app.graph.links.values()].flatMap((link) =>
-      !conditioningIds.has(link.id) && link.path ? [link.path] : []
+      !conditioningIds.has(link.id) && link.path ? [link.path] : [],
     )
 
     for (let x = right - 2; x > left + 2; x -= 2) {
@@ -57,14 +56,14 @@ async function conditioningLinks(page: Page) {
       const bandBottom = Math.max(...targetYs) + 3
       const blocked = otherPaths.some((path) =>
         [x - 2, x, x + 2].some((column) =>
-          crossings(path, column).some((y) => y >= bandTop && y <= bandBottom)
-        )
+          crossings(path, column).some((y) => y >= bandTop && y <= bandBottom),
+        ),
       )
       if (blocked) continue
       return {
         ids: drawn.map((link) => String(link.id)),
         from: app.canvasPosToClientPos([x - 2, bandTop]),
-        to: app.canvasPosToClientPos([x + 2, bandBottom])
+        to: app.canvasPosToClientPos([x + 2, bandBottom]),
       }
     }
     throw new Error('No x isolates the conditioning links')
@@ -76,17 +75,17 @@ async function conditioningLinks(page: Page) {
 
 async function marqueeBeforeInputs(
   comfyPage: ComfyPage,
-  { from, to }: { from: Point; to: Point }
+  { from, to }: { from: Point; to: Point },
 ) {
   await comfyPage.canvasOps.dragAndDrop(
     { x: from[0], y: from[1] },
-    { x: to[0], y: to[1] }
+    { x: to[0], y: to[1] },
   )
 }
 
 async function graphLinkIds(page: Page) {
   return page.evaluate(() =>
-    [...window.app!.graph.links.keys()].map((id) => String(id))
+    [...window.app!.graph.links.keys()].map((id) => String(id)),
   )
 }
 
@@ -94,8 +93,8 @@ test.describe('Marquee link selection', { tag: '@canvas' }, () => {
   test.use({
     initialSettings: {
       'Comfy.Canvas.SelectionToolbox': true,
-      'Comfy.Canvas.NavigationMode': 'standard'
-    }
+      'Comfy.Canvas.NavigationMode': 'standard',
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -103,24 +102,24 @@ test.describe('Marquee link selection', { tag: '@canvas' }, () => {
   })
 
   test('hides, then deletes, the links under an empty marquee', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { ids: linkIds, ...marquee } = await conditioningLinks(comfyPage.page)
 
     await test.step('Hide both links from the toolbox', async () => {
       await marqueeBeforeInputs(comfyPage, marquee)
       await comfyPage.selectionToolbox
-        .getByTestId(TestIds.selectionToolbox.hideLinks)
+        .getByRole('button', { name: 'Hide Selected Links', exact: true })
         .click()
 
       await expect
         .poll(
           async () =>
             (await comfyPage.workflow.getExportedWorkflow()).extra
-              ?.linkPresentation
+              ?.linkPresentation,
         )
         .toEqual(
-          Object.fromEntries(linkIds.map((id) => [id, { hidden: true }]))
+          Object.fromEntries(linkIds.map((id) => [id, { hidden: true }])),
         )
       await expect(comfyPage.selectionToolbox).toBeHidden()
     })
@@ -131,7 +130,7 @@ test.describe('Marquee link selection', { tag: '@canvas' }, () => {
         .poll(
           async () =>
             (await comfyPage.workflow.getExportedWorkflow()).extra
-              ?.linkPresentation ?? {}
+              ?.linkPresentation ?? {},
         )
         .toEqual({})
     })
@@ -142,7 +141,7 @@ test.describe('Marquee link selection', { tag: '@canvas' }, () => {
     await test.step('Delete both links from the toolbox', async () => {
       await marqueeBeforeInputs(comfyPage, marquee)
       await comfyPage.selectionToolbox
-        .getByTestId(TestIds.selectionToolbox.deleteLinks)
+        .getByRole('button', { name: 'Delete Selected Links', exact: true })
         .click()
 
       await expect
@@ -160,9 +159,10 @@ test.describe('Marquee link selection', { tag: '@canvas' }, () => {
     await test.step('Delete both links with the Delete key', async () => {
       await marqueeBeforeInputs(comfyPage, marquee)
       await expect(
-        comfyPage.selectionToolbox.getByTestId(
-          TestIds.selectionToolbox.deleteLinks
-        )
+        comfyPage.selectionToolbox.getByRole('button', {
+          name: 'Delete Selected Links',
+          exact: true,
+        }),
       ).toBeVisible()
       await comfyPage.keyboard.delete()
 
@@ -183,11 +183,17 @@ async function linkPresentation(comfyPage: ComfyPage) {
 async function expectOutputLinksHideAndShow(
   comfyPage: ComfyPage,
   clickOutput: () => Promise<void>,
-  linkIds: string[]
+  linkIds: string[],
 ) {
   const toolbox = comfyPage.selectionToolbox
-  const hideLinks = toolbox.getByTestId(TestIds.selectionToolbox.hideLinks)
-  const showLinks = toolbox.getByTestId(TestIds.selectionToolbox.showLinks)
+  const hideLinks = toolbox.getByRole('button', {
+    name: 'Hide Links',
+    exact: true,
+  })
+  const showLinks = toolbox.getByRole('button', {
+    name: 'Show Links',
+    exact: true,
+  })
 
   await test.step('Hide every link of the output from the toolbox', async () => {
     await clickOutput()
@@ -197,9 +203,13 @@ async function expectOutputLinksHideAndShow(
     await expect
       .poll(() => linkPresentation(comfyPage))
       .toEqual(Object.fromEntries(linkIds.map((id) => [id, { hidden: true }])))
+    await expect(toolbox).toBeHidden()
   })
 
   await test.step('Show the hidden links again from the toolbox', async () => {
+    await comfyPage.canvas.click({
+      position: DefaultGraphNewMenuPositions.emptyCanvasClick,
+    })
     await clickOutput()
     await comfyPage.nextFrame()
     await expect(showLinks).toBeVisible()
@@ -221,26 +231,27 @@ test.describe('Socket click link selection', { tag: '@canvas' }, () => {
     const linkIds = await comfyPage.page.evaluate(
       (id) =>
         (window.app!.graph.getNodeById(id)?.outputs[1].links ?? []).map(String),
-      loaderId
+      loaderId,
     )
     expect(linkIds).toHaveLength(2)
     return linkIds
   }
 
   test('clicking an output hides and shows its links, and dragging it still connects', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     const [encoder] =
       await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
     const clipOutput = await loader.getOutput(1)
-    const encoderInput = await encoder.getInput(0)
+    const encoderInput = await encoder.getInputByName('clip')
     const inputLinkId = () =>
       comfyPage.page.evaluate(
-        (id) => window.app!.graph.getNodeById(id)?.inputs[0].link ?? null,
-        encoder.id
+        ([id, index]) =>
+          window.app!.graph.getNodeById(id)?.inputs[index].link ?? null,
+        [encoder.id, encoderInput.index] as const,
       )
 
     await expectOutputLinksHideAndShow(
@@ -249,14 +260,14 @@ test.describe('Socket click link selection', { tag: '@canvas' }, () => {
         const position = await clipOutput.getPosition()
         await comfyPage.page.mouse.click(position.x, position.y)
       },
-      await clipLinkIds(comfyPage, loader.id)
+      await clipLinkIds(comfyPage, loader.id),
     )
 
     await test.step('Drag from the same output to reconnect an input', async () => {
       const previousLinkId = await inputLinkId()
       await comfyPage.canvasOps.dragAndDrop(
         await clipOutput.getPosition(),
-        await encoderInput.getPosition()
+        await encoderInput.getPosition(),
       )
 
       await expect.poll(inputLinkId).not.toBe(previousLinkId)
@@ -269,18 +280,62 @@ test.describe('Socket click link selection', { tag: '@canvas' }, () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage }) => {
       const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       const clipOutput = comfyPage.vueNodes.getOutputSlotConnectionDot(
         String(loader.id),
-        1
+        1,
       )
 
       await expectOutputLinksHideAndShow(
         comfyPage,
         () => clipOutput.click(),
-        await clipLinkIds(comfyPage, loader.id)
+        await clipLinkIds(comfyPage, loader.id),
       )
-    }
+    },
   )
 })
+
+test.describe(
+  'Socket go-to control',
+  { tag: ['@canvas', '@screenshot', '@vue-nodes'] },
+  () => {
+    test.use({ initialSettings: { 'Comfy.Canvas.SelectionToolbox': true } })
+
+    test.beforeEach(async ({ comfyPage }) => {
+      const title = 'Conditioning text encoder for the main subject prompt'
+      await comfyPage.workflow.loadWorkflow('default', {
+        nodes: { 6: { title }, 7: { title } },
+      })
+    })
+
+    test('shows a go-to button and a picker of same-named long titles', async ({
+      comfyPage,
+    }) => {
+      const toolbox = comfyPage.selectionToolbox
+
+      await test.step('An input socket offers one go-to button', async () => {
+        const encoder = await comfyPage.nodeOps.getNodeRefById(6)
+        const { index } = await encoder.getInputByName('clip')
+        await comfyPage.vueNodes.getInputSlotConnectionDot('6', index).click()
+        const goTo = toolbox.getByRole('button', {
+          name: 'Go to Load Checkpoint #4',
+        })
+        await expect(goTo).toBeVisible()
+
+        await expectElementScreenshot(goTo, 'link-destination-button.png')
+      })
+
+      await test.step('An output socket opens a picker of its linked nodes', async () => {
+        await comfyPage.vueNodes.getOutputSlotConnectionDot('4', 1).click()
+        await toolbox
+          .getByRole('button', { name: 'Go to a linked node' })
+          .click()
+        const picker = comfyPage.page.getByRole('menu')
+        await expect(picker.getByRole('menuitem')).toHaveCount(2)
+
+        await expectElementScreenshot(picker, 'link-destination-picker.png')
+      })
+    })
+  },
+)

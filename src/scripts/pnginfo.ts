@@ -1,7 +1,8 @@
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
 
 import { api } from './api'
 import { getFromAvifFile } from './metadata/avif'
@@ -47,10 +48,11 @@ export type A1111ImportOutcome =
   | 'core-nodes-unavailable'
 
 export async function importA1111(
-  graph: LGraph,
+  initialGraph: LGraph,
   parameters: string,
-  beforeGraphClear?: () => void | Promise<void>
+  beforeGraphClear?: () => void | LGraph | Promise<void | LGraph>,
 ): Promise<A1111ImportOutcome> {
+  let graph = initialGraph
   const normalizedParameters = normalizeA1111Parameters(parameters)
   const p = normalizedParameters.lastIndexOf('\nSteps:')
   if (p > -1) {
@@ -58,7 +60,10 @@ export async function importA1111(
       .substr(p)
       .split('\n')[1]
       .match(
-        new RegExp('\\s*([^:]+:\\s*([^"\\{].*?|".*?"|\\{.*?\\}))\\s*(,|$)', 'g')
+        new RegExp(
+          '\\s*([^:]+:\\s*([^"\\{].*?|".*?"|\\{.*?\\}))\\s*(,|$)',
+          'g',
+        ),
       )
     if (!matchResult) return 'not-a1111'
 
@@ -71,7 +76,7 @@ export async function importA1111(
         acc[s[0].trim().toLowerCase()] = s[1].trim()
         return acc
       },
-      {}
+      {},
     )
     const p2 = normalizedParameters.lastIndexOf(A1111_NEGATIVE_PROMPT_PREFIX, p)
     if (p2 > -1) {
@@ -104,14 +109,14 @@ export async function importA1111(
       }
 
       const hires: { samplerNode: LGraphNode | null; steps?: string } = {
-        samplerNode: null
+        samplerNode: null,
       }
 
       const ceil64 = (v: number) => Math.ceil(v / 64) * 64
 
       function getWidget(
         node: LGraphNode | null,
-        name: string
+        name: string,
       ): IBaseWidget | undefined {
         return node?.widgets?.find((w) => w.name === name)
       }
@@ -120,7 +125,7 @@ export async function importA1111(
         node: LGraphNode | null,
         name: string,
         value: string | number,
-        isOptionPrefix?: boolean
+        isOptionPrefix?: boolean,
       ): void {
         const w = getWidget(node, name)
         if (!w) return
@@ -144,7 +149,7 @@ export async function importA1111(
         text: string,
         prevClip: NodeConnection,
         prevModel: NodeConnection,
-        targetSamplerNode: LGraphNode
+        targetSamplerNode: LGraphNode,
       ): { text: string; prevModel: NodeConnection; prevClip: NodeConnection } {
         const loras: LoraEntry[] = []
         text = text.replace(/<lora:([^:]+:[^>]+)>/g, (_m, c: string) => {
@@ -189,9 +194,9 @@ export async function importA1111(
                 .map((e) => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
                 .join('\\b|\\b') +
               ')\\b',
-            'ig'
+            'ig',
           ),
-          'embedding:$1'
+          'embedding:$1',
         )
       }
 
@@ -209,7 +214,7 @@ export async function importA1111(
           return { embeddings: [], embeddingsLoaded: false }
         })
 
-      await beforeGraphClear?.()
+      graph = (await beforeGraphClear?.()) ?? graph
       withGraphIntentSource('load', () => {
         graph.clear()
         graph.add(ckptNode)
@@ -314,11 +319,11 @@ export async function importA1111(
                   upscaleLoaderNode,
                   'model_name',
                   hrMethod ?? '',
-                  true
+                  true,
                 )
 
                 const modelUpscaleNode = LiteGraph.createNode(
-                  'ImageUpscaleWithModel'
+                  'ImageUpscaleWithModel',
                 )
                 if (!modelUpscaleNode) return
                 graph.add(modelUpscaleNode)
@@ -357,7 +362,7 @@ export async function importA1111(
           },
           seed(v: string) {
             setWidgetValue(samplerNode, 'seed', +v)
-          }
+          },
         }
 
         for (const opt in opts) {
@@ -375,27 +380,27 @@ export async function importA1111(
             'steps',
             hrSteps
               ? +hrSteps
-              : (getWidget(samplerNode, 'steps')?.value as number)
+              : (getWidget(samplerNode, 'steps')?.value as number),
           )
           setWidgetValue(
             hrSamplerNode,
             'cfg',
-            getWidget(samplerNode, 'cfg')?.value as number
+            getWidget(samplerNode, 'cfg')?.value as number,
           )
           setWidgetValue(
             hrSamplerNode,
             'scheduler',
-            getWidget(samplerNode, 'scheduler')?.value as string
+            getWidget(samplerNode, 'scheduler')?.value as string,
           )
           setWidgetValue(
             hrSamplerNode,
             'sampler_name',
-            getWidget(samplerNode, 'sampler_name')?.value as string
+            getWidget(samplerNode, 'sampler_name')?.value as string,
           )
           setWidgetValue(
             hrSamplerNode,
             'denoise',
-            +(popOpt('denoising strength') ?? '1')
+            +(popOpt('denoising strength') ?? '1'),
           )
         }
 
@@ -404,7 +409,7 @@ export async function importA1111(
           positive,
           { node: clipSkipNode, index: 0 },
           { node: ckptNode, index: 0 },
-          samplerNode
+          samplerNode,
         )
         positive = n.text
         n = createLoraNodes(
@@ -412,7 +417,7 @@ export async function importA1111(
           negative,
           n.prevClip,
           n.prevModel,
-          samplerNode
+          samplerNode,
         )
         negative = n.text
 
@@ -429,7 +434,7 @@ export async function importA1111(
         'vae hash',
         'ti hashes',
         'lora hashes',
-        'hashes'
+        'hashes',
       ]) {
         delete opts[opt]
       }

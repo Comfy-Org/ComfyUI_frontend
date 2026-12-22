@@ -1,15 +1,15 @@
+import type { BillingStatus } from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
-
 import { createI18n } from 'vue-i18n'
 
-import TopbarSubscribeButton from '@/components/topbar/TopbarSubscribeButton.vue'
-import { useBillingContext } from '@/composables/billing/useBillingContext'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { BillingStatus } from '@/platform/workspace/api/workspaceApi'
-import { usePaymentRecoveryDialog } from '@/platform/workspace/composables/usePaymentRecoveryDialog'
+import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 
 import CloudRunButtonWrapper from './CloudRunButtonWrapper.vue'
 
@@ -21,44 +21,45 @@ const mockPaymentRecoveryLock = ref<'owner' | 'member' | null>(null)
 const showPaymentRecoveryDialog = vi.fn()
 const refreshCapabilities = vi.fn(async () => undefined)
 
-vi.mock(import('@/composables/billing/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 vi.mock(
-  import('@/platform/cloud/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
-vi.mock(import('@/platform/workspace/composables/usePaymentRecoveryDialog'))
+vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 vi.mock<unknown>(
-  import('@/components/actionbar/ComfyRunButton/ComfyQueueButton.vue'),
+  import('@/platform/queue/components/run/ComfyQueueButton.vue'),
   () => ({
     default: {
       name: 'ComfyQueueButton',
       props: ['paymentRecoveryLock'],
       emits: ['paymentRecoveryClick'],
       template:
-        '<div data-testid="queue-group"><div data-testid="batch-count"/><button data-testid="queue-button" :title="paymentRecoveryLock === \'member\' ? \'Ask your workspace owner to restore this subscription\' : undefined" @click="$emit(\'paymentRecoveryClick\')">{{ paymentRecoveryLock === \'owner\' ? \'Update payment to run\' : \'Run\' }}</button><div data-testid="queue-dropdown"/></div>'
-    }
-  })
+        '<div data-testid="queue-group"><div data-testid="batch-count"/><button data-testid="queue-button" :title="paymentRecoveryLock === \'member\' ? \'Ask your workspace owner to restore this subscription\' : undefined" @click="$emit(\'paymentRecoveryClick\')">{{ paymentRecoveryLock === \'owner\' ? \'Update payment to run\' : \'Run\' }}</button><div data-testid="queue-dropdown"/></div>',
+    },
+  }),
 )
 
 vi.mock<unknown>(
-  import('@/platform/cloud/subscription/components/SubscribeToRun.vue'),
+  import('@/platform/billing/subscription/components/SubscribeToRun.vue'),
   async () => {
     const { registerSubscribeToRunPrompt } =
-      await import('@/platform/cloud/subscription/composables/useSubscribeCtaPresence')
+      await import('@/platform/billing/subscription/composables/useSubscribeCtaPresence')
     return {
       default: {
         name: 'SubscribeToRun',
         setup: () => registerSubscribeToRunPrompt(),
-        template: '<div data-testid="subscribe-to-run-button" />'
-      }
+        template: '<div data-testid="subscribe-to-run-button" />',
+      },
     }
-  }
+  },
 )
 
 function renderWrapper() {
@@ -81,7 +82,7 @@ function subscription(tier: string | null): SubscriptionInfo | null {
     endDate: null,
     isCancelled: false,
     hasFunds: true,
-    agentHasFunds: true
+    agentHasFunds: true,
   }
   Object.defineProperty(result, 'tier', { value: tier })
   return result
@@ -98,7 +99,7 @@ function restoreRunOnRefresh() {
     async () => {
       mockPaymentRecoveryLock.value = null
       mockCanRunWorkflows.value = true
-    }
+    },
   )
 }
 
@@ -107,11 +108,11 @@ describe('CloudRunButtonWrapper', () => {
     const billing = vi.mocked(useBillingContext())
     billing.canRunWorkflows = computed(() => mockCanRunWorkflows.value)
     billing.showsSubscribeToRunPrompt = computed(
-      () => mockIsInitialized.value && !mockCanRunWorkflows.value
+      () => mockIsInitialized.value && !mockCanRunWorkflows.value,
     )
     billing.isFreeTier = computed(() => mockIsFreeTier.value)
     billing.subscription = computed(() =>
-      subscription(mockSubscriptionTier.value)
+      subscription(mockSubscriptionTier.value),
     )
     vi.mocked(useBillingContext).mockReturnValue(billing)
     mockCanRunWorkflows.value = true
@@ -119,26 +120,31 @@ describe('CloudRunButtonWrapper', () => {
     mockSubscriptionTier.value = null
     mockIsFreeTier.value = true
     mockPaymentRecoveryLock.value = null
+    useBillingCapabilities().canRunWorkflows = computed(() => false)
+    useBillingCapabilities().hasResolvedCapabilities = computed(() => true)
     vi.mocked(usePaymentRecoveryDialog).mockReturnValue({
       showPaymentRecoveryDialog,
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
+      payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
-      refreshCapabilities
+      refreshCapabilities,
     })
   })
 
   describe('one subscribe CTA at a time', () => {
     const CtaSurface = {
       components: { CloudRunButtonWrapper, TopbarSubscribeButton },
-      template: '<div><TopbarSubscribeButton /><CloudRunButtonWrapper /></div>'
+      template: '<div><TopbarSubscribeButton /><CloudRunButtonWrapper /></div>',
     }
 
     function renderCtaSurface() {
       const i18n = createI18n({
         legacy: false,
         locale: 'en',
-        messages: { en: enMessages }
+        messages: { en: enMessages },
       })
       return render(CtaSurface, { global: { plugins: [i18n] } })
     }
@@ -150,7 +156,7 @@ describe('CloudRunButtonWrapper', () => {
       renderCtaSurface()
 
       expect(
-        screen.queryByTestId('subscribe-to-run-button')
+        screen.queryByTestId('subscribe-to-run-button'),
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('topbar-subscribe-button')).toBeInTheDocument()
     })
@@ -162,7 +168,7 @@ describe('CloudRunButtonWrapper', () => {
       renderCtaSurface()
 
       expect(
-        screen.queryByTestId('subscribe-to-run-button')
+        screen.queryByTestId('subscribe-to-run-button'),
       ).not.toBeInTheDocument()
       expect(screen.getByTestId('topbar-subscribe-button')).toBeInTheDocument()
     })
@@ -175,7 +181,7 @@ describe('CloudRunButtonWrapper', () => {
 
       expect(screen.getByTestId('subscribe-to-run-button')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('topbar-subscribe-button')
+        screen.queryByTestId('topbar-subscribe-button'),
       ).not.toBeInTheDocument()
     })
   })
@@ -185,7 +191,7 @@ describe('CloudRunButtonWrapper', () => {
 
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -197,7 +203,19 @@ describe('CloudRunButtonWrapper', () => {
 
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('unlocks Run when resolved capabilities say the actor can run', () => {
+    mockCanRunWorkflows.value = false
+    mockPaymentRecoveryLock.value = 'owner'
+    useBillingCapabilities().canRunWorkflows = computed(() => true)
+    renderWrapper()
+
+    expect(screen.getByTestId('queue-button')).toHaveTextContent('Run')
+    expect(
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -216,7 +234,7 @@ describe('CloudRunButtonWrapper', () => {
 
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -227,7 +245,7 @@ describe('CloudRunButtonWrapper', () => {
 
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -240,12 +258,12 @@ describe('CloudRunButtonWrapper', () => {
       renderWrapper()
 
       expect(screen.getByTestId('queue-button')).toHaveTextContent(
-        'Update payment to run'
+        'Update payment to run',
       )
       expect(
-        screen.queryByTestId('subscribe-to-run-button')
+        screen.queryByTestId('subscribe-to-run-button'),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for<BillingStatus>(['paused', 'payment_failed', 'inactive'])(
@@ -257,7 +275,7 @@ describe('CloudRunButtonWrapper', () => {
 
       expect(screen.getByTestId('subscribe-to-run-button')).toBeInTheDocument()
       expect(screen.queryByTestId('queue-group')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('locks Run for a member of a past-due workspace and opens the recovery dialog, not the portal', async () => {
@@ -267,10 +285,10 @@ describe('CloudRunButtonWrapper', () => {
 
     const run = screen.getByRole('button', { name: 'Run' })
     expect(run).toHaveAccessibleDescription(
-      'Ask your workspace owner to restore this subscription'
+      'Ask your workspace owner to restore this subscription',
     )
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
 
     await userEvent.click(run)
@@ -371,16 +389,16 @@ describe('CloudRunButtonWrapper', () => {
   it('retries a failed stale billing refresh on the next focus', async () => {
     mockCanRunWorkflows.value = false
     vi.mocked(useBillingContext().fetchStatus).mockRejectedValueOnce(
-      new Error('Status unavailable')
+      new Error('Status unavailable'),
     )
     vi.mocked(useBillingContext().fetchBalance).mockRejectedValueOnce(
-      new Error('Balance unavailable')
+      new Error('Balance unavailable'),
     )
     renderWrapper()
 
     window.dispatchEvent(new Event('focus'))
     await waitFor(() =>
-      expect(useBillingContext().fetchStatus).toHaveBeenCalledOnce()
+      expect(useBillingContext().fetchStatus).toHaveBeenCalledOnce(),
     )
     await new Promise((resolve) => setTimeout(resolve))
 
@@ -403,7 +421,7 @@ describe('CloudRunButtonWrapper', () => {
 
     expect(screen.getByTestId('queue-button')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('subscribe-to-run-button')
+      screen.queryByTestId('subscribe-to-run-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -416,7 +434,7 @@ describe('CloudRunButtonWrapper', () => {
     expect(screen.getByTestId('queue-dropdown')).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment to run' })
+      screen.getByRole('button', { name: 'Update payment to run' }),
     )
 
     expect(showPaymentRecoveryDialog).toHaveBeenCalledOnce()
@@ -428,7 +446,7 @@ describe('CloudRunButtonWrapper', () => {
     renderWrapper()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment to run' })
+      screen.getByRole('button', { name: 'Update payment to run' }),
     )
     window.dispatchEvent(new Event('focus'))
 
@@ -444,7 +462,7 @@ describe('CloudRunButtonWrapper', () => {
     renderWrapper()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment to run' })
+      screen.getByRole('button', { name: 'Update payment to run' }),
     )
     portalOpenedCallback()()
 

@@ -22,6 +22,7 @@ export class HDRIManager {
   private eventManager: EventManagerInterface
 
   private hdriTexture: THREE.Texture | null = null
+  private _loadedUrl: string | null = null
   private envMapTarget: THREE.WebGLRenderTarget | null = null
 
   private _isEnabled: boolean = false
@@ -40,11 +41,15 @@ export class HDRIManager {
     return this._intensity
   }
 
+  get loadedUrl() {
+    return this._loadedUrl
+  }
+
   constructor(
     scene: THREE.Scene,
     renderer: THREE.WebGLRenderer,
     viewState: RendererViewState,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.scene = scene
     this.viewState = viewState
@@ -75,6 +80,7 @@ export class HDRIManager {
     this.envMapTarget?.dispose()
     this.hdriTexture = newTexture
     this.envMapTarget = newEnvMapTarget
+    this._loadedUrl = url
 
     if (this._isEnabled) {
       this.applyToScene()
@@ -116,7 +122,7 @@ export class HDRIManager {
     this.viewState.toneMappingExposure = 1.0
     this.eventManager.emitEvent('hdriChange', {
       enabled: this._isEnabled,
-      showAsBackground: this._showAsBackground
+      showAsBackground: this._showAsBackground,
     })
   }
 
@@ -129,7 +135,7 @@ export class HDRIManager {
     this.viewState.toneMappingExposure = 1.0
     this.eventManager.emitEvent('hdriChange', {
       enabled: false,
-      showAsBackground: this._showAsBackground
+      showAsBackground: this._showAsBackground,
     })
   }
 
@@ -139,6 +145,7 @@ export class HDRIManager {
     this.envMapTarget?.dispose()
     this.hdriTexture = null
     this.envMapTarget = null
+    this._loadedUrl = null
   }
 
   clear(): void {

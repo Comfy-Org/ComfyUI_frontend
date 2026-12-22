@@ -15,10 +15,10 @@
             width: '20px',
             height: '20px',
             backgroundColor: option.value,
-            borderRadius: '50%'
+            borderRadius: '50%',
           }"
         />
-        <i v-else class="pi pi-palette text-lg" />
+        <i v-else class="icon-[lucide--palette] size-4.5" />
       </ToggleGroupItem>
     </ToggleGroup>
     <AppColorPicker
@@ -29,18 +29,19 @@
 </template>
 
 <script setup lang="ts">
+import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
+import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppColorPicker from '@/components/common/AppColorPicker.vue'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const { t } = useI18n()
 
 const {
   modelValue,
   colorOptions,
-  allowCustom = true
+  allowCustom = true,
 } = defineProps<{
   modelValue: string | null
   colorOptions: { name: Exclude<string, '_custom'>; value: string }[]
@@ -50,7 +51,7 @@ const {
 const customColorOption = { name: '_custom', value: '' }
 const colorOptionsWithCustom = computed(() => [
   ...colorOptions,
-  ...(allowCustom ? [customColorOption] : [])
+  ...(allowCustom ? [customColorOption] : []),
 ])
 
 const emit = defineEmits<{
@@ -58,16 +59,16 @@ const emit = defineEmits<{
 }>()
 
 const initialColorOption = colorOptions.find(
-  (option) => option.value === modelValue
+  (option) => option.value === modelValue,
 )
 const selectedColorName = ref(
-  initialColorOption?.name ?? customColorOption.name
+  initialColorOption?.name ?? customColorOption.name,
 )
 const customColorValue = ref(initialColorOption ? '' : (modelValue ?? ''))
 
 watch(selectedColorName, (newName, oldName) => {
   const newOption = colorOptionsWithCustom.value.find(
-    (option) => option.name === newName
+    (option) => option.name === newName,
   )
   if (!newOption) return
 

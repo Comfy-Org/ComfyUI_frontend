@@ -1,14 +1,14 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@/platform/telemetry'
-
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 import { starterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import { useComposer } from './useComposer'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 const telemetryProvider = useTelemetry()
 assert.exists(telemetryProvider)
 const telemetry = vi.mocked(telemetryProvider)
@@ -20,7 +20,6 @@ const CHIP: AgentStarterPromptAttribution = {
   visiblePromptCount: 3,
   promptTextHash: 'deadbeef',
   locale: 'en',
-  assignment: 'control'
 }
 
 function setup(running = false) {
@@ -30,7 +29,7 @@ function setup(running = false) {
   const composer = useComposer({
     onSend,
     onStop,
-    isRunning: () => running
+    isRunning: () => running,
   })
   return { composer, onSend, onStop }
 }
@@ -41,7 +40,7 @@ describe('useComposer', () => {
     const attachment: ComposerAttachment = {
       id: 'a1',
       name: 'cat.png',
-      ref: 'uploaded_cat.png'
+      ref: 'uploaded_cat.png',
     }
     composer.setText('  make a cat  ')
     composer.addAttachment(attachment)
@@ -60,7 +59,7 @@ describe('useComposer', () => {
       id: 'u1',
       name: 'cat.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
 
     expect(composer.canSend.value).toBe(false)
@@ -69,7 +68,7 @@ describe('useComposer', () => {
 
     composer.updateAttachment('u1', {
       ref: 'uploaded_cat.png',
-      uploading: false
+      uploading: false,
     })
     expect(composer.canSend.value).toBe(true)
   })
@@ -81,7 +80,7 @@ describe('useComposer', () => {
       id: 'a1',
       name: 'a.png',
       ref: 'r1',
-      previewUrl: 'blob:a'
+      previewUrl: 'blob:a',
     })
     composer.removeAttachment('a1')
     expect(revoke).toHaveBeenCalledWith('blob:a')
@@ -92,7 +91,7 @@ describe('useComposer', () => {
       id: 'a2',
       name: 'b.png',
       ref: 'r2',
-      previewUrl: 'blob:b'
+      previewUrl: 'blob:b',
     })
     composer.submit()
     expect(revoke).not.toHaveBeenCalled()
@@ -107,7 +106,7 @@ describe('useComposer', () => {
     composer.submit()
 
     expect(onSend).toHaveBeenCalledWith('', [
-      { id: 'a1', name: 'cat.png', ref: 'r' }
+      { id: 'a1', name: 'cat.png', ref: 'r' },
     ])
   })
 
@@ -121,15 +120,23 @@ describe('useComposer', () => {
     expect(onSend).not.toHaveBeenCalled()
   })
 
-  it('routes submit to stop while running, without sending', () => {
+  it('sends a follow-up while running when the draft can send', () => {
     const { composer, onSend, onStop } = setup(true)
-    composer.setText('ignored while streaming')
+    composer.setText('queue this')
+
+    composer.submit()
+
+    expect(onSend).toHaveBeenCalledWith('queue this', [])
+    expect(onStop).not.toHaveBeenCalled()
+  })
+
+  it('routes submit to stop while running when the draft cannot send', () => {
+    const { composer, onSend, onStop } = setup(true)
 
     composer.submit()
 
     expect(onStop).toHaveBeenCalledOnce()
     expect(onSend).not.toHaveBeenCalled()
-    expect(composer.draft.value).toBe('ignored while streaming')
   })
 
   it('insert appends to the draft without sending', () => {
@@ -181,14 +188,12 @@ describe('useComposer', () => {
       locale: 'zh',
       click_id: expect.any(String),
       draft_was_empty: true,
-      '$feature/agent-starter-prompt-set': 'control'
     })
     // The id on the event is the id the send will be attributed with.
     const [[event]] = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(store.starterPrompt).toEqual({
       id: 'slot_2',
       clickId: event.click_id,
-      assignment: 'control'
     })
   })
 
@@ -199,7 +204,7 @@ describe('useComposer', () => {
     composer.insert('Explain the selected node', {
       ...CHIP,
       promptId: 'slot_4',
-      promptIndex: 3
+      promptIndex: 3,
     })
 
     const calls = telemetry.trackAgentStarterPromptClicked.mock.calls
@@ -207,23 +212,24 @@ describe('useComposer', () => {
     expect(calls[0][0].click_id).not.toBe(calls[1][0].click_id)
     // Appending means the last chip owns the draft, and the text is a mix.
     expect(composer.draft.value).toBe(
-      'List my saved workflows Explain the selected node'
+      'List my saved workflows Explain the selected node',
     )
   })
 
-  it('omits experiment properties when prompt attribution has no assignment', () => {
+  it('omits the retired experiment property from static prompt clicks', () => {
     const { composer } = setup()
 
     composer.insert(
       'QA treatment',
-      starterPromptAttribution('QA treatment', 1, 5, 'en')
+      starterPromptAttribution('QA treatment', 1, 5, 'en'),
     )
 
     const [[event]] = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(event).not.toHaveProperty('$feature/agent-starter-prompt-set')
-    expect(useAgentComposerStore().starterPrompt).not.toHaveProperty(
-      'assignment'
-    )
+    expect(useAgentComposerStore().starterPrompt).toEqual({
+      id: 'slot_2',
+      clickId: event.click_id,
+    })
   })
 
   it('treats a whitespace-only draft as empty for clean prompt attribution', () => {
@@ -233,7 +239,7 @@ describe('useComposer', () => {
     composer.insert('List my saved workflows', CHIP)
 
     expect(telemetry.trackAgentStarterPromptClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ draft_was_empty: true })
+      expect.objectContaining({ draft_was_empty: true }),
     )
   })
 
@@ -244,7 +250,7 @@ describe('useComposer', () => {
     composer.insert('List my saved workflows', CHIP)
 
     expect(telemetry.trackAgentStarterPromptClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ draft_was_empty: false })
+      expect.objectContaining({ draft_was_empty: false }),
     )
   })
 
@@ -259,12 +265,45 @@ describe('useComposer', () => {
 
     second.submit()
     expect(onSend).toHaveBeenCalledWith('still here', [
-      { id: 'a1', name: 'cat.png', ref: 'r' }
+      { id: 'a1', name: 'cat.png', ref: 'r' },
     ])
     expect(first.draft.value).toBe('still here')
     expect(first.attachments.value.map((attachment) => attachment.id)).toEqual([
-      'a1'
+      'a1',
     ])
+  })
+
+  it('allows sending with only an attached error context', () => {
+    const { composer, onSend } = setup()
+
+    composer.setErrorContext({
+      scope: 'card',
+      count: 1,
+      label: 'Execution failed',
+      severity: 'error',
+      problems: [{ category: 'execution_failure', message: 'boom' }],
+    })
+
+    expect(composer.errorContext.value).not.toBeNull()
+    expect(composer.canSend.value).toBe(true)
+    composer.submit()
+    expect(onSend).toHaveBeenCalledWith('', [])
+  })
+
+  it('clearing the error context blocks an otherwise empty send', () => {
+    const { composer } = setup()
+    composer.setErrorContext({
+      scope: 'card',
+      count: 1,
+      label: 'Execution failed',
+      severity: 'error',
+      problems: [{ category: 'execution_failure', message: 'boom' }],
+    })
+
+    composer.clearErrorContext()
+
+    expect(composer.errorContext.value).toBeNull()
+    expect(composer.canSend.value).toBe(false)
   })
 
   it('removeAttachment drops the matching staged attachment', () => {
@@ -275,5 +314,85 @@ describe('useComposer', () => {
     composer.removeAttachment('a1')
 
     expect(composer.attachments.value.map((a) => a.id)).toEqual(['a2'])
+  })
+
+  describe('a draft restored after a refused send', () => {
+    function restoredAfterRefusal() {
+      const { composer, onSend } = setup()
+      composer.setText('make a red fox')
+      useAgentComposerStore().markRejectedDraft()
+      return { composer, onSend }
+    }
+
+    it('refuses the keyboard intent until it changes', () => {
+      const { composer, onSend } = restoredAfterRefusal()
+
+      composer.submit('keyboard')
+
+      expect(onSend).not.toHaveBeenCalled()
+      expect(composer.draft.value).toBe('make a red fox')
+    })
+
+    it('still retries on the explicit Send intent', () => {
+      const { composer, onSend } = restoredAfterRefusal()
+
+      composer.submit('explicit')
+
+      expect(onSend).toHaveBeenCalledWith('make a red fox', [])
+    })
+
+    it('defaults an unspecified intent to explicit, so Send cannot regress', () => {
+      const { composer, onSend } = restoredAfterRefusal()
+
+      composer.submit()
+
+      expect(onSend).toHaveBeenCalledWith('make a red fox', [])
+    })
+
+    it('re-arms the keyboard intent once the text changes', () => {
+      const { composer, onSend } = restoredAfterRefusal()
+
+      composer.setText('make a red fox at dusk')
+      composer.submit('keyboard')
+
+      expect(onSend).toHaveBeenCalledWith('make a red fox at dusk', [])
+    })
+
+    it('re-arms the keyboard intent once the attachments change', () => {
+      const { composer, onSend } = restoredAfterRefusal()
+
+      composer.addAttachment({ id: 'a1', name: 'fox.png', ref: 'rfox' })
+      composer.submit('keyboard')
+
+      expect(onSend).toHaveBeenCalledWith('make a red fox', [
+        { id: 'a1', name: 'fox.png', ref: 'rfox' },
+      ])
+    })
+
+    it('re-arms the keyboard intent when a reference moves within unchanged text', () => {
+      const store = useAgentComposerStore()
+      const text = 'render this and then stop'
+      const reference = {
+        id: 'wf-1',
+        name: 'Fox',
+        textOffset: 12,
+      }
+      store.restorePrompt({
+        text,
+        references: [{ ...reference, kind: 'workflow' as const }],
+      })
+      store.markRejectedDraft()
+      const { composer, onSend } = setup()
+
+      store.restorePrompt({
+        text,
+        references: [
+          { ...reference, kind: 'workflow' as const, textOffset: 4 },
+        ],
+      })
+      composer.submit('keyboard')
+
+      expect(onSend).toHaveBeenCalled()
+    })
   })
 })

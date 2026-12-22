@@ -1,9 +1,3 @@
-// oxlint-disable-next-line comfy/no-restricted-paths
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-/**
- * Utility functions for handling workbench events
- */
-
 function activeTextSelection(): Selection | null {
   const selection = window.getSelection()
   return selection !== null && !selection.isCollapsed ? selection : null
@@ -27,7 +21,7 @@ export function hasTextSelection(target: EventTarget | null): boolean {
 
 function rangesOf(selection: Selection): Range[] {
   return Array.from({ length: selection.rangeCount }, (_, i) =>
-    selection.getRangeAt(i)
+    selection.getRangeAt(i),
   )
 }
 
@@ -44,44 +38,15 @@ export function collapseTextSelectionOutside(container: Element): void {
     rangesOf(selection).some(
       (range) =>
         !container.contains(range.startContainer) ||
-        !container.contains(range.endContainer)
+        !container.contains(range.endContainer),
     )
   )
     selection.removeAllRanges()
 }
 
 export function collapseOutsideSelectionOnPrimaryPointerDown(
-  event: PointerEvent
+  event: PointerEvent,
 ): void {
   if (event.button === 0 && event.target instanceof Element)
     collapseTextSelectionOutside(event.target)
-}
-
-/**
- * Used by clipboard handlers to determine if copy/paste events should be
- * intercepted for graph operations vs. allowing default browser behavior
- * for text inputs and other UI elements.
- *
- * @param target - The event target to check
- * @returns true if copy paste events will be handled by target
- */
-export function shouldIgnoreCopyPaste(target: EventTarget | null): boolean {
-  const isTextInput =
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLElement && target.isContentEditable) ||
-    (target instanceof HTMLInputElement &&
-      ![
-        'button',
-        'checkbox',
-        'file',
-        'hidden',
-        'image',
-        'radio',
-        'range',
-        'reset',
-        'submit'
-      ].includes(target.type))
-  return (
-    isTextInput || useCanvasStore().linearMode || activeTextSelection() !== null
-  )
 }

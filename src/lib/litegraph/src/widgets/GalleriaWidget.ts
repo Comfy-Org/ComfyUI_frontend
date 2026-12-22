@@ -1,4 +1,5 @@
-import type { IGalleriaWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IGalleriaWidget } from '@comfyorg/graph-model/widgets'
+
 import { VueOnlyWidget } from './VueOnlyWidget'
 
 /**

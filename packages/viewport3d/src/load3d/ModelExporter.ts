@@ -5,12 +5,13 @@ import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter'
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter'
 
 import { downloadBlob } from './downloadBlob'
+import { withFullResolutionTextures } from './previewTextures'
 
 export class ModelExporter {
   static detectFormatFromURL(url: string): string | null {
     try {
       const filenameParam = new URLSearchParams(url.split('?')[1]).get(
-        'filename'
+        'filename',
       )
       if (filenameParam) {
         const extension = filenameParam.split('.').pop()?.toLowerCase()
@@ -20,6 +21,13 @@ export class ModelExporter {
       console.error('Error parsing URL:', e)
     }
     return null
+  }
+
+  static fbxUnitScaleFor(originalURL?: string | null): number {
+    const sourceFormat = originalURL
+      ? ModelExporter.detectFormatFromURL(originalURL)
+      : null
+    return sourceFormat?.toLowerCase() === 'fbx' ? 1 : 100
   }
 
   static canUseDirectURL(url: string | null, format: string): boolean {
@@ -33,7 +41,7 @@ export class ModelExporter {
 
   static async downloadFromURL(
     url: string,
-    desiredFilename: string
+    desiredFilename: string,
   ): Promise<void> {
     const response = await fetch(url)
     if (!response.ok) {
@@ -46,7 +54,7 @@ export class ModelExporter {
   static async exportGLB(
     model: THREE.Object3D,
     filename: string = 'model.glb',
-    originalURL?: string | null
+    originalURL?: string | null,
   ): Promise<void> {
     if (originalURL && ModelExporter.canUseDirectURL(originalURL, 'glb')) {
       return ModelExporter.downloadFromURL(originalURL, filename)
@@ -56,18 +64,22 @@ export class ModelExporter {
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
-    const result = await new Promise<ArrayBuffer>((resolve, reject) => {
-      exporter.parse(
-        model,
-        (gltf) => {
-          resolve(gltf as ArrayBuffer)
-        },
-        (error) => {
-          reject(error)
-        },
-        { binary: true }
-      )
-    })
+    const result = await withFullResolutionTextures(
+      model,
+      () =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          exporter.parse(
+            model,
+            (gltf) => {
+              resolve(gltf as ArrayBuffer)
+            },
+            (error) => {
+              reject(error)
+            },
+            { binary: true },
+          )
+        }),
+    )
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
@@ -77,7 +89,7 @@ export class ModelExporter {
   static async exportOBJ(
     model: THREE.Object3D,
     filename: string = 'model.obj',
-    originalURL?: string | null
+    originalURL?: string | null,
   ): Promise<void> {
     if (originalURL && ModelExporter.canUseDirectURL(originalURL, 'obj')) {
       return ModelExporter.downloadFromURL(originalURL, filename)
@@ -97,7 +109,7 @@ export class ModelExporter {
   static async exportFBX(
     model: THREE.Object3D,
     filename: string = 'model.fbx',
-    originalURL?: string | null
+    originalURL?: string | null,
   ): Promise<void> {
     if (originalURL && ModelExporter.canUseDirectURL(originalURL, 'fbx')) {
       return ModelExporter.downloadFromURL(originalURL, filename)
@@ -107,23 +119,27 @@ export class ModelExporter {
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
-    const bytes = await exporter.parseAsync(model)
+    const bytes = await withFullResolutionTextures(model, () =>
+      exporter.parseAsync(model, {
+        unitScale: ModelExporter.fbxUnitScaleFor(originalURL),
+      }),
+    )
 
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     ModelExporter.saveArrayBuffer(
       bytes.buffer.slice(
         bytes.byteOffset,
-        bytes.byteOffset + bytes.byteLength
+        bytes.byteOffset + bytes.byteLength,
       ) as ArrayBuffer,
-      filename
+      filename,
     )
   }
 
   static async exportSTL(
     model: THREE.Object3D,
     filename: string = 'model.stl',
-    originalURL?: string | null
+    originalURL?: string | null,
   ): Promise<void> {
     if (originalURL && ModelExporter.canUseDirectURL(originalURL, 'stl')) {
       return ModelExporter.downloadFromURL(originalURL, filename)
@@ -143,7 +159,7 @@ export class ModelExporter {
   static async exportDirect(
     originalURL: string | null | undefined,
     filename: string,
-    format: string
+    format: string,
   ): Promise<void> {
     if (!originalURL) {
       throw new Error(`No source file available to export as ${format}`)

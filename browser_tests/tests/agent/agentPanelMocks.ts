@@ -1,48 +1,100 @@
-import { zGlobalSettingValue } from '@comfyorg/ingest-types/zod'
-import type { Page, Route, WebSocketRoute } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   BillingStatusResponse,
+  DocSubscribedFrame,
   GlobalSetting,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import { DEPLOY_ACTION_SEEN_SETTINGS } from '@e2e/fixtures/constants/workflowActions'
-
-import type { UserDataFullInfo } from '@/platform/remote/comfyui/types'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-import type {
-  AgentCancelAccepted,
-  AgentTurnAccepted,
-  AgentWsEvent
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import {
+  zAgentPostMessageRequest,
+  zGlobalSettingValue,
+} from '@comfyorg/ingest-types/zod'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page, Route, WebSocketRoute } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
+import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
+import type { PermanentDocSubscribeRefusalCode } from '@/workbench/extensions/agent/crdt/docFrameCodes'
+import type {
+  AgentCancelAccepted,
+  AgentTurnAccepted,
+  AgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
+export const AGENT_COACH_SEEN_KEY =
+  'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal'
 /** The cloud workflow id a turn ack binds the posting tab to. */
 export const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 
 const TURN_ACCEPTED: AgentTurnAccepted = {
   message_id: TURN_ID,
   thread_id: THREAD_ID,
-  workflow_id: WORKFLOW_ID
+  workflow_id: WORKFLOW_ID,
 }
 
 const CANCEL_ACCEPTED: AgentCancelAccepted = { status: 'cancelling' }
 
 export function pushAgentEvent(ws: WebSocketRoute, event: AgentWsEvent): void {
   ws.send(JSON.stringify(event))
+}
+
+export function toolCallEvent(
+  toolCallId: string,
+  toolName: string,
+  status: 'running' | 'success' | 'error',
+  skill?: string,
+): AgentWsEvent {
+  return {
+    type: 'agent_tool_call',
+    data: {
+      tool_call_id: toolCallId,
+      tool_name: toolName,
+      status,
+      message_id: TURN_ID,
+      thread_id: THREAD_ID,
+      ...(skill === undefined ? {} : { skill }),
+    },
+  }
+}
+
+export function pushHostFrames(
+  ws: WebSocketRoute,
+  frames: readonly HostFrame[],
+): void {
+  for (const frame of frames) ws.send(JSON.stringify(frame))
+}
+
+export function refuseDocSubscribePermanently(
+  ws: WebSocketRoute,
+  code: PermanentDocSubscribeRefusalCode = 'schema_version_mismatch',
+  message?: string,
+): void {
+  const frame = {
+    type: 'doc_subscribed',
+    data: {
+      v: DOC_PROTOCOL_VERSION,
+      workflow_id: WORKFLOW_ID,
+      ok: false,
+      code,
+      message,
+    },
+  } satisfies DocSubscribedFrame
+  ws.send(JSON.stringify(frame))
 }
 
 const FUNDED_BILLING_STATUS = {
@@ -55,10 +107,12 @@ const FUNDED_BILLING_STATUS = {
   scoped_effective_has_funds: { agent: true },
   scoped_has_funds: { agent: true },
   scheduled_change: null,
+  next_charge: null,
   subscription_duration: 'MONTHLY',
   subscription_status: 'active',
   subscription_tier: 'STANDARD',
-  team_credit_stop: null
+  ended_at: null,
+  team_credit_stop: null,
 } satisfies BillingStatusResponse
 
 export type AgentFundingState = 'funded' | 'exhausted' | 'scopedExhausted'
@@ -87,6 +141,9 @@ function createDeferredGate(): DeferredGate {
 class AgentBillingFixture {
   private status: BillingStatusResponse = FUNDED_BILLING_STATUS
   private available = true
+  private initialStatusResponse = createDeferredGate()
+  private initialStatusResponseCompleted = false
+  private statusRequests = 0
   private heldRefresh:
     | {
         entered: DeferredGate
@@ -106,13 +163,13 @@ class AgentBillingFixture {
           ...FUNDED_BILLING_STATUS,
           has_funds: false,
           scoped_effective_has_funds: { agent: false },
-          scoped_has_funds: { agent: false }
+          scoped_has_funds: { agent: false },
         }
         break
       case 'scopedExhausted':
         this.status = {
           ...FUNDED_BILLING_STATUS,
-          scoped_has_funds: { agent: false }
+          scoped_has_funds: { agent: false },
         }
         break
       default:
@@ -128,12 +185,26 @@ class AgentBillingFixture {
     this.available = true
   }
 
+  get statusRequestCount(): number {
+    return this.statusRequests
+  }
+
+  waitForInitialStatusResponse(): Promise<void> {
+    return this.initialStatusResponse.promise
+  }
+
+  private completeInitialStatusResponse(): void {
+    if (this.initialStatusResponseCompleted) return
+    this.initialStatusResponseCompleted = true
+    this.initialStatusResponse.release()
+  }
+
   holdNextFundedRefresh(): HeldBillingRefresh {
     const heldRefresh: NonNullable<AgentBillingFixture['heldRefresh']> = {
       entered: createDeferredGate(),
       completed: createDeferredGate(),
       request: createDeferredGate(),
-      requestEntered: false
+      requestEntered: false,
     }
     this.heldRefresh = heldRefresh
 
@@ -145,13 +216,15 @@ class AgentBillingFixture {
           throw new Error('Funded billing refresh has not entered the fixture')
         }
         heldRefresh.request.release()
-      }
+      },
     }
   }
 
   async fulfillStatus(route: Route): Promise<void> {
+    this.statusRequests++
     if (!this.available) {
       await route.fulfill({ status: 503 })
+      this.completeInitialStatusResponse()
       return
     }
     const response = this.status
@@ -165,6 +238,7 @@ class AgentBillingFixture {
       await heldRefresh.request.promise
     }
     await route.fulfill(jsonRoute(response))
+    this.completeInitialStatusResponse()
     completedHeldRefresh?.completed.release()
   }
 }
@@ -175,8 +249,8 @@ const FUNDS_UNAVAILABLE = zAgentAdmissionError.parse({
   error: {
     message: FUNDS_UNAVAILABLE_MESSAGE,
     reason: 'funds_unavailable',
-    type: 'SERVICE_UNAVAILABLE'
-  }
+    type: 'SERVICE_UNAVAILABLE',
+  },
 })
 
 export const THINKING_TEXT =
@@ -185,7 +259,7 @@ export const THINKING_TEXT =
 export function thinkingEvent(delta: string): AgentWsEvent {
   return {
     type: 'agent_thinking',
-    data: { delta, message_id: TURN_ID, thread_id: THREAD_ID }
+    data: { delta, message_id: TURN_ID, thread_id: THREAD_ID },
   }
 }
 
@@ -199,8 +273,8 @@ export const TOOL_CALL_EVENT: AgentWsEvent = {
     status: 'success',
     duration_ms: 1300,
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 export const INTERMEDIATE_MESSAGE_EVENT: AgentWsEvent = {
@@ -208,8 +282,8 @@ export const INTERMEDIATE_MESSAGE_EVENT: AgentWsEvent = {
   data: {
     delta: 'The first graph edit is complete. I will check the remaining work.',
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 export const RESUMED_THINKING_EVENT: AgentWsEvent = {
@@ -217,8 +291,8 @@ export const RESUMED_THINKING_EVENT: AgentWsEvent = {
   data: {
     delta: 'Checking the remaining edits.',
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 export const OPEN_TAB_TOOL_EVENT: AgentWsEvent = {
@@ -229,8 +303,8 @@ export const OPEN_TAB_TOOL_EVENT: AgentWsEvent = {
     status: 'success',
     duration_ms: 500,
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 export const RUNNING_OPEN_TAB_TOOL_EVENT: AgentWsEvent = {
@@ -240,8 +314,19 @@ export const RUNNING_OPEN_TAB_TOOL_EVENT: AgentWsEvent = {
     tool_name: 'new_tab',
     status: 'running',
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
+}
+
+export const RUNNING_RUN_TOOL_EVENT: AgentWsEvent = {
+  type: 'agent_tool_call',
+  data: {
+    tool_call_id: 'call-run',
+    tool_name: 'run',
+    status: 'running',
+    message_id: TURN_ID,
+    thread_id: THREAD_ID,
+  },
 }
 
 export const RESIZE_IMAGE_TOOL_EVENT: AgentWsEvent = {
@@ -252,8 +337,8 @@ export const RESIZE_IMAGE_TOOL_EVENT: AgentWsEvent = {
     status: 'success',
     duration_ms: 200,
     message_id: TURN_ID,
-    thread_id: THREAD_ID
-  }
+    thread_id: THREAD_ID,
+  },
 }
 
 const MESSAGE_DELTA_TEXT =
@@ -264,7 +349,7 @@ export const MESSAGE_DELTA_EVENT = agentMessageDeltaEvent(MESSAGE_DELTA_TEXT)
 export function agentMessageDeltaEvent(delta: string): AgentWsEvent {
   return {
     type: 'agent_message_delta',
-    data: { delta, message_id: TURN_ID, thread_id: THREAD_ID }
+    data: { delta, message_id: TURN_ID, thread_id: THREAD_ID },
   }
 }
 
@@ -278,16 +363,16 @@ export const MESSAGE_DONE_EVENT: AgentWsEvent = {
       output_tokens: 425,
       total_tokens: 12393,
       cache_read_input_tokens: 35596,
-      cache_creation_input_tokens: 0
-    }
-  }
+      cache_creation_input_tokens: 0,
+    },
+  },
 }
 
 function agentFeatures(agentFlag: boolean): RemoteConfig {
   return {
     'agent-in-app-experience': agentFlag,
     posthog_project_token: 'phc_e2e_agent_panel',
-    posthog_config: { advanced_disable_flags: true }
+    posthog_config: { advanced_disable_flags: true },
   }
 }
 
@@ -295,62 +380,46 @@ async function mockAgentBoot(
   page: Page,
   {
     agentConsentAccepted,
+    agentConsentLoadStatus,
+    agentConsentLoadRefusalCode,
     agentConsentReads,
     agentConsentSave,
     agentConsentWebSession,
     agentConsentWrites,
-    agentAutoShownReadProbe,
     agentFlagEnabled,
-    starterPromptSet,
     agentPanelInitiallyOpen,
     agentOnboardingCompleted,
     agentRetryAfter,
     agentBilling,
     acceptedTurns,
+    agentRemoteConfig,
     crdtDebugEnabled,
     initialFeatureFlags,
     initialSettings,
     objectInfo,
     postedMessages,
-    vueNodes
+    vueNodes,
   }: Omit<AgentFixtures, 'agentPanel'> & {
     initialFeatureFlags: Record<string, unknown>
     initialSettings: Record<string, unknown>
     vueNodes: boolean
-  }
+  },
 ): Promise<void> {
   let consentAccepted = agentConsentAccepted
   const csrfToken = 'csrf-e2e'
 
   await page.addInitScript(
-    ({
-      initiallyOpen,
-      onboardingCompleted,
-      debugEnabled,
-      autoShownReadProbe
-    }) => {
-      if (autoShownReadProbe) {
-        const autoShownKey =
-          'Comfy.AgentConsent.AutoShown.test-user-e2e.ws-personal'
-        const originalGetItem = Storage.prototype.getItem
-        window.__autoShownReads = 0
-        Storage.prototype.getItem = function (candidate: string) {
-          if (candidate === autoShownKey)
-            window.__autoShownReads = (window.__autoShownReads ?? 0) + 1
-          return originalGetItem.call(this, candidate)
-        }
-      }
+    ({ initiallyOpen, onboardingCompleted, debugEnabled }) => {
       if (localStorage.getItem('Comfy.AgentPanel.open') === null) {
         localStorage.setItem('Comfy.AgentPanel.open', String(initiallyOpen))
       }
       if (localStorage.getItem('Comfy.AgentPanel.onboarded') === null) {
         localStorage.setItem(
           'Comfy.AgentPanel.onboarded',
-          String(onboardingCompleted)
+          String(onboardingCompleted),
         )
       }
       if (debugEnabled) {
-        localStorage.setItem('Comfy.Agent.CrdtDebug.enabled', 'true')
         localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
       }
     },
@@ -358,14 +427,13 @@ async function mockAgentBoot(
       initiallyOpen: agentPanelInitiallyOpen,
       onboardingCompleted: agentOnboardingCompleted,
       debugEnabled: crdtDebugEnabled,
-      autoShownReadProbe: agentAutoShownReadProbe
-    }
+    },
   )
 
   await mockBilling(page)
   await mockAgentIdentity(page)
   await page.route('**/api/billing/status', (route) =>
-    agentBilling.fulfillStatus(route)
+    agentBilling.fulfillStatus(route),
   )
   await page.route(
     'https://media.comfy.org/website/comfy-agent/**',
@@ -376,33 +444,53 @@ async function mockAgentBoot(
       }
       if (url.endsWith('.webm')) {
         return route.fulfill({
-          path: assetPath('video/video-preview-wide.webm')
+          path: assetPath('video/video-preview-wide.webm'),
         })
       }
       return route.fulfill({ path: assetPath('image64x64.webp') })
-    }
+    },
   )
   await page.route('**/api/assets**', (r) =>
-    r.fulfill(jsonRoute({ assets: [] }))
+    r.fulfill(jsonRoute({ assets: [] })),
   )
 
+  const storedSettings: Record<string, unknown> = {
+    'Comfy.TutorialCompleted': true,
+    'Comfy.RightSidePanel.ShowErrorsTab': false,
+    ...(vueNodes && { 'Comfy.VueNodes.Enabled': true }),
+    ...initialSettings,
+  }
   await mockCloudBootRoutes(page, {
     features: {
       ...agentFeatures(agentFlagEnabled),
-      ...(starterPromptSet !== undefined && {
-        'agent-starter-prompt-set': starterPromptSet
-      }),
-      ...(agentConsentWebSession && { unified_web_session: true }),
-      ...initialFeatureFlags
+      'Comfy.Agent.CrdtDebug': crdtDebugEnabled,
+      ...initialFeatureFlags,
+      ...agentRemoteConfig,
     },
-    settings: {
-      'Comfy.TutorialCompleted': true,
-      'Comfy.RightSidePanel.ShowErrorsTab': false,
-      ...DEPLOY_ACTION_SEEN_SETTINGS,
-      ...(vueNodes && { 'Comfy.VueNodes.Enabled': true }),
-      ...initialSettings
-    },
-    objectInfo
+    settings: storedSettings,
+    objectInfo,
+  })
+  await page.route('**/api/settings', (route) => {
+    const request = route.request()
+    if (request.method() === 'POST')
+      Object.assign(storedSettings, request.postDataJSON())
+    return route.fulfill(jsonRoute(storedSettings))
+  })
+  await page.route('**/api/settings/*', (route) => {
+    const request = route.request()
+    const id = decodeURIComponent(
+      new URL(request.url()).pathname.split('/settings/')[1] ?? '',
+    )
+    if (request.method() === 'POST') {
+      const value: unknown = request.postDataJSON()
+      if (value === null) delete storedSettings[id]
+      else storedSettings[id] = value
+    } else if (!(id in storedSettings))
+      return route.fulfill({
+        ...jsonRoute({ code: 'NOT_FOUND', message: 'Setting is not set' }),
+        status: 404,
+      })
+    return route.fulfill(jsonRoute(storedSettings[id]))
   })
   let savedWorkflow: UserDataFullInfo | undefined
   let savedContent: string | undefined
@@ -414,14 +502,14 @@ async function mockAgentBoot(
       savedWorkflow = {
         path,
         modified: 1_788_825_600_000,
-        size: route.request().postDataBuffer()?.length ?? 0
+        size: route.request().postDataBuffer()?.length ?? 0,
       }
       return route.fulfill(jsonRoute(savedWorkflow))
     }
     if (savedWorkflow && path === savedWorkflow.path)
       return route.fulfill({
         contentType: 'application/json',
-        body: savedContent
+        body: savedContent,
       })
     return route.fulfill(
       jsonRoute(
@@ -429,11 +517,11 @@ async function mockAgentBoot(
           ? [
               {
                 ...savedWorkflow,
-                path: savedWorkflow.path.slice('workflows/'.length)
-              }
+                path: savedWorkflow.path.slice('workflows/'.length),
+              },
             ]
-          : []
-      )
+          : [],
+      ),
     )
   })
   await page.route('**/api/workflows?*', (route) => {
@@ -444,32 +532,37 @@ async function mockAgentBoot(
               id: WORKFLOW_ID,
               name: savedWorkflow.path.slice(
                 'workflows/'.length,
-                -'.json'.length
+                -'.json'.length,
               ),
               created_at: '2026-09-01T00:00:00Z',
               updated_at: '2026-09-01T00:00:00Z',
               created_by: 'test-user-e2e',
-              latest_version: 1
-            }
+              latest_version: 1,
+            },
           ]
         : [],
       pagination: {
         offset: 0,
         limit: 100,
         total: savedWorkflow ? 1 : 0,
-        has_more: false
-      }
+        has_more: false,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   })
+  await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, {
+    savedName: () =>
+      savedWorkflow?.path.slice('workflows/'.length, -'.json'.length),
+    savedContent: () => savedContent,
+  })
   const threads = emptyAgentThreadList()
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(threads))
+    route.fulfill(jsonRoute(threads)),
   )
   const storedConsent: GlobalSetting = {
     key: AGENT_CONSENT_SETTING_ID,
     value: true,
-    updated_at: '2026-09-09T00:00:00Z'
+    updated_at: '2026-09-09T00:00:00Z',
   }
   if (agentConsentWebSession) {
     await page.route('**/api/auth/session', (route) =>
@@ -478,14 +571,14 @@ async function mockAgentBoot(
           user: {
             id: 'test-user-e2e',
             email: 'e2e@test.comfy.org',
-            email_verified: true
+            email_verified: true,
           },
           csrf_token: csrfToken,
           expires_at: '2100-01-01T00:00:00.000Z',
           absolute_expires_at: '2100-01-08T00:00:00.000Z',
-          has_personal_workspace: true
-        })
-      )
+          has_personal_workspace: true,
+        }),
+      ),
     )
     await page.route('**/api/workspaces/current', (route) =>
       route.fulfill(
@@ -495,9 +588,9 @@ async function mockAgentBoot(
           type: 'personal',
           role: 'owner',
           auth_method: 'web_session',
-          permissions: ['owner:*']
-        })
-      )
+          permissions: ['owner:*'],
+        }),
+      ),
     )
   }
   await page.route(
@@ -510,18 +603,28 @@ async function mockAgentBoot(
         return route.fulfill({ status: 401 })
       }
       agentConsentReads.push(consentAccepted)
+      if (agentConsentLoadStatus >= 400)
+        return route.fulfill({
+          ...(agentConsentLoadRefusalCode
+            ? jsonRoute({
+                code: agentConsentLoadRefusalCode,
+                message: 'Refused',
+              })
+            : {}),
+          status: agentConsentLoadStatus,
+        })
       return route.fulfill(
         consentAccepted
           ? jsonRoute(storedConsent)
           : {
               ...jsonRoute({
                 code: 'NOT_FOUND',
-                message: 'Setting is not set for this user and workspace'
+                message: 'Setting is not set for this user and workspace',
               }),
-              status: 404
-            }
+              status: 404,
+            },
       )
-    }
+    },
   )
   await page.route('**/api/global-settings', async (route) => {
     const request = route.request()
@@ -540,7 +643,7 @@ async function mockAgentBoot(
     consentAccepted = setting.value
     return route.fulfill({
       ...jsonRoute(storedConsent),
-      status
+      status,
     })
   })
   await page.route('**/api/auth/token', (r) =>
@@ -548,11 +651,12 @@ async function mockAgentBoot(
       jsonRoute({
         token: 'mock-workspace-token',
         expires_at: '2100-01-01T00:00:00.000Z',
+        user_id: 'uid-1',
         workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
         role: 'owner',
-        permissions: ['owner:*']
-      })
-    )
+        permissions: ['owner:*'],
+      }),
+    ),
   )
   await page.route('**/api/workspaces', (r) =>
     r.fulfill(
@@ -562,11 +666,11 @@ async function mockAgentBoot(
             id: 'ws-personal',
             name: 'Personal',
             type: 'personal',
-            role: 'owner'
-          }
-        ]
-      })
-    )
+            role: 'owner',
+          },
+        ],
+      }),
+    ),
   )
 
   await page.route('**/api/agent/threads/*/messages', (route: Route) => {
@@ -578,47 +682,48 @@ async function mockAgentBoot(
           status: 503,
           headers: {
             'content-type': 'application/json',
-            'retry-after': agentRetryAfter
+            'retry-after': agentRetryAfter,
           },
-          body: JSON.stringify(FUNDS_UNAVAILABLE)
+          body: JSON.stringify(FUNDS_UNAVAILABLE),
         })
       const accepted: AgentTurnAccepted = {
         ...TURN_ACCEPTED,
         message_id:
           postedMessages.length === 1
             ? TURN_ID
-            : `${TURN_ID}-${postedMessages.length}`
+            : `${TURN_ID}-${postedMessages.length}`,
       }
       acceptedTurns.push(accepted)
       return route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify(accepted)
+        body: JSON.stringify(accepted),
       })
     }
     return route.fulfill(jsonRoute([]))
   })
 
   await page.route('**/api/agent/threads/*/messages/*/cancel', (route: Route) =>
-    route.fulfill(jsonRoute(CANCEL_ACCEPTED))
+    route.fulfill(jsonRoute(CANCEL_ACCEPTED)),
   )
 }
 
 type AgentFixtures = {
   acceptedTurns: AgentTurnAccepted[]
   agentBilling: AgentBillingFixture
-  agentAutoShownReadProbe: boolean
   agentConsentAccepted: boolean
+  agentConsentLoadStatus: number
+  agentConsentLoadRefusalCode: string | undefined
   agentConsentReads: boolean[]
   agentConsentSave: { status: number; pending?: Promise<void> }
   agentConsentWebSession: boolean
   agentConsentWrites: boolean[]
   agentFlagEnabled: boolean
-  starterPromptSet: RemoteConfig['agent-starter-prompt-set']
   agentPanel: AgentPanel
   agentPanelInitiallyOpen: boolean
   agentOnboardingCompleted: boolean
   agentRetryAfter: string | undefined
+  agentRemoteConfig: Partial<RemoteConfig>
   crdtDebugEnabled: boolean
   /** `'server'` loads real node definitions instead of the empty catalog. */
   objectInfo: 'server' | undefined
@@ -632,8 +737,9 @@ export const agentTest = comfyPageFixture.extend<AgentFixtures>({
   agentBilling: async ({ agentFlagEnabled: _agentFlagEnabled }, use) => {
     await use(new AgentBillingFixture())
   },
-  agentAutoShownReadProbe: [false, { option: true }],
   agentConsentAccepted: [true, { option: true }],
+  agentConsentLoadStatus: [200, { option: true }],
+  agentConsentLoadRefusalCode: [undefined, { option: true }],
   agentConsentReads: async ({ agentFlagEnabled: _agentFlagEnabled }, use) => {
     await use([])
   },
@@ -645,64 +751,88 @@ export const agentTest = comfyPageFixture.extend<AgentFixtures>({
     await use([])
   },
   agentFlagEnabled: [true, { option: true }],
-  starterPromptSet: [undefined, { option: true }],
   agentPanel: async ({ comfyPage }, use) => {
     await use(new AgentPanel(comfyPage.page))
   },
   agentPanelInitiallyOpen: [false, { option: true }],
   agentOnboardingCompleted: [true, { option: true }],
   agentRetryAfter: [undefined, { option: true }],
+  agentRemoteConfig: [{}, { option: true }],
   crdtDebugEnabled: [false, { option: true }],
   objectInfo: [undefined, { option: true }],
   page: async (
     {
-      agentAutoShownReadProbe,
       agentConsentAccepted,
+      agentConsentLoadStatus,
+      agentConsentLoadRefusalCode,
       agentConsentReads,
       agentConsentSave,
       agentConsentWebSession,
       agentConsentWrites,
       agentFlagEnabled,
-      starterPromptSet,
       agentPanelInitiallyOpen,
       agentOnboardingCompleted,
       agentRetryAfter,
       agentBilling,
       acceptedTurns,
+      agentRemoteConfig,
       crdtDebugEnabled,
       initialFeatureFlags,
       initialSettings,
       objectInfo,
       page,
-      postedMessages
+      postedMessages,
     },
     use,
-    testInfo
+    testInfo,
   ) => {
     await mockAgentBoot(page, {
-      agentAutoShownReadProbe,
       agentConsentAccepted,
+      agentConsentLoadStatus,
+      agentConsentLoadRefusalCode,
       agentConsentReads,
       agentConsentSave,
       agentConsentWebSession,
       agentConsentWrites,
       agentFlagEnabled,
-      starterPromptSet,
       agentPanelInitiallyOpen,
       agentOnboardingCompleted,
       agentRetryAfter,
       agentBilling,
       acceptedTurns,
+      agentRemoteConfig,
       crdtDebugEnabled,
       initialFeatureFlags,
       initialSettings,
       objectInfo,
       postedMessages,
-      vueNodes: testInfo.tags.includes('@vue-nodes')
+      vueNodes: testInfo.tags.includes('@vue-nodes'),
     })
     await use(page)
   },
   postedMessages: async ({ agentFlagEnabled: _agentFlagEnabled }, use) => {
     await use([])
-  }
+  },
 })
+
+/**
+ * A single node on an otherwise empty canvas, placed left of the floating
+ * Agent panel so its title stays clickable.
+ */
+export async function addNodeBesideAgentPanel(
+  comfyPage: ComfyPage,
+  type: string,
+): Promise<NodeReference> {
+  await comfyPage.nodeOps.clearGraph()
+  const node = await comfyPage.nodeOps.addNode(type, undefined, {
+    x: 100,
+    y: 150,
+  })
+  await comfyPage.nextFrame()
+  return node
+}
+
+/** The parsed turn body the composer posted, in send order. */
+export function sentTurn(postedMessages: string[], index = 0) {
+  return zAgentPostMessageRequest.parse(JSON.parse(postedMessages[index]))
+}

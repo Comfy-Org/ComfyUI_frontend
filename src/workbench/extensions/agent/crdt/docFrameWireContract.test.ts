@@ -11,8 +11,8 @@ function docUpdateFrame(update_b64: string) {
       workflow_id: 'wf-1',
       seq: 1,
       lineage_seq: 1,
-      update_b64
-    }
+      update_b64,
+    },
   }
 }
 
@@ -24,19 +24,20 @@ const representativeFrames = [
       data: {
         workflowId: 'wf-1',
         seq: 1,
-        update: Uint8Array.of(1, 2, 3)
-      }
-    }
+        lineageSeq: 1,
+        update: Uint8Array.of(1, 2, 3),
+      },
+    },
   },
   {
     wire: {
       type: 'doc_reset',
-      data: { v: 1, workflow_id: 'wf-1', seq: 7, lineage_seq: 2 }
+      data: { v: 1, workflow_id: 'wf-1', seq: 7, lineage_seq: 2 },
     },
     expected: {
       type: 'doc_reset',
-      data: { workflowId: 'wf-1', seq: 7, lineageSeq: 2 }
-    }
+      data: { workflowId: 'wf-1', seq: 7, lineageSeq: 2 },
+    },
   },
   {
     wire: {
@@ -48,8 +49,8 @@ const representativeFrames = [
         seq: 8,
         applied: ['op-1'],
         skipped: ['op-3'],
-        failed: { index: 1, op_id: 'op-2', code: 'invalid', message: 'bad op' }
-      }
+        failed: { index: 1, op_id: 'op-2', code: 'invalid', message: 'bad op' },
+      },
     },
     expected: {
       type: 'doc_ops_result',
@@ -63,11 +64,11 @@ const representativeFrames = [
           index: 1,
           op_id: 'op-2',
           code: 'invalid',
-          message: 'bad op'
-        }
-      }
-    }
-  }
+          message: 'bad op',
+        },
+      },
+    },
+  },
 ]
 
 describe('doc frame wire contract', () => {
@@ -77,7 +78,7 @@ describe('doc frame wire contract', () => {
       const generatedFrame = zServerDocFrame.parse(wire)
 
       expect(parseServerDocFrame(generatedFrame)).toEqual(expected)
-    }
+    },
   )
 
   it.for(['not base64!', 'AQE', 'AQ==    ', 'AQB=', 'AR=='])(
@@ -86,7 +87,7 @@ describe('doc frame wire contract', () => {
       const generatedFrame = zDocUpdateFrame.parse(docUpdateFrame(update_b64))
 
       expect(parseServerDocFrame(generatedFrame)).toBeNull()
-    }
+    },
   )
 
   it.for([null, '', {}])('rejects empty external input %#', (value) => {
@@ -99,8 +100,8 @@ describe('doc frame wire contract', () => {
       ...wire,
       data: {
         ...wire.data,
-        seq: BigInt(Number.MAX_SAFE_INTEGER) + 1n
-      }
+        seq: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
+      },
     })
 
     expect(parseServerDocFrame(generatedFrame)).toBeNull()
@@ -112,8 +113,8 @@ describe('doc frame wire contract', () => {
       ...wire,
       data: {
         ...wire.data,
-        seq: BigInt(Number.MAX_SAFE_INTEGER)
-      }
+        seq: BigInt(Number.MAX_SAFE_INTEGER),
+      },
     })
 
     expect(parseServerDocFrame(generatedFrame)).toEqual({
@@ -121,8 +122,9 @@ describe('doc frame wire contract', () => {
       data: {
         workflowId: 'wf-1',
         seq: Number.MAX_SAFE_INTEGER,
-        update: Uint8Array.of(1)
-      }
+        lineageSeq: 1,
+        update: Uint8Array.of(1),
+      },
     })
   })
 })

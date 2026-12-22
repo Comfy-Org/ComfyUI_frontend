@@ -1,23 +1,35 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import type { Position, Size } from '@e2e/fixtures/types'
+import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator } from '@playwright/test'
 
 import type {
   GraphAddOptions,
   LGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId, SerializedNodeId } from '@/types/nodeId'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
-import type { Position, Size } from '@e2e/fixtures/types'
-import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly canvasOps: CanvasHelper
+  readonly vueNodes: VueNodeHelpers
+  readonly settings: SettingsHelper
+  readonly command: CommandHelper
+} & ConstructorParameters<typeof NodeReference>[1]
 
 export class NodeOperationsHelper {
   public readonly promptDialogInput: Locator
 
-  constructor(private comfyPage: ComfyPage) {
+  constructor(private comfyPage: ComfyPageHost) {
     this.promptDialogInput = this.page.getByRole('dialog').getByRole('textbox')
   }
 
@@ -63,7 +75,7 @@ export class NodeOperationsHelper {
   async addNode(
     type: string,
     options?: Omit<GraphAddOptions, 'dragEvent'>,
-    position?: Position
+    position?: Position,
   ): Promise<NodeReference> {
     const id = await this.page.evaluate(
       ([nodeType, opts, pos]) => {
@@ -72,7 +84,7 @@ export class NodeOperationsHelper {
         if (opts.ghost && pos) {
           addOpts.dragEvent = new MouseEvent('click', {
             clientX: pos.x,
-            clientY: pos.y
+            clientY: pos.y,
           })
         } else if (pos) {
           node.pos = [pos.x, pos.y]
@@ -80,7 +92,7 @@ export class NodeOperationsHelper {
         window.app!.graph.add(node, addOpts as GraphAddOptions)
         return node.id
       },
-      [type, options ?? {}, position ?? null] as const
+      [type, options ?? {}, position ?? null] as const,
     )
     return new NodeReference(id, this.comfyPage)
   }
@@ -110,13 +122,21 @@ export class NodeOperationsHelper {
     return this.getNodeRefById(id)
   }
 
+  /** Every node in the graph currently shown on the canvas. */
+  async getAllNodeRefs(): Promise<NodeReference[]> {
+    const ids = await this.page.evaluate(() =>
+      window.app!.canvas.graph!.nodes.map((n: LGraphNode) => n.id),
+    )
+    return ids.map((id) => new NodeReference(id, this.comfyPage))
+  }
+
   async getNodeRefById(id: SerializedNodeId): Promise<NodeReference> {
     return new NodeReference(toNodeId(id), this.comfyPage)
   }
 
   async getNodeRefsByType(
     type: string,
-    includeSubgraph: boolean = false
+    includeSubgraph: boolean = false,
   ): Promise<NodeReference[]> {
     return Promise.all(
       (
@@ -130,15 +150,15 @@ export class NodeOperationsHelper {
               .filter((n: LGraphNode) => n.type === type)
               .map((n: LGraphNode) => n.id)
           },
-          { type, includeSubgraph }
+          { type, includeSubgraph },
         )
-      ).map((id: SerializedNodeId) => this.getNodeRefById(id))
+      ).map((id: SerializedNodeId) => this.getNodeRefById(id)),
     )
   }
 
   async getNodeRefByType(
     type: string,
-    includeSubgraph: boolean = false
+    includeSubgraph: boolean = false,
   ): Promise<NodeReference> {
     const node = (await this.getNodeRefsByType(type, includeSubgraph)).at(0)
     if (!node) throw new Error(`Node of type "${type}" not found`)
@@ -153,7 +173,7 @@ export class NodeOperationsHelper {
             .app!.graph.nodes.filter((n: LGraphNode) => n.title === title)
             .map((n: LGraphNode) => n.id)
         }, title)
-      ).map((id: SerializedNodeId) => this.getNodeRefById(id))
+      ).map((id: SerializedNodeId) => this.getNodeRefById(id)),
     )
   }
 
@@ -164,7 +184,7 @@ export class NodeOperationsHelper {
   }
 
   async selectNodes(nodeTitles: string[]): Promise<void> {
-    await this.page.keyboard.down('Control')
+    await this.page.keyboard.down('ControlOrMeta')
     try {
       for (const nodeTitle of nodeTitles) {
         const nodes = await this.getNodeRefsByTitle(nodeTitle)
@@ -173,14 +193,62 @@ export class NodeOperationsHelper {
         }
       }
     } finally {
-      await this.page.keyboard.up('Control')
+      await this.page.keyboard.up('ControlOrMeta')
       await this.comfyPage.nextFrame()
     }
   }
 
+  async boxSelectNodes(nodeIds: string[]): Promise<void> {
+    const { from, to } = await this.page.evaluate((ids) => {
+      const corners = ids.flatMap((id) => {
+        const node = window.app!.graph.nodes.find(
+          (candidate) => String(candidate.id) === id,
+        )
+        if (!node) throw new Error(`Node ${id} not found`)
+        const [x, y, width, height] = node.getBounding()
+        return [
+          window.app!.canvasPosToClientPos([x, y]),
+          window.app!.canvasPosToClientPos([x + width, y + height]),
+        ]
+      })
+      const xs = corners.map(([x]) => x)
+      const ys = corners.map(([, y]) => y)
+      return {
+        from: { x: Math.min(...xs) - 20, y: Math.min(...ys) - 20 },
+        to: { x: Math.max(...xs) + 20, y: Math.max(...ys) + 20 },
+      }
+    }, nodeIds)
+    await this.comfyPage.canvasOps.dragAndDrop(from, to)
+  }
+
+  async getNodeLinkSnapshot() {
+    return this.page.evaluate(() => {
+      const graph = window.app!.graph
+      return {
+        nodes: graph.nodes
+          .map((node) => ({
+            id: String(node.id),
+            type: node.type,
+            position: [node.pos[0], node.pos[1]],
+            widgets: (node.widgets ?? []).map(({ name, value }) => ({
+              name,
+              value: value ?? null,
+            })),
+          }))
+          .sort((left, right) => left.id.localeCompare(right.id)),
+        links: [...graph.links.values()]
+          .map(
+            (link) =>
+              `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}`,
+          )
+          .sort(),
+      }
+    })
+  }
+
   async getSerializedGraph(): Promise<ComfyWorkflowJSON> {
     return this.page.evaluate(
-      () => window.app!.graph.serialize() as ComfyWorkflowJSON
+      () => window.app!.graph.serialize() as ComfyWorkflowJSON,
     )
   }
 
@@ -194,14 +262,13 @@ export class NodeOperationsHelper {
   }
 
   async loadGraph(data: ComfyWorkflowJSON): Promise<void> {
-    await this.page.evaluate(
-      (d) => window.app!.loadGraphData(d, true, true, null),
-      data
-    )
+    await this.page.evaluate(async (d) => {
+      await window.app!.loadGraphData(d, true, true, null)
+    }, data)
   }
 
   async repositionNodes(
-    positions: Record<string, [number, number]>
+    positions: Record<string, [number, number]>,
   ): Promise<void> {
     const data = await this.getSerializedGraph()
     applyNodePositions(data, positions)
@@ -213,25 +280,25 @@ export class NodeOperationsHelper {
     nodeSize: Size,
     ratioX: number,
     ratioY: number,
-    revertAfter: boolean = false
+    revertAfter: boolean = false,
   ): Promise<void> {
     const bottomRight = {
       x: nodePos.x + nodeSize.width,
-      y: nodePos.y + nodeSize.height
+      y: nodePos.y + nodeSize.height,
     }
     const target = {
       x: nodePos.x + nodeSize.width * ratioX,
-      y: nodePos.y + nodeSize.height * ratioY
+      y: nodePos.y + nodeSize.height * ratioY,
     }
     // -1 to be inside the node.  -2 because nodes currently get an arbitrary +1 to width.
     await this.comfyPage.canvasOps.dragAndDrop(
       { x: bottomRight.x - 2, y: bottomRight.y - 1 },
-      target
+      target,
     )
     if (revertAfter) {
       await this.comfyPage.canvasOps.dragAndDrop(
         { x: target.x - 2, y: target.y - 1 },
-        bottomRight
+        bottomRight,
       )
     }
   }
@@ -243,7 +310,7 @@ export class NodeOperationsHelper {
    */
   async growNodeByDrag(
     title: string,
-    delta: { x: number; y: number }
+    delta: Point2D,
   ): Promise<{ nodeRef: NodeReference; node: VueNodeFixture; size: Size }> {
     const nodeRefs = await this.getNodeRefsByTitle(title)
     if (nodeRefs.length === 0) {
@@ -262,7 +329,7 @@ export class NodeOperationsHelper {
     const size = await nodeRef.getSize()
     if (size.width <= sizeBefore.width || size.height <= sizeBefore.height) {
       throw new Error(
-        `Resize drag did not enlarge "${title}": ${sizeBefore.width}x${sizeBefore.height} -> ${size.width}x${size.height}`
+        `Resize drag did not enlarge "${title}": ${sizeBefore.width}x${sizeBefore.height} -> ${size.width}x${size.height}`,
       )
     }
 
@@ -281,6 +348,7 @@ export class NodeOperationsHelper {
     await dialogInput.click()
     await dialogInput.fill(value)
     await dialogInput.press('Enter')
+    await dialogInput.waitFor({ state: 'hidden' })
     await this.comfyPage.nextFrame()
   }
 
@@ -305,14 +373,14 @@ export class NodeOperationsHelper {
       DefaultGraphPositions.textEncodeNode2,
       {
         x: DefaultGraphPositions.textEncodeNode2.x,
-        y: 300
-      }
+        y: 300,
+      },
     )
   }
 
   async adjustEmptyLatentWidth(): Promise<void> {
     await this.page.locator('#graph-canvas').click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick
+      position: DefaultGraphPositions.emptyLatentWidgetClick,
     })
     await this.fillLegacyWidgetDialog('128')
   }
@@ -320,7 +388,7 @@ export class NodeOperationsHelper {
 
 function applyNodePositions(
   data: ComfyWorkflowJSON,
-  positions: Record<string, [number, number]>
+  positions: Record<string, [number, number]>,
 ): void {
   for (const node of data.nodes) {
     const id = String(node.id)

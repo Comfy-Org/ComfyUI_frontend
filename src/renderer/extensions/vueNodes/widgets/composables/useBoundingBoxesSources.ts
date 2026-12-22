@@ -1,12 +1,17 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { isBoundingBox } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
+import {
+  isWidgetInputConnected,
+  resolveWidgetInputSource,
+  useWidgetInputImageUrl,
+} from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { resolveInputSourceNode } from '@/utils/graphTraversalUtil'
 
 const BACKGROUND_INPUT = 'background'
 const BBOXES_INPUT = 'bboxes'
@@ -14,7 +19,8 @@ const INCOMING_OUTPUT = 'input_bboxes'
 const BACKGROUND_OUTPUT = 'background_images'
 
 export function useBoundingBoxesSources(
-  node: ComputedRef<LGraphNode | null | undefined>
+  node: ComputedRef<LGraphNode | null | undefined>,
+  renderedNodeId: NodeId,
 ): {
   backgroundConnected: ComputedRef<boolean>
   backgroundUrl: ComputedRef<string | undefined>
@@ -27,17 +33,14 @@ export function useBoundingBoxesSources(
     if (!target) return false
 
     const slot = target.findInputSlot(BACKGROUND_INPUT)
-    return slot >= 0 && target.isInputConnected(slot)
+    return slot >= 0 && isWidgetInputConnected(target, slot, renderedNodeId)
   })
 
   const backgroundSource = computed(() => {
     const target = node.value
     if (!target || !backgroundConnected.value) return undefined
 
-    return resolveInputSourceNode(
-      target,
-      target.findInputSlot(BACKGROUND_INPUT)
-    )
+    return resolveWidgetInputSource(target, BACKGROUND_INPUT, renderedNodeId)
   })
 
   const savedBackground = computed(() => {
@@ -53,15 +56,21 @@ export function useBoundingBoxesSources(
     () => {
       savedBackgroundSource.value = backgroundSource.value
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
+  )
+
+  const upstreamBackgroundUrl = useWidgetInputImageUrl(
+    () => (backgroundConnected.value ? node.value : undefined),
+    BACKGROUND_INPUT,
+    renderedNodeId,
   )
 
   const backgroundUrl = computed(() => {
+    const target = node.value
     const source = backgroundSource.value
-    if (!source) return undefined
+    if (!target || !source) return undefined
 
-    const upstream = nodeOutputStore.getNodeImageUrls(source)?.[0]
-    if (upstream) return upstream
+    if (upstreamBackgroundUrl.value) return upstreamBackgroundUrl.value
 
     return savedBackgroundSource.value === source
       ? savedImageUrls(savedBackground.value)[0]

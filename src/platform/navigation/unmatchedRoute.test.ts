@@ -5,8 +5,8 @@ import type { RouteLocation } from 'vue-router'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
 
 const mockReportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
-  reportError: mockReportError
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError,
 }))
 
 const Blank = { template: '<div />' }
@@ -17,8 +17,8 @@ describe('unmatchedRouteRedirect', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/', name: 'root', component: Blank },
-        { path: '/:pathMatch(.*)*', redirect: unmatchedRouteRedirect }
-      ]
+        { path: '/:pathMatch(.*)*', redirect: unmatchedRouteRedirect },
+      ],
     })
 
     await router.push('/woiadawd')
@@ -36,8 +36,8 @@ describe('unmatchedRouteRedirect', () => {
         surface: 'platform',
         errorType: 'unmatched_route',
         level: 'warning',
-        context: { path: '/woiadawd' }
-      }
+        context: { path: '/woiadawd' },
+      },
     )
   })
 

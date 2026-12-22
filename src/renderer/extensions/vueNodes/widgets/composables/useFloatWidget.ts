@@ -1,38 +1,31 @@
+import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import { isFloatInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { clamp } from 'es-toolkit/compat'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { INumericWidget } from '@/lib/litegraph/src/types/widgets'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { isFloatInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { transformInputSpecV2ToV1 } from '@/schemas/nodeDef/migration'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { precisionFor } from '@/lib/litegraph/src/utils/numericWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
-function onFloatValueChange(this: INumericWidget, v: number) {
-  const round = this.options.round
-  if (round) {
-    const precision =
-      this.options.precision ?? Math.max(0, -Math.floor(Math.log10(round)))
-    const rounded = Math.round(v / round) * round
-    this.value = clamp(
-      Number(rounded.toFixed(precision)),
-      this.options.min ?? -Infinity,
-      this.options.max ?? Infinity
-    )
-  } else {
-    this.value = v
-  }
+function onFloatValueChange(this: INumericWidget, v: number | null) {
+  this.value = clamp(
+    Number(v),
+    this.options.min ?? -Infinity,
+    this.options.max ?? Infinity,
+  )
 }
 
 export const _for_testing = {
-  onFloatValueChange
+  onFloatValueChange,
 }
 
 export const useFloatWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     if (!isFloatInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)
@@ -52,10 +45,10 @@ export const useFloatWidget = () => {
             : 'number'
 
     const step = inputSpec.step ?? 0.5
-    const precision =
-      settingStore.get('Comfy.FloatRoundingPrecision') ||
-      Math.max(0, -Math.floor(Math.log10(step)))
-    const enableRounding = !settingStore.get('Comfy.DisableFloatRounding')
+    const precision = precisionFor({
+      round: inputSpec.round,
+      step: inputSpec.step,
+    })
 
     /** Assertion {@link inputSpec.default} */
     const defaultValue = (inputSpec.default as number | undefined) ?? 0
@@ -67,18 +60,15 @@ export const useFloatWidget = () => {
       {
         min: inputSpec.min ?? 0,
         max: inputSpec.max ?? 2048,
-        round:
-          enableRounding && precision && !inputSpec.round
-            ? Math.pow(10, -precision)
-            : (inputSpec.round as number),
+        round: inputSpec.round as number,
         /** @deprecated Use step2 instead. The 10x value is a legacy implementation. */
         step: step * 10.0,
         step2: step,
         precision,
         ...(inputSpec.gradient_stops
           ? { gradient_stops: inputSpec.gradient_stops }
-          : {})
-      }
+          : {}),
+      },
     )
 
     if (inputSpec.control_after_generate) {
@@ -88,7 +78,7 @@ export const useFloatWidget = () => {
         'fixed',
         undefined,
         undefined,
-        transformInputSpecV2ToV1(inputSpec)
+        transformInputSpecV2ToV1(inputSpec),
       )
       widget.linkedWidgets = [controlWidget]
     }

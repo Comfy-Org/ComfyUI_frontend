@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-
 import type {
   AskUserResolution,
-  DeleteApprovalPart
+  DeleteApprovalPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 const { part, answering = false } = defineProps<{
@@ -23,7 +22,7 @@ const STATUS_TEXT: Record<AskUserResolution['status'], string> = {
   answered: 'agent.deleteApproval.answered',
   closed: 'agent.deleteApproval.closed',
   retired: 'agent.deleteApproval.retired',
-  unconfirmed: 'agent.deleteApproval.unconfirmed'
+  unconfirmed: 'agent.deleteApproval.unconfirmed',
 }
 
 const decision = computed(() => {
@@ -46,9 +45,7 @@ const decision = computed(() => {
     :aria-label="t('agent.deleteApproval.card')"
     class="flex w-full flex-col gap-2 overflow-hidden rounded-lg border bg-secondary p-4 shadow-md"
   >
-    <p
-      class="m-0 text-sm/5 wrap-break-word whitespace-pre-line text-foreground"
-    >
+    <p class="m-0 text-sm/5 wrap-break-word whitespace-pre-line">
       {{ part.prompt }}
     </p>
 

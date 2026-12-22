@@ -1,3 +1,4 @@
+import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ChannelData, GroupData, NodeBase, SceneNode } from './node'
 
 export interface DocGuide {
@@ -5,10 +6,8 @@ export interface DocGuide {
   pos: number
 }
 
-export interface Document {
+export interface Document extends Size2D {
   version: 2
-  width: number
-  height: number
   root: GroupData
   channels: ChannelData[]
   selectionId?: string
@@ -24,7 +23,7 @@ export interface NodeLocation {
 export function walk(
   root: GroupData,
   fn: (node: SceneNode, parent: GroupData, depth: number) => boolean | void,
-  depth = 0
+  depth = 0,
 ): void {
   for (const child of root.children) {
     const recurse = fn(child, root, depth)
@@ -52,7 +51,7 @@ export function parentOf(root: GroupData, id: string): GroupData | null {
 
 export function filterTopmost(
   root: GroupData,
-  ids: Iterable<string>
+  ids: Iterable<string>,
 ): string[] {
   const want = new Set(ids)
   const out: string[] = []
@@ -75,7 +74,7 @@ export function flattenTree(root: GroupData): SceneNode[] {
 
 export function allContentRefs(
   doc: Document,
-  refsOf: (n: NodeBase) => string[]
+  refsOf: (n: NodeBase) => string[],
 ): Set<string> {
   const set = new Set<string>()
   walk(doc.root, (n) => {

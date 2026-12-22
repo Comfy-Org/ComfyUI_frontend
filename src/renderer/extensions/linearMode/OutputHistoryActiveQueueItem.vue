@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
-import Popover from '@/components/ui/Popover.vue'
-import Button from '@/components/ui/button/Button.vue'
-import { useCommandStore } from '@/stores/commandStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const { queueCount } = defineProps<{
   queueCount: number
@@ -14,6 +16,7 @@ const { queueCount } = defineProps<{
 const { t } = useI18n()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
+const { canCancelQueue } = useProjectPermissions()
 
 function clearQueue(close: () => void) {
   void commandStore.execute('Comfy.ClearPendingTasks')
@@ -25,8 +28,8 @@ function clearQueue(close: () => void) {
     class="relative shrink-0 border-2 border-transparent p-1"
     data-testid="linear-job"
   >
-    <Popover side="top" :show-arrow="false" @focus-outside.prevent>
-      <template #button>
+    <PopoverRoot v-if="canCancelQueue()" v-slot="{ close }">
+      <PopoverTrigger as-child>
         <Button
           :tooltip="t('linearMode.queue.clickToClear')"
           :aria-label="t('linearMode.queue.clickToClear')"
@@ -42,8 +45,14 @@ function clearQueue(close: () => void) {
             class="text-muted-foreground"
           />
         </Button>
-      </template>
-      <template #default="{ close }">
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        :side-offset="5"
+        dismiss-on-viewport-change
+        class="w-auto rounded-lg border-border/50 p-2 shadow-sm"
+        @focus-outside.prevent
+      >
         <Button
           :disabled="queueCount === 0"
           variant="textonly"
@@ -53,8 +62,18 @@ function clearQueue(close: () => void) {
           <i class="icon-[lucide--list-x]" />
           {{ t('linearMode.queue.clear') }}
         </Button>
-      </template>
-    </Popover>
+      </PopoverContent>
+    </PopoverRoot>
+    <div
+      v-else
+      class="flex size-10 items-center justify-center rounded-sm bg-secondary"
+    >
+      <Loader
+        :variant="queueStore.runningTasks.length ? 'loader-circle' : 'loader'"
+        size="sm"
+        class="text-muted-foreground"
+      />
+    </div>
     <div
       v-if="queueCount > 1"
       aria-hidden="true"

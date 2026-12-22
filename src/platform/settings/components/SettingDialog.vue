@@ -1,10 +1,14 @@
 <template>
   <BaseModalLayout
+    :labels="modalLayoutLabels"
     :content-title="$t('g.settings')"
     data-testid="settings-dialog"
     size="md"
     :content-padding="isWorkspaceCategoryActive ? 'none' : 'default'"
     header-padding="symmetric"
+    :close-button-variant="closeButtonVariant"
+    :close-icon="closeIcon"
+    @close="onClose"
   >
     <template #leftPanelHeaderTitle>
       <i class="icon-[lucide--settings]" />
@@ -16,8 +20,9 @@
         <SearchInput
           v-model:model-value="searchQuery"
           :clear-label="$t('g.clear')"
-          :accessible-label="$t('g.search')"
+          :accessible-label="$t('g.searchSettings') + '...'"
           size="md"
+          class="rounded-lg ring-1 ring-border/50"
           :placeholder="$t('g.searchSettings') + '...'"
           :debounce-time="128"
           :autofocus="activeCategoryKey !== 'keybinding'"
@@ -27,7 +32,7 @@
 
       <nav
         ref="navRef"
-        class="flex scrollbar-hide flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+        class="flex scrollbar-hide flex-1 flex-col gap-1 overflow-y-auto px-3 pt-1 pb-4"
       >
         <div
           v-for="(group, index) in navGroups"
@@ -60,8 +65,9 @@
       <SettingsWorkspaceHeader
         v-else-if="isWorkspaceCategoryActive"
         :workspace-name="workspaceName"
-        :subscription-tier="activeWorkspace?.subscriptionTier"
+        :subscription-tier="activeSummary?.subscriptionTier"
         :collapsed="isHeaderCollapsed"
+        :large="unifiedBillingSettingsEnabled"
       />
     </template>
 
@@ -77,7 +83,7 @@
         :class="
           cn(
             'flex min-h-0 flex-1 flex-col',
-            isWorkspaceCategoryActive && 'px-6'
+            isWorkspaceCategoryActive && 'px-6',
           )
         "
         @scroll.capture="handlePanelScroll"
@@ -97,7 +103,7 @@
         </template>
         <template v-else-if="activeSettingCategory">
           <CurrentUserMessage v-if="activeSettingCategory.label === 'Comfy'" />
-          <ColorPaletteMessage
+          <ThemePresetMessage
             v-if="activeSettingCategory.label === 'Appearance'"
           />
           <SettingsPanel
@@ -110,44 +116,47 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
-
-import SearchInput from '@/components/ui/search-input/SearchInput.vue'
-import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
-import CurrentUserMessage from '@/components/dialog/content/setting/CurrentUserMessage.vue'
-import BaseModalLayout from '@/components/widget/layout/BaseModalLayout.vue'
-import NavItem from '@/components/widget/nav/NavItem.vue'
-import NavTitle from '@/components/widget/nav/NavTitle.vue'
-import { useBillingContext } from '@/composables/billing/useBillingContext'
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import ColorPaletteMessage from '@/platform/settings/components/ColorPaletteMessage.vue'
-import SettingsPanel from '@/platform/settings/components/SettingsPanel.vue'
-import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
-import { useSettingUI } from '@/platform/settings/composables/useSettingUI'
-import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import NavItem from '@comfyorg/design-system/navigation/NavItem'
+import NavTitle from '@comfyorg/design-system/navigation/NavTitle'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import type {
   ISettingGroup,
   SettingDialogProps,
-  SettingParams
-} from '@/platform/settings/types'
-import { OnCloseKey } from '@/types/widgetTypes'
+  SettingParams,
+} from '@comfyorg/settings-core/types'
+import { cn } from '@comfyorg/tailwind-utils'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import CurrentUserMessage from '@/platform/localUsers/CurrentUserMessage.vue'
+import SettingsPanel from '@/platform/settings/components/SettingsPanel.vue'
+import SettingsWorkspaceHeader from '@/platform/settings/components/SettingsWorkspaceHeader.vue'
+import { useSettingSearch } from '@/platform/settings/composables/useSettingSearch'
+import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import { useSettingUI } from '@/platform/settings/composables/useSettingUI'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import ThemePresetMessage from '@/platform/theme/ThemePresetMessage.vue'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { flattenTree } from '@/utils/treeUtil'
 
-const { onClose, defaultPanel, scrollToSettingId } =
+const { onClose, defaultPanel, scrollToSettingId, navigationRequestId } =
   defineProps<SettingDialogProps>()
 
-provide(OnCloseKey, onClose)
+const modalLayoutLabels = useModalLayoutLabels()
 
 const {
   defaultCategory,
   settingCategories,
   navGroups,
+  unifiedBillingSettingsEnabled,
   findCategoryByKey,
-  findPanelByKey
+  findPanelByKey,
 } = useSettingUI(defaultPanel, scrollToSettingId)
 
 const {
@@ -156,7 +165,7 @@ const {
   searchResultsCategories,
   matchedNavItemKeys,
   handleSearch: handleSearchBase,
-  getSearchResults
+  getSearchResults,
 } = useSettingSearch()
 
 const { fetchBalance } = useBillingContext()
@@ -167,14 +176,21 @@ const activeCategoryKey = ref<string | null>(defaultCategory.value?.key ?? null)
 const WORKSPACE_CATEGORY_KEYS = new Set([
   'workspace',
   'workspace-members',
-  'workspace-allowlist'
+  'workspace-allowlist',
 ])
+const closeButtonVariant = computed(() =>
+  unifiedBillingSettingsEnabled.value ? 'textonly' : undefined,
+)
+const closeIcon = computed(() =>
+  unifiedBillingSettingsEnabled.value ? 'icon-[lucide--x]' : undefined,
+)
 const isWorkspaceCategoryActive = computed(
   () =>
     activeCategoryKey.value !== null &&
-    WORKSPACE_CATEGORY_KEYS.has(activeCategoryKey.value)
+    WORKSPACE_CATEGORY_KEYS.has(activeCategoryKey.value),
 )
-const { workspaceName, activeWorkspace } = storeToRefs(useTeamWorkspaceStore())
+const { workspaceName } = storeToRefs(useTeamWorkspaceStore())
+const { activeSummary } = storeToRefs(useWorkspaceBillingStateStore())
 
 const { isHeaderCollapsed, handlePanelScroll, resetHeaderCollapse } =
   useSettingsHeaderCollapse()
@@ -188,14 +204,24 @@ const navItems = computed(() => navGroups.value.flatMap((group) => group.items))
 const searchableNavItems = computed(() =>
   navItems.value.map((item) => ({
     key: item.id,
-    label: item.label
-  }))
+    label: item.label,
+  })),
 )
 
 watch(navItems, (items) => {
   const activeKey = activeCategoryKey.value
   if (!activeKey || items.some(({ id }) => id === activeKey)) return
   activeCategoryKey.value = items[0]?.id ?? null
+})
+
+watch([() => defaultPanel, () => navigationRequestId], ([panel]) => {
+  if (!panel) return
+  if (!findCategoryByKey(panel) && !findPanelByKey(panel)) return
+  if (inSearch.value) {
+    searchQuery.value = ''
+    handleSearch('')
+  }
+  activeCategoryKey.value = panel
 })
 
 watch(
@@ -210,7 +236,7 @@ watch(
         return node && categories.has(node.label)
       })
     activeCategoryKey.value = firstMatch?.id ?? null
-  }
+  },
 )
 
 const activeSettingCategory = computed<SettingTreeNode | null>(() => {
@@ -241,7 +267,7 @@ function sortedGroups(category: SettingTreeNode): ISettingGroup[] {
         const sortOrderA = a.sortOrder ?? 0
         const sortOrderB = b.sortOrder ?? 0
         return sortOrderB - sortOrderA
-      })
+      }),
     }))
 }
 
@@ -269,7 +295,7 @@ if (scrollToSettingId) {
     () => {
       void nextTick(() => {
         const el = document.querySelector(
-          `[data-setting-id="${CSS.escape(scrollToSettingId)}"]`
+          `[data-setting-id="${CSS.escape(scrollToSettingId)}"]`,
         )
         if (!el) return
         stopScrollWatch()
@@ -278,11 +304,11 @@ if (scrollToSettingId) {
         el.addEventListener(
           'animationend',
           () => el.classList.remove('setting-highlight'),
-          { once: true }
+          { once: true },
         )
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
   onBeforeUnmount(stopScrollWatch)
 }
@@ -292,7 +318,7 @@ watch(activeCategoryKey, (newKey, oldKey) => {
     activeCategoryKey.value = oldKey
   }
   if (newKey === 'credits') {
-    void fetchBalance()
+    void refreshBalanceInBackground(fetchBalance)
   }
   if (newKey) {
     void nextTick(() => {

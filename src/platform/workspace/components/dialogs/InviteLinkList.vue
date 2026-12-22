@@ -8,7 +8,7 @@
       :class="
         cn(
           'flex h-12 shrink-0 items-center justify-between gap-2 px-3',
-          index > 0 && 'border-t border-border'
+          index > 0 && 'border-t border-border',
         )
       "
     >
@@ -26,9 +26,7 @@
       >
         <i
           :class="
-            copiedId === row.id
-              ? 'icon-[lucide--check] size-4'
-              : 'icon-[lucide--link] size-4'
+            copiedId === row.id ? 'icon-[lucide--check]' : 'icon-[lucide--link]'
           "
         />
       </Button>
@@ -37,12 +35,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { refAutoReset } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
 import { copyTextSilently } from '@/platform/workspace/utils/inviteLinks'
-import { cn } from '@comfyorg/tailwind-utils'
 
 export interface InviteLinkRow {
   id: string

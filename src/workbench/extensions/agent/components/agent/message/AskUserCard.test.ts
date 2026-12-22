@@ -1,13 +1,12 @@
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import type {
   AskUserPart,
-  AskUserResolution
+  AskUserResolution,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 import AskUserCard from './AskUserCard.vue'
@@ -15,18 +14,19 @@ import AskUserCard from './AskUserCard.vue'
 const options: AskUserPart['options'] = [
   { id: 'sdxl', label: 'SDXL', description: 'Fast, 1024px, broad style range' },
   { id: 'flux', label: 'Flux Dev', description: 'Best prompt adherence' },
-  { id: 'sd15', label: 'SD 1.5' }
+  { id: 'sd15', label: 'SD 1.5' },
 ]
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  escapeParameter: true,
+  messages: { en: enMessages },
 })
 
 function renderCard(
   ask: Partial<AskUserPart> = {},
-  { answering = false }: { answering?: boolean } = {}
+  { answering = false }: { answering?: boolean } = {},
 ) {
   const user = userEvent.setup()
   const result = render(AskUserCard, {
@@ -39,11 +39,11 @@ function renderCard(
         minSelections: 1,
         maxSelections: 1,
         allowOther: false,
-        ...ask
+        ...ask,
       },
-      answering
+      answering,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   const submit = () => screen.getByRole('button', { name: 'Submit' })
   return { user, submit, ...result }
@@ -58,12 +58,12 @@ describe('AskUserCard', () => {
       options.map(({ label, description }) =>
         screen.getByRole('radio', {
           name: label,
-          description: description ?? ''
-        })
-      )
+          description: description ?? '',
+        }),
+      ),
     )
     expect(screen.getByRole('radiogroup')).toHaveAccessibleName(
-      'Which model should I use?'
+      'Which model should I use?',
     )
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -87,7 +87,7 @@ describe('AskUserCard', () => {
     const { user, submit, emitted } = renderCard({ maxSelections: 2 })
 
     expect(
-      screen.getByRole('group', { name: 'Which model should I use?' })
+      screen.getByRole('group', { name: 'Which model should I use?' }),
     ).toHaveAccessibleDescription('Choose 1 to 2')
     await user.click(screen.getByRole('checkbox', { name: 'SD 1.5' }))
     await user.click(screen.getByRole('checkbox', { name: 'SDXL' }))
@@ -95,7 +95,7 @@ describe('AskUserCard', () => {
     expect(screen.getByRole('checkbox', { name: 'Flux Dev' })).toBeDisabled()
     await user.click(submit())
     expect(emitted().answer).toEqual([
-      ['ask-1', { selected: ['sdxl', 'sd15'] }]
+      ['ask-1', { selected: ['sdxl', 'sd15'] }],
     ])
 
     await user.click(screen.getByRole('checkbox', { name: 'SDXL' }))
@@ -119,24 +119,29 @@ describe('AskUserCard', () => {
     { min: 1, max: 3, allowOther: false, hint: 'Choose at least 1' },
     { min: 0, max: 3, allowOther: false, hint: 'Choose all that apply' },
     { min: 0, max: 2, allowOther: false, hint: 'Choose up to 2' },
-    { min: 0, max: 1, allowOther: false, hint: 'Choose one, or none' }
+    { min: 0, max: 1, allowOther: false, hint: 'Choose one, or none' },
   ])(
     'hints "$hint" for min $min / max $max / Other $allowOther',
     ({ min, max, allowOther, hint }) => {
       renderCard({ minSelections: min, maxSelections: max, allowOther })
       expect(screen.getByText(hint)).toBeInTheDocument()
-    }
+    },
   )
 
   it.for<{ name: string; ask: Partial<AskUserPart> }>([
     {
       name: 'one optional option',
-      ask: { options: [options[0]], minSelections: 0, maxSelections: 1 }
+      ask: { options: [options[0]], minSelections: 0, maxSelections: 1 },
     },
     {
       name: 'an optional Other box alone',
-      ask: { options: [], allowOther: true, minSelections: 0, maxSelections: 1 }
-    }
+      ask: {
+        options: [],
+        allowOther: true,
+        minSelections: 0,
+        maxSelections: 1,
+      },
+    },
   ])('shows no hint for $name', ({ ask }) => {
     renderCard(ask)
 
@@ -146,7 +151,7 @@ describe('AskUserCard', () => {
   it('counts Other text as a selection and sends it trimmed', async () => {
     const { user, submit, emitted } = renderCard({
       maxSelections: 2,
-      allowOther: true
+      allowOther: true,
     })
 
     await user.click(screen.getByRole('checkbox', { name: 'SDXL' }))
@@ -156,7 +161,7 @@ describe('AskUserCard', () => {
     expect(screen.getByRole('checkbox', { name: 'Flux Dev' })).toBeDisabled()
     await user.click(submit())
     expect(emitted().answer).toEqual([
-      ['ask-1', { selected: ['sdxl'], other_text: 'a LoRA' }]
+      ['ask-1', { selected: ['sdxl'], other_text: 'a LoRA' }],
     ])
   })
 
@@ -164,7 +169,7 @@ describe('AskUserCard', () => {
     renderCard({ maxSelections: 2, allowOther: true })
 
     expect(
-      screen.getByRole('textbox', { name: 'Other' })
+      screen.getByRole('textbox', { name: 'Other' }),
     ).toHaveAccessibleDescription('Which model should I use? Choose 1 to 2')
   })
 
@@ -192,7 +197,7 @@ describe('AskUserCard', () => {
 
     expect(emitted().answer).toEqual([
       ['ask-1', { selected: [], other_text: 'Pony' }],
-      ['ask-1', { selected: ['flux'] }]
+      ['ask-1', { selected: ['flux'] }],
     ])
   })
 
@@ -208,10 +213,10 @@ describe('AskUserCard', () => {
 
     await user.type(
       screen.getByRole('textbox', { name: 'Other' }),
-      'Pony{Enter}'
+      'Pony{Enter}',
     )
     expect(emitted().answer).toEqual([
-      ['ask-1', { selected: [], other_text: 'Pony' }]
+      ['ask-1', { selected: [], other_text: 'Pony' }],
     ])
   })
 
@@ -224,14 +229,14 @@ describe('AskUserCard', () => {
       new KeyboardEvent('keydown', {
         key: 'Enter',
         isComposing: true,
-        bubbles: true
-      })
+        bubbles: true,
+      }),
     )
     expect(emitted().answer).toBeUndefined()
 
     await user.keyboard('{Enter}')
     expect(emitted().answer).toEqual([
-      ['ask-1', { selected: [], other_text: '日本' }]
+      ['ask-1', { selected: [], other_text: '日本' }],
     ])
   })
 
@@ -243,14 +248,14 @@ describe('AskUserCard', () => {
     other.dispatchEvent(new CompositionEvent('compositionstart'))
     other.dispatchEvent(new CompositionEvent('compositionend'))
     other.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
     )
     expect(emitted().answer).toBeUndefined()
 
     await vi.advanceTimersByTimeAsync(0)
     await user.keyboard('{Enter}')
     expect(emitted().answer).toEqual([
-      ['ask-1', { selected: [], other_text: '日本' }]
+      ['ask-1', { selected: [], other_text: '日本' }],
     ])
   })
 
@@ -263,8 +268,8 @@ describe('AskUserCard', () => {
       new KeyboardEvent('keydown', {
         key: 'Enter',
         keyCode: 229,
-        bubbles: true
-      })
+        bubbles: true,
+      }),
     )
 
     expect(emitted().answer).toBeUndefined()
@@ -273,7 +278,7 @@ describe('AskUserCard', () => {
   it('lets an optional single choice be cleared again', async () => {
     const { user, submit, emitted } = renderCard({
       minSelections: 0,
-      maxSelections: 1
+      maxSelections: 1,
     })
 
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
@@ -291,7 +296,7 @@ describe('AskUserCard', () => {
   it('disables every control while the answer is in flight', () => {
     const { submit } = renderCard(
       { maxSelections: 2, allowOther: true },
-      { answering: true }
+      { answering: true },
     )
 
     expect(screen.getByRole('checkbox', { name: 'SDXL' })).toBeDisabled()
@@ -318,8 +323,8 @@ describe('AskUserCard', () => {
         resolution: {
           status: 'answered',
           selected: ['sd15', 'sdxl'],
-          otherText: 'a LoRA'
-        }
+          otherText: 'a LoRA',
+        },
       })
 
       const status = screen.getByRole('status')
@@ -327,29 +332,43 @@ describe('AskUserCard', () => {
       expect(
         within(status)
           .getAllByRole('listitem')
-          .map((item) => item.textContent.trim())
+          .map((item) => item.textContent.trim()),
       ).toEqual(['SD 1.5', 'SDXL', 'Other: a LoRA'])
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Submit' })
+        screen.queryByRole('button', { name: 'Submit' }),
       ).not.toBeInTheDocument()
       expect(screen.queryByText(/^Choose/)).not.toBeInTheDocument()
+    })
+
+    it('reads back a URL in Other exactly as entered', () => {
+      const url = 'https://huggingface.co/a/b?x=1&y=2'
+      renderCard({
+        allowOther: true,
+        resolution: {
+          status: 'answered',
+          selected: [],
+          otherText: url,
+        },
+      })
+
+      expect(screen.getByRole('listitem')).toHaveTextContent(`Other: ${url}`)
     })
 
     it.for<{ resolution: AskUserResolution; copy: string }>([
       {
         resolution: { status: 'closed' },
-        copy: 'This question was closed without an answer.'
+        copy: 'This question was closed without an answer.',
       },
       {
         resolution: { status: 'retired' },
-        copy: 'This question is no longer open here.'
+        copy: 'This question is no longer open here.',
       },
       {
         resolution: { status: 'unconfirmed' },
-        copy: "We couldn't confirm your answer reached the agent."
-      }
+        copy: "We couldn't confirm your answer reached the agent.",
+      },
     ])(
       'says "$copy" for a $resolution.status question',
       ({ resolution, copy }) => {
@@ -357,7 +376,7 @@ describe('AskUserCard', () => {
 
         expect(screen.getByRole('status')).toHaveTextContent(copy)
         expect(screen.queryByRole('radio')).not.toBeInTheDocument()
-      }
+      },
     )
 
     it('reads as answered, naming nothing, when the server named no answer', () => {
@@ -380,8 +399,8 @@ describe('AskUserCard', () => {
           minSelections: 1,
           maxSelections: 1,
           allowOther: false,
-          resolution: { status: 'answered', selected: ['flux'] }
-        }
+          resolution: { status: 'answered', selected: ['flux'] },
+        },
       })
 
       expect(screen.getByRole('status')).toHaveTextContent('Flux Dev')

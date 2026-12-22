@@ -8,7 +8,7 @@
         :aria-label="$t('g.close')"
         @click="onClose"
       >
-        <i class="icon-[lucide--x] size-4" />
+        <i class="icon-[lucide--x]" />
       </Button>
     </div>
 
@@ -45,13 +45,13 @@
 </template>
 
 <script setup lang="ts">
-import Button from '@/components/ui/button/Button.vue'
+import Button from '@comfyorg/design-system/button/Button'
 
 const {
   onCreateProfile,
   onClose,
   showCloseButton = true,
-  isUpdate = false
+  isUpdate = false,
 } = defineProps<{
   onCreateProfile: () => void
   onClose: () => void

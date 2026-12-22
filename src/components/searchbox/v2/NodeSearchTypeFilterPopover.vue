@@ -4,10 +4,8 @@
       <slot />
     </PopoverTrigger>
     <PopoverContent
-      side="bottom"
-      :side-offset="4"
-      :collision-padding="10"
-      class="z-1001 w-64 rounded-lg border bg-background px-4 py-1 shadow-md will-change-[transform,opacity] data-[side=bottom]:slide-in-from-top-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+      class="w-64 rounded-lg px-4 py-1"
+      data-testid="type-filter-popover"
       @open-auto-focus="onOpenAutoFocus"
       @close-auto-focus="onCloseAutoFocus"
       @escape-key-down.prevent
@@ -20,9 +18,7 @@
         @update:model-value="onSelectionChange"
       >
         <div class="mt-2 flex h-8 items-center gap-2 rounded-sm border px-2">
-          <i
-            class="icon-[lucide--search] size-4 shrink-0 text-muted-foreground"
-          />
+          <i class="icon-[lucide--search] text-muted-foreground" />
           <ListboxFilter
             ref="searchFilterRef"
             v-model="searchQuery"
@@ -37,7 +33,7 @@
               t(
                 'g.itemsSelected',
                 { count: selectedValues.length },
-                selectedValues.length
+                selectedValues.length,
               )
             }}
           </span>
@@ -66,7 +62,7 @@
                 cn(
                   'flex size-4 shrink-0 items-center justify-center rounded-sm border',
                   selectedSet.has(option) &&
-                    'border-primary bg-primary text-foreground'
+                    'border-primary bg-primary text-foreground',
                 )
               "
             >
@@ -96,22 +92,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { AcceptableValue } from 'reka-ui'
 import {
   ListboxContent,
   ListboxFilter,
   ListboxItem,
   ListboxRoot,
-  PopoverContent,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { FilterChip } from '@/components/searchbox/v2/filterChip'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { chip, selectedValues } = defineProps<{
   chip: FilterChip
@@ -145,11 +141,11 @@ function onSelectionChange(value: AcceptableValue) {
 }
 
 const filteredOptions = computed(() => {
-  const { fuseSearch } = chip.filter
+  const { optionSearch } = chip.filter
   if (searchQuery.value) {
-    return fuseSearch.search(searchQuery.value).slice(0, 64)
+    return optionSearch.search(searchQuery.value).slice(0, 64)
   }
-  return fuseSearch.data.slice().sort()
+  return optionSearch.data.slice().sort()
 })
 
 function closeWithEscape() {

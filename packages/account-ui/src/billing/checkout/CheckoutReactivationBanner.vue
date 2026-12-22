@@ -5,7 +5,7 @@
     <div
       class="flex size-8 shrink-0 items-center justify-center rounded-full text-warning"
     >
-      <i class="pi pi-info-circle" />
+      <i class="icon-[lucide--info]" />
     </div>
     <div class="flex flex-col gap-2 text-muted-foreground">
       <p class="m-0 font-bold text-foreground">
@@ -30,14 +30,13 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The plan-change confirm's disclosure that the change reactivates a
  * subscription set to end. A charge above the current monthly price is
- * emphasised and has to be acknowledged (`checkboxLabel` set).
+ * emphasized and has to be acknowledged (`checkboxLabel` set).
  */
 import { computed } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { title, segments, checkboxLabel } = defineProps<{
   title: string
@@ -51,7 +50,7 @@ const confirmed = defineModel<boolean>('confirmed', { required: true })
 const amountClass = computed(() =>
   cn(
     'font-bold text-foreground',
-    checkboxLabel !== null && 'text-base font-extrabold'
-  )
+    checkboxLabel !== null && 'text-base font-extrabold',
+  ),
 )
 </script>

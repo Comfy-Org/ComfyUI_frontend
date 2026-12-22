@@ -1,14 +1,14 @@
 import type { AuthTypeNotAllowedError } from '@comfyorg/ingest-types'
 import {
   zAuthTypeNotAllowedError,
-  zErrorResponse
+  zErrorResponse,
 } from '@comfyorg/ingest-types/zod'
 
-export const AUTH_REJECTION_STATUSES = [401, 403] as const
+const AUTH_REJECTION_STATUSES = [401, 403] as const
 export type AuthRejectionStatus = (typeof AUTH_REJECTION_STATUSES)[number]
 
 export function isAuthRejectionStatus(
-  status: number
+  status: number,
 ): status is AuthRejectionStatus {
   return AUTH_REJECTION_STATUSES.some((rejection) => rejection === status)
 }
@@ -23,23 +23,23 @@ type Other = typeof OTHER
  * unbounded in cardinality. The generated ingest types describe these codes in
  * prose only, so this is the one place they are listed.
  */
-export const KNOWN_AUTH_REFUSAL_CODES = [
+const KNOWN_AUTH_REFUSAL_CODES = [
   'UNAUTHORIZED',
   'FORBIDDEN',
   'csrf_invalid',
   'workspace_access_denied',
   'workspace_id_invalid',
   'origin_not_allowed',
-  'cross_site_request'
+  'cross_site_request',
 ] as const
-export const KNOWN_ACCEPTED_AUTH_METHODS = ['bearer_jwt', 'x_api_key'] as const
+const KNOWN_ACCEPTED_AUTH_METHODS = ['bearer_jwt', 'x_api_key'] as const
 
 /** Message phrases for the plain `{ error: string }` shape, which has no code. */
 const REASON_PHRASES = [
   {
     phrase: 'authentication method not allowed',
-    reason: 'auth_method_not_allowed'
-  }
+    reason: 'auth_method_not_allowed',
+  },
 ] as const
 
 export const MAX_REASON_TEXT_LENGTH = 500
@@ -62,7 +62,7 @@ export type AuthRejectionTags = {
 
 function isOneOf<T extends string>(
   known: readonly T[],
-  value: string
+  value: string,
 ): value is T {
   return known.some((entry) => entry === value)
 }
@@ -83,9 +83,8 @@ function codeOf(code: string): AuthRefusalCode {
 function acceptedMethodsOf(accepted: readonly string[]): string | undefined {
   const methods = accepted
     .slice(0, MAX_ACCEPTED_METHODS)
-    .map(
-      (method): AcceptedAuthMethod =>
-        isOneOf(KNOWN_ACCEPTED_AUTH_METHODS, method) ? method : OTHER
+    .map((method): AcceptedAuthMethod =>
+      isOneOf(KNOWN_ACCEPTED_AUTH_METHODS, method) ? method : OTHER,
     )
   return methods.length > 0 ? [...new Set(methods)].join(',') : undefined
 }
@@ -98,7 +97,7 @@ function acceptedMethodsOf(accepted: readonly string[]): string | undefined {
  */
 export function authRejectionTags(
   body: unknown,
-  message: string
+  message: string,
 ): AuthRejectionTags {
   const notAllowed = zAuthTypeNotAllowedError.safeParse(body).data
   const refusal = zErrorResponse.safeParse(body).data
@@ -108,6 +107,6 @@ export function authRejectionTags(
     ...(reason && { backendReason: reason }),
     ...(notAllowed && { backendErrorType: notAllowed.error.type }),
     ...(refusal && { backendErrorCode: codeOf(refusal.code) }),
-    ...(acceptedMethods && { acceptedMethods })
+    ...(acceptedMethods && { acceptedMethods }),
   }
 }

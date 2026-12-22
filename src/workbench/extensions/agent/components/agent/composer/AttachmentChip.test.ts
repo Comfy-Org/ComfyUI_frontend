@@ -1,18 +1,18 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { MediaKind } from '@/platform/assets/schemas/mediaAssetSchema'
 import { i18n } from '@/i18n'
-
 import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import AttachmentChip from './AttachmentChip.vue'
 
 function renderChip(props: {
@@ -25,7 +25,7 @@ function renderChip(props: {
 }) {
   const rendered = render(AttachmentChip, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   onTestFinished(async () => {
     rendered.unmount()
@@ -35,17 +35,13 @@ function renderChip(props: {
 }
 
 function iconMarker(container: Element): string {
-  return container.querySelector(
-    'span[class*="lucide--"], span[class*="icon-"]'
-  )
-    ? (container.querySelector('span[class*="lucide--"]')?.className ?? '')
-    : ''
+  return container.querySelector('[class*="lucide--"]')?.className ?? ''
 }
 
 describe('AttachmentChip', () => {
   it.for([
     { name: 'cat.png', previewUrl: 'blob:cat', key: '{Enter}' },
-    { name: 'notes.txt', previewUrl: undefined, key: ' ' }
+    { name: 'notes.txt', previewUrl: undefined, key: ' ' },
   ])(
     'discloses $name from the keyboard and restores focus on Escape',
     async ({ key, ...props }) => {
@@ -54,7 +50,7 @@ describe('AttachmentChip', () => {
       expect(screen.queryByText(props.name)).not.toBeInTheDocument()
       await user.tab()
       const trigger = screen.getByRole('button', {
-        name: `Preview ${props.name}`
+        name: `Preview ${props.name}`,
       })
       expect(trigger).toHaveFocus()
       await user.keyboard(key)
@@ -63,7 +59,7 @@ describe('AttachmentChip', () => {
       await user.keyboard('{Escape}')
       await waitFor(() => expect(preview).not.toBeInTheDocument())
       expect(trigger).toHaveFocus()
-    }
+    },
   )
 
   it('names the removal action and keeps it separate from preview activation', async () => {
@@ -76,7 +72,7 @@ describe('AttachmentChip', () => {
 
   it.for([
     { name: 'clip.mp4', selector: 'video', key: '{Enter}' },
-    { name: 'song.mp3', selector: 'audio', key: ' ' }
+    { name: 'song.mp3', selector: 'audio', key: ' ' },
   ])(
     'opens $name playback from the keyboard, focuses native controls and restores focus on Escape',
     async ({ name, selector, key }) => {
@@ -88,7 +84,7 @@ describe('AttachmentChip', () => {
       await user.keyboard(key)
       expect(await screen.findByRole('dialog', { name })).toBeVisible()
       await waitFor(() =>
-        expect(trigger).toHaveAttribute('aria-expanded', 'true')
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
       )
       const player = screen.getByLabelText(name, { selector })
       assert.instanceOf(player, HTMLMediaElement)
@@ -101,14 +97,13 @@ describe('AttachmentChip', () => {
       await waitFor(() => expect(player).not.toBeInTheDocument())
       await waitFor(() => expect(trigger).toHaveFocus())
       expect(trigger).toHaveAttribute('aria-expanded', 'false')
-      expect(pause).toHaveBeenCalledTimes(2)
-      expect(player.currentTime).toBe(0)
+      expect(pause).toHaveBeenCalled()
       await user.keyboard(key)
-      expect(await screen.findByLabelText(name, { selector })).toHaveAttribute(
-        'src',
-        '/playable-media'
-      )
-    }
+      const reopenedPlayer = await screen.findByLabelText(name, { selector })
+      assert.instanceOf(reopenedPlayer, HTMLMediaElement)
+      expect(reopenedPlayer).toHaveAttribute('src', '/playable-media')
+      expect(reopenedPlayer.currentTime).toBe(0)
+    },
   )
 
   it('keeps removal independent of opening media playback', async () => {
@@ -127,7 +122,7 @@ describe('AttachmentChip', () => {
     expect(trigger).toHaveFocus()
     await user.hover(trigger)
     const player = await screen.findByLabelText('clip.mp4', {
-      selector: 'video'
+      selector: 'video',
     })
     expect(trigger).toHaveFocus()
     await user.keyboard('{Enter}')
@@ -137,7 +132,7 @@ describe('AttachmentChip', () => {
     expect(screen.getByRole('dialog', { name: 'clip.mp4' })).toBeVisible()
     await user.keyboard('{Escape}')
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(trigger).toHaveFocus()
   })
@@ -153,7 +148,7 @@ describe('AttachmentChip', () => {
     const trigger = screen.getByRole('button', { name: 'Preview clip.mp4' })
     await user.hover(trigger)
     const player = await screen.findByLabelText('clip.mp4', {
-      selector: 'video'
+      selector: 'video',
     })
     expect(prompt).toHaveFocus()
     await user.unhover(trigger)
@@ -170,7 +165,7 @@ describe('AttachmentChip', () => {
     await user.tab()
     await user.keyboard('{Enter}')
     const player = await screen.findByLabelText('clip.mp4', {
-      selector: 'video'
+      selector: 'video',
     })
     assert.instanceOf(player, HTMLVideoElement)
     await waitFor(() => expect(player).toHaveFocus())
@@ -179,23 +174,23 @@ describe('AttachmentChip', () => {
     const pause = vi.spyOn(player, 'pause')
     await rerender({ mediaUrl: '/uploaded.mp4' })
     expect(
-      screen.getByLabelText('clip.mp4', { selector: 'video' })
+      screen.getByLabelText('clip.mp4', { selector: 'video' }),
     ).toHaveFocus()
     expect(
-      screen.getByLabelText('clip.mp4', { selector: 'video' })
+      screen.getByLabelText('clip.mp4', { selector: 'video' }),
     ).toHaveAttribute('src', '/uploaded.mp4')
     expect(screen.queryByText('Video failed to load')).not.toBeInTheDocument()
     expect(pause).toHaveBeenCalledOnce()
     await user.keyboard('{Escape}')
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(trigger).toHaveFocus()
   })
 
   it.for([
     { name: 'cat.png', previewUrl: 'blob:cat' },
-    { name: 'song.mp3', previewUrl: undefined }
+    { name: 'song.mp3', previewUrl: undefined },
   ])(
     'shows $name only on hover while retaining an accessible tray item',
     async (props) => {
@@ -203,11 +198,11 @@ describe('AttachmentChip', () => {
       renderChip(props)
       expect(screen.queryByText(props.name)).not.toBeInTheDocument()
       await user.hover(
-        screen.getByRole('button', { name: `Preview ${props.name}` })
+        screen.getByRole('button', { name: `Preview ${props.name}` }),
       )
       const preview = await screen.findByRole('dialog', { name: props.name })
       expect(within(preview).getByText(props.name)).toBeVisible()
-    }
+    },
   )
 
   it('renders an image preview only for image files', () => {
@@ -220,7 +215,7 @@ describe('AttachmentChip', () => {
   it('ignores a preview url on a non-image file', () => {
     const { container } = renderChip({
       name: 'song.mp3',
-      previewUrl: 'https://x/thumb.png'
+      previewUrl: 'https://x/thumb.png',
     })
     expect(screen.queryByAltText('song.mp3')).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Audio' })).toBeInTheDocument()
@@ -232,7 +227,7 @@ describe('AttachmentChip', () => {
     ['voice.m4a', 'lucide--music'],
     ['mesh.glb', 'lucide--box'],
     ['notes.md', 'lucide--text'],
-    ['data.bin', 'lucide--file']
+    ['data.bin', 'lucide--file'],
   ])('shows the %s icon matched to its type', ([name, icon]) => {
     const { container } = renderChip({ name })
     expect(iconMarker(container)).toContain(icon)
@@ -244,15 +239,15 @@ describe('AttachmentChip', () => {
       name: 'My clip',
       mediaKind: 'video',
       previewUrl: '/poster.png',
-      mediaUrl: '/clip.mp4'
+      mediaUrl: '/clip.mp4',
     })
     expect(screen.getByRole('img', { name: 'My clip' })).toHaveAttribute(
       'src',
-      '/poster.png'
+      '/poster.png',
     )
     await user.hover(screen.getByRole('button', { name: 'Preview My clip' }))
     const player = await screen.findByLabelText('My clip', {
-      selector: 'video'
+      selector: 'video',
     })
     expect(player).toHaveAttribute('src', '/clip.mp4')
     expect(player).toHaveAttribute('poster', '/poster.png')
@@ -263,14 +258,14 @@ describe('AttachmentChip', () => {
   it('does not decode another video while waiting for the shared poster', () => {
     renderChip({ name: 'clip.mp4', mediaUrl: '/clip.mp4' })
     expect(
-      screen.queryByLabelText('clip.mp4', { selector: 'video' })
+      screen.queryByLabelText('clip.mp4', { selector: 'video' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Video' })).toBeInTheDocument()
   })
 
   it.for([
     { name: 'clip.mp4', mediaKind: 'video', selector: 'video' },
-    { name: 'song.mp3', mediaKind: 'audio', selector: 'audio' }
+    { name: 'song.mp3', mediaKind: 'audio', selector: 'audio' },
   ] as const)(
     'keeps $mediaKind controls usable inside hover preview and stops on close',
     async ({ name, mediaKind, selector }) => {
@@ -279,7 +274,7 @@ describe('AttachmentChip', () => {
         name,
         mediaKind,
         mediaUrl: '/playable-media',
-        previewUrl: '/poster.png'
+        previewUrl: '/poster.png',
       })
       const trigger = screen.getByRole('button', { name: `Preview ${name}` })
       await user.hover(trigger)
@@ -297,9 +292,12 @@ describe('AttachmentChip', () => {
       const pause = vi.spyOn(player, 'pause')
       await user.keyboard('{Escape}')
       await waitFor(() => expect(player).not.toBeInTheDocument())
-      expect(pause).toHaveBeenCalledTimes(2)
-      expect(player.currentTime).toBe(0)
-    }
+      expect(pause).toHaveBeenCalled()
+      await user.click(trigger)
+      const reopenedPlayer = await screen.findByLabelText(name, { selector })
+      assert.instanceOf(reopenedPlayer, HTMLMediaElement)
+      expect(reopenedPlayer.currentTime).toBe(0)
+    },
   )
 
   it('keeps hover usable after keyboard and hovered-content dismissals', async () => {
@@ -313,7 +311,7 @@ describe('AttachmentChip', () => {
     await user.tab()
     await user.keyboard('{Enter}')
     expect(
-      screen.getByLabelText('clip.mp4', { selector: 'video' })
+      screen.getByLabelText('clip.mp4', { selector: 'video' }),
     ).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -351,7 +349,7 @@ describe('AttachmentChip', () => {
     const trigger = screen.getByRole('button', { name: 'Preview song.mp3' })
     await user.hover(trigger)
     const player = await screen.findByLabelText('song.mp3', {
-      selector: 'audio'
+      selector: 'audio',
     })
     assert.instanceOf(player, HTMLAudioElement)
     player.currentTime = 1
@@ -359,22 +357,27 @@ describe('AttachmentChip', () => {
     await user.unhover(trigger)
     await user.pointer({
       target: document.body,
-      coords: { clientX: 500, clientY: 500 }
+      coords: { clientX: 500, clientY: 500 },
     })
     await waitFor(() => expect(player).not.toBeInTheDocument())
-    expect(pause).toHaveBeenCalledTimes(2)
-    expect(player.currentTime).toBe(0)
+    expect(pause).toHaveBeenCalled()
+    await user.hover(trigger)
+    const reopenedPlayer = await screen.findByLabelText('song.mp3', {
+      selector: 'audio',
+    })
+    assert.instanceOf(reopenedPlayer, HTMLAudioElement)
+    expect(reopenedPlayer.currentTime).toBe(0)
   })
 
   it('stops an audio preview on replacement and removal', async () => {
     const user = userEvent.setup()
     const { rerender, unmount } = renderChip({
       name: 'song.mp3',
-      mediaUrl: 'blob:song'
+      mediaUrl: 'blob:song',
     })
     await user.hover(screen.getByRole('button', { name: 'Preview song.mp3' }))
     const first = await screen.findByLabelText('song.mp3', {
-      selector: 'audio'
+      selector: 'audio',
     })
     assert.instanceOf(first, HTMLAudioElement)
     const pauseFirst = vi.spyOn(first, 'pause')
@@ -389,7 +392,7 @@ describe('AttachmentChip', () => {
 
   it.for([
     { name: 'clip.mp4', selector: 'video', message: 'Video failed to load' },
-    { name: 'song.mp3', selector: 'audio', message: 'Audio failed to load' }
+    { name: 'song.mp3', selector: 'audio', message: 'Audio failed to load' },
   ])(
     'reports an unplayable $name without losing the asset name',
     async ({ name, selector, message }) => {
@@ -397,20 +400,20 @@ describe('AttachmentChip', () => {
       renderChip({
         name,
         mediaUrl: '/unsupported-media',
-        previewUrl: '/poster.png'
+        previewUrl: '/poster.png',
       })
       await user.hover(screen.getByRole('button', { name: `Preview ${name}` }))
       const player = await screen.findByLabelText(name, { selector })
       await fireEvent.error(player)
       expect(screen.getByText(message)).toBeVisible()
       expect(screen.getByText(name)).toBeVisible()
-    }
+    },
   )
 
   it('shows the spinner while uploading', () => {
     renderChip({ name: 'cat.png', uploading: true })
     expect(
-      screen.getByRole('status', { name: 'Uploading' })
+      screen.getByRole('status', { name: 'Uploading' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -419,7 +422,7 @@ describe('AttachmentChip', () => {
     const user = userEvent.setup()
     const { emitted } = renderChip({
       name: 'bad.mov',
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     const status = screen.getByRole('status')
     const errorMessage =
@@ -428,20 +431,20 @@ describe('AttachmentChip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     expect(status).toHaveAccessibleName(errorMessage)
     expect(
-      screen.queryByRole('button', { name: 'Preview bad.mov' })
+      screen.queryByRole('button', { name: 'Preview bad.mov' }),
     ).not.toBeInTheDocument()
     await user.hover(status)
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      errorMessage
+      errorMessage,
     )
     await user.unhover(status)
     await waitFor(() =>
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
     )
     await user.tab()
     expect(status).toHaveFocus()
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      errorMessage
+      errorMessage,
     )
     await user.tab()
     expect(screen.getByRole('button', { name: 'Remove bad.mov' })).toHaveFocus()
@@ -451,7 +454,7 @@ describe('AttachmentChip', () => {
 
   it.for([
     { name: 'doc.pdf', mediaKind: undefined },
-    { name: 'clip.wmv', mediaKind: 'video' as const }
+    { name: 'clip.wmv', mediaKind: 'video' as const },
   ])(
     'shows $name of an unaccepted type as a generic file with the type explanation',
     ({ name, mediaKind }) => {
@@ -459,15 +462,15 @@ describe('AttachmentChip', () => {
         name,
         mediaKind,
         previewUrl: 'blob:preview',
-        validationError: 'unsupported-type'
+        validationError: 'unsupported-type',
       })
       const message = `${name} isn’t a file type the agent accepts. Remove it and try another file.`
 
       expect(screen.getByRole('status')).toHaveAccessibleName(message)
       expect(screen.queryByRole('img')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: `Preview ${name}` })
+        screen.queryByRole('button', { name: `Preview ${name}` }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 })

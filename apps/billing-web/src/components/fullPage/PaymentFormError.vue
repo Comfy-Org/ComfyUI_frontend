@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
 /**
@@ -23,7 +25,7 @@ const { t } = useI18n()
     >
       <p class="m-0 flex items-center gap-2 font-medium text-foreground">
         <i
-          class="icon-[lucide--circle-alert] size-4 shrink-0 text-warning"
+          class="icon-[lucide--circle-alert] text-warning"
           aria-hidden="true"
         />
         {{ t(`checkout.fullPage.railFailed.${rail}.title`) }}
@@ -34,7 +36,12 @@ const { t } = useI18n()
     </div>
     <button
       type="button"
-      class="h-10 w-full cursor-pointer rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary focus-visible:outline-none"
+      :class="
+        cn(
+          buttonVariants({ variant: 'inverted', size: 'lg' }),
+          'w-full font-semibold',
+        )
+      "
       @click="emit('retry')"
     >
       {{ t('checkout.fullPage.railFailed.retry') }}

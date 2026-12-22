@@ -1,6 +1,5 @@
-import type { LGraphNode } from '@/lib/litegraph/src/types/entityRegistry'
-
-import type { IStringWidget } from '@/lib/litegraph/src/types/widgets'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { IStringWidget } from '@comfyorg/graph-model/widgets'
 
 import { BaseWidget, extensionValue } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -22,7 +21,7 @@ export class TextWidget
    */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const { width, showText = true } = options
     // Store original context attributes
@@ -49,7 +48,7 @@ export class TextWidget
         }
       },
       e,
-      extensionValue(this.options)?.multiline ?? false
+      extensionValue(this.options)?.multiline ?? false,
     )
   }
 }

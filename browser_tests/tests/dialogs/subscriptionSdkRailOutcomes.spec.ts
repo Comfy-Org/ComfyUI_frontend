@@ -1,49 +1,34 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
 import type {
   BillingOpStatusResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  CreateTopupResponse,
   Plan,
   PreviewSubscribeResponse,
   SavedPaymentMethod,
-  SubscribeResponse
+  SubscribeResponse,
 } from '@comfyorg/ingest-types'
+import {
+  cloudAppExpect,
+  cloudAppFixture as test,
+  waitForCloudApp,
+} from '@e2e/fixtures/cloudAppFixture'
+import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
+import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
+import { createPlan } from '@e2e/fixtures/data/billingPlans'
+import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import { billingClient } from '@e2e/fixtures/utils/billingClient'
+import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
+import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
-import {
-  cloudAppExpect,
-  cloudAppFixture as test,
-  waitForCloudApp
-} from '@e2e/fixtures/cloudAppFixture'
-import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
-import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
-import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
-import { createPlan } from '@e2e/fixtures/data/billingPlans'
-import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
-import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
-import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
-
-/**
- * Subscription outcomes the other SDK-rail specs leave uncovered: leaving a
- * team plan for a personal one, a subscribe parked on a hosted payment page,
- * a session where only the subscription rail is on, and the end date a
- * cancelled plan shows once the page is reloaded.
- *
- * As in `planChangeSdkRail.spec.ts`, the transport is what tells the rails
- * apart: the SDK runs on `fetch` and keys every write, the legacy workspace
- * client runs on axios' XHR adapter and keys none.
- */
-const SUBSCRIPTION_RAIL_ONLY = {
+const RAIL_FEATURES = {
   billing_control_enabled: true,
-  unified_cloud_auth: true,
-  billing_sdk_subscription_enabled: true,
-  billing_sdk_topup_enabled: false
 } satisfies RemoteConfig
 
 const OPERATION_ID = 'op-e2e-outcome'
@@ -54,21 +39,21 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 const CREATOR_ANNUAL_PLAN = createPlan({
   slug: 'creator-annual',
   tier: 'CREATOR',
   duration: 'ANNUAL',
   priceCents: 33_600,
-  monthlyCredits: 7_400
+  monthlyCredits: 7_400,
 })
 const PRO_ANNUAL_PLAN = createPlan({
   slug: 'pro-annual',
   tier: 'PRO',
   duration: 'ANNUAL',
   priceCents: 96_000,
-  monthlyCredits: 21_100
+  monthlyCredits: 21_100,
 })
 
 const ACTIVE_STANDARD_STATUS = {
@@ -81,10 +66,12 @@ const ACTIVE_STANDARD_STATUS = {
   billing_status: 'paid',
   has_funds: true,
   renewal_date: '2099-02-20T00:00:00Z',
+  ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
+  next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const ACTIVE_TEAM_STATUS = {
@@ -92,14 +79,14 @@ const ACTIVE_TEAM_STATUS = {
   subscription_tier: 'TEAM',
   plan_slug: 'team_per_credit_annual',
   team_credit_stop: { id: 'team_700', credits_monthly: 147_700, stop_usd: 700 },
-  max_seats: 5
+  max_seats: 5,
 } satisfies BillingStatusResponse
 
 const SETTLED_OPERATION = {
   id: OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-21T00:00:00Z',
-  completed_at: '2026-09-21T00:00:05Z'
+  completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 const PARKED_OPERATION = {
@@ -107,12 +94,12 @@ const PARKED_OPERATION = {
   status: 'pending',
   phase: 'awaiting_payment_method',
   action_url: HOSTED_PAYMENT_URL,
-  started_at: '2026-09-21T00:00:00Z'
+  started_at: '2026-09-21T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 function quote(
   transitionType: PreviewSubscribeResponse['transition_type'],
-  plan: Plan
+  plan: Plan,
 ): PreviewSubscribeResponse {
   return {
     allowed: true,
@@ -123,7 +110,7 @@ function quote(
     cost_next_period_cents: plan.price_cents,
     credits_today_cents: plan.credits_cents,
     credits_next_period_cents: plan.credits_cents,
-    new_plan: plan
+    new_plan: plan,
   }
 }
 
@@ -132,10 +119,8 @@ interface RailRoutes {
   readonly previewRequests: Request[]
   readonly opsRequests: Request[]
   readonly cancelRequests: Request[]
-  readonly topupRequests: Request[]
   readonly statusRequests: Request[]
   readonly memberRemovals: Request[]
-  /** Every URL the app asked the browser to open, in order. */
   openedUrls: () => Promise<string[]>
 }
 
@@ -155,19 +140,27 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
     previewRequests: [] as Request[],
     opsRequests: [] as Request[],
     cancelRequests: [] as Request[],
-    topupRequests: [] as Request[],
     statusRequests: [] as Request[],
-    memberRemovals: [] as Request[]
+    memberRemovals: [] as Request[],
   }
 
-  // Recorded rather than performed: a hosted page is an external origin, and
-  // the truthy return keeps the popup-blocked fallback out of these rows.
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__openedUrls', { get: () => opened })
+    const standInTab = new Proxy(window, {
+      get: (target, property) =>
+        property === 'location'
+          ? {
+              set href(destination: string) {
+                opened.push(destination)
+              },
+            }
+          : Reflect.get(target, property),
+      set: () => true,
+    })
     window.open = (url?: string | URL) => {
-      opened.push(String(url))
-      return window
+      if (url) opened.push(String(url))
+      return standInTab
     }
   })
 
@@ -177,28 +170,22 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
-    features: SUBSCRIPTION_RAIL_ONLY,
-    billingCapabilities: createWorkspaceBillingCapabilities(setup.workspace)
-  })
-  // The handshake is the fallback channel; seeding it too keeps the two
-  // channels agreeing, so neither alone is what the rows rest on.
-  await new FeatureFlagHelper(page).seedServerFlags({
-    billing_sdk_subscription_enabled: true,
-    billing_sdk_topup_enabled: false
+    features: RAIL_FEATURES,
+    billingCapabilities: createWorkspaceBillingCapabilities(setup.workspace),
   })
 
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/status', (route) => {
     routes.statusRequests.push(route.request())
     return route.fulfill(jsonRoute(setup.billingStatus()))
   })
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(setup.plans ?? { plans: [] }))
+    route.fulfill(jsonRoute(setup.plans ?? { plans: [] })),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
     route.fulfill(
@@ -208,10 +195,10 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
           type: 'card',
           brand: 'visa',
           last4: '4242',
-          is_default: true
-        }
-      ] satisfies SavedPaymentMethod[])
-    )
+          is_default: true,
+        },
+      ] satisfies SavedPaymentMethod[]),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     routes.previewRequests.push(route.request())
@@ -223,28 +210,16 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
       jsonRoute(
         setup.subscribeResponse ?? {
           billing_op_id: OPERATION_ID,
-          status: 'subscribed'
-        }
-      )
+          status: 'subscribed',
+        },
+      ),
     )
   })
   await page.route('**/api/billing/subscription/cancel', (route) => {
     routes.cancelRequests.push(route.request())
     setup.onCancel?.()
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' })
-    )
-  })
-  await page.route('**/api/billing/topup', (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
-    routes.topupRequests.push(route.request())
-    return route.fulfill(
-      jsonRoute({
-        billing_op_id: 'op-e2e-topup',
-        topup_id: 'topup-e2e',
-        status: 'completed',
-        amount_cents: 5_000
-      } satisfies CreateTopupResponse)
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }),
     )
   })
   await page.route('**/api/billing/ops/**', (route) => {
@@ -261,19 +236,14 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
     ...routes,
     openedUrls: () =>
       page.evaluate(
-        () => (window as unknown as { __openedUrls: string[] }).__openedUrls
-      )
+        () => (window as unknown as { __openedUrls: string[] }).__openedUrls,
+      ),
   }
 }
 
 /** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
-}
-
-/** Which transport issued the request, and so which rail served it. */
-function transport(request: Request): string {
-  return request.resourceType()
 }
 
 /** Settings ▸ Workspace ▸ Plan & Credits. */
@@ -302,26 +272,28 @@ const successHeading = (page: Page) =>
 const PROCESSING_OPERATION = {
   id: OPERATION_ID,
   status: 'pending',
-  started_at: '2026-09-21T00:00:00Z'
+  started_at: '2026-09-21T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
+  test.beforeEach(({ page }) => keepPricingTableInApp(page))
+
   test('moves a team plan to a personal plan through the SDK transport', async ({
-    page
+    page,
   }) => {
     const routes = await setupRail(page, {
       workspace: workspace('team', 'owner'),
       billingStatus: () => ACTIVE_TEAM_STATUS,
       plans: {
         current_plan_slug: 'team_per_credit_annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN, PRO_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN, PRO_ANNUAL_PLAN],
       },
-      preview: quote('downgrade', CREATOR_ANNUAL_PLAN)
+      preview: quote('downgrade', CREATOR_ANNUAL_PLAN),
     })
 
     await page.goto(`${APP_URL}/?pricing=personal`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toBeVisible()
     await page
       .getByRole('button', { name: /Creator Yearly$/ })
@@ -331,21 +303,20 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     await cloudAppExpect(successHeading(page)).toBeVisible()
     expect(routes.subscribeRequests).toHaveLength(1)
     const [issued] = routes.subscribeRequests
-    expect(transport(issued)).toBe('fetch')
+    expect(billingClient(issued)).toBe('sdk')
     expect(idempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       plan_slug: 'creator-annual',
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: idempotencyKey(issued),
     })
     expect(routes.previewRequests.length).toBeGreaterThan(0)
-    expect(routes.previewRequests.map(transport)).not.toContain('xhr')
-    // The owner is the only member, so nothing is removed before billing.
+    expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')
     expect(routes.memberRemovals).toHaveLength(0)
   })
 
   test('opens the hosted payment page once for a parked subscribe, and settles when the operation succeeds', async ({
     page,
-    toast
+    toast,
   }) => {
     let operation: BillingOpStatusResponse = PARKED_OPERATION
     const routes = await setupRail(page, {
@@ -353,31 +324,30 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
       billingStatus: () => ACTIVE_STANDARD_STATUS,
       plans: {
         current_plan_slug: 'standard-annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
       },
       preview: quote('upgrade', CREATOR_ANNUAL_PLAN),
       subscribeResponse: {
         billing_op_id: OPERATION_ID,
         status: 'needs_payment_method',
-        payment_method_url: HOSTED_PAYMENT_URL
+        payment_method_url: HOSTED_PAYMENT_URL,
       },
-      operation: () => operation
+      operation: () => operation,
     })
 
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your upgrade' })
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 
     await expect.poll(() => routes.openedUrls()).toEqual([HOSTED_PAYMENT_URL])
     expect(routes.subscribeRequests).toHaveLength(1)
-    expect(transport(routes.subscribeRequests[0])).toBe('fetch')
+    expect(billingClient(routes.subscribeRequests[0])).toBe('sdk')
     await expect(
-      toast.withText('Verify your payment to finish setting up your workspace')
+      toast.withText('Verify your payment to finish setting up your workspace'),
     ).toBeVisible()
 
-    // A poll that still reports the same parked step must not offer it again.
     const pollsBefore = routes.opsRequests.length
     await returnToTab(page)
     await expect
@@ -392,12 +362,12 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     await expect(successHeading(page)).toBeVisible()
     expect(await routes.openedUrls()).toEqual([HOSTED_PAYMENT_URL])
     expect(routes.subscribeRequests).toHaveLength(1)
-    expect(routes.opsRequests.map(transport)).not.toContain('xhr')
+    expect(routes.opsRequests.map(billingClient)).not.toContain('legacy')
   })
 
   test('shows the progress toast while a subscribe processes, and clears it when it settles', async ({
     page,
-    toast
+    toast,
   }) => {
     let operation: BillingOpStatusResponse = PROCESSING_OPERATION
     await setupRail(page, {
@@ -405,24 +375,24 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
       billingStatus: () => ACTIVE_STANDARD_STATUS,
       plans: {
         current_plan_slug: 'standard-annual',
-        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+        plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
       },
       preview: quote('upgrade', CREATOR_ANNUAL_PLAN),
       subscribeResponse: {
         billing_op_id: OPERATION_ID,
-        status: 'pending_payment'
+        status: 'pending_payment',
       },
-      operation: () => operation
+      operation: () => operation,
     })
 
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your upgrade' })
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 
     const progressToast = toast.withText(
-      'Processing payment — setting up your workspace...'
+      'Processing payment — setting up your workspace...',
     )
     await expect(progressToast).toBeVisible()
 
@@ -433,55 +403,23 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     await expect(progressToast).toBeHidden()
   })
 
-  test('keeps each write on its own rail when only the subscription rail is on', async ({
-    page
-  }) => {
-    const routes = await setupRail(page, {
-      workspace: workspace('personal', 'owner'),
-      billingStatus: () => ACTIVE_STANDARD_STATUS
-    })
-    await page.goto(APP_URL)
-    await waitForCloudApp(page)
-
-    const cancelDialog = new CancelSubscriptionDialog(page)
-    await cancelDialog.open('2099-02-20T00:00:00Z')
-    await cancelDialog.confirmCancel()
-
-    const topUp = new TopUpCreditsDialog(page)
-    await topUp.open()
-    await topUp.root
-      .getByRole('button', { name: 'Add credits', exact: true })
-      .click()
-    await topUp.root.getByRole('button', { name: 'Pay $50.00' }).click()
-
-    await expect.poll(() => routes.topupRequests.length).toBe(1)
-    expect(routes.cancelRequests).toHaveLength(1)
-    const [cancel] = routes.cancelRequests
-    expect(transport(cancel)).toBe('fetch')
-    expect(idempotencyKey(cancel)).toBeTruthy()
-    const [topup] = routes.topupRequests
-    expect(transport(topup)).toBe('xhr')
-    expect(idempotencyKey(topup)).toBeUndefined()
-    expect(topup.postDataJSON()).not.toHaveProperty('idempotency_key')
-  })
-
   test('shows the server end date for a cancelled plan after a reload', async ({
-    page
+    page,
   }) => {
-    let cancelled = false
+    let canceled = false
     const routes = await setupRail(page, {
       workspace: workspace('personal', 'owner'),
       billingStatus: () =>
-        cancelled
+        canceled
           ? {
               ...ACTIVE_STANDARD_STATUS,
               subscription_status: 'canceled',
-              cancel_at: '2099-03-15T10:00:00Z'
+              cancel_at: '2099-03-15T10:00:00Z',
             }
           : ACTIVE_STANDARD_STATUS,
       onCancel: () => {
-        cancelled = true
-      }
+        canceled = true
+      },
     })
     await page.goto(APP_URL)
     await waitForCloudApp(page)
@@ -489,7 +427,7 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     const cancelDialog = new CancelSubscriptionDialog(page)
     await cancelDialog.open('2099-03-15T10:00:00Z')
     await cancelDialog.confirmCancel()
-    expect(transport(routes.cancelRequests[0])).toBe('fetch')
+    expect(billingClient(routes.cancelRequests[0])).toBe('sdk')
 
     const statusReadsBeforeReload = routes.statusRequests.length
     await page.reload()
@@ -499,9 +437,9 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     await expect(panel.getByText('Ends on Mar 15, 2099')).toBeVisible()
     await expect(panel.getByText(/Renews on/)).toBeHidden()
     const readsAfterReload = routes.statusRequests.slice(
-      statusReadsBeforeReload
+      statusReadsBeforeReload,
     )
     expect(readsAfterReload.length).toBeGreaterThan(0)
-    expect(readsAfterReload.map(transport)).not.toContain('xhr')
+    expect(readsAfterReload.map(billingClient)).not.toContain('legacy')
   })
 })

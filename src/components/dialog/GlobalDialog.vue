@@ -6,14 +6,9 @@
       @update:open="(open) => onRekaOpenChange(item.key, open)"
     >
       <DialogPortal>
-        <DialogOverlay v-reka-z-index />
+        <DialogOverlay />
         <DialogContent
-          v-reka-z-index
-          v-bind="
-            item.dialogComponentProps.headless
-              ? {}
-              : { 'aria-labelledby': item.key }
-          "
+          v-bind="isNamedByHeader(item) ? { 'aria-labelledby': item.key } : {}"
           :size="
             item.dialogComponentProps.headless
               ? 'fit'
@@ -21,10 +16,13 @@
           "
           :surface="item.dialogComponentProps.headless ? 'none' : 'card'"
           :maximized="!!item.dialogComponentProps.maximized"
+          :grows-down="!!item.dialogComponentProps.growsDown"
           :data-dialog-key="item.key"
           @escape-key-down="
-            (e) =>
-              item.dialogComponentProps.closable === false && e.preventDefault()
+            (e) => onRekaEscapeKeyDown(item.dialogComponentProps, e)
+          "
+          @close-auto-focus="
+            (e) => onRekaCloseAutoFocus(item.dialogComponentProps, e)
           "
           @pointer-down-outside="
             (e) => onRekaPointerDownOutside(item.dialogComponentProps, e)
@@ -79,7 +77,7 @@
               :class="
                 cn(
                   'flex min-h-0 flex-1 flex-col overflow-auto',
-                  !item.dialogComponentProps.flush && 'px-4 py-2'
+                  !item.dialogComponentProps.flush && 'px-4 py-2',
                 )
               "
             >
@@ -103,26 +101,43 @@
 </template>
 
 <script setup lang="ts">
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogFooter from '@comfyorg/design-system/dialog/DialogFooter'
+import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
+import DialogMaximize from '@comfyorg/design-system/dialog/DialogMaximize'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
+import { provide } from 'vue'
 
-import Dialog from '@/components/ui/dialog/Dialog.vue'
-import DialogClose from '@/components/ui/dialog/DialogClose.vue'
-import DialogContent from '@/components/ui/dialog/DialogContent.vue'
-import DialogFooter from '@/components/ui/dialog/DialogFooter.vue'
-import DialogHeader from '@/components/ui/dialog/DialogHeader.vue'
-import DialogMaximize from '@/components/ui/dialog/DialogMaximize.vue'
-import DialogOverlay from '@/components/ui/dialog/DialogOverlay.vue'
-import DialogPortal from '@/components/ui/dialog/DialogPortal.vue'
-import DialogTitle from '@/components/ui/dialog/DialogTitle.vue'
-import { onRekaPointerDownOutside } from '@/components/dialog/dialogDismissGuards'
-import { vRekaZIndex } from '@/components/dialog/vRekaZIndex'
+import {
+  onRekaCloseAutoFocus,
+  onRekaEscapeKeyDown,
+  onRekaPointerDownOutside,
+} from '@/components/dialog/dialogDismissGuards'
+import { trackInputModality } from '@/components/dialog/inputModality'
+import { LocalAgentPanelPortKey } from '@/platform/openOnCloud/localAgentPanelPort'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+
+provide(LocalAgentPanelPortKey, useOpenAgentPanel('cloud_button'))
 
 const dialogStore = useDialogStore()
+trackInputModality()
 
 function onRekaOpenChange(key: string, open: boolean) {
   if (!open) dialogStore.closeDialog({ key })
+}
+
+function isNamedByHeader(item: DialogInstance) {
+  return (
+    !item.dialogComponentProps.headless &&
+    (!!item.headerComponent || !!item.title)
+  )
 }
 
 function hasCloseButton({ dialogComponentProps }: DialogInstance) {

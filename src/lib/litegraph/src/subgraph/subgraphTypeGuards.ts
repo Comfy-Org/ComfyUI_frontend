@@ -1,13 +1,12 @@
 import type {
   Subgraph,
   SubgraphInput,
-  SubgraphOutput
-} from '@/lib/litegraph/src/types/entityRegistry'
-
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
-} from '@/lib/litegraph/src/types/slots'
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
 
 export let isSubgraph: (value: unknown) => value is Subgraph
 export let isSubgraphInput: (slot: unknown) => slot is SubgraphInput
@@ -22,13 +21,13 @@ export function provideSubgraphInputGuard(guard: typeof isSubgraphInput): void {
 }
 
 export function provideSubgraphOutputGuard(
-  guard: typeof isSubgraphOutput
+  guard: typeof isSubgraphOutput,
 ): void {
   isSubgraphOutput = guard
 }
 
 export function isNodeSlot(
-  slot: unknown
+  slot: unknown,
 ): slot is INodeInputSlot | INodeOutputSlot {
   return (
     slot != null &&

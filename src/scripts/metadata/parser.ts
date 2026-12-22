@@ -13,7 +13,7 @@ import { getFromWebpFile } from '@/scripts/metadata/webp'
 import type { ComfyMetadata } from '@/types/metadataTypes'
 
 export async function getWorkflowDataFromFile(
-  file: File
+  file: File,
 ): Promise<ComfyMetadata | Record<string, string | object> | undefined> {
   if (file.type === 'image/png') {
     return await getFromPngFile(file)
@@ -40,7 +40,12 @@ export async function getWorkflowDataFromFile(
 
     return { workflow, prompt }
   }
-  if (file.type === 'video/webm') {
+  if (
+    file.type === 'video/webm' ||
+    file.type === 'video/x-matroska' ||
+    file.type === 'video/matroska' ||
+    file.name.toLowerCase().endsWith('.mkv')
+  ) {
     return await getFromWebmFile(file)
   }
   if (

@@ -12,7 +12,7 @@
           :disabled="interactionLocked"
           @click="emit('back')"
         >
-          <i class="pi pi-arrow-left text-base" />
+          <i class="icon-[lucide--arrow-left]" />
         </CheckoutButton>
         <CheckoutTitle
           class="m-0 flex-1 text-center text-xl font-semibold text-foreground lg:text-2xl"
@@ -27,7 +27,7 @@
         :title="bannerTitle"
         :segments="bannerSegments"
         :checkbox-label="
-          exceedsMonthlyThreshold
+          requiresChargeConsent
             ? copy.reactivation.checkboxLabel(chargeDisplay)
             : null
         "
@@ -54,6 +54,7 @@
           :renewal-terms
           :scheduled="!isImmediate"
         />
+        <slot name="notice" />
         <CheckoutPromotionCode
           v-if="embeddedCheckoutEnabled"
           :applied-code="previewData.promotion_code"
@@ -112,44 +113,35 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The confirm step of a change to an existing subscription: what it switches
- * to and when, what is charged today, and — for a subscription set to end —
- * the reactivation the change implies, which a large enough charge has to be
- * acknowledged before the confirm unlocks. A host following a payment it did
- * not quote here replaces the plan and charge through the `summary` slot and
- * `summaryReplaced`.
- */
-import { computed, ref, watch } from 'vue'
-
 import type {
   BillingAuthenticationState,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
+import { computed, ref, watch } from 'vue'
 
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
-import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
-import CheckoutReactivationBanner from './CheckoutReactivationBanner.vue'
-import CheckoutTermsNote from './CheckoutTermsNote.vue'
-import CheckoutTitle from './CheckoutTitle.vue'
-import CheckoutTransitionSummary from './CheckoutTransitionSummary.vue'
-import CheckoutTransitionTotal from './CheckoutTransitionTotal.vue'
-import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
 import type { CheckoutCopy } from './checkoutCopy'
 import { splitPlaceholders } from './checkoutCopy'
+import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
+import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import {
   formatAmountDueToday,
   formatNumber,
   formatRenewalAmount,
   formatUsdFromCents,
   isAnnualDuration,
-  resolveRenewalDate
+  resolveRenewalDate,
 } from './checkoutQuote'
+import CheckoutReactivationBanner from './CheckoutReactivationBanner.vue'
 import {
   isVerificationOffered,
-  isVerificationRecoveryActive
+  isVerificationRecoveryActive,
 } from './checkoutRecovery'
+import CheckoutTermsNote from './CheckoutTermsNote.vue'
+import CheckoutTitle from './CheckoutTitle.vue'
+import CheckoutTransitionSummary from './CheckoutTransitionSummary.vue'
+import CheckoutTransitionTotal from './CheckoutTransitionTotal.vue'
+import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
 
 const {
   previewData,
@@ -158,11 +150,8 @@ const {
   copy,
   locale,
   subscriptionLoaded,
-  subscriptionCancelled = false,
-  subscriptionEndDate = null,
   isLoading = false,
   actionUrl = null,
-  forceReactivation = false,
   authenticationState = null,
   authenticationError = null,
   reconciliationOperationId = null,
@@ -172,7 +161,7 @@ const {
   summaryReplaced = false,
   paymentCancelable = false,
   cancelingPayment = false,
-  cancelPaymentError = null
+  cancelPaymentError = null,
 } = defineProps<{
   previewData: SubscriptionPreview
   /** The plan switched to: its name and the credits one month refills. All
@@ -184,13 +173,8 @@ const {
   /** False until the subscription status has loaded once; the confirm stays
    *  disabled until then. */
   subscriptionLoaded: boolean
-  subscriptionCancelled?: boolean
-  subscriptionEndDate?: string | Date | null
   isLoading?: boolean
   actionUrl?: string | null
-  /** Server-authoritative fallback for legacy status reads that omit a
-   * scheduled cancellation until subscribe enforces the consent gate. */
-  forceReactivation?: boolean
   authenticationState?: BillingAuthenticationState | null
   authenticationError?: string | null
   reconciliationOperationId?: string | null
@@ -207,7 +191,7 @@ const {
 
 const emit = defineEmits<{
   /** True only once the reactivation banner was shown and confirmed (checkbox
-   *  ticked above the charge threshold, since the button is gated on it). */
+   *  ticked when the server requires charge consent). */
   confirm: [confirmReactivation: boolean]
   back: []
   applyPromotionCode: [code: string]
@@ -219,13 +203,13 @@ const recoveryState = computed(() => ({
   actionUrl,
   authenticationState,
   reconciliationOperationId,
-  embeddedCheckoutEnabled
+  embeddedCheckoutEnabled,
 }))
 const verificationUrl = computed(() =>
-  isVerificationOffered(recoveryState.value) ? actionUrl : null
+  isVerificationOffered(recoveryState.value) ? actionUrl : null,
 )
 const verificationRecoveryActive = computed(() =>
-  isVerificationRecoveryActive(recoveryState.value)
+  isVerificationRecoveryActive(recoveryState.value),
 )
 const quoteIsUsable = computed(() => !embeddedCheckoutEnabled || quoteIsCurrent)
 const interactionLocked = computed(() => isLoading || isApplyingPromotionCode)
@@ -235,26 +219,19 @@ function formatDate(date: string | Date): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC'
+    timeZone: 'UTC',
   }).format(typeof date === 'string' ? new Date(date) : date)
 }
 
 const isImmediate = computed(() => previewData.is_immediate)
 const newIsYearly = computed(() =>
-  isAnnualDuration(previewData.new_plan.duration)
-)
-const currentIsYearly = computed(() =>
-  isAnnualDuration(previewData.current_plan?.duration)
-)
-
-const isCancelled = computed(
-  () => forceReactivation || (!embeddedCheckoutEnabled && subscriptionCancelled)
+  isAnnualDuration(previewData.new_plan.duration),
 )
 
 const reactivationVariant = computed<
   'upgrade' | 'downgrade' | 'duration_change' | null
 >(() => {
-  if (!isCancelled.value) return null
+  if (previewData.requires_reactivation_confirmation !== true) return null
   switch (previewData.transition_type) {
     case 'upgrade':
       return 'upgrade'
@@ -266,43 +243,20 @@ const reactivationVariant = computed<
       return null
   }
 })
-// The banner and threshold math read the end date and the current plan;
-// without them the banner would render broken copy or force the checkbox on
-// a bogus $0 threshold.
-const cancelAt = computed(
-  () => subscriptionEndDate ?? previewData.current_plan?.period_end
-)
+const cancelAt = computed(() => previewData.cancel_at)
 
 const isReactivating = computed(
-  () =>
-    isCancelled.value &&
-    reactivationVariant.value !== null &&
-    !!cancelAt.value &&
-    !!previewData.current_plan
+  () => reactivationVariant.value !== null && !!cancelAt.value,
 )
 
-// seat_summary.total_cost_cents is the whole-subscription price; price_cents
-// is per-seat and understates the threshold on multi-seat team plans. ANNUAL
-// divides by 12 for a monthly equivalent.
-const currentMonthlyPriceCents = computed(() => {
-  const current = previewData.current_plan
-  if (!current) return 0
-  const totalCents = current.seat_summary.total_cost_cents
-  return currentIsYearly.value ? totalCents / 12 : totalCents
-})
 const chargeCents = computed(
-  () => previewData.amount_due_cents ?? previewData.cost_today_cents
+  () => previewData.amount_due_cents ?? previewData.cost_today_cents,
 )
-// The downgrade copy always says "you won't be charged today" with no amount
-// shown, so it never gets the checkbox even if cost_today_cents is positive.
-const exceedsMonthlyThreshold = computed(
-  () =>
-    isReactivating.value &&
-    reactivationVariant.value !== 'downgrade' &&
-    chargeCents.value > currentMonthlyPriceCents.value
+const requiresChargeConsent = computed(
+  () => previewData.requires_reactivation_charge_confirmation === true,
 )
 const chargeDisplay = computed(
-  () => `$${formatUsdFromCents(chargeCents.value)}`
+  () => `$${formatUsdFromCents(chargeCents.value)}`,
 )
 
 const reactivationConfirmed = ref(false)
@@ -312,30 +266,30 @@ watch(
   () => previewData,
   () => {
     reactivationConfirmed.value = false
-  }
+  },
 )
 
 const confirmDisabled = computed(
   () =>
     !subscriptionLoaded ||
-    (exceedsMonthlyThreshold.value && !reactivationConfirmed.value)
+    (requiresChargeConsent.value && !reactivationConfirmed.value),
 )
 const confirmBlocked = computed(
   () =>
     confirmDisabled.value ||
     !quoteIsUsable.value ||
-    verificationRecoveryActive.value
+    verificationRecoveryActive.value,
 )
 const confirmReactivation = computed(
   () =>
     isReactivating.value &&
-    (!exceedsMonthlyThreshold.value || reactivationConfirmed.value)
+    (!requiresChargeConsent.value || reactivationConfirmed.value),
 )
 
 const bannerTitle = computed(() =>
   reactivationVariant.value === 'duration_change' && newIsYearly.value
     ? copy.reactivation.titleAnnual
-    : copy.reactivation.title
+    : copy.reactivation.title,
 )
 const bannerBody = computed(() => {
   const bodies =
@@ -361,14 +315,14 @@ const bannerSegments = computed(() =>
     'date',
     'newPlan',
     'nextDate',
-    'amount'
+    'amount',
   ] as const).map((segment) => {
     if (segment.kind === 'text') return { text: segment.text, emphasis: false }
     if (segment.key === 'amount') {
       return { text: chargeDisplay.value, emphasis: true }
     }
     return { text: bannerValues.value[segment.key], emphasis: false }
-  })
+  }),
 )
 
 const newMonthlyUsd = computed(() => {
@@ -378,14 +332,14 @@ const newMonthlyUsd = computed(() => {
 const heroPrice = computed(() => newMonthlyUsd.value.toFixed(0))
 
 const annualTotalFormatted = computed(
-  () => `$${formatNumber(previewData.new_plan.price_cents / 100, locale)}`
+  () => `$${formatNumber(previewData.new_plan.price_cents / 100, locale)}`,
 )
 
 const refillCredits = computed(() =>
   formatNumber(
     newIsYearly.value ? plan.monthlyCredits * 12 : plan.monthlyCredits,
-    locale
-  )
+    locale,
+  ),
 )
 const refillLabel = computed(() => {
   if (isImmediate.value) {
@@ -401,13 +355,13 @@ const refillLabel = computed(() => {
 const billedLabel = computed(() =>
   newIsYearly.value
     ? copy.billedYearly(annualTotalFormatted.value)
-    : copy.billedMonthly
+    : copy.billedMonthly,
 )
 
 const planDetails = computed(() =>
   isImmediate.value
     ? [billedLabel.value, copy.switchesToday]
-    : [copy.startsOn(effectiveDateLabel.value)]
+    : [copy.startsOn(effectiveDateLabel.value)],
 )
 
 const refillNote = computed(() => {
@@ -425,9 +379,9 @@ const discounts = computed(() =>
         name: discount.name || discount.code,
         amount: discount.amount_off_cents
           ? `$${formatUsdFromCents(discount.amount_off_cents)}`
-          : ''
+          : '',
       }))
-    : []
+    : [],
 )
 
 const effectiveDateLabel = computed(() => formatDate(previewData.effective_at))
@@ -442,11 +396,11 @@ const bannerValues = computed(() => ({
   plan: currentPlanName,
   date: cancelAt.value ? formatDate(cancelAt.value) : '',
   newPlan: plan.name,
-  nextDate: nextPaymentDate.value ?? ''
+  nextDate: nextPaymentDate.value ?? '',
 }))
 
 const confirmTitle = computed(() =>
-  isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle
+  isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle,
 )
 const confirmCta = computed(() => {
   // Gated on isReactivating, like the banner and the emitted consent, so the
@@ -460,7 +414,7 @@ const confirmCta = computed(() => {
   return copy.reactivation.confirmButtonWithCharge(chargeDisplay.value)
 })
 const amountDueToday = computed(
-  () => formatAmountDueToday(previewData, locale) || copy.quoteUnavailable
+  () => formatAmountDueToday(previewData, locale) || copy.quoteUnavailable,
 )
 const renewalTerms = computed(() => {
   const amount = formatRenewalAmount(previewData, locale)

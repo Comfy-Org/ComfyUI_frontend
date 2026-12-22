@@ -1,4 +1,5 @@
-import type { IRangeWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IRangeWidget } from '@comfyorg/graph-model/widgets'
+
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 

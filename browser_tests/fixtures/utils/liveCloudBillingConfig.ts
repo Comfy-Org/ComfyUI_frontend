@@ -10,7 +10,9 @@ const originURL = z
   }, 'Use an origin without a path, query, credentials, or fragment')
   .transform((value) => new URL(value).origin)
 
-function getLiveCloudCustomerOrigin(cloudOrigin: string): string | undefined {
+export function getLiveCloudCustomerOrigin(
+  cloudOrigin: string,
+): string | undefined {
   if (cloudOrigin === 'https://testcloud.comfy.org')
     return 'https://testapi.comfy.org'
   if (cloudOrigin === 'https://stagingcloud.comfy.org')
@@ -25,7 +27,7 @@ export const liveCloudBillingConfigSchema = z
     PLAYWRIGHT_TEST_URL: originURL,
     PLAYWRIGHT_SETUP_API_URL: originURL,
     CLOUD_ACCOUNT_EMAIL: z.string().email(),
-    CLOUD_ACCOUNT_PASSWORD: z.string().min(1)
+    CLOUD_ACCOUNT_PASSWORD: z.string().min(1),
   })
   .superRefine((config, ctx) => {
     if (!URL.canParse(config.PLAYWRIGHT_TEST_URL)) return
@@ -40,19 +42,19 @@ export const liveCloudBillingConfigSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['PLAYWRIGHT_TEST_URL'],
-        message: 'Use localhost or the selected sandbox origin'
+        message: 'Use localhost or the selected sandbox origin',
       })
     }
   })
   .transform((config, ctx) => {
     const customerOrigin = getLiveCloudCustomerOrigin(
-      config.PLAYWRIGHT_SETUP_API_URL
+      config.PLAYWRIGHT_SETUP_API_URL,
     )
     if (!customerOrigin) {
       ctx.addIssue({
         code: 'custom',
         path: ['PLAYWRIGHT_SETUP_API_URL'],
-        message: 'Use a Cloud test, staging, or PR preview origin'
+        message: 'Use a Cloud test, staging, or PR preview origin',
       })
       return z.NEVER
     }
@@ -69,7 +71,7 @@ export function loadLiveCloudBillingConfig() {
     throw new Error(
       `Cloud billing prerequisites: ${result.error.issues
         .map((issue) => issue.path.join('.'))
-        .join(', ')}. See docs/testing/cloud-billing-e2e.md.`
+        .join(', ')}. See docs/testing/cloud-billing-e2e.md.`,
     )
   }
   return result.data

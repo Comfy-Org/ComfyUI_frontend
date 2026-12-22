@@ -1,4 +1,5 @@
-import type { IMarkdownWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IMarkdownWidget } from '@comfyorg/graph-model/widgets'
+
 import { VueOnlyWidget } from './VueOnlyWidget'
 
 /**

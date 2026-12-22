@@ -10,12 +10,15 @@ type VisitedNode<K extends keyof Visitor> = Parameters<
 type Expression = VisitedNode<'LogicalExpression'>['left']
 type AstNode = Expression['parent']
 type Ternary = VisitedNode<'ConditionalExpression'>
+type Member = Extract<AstNode, { type: 'MemberExpression' }>
 
 const CAPABILITY_SOURCES: ReadonlySet<string> = new Set([
-  'useBillingCapabilities'
+  'useBillingCapabilities',
 ])
 const CAPABILITY_BINDING = /^can[A-Z]\w*$/
 const CAPABILITY_FIELD = /^can_[a-z_]+$/
+const CAPABILITY_DETAIL = /(?:Refusal|Denial|Reason)$/
+const SERVER_FACT_OWNER = /^(?:\w*Facts|facts|\w*Capabilities|capabilities)$/
 const PENDING_FACT_WRAPPER = 'pendingServerFact'
 const LOCAL_UI_STATE: ReadonlySet<string> = new Set([
   'isLoading',
@@ -43,7 +46,7 @@ const LOCAL_UI_STATE: ReadonlySet<string> = new Set([
   'isReady',
   'hasResolvedCapabilities',
   'snapshotAuthoritative',
-  'isHiddenOnSection'
+  'isHiddenOnSection',
 ])
 
 const LOCAL_STATE_RECORDS: ReadonlySet<string> = new Set(['failed'])
@@ -56,7 +59,7 @@ const CHOSEN_ROLES: ReadonlySet<string> = new Set([
   'targetRole',
   'selectedRole',
   'newRole',
-  'nextRole'
+  'nextRole',
 ])
 const isRoleField = (field: string) =>
   ROLE_FIELD.test(field) && !CHOSEN_ROLES.has(field)
@@ -67,7 +70,7 @@ const SERVER_TIERS: Record<SubscriptionTier, true> = {
   PRO: true,
   FOUNDERS_EDITION: true,
   TEAM: true,
-  ENTERPRISE: true
+  ENTERPRISE: true,
 }
 const isServerTier = (literal: string) => Object.hasOwn(SERVER_TIERS, literal)
 const anyString = () => true
@@ -78,22 +81,23 @@ const COMPARED_FACTS: ReadonlyMap<string, (literal: string) => boolean> =
     ['billingStatus', anyString],
     ['subscriptionStatus', anyString],
     ['billing_status', anyString],
-    ['subscription_status', anyString]
+    ['subscription_status', anyString],
   ])
 const EQUALITY_OPERATORS: ReadonlySet<string> = new Set([
   '===',
   '!==',
   '==',
-  '!='
+  '!=',
 ])
 const ROLE_FALLBACK_OPERATORS: ReadonlySet<string> = new Set(['??', '||'])
 const SERVER_MESSAGE_NAME = /message$/i
 // Text matching is reported where the receiver is a server execution or API
 // error; elsewhere `message` is usually a browser or library error.
-const SERVER_MESSAGE_FILE = /(?:^|\/)src\/platform\/errorCatalog\//
+const SERVER_MESSAGE_FILE =
+  /(?:^|\/)src\/platform\/workflowErrors\/errorCatalog\//
 
 export const GUIDANCE =
-  "Render the server fact as received. If the UI needs a fact the API does not emit, open a backend ticket and wrap the interim expression in pendingServerFact('BE-xxxx', ...). See docs/adr/API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md"
+  "Render the server fact as received. If the UI needs a fact the API does not emit, open a backend ticket and wrap the interim expression in pendingServerFact('BE-xxxx', ...). See docs/adr/API-SERVER-FACTS-server-facts-are-rendered-not-derived.md"
 
 function unwrap(node: AstNode): AstNode {
   switch (node.type) {
@@ -155,7 +159,11 @@ function childNodes(node: AstNode): AstNode[] {
   return Object.entries(node)
     .filter(([key]) => key !== 'parent')
     .flatMap(([, value]: [string, unknown]) =>
-      Array.isArray(value) ? value.filter(isNode) : isNode(value) ? [value] : []
+      Array.isArray(value)
+        ? value.filter(isNode)
+        : isNode(value)
+          ? [value]
+          : [],
     )
 }
 
@@ -179,7 +187,7 @@ function logicalOperands(node: AstNode): AstNode[] {
   return expression.type === 'LogicalExpression'
     ? [
         ...logicalOperands(expression.left),
-        ...logicalOperands(expression.right)
+        ...logicalOperands(expression.right),
       ]
     : [expression]
 }
@@ -205,19 +213,19 @@ function destructuredCapabilities(pattern: ObjectPattern): string[] {
     CAPABILITY_BINDING.test(property.key.name) &&
     property.value.type === 'Identifier'
       ? [property.value.name]
-      : []
+      : [],
   )
 }
 
 const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
   'FunctionExpression',
-  'FunctionDeclaration'
+  'FunctionDeclaration',
 ])
 const REFERENCE_TYPES: ReadonlySet<string> = new Set([
   'Identifier',
   'MemberExpression',
-  'CallExpression'
+  'CallExpression',
 ])
 const BOOLEAN_OPERATORS: ReadonlySet<string> = new Set([
   '!',
@@ -230,7 +238,7 @@ const BOOLEAN_OPERATORS: ReadonlySet<string> = new Set([
   '>',
   '>=',
   'in',
-  'instanceof'
+  'instanceof',
 ])
 
 type FunctionLike =
@@ -404,7 +412,7 @@ function impliesCapability(node: AstNode, isCapability: IsCapability): boolean {
 
 function isDisabledWithoutCapability(
   node: AstNode,
-  isCapability: IsCapability
+  isCapability: IsCapability,
 ): boolean {
   const inner = negated(node)
   if (inner) return impliesCapability(inner, isCapability)
@@ -413,14 +421,14 @@ function isDisabledWithoutCapability(
     expression.type === 'LogicalExpression' &&
     expression.operator === '||' &&
     oneSideIsLocal(expression, (side) =>
-      isDisabledWithoutCapability(side, isCapability)
+      isDisabledWithoutCapability(side, isCapability),
     )
   )
 }
 
 function oneSideIsLocal(
   { left, right }: Extract<AstNode, { type: 'LogicalExpression' }>,
-  narrows: (side: AstNode) => boolean
+  narrows: (side: AstNode) => boolean,
 ): boolean {
   return (
     (narrows(left) && isLocalUiState(right)) ||
@@ -431,6 +439,7 @@ function oneSideIsLocal(
 function memberPath(node: AstNode): string | undefined {
   const expression = unwrap(node)
   if (expression.type === 'Identifier') return expression.name
+  if (expression.type === 'ThisExpression') return 'this'
   if (expression.type !== 'MemberExpression' || expression.computed) {
     return undefined
   }
@@ -438,6 +447,52 @@ function memberPath(node: AstNode): string | undefined {
   return object === undefined
     ? undefined
     : `${object}.${expression.property.name}`
+}
+
+function isCapabilityMemberName(property: string): boolean {
+  return CAPABILITY_BINDING.test(property) && !CAPABILITY_DETAIL.test(property)
+}
+
+function isFactObjectCapability(node: AstNode): boolean {
+  if (node.type !== 'MemberExpression' || node.computed) return false
+  return (
+    isCapabilityMemberName(node.property.name) &&
+    SERVER_FACT_OWNER.test(factName(node.object) ?? '')
+  )
+}
+
+function isCapabilityDetail(node: AstNode): boolean {
+  return (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    CAPABILITY_BINDING.test(node.property.name) &&
+    CAPABILITY_DETAIL.test(node.property.name)
+  )
+}
+
+function memberKey(member: Member): string | undefined {
+  if (member.computed) return undefined
+  const holder = memberPath(member.object)
+  return holder && `${holder}.${member.property.name}`
+}
+
+function isFactObjectField(node: AstNode): boolean {
+  return (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    CAPABILITY_BINDING.test(node.property.name) &&
+    SERVER_FACT_OWNER.test(factName(node.object) ?? '')
+  )
+}
+
+function combinesFactObjectCapabilities(operands: AstNode[]): boolean {
+  const fields = operands.flatMap(
+    (operand) =>
+      capabilityMember(negated(operand) ?? operand, isFactObjectField) ?? [],
+  )
+  return (
+    fields.length >= 2 && fields.some((field) => !isCapabilityDetail(field))
+  )
 }
 
 interface LiteralDefault {
@@ -448,7 +503,7 @@ interface LiteralDefault {
 
 function literalDefault({
   consequent,
-  alternate
+  alternate,
 }: Ternary): LiteralDefault | undefined {
   const consequentTruthy = literalTruthiness(consequent)
   if (consequentTruthy !== undefined) {
@@ -470,18 +525,26 @@ function isNarrowedTernary(node: Ternary, isCapability: IsCapability): boolean {
     : impliesCapability(fallback.other, isCapability)
 }
 
-function capabilityOwner(
+function capabilityMember(
   node: AstNode,
-  isCapability: IsCapability
-): string | undefined {
+  isCapability: IsCapability,
+): Member | undefined {
   const expression = unwrap(node)
   if (expression.type !== 'MemberExpression' || expression.computed) {
     return undefined
   }
   if (expression.property.name === 'value') {
-    return capabilityOwner(expression.object, isCapability)
+    return capabilityMember(expression.object, isCapability)
   }
-  return isCapability(expression) ? memberPath(expression.object) : undefined
+  return isCapability(expression) ? expression : undefined
+}
+
+function capabilityOwner(
+  node: AstNode,
+  isCapability: IsCapability,
+): string | undefined {
+  const member = capabilityMember(node, isCapability)
+  return member && memberPath(member.object)
 }
 
 // `caps ? caps.can_top_up : false` is `caps?.can_top_up ?? false`.
@@ -502,13 +565,13 @@ export const noCapabilityRecombination: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Prevent combining a server capability with other client state'
+        'Prevent combining a server capability with other client state',
     },
     schema: [],
     messages: {
       combined: `A server capability is combined with other state through \`{{operator}}\`. Only local UI state may narrow it, as in \`canTopUp && !isLoading\`. ${GUIDANCE}`,
-      chosen: `A server capability is chosen by a client-side condition. ${GUIDANCE}`
-    }
+      chosen: `A server capability is chosen by a client-side condition. ${GUIDANCE}`,
+    },
   },
   create(context) {
     const capabilityBindings = new Set<string>()
@@ -520,9 +583,33 @@ export const noCapabilityRecombination: Rule = {
       const property = node.property.name
       return (
         CAPABILITY_FIELD.test(property) ||
-        (CAPABILITY_BINDING.test(property) &&
+        (isCapabilityMemberName(property) &&
           capabilityObjects.has(factName(node.object) ?? ''))
       )
+    }
+
+    const isPairableCapability = (node: AstNode): boolean =>
+      isCapabilityReference(node) || isFactObjectCapability(node)
+
+    const capabilityKeys = (operands: AstNode[]): Set<string> =>
+      new Set(
+        operands.flatMap((operand) => {
+          const member = capabilityMember(
+            negated(operand) ?? operand,
+            isPairableCapability,
+          )
+          const key = member && memberKey(member)
+          return key ?? []
+        }),
+      )
+
+    const isDetailOfPairedCapability = (
+      operand: AstNode,
+      paired: Set<string>,
+    ): boolean => {
+      const detail = capabilityMember(operand, isCapabilityDetail)
+      const key = detail && memberKey(detail)?.replace(CAPABILITY_DETAIL, '')
+      return key !== undefined && paired.has(key)
     }
 
     const isCapabilitySource = (init: AstNode | null): boolean =>
@@ -569,7 +656,7 @@ export const noCapabilityRecombination: Rule = {
             !property.computed &&
             property.key.type === 'Identifier' &&
             CAPABILITY_BINDING.test(property.key.name) &&
-            containsCapability(property.value)
+            containsCapability(property.value),
         )
       )
     }
@@ -588,7 +675,7 @@ export const noCapabilityRecombination: Rule = {
       if (values.some(isCapabilityRecord)) capabilityObjects.add(name)
       else if (
         joinKinds(
-          values.map((value) => valueKind(value, isCapabilityValue))
+          values.map((value) => valueKind(value, isCapabilityValue)),
         ) === 'boolean'
       ) {
         capabilityBindings.add(name)
@@ -609,10 +696,17 @@ export const noCapabilityRecombination: Rule = {
       LogicalExpression(node) {
         if (unwrap(node.parent).type === 'LogicalExpression') return
         const operands = logicalOperands(node)
-        const factOperands = operands.filter((operand) => !isLiteral(operand))
+        const paired = capabilityKeys(operands)
+        const factOperands = operands.filter(
+          (operand) =>
+            !isLiteral(operand) && !isDetailOfPairedCapability(operand, paired),
+        )
         if (
           factOperands.length < 2 ||
-          !operands.some(containsCapability) ||
+          !(
+            operands.some(containsCapability) ||
+            combinesFactObjectCapabilities(factOperands)
+          ) ||
           onlyNarrowedByLocalState(node) ||
           isInsidePendingFact(node)
         ) {
@@ -621,15 +715,15 @@ export const noCapabilityRecombination: Rule = {
         context.report({
           node,
           messageId: 'combined',
-          data: { operator: node.operator }
+          data: { operator: node.operator },
         })
       },
       ConditionalExpression(node) {
         if (isUnchosenCapability(node)) return
         context.report({ node, messageId: 'chosen' })
-      }
+      },
     }
-  }
+  },
 }
 
 type Binary = Extract<AstNode, { type: 'BinaryExpression' }>
@@ -730,7 +824,7 @@ const STATUS_FIELDS: ReadonlySet<string> = new Set([
   'billingStatus',
   'subscriptionStatus',
   'billing_status',
-  'subscription_status'
+  'subscription_status',
 ])
 
 function logicalRoot(node: AstNode): AstNode {
@@ -760,7 +854,7 @@ function isStatusReadAsIs(node: Binary, { field, path }: FactComparison) {
     logicalOperands(root).every(
       (operand) =>
         operand.type === 'BinaryExpression' &&
-        factComparison(operand)?.path === path
+        factComparison(operand)?.path === path,
     ) && branchesOnValue(root)
   )
 }
@@ -780,18 +874,18 @@ export const noServerFactLiterals: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Prevent deriving gates from server role, tier, status or message literals'
+        'Prevent deriving gates from server role, tier, status or message literals',
     },
     schema: [],
     messages: {
       compared: `\`{{field}}\` is compared with the literal '{{literal}}'. ${GUIDANCE}`,
       roleFallback: `A missing role falls back to '{{literal}}'. ${GUIDANCE}`,
-      messageMatch: `A server message is matched as text. ${GUIDANCE}`
-    }
+      messageMatch: `A server message is matched as text. ${GUIDANCE}`,
+    },
   },
   create(context) {
     const matchesServerMessages = SERVER_MESSAGE_FILE.test(
-      context.filename.replaceAll('\\', '/')
+      context.filename.replaceAll('\\', '/'),
     )
     return {
       BinaryExpression(node) {
@@ -801,7 +895,7 @@ export const noServerFactLiterals: Rule = {
         context.report({
           node,
           messageId: 'compared',
-          data: { field, literal }
+          data: { field, literal },
         })
       },
       LogicalExpression(node) {
@@ -830,18 +924,21 @@ export const noServerFactLiterals: Rule = {
           return
         }
         context.report({ node, messageId: 'messageMatch' })
-      }
+      },
     }
-  }
+  },
 }
 
 const FACT_CONSTRUCTOR = 'receiveServerFact'
 const FACT_PROVIDERS = [
   /(?:^|\/)src\/platform\/serverFacts\/serverFact\.ts$/,
-  /(?:^|\/)src\/platform\/workspace\/composables\/useBillingCapabilities\.ts$/,
+  /(?:^|\/)src\/platform\/billing\/composables\/useBillingCapabilities\.ts$/,
+  /(?:^|\/)src\/platform\/billing\/composables\/useAutoTopUpTaxFacts\.ts$/,
+  /(?:^|\/)src\/platform\/account\/deletion\/accountDeletionApi\.ts$/,
+  /(?:^|\/)src\/platform\/billing\/taxExemption\/taxExemptionPort\.ts$/,
   /\.(?:test|spec|stories)\.ts$/,
   /(?:^|\/)__mocks__\//,
-  /(?:^|\/)src\/storybook\//
+  /(?:^|\/)src\/storybook\//,
 ]
 
 export const noStrayServerFactConstructor: Rule = {
@@ -849,12 +946,12 @@ export const noStrayServerFactConstructor: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Restrict receiveServerFact to the modules that decode an API response or answer a fact locally'
+        'Restrict receiveServerFact to the modules that decode an API response or answer a fact locally',
     },
     schema: [],
     messages: {
-      stray: `\`${FACT_CONSTRUCTOR}\` is used outside a fact provider. Only the module that decodes the API response, or a local provider listed in FACT_PROVIDERS, may mint a ServerFact; a gate receives it from there. ${GUIDANCE}`
-    }
+      stray: `\`${FACT_CONSTRUCTOR}\` is used outside a fact provider. Only the module that decodes the API response, or a local provider listed in FACT_PROVIDERS, may mint a ServerFact; a gate receives it from there. ${GUIDANCE}`,
+    },
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/')
@@ -877,9 +974,9 @@ export const noStrayServerFactConstructor: Rule = {
               : undefined
         if (name !== FACT_CONSTRUCTOR) return
         context.report({ node, messageId: 'stray' })
-      }
+      },
     }
-  }
+  },
 }
 
 export default {
@@ -887,6 +984,6 @@ export default {
   rules: {
     'no-capability-recombination': noCapabilityRecombination,
     'no-server-fact-literals': noServerFactLiterals,
-    'no-stray-server-fact-constructor': noStrayServerFactConstructor
-  }
+    'no-stray-server-fact-constructor': noStrayServerFactConstructor,
+  },
 }

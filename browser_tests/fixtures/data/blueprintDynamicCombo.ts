@@ -1,4 +1,4 @@
-import type { GlobalSubgraphData } from '@/scripts/api'
+import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
 import blueprint from '@e2e/../tools/devtools/subgraphs/test blueprint.json' with { type: 'json' }
 
 const data = structuredClone(blueprint)
@@ -9,6 +9,6 @@ export const dynamicComboBlueprints: Record<string, GlobalSubgraphData> = {
   dynamicCombo: {
     name: 'Dynamic combo blueprint',
     info: { node_pack: 'ComfyUI_devtools' },
-    data: JSON.stringify(data)
-  }
+    data: JSON.stringify(data),
+  },
 }

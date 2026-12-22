@@ -6,20 +6,19 @@ let restoreFocusOnMount = false
 </script>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { ViewMode } from '@comfyorg/graph-model/appMode'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { snakeCase } from 'es-toolkit'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Menu from '@/components/ui/menu/Menu.vue'
-import { useNewMenuItemIndicator } from '@/composables/useNewMenuItemIndicator'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
-import { useKeybindingStore } from '@/platform/keybindings/keybindingStore'
-import { useTelemetry } from '@/platform/telemetry'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { useCommandStore } from '@/stores/commandStore'
-import type { ViewMode } from '@/utils/appMode'
 
 interface ViewModeSegment {
   mode: ViewMode
@@ -45,17 +44,14 @@ const appModeStore = useAppModeStore()
 
 const { menuItems } = useWorkflowActionsMenu(
   () => useCommandStore().execute('Comfy.RenameWorkflow'),
-  { isRoot: true }
-)
-const { hasUnseenItems, markAsSeen } = useNewMenuItemIndicator(
-  () => menuItems.value
+  { isRoot: true },
 )
 
 function onMenuItemActivate(item: object) {
   if (!('id' in item) || typeof item.id !== 'string') return
   useTelemetry()?.trackUiButtonClicked({
     button_id: `workflow_actions_${snakeCase(item.id)}_clicked`,
-    element_group: 'workflow_actions'
+    element_group: 'workflow_actions',
   })
 }
 
@@ -75,21 +71,21 @@ const segments = computed<ViewModeSegment[]>(() =>
         label: t('breadcrumbsMenu.graph'),
         switchLabel: t('breadcrumbsMenu.enterNodeGraph'),
         switchTooltip:
-          t('breadcrumbsMenu.enterNodeGraph') + toggleShortcut.value
+          t('breadcrumbsMenu.enterNodeGraph') + toggleShortcut.value,
       },
       {
         mode: 'app',
         icon: 'icon-[lucide--panels-top-left]',
         label: t('breadcrumbsMenu.app'),
         switchLabel: t('breadcrumbsMenu.enterAppMode'),
-        switchTooltip: t('breadcrumbsMenu.enterAppMode') + toggleShortcut.value
-      }
+        switchTooltip: t('breadcrumbsMenu.enterAppMode') + toggleShortcut.value,
+      },
     ] as const
   ).map((seg) => ({
     ...seg,
     active: appModeStore.viewMode === seg.mode,
-    displayActive: appModeStore.displayViewMode === seg.mode
-  }))
+    displayActive: appModeStore.displayViewMode === seg.mode,
+  })),
 )
 
 // Display-inactive segment first (left), display-active last (right). The
@@ -102,10 +98,9 @@ const orderedSegments = computed(() => {
 function onOpenChange(open: boolean) {
   dropdownOpen.value = open
   if (!open) return
-  markAsSeen()
   useTelemetry()?.trackUiButtonClicked({
     button_id: source,
-    element_group: 'workflow_actions'
+    element_group: 'workflow_actions',
   })
 }
 
@@ -113,7 +108,7 @@ function switchMode() {
   dropdownOpen.value = false
   restoreFocusOnMount = true
   void useCommandStore().execute('Comfy.ToggleLinear', {
-    metadata: { source }
+    metadata: { source },
   })
 }
 
@@ -202,23 +197,23 @@ onMounted(async () => {
               :aria-expanded="seg.active ? dropdownOpen : undefined"
               :class="
                 cn(
-                  'relative flex h-8 items-center gap-0 rounded-lg font-normal transition-[background-color,color,transform] duration-200',
+                  'flex h-8 gap-0 rounded-lg font-normal transition-[background-color,color,transform] duration-200',
                   seg.displayActive
-                    ? 'bg-secondary pr-2 pl-2.5 text-foreground group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary'
-                    : 'w-8 justify-center bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    ? 'bg-secondary pr-2 pl-2.5 group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary'
+                    : 'w-8 text-muted-foreground hover:bg-secondary hover:text-foreground',
                 )
               "
               @click="onSegmentClick(seg, $event)"
               @keydown="onSegmentKeydown(seg, $event)"
             >
-              <i :class="cn('size-4 shrink-0', seg.icon)" aria-hidden="true" />
+              <i :class="seg.icon" aria-hidden="true" />
               <span
                 :class="
                   cn(
                     'grid transition-[grid-template-columns,opacity] duration-200',
                     seg.displayActive
                       ? 'ml-1.5 grid-cols-[1fr] opacity-100'
-                      : 'grid-cols-[0fr] opacity-0'
+                      : 'grid-cols-[0fr] opacity-0',
                   )
                 "
               >
@@ -227,16 +222,11 @@ onMounted(async () => {
                 >
                   {{ seg.label }}
                   <i
-                    class="ml-1 icon-[lucide--chevron-down] size-4 shrink-0 text-muted-foreground"
+                    class="ml-1 icon-[lucide--chevron-down] text-muted-foreground"
                     aria-hidden="true"
                   />
                 </span>
               </span>
-              <span
-                v-if="seg.active && hasUnseenItems"
-                aria-hidden="true"
-                class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary"
-              />
             </Button>
           </div>
         </TransitionGroup>

@@ -1,8 +1,9 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { sleep } from '@e2e/fixtures/utils/timing'
 
 const CLIP_NODE_COUNT = 2
@@ -11,18 +12,18 @@ const getClipNodesDragBox = async (comfyPage: ComfyPage) => {
   const clipNodes = await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
   expect(
     clipNodes,
-    'Default workflow is expected to contain exactly two CLIPTextEncode nodes'
+    'Default workflow is expected to contain exactly two CLIPTextEncode nodes',
   ).toHaveLength(CLIP_NODE_COUNT)
   const p1 = await clipNodes[0].getPosition()
   const p2 = await clipNodes[1].getPosition()
   const margin = 64
   const from = await comfyPage.canvasOps.toAbsolute({
     x: Math.min(p1.x, p2.x) - margin,
-    y: Math.min(p1.y, p2.y) - margin
+    y: Math.min(p1.y, p2.y) - margin,
   })
   const to = await comfyPage.canvasOps.toAbsolute({
     x: Math.max(p1.x, p2.x) + margin,
-    y: Math.max(p1.y, p2.y) + margin
+    y: Math.max(p1.y, p2.y) + margin,
   })
   return { from, to }
 }
@@ -35,36 +36,37 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       async ({ comfyPage }) => {
         const box = await comfyPage.canvas.boundingBox()
         expect(box, 'Canvas bounding box must be available').not.toBeNull()
-        // HUD is drawn ~80px tall along the bottom edge of the canvas; grab a
-        // comfortable 180px × 160px strip to catch it across viewports.
         const HUD_WIDTH = 180
         const HUD_HEIGHT = 160
-        const hudClip = {
+        const hudRect = {
           x: box!.x,
           y: box!.y + box!.height - HUD_HEIGHT,
           width: HUD_WIDTH,
-          height: HUD_HEIGHT
+          height: HUD_HEIGHT,
         }
 
         await test.step('Capture HUD region with setting off', async () => {
           await comfyPage.settings.setSetting('Comfy.Graph.CanvasInfo', false)
-          await comfyPage.canvasOps.resetView()
           await comfyPage.canvasOps.moveMouseToEmptyArea()
-          await expect(comfyPage.page).toHaveScreenshot(
+          await expectRegionScreenshot(
+            comfyPage.page,
+            [hudRect],
             'canvas-info-hud-off.png',
-            { clip: hudClip, maxDiffPixels: 100 }
+            { padding: 0, maxDiffPixels: 100 },
           )
         })
 
         await test.step('Capture HUD region with setting on', async () => {
           await comfyPage.settings.setSetting('Comfy.Graph.CanvasInfo', true)
           await comfyPage.canvasOps.moveMouseToEmptyArea()
-          await expect(comfyPage.page).toHaveScreenshot(
+          await expectRegionScreenshot(
+            comfyPage.page,
+            [hudRect],
             'canvas-info-hud-on.png',
-            { clip: hudClip, maxDiffPixels: 100 }
+            { padding: 0, maxDiffPixels: 100 },
           )
         })
-      }
+      },
     )
   })
 
@@ -74,12 +76,11 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
 
     test('Ctrl+Shift+drag zooms canvas when enabled', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting('Comfy.Graph.CtrlShiftZoom', true)
-      await comfyPage.canvasOps.resetView()
       const initialScale = await comfyPage.canvasOps.getScale()
 
       await comfyPage.canvasOps.ctrlShiftDrag(
         CTRL_SHIFT_DRAG_FROM,
-        CTRL_SHIFT_DRAG_TO
+        CTRL_SHIFT_DRAG_TO,
       )
 
       await expect
@@ -88,15 +89,14 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     })
 
     test('Ctrl+Shift+drag does not zoom when disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Graph.CtrlShiftZoom', false)
-      await comfyPage.canvasOps.resetView()
       const initialScale = await comfyPage.canvasOps.getScale()
 
       await comfyPage.canvasOps.ctrlShiftDrag(
         CTRL_SHIFT_DRAG_FROM,
-        CTRL_SHIFT_DRAG_TO
+        CTRL_SHIFT_DRAG_TO,
       )
 
       expect(await comfyPage.canvasOps.getScale()).toBeCloseTo(initialScale, 2)
@@ -123,7 +123,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     })
 
     test('defers selection to drag end when disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Graph.LiveSelection', false)
       const { from, to } = await getClipNodesDragBox(comfyPage)
@@ -146,7 +146,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     test('wheel zooms when set to zoom', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.MouseWheelScroll',
-        'zoom'
+        'zoom',
       )
       const initialScale = await comfyPage.canvasOps.getScale()
 
@@ -157,14 +157,14 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
 
       expect(await comfyPage.canvasOps.getScale()).not.toBeCloseTo(
         initialScale,
-        3
+        3,
       )
     })
 
     test('wheel pans when set to panning', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.MouseWheelScroll',
-        'panning'
+        'panning',
       )
       const initialScale = await comfyPage.canvasOps.getScale()
       const initialOffset = await comfyPage.canvasOps.getOffset()
@@ -178,7 +178,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       const offset = await comfyPage.canvasOps.getOffset()
       expect(
         Math.abs(offset[0] - initialOffset[0]) +
-          Math.abs(offset[1] - initialOffset[1])
+          Math.abs(offset[1] - initialOffset[1]),
       ).toBeGreaterThan(1)
     })
   })
@@ -197,7 +197,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
 
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.NavigationMode',
-        'standard'
+        'standard',
       )
       await comfyPage.workflow.reloadAndWaitForApp()
 
@@ -206,36 +206,36 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       expect(modeWrites).toContain('standard')
       expect(modeWrites).not.toContain('custom')
       expect(
-        await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
+        await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode'),
       ).toBe('standard')
     })
 
     test('picking custom leaves the overrides untouched', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Arrive on the standard pair first, so both overrides differ from their
       // defaults and a handler that rewrote them would be caught.
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.NavigationMode',
-        'standard'
+        'standard',
       )
 
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.NavigationMode',
-        'custom'
+        'custom',
       )
       await comfyPage.workflow.reloadAndWaitForApp()
 
       expect(
-        await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
+        await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode'),
       ).toBe('custom')
       expect(
         await comfyPage.settings.getSetting(
-          'Comfy.Canvas.LeftMouseClickBehavior'
-        )
+          'Comfy.Canvas.LeftMouseClickBehavior',
+        ),
       ).toBe('select')
       expect(
-        await comfyPage.settings.getSetting('Comfy.Canvas.MouseWheelScroll')
+        await comfyPage.settings.getSetting('Comfy.Canvas.MouseWheelScroll'),
       ).toBe('panning')
     })
 
@@ -243,29 +243,29 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     // record, so they load as their defaults — which describe a different mode.
     test.describe('stored without the override settings', () => {
       test.use({
-        initialSettings: { 'Comfy.Canvas.NavigationMode': 'standard' }
+        initialSettings: { 'Comfy.Canvas.NavigationMode': 'standard' },
       })
 
       test('keeps the stored preset through load', async ({ comfyPage }) => {
         expect(
-          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
+          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode'),
         ).toBe('standard')
       })
 
       // Reads the server, not the store: the migration is idempotent, so an
       // in-memory read passes whether or not the write ever landed.
       test('persists the stored preset to the overrides', async ({
-        comfyPage
+        comfyPage,
       }) => {
         expect(
           await comfyPage.settings.getPersistedSetting(
-            'Comfy.Canvas.LeftMouseClickBehavior'
-          )
+            'Comfy.Canvas.LeftMouseClickBehavior',
+          ),
         ).toBe('select')
         expect(
           await comfyPage.settings.getPersistedSetting(
-            'Comfy.Canvas.MouseWheelScroll'
-          )
+            'Comfy.Canvas.MouseWheelScroll',
+          ),
         ).toBe('panning')
       })
     })
@@ -275,12 +275,12 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     // unrecoverable, so this pins the no-op as deliberate.
     test.describe('already demoted to custom', () => {
       test.use({
-        initialSettings: { 'Comfy.Canvas.NavigationMode': 'custom' }
+        initialSettings: { 'Comfy.Canvas.NavigationMode': 'custom' },
       })
 
       test('is left as custom', async ({ comfyPage }) => {
         expect(
-          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
+          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode'),
         ).toBe('custom')
       })
     })
@@ -289,27 +289,27 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       test.use({
         initialSettings: {
           'Comfy.Canvas.NavigationMode': 'standard',
-          'Comfy.Canvas.MouseWheelScroll': 'zoom'
-        }
+          'Comfy.Canvas.MouseWheelScroll': 'zoom',
+        },
       })
 
       test('fills the gap without overwriting the stored override', async ({
-        comfyPage
+        comfyPage,
       }) => {
         expect(
           await comfyPage.settings.getSetting(
-            'Comfy.Canvas.LeftMouseClickBehavior'
-          )
+            'Comfy.Canvas.LeftMouseClickBehavior',
+          ),
         ).toBe('select')
         expect(
-          await comfyPage.settings.getSetting('Comfy.Canvas.MouseWheelScroll')
+          await comfyPage.settings.getSetting('Comfy.Canvas.MouseWheelScroll'),
         ).toBe('zoom')
 
         // select + zoom is no preset, so demoting the mode is correct here.
         // Overwriting the stored 'zoom' to match the mode instead would
         // discard a real preference, which is the bug this all started as.
         expect(
-          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode')
+          await comfyPage.settings.getSetting('Comfy.Canvas.NavigationMode'),
         ).toBe('custom')
       })
     })
@@ -317,41 +317,39 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
 
   test.describe('Comfy.Canvas.LeftMouseClickBehavior', () => {
     test('override to panning makes empty left-drag pan the canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await test.step("Flip to 'select' then back to 'panning' (NavigationMode→custom)", async () => {
         await comfyPage.settings.setSetting(
           'Comfy.Canvas.LeftMouseClickBehavior',
-          'select'
+          'select',
         )
         await comfyPage.settings.setSetting(
           'Comfy.Canvas.LeftMouseClickBehavior',
-          'panning'
+          'panning',
         )
       })
-
-      await comfyPage.canvasOps.resetView()
 
       const initialOffset = await comfyPage.canvasOps.getOffset()
       await comfyPage.canvasOps.dragAndDrop(
         { x: 200, y: 300 },
-        { x: 400, y: 500 }
+        { x: 400, y: 500 },
       )
       const offset = await comfyPage.canvasOps.getOffset()
 
       expect(
         Math.abs(offset[0] - initialOffset[0]) +
-          Math.abs(offset[1] - initialOffset[1])
+          Math.abs(offset[1] - initialOffset[1]),
       ).toBeGreaterThan(50)
       expect(await comfyPage.nodeOps.getSelectedGraphNodesCount()).toBe(0)
     })
 
     test('override to select turns empty left-drag into a selection rectangle', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Canvas.LeftMouseClickBehavior',
-        'select'
+        'select',
       )
       const { from, to } = await getClipNodesDragBox(comfyPage)
 
@@ -372,7 +370,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     const nudgeAt = async (
       comfyPage: ComfyPage,
       pos: { x: number; y: number },
-      opts: { dx: number; dy: number }
+      opts: { dx: number; dy: number },
     ) => {
       const abs = await comfyPage.canvasOps.toAbsolute(pos)
       await comfyPage.page.mouse.move(abs.x, abs.y)
@@ -383,17 +381,17 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     }
 
     test('DoubleClickTime controls whether two clicks open the title editor', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Node.DoubleClickTitleToEdit',
-        true
+        true,
       )
       const clipNodes =
         await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
       expect(
         clipNodes,
-        'Default workflow must have CLIPTextEncode nodes'
+        'Default workflow must have CLIPTextEncode nodes',
       ).toHaveLength(CLIP_NODE_COUNT)
       const titlePos = await clipNodes[0].getTitlePosition()
       const CLICK_GAP_MS = 200
@@ -401,7 +399,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       await test.step(`Gap (${CLICK_GAP_MS}ms) exceeds DoubleClickTime → editor stays hidden`, async () => {
         await comfyPage.settings.setSetting(
           'Comfy.Pointer.DoubleClickTime',
-          100
+          100,
         )
         await comfyPage.canvasOps.mouseClickAt(titlePos)
         await sleep(CLICK_GAP_MS)
@@ -412,7 +410,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
       await test.step(`Gap (${CLICK_GAP_MS}ms) within DoubleClickTime → editor opens`, async () => {
         await comfyPage.settings.setSetting(
           'Comfy.Pointer.DoubleClickTime',
-          1000
+          1000,
         )
         await comfyPage.canvasOps.mouseClickAt(titlePos)
         await sleep(CLICK_GAP_MS)
@@ -422,7 +420,7 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
     })
 
     test('ClickDrift governs the click-vs-drag distance threshold', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = (
         await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
@@ -445,29 +443,36 @@ test.describe('Canvas settings', { tag: '@canvas' }, () => {
         await nudgeAt(comfyPage, titlePos, { dx: NUDGE, dy: NUDGE })
         const after = await node.getPosition()
         expect(
-          Math.abs(after.x - before.x) + Math.abs(after.y - before.y)
+          Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
         ).toBeGreaterThan(0)
       })
     })
   })
 
   test.describe('LiteGraph.Canvas.MaximumFps', () => {
-    // Behavioural FPS counting via rAF is not reliable under Playwright
-    // (CI jitter, background throttling, canvas-idle behaviour). Assert the
-    // render-loop throttle value instead — that is what actually governs
-    // frame cadence.
-    const getFrameGap = (comfyPage: ComfyPage) =>
-      comfyPage.page.evaluate(() => window.app!.canvas.maximumFps * 1000)
-
-    test('caps the render loop frame gap', async ({ comfyPage }) => {
+    test('updates and removes the render loop FPS cap', async ({
+      comfyPage,
+    }) => {
       await comfyPage.settings.setSetting('LiteGraph.Canvas.MaximumFps', 30)
-      await expect.poll(() => getFrameGap(comfyPage)).toBeCloseTo(1000 / 30, 1)
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() => window.app!.canvas.maximumFps),
+        )
+        .toBeCloseTo(30, 5)
 
       await comfyPage.settings.setSetting('LiteGraph.Canvas.MaximumFps', 60)
-      await expect.poll(() => getFrameGap(comfyPage)).toBeCloseTo(1000 / 60, 1)
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() => window.app!.canvas.maximumFps),
+        )
+        .toBeCloseTo(60, 5)
 
       await comfyPage.settings.setSetting('LiteGraph.Canvas.MaximumFps', 0)
-      await expect.poll(() => getFrameGap(comfyPage)).toBe(0)
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() => window.app!.canvas.maximumFps),
+        )
+        .toBe(0)
     })
   })
 })

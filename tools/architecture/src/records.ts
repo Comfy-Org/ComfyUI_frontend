@@ -27,19 +27,57 @@ export interface ArchitectureConfiguration {
   warnings: ArchitectureWarning[]
 }
 
-function listSourceFiles(repositoryRoot: string): Outcome<string[]> {
-  const entries = listDirectory(repositoryRoot, 'src', true)
-  if (!entries.ok) return entries
+function sourceRoots(repositoryRoot: string): Outcome<string[]> {
+  const workspaces = ['packages', 'tools']
+    .filter((directory) => existsSync(join(repositoryRoot, directory)))
+    .map((directory) => ({
+      directory,
+      entries: listDirectory(repositoryRoot, directory, false),
+    }))
+  const errors = workspaces.flatMap(({ entries }) =>
+    entries.ok ? [] : entries.errors,
+  )
+  if (errors.length) return { ok: false, errors }
   return {
     ok: true,
-    value: entries.value
-      .map((filename) => `src/${filename}`)
-      .filter((filename) => SOURCE_FILE.test(filename))
-      .sort()
+    value: [
+      'src',
+      ...workspaces
+        .flatMap(({ directory, entries }) =>
+          entries.ok
+            ? entries.value.map((name) => `${directory}/${name}/src`)
+            : [],
+        )
+        .filter((root) => existsSync(join(repositoryRoot, root))),
+    ],
   }
 }
 
-export function matchesModulePath(filename: string, path: string): boolean {
+function listSourceFiles(repositoryRoot: string): Outcome<string[]> {
+  const roots = sourceRoots(repositoryRoot)
+  if (!roots.ok) return roots
+  const listed = roots.value.map((root) => ({
+    root,
+    entries: listDirectory(repositoryRoot, root, true),
+  }))
+  const errors = listed.flatMap(({ entries }) =>
+    entries.ok ? [] : entries.errors,
+  )
+  if (errors.length) return { ok: false, errors }
+  return {
+    ok: true,
+    value: listed
+      .flatMap(({ root, entries }) =>
+        entries.ok
+          ? entries.value.map((filename) => `${root}/${filename}`)
+          : [],
+      )
+      .filter((filename) => SOURCE_FILE.test(filename))
+      .sort(),
+  }
+}
+
+function matchesModulePath(filename: string, path: string): boolean {
   return path.endsWith('/**')
     ? filename.startsWith(path.slice(0, -2))
     : filename === path
@@ -65,28 +103,88 @@ export const modulesBySpecificity = (records: DomainRecord[]): Claim[] =>
     .flatMap((record) => record.modules.map((module) => ({ record, module })))
     .toSorted((a, b) => specificity(b.module.path) - specificity(a.module.path))
 
+const TEST_FILE = /\.test\.tsx?$/
+
+function isFileModule({ module }: Claim) {
+  return !module.path.endsWith('/**') && !TEST_FILE.test(module.path)
+}
+
+function withoutExtension(path: string) {
+  return path.replace(/\.[^./]+$/, '')
+}
+
+function subjectOf(
+  test: string,
+  fileModules: Claim[],
+  sourceStems: Set<string>,
+): Claim | undefined {
+  const stem = test.replace(TEST_FILE, '')
+  if (sourceStems.has(stem))
+    return fileModules.find(
+      ({ module }) => withoutExtension(module.path) === stem,
+    )
+  return fileModules
+    .filter(({ module }) =>
+      test.startsWith(`${withoutExtension(module.path)}.`),
+    )
+    .toSorted((a, b) => b.module.path.length - a.module.path.length)[0]
+}
+
+function sourceStemsOf(sourceFiles: string[]) {
+  return new Set(
+    sourceFiles
+      .filter((file) => !TEST_FILE.test(file))
+      .map((file) => withoutExtension(file)),
+  )
+}
+
+function withSubjectTests(
+  records: DomainRecord[],
+  sourceFiles: string[],
+  sourceStems: Set<string>,
+): DomainRecord[] {
+  const named = new Set(
+    records.flatMap(({ modules }) => modules.map(({ path }) => path)),
+  )
+  const fileModules = modulesBySpecificity(records).filter(isFileModule)
+  const implied = new Map<Module, Module[]>()
+  for (const test of sourceFiles) {
+    if (!TEST_FILE.test(test) || named.has(test)) continue
+    const subject = subjectOf(test, fileModules, sourceStems)
+    if (!subject) continue
+    implied.set(subject.module, [
+      ...(implied.get(subject.module) ?? []),
+      { path: test },
+    ])
+  }
+  return records.map((record) => ({
+    ...record,
+    modules: record.modules.flatMap((module) => [
+      module,
+      ...(implied.get(module) ?? []),
+    ]),
+  }))
+}
+
 export const contains = (outer: string, inner: string) =>
   outer !== inner &&
   outer.endsWith('/**') &&
   inner.startsWith(outer.slice(0, -2))
-
-export const sameRole = (a: Claim, b: Claim) =>
-  a.record === b.record && a.module.role === b.module.role
 
 /**
  * Maps each file to the most specific module path that matches it, so a
  * directory can claim everything below it while nested paths override parts
  * of it.
  */
-export function claimFiles(
+function claimFiles(
   records: DomainRecord[],
-  files: string[]
+  files: string[],
 ): Map<string, Claim> {
   const modules = modulesBySpecificity(records)
   const claims = new Map<string, Claim>()
   for (const file of files) {
     const claim = modules.find(({ module }) =>
-      matchesModulePath(file, module.path)
+      matchesModulePath(file, module.path),
     )
     if (claim) claims.set(file, claim)
   }
@@ -96,23 +194,23 @@ export function claimFiles(
 function parseFile<T>(
   repositoryRoot: string,
   filename: string,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
 ): Outcome<T> {
   const json = readJson(repositoryRoot, filename)
   if (!json.ok) return json
   const result = schema.safeParse(json.value)
   if (result.success) return { ok: true, value: result.data }
   const issues = result.error.issues.map(
-    ({ path, message }) => `  ${path.join('.') || '(root)'}: ${message}`
+    ({ path, message }) => `  ${path.join('.') || '(root)'}: ${message}`,
   )
   return {
     ok: false,
-    errors: [`${filename} is invalid:\n${issues.join('\n')}`]
+    errors: [`${filename} is invalid:\n${issues.join('\n')}`],
   }
 }
 
 function loadRecordFiles(
-  repositoryRoot: string
+  repositoryRoot: string,
 ): Outcome<{ filename: string; record: DomainRecord }[]> {
   const entries = listDirectory(repositoryRoot, RECORDS_DIRECTORY, false)
   if (!entries.ok) return entries
@@ -122,17 +220,17 @@ function loadRecordFiles(
     .map((name) => `${RECORDS_DIRECTORY}/${name}`)
     .map((filename) => ({
       filename,
-      record: parseFile(repositoryRoot, filename, domainRecordSchema)
+      record: parseFile(repositoryRoot, filename, domainRecordSchema),
     }))
   const errors = parsed.flatMap(({ record }) =>
-    record.ok ? [] : record.errors
+    record.ok ? [] : record.errors,
   )
   if (errors.length) return { ok: false, errors }
   return {
     ok: true,
     value: parsed.flatMap(({ filename, record }) =>
-      record.ok ? [{ filename, record: record.value }] : []
-    )
+      record.ok ? [{ filename, record: record.value }] : [],
+    ),
   }
 }
 
@@ -141,23 +239,15 @@ function duplicates(values: string[]): string[] {
 }
 
 function referenceErrors(records: DomainRecord[]): string[] {
-  const ids = new Set(records.map(({ id }) => id))
-  return [
-    ...duplicates(records.map(({ id }) => id)).map(
-      (id) => `Domain id ${id} is declared more than once`
-    ),
-    ...records.flatMap((record) =>
-      [...record.allowedDependencies, ...record.allowedConsumers]
-        .filter((id) => !ids.has(id))
-        .map((id) => `${record.id} references unknown domain ${id}`)
-    )
-  ]
+  return duplicates(records.map(({ id }) => id)).map(
+    (id) => `Domain id ${id} is declared more than once`,
+  )
 }
 
 function stalePathWarnings(
   records: { filename: string; record: DomainRecord }[],
   sourceFiles: string[],
-  claims: Map<string, Claim>
+  claims: Map<string, Claim>,
 ): ArchitectureWarning[] {
   const claimed = new Set([...claims.values()].map(({ module }) => module))
   return records.flatMap(({ filename, record }) =>
@@ -167,33 +257,73 @@ function stalePathWarnings(
         message: sourceFiles.some((f) => matchesModulePath(f, path))
           ? `${record.id} path claims no source files because more specific paths claim all of them: ${path}. Remove it from ${filename}.`
           : `${record.id} path matches no source files: ${path}. Remove or update it in ${filename}.`,
-        file: filename
-      }))
+        file: filename,
+      })),
   )
 }
 
-/**
- * A path is redundant when the nearest path enclosing it has the same domain
- * and role: removing it hands its files to that path unchanged.
- */
 function redundantPathWarnings(
-  records: { filename: string; record: DomainRecord }[]
+  records: { filename: string; record: DomainRecord }[],
+  sourceFiles: string[],
+  sourceStems: Set<string>,
 ): ArchitectureWarning[] {
   const modules = modulesBySpecificity(records.map(({ record }) => record))
+  const fileModules = modules.filter(isFileModule)
+  const named = new Set(modules.map(({ module }) => module.path))
+  const prefixSubjects = new Set(
+    sourceFiles
+      .filter(
+        (test) =>
+          TEST_FILE.test(test) &&
+          !named.has(test) &&
+          !sourceStems.has(test.replace(TEST_FILE, '')),
+      )
+      .map((test) => subjectOf(test, fileModules, sourceStems)?.module),
+  )
   return records.flatMap(({ filename, record }) =>
     record.modules.flatMap((module) => {
       const outer = modules.find((enclosing) =>
-        contains(enclosing.module.path, module.path)
+        contains(enclosing.module.path, module.path),
       )
-      return outer && sameRole(outer, { record, module })
+      const subject =
+        TEST_FILE.test(module.path) &&
+        subjectOf(module.path, fileModules, sourceStems)
+      return outer &&
+        !subject &&
+        !prefixSubjects.has(module) &&
+        outer.record === record
         ? [
             {
-              message: `${record.id} path repeats the role of the enclosing ${outer.module.path}: ${module.path}. Remove it from ${filename}.`,
-              file: filename
-            }
+              message: `${record.id} path repeats the domain of the enclosing ${outer.module.path}: ${module.path}. Remove it from ${filename}.`,
+              file: filename,
+            },
           ]
         : []
-    })
+    }),
+  )
+}
+
+function redundantTestWarnings(
+  records: { filename: string; record: DomainRecord }[],
+  sourceStems: Set<string>,
+): ArchitectureWarning[] {
+  const fileModules = modulesBySpecificity(
+    records.map(({ record }) => record),
+  ).filter(isFileModule)
+  return records.flatMap(({ filename, record }) =>
+    record.modules
+      .filter(({ path }) => TEST_FILE.test(path))
+      .flatMap((module) => {
+        const subject = subjectOf(module.path, fileModules, sourceStems)
+        return subject?.record === record
+          ? [
+              {
+                message: `${record.id} path repeats the domain of its subject ${subject.module.path}: ${module.path}. Remove it from ${filename}.`,
+                file: filename,
+              },
+            ]
+          : []
+      }),
   )
 }
 
@@ -208,40 +338,40 @@ function overlapErrors(records: DomainRecord[]): string[] {
     .filter(([, domains]) => domains.length > 1)
     .map(
       ([path, domains]) =>
-        `${path} is claimed by more than one module: ${domains.join(', ')}`
+        `${path} is claimed by more than one module: ${domains.join(', ')}`,
     )
 }
 
 function referencedFileErrors(
   repositoryRoot: string,
   records: DomainRecord[],
-  claims: Map<string, Claim>
+  claims: Map<string, Claim>,
 ): string[] {
   return records.flatMap((record) => {
     const missing = [
       ...record.publicEntryPoints,
       ...record.characterizationScenarios.flatMap(({ checks }) => checks),
-      ...record.adrs
+      ...record.adrs,
     ].filter((filename) => !existsSync(join(repositoryRoot, filename)))
     return [
       ...missing.map(
-        (filename) => `${record.id} references missing file ${filename}`
+        (filename) => `${record.id} references missing file ${filename}`,
       ),
       ...record.publicEntryPoints
         .filter(
           (entry) =>
-            !missing.includes(entry) && claims.get(entry)?.record !== record
+            !missing.includes(entry) && claims.get(entry)?.record !== record,
         )
         .map(
           (entry) =>
-            `${record.id} public entry point is outside its modules: ${entry}`
-        )
+            `${record.id} public entry point is outside its modules: ${entry}`,
+        ),
     ]
   })
 }
 
 export function loadArchitectureConfiguration(
-  repositoryRoot: string
+  repositoryRoot: string,
 ): Outcome<ArchitectureConfiguration> {
   const recordFiles = loadRecordFiles(repositoryRoot)
   const ledger = parseFile(repositoryRoot, LEDGER_PATH, exceptionLedgerSchema)
@@ -250,19 +380,28 @@ export function loadArchitectureConfiguration(
     return {
       ok: false,
       errors: [recordFiles, ledger, sourceFiles].flatMap((outcome) =>
-        outcome.ok ? [] : outcome.errors
-      )
+        outcome.ok ? [] : outcome.errors,
+      ),
     }
-  const records = recordFiles.value.map(({ record }) => record)
+  const namedRecords = recordFiles.value.map(({ record }) => record)
+  const sourceStems = sourceStemsOf(sourceFiles.value)
+  const records = withSubjectTests(namedRecords, sourceFiles.value, sourceStems)
   const { exceptions } = ledger.value
   const claims = claimFiles(records, sourceFiles.value)
   const errors = [
-    ...referenceErrors(records),
-    ...overlapErrors(records),
-    ...referencedFileErrors(repositoryRoot, records, claims),
+    ...referenceErrors(namedRecords),
+    ...overlapErrors(namedRecords),
+    ...referencedFileErrors(
+      repositoryRoot,
+      records,
+      claimFiles(
+        records,
+        records.flatMap((record) => record.publicEntryPoints),
+      ),
+    ),
     ...duplicates(exceptions.map(({ id }) => id)).map(
-      (id) => `Exception id ${id} is declared more than once`
-    )
+      (id) => `Exception id ${id} is declared more than once`,
+    ),
   ]
   if (errors.length) return { ok: false, errors }
   return {
@@ -275,8 +414,13 @@ export function loadArchitectureConfiguration(
       unclassifiedFiles: sourceFiles.value.filter((file) => !claims.has(file)),
       warnings: [
         ...stalePathWarnings(recordFiles.value, sourceFiles.value, claims),
-        ...redundantPathWarnings(recordFiles.value)
-      ]
-    }
+        ...redundantPathWarnings(
+          recordFiles.value,
+          sourceFiles.value,
+          sourceStems,
+        ),
+        ...redundantTestWarnings(recordFiles.value, sourceStems),
+      ],
+    },
   }
 }

@@ -1,9 +1,8 @@
-import type { Page } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
+import type { Page } from '@playwright/test'
 
 /**
  * Default workflow widget inputs as [nodeId, widgetName] tuples.
@@ -23,7 +22,7 @@ const DEFAULT_INPUTS: [string, string][] = [
   ['3', 'sampler_name'],
   ['3', 'scheduler'],
   ['3', 'denoise'],
-  ['9', 'filename_prefix']
+  ['9', 'filename_prefix'],
 ]
 
 function isClippedByAnyAncestor(el: Element): boolean {
@@ -52,26 +51,22 @@ function isClippedByAnyAncestor(el: Element): boolean {
 async function addNode(page: Page, nodeType: string): Promise<string> {
   return page.evaluate((type) => {
     const node = window.app!.graph.add(
-      window.LiteGraph!.createNode(type, undefined, {})
+      window.LiteGraph!.createNode(type, undefined, {}),
     )
     return String(node!.id)
   }, nodeType)
 }
 
 test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.appMode.enableLinearMode()
-  })
-
   test('Select dropdown is not clipped in app mode panel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const saveVideoId = await addNode(comfyPage.page, 'SaveVideo')
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
       ...DEFAULT_INPUTS,
-      [saveVideoId, 'format']
+      [saveVideoId, 'format'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)
 
@@ -79,7 +74,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
 
     const widgetList = comfyPage.appMode.linearWidgets
     await widgetList.evaluate((el) =>
-      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' })
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }),
     )
 
     const formatSelect = widgetList.getByRole('combobox', { name: 'format' })
@@ -100,7 +95,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
             rect.bottom <= window.innerHeight &&
             rect.right <= window.innerWidth
           )
-        })
+        }),
       )
       .toBe(true)
 
@@ -110,14 +105,14 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
   })
 
   test('FormDropdown popup is not clipped in app mode panel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const loadImageId = await addNode(comfyPage.page, 'LoadImage')
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
       ...DEFAULT_INPUTS,
-      [loadImageId, 'image']
+      [loadImageId, 'image'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)
 
@@ -126,11 +121,11 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     // Scroll to bottom so the image widget is at the clipping edge
     const widgetList = comfyPage.appMode.linearWidgets
     await widgetList.evaluate((el) =>
-      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' })
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }),
     )
 
     const imageInput = comfyPage.appMode.widgets.getSelectDropdown(
-      `${loadImageId}:image`
+      `${loadImageId}:image`,
     )
     await imageInput.open()
 
@@ -147,7 +142,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
             rect.bottom <= window.innerHeight &&
             rect.right <= window.innerWidth
           )
-        })
+        }),
       )
       .toBe(true)
 

@@ -1,9 +1,9 @@
-import type { LGraphNode } from '@/lib/litegraph/src/types/entityRegistry'
-
-import { createNodeLocatorId } from '@/types/nodeIdentification'
-import { parseNodeId } from '@/types/nodeId'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import { usePreviewExposureStore } from './previewExposureStore'
+import { useWidgetComponents } from './widgetComponents'
 import { useWidgetValueStore } from './widgetValueStore'
 
 export function clearNodeOwnedStoreState(node: LGraphNode): void {
@@ -12,12 +12,13 @@ export function clearNodeOwnedStoreState(node: LGraphNode): void {
 
   const rootGraphId = graph.isRootGraph ? graph.id : graph.rootGraph.id
   const nodeId = parseNodeId(node.id) ?? node.id
+  useWidgetComponents().detachNode(rootGraphId, nodeId, node.properties)
   useWidgetValueStore().clearNode(rootGraphId, nodeId)
   usePreviewExposureStore().clearHost(
     rootGraphId,
     createNodeLocatorId(
       graph.isRootGraph || graph.id === rootGraphId ? null : graph.id,
-      nodeId
-    )
+      nodeId,
+    ),
   )
 }

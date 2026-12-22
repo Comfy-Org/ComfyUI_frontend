@@ -1,21 +1,10 @@
-/**
- * One billing operation as the SDK sees it: a discriminated union over the
- * lifecycle a `billing_op_id` moves through, and the pure transition that
- * advances it. The identity is fixed at adoption and survives every
- * presentation change, so switching a checkout from the embedded challenge
- * to the hosted page (or back) is a transition on the same operation, never
- * a replacement one.
- *
- * The transition consumes the generated `BillingOpStatusResponse`. It reads
- * the coded `decline_reason` and `recovery_action` and never `error_message`,
- * so no server or payment-provider text can reach a consumer through this
- * state.
- */
 import {
+  zAcceptedAutoTopUpSettings,
   zBillingOpChargeBreakdown,
   zBillingOpChargeReason,
   zBillingOpReceiptPlan,
-  zBillingOpStatusResponse
+  zBillingOpStatusResponse,
+  zTopUpPurchaseAmount,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -28,21 +17,36 @@ const ChargeBreakdownSchema = zBillingOpChargeBreakdown.extend({
   reasons: z.array(
     zBillingOpChargeReason.extend({
       amount_cents: wireCents,
-      discount: SubscriptionDiscountSchema.optional()
-    })
-  )
+      discount: SubscriptionDiscountSchema.optional(),
+    }),
+  ),
 })
 
 const ReceiptPlanSchema = zBillingOpReceiptPlan.extend({
   price_cents: wireCents.optional(),
-  monthly_price_cents: wireCents.optional()
+  monthly_price_cents: wireCents.optional(),
 })
 
 export const BillingOpStatusSchema = zBillingOpStatusResponse.extend({
   amount_charged_cents: wireCents.optional(),
+  auto_top_up: zAcceptedAutoTopUpSettings
+    .extend({
+      monthly_budget_cents: wireCents,
+      target_credits: wireCents,
+      threshold_credits: wireCents,
+    })
+    .optional(),
   credits_added: wireCents.optional(),
   charge_breakdown: ChargeBreakdownSchema.optional(),
-  plan: ReceiptPlanSchema.optional()
+  plan: ReceiptPlanSchema.optional(),
+  topup_checkout_recovery:
+    zBillingOpStatusResponse.shape.topup_checkout_recovery
+      .unwrap()
+      .extend({ amount_cents: wireCents })
+      .optional(),
+  topup_purchase_amount: zTopUpPurchaseAmount
+    .extend({ amount_cents: wireCents })
+    .optional(),
 })
 
 export type BillingOpStatus = z.infer<typeof BillingOpStatusSchema>
@@ -91,7 +95,7 @@ export type BillingOperationServerPhase = NonNullable<BillingOpStatus['phase']>
  * link to offer.
  */
 export function isBlockedOnCustomerPhase(
-  phase: BillingOperationServerPhase | null | undefined
+  phase: BillingOperationServerPhase | null | undefined,
 ): boolean {
   return (
     phase === 'awaiting_payment_method' || phase === 'awaiting_invoice_payment'
@@ -139,11 +143,13 @@ export type PendingBillingOperation = BillingOperationIdentity & {
   readonly actionUrl?: string
   readonly challenge?: EmbeddedChallenge
   readonly authenticationState?: BillingAuthenticationState
+  /** The server's deadline for the customer's authentication, as served; absent is no claim. */
+  readonly authenticationDeadline?: string
   readonly serverPhase?: BillingOperationServerPhase
   /** Set while the customer's last attempt was declined and they may try again. */
   readonly declineReason?: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
-  /** The server's word on whether cancelling this operation would take effect; absent is no claim. */
+  /** The server's word on whether canceling this operation would take effect; absent is no claim. */
   readonly cancelable?: boolean
   /** True once the operation has ever waited on the customer; widens the poll budget. */
   readonly customerActionSeen: boolean
@@ -152,6 +158,7 @@ export type PendingBillingOperation = BillingOperationIdentity & {
 
 export type FailedBillingOperation = BillingOperationIdentity & {
   readonly phase: 'failed'
+  readonly hostedCheckoutAmountCents?: number
   readonly declineReason: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
   readonly retryable: boolean
@@ -165,6 +172,11 @@ export type FailedBillingOperation = BillingOperationIdentity & {
  */
 export interface BillingOperationReceipt {
   readonly amountChargedCents?: number
+  /** Whether the auto top-up this purchase asked for came on; absent when it asked for none. */
+  readonly autoTopUpActivation?: NonNullable<
+    BillingOpStatus['auto_top_up_activation']
+  >
+  readonly autoTopUpActivationReason?: 'consent_changed'
   readonly chargeBreakdown?: BillingChargeBreakdown
   readonly creditsAdded?: number
   readonly plan?: BillingOperationPlan
@@ -215,14 +227,14 @@ export type BillingOperationEvent =
     }
 
 export function isTerminal(
-  state: BillingOperationState
+  state: BillingOperationState,
 ): state is Exclude<BillingOperationState, PendingBillingOperation> {
   return state.phase !== 'pending'
 }
 
 /** A continuation link the SDK will hand to a host: absolute and https, nothing else. */
 export function validateActionUrl(
-  value: string | undefined
+  value: string | undefined,
 ): string | undefined {
   if (value === undefined) return undefined
   try {
@@ -233,7 +245,7 @@ export function validateActionUrl(
 }
 
 function presentationOf(
-  state: BillingOperationState
+  state: BillingOperationState,
 ): BillingPresentationState {
   return state.presentation === 'hosted'
     ? { presentation: 'hosted', hostedDestination: state.hostedDestination }
@@ -248,15 +260,15 @@ function identityOf(state: BillingOperationState): BillingOperationIdentity {
     observedAt: state.observedAt,
     attemptStartedAt: state.attemptStartedAt,
     ...(state.awaitedHere ? { awaitedHere: true } : {}),
-    ...presentationOf(state)
+    ...presentationOf(state),
   }
 }
 
 function withPhase<
-  P extends Exclude<BillingOperationPhase, 'pending' | 'failed'>
+  P extends Exclude<BillingOperationPhase, 'pending' | 'failed'>,
 >(
   state: BillingOperationState,
-  phase: P
+  phase: P,
 ): BillingOperationIdentity & { readonly phase: P } {
   return { ...identityOf(state), phase }
 }
@@ -268,7 +280,7 @@ function withPhase<
  */
 function echoesSettledChallenge(
   state: PendingBillingOperation,
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): boolean {
   const challenge = state.challenge
   if (challenge === undefined) return false
@@ -284,32 +296,43 @@ function echoesSettledChallenge(
 
 function nextChallenge(
   state: PendingBillingOperation,
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): EmbeddedChallenge | undefined {
-  if (state.presentation !== 'embedded') return state.challenge
   const secret = status.payment_intent_client_secret
   if (secret === undefined) return state.challenge
   if (state.challenge?.clientSecret === secret) return state.challenge
+  if (state.presentation !== 'embedded') return undefined
   if (status.authentication_state !== 'requires_action') return state.challenge
   return { clientSecret: secret, status: 'required' }
 }
 
+function failedOperation(
+  state: PendingBillingOperation,
+  status: BillingOpStatus,
+): FailedBillingOperation {
+  return {
+    ...identityOf(state),
+    phase: 'failed',
+    ...(status.topup_checkout_recovery === undefined
+      ? {}
+      : {
+          hostedCheckoutAmountCents:
+            status.topup_checkout_recovery.amount_cents,
+        }),
+    declineReason: status.decline_reason ?? 'generic',
+    ...(status.recovery_action === undefined
+      ? {}
+      : { recoveryAction: status.recovery_action }),
+    retryable: status.retryable === true,
+  }
+}
+
 function terminalFromStatus(
   state: PendingBillingOperation,
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): BillingOperationState | undefined {
   if (status.status === 'succeeded') return succeeded(state, status)
-  if (status.status === 'failed') {
-    return {
-      ...identityOf(state),
-      phase: 'failed',
-      declineReason: status.decline_reason ?? 'generic',
-      ...(status.recovery_action === undefined
-        ? {}
-        : { recoveryAction: status.recovery_action }),
-      retryable: status.retryable === true
-    }
-  }
+  if (status.status === 'failed') return failedOperation(state, status)
   if (
     status.status === 'reconciliation_needed' ||
     status.authentication_state === 'reconciliation_needed'
@@ -320,31 +343,38 @@ function terminalFromStatus(
 }
 
 function receiptOf(
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): BillingOperationReceipt | undefined {
   const receipt: BillingOperationReceipt = {
     ...(status.amount_charged_cents === undefined
       ? {}
       : { amountChargedCents: status.amount_charged_cents }),
+    ...(status.auto_top_up_activation === undefined
+      ? {}
+      : { autoTopUpActivation: status.auto_top_up_activation }),
+    ...(status.auto_top_up_activation === 'failed' &&
+    status.auto_top_up_activation_reason === 'consent_changed'
+      ? { autoTopUpActivationReason: status.auto_top_up_activation_reason }
+      : {}),
     ...(status.charge_breakdown === undefined
       ? {}
       : { chargeBreakdown: status.charge_breakdown }),
     ...(status.credits_added === undefined
       ? {}
       : { creditsAdded: status.credits_added }),
-    ...(status.plan === undefined ? {} : { plan: status.plan })
+    ...(status.plan === undefined ? {} : { plan: status.plan }),
   }
   return Object.keys(receipt).length === 0 ? undefined : receipt
 }
 
 function succeeded(
   state: BillingOperationState,
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): SucceededBillingOperation {
   const receipt = receiptOf(status)
   return {
     ...withPhase(state, 'succeeded'),
-    ...(receipt === undefined ? {} : { receipt })
+    ...(receipt === undefined ? {} : { receipt }),
   }
 }
 
@@ -360,6 +390,14 @@ export function isGrantLanding(state: BillingOperationState): boolean {
   )
 }
 
+/** The charge went through and the server is still turning on the auto top-up it asked for. */
+export function isAutoTopUpActivating(state: BillingOperationState): boolean {
+  return (
+    state.phase === 'succeeded' &&
+    state.receipt?.autoTopUpActivation === 'pending'
+  )
+}
+
 /**
  * A link echoed while this tab's completed challenge is still processing
  * points at that same challenge; surfacing it would ask the customer to
@@ -369,7 +407,7 @@ export function isGrantLanding(state: BillingOperationState): boolean {
 function nextActionUrl(
   state: PendingBillingOperation,
   status: BillingOpStatus,
-  authenticationState: BillingAuthenticationState | undefined
+  authenticationState: BillingAuthenticationState | undefined,
 ): string | undefined {
   if (
     state.challenge?.status === 'completed' &&
@@ -391,7 +429,7 @@ function nextActionUrl(
 function nextDeclineReason(
   state: PendingBillingOperation,
   status: BillingOpStatus,
-  authenticationState: BillingAuthenticationState | undefined
+  authenticationState: BillingAuthenticationState | undefined,
 ): BillingDeclineReason | undefined {
   if (authenticationState !== 'failed_retryable') return undefined
   const known = status.decline_reason ?? state.declineReason
@@ -399,17 +437,32 @@ function nextDeclineReason(
   return 'generic'
 }
 
+function nextAuthenticationDeadline(
+  state: PendingBillingOperation,
+  status: BillingOpStatus,
+): string | undefined {
+  if (
+    state.challenge?.status === 'completed' &&
+    echoesSettledChallenge(state, status)
+  ) {
+    return state.authenticationDeadline
+  }
+  return status.authentication_deadline
+}
+
 function reducePending(
   state: PendingBillingOperation,
-  status: BillingOpStatus
+  status: BillingOpStatus,
 ): BillingOperationState {
   if (status.id !== state.id) return state
   const terminal = terminalFromStatus(state, status)
   if (terminal !== undefined) return terminal
 
-  const authenticationState = echoesSettledChallenge(state, status)
+  const echoed = echoesSettledChallenge(state, status)
+  const authenticationState = echoed
     ? state.authenticationState
     : status.authentication_state
+  const authenticationDeadline = nextAuthenticationDeadline(state, status)
   const actionUrl = nextActionUrl(state, status, authenticationState)
   const declineReason = nextDeclineReason(state, status, authenticationState)
   const { plan: _previousPlan, ...rest } = state
@@ -419,6 +472,7 @@ function reducePending(
     ...(status.plan === undefined ? {} : { plan: status.plan }),
     challenge: nextChallenge(state, status),
     authenticationState,
+    authenticationDeadline,
     actionUrl,
     serverPhase: status.phase,
     declineReason,
@@ -428,13 +482,13 @@ function reducePending(
       state.customerActionSeen ||
       actionUrl !== undefined ||
       isBlockedOnCustomerPhase(status.phase) ||
-      status.authentication_state === 'requires_action'
+      status.authentication_state === 'requires_action',
   }
 }
 
 function settleChallenge(
   state: PendingBillingOperation,
-  outcome: 'completed' | 'failed'
+  outcome: 'completed' | 'failed',
 ): PendingBillingOperation {
   if (state.challenge === undefined) return state
   const challenge = { ...state.challenge, status: outcome }
@@ -443,21 +497,22 @@ function settleChallenge(
       ...state,
       challenge,
       authenticationState: 'failed_retryable',
-      customerActionSeen: true
+      customerActionSeen: true,
     }
   }
   return {
     ...state,
     challenge,
     authenticationState: 'processing',
+    authenticationDeadline: undefined,
     actionUrl: undefined,
-    declineReason: undefined
+    declineReason: undefined,
   }
 }
 
 export function reduceBillingOperation(
   state: BillingOperationState,
-  event: BillingOperationEvent
+  event: BillingOperationEvent,
 ): BillingOperationState {
   if (state.phase !== 'pending') return state
 
@@ -479,14 +534,14 @@ export function reduceBillingOperation(
         ? {
             ...rest,
             presentation: 'hosted',
-            hostedDestination: event.hostedDestination
+            hostedDestination: event.hostedDestination,
           }
         : {
             ...rest,
             presentation: 'embedded',
             ...(state.challenge?.status === 'failed'
               ? { challenge: { ...state.challenge, status: 'required' } }
-              : {})
+              : {}),
           }
     }
     case 'challenge_started':

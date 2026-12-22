@@ -37,7 +37,7 @@
         <FieldError v-if="errors.length" :errors />
 
         <router-link
-          :to="{ name: 'cloud-forgot-password' }"
+          :to="{ name: 'cloud-forgot-password', query: route.query }"
           class="mt-1 self-start text-sm text-primary-comfy-canvas/70 underline"
         >
           {{ t('auth.login.forgotPassword') }}
@@ -63,30 +63,31 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Field from '@comfyorg/design-system/field/Field'
+import FieldError from '@comfyorg/design-system/field/FieldError'
+import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
+import Input from '@comfyorg/design-system/input/Input'
+import Message from '@comfyorg/design-system/message/Message'
 import { Field as VeeField, useForm } from 'vee-validate'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
-import Button from '@/components/ui/button/Button.vue'
-import Field from '@/components/ui/field/Field.vue'
-import FieldError from '@/components/ui/field/FieldError.vue'
-import FieldLabel from '@/components/ui/field/FieldLabel.vue'
-import Input from '@/components/ui/input/Input.vue'
 import AppPasswordInput from '@/components/common/AppPasswordInput.vue'
-import Message from '@/components/ui/message/Message.vue'
+import { signInSchema } from '@/platform/auth/signin/signInSchema'
+import type { SignInData } from '@/platform/auth/signin/signInSchema'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LABEL_CLASS
+  CLOUD_AUTH_LABEL_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
-import { signInSchema } from '@/schemas/signInSchema'
-import type { SignInData } from '@/schemas/signInSchema'
-import { useAuthStore } from '@/stores/authStore'
-import { toTypedSchema } from '@/utils/zodTypedSchema'
 
 const authStore = useAuthStore()
 const loading = computed(() => authStore.loading)
 
 const { t } = useI18n()
+const route = useRoute()
 
 const { busy = false } = defineProps<{
   authError?: string
@@ -100,8 +101,8 @@ const emit = defineEmits<{
 const emailInputId = 'cloud-sign-in-email'
 
 const { handleSubmit, meta } = useForm({
-  validationSchema: toTypedSchema(signInSchema),
-  initialValues: { email: '', password: '' }
+  validationSchema: signInSchema,
+  initialValues: { email: '', password: '' },
 })
 
 const onSubmit = handleSubmit((values) => emit('submit', values))

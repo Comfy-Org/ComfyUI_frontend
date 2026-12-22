@@ -1,10 +1,11 @@
+import type { NodeBindable } from '@comfyorg/graph-model/nodeBindable'
+export type { NodeBindable } from '@comfyorg/graph-model/nodeBindable'
+import type { IColorable, ISlotType } from '@comfyorg/graph-model/interfaces'
 import { without } from 'es-toolkit'
 
-import type { IColorable, ISlotType } from '@/lib/litegraph/src/interfaces'
-import type { NodeId } from '@/types/nodeId'
-
-export interface NodeBindable {
-  setNodeId(nodeId: NodeId): void
+/** Widens `value` to include `undefined`, for runtime data that may violate its declared type. */
+export function runtimeOptional<T>(value: T): T | undefined {
+  return value
 }
 
 /**

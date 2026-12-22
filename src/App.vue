@@ -6,54 +6,51 @@
   </TooltipProvider>
   <div
     v-show="isLoading"
-    ref="loadingOverlay"
     data-testid="app-loading-overlay"
-    class="fixed inset-0 bg-black/10"
+    class="fixed inset-0 z-blocking bg-black/10"
     :aria-busy="isLoading"
   />
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  onMounted,
-  useTemplateRef,
-  watch,
-  watchPostEffect
-} from 'vue'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { useEventListener } from '@vueuse/core'
+import { computed, markRaw, onMounted, provide, watch } from 'vue'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { useAgentExtensionNotices } from '@/composables/useAgentExtensionNotices'
 import config from '@/config'
-import TooltipProvider from '@/components/ui/tooltip/TooltipProvider.vue'
 import SessionReconnecting from '@/platform/auth/session/components/SessionReconnecting.vue'
+import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import {
   reportPreloadError,
-  reportResourceLoadError
+  reportPreloadErrorUnlessExtensionImport,
+  reportResourceLoadError,
 } from '@/platform/telemetry/assetLoadErrorReporting'
-import { app } from '@/scripts/app'
-import { registerExtensionDialogService } from '@/services/dialogService'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import '@/scripts/app'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
+import { useApp } from '@/scripts/appInstance'
 import { createExtensionDialogService } from '@/services/extensionDialogService'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { electronAPI } from '@/utils/envUtil'
-import { raiseModalLayer, releaseModalLayer } from '@/utils/modalLayerStack'
-import { useConflictDetection } from '@/workbench/extensions/manager/composables/useConflictDetection'
+import {
+  isAppChunkLoadFailure,
+  parsePreloadError,
+} from '@/utils/preloadErrorUtil'
+import { createAskAgentPort } from '@/workbench/extensions/agent/composables/agent/createAskAgentPort'
 
-registerExtensionDialogService(createExtensionDialogService())
+provide(AskAgentPortKey, createAskAgentPort())
 const workspaceStore = useWorkspaceStore()
-app.extensionManager = useWorkspaceStore()
+useApp().extensionManager = Object.assign(workspaceStore, {
+  dialog: markRaw(createExtensionDialogService()),
+})
 
 const conflictDetection = useConflictDetection()
+useAgentExtensionNotices()
+if (isCloud) useProjectSelectionEffects()
 const isLoading = computed<boolean>(() => workspaceStore.spinner)
-const loadingOverlay = useTemplateRef<HTMLDivElement>('loadingOverlay')
-
-watchPostEffect((onCleanup) => {
-  const overlay = loadingOverlay.value
-  if (!isLoading.value || !overlay) return
-
-  raiseModalLayer(overlay)
-  onCleanup(() => releaseModalLayer(overlay))
-})
 
 watch(
   isLoading,
@@ -62,7 +59,7 @@ watch(
       document.getElementById('splash-loader')?.remove()
     }
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const showContextMenu = (event: MouseEvent) => {
@@ -85,8 +82,13 @@ onMounted(() => {
 
   // Handle preload errors that occur during dynamic imports (e.g., stale chunks after deployment)
   // See: https://vite.dev/guide/build#load-error-handling
-  window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault()
+  useEventListener(window, 'vite:preloadError', (event) => {
+    const preloadError = parsePreloadError(event.payload)
+    if (preloadError.url === null) {
+      reportPreloadErrorUnlessExtensionImport(event.payload)
+      return
+    }
+    if (!isAppChunkLoadFailure(preloadError)) event.preventDefault()
     reportPreloadError(event.payload)
     // No toast: third-party custom node extensions frequently trigger this
     // (e.g., bare "vue" imports, wrong relative paths to scripts/app.js, missing
@@ -110,7 +112,7 @@ onMounted(() => {
           reportResourceLoadError(target.href, 'link')
         }
       },
-      true
+      true,
     )
   }
 

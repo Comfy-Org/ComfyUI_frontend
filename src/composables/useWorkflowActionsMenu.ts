@@ -4,24 +4,21 @@ import { useI18n } from 'vue-i18n'
 
 import { useEnterBuilder } from '@/components/builder/useEnterBuilder'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import { DEPLOY_TO_COMFY_API_ACTION_ID } from '@/platform/workflow/deploy/constants'
-import { openShareDialog } from '@/platform/workflow/sharing/composables/lazyShareDialog'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  useWorkflowBookmarkStore,
-  useWorkflowStore
-} from '@/platform/workflow/management/stores/workflowStore'
-import { useCommandStore } from '@/stores/commandStore'
-import { useMenuItemStore } from '@/stores/menuItemStore'
-import { useSubgraphStore } from '@/stores/subgraphStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { openShareDialog } from '@/platform/workflow/sharing/composables/lazyShareDialog'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useAppModeStore } from '@/stores/appModeStore'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 import type {
   WorkflowMenuAction,
-  WorkflowMenuItem
+  WorkflowMenuItem,
 } from '@/types/workflowMenuItem'
 
 interface WorkflowActionsMenuOptions {
@@ -46,7 +43,7 @@ interface AddItemOptions {
 
 export function useWorkflowActionsMenu(
   startRename: () => void,
-  options: WorkflowActionsMenuOptions = {}
+  options: WorkflowActionsMenuOptions = {},
 ) {
   const { isRoot = true, includeDelete = true, workflow } = options
   const { t } = useI18n()
@@ -54,22 +51,22 @@ export function useWorkflowActionsMenu(
   const workflowService = useWorkflowService()
   const bookmarkStore = useWorkflowBookmarkStore()
   const commandStore = useCommandStore()
+  const { can, canWriteWorkflow, canDuplicateWorkflow, canShareWorkflow } =
+    useProjectPermissions()
   const subgraphStore = useSubgraphStore()
-  const menuItemStore = useMenuItemStore()
-  const { flags } = useFeatureFlags()
   const appModeStore = useAppModeStore()
   const { pruneLinearData } = appModeStore
   const { enterBuilder } = useEnterBuilder()
   const { toastErrorHandler } = useErrorHandling()
 
   const targetWorkflow = computed(
-    () => workflow?.value ?? workflowStore.activeWorkflow
+    () => workflow?.value ?? workflowStore.activeWorkflow,
   )
 
   /** Switch to the target workflow tab if it's not already active */
   const ensureWorkflowActive = async (wf: ComfyWorkflow | null) => {
     if (!wf || wf === workflowStore.activeWorkflow) return true
-    return await workflowService.openWorkflow(wf)
+    return await workflowService.openWorkflow(wf, { initiator: 'user' })
   }
 
   const menuItems = computed<WorkflowMenuItem[]>(() => {
@@ -88,52 +85,52 @@ export function useWorkflowActionsMenu(
       visible = true,
       disabled = false,
       prependSeparator = false,
-      newItemBadge
+      newItemBadge,
     }: AddItemOptions) => {
       if (prependSeparator && visible) items.push({ separator: true })
       const item: WorkflowMenuAction = { id, label, icon, command, disabled }
       if (!visible) item.visible = false
-      if (newItemBadge) {
-        item.isNew = true
-        item.badge = newItemBadge
-      }
+      if (newItemBadge) item.badge = newItemBadge
       items.push(item)
     }
 
     const workflowMode =
       workflow?.activeMode ?? workflow?.initialMode ?? 'graph'
     const isLinearMode = workflowMode === 'app'
-    const showAppModeItems =
-      isRoot && (menuItemStore.hasSeenLinear || flags.linearToggleEnabled)
     const isBookmarked = bookmarkStore.isBookmarked(workflow?.path ?? '')
 
     const toggleLinear = async () => {
       await ensureWorkflowActive(targetWorkflow.value)
       await commandStore.execute('Comfy.ToggleLinear', {
-        metadata: { source: 'breadcrumb_menu' }
+        metadata: { source: 'breadcrumb_menu' },
       })
     }
+    const writable = canWriteWorkflow(workflow)
+    const canCreateInSelected = can('project.workflow', 'write_own')
     addItem({
       id: 'rename',
       label: t('g.rename'),
-      icon: 'pi pi-pencil',
+      icon: 'icon-[lucide--pencil]',
       command: async () => {
         await ensureWorkflowActive(targetWorkflow.value)
         startRename()
       },
-      disabled: isRoot && !workflow?.isPersisted
+      visible: writable,
+      disabled: isRoot && !workflow?.isPersisted,
     })
 
     addItem({
       id: 'duplicate',
       label: t('breadcrumbsMenu.duplicate'),
-      icon: 'pi pi-copy',
+      icon: 'icon-[lucide--copy]',
       command: async () => {
         if (workflow) {
-          await workflowService.duplicateWorkflow(workflow)
+          await workflowService.duplicateWorkflow(workflow, {
+            initiator: 'user',
+          })
         }
       },
-      visible: isRoot && !isBlueprint
+      visible: isRoot && !isBlueprint && canDuplicateWorkflow(workflow),
     })
 
     addItem({
@@ -148,53 +145,64 @@ export function useWorkflowActionsMenu(
         }
       },
       visible: isRoot,
-      disabled: workflow?.isTemporary ?? false
+      disabled: workflow?.isTemporary ?? false,
     })
 
     addItem({
       id: 'save',
       label: t('menuLabels.Save'),
-      icon: 'pi pi-save',
+      icon: 'icon-[lucide--save]',
       command: async () => {
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.SaveWorkflow')
       },
-      visible: isRoot,
-      prependSeparator: true
+      visible: isRoot && writable,
+      prependSeparator: true,
     })
 
     addItem({
       id: 'save-as',
       label: t('menuLabels.Save As'),
-      icon: 'pi pi-save',
+      icon: 'icon-[lucide--save]',
       command: async () => {
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.SaveWorkflowAs')
       },
-      visible: isRoot
+      visible: isRoot && canCreateInSelected,
     })
 
     addItem({
       id: 'export',
       label: t('menuLabels.Export'),
-      icon: 'pi pi-download',
+      icon: 'icon-[lucide--download]',
       command: async () => {
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.ExportWorkflow')
       },
       visible: isRoot,
-      prependSeparator: true
+      prependSeparator: true,
     })
 
     addItem({
       id: 'export-api',
       label: t('menuLabels.Export (API)'),
-      icon: 'pi pi-download',
+      icon: 'icon-[lucide--download]',
       command: async () => {
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.ExportWorkflowAPI')
       },
-      visible: isRoot
+      visible: isRoot,
+    })
+
+    addItem({
+      id: 'export-image',
+      label: t('menuLabels.Export (Workflow Image)'),
+      icon: 'icon-[lucide--image-down]',
+      command: async () => {
+        await ensureWorkflowActive(workflow)
+        await commandStore.execute('Comfy.ExportWorkflowImage')
+      },
+      visible: isRoot,
     })
 
     addItem({
@@ -202,7 +210,7 @@ export function useWorkflowActionsMenu(
       label: t('breadcrumbsMenu.share'),
       icon: 'icon-[comfy--send]',
       command: () => openShareDialog().catch(toastErrorHandler),
-      visible: isCloud
+      visible: isCloud && canShareWorkflow(),
     })
 
     addItem({
@@ -214,7 +222,7 @@ export function useWorkflowActionsMenu(
         await openDeployToComfyApiDialog().catch(toastErrorHandler)
       },
       visible: isRoot && !isCloud,
-      newItemBadge: t('g.new')
+      newItemBadge: t('g.new'),
     })
 
     addItem({
@@ -222,9 +230,9 @@ export function useWorkflowActionsMenu(
       label: t('breadcrumbsMenu.enterAppMode'),
       icon: 'icon-[lucide--panels-top-left]',
       command: toggleLinear,
-      visible: showAppModeItems && !isLinearMode,
+      visible: isRoot && !isLinearMode,
       prependSeparator: true,
-      newItemBadge: t('g.experimental')
+      newItemBadge: t('g.experimental'),
     })
 
     addItem({
@@ -233,13 +241,13 @@ export function useWorkflowActionsMenu(
       icon: 'icon-[comfy--workflow]',
       command: toggleLinear,
       visible: isLinearMode,
-      prependSeparator: true
+      prependSeparator: true,
     })
 
     if (!workflow) return items
     const isActive = workflow === workflowStore.activeWorkflow
     const getLinearData = (
-      tracker: typeof workflow.changeTracker | undefined
+      tracker: typeof workflow.changeTracker | undefined,
     ) => {
       if (!tracker) return undefined
       return tracker.activeState.extra?.linearData
@@ -247,7 +255,7 @@ export function useWorkflowActionsMenu(
     const rawLd = isActive
       ? {
           inputs: appModeStore.selectedInputs,
-          outputs: appModeStore.selectedOutputs
+          outputs: appModeStore.selectedOutputs,
         }
       : getLinearData(workflow.changeTracker)
     let hasLinearData: boolean
@@ -268,28 +276,28 @@ export function useWorkflowActionsMenu(
         await ensureWorkflowActive(targetWorkflow.value)
         enterBuilder()
       },
-      visible: showAppModeItems,
-      newItemBadge: t('g.experimental')
+      visible: isRoot,
+      newItemBadge: t('g.experimental'),
     })
 
     addItem({
       id: 'clear-workflow',
       label: t('breadcrumbsMenu.clearWorkflow'),
-      icon: 'pi pi-trash',
+      icon: 'icon-[lucide--trash-2]',
       command: async () => {
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.ClearWorkflow')
       },
-      prependSeparator: true
+      prependSeparator: true,
     })
 
     addItem({
       id: 'publish',
       label: t('subgraphStore.publish'),
-      icon: 'pi pi-upload',
+      icon: 'icon-[lucide--upload]',
       command: async () => await workflowService.saveWorkflowAs(workflow),
       visible: isRoot && isBlueprint,
-      prependSeparator: true
+      prependSeparator: true,
     })
 
     addItem({
@@ -297,16 +305,16 @@ export function useWorkflowActionsMenu(
       label: isBlueprint
         ? t('breadcrumbsMenu.deleteBlueprint')
         : t('breadcrumbsMenu.deleteWorkflow'),
-      icon: 'pi pi-times',
+      icon: 'icon-[lucide--x]',
       command: async () => await workflowService.deleteWorkflow(workflow),
-      visible: isRoot && includeDelete,
-      prependSeparator: true
+      visible: isRoot && includeDelete && writable,
+      prependSeparator: true,
     })
 
     return items
   })
 
   return {
-    menuItems
+    menuItems,
   }
 }

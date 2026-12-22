@@ -1,8 +1,11 @@
-import type { INodeSlot } from '@/lib/litegraph/src/interfaces'
-import type { INodeInputSlot } from '@/lib/litegraph/src/types/slots'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useLinkStore } from '@/stores/linkStore'
-import type { GraphScope } from '@/types/graphScopeId'
-import type { NodeId } from '@/types/nodeId'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { isSlotObject } from '@/utils/typeGuardUtil'
 
 function coerceINodeSlot(input: INodeInputSlot): INodeSlot {
@@ -11,7 +14,7 @@ function coerceINodeSlot(input: INodeInputSlot): INodeSlot {
     : {
         name: typeof input === 'string' ? input : '',
         type: 'any',
-        boundingRect: [0, 0, 0, 0]
+        boundingRect: [0, 0, 0, 0],
       }
 }
 
@@ -20,7 +23,7 @@ function inputHasWidget(input: INodeInputSlot) {
 }
 
 export function nonWidgetedInputs(
-  inputs: INodeInputSlot[] | undefined
+  inputs: INodeInputSlot[] | undefined,
 ): INodeSlot[] {
   if (!inputs) return []
 
@@ -30,7 +33,7 @@ export function nonWidgetedInputs(
 export function linkedWidgetedInputs(
   nodeId: NodeId,
   inputs: INodeInputSlot[] | undefined,
-  scope: GraphScope
+  scope: GraphScope,
 ): INodeSlot[] {
   if (!inputs) return []
 
@@ -39,7 +42,14 @@ export function linkedWidgetedInputs(
     .filter(
       (input, index) =>
         inputHasWidget(input) &&
-        linkStore.isInputSlotConnected(scope, nodeId, index)
+        linkStore.isInputSlotConnected(scope, nodeId, index),
     )
     .map(coerceINodeSlot)
+}
+
+export function isAdvancedSocketInput(node: LGraphNode, input: INodeInputSlot) {
+  return (
+    !input.widget &&
+    !!useNodeDefStore().getInputSpecForWidget(node, input.name)?.advanced
+  )
 }

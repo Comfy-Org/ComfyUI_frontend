@@ -1,11 +1,10 @@
-import type { Positionable } from '@/lib/litegraph/src/interfaces'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+
 import { LGraphEventMode, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyExtension } from '@/types/comfy'
-
-import { app } from '@/scripts/app'
 
 function setNodeMode(node: LGraphNode, mode: LGraphEventMode) {
   node.mode = mode
@@ -15,7 +14,7 @@ function setNodeMode(node: LGraphNode, mode: LGraphEventMode) {
 const MODE_MENU_ITEMS = [
   { content: 'Set Group Nodes to Always', mode: LGraphEventMode.ALWAYS },
   { content: 'Set Group Nodes to Never', mode: LGraphEventMode.NEVER },
-  { content: 'Bypass Group Nodes', mode: LGraphEventMode.BYPASS }
+  { content: 'Bypass Group Nodes', mode: LGraphEventMode.BYPASS },
 ] as const
 
 function addNodesToGroup(group: LGraphGroup, items: Iterable<Positionable>) {
@@ -23,7 +22,7 @@ function addNodesToGroup(group: LGraphGroup, items: Iterable<Positionable>) {
   group.resizeTo([...group.children, ...items], padding)
 }
 
-const ext: ComfyExtension = {
+export const groupOptionsExtension: ComfyExtension = {
   name: 'Comfy.GroupOptions',
 
   getCanvasMenuItems(canvas: LGraphCanvas): (IContextMenuValue | null)[] {
@@ -33,7 +32,7 @@ const ext: ComfyExtension = {
 
     const group = graph.getGroupOnPos(
       canvas.graph_mouse[0],
-      canvas.graph_mouse[1]
+      canvas.graph_mouse[1],
     )
 
     if (!group) {
@@ -47,7 +46,7 @@ const ext: ComfyExtension = {
             graph.change()
 
             group.recomputeInsideNodes()
-          }
+          },
         })
       }
 
@@ -64,7 +63,7 @@ const ext: ComfyExtension = {
       callback: () => {
         addNodesToGroup(group, canvas.selectedItems)
         graph.change()
-      }
+      },
     })
 
     // No nodes in group, return default options
@@ -85,11 +84,11 @@ const ext: ComfyExtension = {
       callback: () => {
         group.recomputeInsideNodes()
         const padding = useSettingStore().get(
-          'Comfy.GroupSelectedNodes.Padding'
+          'Comfy.GroupSelectedNodes.Padding',
         )
         group.resizeTo(group.children, padding)
         graph.change()
-      }
+      },
     })
 
     items.push({
@@ -98,7 +97,7 @@ const ext: ComfyExtension = {
         canvas.selectNodes(nodesInGroup)
         graph.change()
         canvas.canvas.focus()
-      }
+      },
     })
 
     for (const { content, mode } of MODE_MENU_ITEMS) {
@@ -110,12 +109,10 @@ const ext: ComfyExtension = {
           for (const node of nodesInGroup) {
             setNodeMode(node, mode)
           }
-        }
+        },
       })
     }
 
     return items
-  }
+  },
 }
-
-app.registerExtension(ext)
