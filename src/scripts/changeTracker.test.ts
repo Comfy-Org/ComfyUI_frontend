@@ -28,7 +28,6 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
 import type { Subgraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphGroup,
@@ -44,7 +43,6 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
@@ -511,23 +509,6 @@ describe('ChangeTracker', () => {
         events.dispatchEvent(new MouseEvent('mouseup'))
 
         expect(tracker.activeState).toEqual(changed)
-      })
-
-      it('leaves a canvas release during a Vue node drag to the drag', () => {
-        const initial = createState(1)
-        const tracker = createTracker(initial)
-        mockCanvasState(createState(2))
-        layoutStore.isDraggingVueNodes.value = true
-        onTestFinished(() => {
-          layoutStore.isDraggingVueNodes.value = false
-        })
-
-        LiteGraph.LGraphCanvas.prototype.processMouseUp.call(
-          fromPartial<LGraphCanvas>({}),
-          new PointerEvent('pointerup', { isPrimary: true }),
-        )
-
-        expect(tracker.activeState).toEqual(initial)
       })
 
       it('does not checkpoint mouseup while the text editor is open', () => {

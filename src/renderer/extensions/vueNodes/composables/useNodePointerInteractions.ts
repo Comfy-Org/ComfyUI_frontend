@@ -20,7 +20,6 @@ import {
 } from '@/lib/litegraph/src/canvas/reduceGesture'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -51,7 +50,6 @@ export function useNodePointerInteractions(
   const { forwardEventToCanvas, shouldHandleNodePointerEvents } =
     useCanvasInteractions()
   const { bringNodeToFront } = useNodeZIndex()
-  const workflowStore = useWorkflowStore()
 
   let gesture: GestureState = idleGesture
   let press: Press | null = null
@@ -127,14 +125,11 @@ export function useNodePointerInteractions(
         handleDrag(event, activePress.nodeId)
     },
     endDrag: (activePress, event) => {
-      if (!activePress.movingNode) return
-      endDrag(event, canDrag() ? activePress.nodeId : undefined)
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+      if (activePress.movingNode)
+        endDrag(event, canDrag() ? activePress.nodeId : undefined)
     },
     cancelDrag: (activePress) => {
-      if (!activePress.movingNode) return
-      cancelDrag()
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+      if (activePress.movingNode) cancelDrag()
     },
   }
 
