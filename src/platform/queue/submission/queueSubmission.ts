@@ -521,7 +521,7 @@ export class QueueSubmission {
             queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          const p = await this.app
+          const prompt = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
               telemetry?.trackExecutionOutcome({
@@ -566,7 +566,7 @@ export class QueueSubmission {
           let workflowContext: WorkflowExecutionContext | undefined
           if (executionContext) {
             workflowContext = toWorkflowExecutionContext(executionContext, {
-              executableNodeCount: Object.keys(p.output).length,
+              executableNodeCount: Object.keys(prompt.output).length,
               executionScope: isPartialExecution ? 'partial' : 'full',
               viewMode: queuedMode,
             })
@@ -589,10 +589,10 @@ export class QueueSubmission {
           }
           const ordinaryRun = submission
             ? undefined
-            : ordinaryRunWithoutChat(p.output, queueNodeIds)
+            : ordinaryRunWithoutChat(prompt.output, queueNodeIds)
           const output = submission
-            ? submission.prepare(p.output)
-            : (ordinaryRun?.output ?? p.output)
+            ? submission.prepare(prompt.output)
+            : (ordinaryRun?.output ?? prompt.output)
           if (!output) break
           const targets = ordinaryRun?.targets
           if (
@@ -631,7 +631,7 @@ export class QueueSubmission {
             )
             const res = await api.queuePrompt(
               number,
-              { ...p, output },
+              { ...prompt, output },
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
