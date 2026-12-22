@@ -6,11 +6,7 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 
-/**
- * The node `resolve` returns, resolved again whenever the graph it was last
- * found in changes version (even while it is missing or detached there) and
- * each time the root graph finishes configuring.
- */
+/** `resolve()`, re-run when its last graph changes or the root reconfigures. */
 export function useLiveGraphNode(
   resolve: () => LGraphNode | null | undefined,
 ): ComputedRef<LGraphNode | undefined> {

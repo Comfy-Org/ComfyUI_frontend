@@ -61,7 +61,7 @@ describe(useLiveGraphNode, () => {
     expect(live.value).toBeUndefined()
   })
 
-  it('resolves again once the root graph is configured, even when read mid-configure', () => {
+  it('resolves again once the root graph is configured, even when read mid-configure, then follows the rebuilt subgraph', () => {
     const { rootGraph, interior, interiorAtId } = graphWithSubgraph()
     const { live, scope } = liveNode(interiorAtId)
     scope.run(() => watchSyncEffect(() => void live.value))
@@ -72,5 +72,12 @@ describe(useLiveGraphNode, () => {
     assert.exists(reloaded)
     expect(reloaded).not.toBe(interior)
     expect(live.value).toBe(reloaded)
+    const rebuiltGraph = reloaded.graph
+    assert.exists(rebuiltGraph)
+    rebuiltGraph.remove(reloaded)
+    const replacement = new LGraphNode('Replacement')
+    replacement.id = reloaded.id
+    rebuiltGraph.add(replacement)
+    expect(live.value).toBe(replacement)
   })
 })
