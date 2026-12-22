@@ -64,6 +64,8 @@ export interface DOMWidgetOptions<
   V extends object | string,
 > extends IWidgetOptions {
   vueNodeRenderer?: 'dom' | 'native'
+  /** On Nodes 2.0, dragging the element moves its node. */
+  dragHandle?: boolean
   /**
    * Whether to render a placeholder rectangle when zoomed out.
    */

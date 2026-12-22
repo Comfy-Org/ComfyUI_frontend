@@ -11,23 +11,20 @@ test.use({
 
 test.beforeEach(async ({ comfyPage }) => {
   await comfyPage.page.evaluate((id) => {
-    const canvas = window.app?.canvas
     const node = window.app?.graph.getNodeById(id)
-    if (!canvas || !node) throw new Error('Load Checkpoint (node 4) is missing')
+    if (!node) throw new Error('Load Checkpoint (node 4) is missing')
     const handle = document.createElement('div')
     handle.setAttribute('aria-label', 'drag-handle')
     node.addDOMWidget('drag-handle', 'preview', handle, {
       serialize: false,
+      dragHandle: true,
       getMinHeight: () => 60,
-    }).onPointerDown = () => true
-    handle.addEventListener('pointerdown', (e) => canvas.processMouseDown(e))
-    handle.addEventListener('pointermove', (e) => canvas.processMouseMove(e))
-    handle.addEventListener('pointerup', (e) => canvas.processMouseUp(e))
+    })
   }, toNodeId('4'))
 })
 
 test(
-  'a DOM widget with onPointerDown that forwards to the canvas drags its node',
+  'dragging a DOM widget marked as a drag handle moves its node',
   {
     tag: '@vue-nodes',
   },

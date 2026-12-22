@@ -45,7 +45,7 @@ whenever(() => !canvasStore.linearMode, mountWidgetElement)
 watch(owner, mountWidgetElement, { flush: 'post' })
 
 function stopUnlessDragHandle(event: PointerEvent) {
-  if (!findDOMWidget()?.onPointerDown) event.stopPropagation()
+  if (!findDOMWidget()?.options.dragHandle) event.stopPropagation()
 }
 </script>
 <template>

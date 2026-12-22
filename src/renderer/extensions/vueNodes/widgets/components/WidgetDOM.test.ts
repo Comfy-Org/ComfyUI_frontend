@@ -5,6 +5,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
+import type { DOMWidgetOptions } from '@/types/domWidget'
 
 vi.mock(import('@/scripts/app'))
 
@@ -36,9 +37,15 @@ function addRootNode(): LGraphNode {
   return node
 }
 
-function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
+function resolveDomWidgetOn(
+  host: LGraphNode,
+  element: HTMLElement,
+  options: DOMWidgetOptions<string> = {},
+) {
   resolveMock.mockImplementation((node) =>
-    node === host ? { node, widget: { element, name: 'dom' } } : undefined,
+    node === host
+      ? { node, widget: { element, name: 'dom', options } }
+      : undefined,
   )
 }
 
@@ -60,9 +67,12 @@ describe('WidgetDOM', () => {
     isDOMWidgetMock.mockReturnValue(true)
   })
 
-  function mountWithWidget(domElement: HTMLElement) {
+  function mountWithWidget(
+    domElement: HTMLElement,
+    options?: DOMWidgetOptions<string>,
+  ) {
     const host = addRootNode()
-    resolveDomWidgetOn(host, domElement)
+    resolveDomWidgetOn(host, domElement, options)
     return render(WidgetDOM, {
       props: {
         widgetId: registerTestWidget({
@@ -161,17 +171,13 @@ describe('WidgetDOM', () => {
   })
 
   it.for([
-    { widget: 'with', onPointerDown: () => true, escaped: POINTER_TYPES },
-    { widget: 'without', onPointerDown: undefined, escaped: [] },
+    { dragHandle: true, escaped: POINTER_TYPES },
+    { dragHandle: undefined, escaped: [] },
   ])(
-    'pointer events out of a widget $widget onPointerDown: $escaped',
-    ({ onPointerDown, escaped }) => {
+    'pointer events out of a widget with dragHandle $dragHandle: $escaped',
+    ({ dragHandle, escaped }) => {
       const hosted = document.createElement('div')
-      mountWithWidget(hosted)
-      resolveMock.mockImplementation((node) => ({
-        node,
-        widget: { element: hosted, name: 'dom', onPointerDown },
-      }))
+      mountWithWidget(hosted, { dragHandle })
 
       expect(typesLeavingWidget(hosted)).toEqual(escaped)
     },
