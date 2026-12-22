@@ -285,8 +285,29 @@ describe('keybindingService - dialog gate', () => {
       tags: {
         command_id: 'Comfy.SaveWorkflow',
         modal_source: 'managed_dialog',
+        dialog_key: 'templates-dialog',
       },
     })
+  })
+
+  it('buckets generated dialog keys so the tag stays low-cardinality', async () => {
+    useDialogStore().dialogStack.push(
+      createTestDialogInstance('dialog-k3x9q2a'),
+    )
+
+    const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
+    await keybindingService.keybindHandler(event)
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: {
+          command_id: 'Comfy.SaveWorkflow',
+          modal_source: 'managed_dialog',
+          dialog_key: 'generated',
+        },
+      }),
+    )
   })
 
   it('names the DOM modal that blocked a save shortcut', async () => {

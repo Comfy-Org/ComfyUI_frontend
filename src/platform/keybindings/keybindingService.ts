@@ -45,19 +45,28 @@ const SAVE_COMMAND_IDS = new Set([
   'Comfy.ExportWorkflow',
 ])
 
-/**
- * A save shortcut swallowed by the modal gate looks exactly like a save that
- * worked, so a false-positive gate (FRONT-1587) is invisible without this.
- * Goes to Datadog and, when the host opts in, desktop telemetry; never Sentry.
- */
-function reportBlockedSave(commandId: string, source: ModalSource) {
+const GENERATED_DIALOG_KEY = /^dialog-[a-z0-9]+$/
+
+function reportBlockedSave(
+  commandId: string,
+  source: ModalSource,
+  dialogKey: string | undefined,
+) {
   reportError(new Error('Save shortcut blocked by an open modal'), {
     errorType: 'keybinding_blocked_by_modal',
     surface: 'workspace',
     level: 'warning',
     sentryMode: 'never',
     logToConsole: false,
-    tags: { command_id: commandId, modal_source: source },
+    tags: {
+      command_id: commandId,
+      modal_source: source,
+      ...(dialogKey && {
+        dialog_key: GENERATED_DIALOG_KEY.test(dialogKey)
+          ? 'generated'
+          : dialogKey,
+      }),
+    },
   })
 }
 
@@ -73,8 +82,6 @@ export function useKeybindingService() {
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
-  // One report per command and modal source is enough to see the gate fire;
-  // a held or mashed Ctrl+S must not flood RUM.
   const reportedBlockedSaves = new Set<string>()
 
   function reportBlockedSaveOnce(
@@ -86,7 +93,13 @@ export function useKeybindingService() {
     const key = `${commandId}:${source}`
     if (reportedBlockedSaves.has(key)) return
     reportedBlockedSaves.add(key)
-    reportBlockedSave(commandId, source)
+    reportBlockedSave(
+      commandId,
+      source,
+      source === 'managed_dialog'
+        ? dialogStore.dialogStack.at(-1)?.key
+        : undefined,
+    )
   }
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
