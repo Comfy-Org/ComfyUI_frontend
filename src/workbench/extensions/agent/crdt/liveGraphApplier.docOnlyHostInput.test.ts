@@ -300,6 +300,7 @@ describe('LiveGraphApplier host value array with an input only the document prom
         ([, options]) =>
           options.errorType === 'agent_graph_host_widgets_mismatch',
       )
+    expect(String(reported?.[0])).not.toContain('noise_seed')
     expect(JSON.stringify(reported?.[1])).not.toContain('noise_seed')
   })
 })

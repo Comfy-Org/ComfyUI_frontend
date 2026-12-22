@@ -1552,7 +1552,7 @@ export class LiveGraphApplier {
     key: string,
     message: string,
     errorType: string,
-    context: Record<string, unknown>,
+    context: Record<string, unknown> | (() => Record<string, unknown>),
     cause?: unknown,
   ): void {
     this.incrementFailureCount(errorType)
@@ -1564,7 +1564,9 @@ export class LiveGraphApplier {
         surface: 'agent',
         errorType,
         tags: { ...AGENT_APPLY_TAGS, outcome: 'degraded' },
-        context: boundedContext(context),
+        context: boundedContext(
+          typeof context === 'function' ? context() : context,
+        ),
       },
     )
   }
@@ -2799,15 +2801,19 @@ export class LiveGraphApplier {
     mode: ApplyMode,
   ): void {
     const afterConfigurePromotedKeys = promotedInputKeys(node)
+    const identityKept = isEqual(
+      beforeConfigurePromotedKeys,
+      afterConfigurePromotedKeys,
+    )
     if (
       Array.isArray(widgets) &&
-      (!isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys) ||
+      (!identityKept ||
         (widgets.length !== afterConfigurePromotedKeys.length &&
           !this.docNamedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
-        widgets,
+        identityKept ? widgets : null,
         widgets.length,
         afterConfigurePromotedKeys.length,
         mode,
@@ -2823,7 +2829,7 @@ export class LiveGraphApplier {
 
   private reportHostWidgetDrift(
     node: LGraphNode,
-    widgets: DocNode['widgets'],
+    pairingWidgets: DocNode['widgets'] | null,
     actual: number,
     expected: number,
     mode: ApplyMode,
@@ -2832,20 +2838,25 @@ export class LiveGraphApplier {
       afterConfigurePromotedIds: readonly string[]
     },
   ): void {
-    const pairingShape = this.hostWidgetPairingShape(node, widgets)
+    const docNamedRefusal =
+      pairingWidgets === null
+        ? null
+        : this.docNamedRefusal(node, pairingWidgets)
     this.reportOnce(
-      `host-widgets:${mode}:${String(node.id)}:${pairingShape.docNamedRefusal}`,
+      `host-widgets:${mode}:${String(node.id)}${docNamedRefusal === null ? '' : `:${docNamedRefusal}`}`,
       `Subgraph host ${String(node.id)} (${node.type}) carries ${actual} opaque widget values for ${expected} promoted widgets`,
       'agent_graph_host_widgets_mismatch',
-      {
+      () => ({
         nodeId: node.id,
         type: node.type,
         expected,
         actual,
         mode,
         ...identity,
-        ...pairingShape,
-      },
+        ...(docNamedRefusal === null
+          ? {}
+          : { docNamedRefusal, ...this.hostWidgetPairingShape(node) }),
+      }),
     )
   }
 
@@ -2991,22 +3002,21 @@ export class LiveGraphApplier {
     return { entries }
   }
 
-  private hostWidgetPairingShape(
-    node: LGraphNode,
-    widgets: DocNode['widgets'],
-  ): { docNamedRefusal: string } & Record<string, unknown> {
-    const docNamedRefusal = this.docNamedRefusal(node, widgets)
-    if (!node.isSubgraphNode()) return { docNamedRefusal }
+  private hostWidgetPairingShape(node: LGraphNode): Record<string, unknown> {
+    if (!node.isSubgraphNode()) return {}
     const doc = this.frameDocs.at(-1)
+    const onRootGraph = node.graph?.isRootGraph === true
+    const docNode =
+      doc && onRootGraph ? nodesMap(doc).get(String(node.id)) : undefined
     return {
-      docNamedRefusal,
       hasFrameDoc: doc !== undefined,
-      onRootGraph: node.graph?.isRootGraph === true,
+      onRootGraph,
       docTypeMatches:
-        doc !== undefined &&
-        nodesMap(doc).get(String(node.id))?.get('type') === node.type,
+        docNode instanceof Y.Map && docNode.get('type') === node.type,
       ...hostNameCounts(
-        doc ? readDocPromotedWidgets(doc, String(node.id)) : null,
+        doc && onRootGraph
+          ? readDocPromotedWidgets(doc, String(node.id))
+          : null,
         promotedInputs(node).map((input) => input.name),
         node.subgraph.inputs.map((input) => input.name),
       ),
@@ -3047,7 +3057,7 @@ export class LiveGraphApplier {
     if (!pairedKeys) return false
     this.reportHostWidgetDrift(
       node,
-      widgets,
+      null,
       keysAtEntry.length,
       keysAtEntry.length,
       mode,
@@ -3754,15 +3764,16 @@ function hostNameCounts(
   const livePromoted = new Set(livePromotedNames)
   const liveDeclared = new Set(liveDeclaredNames)
   const docOnly = docNames.filter((name) => !livePromoted.has(name))
+  const docNameSet = new Set(docNames)
   return {
     ...counts,
     docPromotedCount: docNames.length,
-    docDistinctPromotedCount: new Set(docNames).size,
+    docDistinctPromotedCount: docNameSet.size,
     docOnlyCount: docOnly.length,
     docOnlyDeclaredLiveCount: docOnly.filter((name) => liveDeclared.has(name))
       .length,
     liveMissingFromDocCount: livePromotedNames.filter(
-      (name) => !docNames.includes(name),
+      (name) => !docNameSet.has(name),
     ).length,
   }
 }
