@@ -261,6 +261,17 @@ describe('showTopUpCreditsDialog', () => {
     },
   )
 
+  it('opens nothing when the workspace switches while the dialog chunk loads', async () => {
+    vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-start'
+
+    const opening = useBillingDialogs().showTopUpCreditsDialog()
+    vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-other'
+    await opening
+
+    expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+    expect(useToast().error).not.toHaveBeenCalled()
+  })
+
   it('does not route when capabilities stay unresolved after initializing', async () => {
     useBillingCapabilities().canTopUp = computed(() => false)
     useBillingCapabilities().isReady = computed(() => false)

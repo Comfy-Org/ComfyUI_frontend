@@ -661,20 +661,24 @@ describe('GraphView - top-up dialog prefetch', () => {
     { build: 'Cloud', isCloud: true, loads: 1 },
     { build: 'local', isCloud: false, loads: 0 },
   ])(
-    'prefetches the top-up dialogs $loads time(s) once the graph is ready on a $build build',
+    'prefetches the top-up dialogs $loads time(s) once the browser idles after the graph is ready on a $build build',
     async ({ isCloud, loads }) => {
       distribution.isCloud = isCloud
+      let runIdleWork: IdleRequestCallback | undefined
       vi.mocked(runWhenGlobalIdle).mockImplementation((callback) => {
-        callback({ didTimeout: false, timeRemaining: () => 50 })
+        runIdleWork = callback
         return { dispose: () => {} }
       })
       useSettingStore().$patch({
         settingValues: { 'Comfy.Server.ServerConfigValues': {} },
       })
       render(GraphView, { global: { plugins: [i18n] } })
-      expect(loadTopUpDialogs).not.toHaveBeenCalled()
 
       await userEvent.click(screen.getByRole('button', { name: 'Graph ready' }))
+      expect(loadTopUpDialogs).not.toHaveBeenCalled()
+
+      assert.exists(runIdleWork)
+      runIdleWork({ didTimeout: false, timeRemaining: () => 50 })
 
       expect(loadTopUpDialogs).toHaveBeenCalledTimes(loads)
     },
