@@ -4927,6 +4927,24 @@ describe('attachDocOpMinter', () => {
       ])
     })
 
+    it('keeps local a link onto an in-flight re-add of a node the document still feeds from the subgraph input', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      docAddsInterior = () => true
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+      docFeedsInteriorInputFromIo = ({ interiorNodeId }, targetSlot) =>
+        interiorNodeId === sink.id && targetSlot === 0
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted.filter((op) => op.op === 'connect')).toEqual([])
+    })
+
     it('surfaces a link the document does not hold an input for', async () => {
       const { subgraph } = seedRoutableDefinition()
       const source = new TestSource()

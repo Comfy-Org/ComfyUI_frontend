@@ -2028,15 +2028,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       sourcePending: isPending(source),
       targetPending: isPending(target.node),
     }
-    if (isInFlight(target.node)) return { ...route, toSlot: target.liveSlot }
     const address = {
       hostId: host.id,
       definitionId: graph.id,
       interiorNodeId: target.nodeId,
     }
     const docNames = deps.docInteriorInputNames?.(address)
-    if (!docNames) return null
-    const toSlot = documentInputIndex(docNames, target.input, target.liveSlot)
+    const toSlot = isInFlight(target.node)
+      ? target.liveSlot
+      : docNames
+        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        : undefined
     if (toSlot === undefined) return null
     if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
       return null
