@@ -353,8 +353,9 @@ describe('useOutputStacks', () => {
       await nextTick()
       later.resolve([file('c')])
       earlier.resolve([file('b')])
+      await new Promise((resolve) => setTimeout(resolve))
 
-      await vi.waitFor(() => expect(listedNames()).toEqual(['a.png', 'c.png']))
+      expect(listedNames()).toEqual(['a.png', 'c.png'])
     })
 
     it('stays open when its files change back before the new ones load', async () => {
