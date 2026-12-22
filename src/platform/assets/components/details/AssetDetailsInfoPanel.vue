@@ -227,7 +227,12 @@ watch([() => asset.id, trail], () => scroller.value?.scrollTo({ top: 0 }))
 
 const kind = computed(() => resolveAssetViewer(asset))
 
+const { flags } = useFeatureFlags()
+
+const isUpload = computed(() => savedInRoot(asset) === 'input')
+
 const hasWorkflow = computed(() => {
+  if (flags.lineagePanelEnabled && isUpload.value) return false
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
@@ -300,7 +305,6 @@ const facts = computed(() => {
   ].filter((fact): fact is string => !!fact)
 })
 
-const { flags } = useFeatureFlags()
 const showsOnlyLineage = computed(
   () => flags.lineagePanelEnabled && !flags.assetManagementEnabled,
 )
@@ -332,8 +336,6 @@ const rows = computed(() => {
 const identity = useCloudAssetIdentity(() =>
   flags.lineagePanelEnabled ? asset : undefined,
 )
-
-const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const identityRows = computed(() => {
   const { id, hash } = identity.value ?? {}
