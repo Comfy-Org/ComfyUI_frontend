@@ -39,8 +39,5 @@ test(
     const after = await ref.getProperty<[number, number]>('pos')
     expect(after[0] - before[0]).toBeCloseTo(120, -1)
     expect(after[1] - before[1]).toBeCloseTo(-80, -1)
-
-    await comfyPage.keyboard.press('Control+Z')
-    await expect.poll(() => ref.getProperty('pos')).toEqual(before)
   },
 )

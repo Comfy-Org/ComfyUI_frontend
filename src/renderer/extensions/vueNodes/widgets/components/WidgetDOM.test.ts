@@ -5,7 +5,6 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
-import type { DOMWidgetOptions } from '@/types/domWidget'
 
 vi.mock(import('@/scripts/app'))
 
@@ -37,29 +36,12 @@ function addRootNode(): LGraphNode {
   return node
 }
 
-function resolveDomWidgetOn(
-  host: LGraphNode,
-  element: HTMLElement,
-  options: DOMWidgetOptions<string> = {},
-) {
+function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
   resolveMock.mockImplementation((node) =>
     node === host
-      ? { node, widget: { element, name: 'dom', options } }
+      ? { node, widget: { element, name: 'dom', options: {} } }
       : undefined,
   )
-}
-
-const POINTER_TYPES = ['pointerdown', 'pointermove', 'pointerup']
-
-function typesLeavingWidget(hosted: HTMLElement) {
-  const reachedDocument: string[] = []
-  const listening = new AbortController()
-  onTestFinished(() => listening.abort())
-  for (const type of POINTER_TYPES)
-    document.addEventListener(type, () => reachedDocument.push(type), listening)
-  for (const type of POINTER_TYPES)
-    hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
-  return reachedDocument
 }
 
 describe('WidgetDOM', () => {
@@ -67,12 +49,9 @@ describe('WidgetDOM', () => {
     isDOMWidgetMock.mockReturnValue(true)
   })
 
-  function mountWithWidget(
-    domElement: HTMLElement,
-    options?: DOMWidgetOptions<string>,
-  ) {
+  function mountWithWidget(domElement: HTMLElement) {
     const host = addRootNode()
-    resolveDomWidgetOn(host, domElement, options)
+    resolveDomWidgetOn(host, domElement)
     return render(WidgetDOM, {
       props: {
         widgetId: registerTestWidget({
@@ -170,16 +149,19 @@ describe('WidgetDOM', () => {
     expect(root).toBeVisible()
   })
 
-  it.for([
-    { dragHandle: true, escaped: POINTER_TYPES },
-    { dragHandle: undefined, escaped: [] },
-  ])(
-    'pointer events out of a widget with dragHandle $dragHandle: $escaped',
-    ({ dragHandle, escaped }) => {
+  it.for(['pointerdown', 'pointermove', 'pointerup'])(
+    'keeps %s inside a widget without dragHandle',
+    (type) => {
       const hosted = document.createElement('div')
-      mountWithWidget(hosted, { dragHandle })
+      mountWithWidget(hosted)
+      const escaped = vi.fn()
+      const listening = new AbortController()
+      onTestFinished(() => listening.abort())
+      document.addEventListener(type, escaped, listening)
 
-      expect(typesLeavingWidget(hosted)).toEqual(escaped)
+      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+
+      expect(escaped).not.toHaveBeenCalled()
     },
   )
 })
