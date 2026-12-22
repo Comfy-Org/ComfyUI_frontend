@@ -1,6 +1,7 @@
 import {
   combineAbortSignals,
   createTimeoutSignal,
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -258,7 +259,7 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
     admittedBody &&
     path === `/workflows/published/${encodeURIComponent(shareId)}`
   ) {
-    options?.signal?.throwIfAborted()
+    throwIfAborted(options?.signal ?? undefined)
     const body = admittedBody
     admittedBody = undefined
     return new Response(body, {

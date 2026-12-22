@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getAdditionalUserInfo } from 'firebase/auth'
-import type { UserCredential } from 'firebase/auth'
+import type { User, UserCredential } from 'firebase/auth'
 import {
   assert,
   beforeEach,
@@ -27,7 +27,6 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/auth/session/cloudIdentityBoot'))
-vi.mock(import('@/platform/auth/stores/authStore'))
 
 const share = '4b74c301f4b2'
 const hub = {
@@ -71,9 +70,7 @@ async function finishSignup(query: LocationQuery) {
 describe('Hub signup return', () => {
   beforeEach(() => {
     sessionStorage.clear()
-    vi.mocked(useAuthStore).mockReturnValue(
-      fromPartial<ReturnType<typeof useAuthStore>>({ userId: 'cloud-id' }),
-    )
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-id' })
     useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'cloud-id' }))
     vi.mocked(confirmedCloudSignIn).mockResolvedValue(true)
     vi.mocked(getAdditionalUserInfo).mockReturnValue({

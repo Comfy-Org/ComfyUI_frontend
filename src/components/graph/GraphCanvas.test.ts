@@ -377,7 +377,9 @@ describe('GraphCanvas first-run tour wiring', () => {
 
   it('opens a preview without restoring a default workflow or loading a template', async () => {
     vi.mocked(isSignedOutPreview).mockReturnValue(true)
-    onTestFinished(() => vi.mocked(isSignedOutPreview).mockReset())
+    onTestFinished(() => {
+      vi.mocked(isSignedOutPreview).mockReset()
+    })
     await mountGraphCanvas({}, undefined, {
       initialPath: '/?share=abcdef123456&preview=1',
     })

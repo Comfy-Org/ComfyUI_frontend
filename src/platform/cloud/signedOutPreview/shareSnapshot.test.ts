@@ -3,7 +3,15 @@ import { join } from 'node:path'
 
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { DetachedWindowAPI } from 'happy-dom'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
@@ -552,7 +560,7 @@ describe('the saved copy loader in index.html', () => {
     runLoader(`?share=${SHARE_ID}&preview=1`)
     await settled()
     const served = window.__SHARE_SNAPSHOT__
-    if (!served) throw new Error('missing snapshot')
+    assert.exists(served)
     served.managed = true
     await vi.advanceTimersByTimeAsync(16_000)
     expect(shownCopy().host).not.toBeNull()
