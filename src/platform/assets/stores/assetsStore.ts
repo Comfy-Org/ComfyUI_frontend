@@ -44,6 +44,10 @@ import { assetService } from '@/platform/assets/services/assetService'
 import type { AssetPaginationOptions } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import {
+  LOAD_VAE_NODE,
+  VAE_APPROX_FOLDER,
+} from '@/platform/assets/utils/loadVaeModels'
 import { isCloud } from '@/platform/distribution/types'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { deploymentDownloads } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
@@ -951,6 +955,14 @@ export const useAssetsStore = defineStore('assets', () => {
           restart: firstProviderOfEachCategory.has(provider),
         }).then(() => provider.nodeDef.name),
       )
+
+      if (modelType === VAE_APPROX_FOLDER) {
+        nodeTypeUpdates.push(
+          updateModelsForNodeType(LOAD_VAE_NODE, { restart: true }).then(
+            () => LOAD_VAE_NODE,
+          ),
+        )
+      }
 
       const tagUpdates = [
         updateModelsForTag(modelType, { restart: true }),

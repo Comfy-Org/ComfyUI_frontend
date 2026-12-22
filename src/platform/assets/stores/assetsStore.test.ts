@@ -569,6 +569,29 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       })
 
+    it('refreshes the Load VAE list when a vae_approx download completes', async () => {
+      const store = useAssetsStore()
+      const taeh3 = createMockAsset('taeh3', ['models', 'vae_approx'])
+      vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(makePage([]))
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([]))
+        .mockResolvedValue(makePage([taeh3]))
+      await store.updateModelsForNodeType('VAELoader')
+      expect(store.getAssets('VAELoader')).toEqual([])
+
+      useAssetDownloadStore().lastCompletedDownload = {
+        taskId: 'task-tae',
+        modelType: 'vae_approx',
+        timestamp: Date.now(),
+      }
+
+      await vi.waitFor(() =>
+        expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+          'taeh3',
+        ]),
+      )
+    })
+
     it('refetches the models library when a download completes during an in-flight fetch', async () => {
       const store = useAssetsStore()
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
