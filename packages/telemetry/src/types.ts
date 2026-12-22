@@ -796,6 +796,24 @@ export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
 export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
+export type McpSettingsAssistant =
+  | 'claude'
+  | 'chatgpt'
+  | 'cursor'
+  | 'claude_code'
+  | 'other'
+
+export type McpSettingsAction =
+  | 'open_assistant'
+  | 'connect_cloud'
+  | 'copy_config'
+  | 'copy_commands'
+  | 'copy_address'
+  | 'create_api_key'
+  | 'open_partner_node_access'
+
+export type McpSettingsTargets = 'both' | 'local' | 'cloud'
+
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
  * exposed -> opened -> path_selected -> connected.
@@ -814,6 +832,14 @@ export type LocalMcpTelemetryEvent =
       readonly properties: {
         readonly client?: LocalMcpClient
         readonly action: LocalMcpPathAction
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN
+      readonly properties: {
+        readonly assistant?: McpSettingsAssistant
+        readonly action: McpSettingsAction
+        readonly targets: McpSettingsTargets
       }
     }
   | {
@@ -3032,6 +3058,7 @@ export const TelemetryEvents = {
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',
   LOCAL_MCP_PATH_SELECTED: 'app:local_mcp_path_selected',
   LOCAL_MCP_CONNECTED: 'app:local_mcp_connected',
+  MCP_SETTINGS_ACTION_TAKEN: 'app:mcp_settings_action_taken',
 
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',

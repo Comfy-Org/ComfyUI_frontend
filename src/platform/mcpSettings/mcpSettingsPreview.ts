@@ -7,13 +7,27 @@ export interface McpSettingsView {
   readonly showLocal: boolean
   /** Status from the dev preview flag; undefined means use the real signal. */
   readonly previewStatus?: McpLocalStatus
+  /** Set when the dev preview flag picked this view. */
+  readonly isPreview?: boolean
 }
 
 const PREVIEWS: Record<string, McpSettingsView> = {
-  cloud: { showLocal: false },
-  'desktop-setup': { showLocal: true, previewStatus: 'notSetUp' },
-  'desktop-connected': { showLocal: true, previewStatus: 'connected' },
-  'desktop-unreachable': { showLocal: true, previewStatus: 'unreachable' },
+  cloud: { showLocal: false, isPreview: true },
+  'desktop-setup': {
+    showLocal: true,
+    previewStatus: 'notSetUp',
+    isPreview: true,
+  },
+  'desktop-connected': {
+    showLocal: true,
+    previewStatus: 'connected',
+    isPreview: true,
+  },
+  'desktop-unreachable': {
+    showLocal: true,
+    previewStatus: 'unreachable',
+    isPreview: true,
+  },
 }
 
 const preview = import.meta.env.DEV

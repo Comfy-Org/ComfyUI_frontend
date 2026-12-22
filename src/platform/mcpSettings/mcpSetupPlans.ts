@@ -1,3 +1,5 @@
+import type { McpSettingsAction } from '@comfyorg/telemetry/types'
+
 import { getLocalMcpClients } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import {
@@ -18,8 +20,8 @@ const CLOUD_SERVER = 'comfy-cloud'
 const CLAUDE_CONNECTORS_URL = 'https://claude.ai/settings/connectors'
 
 export type McpSetupAction =
-  | { kind: 'link'; href: string; labelKey: string }
-  | { kind: 'copy'; text: string; labelKey: string }
+  | { kind: 'link'; href: string; labelKey: string; event: McpSettingsAction }
+  | { kind: 'copy'; text: string; labelKey: string; event: McpSettingsAction }
 
 export interface McpCodeBlock {
   readonly code: string
@@ -31,7 +33,11 @@ export interface McpSetupPlan {
   readonly action?: McpSetupAction
   readonly blocks: readonly McpCodeBlock[]
   readonly steps: readonly string[]
-  readonly link?: { readonly href: string; readonly labelKey: string }
+  readonly link?: {
+    readonly href: string
+    readonly labelKey: string
+    readonly event: McpSettingsAction
+  }
   readonly noteKey?: string
   readonly address?: { readonly labelKey?: string }
 }
@@ -53,7 +59,12 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
   switch (id) {
     case 'claude':
       return {
-        action: { kind: 'link', href: CLAUDE_CONNECTORS_URL, labelKey: label },
+        action: {
+          kind: 'link',
+          href: CLAUDE_CONNECTORS_URL,
+          labelKey: label,
+          event: 'open_assistant',
+        },
         blocks: [],
         steps: cloudSteps(id),
         address: { labelKey: `${CLOUD}.${id}.fallback` },
@@ -64,6 +75,7 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
           kind: 'link',
           href: 'https://chatgpt.com/#settings/Connectors',
           labelKey: label,
+          event: 'open_assistant',
         },
         blocks: [],
         steps: cloudSteps(id),
@@ -71,10 +83,19 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
       }
     case 'cursor':
       return {
-        action: { kind: 'link', href: cursorInstallLink(), labelKey: label },
+        action: {
+          kind: 'link',
+          href: cursorInstallLink(),
+          labelKey: label,
+          event: 'open_assistant',
+        },
         blocks: [],
         steps: cloudSteps(id),
-        link: { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` },
+        link: {
+          href: COMFY_API_KEYS_URL,
+          labelKey: `${LOCAL}.createKey`,
+          event: 'create_api_key',
+        },
       }
     case 'claudeCode':
       return {
@@ -82,6 +103,7 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
           kind: 'copy',
           text: CLAUDE_CODE_PLUGIN_COMMANDS,
           labelKey: label,
+          event: 'copy_commands',
         },
         blocks: [{ code: CLAUDE_CODE_PLUGIN_COMMANDS }],
         steps: cloudSteps(id),
@@ -112,14 +134,24 @@ function serversJson(local: LocalContext, cloudServer?: object): string {
 }
 
 function copyConfig(text: string): McpSetupAction {
-  return { kind: 'copy', text, labelKey: `${LOCAL}.copyConfig` }
+  return {
+    kind: 'copy',
+    text,
+    labelKey: `${LOCAL}.copyConfig`,
+    event: 'copy_config',
+  }
 }
 
 function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
   const { shell } = localConfigs(local)
   if (!withCloud) {
     return {
-      action: { kind: 'copy', text: shell, labelKey: `${LOCAL}.copyCommand` },
+      action: {
+        kind: 'copy',
+        text: shell,
+        labelKey: `${LOCAL}.copyCommand`,
+        event: 'copy_commands',
+      },
       blocks: [{ code: shell }],
       steps: [`${LOCAL}.terminalRun`],
     }
@@ -166,7 +198,11 @@ export function getMcpSetupPlan(
           ...(withCloud ? [`${LOCAL}.claudeCloud`] : []),
         ],
         link: withCloud
-          ? { href: CLAUDE_CONNECTORS_URL, labelKey: `${LOCAL}.connectCloud` }
+          ? {
+              href: CLAUDE_CONNECTORS_URL,
+              labelKey: `${LOCAL}.connectCloud`,
+              event: 'connect_cloud' as const,
+            }
           : undefined,
       }
     }
@@ -186,7 +222,11 @@ export function getMcpSetupPlan(
           `${LOCAL}.restart`,
         ],
         link: withCloud
-          ? { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` }
+          ? {
+              href: COMFY_API_KEYS_URL,
+              labelKey: `${LOCAL}.createKey`,
+              event: 'create_api_key' as const,
+            }
           : undefined,
       }
     }

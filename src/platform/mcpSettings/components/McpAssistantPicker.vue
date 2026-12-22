@@ -65,6 +65,7 @@
           target="_blank"
           rel="noopener noreferrer"
           data-testid="mcp-assistant-action"
+          @click="track(plan.action.event)"
         >
           {{ $t(plan.action.labelKey) }}
           <i class="icon-[lucide--external-link]" aria-hidden="true" />
@@ -74,7 +75,7 @@
           variant="primary"
           class="-my-1.5 shrink-0"
           data-testid="mcp-assistant-action"
-          @click="copy(plan.action.text)"
+          @click="copy(plan.action.text, plan.action.event)"
         >
           <i class="icon-[lucide--copy]" aria-hidden="true" />
           {{ $t(plan.action.labelKey) }}
@@ -106,7 +107,11 @@
           <span class="text-sm text-muted-foreground">
             {{ $t(block.labelKey) }}
           </span>
-          <Button variant="muted-textonly" size="sm" @click="copy(block.code)">
+          <Button
+            variant="muted-textonly"
+            size="sm"
+            @click="copy(block.code, 'copy_commands')"
+          >
             <i class="icon-[lucide--copy]" aria-hidden="true" />
             {{ $t('mcpSettings.cloud.copy') }}
           </Button>
@@ -141,6 +146,7 @@
         target="_blank"
         rel="noopener noreferrer"
         data-testid="mcp-assistant-link"
+        @click="track(plan.link.event)"
       >
         {{ $t(plan.link.labelKey) }}
         <i class="icon-[lucide--external-link]" aria-hidden="true" />
@@ -168,7 +174,7 @@
             :tooltip="$t('mcpSettings.cloud.copyAddress')"
             :aria-label="$t('mcpSettings.cloud.copyAddress')"
             data-testid="mcp-copy-address"
-            @click="copy(CLOUD_MCP_URL)"
+            @click="copy(CLOUD_MCP_URL, 'copy_address')"
           >
             <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
           </Button>
@@ -184,6 +190,12 @@ import Card from '@comfyorg/design-system/card/Card'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  McpSettingsAction,
+  McpSettingsAssistant,
+} from '@comfyorg/telemetry/types'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { computed, ref } from 'vue'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
@@ -214,9 +226,29 @@ const plan = computed(() =>
   getMcpSetupPlan(selectedId.value, targets, { address, tools }),
 )
 
+const TELEMETRY_ASSISTANT: Record<McpAssistantId, McpSettingsAssistant> = {
+  claude: 'claude',
+  chatgpt: 'chatgpt',
+  cursor: 'cursor',
+  claudeCode: 'claude_code',
+  other: 'other',
+}
+
 const { copyToClipboard } = useCopyToClipboard()
 
-async function copy(text: string) {
+async function copy(text: string, action: McpSettingsAction) {
+  track(action)
   await copyToClipboard(text)
+}
+
+function track(action: McpSettingsAction) {
+  useTelemetry()?.trackLocalMcpEvent({
+    name: TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN,
+    properties: {
+      assistant: TELEMETRY_ASSISTANT[selectedId.value],
+      action,
+      targets,
+    },
+  })
 }
 </script>

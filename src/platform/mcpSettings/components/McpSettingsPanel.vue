@@ -74,12 +74,27 @@
           </Select>
         </div>
       </template>
-      <FieldSwitch
-        id="mcp-ask-partner-nodes"
-        v-model="askBeforePartnerNodes"
-        :label="$t('mcpSettings.askBeforePartnerNodes')"
-        data-testid="mcp-ask-partner-nodes"
-      />
+      <div class="flex flex-col gap-1" data-testid="mcp-ask-partner-nodes">
+        <LayoutField
+          singleline
+          :label="$t('mcpSettings.askBeforePartnerNodes')"
+        >
+          <span class="text-sm">{{ $t('mcpSettings.askAlwaysOn') }}</span>
+        </LayoutField>
+        <p class="m-0 text-xs text-muted-foreground">
+          {{ $t('mcpSettings.askHint') }}
+          <Button
+            v-if="canOpenPartnerAccess"
+            variant="link"
+            size="unset"
+            class="text-xs font-normal text-foreground underline underline-offset-2"
+            data-testid="mcp-partner-access-link"
+            @click="openPartnerAccess"
+          >
+            {{ $t('mcpSettings.partnerAccessLink') }}
+          </Button>
+        </p>
+      </div>
     </section>
 
     <div class="my-4 border-t" role="separator" />
@@ -103,9 +118,12 @@ import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { computed, onMounted, ref } from 'vue'
 
-import { isDesktop } from '@/platform/distribution/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { getLocalMcpAddress } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
@@ -114,7 +132,9 @@ import { getMcpSettingsView } from '@/platform/mcpSettings/mcpSettingsPreview'
 import type { McpLocalStatus } from '@/platform/mcpSettings/mcpSettingsPreview'
 import { MCP_TARGETS } from '@/platform/mcpSettings/mcpSetupPlans'
 import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 
 type LocalStatusView = McpLocalStatus | 'off'
 
@@ -128,10 +148,24 @@ const STATUS_ICONS: Record<LocalStatusView, string> = {
 const view = getMcpSettingsView()
 const localMcpStore = useLocalMcpStore()
 const localEnabled = useSafeLocalStorage('Comfy.Mcp.LocalEnabled', true)
-const askBeforePartnerNodes = useSafeLocalStorage(
-  'Comfy.Mcp.AskBeforePartnerNodes',
-  true,
+const { flags } = useFeatureFlags()
+const { workspaceRole } = useWorkspaceUI()
+const canOpenPartnerAccess = computed(
+  () =>
+    !view.showLocal &&
+    (view.isPreview === true ||
+      (isCloud &&
+        flags.partnerNodeGovernanceEnabled &&
+        workspaceRole.value === 'owner')),
 )
+
+function openPartnerAccess() {
+  useTelemetry()?.trackLocalMcpEvent({
+    name: TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN,
+    properties: { action: 'open_partner_node_access', targets: 'cloud' },
+  })
+  useSettingsDialog().show('workspace-allowlist')
+}
 const targets = useSafeLocalStorage<McpTargets>('Comfy.Mcp.Targets', 'both')
 const address = getLocalMcpAddress(window.location)
 const tools = ref<LocalMcpTools | null>(null)

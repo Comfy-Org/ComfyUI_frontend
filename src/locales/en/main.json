@@ -8055,7 +8055,7 @@
         "inClaudeCode": "In Claude Code (Comfy Cloud)",
         "pluginRun": "In Claude Code, run the plugin commands, then /mcp and choose comfy-cloud.",
         "desktopInstalled": "Desktop installs Comfy MCP for you.",
-        "cursorKey": "Create a Comfy Cloud API key and set it as COMFY_API_KEY.",
+        "cursorKey": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
         "createKey": "Create an API key"
       },
       "targetsHint": "New, or using ChatGPT or Claude on the web? Comfy Cloud is simplest. Already run ComfyUI or use a coding tool? Local works well.",
@@ -8091,7 +8091,7 @@
         "action": "Add to Cursor",
         "step1": "Cursor opens and asks to add Comfy Cloud.",
         "step2": "Click Install.",
-        "step3": "Cursor needs a Comfy Cloud API key. Create one and set it as COMFY_API_KEY.",
+        "step3": "Cursor needs a Comfy Cloud API key. Create one and set COMFY_API_KEY in Cursor's environment.",
         "askName": "Cursor"
       },
       "claudeCode": {
@@ -8112,6 +8112,9 @@
     },
     "testStep": "Ask {assistant}: \"List my Comfy workflows\" to check it works.",
     "askBeforePartnerNodes": "Ask before an assistant runs paid partner nodes",
-    "permissionsHeading": "Permissions"
+    "permissionsHeading": "Permissions",
+    "askAlwaysOn": "Always on",
+    "askHint": "MCP asks before every paid run.",
+    "partnerAccessLink": "Managed in your workspace's partner node settings"
   }
 }
