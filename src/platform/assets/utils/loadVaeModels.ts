@@ -3,6 +3,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 export const LOAD_VAE_NODE = 'VAELoader'
 export const VAE_APPROX_FOLDER = 'vae_approx'
+const VAE_FOLDER = 'vae'
 
 /**
  * The files ComfyUI's Load VAE reads from `vae_approx`: `video_taes` in its
@@ -18,8 +19,17 @@ const VIDEO_TAES = new Set([
 ])
 
 export function isLoadVaeModel(asset: AssetItem): boolean {
-  return (
-    !asset.tags.includes(VAE_APPROX_FOLDER) ||
-    VIDEO_TAES.has(getAssetFilename(asset).replace(/\.[^.]+$/, ''))
-  )
+  if (isFullVae(asset)) return true
+  const value = asset.loader_path ?? getAssetFilename(asset)
+  return VIDEO_TAES.has(value.replace(/\.[^.]+$/, ''))
+}
+
+/** Whether Load VAE reads the file from `vae`, so it can be a node's default. */
+export function isFullVae(asset: AssetItem): boolean {
+  return asset.tags.includes(VAE_FOLDER)
+}
+
+/** Nodes that list `modelType` besides the ones mapped to that folder. */
+export function extraNodesListing(modelType: string): string[] {
+  return modelType === VAE_APPROX_FOLDER ? [LOAD_VAE_NODE] : []
 }
