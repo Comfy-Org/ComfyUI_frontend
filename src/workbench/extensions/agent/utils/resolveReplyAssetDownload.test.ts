@@ -73,11 +73,17 @@ describe('resolveReplyAssetDownload', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('omits credentials for any other URL', async () => {
-    const url = `${window.location.origin}/api/system_stats?filename=a.png`
+  it.for([
+    {
+      name: 'a non-media API route',
+      url: `${window.location.origin}/api/system_stats?filename=a.png`,
+    },
+    { name: 'a malformed URL', url: 'http://[' },
+  ])('omits credentials for $name', async ({ url }) => {
     const resolved = await resolveReplyAssetDownload(asset(url))
 
     expect(resolved.url).toBe(url)
+    expect(fetch).not.toHaveBeenCalled()
     await resolved.fetch?.(resolved.url, vi.fn())
     expect(api.fetchApi).not.toHaveBeenCalled()
     expect(fetch).toHaveBeenCalledWith(url, { credentials: 'omit' })
