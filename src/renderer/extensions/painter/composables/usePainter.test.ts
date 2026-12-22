@@ -531,9 +531,11 @@ describe('usePainter', () => {
   })
 
   describe('after the graph is reloaded', () => {
-    function reloadPaintNode(widgets: PaintWidgetSpec[]) {
-      makePaintNode(widgets)
-      app.rootGraph.events.dispatch('configured')
+    function reloadPaintNode(widgets: PaintWidgetSpec[] = []) {
+      const previous = paintNode()
+      const reloaded = makePaintNode(widgets)
+      previous.graph?.clear()
+      return reloaded
     }
 
     it('reads the canvas size from the reloaded node', async () => {
@@ -552,9 +554,8 @@ describe('usePainter', () => {
       painter.brushSize.value = 40
       await nextTick()
 
-      const { node } = makePaintNode()
+      const { node } = reloadPaintNode()
       node.properties.painterBrushSize = 12
-      app.rootGraph.events.dispatch('configured')
       await nextTick()
 
       expect(painter.brushSize.value).toBe(12)

@@ -146,8 +146,8 @@ function registerCameraAngleNode() {
   return widgetId(graph.id, node.id, 'view')
 }
 
-function dispatchGraphConfigured() {
-  appGraph.current!.events.dispatch('configured')
+function reloadGraph() {
+  appGraph.current!.clear()
 }
 
 function renderComponent(
@@ -231,7 +231,7 @@ describe('CameraAngle', () => {
       new LGraphNode('CameraAngle'),
     )
 
-    dispatchGraphConfigured()
+    reloadGraph()
     await nextTick()
 
     expect(api().initialize).toHaveBeenCalledTimes(2)
@@ -241,7 +241,7 @@ describe('CameraAngle', () => {
     renderComponent()
     vi.mocked(getNodeByLocatorId).mockReturnValueOnce(null)
 
-    dispatchGraphConfigured()
+    reloadGraph()
     await nextTick()
 
     expect(api().cleanup).toHaveBeenCalledOnce()

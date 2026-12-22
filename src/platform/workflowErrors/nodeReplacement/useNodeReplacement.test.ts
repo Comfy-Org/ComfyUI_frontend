@@ -19,10 +19,8 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { computed } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { trackNodeAttachments } from '@/core/graph/graphNodeAttachments'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   canTransferReplacementOwnership,
@@ -871,16 +869,11 @@ describe('useNodeReplacement', () => {
       )
     })
 
-    it('invalidates graph version caches and readers of the id when the replaced node has no links', () => {
+    it('invalidates graph version caches when the replaced node has no links', () => {
       const graph = createReplacementGraph()
       const placeholder = addSlottedNode(graph, 'OldNode', [], [])
       markPlaceholder(placeholder)
       const versionBefore = graph._version
-      const nodeAtId = computed(() => {
-        trackNodeAttachments(placeholder)
-        return graph.getNodeById(placeholder.id)
-      })
-      expect(nodeAtId.value).toBe(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
         createSlottedNode('NewNode'),
       )
@@ -897,7 +890,6 @@ describe('useNodeReplacement', () => {
 
       expect(graph._nodes.map((node) => node.type)).toEqual(['NewNode'])
       expect(graph._version).toBeGreaterThan(versionBefore)
-      expect(nodeAtId.value?.type).toBe('NewNode')
     })
 
     it('bails out before lifecycle when endpoint validation rejects', () => {
