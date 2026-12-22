@@ -34,10 +34,11 @@ test(
     const before = await ref.getProperty<[number, number]>('pos')
 
     await node.dragHandle(node.widgetRow('drag-handle'), 120, -80)
-    await comfyPage.nextFrame()
 
-    const after = await ref.getProperty<[number, number]>('pos')
-    expect(after[0] - before[0]).toBeCloseTo(120, -1)
-    expect(after[1] - before[1]).toBeCloseTo(-80, -1)
+    await expect(async () => {
+      const after = await ref.getProperty<[number, number]>('pos')
+      expect(after[0] - before[0]).toBeCloseTo(120, -1)
+      expect(after[1] - before[1]).toBeCloseTo(-80, -1)
+    }).toPass({ timeout: 5000 })
   },
 )

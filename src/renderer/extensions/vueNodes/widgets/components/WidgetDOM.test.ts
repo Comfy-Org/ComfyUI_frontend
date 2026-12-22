@@ -157,7 +157,7 @@ describe('WidgetDOM', () => {
       const escaped = vi.fn()
       const listening = new AbortController()
       onTestFinished(() => listening.abort())
-      document.addEventListener(type, escaped, listening)
+      document.addEventListener(type, escaped, { signal: listening.signal })
 
       hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
 

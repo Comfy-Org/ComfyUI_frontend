@@ -64,7 +64,7 @@ export interface DOMWidgetOptions<
   V extends object | string,
 > extends IWidgetOptions {
   vueNodeRenderer?: 'dom' | 'native'
-  /** On Nodes 2.0, dragging the element moves its node. */
+  /** On Nodes 2.0, a press on the element acts as a press on its node (select, drag); nested controls must stop propagation themselves. */
   dragHandle?: boolean
   /**
    * Whether to render a placeholder rectangle when zoomed out.
