@@ -29,6 +29,7 @@
     "src/platform/assets/composables/useAssetDownload.ts",
     "src/platform/assets/composables/useAssetFilterOptions.ts",
     "src/platform/assets/composables/useAssetWidgetData.ts",
+    "src/platform/assets/composables/useAssetWorkflowUrlLoader.ts",
     "src/platform/assets/composables/useAssetsUrlLoader.ts",
     "src/platform/assets/composables/useMediaAssetActions.ts",
     "src/platform/assets/composables/useModelUpload.ts",
