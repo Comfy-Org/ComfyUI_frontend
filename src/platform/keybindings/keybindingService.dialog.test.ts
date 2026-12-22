@@ -290,10 +290,11 @@ describe('keybindingService - dialog gate', () => {
     })
   })
 
-  it('buckets generated dialog keys so the tag stays low-cardinality', async () => {
-    useDialogStore().dialogStack.push(
-      createTestDialogInstance('dialog-k3x9q2a'),
-    )
+  it.for([
+    { key: 'dialog-k3x9q2a', tag: 'generated' },
+    { key: 'extension-my-node-settings', tag: 'extension' },
+  ])('reports dialog key $key as $tag', async ({ key, tag }) => {
+    useDialogStore().dialogStack.push(createTestDialogInstance(key))
 
     const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
     await keybindingService.keybindHandler(event)
@@ -304,7 +305,7 @@ describe('keybindingService - dialog gate', () => {
         tags: {
           command_id: 'Comfy.SaveWorkflow',
           modal_source: 'managed_dialog',
-          dialog_key: 'generated',
+          dialog_key: tag,
         },
       }),
     )

@@ -47,6 +47,12 @@ const SAVE_COMMAND_IDS = new Set([
 
 const GENERATED_DIALOG_KEY = /^dialog-[a-z0-9]+$/
 
+function toDialogKeyTag(key: string) {
+  if (GENERATED_DIALOG_KEY.test(key)) return 'generated'
+  if (key.startsWith('extension-')) return 'extension'
+  return key
+}
+
 function reportBlockedSave(
   commandId: string,
   source: ModalSource,
@@ -61,11 +67,7 @@ function reportBlockedSave(
     tags: {
       command_id: commandId,
       modal_source: source,
-      ...(dialogKey && {
-        dialog_key: GENERATED_DIALOG_KEY.test(dialogKey)
-          ? 'generated'
-          : dialogKey,
-      }),
+      ...(dialogKey && { dialog_key: toDialogKeyTag(dialogKey) }),
     },
   })
 }
