@@ -26,8 +26,6 @@ function loadedFirebaseConfig() {
   return getFirebaseConfig()
 }
 
-const AUTH_RECORD_ROOM = 16 * 1024
-const AUTH_ROOM_PROBE_KEY = '__comfy_auth_room_probe__'
 const APP_NAME = '[DEFAULT]'
 
 const localStorageFirst = [
@@ -41,22 +39,16 @@ const indexedDBFirst = [
   browserSessionPersistence,
 ]
 
-function localStorageHasRoomForAuth(storage: SafeStorage): boolean {
-  if (
-    storage.setItem(AUTH_ROOM_PROBE_KEY, 'x'.repeat(AUTH_RECORD_ROOM)) !== 'ok'
-  ) {
-    return false
-  }
-  storage.removeItem(AUTH_ROOM_PROBE_KEY)
-  return true
-}
-
+/**
+ * The session stays in the store that holds it: a session already in
+ * localStorage keeps localStorage first, so no open tab's session is moved
+ * and sign-out stays on one store. Anything else, including every new
+ * sign-in, goes to IndexedDB, which a full localStorage cannot block.
+ */
 function authPersistenceFor({ apiKey }: FirebaseOptions) {
   const storage = new SafeStorage(['localStorage'])
-  if (!storage.isPersistent) return localStorageFirst
   const userKey = `firebase:authUser:${apiKey}:${APP_NAME}`
-  if (storage.getItem(userKey) !== null) return localStorageFirst
-  return localStorageHasRoomForAuth(storage)
+  return storage.isPersistent && storage.getItem(userKey) !== null
     ? localStorageFirst
     : indexedDBFirst
 }

@@ -53,8 +53,8 @@ function expectPersistenceHierarchy(
     ?.persistence
   assert(Array.isArray(persistence))
   expect(persistence).toHaveLength(3)
-  expect(persistence[0]).toBe(sdk.browserLocalPersistence)
-  expect(persistence[1]).toBe(sdk.indexedDBLocalPersistence)
+  expect(persistence[0]).toBe(sdk.indexedDBLocalPersistence)
+  expect(persistence[1]).toBe(sdk.browserLocalPersistence)
   expect(persistence[2]).toBe(sdk.browserSessionPersistence)
 }
 
@@ -63,7 +63,7 @@ describe('firebaseIdentity', () => {
     window.history.replaceState({}, '', '/')
   })
 
-  it('initializes the default app from the remote config present at initialize(), not at import, reading localStorage, then the IndexedDB store vuefire persisted sessions in, then session storage, with the popup resolver, leaving other localStorage keys as they were', async () => {
+  it('initializes the default app from the remote config present at initialize(), not at import, reading IndexedDB first when localStorage holds no session, then localStorage, then session storage, with the popup resolver, leaving other localStorage keys as they were', async () => {
     localStorage.clear()
     localStorage.setItem('existing-setting', 'keep')
     const sdk = await loadFresh()
@@ -145,6 +145,8 @@ describe('firebaseIdentity', () => {
   })
 
   describe('with room in localStorage', () => {
+    const USER_KEY = `firebase:authUser:${RUNTIME_CONFIG.apiKey}:[DEFAULT]`
+
     beforeEach(() => {
       localStorage.clear()
     })
@@ -153,7 +155,7 @@ describe('firebaseIdentity', () => {
       localStorage.clear()
     })
 
-    it('keeps localStorage first and leaves no probe key behind when the probe write succeeds', async () => {
+    async function initializedPersistence() {
       const sdk = await loadFresh()
       vi.mocked(sdk.initializeApp).mockReturnValue(defaultApp)
       vi.mocked(sdk.initializeAuth).mockReturnValue(fromPartial<Auth>({}))
@@ -162,15 +164,35 @@ describe('firebaseIdentity', () => {
         { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
         false,
       )
-      localStorage.setItem('unrelated', 'kept')
-
       sdk.firebaseIdentity.initialize()
-
       const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
         ?.persistence
       assert(Array.isArray(persistence))
-      expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+      return { sdk, persistence }
+    }
+
+    it('puts IndexedDB first for a new sign-in whatever room localStorage has, and writes nothing to localStorage to decide', async () => {
+      localStorage.setItem('unrelated', 'kept')
+      const setItem = vi.spyOn(localStorage, 'setItem')
+
+      const { sdk, persistence } = await initializedPersistence()
+
+      expect(persistence[0]).toBe(sdk.indexedDBLocalPersistence)
+      expect(persistence[1]).toBe(sdk.browserLocalPersistence)
+      expect(setItem).not.toHaveBeenCalled()
       expect(Object.keys(localStorage)).toEqual(['unrelated'])
+      setItem.mockRestore()
+    })
+
+    it('keeps localStorage first when it holds the signed-in user, so an existing session is never moved', async () => {
+      localStorage.setItem(USER_KEY, '{"uid":"user-1"}')
+
+      const { sdk, persistence } = await initializedPersistence()
+
+      expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+      expect(persistence[1]).toBe(sdk.indexedDBLocalPersistence)
+      expect(persistence[2]).toBe(sdk.browserSessionPersistence)
+      expect(Object.keys(localStorage)).toEqual([USER_KEY])
     })
   })
 
