@@ -89,9 +89,31 @@ function isVendorStorageError(exception: unknown): boolean {
   )
 }
 
+const WALLET_USER_REJECTED_CODE = 4001
+const WALLET_USER_REJECTED = /^user rejected the request\.?$/i
+
+function isWalletUserRejection(reason: unknown): boolean {
+  if (reason instanceof Error) return false
+  if (typeof reason === 'string') return WALLET_USER_REJECTED.test(reason)
+  return (
+    typeof reason === 'object' &&
+    reason !== null &&
+    Reflect.get(reason, 'code') === WALLET_USER_REJECTED_CODE
+  )
+}
+
+function isFramelessWalletRejection(
+  exception: unknown,
+  reason: unknown,
+): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  return framePathsFrom(exception).length === 0 && isWalletUserRejection(reason)
+}
+
 /**
  * Drops a browser-extension messaging failure that the app never emits,
- * storage failures thrown by vendor scripts (see `isVendorStorageError`), and
+ * storage failures thrown by vendor scripts (see `isVendorStorageError`),
+ * frameless wallet "user rejected" rejections, and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
@@ -107,6 +129,13 @@ export function sentryThirdPartyErrorFilter(
     )
       return null
     if (isVendorStorageError(event.exception?.values?.at(-1))) return null
+    if (
+      isFramelessWalletRejection(
+        event.exception?.values?.at(-1),
+        hint.originalException,
+      )
+    )
+      return null
     if (
       isThirdPartyErrorNoise(messageFrom(hint.originalException)) ||
       isThirdPartyErrorNoise(event.message)
