@@ -6,7 +6,7 @@ function createApi(response: Response) {
   const api = new ComfyApi({
     isCloud: false,
     featureFlagOverride: () => undefined,
-    onFreeMemory: () => {}
+    onFreeMemory: () => {},
   })
   vi.spyOn(api, 'fetchApi').mockResolvedValue(response)
   return api
@@ -18,12 +18,12 @@ describe('ComfyApi.getModelFolders', () => {
       Response.json([
         { name: 'checkpoints', folders: [] },
         { name: 'configs', folders: [] },
-        { name: 'custom_nodes', folders: [] }
-      ])
+        { name: 'custom_nodes', folders: [] },
+      ]),
     )
 
     expect(await api.getModelFolders()).toEqual([
-      { name: 'checkpoints', folders: [] }
+      { name: 'checkpoints', folders: [] },
     ])
   })
 
@@ -36,22 +36,22 @@ describe('ComfyApi.getModelFolders', () => {
   it.for([
     {
       name: 'an error status with a JSON body',
-      response: () => Response.json({ error: 'starting' }, { status: 500 })
+      response: () => Response.json({ error: 'starting' }, { status: 500 }),
     },
     {
       name: 'a body that is not a list',
-      response: () => Response.json({ error: 'unexpected' })
+      response: () => Response.json({ error: 'unexpected' }),
     },
     {
       name: 'a body that is not JSON',
-      response: () => new Response('<!doctype html>')
-    }
+      response: () => new Response('<!doctype html>'),
+    },
   ])('resolves undefined for $name', async ({ response }) => {
     const api = createApi(response())
 
     expect(await api.getModelFolders()).toBeUndefined()
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('/experiment/models')
+      expect.stringContaining('/experiment/models'),
     )
   })
 })
