@@ -13,7 +13,10 @@ import type {
   WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 import WidgetInputText from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue'
-import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import {
+  TEST_WIDGET_GRAPH_ID,
+  registerTestWidget,
+} from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: vi.fn(),
@@ -298,7 +301,13 @@ it('tells a shared provider which widget it is completing', async () => {
   await waitFor(() =>
     expect(suggest).toHaveBeenCalledWith(
       '/media/',
-      expect.objectContaining({ widget: { ...widget, nodeLocator: '1' } }),
+      expect.objectContaining({
+        widget: {
+          ...widget,
+          nodeLocator: '1',
+          rootGraphId: TEST_WIDGET_GRAPH_ID,
+        },
+      }),
     ),
   )
 })
