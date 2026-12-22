@@ -34,7 +34,7 @@ function createSource(graph: LGraph, type: string) {
   return node
 }
 
-describe('MatchType group linked to incompatible types before its types resolve', () => {
+describe('MatchType group with incompatible links', () => {
   function conflictingSwitch() {
     const graph = new LGraph()
     const node = createSwitch(graph)
