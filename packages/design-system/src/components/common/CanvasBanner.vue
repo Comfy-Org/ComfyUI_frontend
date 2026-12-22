@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 
-const { accent } = defineProps<{
-  /** Leading-edge color, e.g. `border-l-success`. */
-  accent: string
+const { accent, size = 'md' } = defineProps<{
+  /** Leading-edge color, e.g. `border-l-success`. Without it there is no stripe. */
+  accent?: string
+  size?: 'sm' | 'md'
 }>()
 </script>
 
@@ -11,8 +12,9 @@ const { accent } = defineProps<{
   <div
     :class="
       cn(
-        'pointer-events-auto relative flex items-center gap-12 rounded-lg border border-l-4 bg-background p-4 shadow-md',
-        accent,
+        'pointer-events-auto relative flex items-center rounded-lg border bg-background shadow-md',
+        size === 'sm' ? 'gap-3 py-1.5 pr-2 pl-3' : 'gap-12 p-4',
+        accent && ['border-l-4', accent],
       )
     "
   >
