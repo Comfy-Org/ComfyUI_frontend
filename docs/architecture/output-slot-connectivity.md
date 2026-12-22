@@ -19,17 +19,17 @@ compatibility accessors; Decision 6 records the shipped result.
 
 ## Motivation
 
-`SlotConnectionDot.vue` colors slots by type only. It carries a
-`//TODO Support connected/disconnected colors?`. `InputSlot` and
-`OutputSlot` already declare `connected` / `compatible` props and apply
-the `lg-slot--connected` / `lg-slot--compatible` classes, but
-`NodeSlots.vue` passes neither, so the styling path is built but unwired.
+When this phase began, `SlotConnectionDot.vue` colored slots by type only
+and carried a `//TODO Support connected/disconnected colors?`. `InputSlot`
+and `OutputSlot` already declared `connected` / `compatible` props and
+applied the `lg-slot--connected` / `lg-slot--compatible` classes, but
+`NodeSlots.vue` passed neither, so the styling path was built but unwired.
 
-Input connectivity is already answerable through
+Input connectivity was already answerable through
 `linkStore.isInputSlotConnected` (shipped in #13455). The matching output
-query does not exist yet, so the output dot cannot be wired and
-`output.links[]` stays the only source. This phase adds that query and
-consumes it.
+query did not exist, so the output dot could not be wired and
+`output.links[]` was the only source. This phase added that query and
+consumed it.
 
 ## Decision 1: Extend `linkStore`, do not add a store or a Slot entity
 
@@ -99,13 +99,14 @@ a mirror read plus a `slotFloatingLinks` scan), widget value propagation
 - output: `linkStore.isOutputSlotConnected(graphScopeOf(graph), nodeId, index)`
   (Decision 3)
 
-`InputSlot` and `OutputSlot` already forward `connected` to the
-`lg-slot--connected` class. `SlotConnectionDot` needs no prop of its own:
-the wrapper class is an ancestor styling hook
-(`.lg-slot--connected .slot-dot`), so the visual is one CSS rule away once
-the design-standards check (open question 3) picks it. Threading a
-`connected` prop into the dot before that would be plumbing with no
-consumer. `compatible` stays driven by the existing drag state
+`InputSlot` and `OutputSlot` forward `connected` to the
+`lg-slot--connected` class and to `SlotConnectionDot`. The class is the
+ancestor styling hook the classic theme uses for the fallback color
+(`.lg-slot--connected [data-part='slot-dot']`). The dot's `connected` prop
+picks the slot's own `color_on` or `color_off`, which a CSS rule cannot
+read, as `SlotBase.renderingColor` does on the canvas. `SubgraphIoPanel`
+passes the same state for boundary ports, keyed by the IO node id.
+`compatible` stays driven by the existing drag state
 (`useSlotLinkDragUIState`), which this phase leaves alone.
 
 ## Decision 6: Delete the mirrors (implemented; extended to `input.link`)
@@ -186,8 +187,7 @@ enumerate links → `outputLinks(graph, node.id, slot)` / `outputLinkIds`
 
 In scope: the maintained output-side index, the two queries, the output-dot
 reader migration, and wiring `connected` from `NodeSlots` into
-`InputSlot` / `OutputSlot` (whose `lg-slot--connected` class reaches the
-dot via CSS).
+`InputSlot` / `OutputSlot`, which forward it to the dot (Decision 5).
 
 Since implemented by Decision 6: `output.links` reader migration, write
 sites, and field deletion — and the same for `input.link` (PR 13498).
@@ -212,6 +212,9 @@ Out of scope, each a piece of the deferred `SlotConnection` phase:
    `LinkTopology`, per Decision 3. Bare ids looked sufficient until the
    reader migration surfaced both the endpoint needs (minimap, widget
    value propagation) and the floating-id collision hazard.
-3. **Dot visual.** What "connected" looks like on the dot (fill, ring, or
-   opacity) is a design-standards question rather than an architecture
-   one. Check the Comfy Design Standards before implementing Decision 5.
+3. **Dot visual.** Partly resolved: a slot's own `color_on` / `color_off`
+   fill the dot as on the canvas, and the classic theme sets a connected
+   fallback color (Decision 5). What "connected" looks like on a dot with
+   neither (fill, ring, or opacity) is a design-standards question rather
+   than an architecture one. Check the Comfy Design Standards before
+   deciding it.
