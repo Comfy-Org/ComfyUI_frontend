@@ -7,6 +7,7 @@ import {
   escapeI18nMessage,
   formatLocalizedMediumDate,
   formatLocalizedNumber,
+  formatSize,
   generateUUID,
   getFilePathSeparatorVariants,
   getFilenameDetails,
@@ -428,6 +429,13 @@ describe('formatUtil', () => {
 
     it('formats zero as "0"', () => {
       expect(formatLocalizedNumber(0, 'en')).toBe('0')
+    })
+  })
+
+  describe('formatSize', () => {
+    it('formats sizes of a terabyte or more in TB', () => {
+      expect(formatSize(1024 ** 4)).toBe('1 TB')
+      expect(formatSize(1.5 * 1024 ** 4)).toBe('1.5 TB')
     })
   })
 
