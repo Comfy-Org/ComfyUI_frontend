@@ -4467,27 +4467,55 @@ describe('useAgentCrdtFollower', () => {
         }
       })
 
-      it('HC-13: shows a dropped edit as waiting after the threshold until the document resets', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      it('bounds grace for a first edit despite an unrelated subscribe answer', async () => {
+        const writer = mountWriter('previous')
+        await nextTick()
+        await followToBlankTab(writer)
+        await returnToTab(writer, 'current')
+        clientState.sendOps.mockReturnValue(false)
         try {
-          const writer = mountWriter('wf-hc-13')
-          await nextTick()
-          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13' })
-          writer.noteUnboundLocalIntent('wf-hc-13', 'dropped')
-          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
-
-          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
-          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-13'])
-
-          dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
-          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.enqueue([deleteNode('1')])
+          await Promise.resolve()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'previous' })
           vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
           expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
-          writer.unmount()
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['current'])
         } finally {
-          vi.useRealTimers()
+          clientState.sendOps.mockReturnValue(true)
+          writer.unmount()
         }
       })
+
+      it.for([undefined, 'dropped'] as const)(
+        'HC-13: shows an unminted edit (%s) until document reset',
+        async (reason) => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+          try {
+            const writer = mountWriter('wf-hc-13')
+            await nextTick()
+            dispatchFrame('doc_subscribed', {
+              ok: true,
+              workflowId: 'wf-hc-13',
+            })
+            writer.noteUnboundLocalIntent('wf-hc-13', reason)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+              'wf-hc-13',
+            ])
+
+            dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
 
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {
         const writer = mountWriter('wf-hc-11')

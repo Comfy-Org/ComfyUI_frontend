@@ -91,7 +91,7 @@ export interface DocOpMinterDeps {
   /** A semantic doc is bound for the active workflow. */
   isDocBound(): boolean
   /** Records a local edit that cannot yet enter the semantic document. */
-  onUnboundLocalIntent?(): void
+  onUnboundLocalIntent?(reason?: 'held'): void
   /** Records a local edit to the visible workflow while another one, or none, is bound. */
   onUnboundVisibleIntent?(rootGraph: LGraph): void
   /** Whether `workflow` is the one whose document the panel is bound to. */
@@ -2145,7 +2145,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             operations: [...heldRestores.operations, ...operations],
           }
         : { workflow: restore.workflow, operations }
-    deps.onUnboundLocalIntent?.()
+    deps.onUnboundLocalIntent?.('held')
   }
 
   function restoreOperationsAtAccept(restore: GraphRestore): GraphOperation[] {
