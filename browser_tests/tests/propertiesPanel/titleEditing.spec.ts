@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { expect } from '@playwright/test'
 
 test.describe('Properties panel - Title editing', () => {
   let panel: PropertiesPanel
@@ -35,17 +34,17 @@ test.describe('Properties panel - Title editing', () => {
   })
 
   test('should not show pencil icon for multi-selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.nodeOps.selectNodes([
       'KSampler',
-      'CLIP Text Encode (Prompt)'
+      'CLIP Text Encode (Prompt)',
     ])
     await expect(panel.titleEditIcon).toBeHidden()
   })
 
   test('should not show pencil icon when nothing is selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.app!.canvas.deselectAll()

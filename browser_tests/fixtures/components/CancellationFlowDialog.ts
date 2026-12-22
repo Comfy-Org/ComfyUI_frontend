@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { Locator, Page } from '@playwright/test'
 
 /**
  * The stepped cancellation dialog opened by Cancel plan: the reason survey,
@@ -23,32 +22,32 @@ export class CancellationFlowDialog extends BaseDialog {
   constructor(page: Page) {
     super(page, page.locator('[data-dialog-key="cancel-subscription"]'))
     this.surveyHeading = this.root.getByRole('heading', {
-      name: 'Why are you cancelling?'
+      name: 'Why are you canceling?',
     })
     this.continueCancellingButton = this.root.getByRole('button', {
-      name: 'Continue cancelling'
+      name: 'Continue canceling',
     })
     this.offerHeading = this.root.getByRole('heading', {
-      name: 'Before you go'
+      name: 'Before you go',
     })
     this.acceptOfferButton = this.root.getByRole('button', {
-      name: 'Keep Pro and save 30%'
+      name: 'Keep Pro and save 30%',
     })
     this.appliedHeading = this.root.getByRole('heading', {
-      name: "You're staying on Pro"
+      name: "You're staying on Pro",
     })
     this.expiredHeading = this.root.getByRole('heading', {
-      name: 'This offer is no longer available'
+      name: 'This offer is no longer available',
     })
     this.retryButton = this.root.getByRole('button', { name: 'Try again' })
     this.confirmHeading = this.root.getByRole('heading', {
-      name: 'Cancel your plan?'
+      name: 'Cancel your plan?',
     })
     this.confirmCancelButton = this.root.getByRole('button', {
-      name: 'Cancel my plan'
+      name: 'Cancel my plan',
     })
     this.cancelledHeading = this.root.getByRole('heading', {
-      name: 'Your plan is cancelled'
+      name: 'Your plan is canceled',
     })
     this.doneButton = this.root.getByRole('button', { name: 'Done' })
   }

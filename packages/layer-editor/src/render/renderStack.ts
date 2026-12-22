@@ -2,7 +2,7 @@ import type {
   Compositor,
   CompositeInput,
   FBOHandle,
-  NodeTexture
+  NodeTexture,
 } from '#/compositor'
 import type { ContentStore } from '#/content'
 import type { Document } from '#/document'
@@ -48,7 +48,7 @@ function makePlaced(deps: RenderDeps, region: Rect, used: Set<string>) {
     contentStamp: string,
     bitmap: Bitmap,
     transform: Transform,
-    linear = false
+    linear = false,
   ): NodeTexture | null => {
     const stamp = `${contentStamp}|${transformStamp(transform)}|${region.w}x${region.h}`
     const cache = deps.placedCache
@@ -68,7 +68,7 @@ function makePlaced(deps: RenderDeps, region: Rect, used: Set<string>) {
       transform,
       region.w,
       region.h,
-      entry?.canvas
+      entry?.canvas,
     )
     if (!canvas) return null
     cache.set(cacheKey, { stamp, canvas })
@@ -83,7 +83,7 @@ function renderMaskTexture(
   region: Rect,
   deps: RenderDeps,
   placed: PlacedFn,
-  used: Set<string>
+  used: Set<string>,
 ): NodeTexture | undefined {
   const m = node.mask
   if (!m || !m.enabled) return undefined
@@ -101,7 +101,7 @@ function renderMaskTexture(
         region,
         deps,
         used,
-        true
+        true,
       ) ?? undefined
     )
   }
@@ -114,7 +114,7 @@ function renderLeafTexture(
   node: SceneNode,
   ctx: RenderNodeCtx,
   deps: RenderDeps,
-  used: Set<string>
+  used: Set<string>,
 ): NodeTexture | null {
   const override = deps.overrides?.get(`content:${node.id}`)
   if (override) {
@@ -125,7 +125,7 @@ function renderLeafTexture(
       ctx.region,
       deps,
       used,
-      false
+      false,
     )
     if (texture) return texture
   }
@@ -139,7 +139,7 @@ function renderPreviewTexture(
   region: Rect,
   deps: RenderDeps,
   used: Set<string>,
-  linear: boolean
+  linear: boolean,
 ): NodeTexture | null {
   const cache = deps.placedCache
   if (!cache) {
@@ -150,7 +150,7 @@ function renderPreviewTexture(
       region.h,
       undefined,
       null,
-      true
+      true,
     )
     return canvas ? { source: canvas, rect: region, linear } : null
   }
@@ -164,7 +164,7 @@ function renderPreviewTexture(
       rect: region,
       linear,
       key: cacheKey,
-      version: override.version
+      version: override.version,
     }
   }
   const prevVersion = entry
@@ -187,7 +187,7 @@ function renderPreviewTexture(
         region.h,
         canvas,
         r,
-        true
+        true,
       )
       if (!canvas) break
     }
@@ -199,7 +199,7 @@ function renderPreviewTexture(
       region.h,
       entry?.canvas,
       null,
-      true
+      true,
     )
   }
   if (!canvas) return null
@@ -210,7 +210,7 @@ function renderPreviewTexture(
     linear,
     key: cacheKey,
     version: override.version,
-    dirtyRects: partial ?? undefined
+    dirtyRects: partial ?? undefined,
   }
 }
 
@@ -218,7 +218,7 @@ function buildInputs(
   group: GroupData,
   doc: Document,
   deps: RenderDeps,
-  used: Set<string>
+  used: Set<string>,
 ): BuiltInputs {
   const region: Rect = { x: 0, y: 0, w: doc.width, h: doc.height }
   const inputs: CompositeInput[] = []
@@ -230,7 +230,7 @@ function buildInputs(
     renderChild: () => null,
     placed,
     region,
-    devicePixelRatio: deps.devicePixelRatio ?? 1
+    devicePixelRatio: deps.devicePixelRatio ?? 1,
   }
 
   try {
@@ -267,7 +267,7 @@ function buildInputs(
             texture: { source: groupTexture, rect: region, linear: true },
             opacity: node.opacity,
             mode: resolveMode(node.mode),
-            mask: renderMaskTexture(node, region, deps, placed, used)
+            mask: renderMaskTexture(node, region, deps, placed, used),
           })
         }
         continue
@@ -279,7 +279,7 @@ function buildInputs(
         texture,
         opacity: node.opacity,
         mode: resolveMode(node.mode),
-        mask: renderMaskTexture(node, region, deps, placed, used)
+        mask: renderMaskTexture(node, region, deps, placed, used),
       })
     }
   } catch (err) {
@@ -292,7 +292,7 @@ function buildInputs(
 
 export function buildDocumentInputs(
   doc: Document,
-  deps: RenderDeps
+  deps: RenderDeps,
 ): BuiltInputs {
   return buildInputs(doc.root, doc, deps, new Set())
 }
@@ -301,7 +301,7 @@ export function renderDocument(
   doc: Document,
   deps: RenderDeps,
   extra?: CompositeInput[],
-  region?: Rect | null
+  region?: Rect | null,
 ): void {
   deps.compositor.beginFrame?.()
   const used = new Set<string>()
@@ -310,7 +310,7 @@ export function renderDocument(
     deps.compositor.composite(
       extra?.length ? [...inputs, ...extra] : inputs,
       null,
-      region ?? undefined
+      region ?? undefined,
     )
   } finally {
     cleanup()

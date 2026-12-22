@@ -7,13 +7,13 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
   executionIdToNodeLocatorId,
-  getNodeByLocatorId
+  getNodeByLocatorId,
 } from '@/utils/graphTraversalUtil'
 
 function resolveStatus(
   t: (key: string) => string,
   nodeDefStore: ReturnType<typeof useNodeDefStore>,
-  executionId: string | number
+  executionId: string | number,
 ): string | null {
   const rootGraph = useApp().rootGraphOrUndefined
   const locatorId = executionIdToNodeLocatorId(rootGraph, executionId)

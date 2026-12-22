@@ -1,13 +1,14 @@
-import type {
-  IContextMenuOptions,
-  IContextMenuValue
-} from '@/lib/litegraph/src/types/contextMenu'
 import type { ContextMenu } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LiteGraph,
-  isComboWidget
+  isComboWidget,
 } from '@/lib/litegraph/src/litegraph'
+import type {
+  IContextMenuOptions,
+  IContextMenuValue,
+} from '@/lib/litegraph/src/types/contextMenu'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { ComfyExtension } from '@/types/comfy'
 
 // Adds filtering to combo context menus
@@ -17,9 +18,8 @@ type ContextMenuArgs = ConstructorParameters<typeof ContextMenu>
 function addFilter(
   ctx: ContextMenu,
   values: readonly (string | IContextMenuValue | null)[],
-  options: IContextMenuOptions = {}
+  options: IContextMenuOptions = {},
 ): ContextMenu {
-  // If we are a dark menu (only used for combo boxes) then add a filter input
   if (options.className === 'dark' && values.length > 4) {
     const filter = document.createElement('input')
     filter.classList.add('comfy-context-menu-filter')
@@ -28,12 +28,11 @@ function addFilter(
     ctx.root.prepend(filter)
 
     const items = Array.from(
-      ctx.root.querySelectorAll('.litemenu-entry')
-    ) as HTMLElement[]
+      ctx.root.querySelectorAll<HTMLElement>('.litemenu-entry'),
+    )
     let displayedItems = [...items]
     let itemCount = displayedItems.length
 
-    // We must request an animation frame for the current node of the active canvas to update.
     requestAnimationFrame(() => {
       const currentNode = LGraphCanvas.active_canvas.current_node
       const clickedComboValue = currentNode?.widgets
@@ -42,12 +41,12 @@ function addFilter(
           ({ options: { values: widgetValues } }) =>
             Array.isArray(widgetValues) &&
             widgetValues.length === values.length &&
-            widgetValues.every((v, i) => v === values[i])
+            widgetValues.every((v, i) => v === values[i]),
         )?.value
 
       let selectedIndex = clickedComboValue
         ? values.findIndex(
-            (v) => typeof v === 'string' && v === clickedComboValue
+            (v) => typeof v === 'string' && v === clickedComboValue,
           )
         : 0
       if (selectedIndex < 0) {
@@ -56,7 +55,6 @@ function addFilter(
       let selectedItem = displayedItems.at(selectedIndex)
       updateSelected()
 
-      // Apply highlighting to the selected item
       function updateSelected() {
         selectedItem?.style.setProperty('background-color', '')
         selectedItem?.style.setProperty('color', '')
@@ -68,7 +66,6 @@ function addFilter(
       const positionList = () => {
         const rect = ctx.root.getBoundingClientRect()
 
-        // If the top is off-screen then shift the element with scaling applied
         if (rect.top < 0) {
           const scale =
             1 - ctx.root.getBoundingClientRect().height / ctx.root.clientHeight
@@ -79,7 +76,6 @@ function addFilter(
         }
       }
 
-      // Arrow up/down to select items
       filter.addEventListener('keydown', (event) => {
         switch (event.key) {
           case 'ArrowUp':
@@ -120,25 +116,21 @@ function addFilter(
       })
 
       filter.addEventListener('input', () => {
-        // Hide all items that don't match our filter
-        const term = filter.value.toLocaleLowerCase()
-        // When filtering, recompute which items are visible for arrow up/down and maintain selection.
+        const matches = createTermMatcher(filter.value)
         displayedItems = items.filter((item) => {
-          const isVisible =
-            !term || item.textContent.toLocaleLowerCase().includes(term)
+          const isVisible = !matches || matches([item.textContent])
           item.style.display = isVisible ? 'block' : 'none'
           return isVisible
         })
 
         selectedIndex = Math.max(
           0,
-          displayedItems.findIndex((d) => d === selectedItem)
+          displayedItems.findIndex((d) => d === selectedItem),
         )
         itemCount = displayedItems.length
 
         updateSelected()
 
-        // If we have an event then we can try and position the list under the source
         if (options.event) {
           let top = options.event.clientY - 10
 
@@ -155,7 +147,6 @@ function addFilter(
       })
 
       requestAnimationFrame(() => {
-        // Focus the filter box when opening
         filter.focus()
 
         positionList()
@@ -173,7 +164,7 @@ export const contextMenuFilterExtension: ComfyExtension = {
       construct: (target, args: ContextMenuArgs) =>
         addFilter(new target(...args), ...args),
       apply: (target, _thisArg, args: ContextMenuArgs) =>
-        addFilter(new target(...args), ...args)
+        addFilter(new target(...args), ...args),
     })
-  }
+  },
 }

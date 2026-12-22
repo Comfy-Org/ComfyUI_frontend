@@ -1,16 +1,16 @@
-import { useToast } from '@/components/ui/toast/toastStore'
+import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 
 /**
- * Reactivates a cancelled-but-still-active subscription and surfaces success or
+ * Reactivates a canceled-but-still-active subscription and surfaces success or
  * failure as a toast, tracking the in-flight state for the calling button.
  * Resolves to the outcome so a confirm can stay open on refusal.
  */
@@ -35,7 +35,7 @@ export function useResubscribe() {
       operation: 'resubscribe',
       stage: 'started',
       outcome: 'pending',
-      source
+      source,
     })
     isResubscribing.value = true
     try {
@@ -46,7 +46,7 @@ export function useResubscribe() {
           stage: 'succeeded',
           outcome: 'success',
           source,
-          duration_ms: Date.now() - startedAt
+          duration_ms: Date.now() - startedAt,
         })
       }
       toast.success(t('subscription.resubscribeSuccess'), { duration: 5000 })
@@ -61,11 +61,11 @@ export function useResubscribe() {
         source,
         failure_category: categorizeBillingApiError(error),
         ...(isWorkspaceResubscribe && {
-          duration_ms: Date.now() - startedAt
-        })
+          duration_ms: Date.now() - startedAt,
+        }),
       })
       toast.error(t('g.error'), {
-        description: serverMessage ?? t('subscription.resubscribeFailed')
+        description: serverMessage ?? t('subscription.resubscribeFailed'),
       })
       return { ok: false, serverMessage }
     } finally {

@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
-import type { AgentEventSocket } from '@/workbench/extensions/agent/services/agent/agentEventSource'
 import { createAgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
+import type { AgentEventSocket } from '@/workbench/extensions/agent/services/agent/agentEventSource'
 
 export function createFakeAgentSocket() {
   const listeners = new Set<(raw: unknown) => void>()
@@ -26,7 +26,7 @@ export function createFakeAgentSocket() {
       statusListeners.add(listener)
       listener(live)
       return () => statusListeners.delete(listener)
-    }
+    },
   }
   return {
     socket,
@@ -42,6 +42,6 @@ export function createFakeAgentSocket() {
     receive(type: string, data: unknown): void {
       listeners.forEach((listener) => listener({ type, data }))
     },
-    listenerCount: () => listeners.size
+    listenerCount: () => listeners.size,
   }
 }

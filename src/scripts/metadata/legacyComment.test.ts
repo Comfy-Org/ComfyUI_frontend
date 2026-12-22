@@ -5,7 +5,7 @@ import type { ComfyMetadata } from '@/types/metadataTypes'
 import { EXPECTED_PROMPT, EXPECTED_WORKFLOW } from './__fixtures__/helpers'
 import {
   getFromLegacyComment,
-  withLegacyCommentFallback
+  withLegacyCommentFallback,
 } from './legacyComment'
 
 const PROMPT_JSON = JSON.stringify(EXPECTED_PROMPT)
@@ -16,38 +16,38 @@ describe('getFromLegacyComment', () => {
       name: 'object workflow, string-encoded prompt (VHS before Jan 2026)',
       comment: JSON.stringify({
         prompt: PROMPT_JSON,
-        workflow: EXPECTED_WORKFLOW
+        workflow: EXPECTED_WORKFLOW,
       }),
-      expected: { workflow: EXPECTED_WORKFLOW, prompt: EXPECTED_PROMPT }
+      expected: { workflow: EXPECTED_WORKFLOW, prompt: EXPECTED_PROMPT },
     },
     {
       name: 'both fields as objects',
       comment: JSON.stringify({
         prompt: EXPECTED_PROMPT,
-        workflow: EXPECTED_WORKFLOW
+        workflow: EXPECTED_WORKFLOW,
       }),
-      expected: { workflow: EXPECTED_WORKFLOW, prompt: EXPECTED_PROMPT }
+      expected: { workflow: EXPECTED_WORKFLOW, prompt: EXPECTED_PROMPT },
     },
     {
       name: 'prompt only',
       comment: JSON.stringify({ prompt: PROMPT_JSON }),
-      expected: { prompt: EXPECTED_PROMPT }
+      expected: { prompt: EXPECTED_PROMPT },
     },
     {
       name: 'bare NaN tokens from Python json.dumps',
       comment:
         '{"prompt": {"1": {"class_type": "KSampler", "inputs": {"cfg": NaN}}}}',
       expected: {
-        prompt: { '1': { class_type: 'KSampler', inputs: { cfg: null } } }
-      }
+        prompt: { '1': { class_type: 'KSampler', inputs: { cfg: null } } },
+      },
     },
     { name: 'plain text comment', comment: 'made with ffmpeg', expected: {} },
     { name: 'JSON array', comment: '[1, 2]', expected: {} },
     {
       name: 'unparseable string field',
       comment: JSON.stringify({ workflow: 'not json' }),
-      expected: {}
-    }
+      expected: {},
+    },
   ])('$name', ({ comment, expected }) => {
     expect(getFromLegacyComment(comment)).toEqual(expected)
   })
@@ -56,12 +56,12 @@ describe('getFromLegacyComment', () => {
 describe('withLegacyCommentFallback', () => {
   const comment = JSON.stringify({
     prompt: PROMPT_JSON,
-    workflow: EXPECTED_WORKFLOW
+    workflow: EXPECTED_WORKFLOW,
   })
 
   it('keeps metadata that already has its own prompt', () => {
     const own: ComfyMetadata = {
-      prompt: { '2': { class_type: 'Own', inputs: {} } }
+      prompt: { '2': { class_type: 'Own', inputs: {} } },
     }
     expect(withLegacyCommentFallback(own, comment)).toBe(own)
   })
@@ -70,7 +70,7 @@ describe('withLegacyCommentFallback', () => {
     expect(withLegacyCommentFallback({ comment }, comment)).toEqual({
       comment,
       workflow: EXPECTED_WORKFLOW,
-      prompt: EXPECTED_PROMPT
+      prompt: EXPECTED_PROMPT,
     })
   })
 })

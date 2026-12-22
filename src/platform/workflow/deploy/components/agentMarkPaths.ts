@@ -10,5 +10,5 @@ export const CODEX_MARK_PATH =
 export const CODEX_GRADIENT_STOPS = [
   { offset: 0, color: '#B1A7FF' },
   { offset: 0.5, color: '#7A9DFF' },
-  { offset: 1, color: '#3941FF' }
+  { offset: 1, color: '#3941FF' },
 ]

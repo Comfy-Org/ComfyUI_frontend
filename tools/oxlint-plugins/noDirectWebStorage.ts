@@ -6,7 +6,7 @@ const VUEUSE_STORAGE_COMPOSABLES = new Set([
   'useLocalStorage',
   'useSessionStorage',
   'useStorage',
-  'useStorageAsync'
+  'useStorageAsync',
 ])
 
 export const noDirectWebStorage: Rule = {
@@ -14,15 +14,15 @@ export const noDirectWebStorage: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Route Web Storage access through the fault-tolerant provider in @/base/storage/safeStorage'
+        'Route Web Storage access through the fault-tolerant provider in @/base/storage/safeStorage',
     },
     schema: [],
     messages: {
       global:
         "Do not touch `{{name}}` directly: reading it throws a SecurityError when the browser blocks storage. Use safeLocalStorage / safeSessionStorage from '@/base/storage/safeStorage'.",
       composable:
-        "Do not use VueUse `{{name}}`: it reads the storage global unguarded. Use useSafeLocalStorage / useSafeSessionStorage from '@/platform/storage/useSafeStorage'."
-    }
+        "Do not use VueUse `{{name}}`: it reads the storage global unguarded. Use useSafeLocalStorage / useSafeSessionStorage from '@/platform/storage/useSafeStorage'.",
+    },
   },
   create(context) {
     function staticName(key: AnyNode, computed: boolean): string | undefined {
@@ -58,7 +58,7 @@ export const noDirectWebStorage: Rule = {
               def.type === 'ImportBinding' &&
               def.node.type === 'ImportNamespaceSpecifier' &&
               def.parent?.type === 'ImportDeclaration' &&
-              def.parent.source.value === '@vueuse/core'
+              def.parent.source.value === '@vueuse/core',
           )
       }
       return false
@@ -95,7 +95,7 @@ export const noDirectWebStorage: Rule = {
           context.report({
             node: identifier,
             messageId: 'global',
-            data: { name: identifier.name }
+            data: { name: identifier.name },
           })
         }
       },
@@ -131,7 +131,7 @@ export const noDirectWebStorage: Rule = {
           context.report({
             node: property,
             messageId: fromGlobal ? 'global' : 'composable',
-            data: { name }
+            data: { name },
           })
         }
       },
@@ -147,7 +147,7 @@ export const noDirectWebStorage: Rule = {
             context.report({
               node: specifier,
               messageId: 'composable',
-              data: { name: specifier.local.name }
+              data: { name: specifier.local.name },
             })
           }
         }
@@ -165,11 +165,11 @@ export const noDirectWebStorage: Rule = {
             context.report({
               node: specifier,
               messageId: 'composable',
-              data: { name: specifier.imported.name }
+              data: { name: specifier.imported.name },
             })
           }
         }
-      }
+      },
     }
-  }
+  },
 }

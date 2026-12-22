@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 class ShortcutsTab {
   readonly essentialsTab: Locator
@@ -50,10 +49,10 @@ export class BottomPanel {
   constructor(readonly page: Page) {
     this.root = page.locator('.bottom-panel')
     this.keyboardShortcutsButton = page.getByRole('button', {
-      name: /Keyboard Shortcuts/i
+      name: /Keyboard Shortcuts/i,
     })
     this.toggleButton = page.getByRole('button', {
-      name: /Toggle Bottom Panel/i
+      name: /Toggle Bottom Panel/i,
     })
     this.closeButton = this.root.getByRole('button', { name: /^Close$/i })
     this.resizeHandle = page.locator('#graph-canvas-panel + [role="separator"]')
@@ -71,7 +70,7 @@ export class BottomPanel {
 
   async grabStripTranslation() {
     return this.resizeHandle.evaluate(
-      (handle) => getComputedStyle(handle, '::after').translate
+      (handle) => getComputedStyle(handle, '::after').translate,
     )
   }
 
@@ -87,7 +86,7 @@ export class BottomPanel {
     await this.page.mouse.move(handleCenterX, handleCenterY)
     await this.page.mouse.down()
     await this.page.mouse.move(handleCenterX, handleCenterY + deltaY, {
-      steps: 5
+      steps: 5,
     })
     await this.page.mouse.up()
   }

@@ -1,27 +1,27 @@
-import { computed } from 'vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { FEEDBACK_TYPEFORM_ID } from '@/platform/support/config'
 import { openTypeformDialog } from '@/platform/surveys/openTypeformDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import { openFeedbackDialog } from './feedback'
 import { agentClientSessionId } from './agentClientSession'
+import { openFeedbackDialog } from './feedback'
 import { useAgentComposerStore } from './stores/agent/agentComposerStore'
 import { useAgentConsentStore } from './stores/agent/agentConsentStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
 import { useAgentPanelStore } from './stores/agent/agentPanelStore'
 
 vi.mock(import('@/platform/surveys/openTypeformDialog'), () => ({
-  openTypeformDialog: vi.fn()
+  openTypeformDialog: vi.fn(),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -33,7 +33,7 @@ function idleState(consent: 'unchecked' | 'signed_out') {
     `client=${agentClientSessionId()}`,
     `consent=${consent}`,
     'held=none',
-    'composer=idle'
+    'composer=idle',
   ].join(',')
 }
 
@@ -51,8 +51,8 @@ describe('openFeedbackDialog (agent)', () => {
     expect(openTypeformDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         typeformId: FEEDBACK_TYPEFORM_ID,
-        hiddenFields: 'distribution=ccloud,source=agent-panel'
-      })
+        hiddenFields: 'distribution=ccloud,source=agent-panel',
+      }),
     )
   })
 
@@ -63,7 +63,7 @@ describe('openFeedbackDialog (agent)', () => {
     const conversation = useAgentConversationStore()
     conversation.setThreadId('thread-264')
     conversation.recordUser(toTurnId('turn-private'), 'private prompt', [
-      { name: 'private-log.txt' }
+      { name: 'private-log.txt' },
     ])
 
     openFeedbackDialog('agent-panel')
@@ -80,8 +80,8 @@ describe('openFeedbackDialog (agent)', () => {
         'version=1.55.4',
         'os=MacIntel',
         'session=thread-264',
-        idleState('unchecked')
-      ].join(',')
+        idleState('unchecked'),
+      ].join(','),
     })
   })
 
@@ -93,8 +93,8 @@ describe('openFeedbackDialog (agent)', () => {
 
     expect(openTypeformDialog).toHaveBeenCalledWith(
       expect.objectContaining({
-        hiddenFields: `distribution=ccloud,source=agent-panel,userid=user-264,version=1.55.4,os=MacIntel,${idleState('unchecked')}`
-      })
+        hiddenFields: `distribution=ccloud,source=agent-panel,userid=user-264,version=1.55.4,os=MacIntel,${idleState('unchecked')}`,
+      }),
     )
   })
 
@@ -106,15 +106,15 @@ describe('openFeedbackDialog (agent)', () => {
 
     expect(openTypeformDialog).toHaveBeenCalledWith(
       expect.objectContaining({
-        hiddenFields: `distribution=ccloud,source=agent-panel,version=1.55.4,${idleState('signed_out')}`
-      })
+        hiddenFields: `distribution=ccloud,source=agent-panel,version=1.55.4,${idleState('signed_out')}`,
+      }),
     )
   })
 
   it('escapes delimiters so an email cannot introduce an extra hidden field', () => {
     useAgentPanelStore().enabled = true
     useCurrentUser().userEmail = computed(
-      () => 'alpha,graph=private@example.com'
+      () => 'alpha,graph=private@example.com',
     )
 
     openFeedbackDialog('agent-panel')
@@ -127,9 +127,9 @@ describe('openFeedbackDialog (agent)', () => {
           'email=alpha\\,graph=private@example.com',
           'version=1.55.4',
           'os=MacIntel',
-          idleState('signed_out')
-        ].join(',')
-      })
+          idleState('signed_out'),
+        ].join(','),
+      }),
     )
   })
 
@@ -153,8 +153,8 @@ describe('openFeedbackDialog (agent)', () => {
           `client=${agentClientSessionId()}`,
           'consent=accepted',
           'held=coach',
-          'composer=idle'
-        ])
+          'composer=idle',
+        ]),
       )
       expect(sentFields().join(',')).not.toContain('session=')
     })
@@ -188,11 +188,11 @@ describe('openFeedbackDialog (agent)', () => {
       Object.assign(workspace, { activeWorkspaceId: null })
       workspace.isSwitching = false
       vi.mocked(workspace.initialize).mockRejectedValueOnce(
-        new Error('offline')
+        new Error('offline'),
       )
 
       await expect(useAgentConsentStore().ensureScope()).rejects.toThrow(
-        'offline'
+        'offline',
       )
       openFeedbackDialog('agent-panel')
 
@@ -231,7 +231,7 @@ describe('openFeedbackDialog (agent)', () => {
       openFeedbackDialog('agent-panel')
 
       expect(sentFields().join(',')).not.toMatch(
-        /client=|consent=|held=|composer=/
+        /client=|consent=|held=|composer=/,
       )
     })
   })
@@ -245,7 +245,7 @@ describe('openFeedbackDialog (agent)', () => {
     assert.exists(telemetry)
     expect(telemetry.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'feedback_button_clicked',
-      element_group: 'agent-panel'
+      element_group: 'agent-panel',
     })
   })
 })

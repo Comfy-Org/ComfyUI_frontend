@@ -4,7 +4,7 @@ import { effectScope, nextTick } from 'vue'
 import {
   addNode,
   createCanvas,
-  selectedTitles
+  selectedTitles,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -57,13 +57,13 @@ describe('useNodeEventHandlers', () => {
     {
       node: 'a selected node',
       arrange: (canvas, node) => canvas.select(node),
-      raised: false
+      raised: false,
     },
     {
       node: 'an unselected pinned node',
       arrange: (_, node) => node.pin(true),
-      raised: false
-    }
+      raised: false,
+    },
   ])(
     'right click on $node puts it above the other node: $raised',
     async ({ arrange, raised }) => {
@@ -74,7 +74,7 @@ describe('useNodeEventHandlers', () => {
       handlers.handleNodeRightClick(rightClick(), first.id)
 
       expect(zIndexOf(graph, first) > zIndexOf(graph, second)).toBe(raised)
-    }
+    },
   )
 
   it('right click on a selected node keeps the multi-selection', async () => {

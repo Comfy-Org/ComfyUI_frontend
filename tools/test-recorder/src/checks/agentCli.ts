@@ -20,29 +20,29 @@ export const AGENT_CLI_ADAPTERS: AgentCliAdapter[] = [
       '--permission-mode',
       'acceptEdits',
       '--allowed-tools',
-      'Edit,Read,Grep,Glob'
-    ]
+      'Edit,Read,Grep,Glob',
+    ],
   },
   {
     label: 'Codex',
     command: 'codex',
-    buildArgs: (prompt) => ['exec', '--sandbox', 'workspace-write', prompt]
+    buildArgs: (prompt) => ['exec', '--sandbox', 'workspace-write', prompt],
   },
   {
     label: 'Gemini CLI',
     command: 'gemini',
-    buildArgs: (prompt) => ['-p', prompt, '--approval-mode', 'auto_edit']
+    buildArgs: (prompt) => ['-p', prompt, '--approval-mode', 'auto_edit'],
   },
   {
     label: 'Amp',
     command: 'amp',
-    buildArgs: (prompt) => ['-x', prompt]
+    buildArgs: (prompt) => ['-x', prompt],
   },
   {
     label: 'opencode',
     command: 'opencode',
-    buildArgs: (prompt) => ['run', prompt]
-  }
+    buildArgs: (prompt) => ['run', prompt],
+  },
 ]
 
 function realCommandExists(command: string): boolean {
@@ -51,7 +51,7 @@ function realCommandExists(command: string): boolean {
       process.platform === 'win32'
         ? `where ${command}`
         : `command -v ${command}`,
-      { stdio: 'pipe' }
+      { stdio: 'pipe' },
     )
     return true
   } catch {
@@ -64,7 +64,7 @@ function realCommandExists(command: string): boolean {
  * `commandExists` is injectable for tests; defaults to a real PATH probe.
  */
 export function detectAgentClis(
-  commandExists: (command: string) => boolean = realCommandExists
+  commandExists: (command: string) => boolean = realCommandExists,
 ): AgentCliAdapter[] {
   return AGENT_CLI_ADAPTERS.filter((adapter) => commandExists(adapter.command))
 }

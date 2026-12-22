@@ -7,10 +7,9 @@
  */
 import type { BillingOperationState } from '@comfyorg/account-core/billing'
 import { validateActionUrl } from '@comfyorg/account-core/billing'
-
 import type {
   BillingAuthenticationState,
-  BillingOperationPhase
+  BillingOperationPhase,
 } from '@comfyorg/billing-core'
 
 import { declineDetail } from './topupOperationView'
@@ -36,7 +35,7 @@ export interface BillingOperationRecordView {
   readonly canRetryAuthentication: boolean
   /** The declined-attempt line a surface shows under its own summary. */
   readonly errorMessage: string | null
-  /** True only when the server says cancelling this pending operation would take effect. */
+  /** True only when the server says canceling this pending operation would take effect. */
   readonly cancelable: boolean
 }
 
@@ -50,14 +49,14 @@ export interface BillingOperationRecordView {
  * read — the same outcome `readOnRail` gives a superseded read.
  */
 export function projectOperationRecord(
-  state: BillingOperationState
+  state: BillingOperationState,
 ): BillingOperationRecordView | undefined {
   if (state.phase === 'superseded') return undefined
 
   const identity = {
     opId: state.id,
     kind: state.kind,
-    workspaceId: state.scope.workspaceId
+    workspaceId: state.scope.workspaceId,
   } as const
 
   if (state.phase !== 'pending') {
@@ -73,7 +72,7 @@ export function projectOperationRecord(
       isAuthenticating: false,
       canRetryAuthentication: false,
       errorMessage: null,
-      cancelable: false
+      cancelable: false,
     }
   }
 
@@ -89,6 +88,6 @@ export function projectOperationRecord(
       state.authenticationState === 'failed_retryable'
         ? declineDetail(state.declineReason ?? 'authentication_failed')
         : null,
-    cancelable: state.cancelable === true
+    cancelable: state.cancelable === true,
   }
 }

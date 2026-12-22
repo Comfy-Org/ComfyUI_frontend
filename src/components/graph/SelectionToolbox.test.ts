@@ -1,33 +1,33 @@
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import commands from '@/locales/en/commands.json'
 import en from '@/locales/en/main.json'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import {
+  clearEscapeOverrides,
+  consultEscapeOverride,
+} from '@/platform/keybindings/escapeOverride'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import {
-  clearEscapeOverrides,
-  consultEscapeOverride
-} from '@/platform/keybindings/escapeOverride'
+import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
@@ -39,7 +39,7 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => {
     invokeExtensions: vi.fn(() => []),
     invokeExtensionsAsync: vi.fn(async () => []),
     invokeStartupHook: vi.fn(async () => []),
-    invokeNodeCreated: vi.fn()
+    invokeNodeCreated: vi.fn(),
   }
   return { useExtensionService: () => service }
 })
@@ -48,7 +48,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 const askAgentAboutNodes = vi.hoisted(() => vi.fn())
 vi.mock(
@@ -56,13 +56,13 @@ vi.mock(
   () => ({
     useAskAgentAboutNodes: () => ({
       canAskAgent: computed(() => true),
-      askAgentAboutNodes
-    })
-  })
+      askAgentAboutNodes,
+    }),
+  }),
 )
 vi.mock(import('@/composables/canvas/useSelectionToolboxPosition'), () => ({
   useSelectionToolboxPosition: () => ({ visible: computed(() => true) }),
-  resetMoreOptionsState: vi.fn()
+  resetMoreOptionsState: vi.fn(),
 }))
 
 const nodeDef = new ComfyNodeDefImpl({
@@ -75,7 +75,7 @@ const nodeDef = new ComfyNodeDefImpl({
   output_is_list: [],
   output_node: false,
   python_module: 'nodes',
-  description: ''
+  description: '',
 })
 
 function renderToolbox() {
@@ -85,20 +85,20 @@ function renderToolbox() {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: { ...en, commands } }
-        })
+          messages: { en: { ...en, commands } },
+        }),
       ],
       stubs: {
         TidyUpButton: true,
         AlignButton: true,
         ColorPickerButton: {
-          template: '<button aria-label="Color" />'
+          template: '<button aria-label="Color" />',
         },
         ExecuteButton: {
-          template: '<button aria-label="Execute to selected output nodes" />'
-        }
-      }
-    }
+          template: '<button aria-label="Execute to selected output nodes" />',
+        },
+      },
+    },
   })
 }
 
@@ -111,8 +111,8 @@ describe('SelectionToolbox', () => {
     useSettingStore().$patch({
       settingValues: {
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.Load3D.3DViewerEnable': true
-      }
+        'Comfy.Load3D.3DViewerEnable': true,
+      },
     })
   })
 
@@ -120,20 +120,20 @@ describe('SelectionToolbox', () => {
     setCanvasSelection([new LGraphNode('Test Node')])
     renderToolbox()
     expect(
-      screen.getByRole('button', { name: 'Node Info' })
+      screen.getByRole('button', { name: 'Node Info' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Delete Selected Items' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', {
-        name: 'Convert Selection to Subgraph'
-      })
+      screen.getByRole('button', { name: 'Delete Selected Items' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: 'Bypass/Unbypass Selected Nodes'
-      })
+        name: 'Convert Selection to Subgraph',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Bypass/Unbypass Selected Nodes',
+      }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Color' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Frame Nodes' })).toBeNull()
@@ -143,36 +143,36 @@ describe('SelectionToolbox', () => {
     await nextTick()
     expect(screen.queryByRole('button', { name: 'Node Info' })).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Frame Nodes' })
+      screen.getByRole('button', { name: 'Frame Nodes' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Color' })).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: 'Bypass/Unbypass Selected Nodes'
-      })
+        name: 'Bypass/Unbypass Selected Nodes',
+      }),
     ).toBeInTheDocument()
 
     setCanvasSelection([])
     await nextTick()
     expect(screen.getAllByRole('button')).toEqual([
-      screen.getByRole('button', { name: 'More Options' })
+      screen.getByRole('button', { name: 'More Options' }),
     ])
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
   })
 
   it.for([
     { menu: 'Top', visible: true },
-    { menu: 'Disabled', visible: false }
+    { menu: 'Disabled', visible: false },
   ] as const)('info visibility with menu $menu', ({ menu, visible }) => {
     useSettingStore().$patch({
       settingValues: {
-        'Comfy.UseNewMenu': menu
-      }
+        'Comfy.UseNewMenu': menu,
+      },
     })
     setCanvasSelection([new LGraphNode('Test Node')])
     renderToolbox()
     expect(screen.queryByRole('button', { name: 'Node Info' }) !== null).toBe(
-      visible
+      visible,
     )
   })
 
@@ -192,17 +192,17 @@ describe('SelectionToolbox', () => {
     expect(usePropertiesPanelStore().openPanel).toHaveBeenCalledWith('info')
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'selection_toolbox_node_info_opened',
-      element_group: 'selection_toolbox'
+      element_group: 'selection_toolbox',
     })
   })
 
   it.for([
     [
       'Bypass/Unbypass Selected Nodes',
-      'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      'Comfy.Canvas.ToggleSelectedNodes.Bypass',
     ],
     ['Delete Selected Items', 'Comfy.Canvas.DeleteSelectedItems'],
-    ['Convert Selection to Subgraph', 'Comfy.Graph.ConvertToSubgraph']
+    ['Convert Selection to Subgraph', 'Comfy.Graph.ConvertToSubgraph'],
   ])('routes %s through the command store', async ([name, commandId]) => {
     const action = vi.fn()
     useCommandStore().registerCommand({ id: commandId, function: action })
@@ -219,13 +219,13 @@ describe('SelectionToolbox', () => {
     renderToolbox()
     expect(
       screen.queryByRole('button', {
-        name: 'Delete Selected Items'
-      })
+        name: 'Delete Selected Items',
+      }),
     ).toBeNull()
     setCanvasSelection([node, new LGraphNode('Removable')])
     await nextTick()
     expect(
-      screen.getByRole('button', { name: 'Delete Selected Items' })
+      screen.getByRole('button', { name: 'Delete Selected Items' }),
     ).toBeInTheDocument()
   })
 
@@ -235,22 +235,22 @@ describe('SelectionToolbox', () => {
     const action = vi.fn()
     useCommandStore().registerCommand({
       id: 'Comfy.MaskEditor.OpenMaskEditor',
-      function: action
+      function: action,
     })
     setCanvasSelection([node])
     renderToolbox()
     await userEvent.setup().click(
       screen.getByRole('button', {
-        name: 'Open Mask Editor for Selected Node'
-      })
+        name: 'Open Mask Editor for Selected Node',
+      }),
     )
     expect(action).toHaveBeenCalledOnce()
     setCanvasSelection([new LGraphNode('Other')])
     await nextTick()
     expect(
       screen.queryByRole('button', {
-        name: 'Open Mask Editor for Selected Node'
-      })
+        name: 'Open Mask Editor for Selected Node',
+      }),
     ).toBeNull()
   })
 
@@ -259,15 +259,15 @@ describe('SelectionToolbox', () => {
     renderToolbox()
     expect(
       screen.getByRole('button', {
-        name: 'Open 3D Viewer (Beta) for Selected Node'
-      })
+        name: 'Open 3D Viewer (Beta) for Selected Node',
+      }),
     ).toBeInTheDocument()
     setCanvasSelection([new LGraphNode('Other')])
     await nextTick()
     expect(
       screen.queryByRole('button', {
-        name: 'Open 3D Viewer (Beta) for Selected Node'
-      })
+        name: 'Open 3D Viewer (Beta) for Selected Node',
+      }),
     ).toBeNull()
   })
 
@@ -278,12 +278,14 @@ describe('SelectionToolbox', () => {
     setCanvasSelection([new OutputNode('Output')])
     renderToolbox()
     expect(
-      screen.getByRole('button', { name: 'Execute to selected output nodes' })
+      screen.getByRole('button', { name: 'Execute to selected output nodes' }),
     ).toBeInTheDocument()
     setCanvasSelection([new LGraphNode('Other')])
     await nextTick()
     expect(
-      screen.queryByRole('button', { name: 'Execute to selected output nodes' })
+      screen.queryByRole('button', {
+        name: 'Execute to selected output nodes',
+      }),
     ).toBeNull()
   })
 
@@ -294,9 +296,9 @@ describe('SelectionToolbox', () => {
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates ExecuteButton by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -315,23 +317,23 @@ describe('SelectionToolbox', () => {
 
       expect(
         screen.queryByRole('button', {
-          name: 'Execute to selected output nodes'
-        }) !== null
+          name: 'Execute to selected output nodes',
+        }) !== null,
       ).toBe(expected)
-    }
+    },
   )
 
   it.for([
     {
       id: 'Comfy.Graph.UnpackSubgraph',
       label: 'Untranslated command label',
-      expectedLabel: 'Unpack the selected Subgraph'
+      expectedLabel: 'Unpack the selected Subgraph',
     },
     {
       id: 'Test.ExtensionCommand',
       label: () => 'Extension action',
-      expectedLabel: 'Extension action'
-    }
+      expectedLabel: 'Extension action',
+    },
   ])(
     'renders and executes deduplicated command $id',
     async ({ id, label, expectedLabel }) => {
@@ -340,27 +342,27 @@ describe('SelectionToolbox', () => {
         id,
         label,
         function: action,
-        icon: () => 'icon-[lucide--star]'
+        icon: () => 'icon-[lucide--star]',
       })
       vi.mocked(useExtensionService().invokeExtensions).mockReturnValue([
         id,
         id,
-        'Unknown.Command'
+        'Unknown.Command',
       ])
       setCanvasSelection([new LGraphNode('Test Node')])
       renderToolbox()
       expect(
         screen.getAllByRole('button', {
-          name: expectedLabel
-        })
+          name: expectedLabel,
+        }),
       ).toHaveLength(1)
       await userEvent.setup().click(
         screen.getByRole('button', {
-          name: expectedLabel
-        })
+          name: expectedLabel,
+        }),
       )
       expect(action).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('forwards wheel events to the canvas', async () => {
@@ -377,12 +379,12 @@ describe('SelectionToolbox', () => {
     renderToolbox()
     await user.hover(screen.getByRole('button', { name: 'More Options' }))
     await vi.advanceTimersByTimeAsync(
-      appTooltipProviderDefaults.delayDuration - 1
+      appTooltipProviderDefaults.delayDuration - 1,
     )
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(1)
     expect(screen.getByTestId('tooltip-content')).toHaveTextContent(
-      'More Options'
+      'More Options',
     )
   })
 })
@@ -391,7 +393,7 @@ describe('SelectionToolbox Ask agent', () => {
   beforeEach(() => {
     clearEscapeOverrides()
     useCanvasStore().canvas = createMockCanvas({
-      canvas: document.createElement('canvas')
+      canvas: document.createElement('canvas'),
     })
     vi.mocked(useNodeDefStore().fromLGraphNode).mockReturnValue(nodeDef)
     askAgentAboutNodes.mockClear()
@@ -426,7 +428,7 @@ describe('SelectionToolbox Ask agent', () => {
   it('turns the toolbar into the composer and tracks the button click', async () => {
     const trackUiButtonClicked = vi.fn()
     vi.mocked(useTelemetry).mockReturnValue({
-      trackUiButtonClicked
+      trackUiButtonClicked,
     } as unknown as ReturnType<typeof useTelemetry>)
     useAgentPanelStore().enabled = true
     setCanvasSelection(nodes(1))
@@ -439,11 +441,11 @@ describe('SelectionToolbox Ask agent', () => {
     expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'More Options' })).toBeNull()
     expect(
-      screen.getByRole('list', { name: 'Example prompts' })
+      screen.getByRole('list', { name: 'Example prompts' }),
     ).toBeInTheDocument()
     expect(trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'selection_toolbox_ask_agent_opened',
-      element_group: 'selection_toolbox'
+      element_group: 'selection_toolbox',
     })
   })
 
@@ -456,22 +458,22 @@ describe('SelectionToolbox Ask agent', () => {
     await user.click(screen.getByRole('button', { name: 'Ask agent' }))
 
     const input = screen.getByRole('textbox', {
-      name: 'Ask about the selected nodes'
+      name: 'Ask about the selected nodes',
     })
     expect(input).toHaveFocus()
     expect(
       screen
         .getAllByRole('button', { name: /\?$|settings$/ })
-        .map((button) => button.textContent.trim())
+        .map((button) => button.textContent.trim()),
     ).toEqual([
       'What does this node do?',
       'Explain these settings',
-      'Suggest better settings'
+      'Suggest better settings',
     ])
 
     await user.type(input, 'Why are faces soft?')
     expect(
-      screen.getByRole('list', { name: 'Example prompts' })
+      screen.getByRole('list', { name: 'Example prompts' }),
     ).toBeInTheDocument()
   })
 
@@ -485,13 +487,13 @@ describe('SelectionToolbox Ask agent', () => {
       .click(screen.getByRole('button', { name: 'Ask agent' }))
 
     expect(
-      screen.getByRole('button', { name: 'Upscale this' })
+      screen.getByRole('button', { name: 'Upscale this' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Edit this image' })
+      screen.getByRole('button', { name: 'Edit this image' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Animate this' })
+      screen.getByRole('button', { name: 'Animate this' }),
     ).toBeInTheDocument()
   })
 
@@ -505,10 +507,10 @@ describe('SelectionToolbox Ask agent', () => {
       .click(screen.getByRole('button', { name: 'Ask agent' }))
 
     expect(
-      screen.getByRole('button', { name: 'How do these connect?' })
+      screen.getByRole('button', { name: 'How do these connect?' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Combine these into one workflow' })
+      screen.getByRole('button', { name: 'Combine these into one workflow' }),
     ).toBeInTheDocument()
   })
 
@@ -521,13 +523,13 @@ describe('SelectionToolbox Ask agent', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ask agent' }))
     await user.click(
-      screen.getByRole('button', { name: 'Explain these settings' })
+      screen.getByRole('button', { name: 'Explain these settings' }),
     )
 
     expect(askAgentAboutNodes).toHaveBeenCalledWith(
       'Explain these settings',
       selection,
-      'selection_toolbox_suggestion'
+      'selection_toolbox_suggestion',
     )
     expect(screen.queryByRole('textbox')).toBeNull()
   })
@@ -545,7 +547,7 @@ describe('SelectionToolbox Ask agent', () => {
     expect(askAgentAboutNodes).toHaveBeenCalledWith(
       'Why is it slow?',
       selection,
-      'selection_toolbox'
+      'selection_toolbox',
     )
     expect(screen.queryByRole('textbox')).toBeNull()
   })
@@ -558,7 +560,7 @@ describe('SelectionToolbox Ask agent', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ask agent' }))
     const exampleButton = screen.getByRole('button', {
-      name: 'Explain these settings'
+      name: 'Explain these settings',
     })
     exampleButton.focus()
     await user.keyboard('{Escape}')
@@ -576,7 +578,7 @@ describe('SelectionToolbox Ask agent', () => {
     await user.click(screen.getByRole('button', { name: 'Ask agent' }))
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(event)).toBe(true)
     await nextTick()

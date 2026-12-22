@@ -1,7 +1,7 @@
 const PRODUCT_LINK_SOURCES = {
   cloud: 'comfy_cloud',
   desktop: 'comfy_desktop',
-  localhost: 'comfyui_local'
+  localhost: 'comfyui_local',
 } as const
 
 function isComfyOrgHost(hostname: string): boolean {

@@ -2,8 +2,8 @@ import type { MaybeRefOrGetter } from 'vue'
 import { computed, ref, toValue, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { nodeHelpService } from '@/services/nodeHelpService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { nodeHelpService } from '@/services/nodeHelpService'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { getNodeHelpBaseUrl } from '@/workbench/utils/nodeHelpUtil'
 
@@ -16,7 +16,7 @@ import { getNodeHelpBaseUrl } from '@/workbench/utils/nodeHelpUtil'
  * @returns Reactive help content state and rendered HTML
  */
 export function useNodeHelpContent(
-  nodeRef: MaybeRefOrGetter<ComfyNodeDefImpl | null>
+  nodeRef: MaybeRefOrGetter<ComfyNodeDefImpl | null>,
 ) {
   const { locale } = useI18n()
 
@@ -47,7 +47,7 @@ export function useNodeHelpContent(
         isLoading.value = true
         const request = (currentRequest = nodeHelpService.fetchNodeHelp(
           node,
-          locale.value || 'en'
+          locale.value || 'en',
         ))
 
         try {
@@ -66,7 +66,7 @@ export function useNodeHelpContent(
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -74,6 +74,6 @@ export function useNodeHelpContent(
     isLoading,
     error,
     baseUrl,
-    renderedHelpHtml
+    renderedHelpHtml,
   }
 }
