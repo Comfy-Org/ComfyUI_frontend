@@ -393,6 +393,9 @@ const isServerSorted = computed(
   () => flags.assetsEnabled && flags.assetManagementEnabled,
 )
 const serverSearch = ref('')
+const appliedServerSearch = computed(() =>
+  isServerSorted.value ? serverSearch.value : '',
+)
 const sortedAssets = useServerSortedAssets(
   activeTab,
   sortBy,
@@ -480,7 +483,7 @@ const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
 const SERVER_SEARCH_DEBOUNCE_MS = 300
 const setServerSearch = useDebounceFn(
   (search: string) => {
-    serverSearch.value = search
+    if (!isInFolderView.value) serverSearch.value = search
   },
   () => (searchQuery.value.trim() ? SERVER_SEARCH_DEBOUNCE_MS : 0),
 )
@@ -509,6 +512,7 @@ const {
   toggleStack: toggleListViewStack,
 } = useOutputStacks({
   assets: filteredAssets,
+  search: appliedServerSearch,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
@@ -633,6 +637,8 @@ watch(
   },
   { immediate: true },
 )
+
+watch(appliedServerSearch, clearSelection)
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
   const assetList = assets ?? visibleAssets.value

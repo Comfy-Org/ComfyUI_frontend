@@ -75,6 +75,7 @@ describe('useServerSortedAssets', () => {
 
   it.for([
     { sortBy: 'newest', sort: 'created_at', order: 'desc' },
+    { sortBy: 'longest', sort: 'created_at', order: 'desc' },
     { sortBy: 'oldest', sort: 'created_at', order: 'asc' },
     { sortBy: 'az', sort: 'name', order: 'asc' },
     { sortBy: 'za', sort: 'name', order: 'desc' },

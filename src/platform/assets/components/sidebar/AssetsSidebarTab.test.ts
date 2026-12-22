@@ -778,6 +778,38 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(screen.getByText('multi-output.png')).toBeVisible()
     })
 
+    it('drops the selection when a search starts and when it is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer()
+      renderTab({ searchable: true })
+      const { clearSelection } = vi
+        .mocked(useAssetSelection)
+        .mock.results.at(-1)!.value
+      vi.mocked(clearSelection).mockClear()
+
+      await fireEvent.update(searchBox(), 'cat')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(clearSelection).toHaveBeenCalledTimes(1)
+
+      await fireEvent.update(searchBox(), '')
+      expect(clearSelection).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends nothing when a folder is opened before typing pauses', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), 'multi')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
     it('sends nothing for a blank search', async () => {
       enableFlags('assets', 'asset_management')
       const { requests } = mockServer()

@@ -127,6 +127,38 @@ describe('useOutputStacks', () => {
     expect(assetItems.value.map(({ id }) => id)).toEqual(['a', 'b'])
   })
 
+  it('keeps the files and the open state of a job apart for each search', async () => {
+    const search = ref('')
+    const job = createAsset()
+    const cat = createAsset({
+      id: 'cat',
+      name: 'cat.png',
+      user_metadata: undefined,
+    })
+    const dog = createAsset({
+      id: 'dog',
+      name: 'dog.png',
+      user_metadata: undefined,
+    })
+    const { assetItems, isStackExpanded, toggleStack } = useOutputStacks({
+      assets: ref([job]),
+      search,
+    })
+    const listedIds = () => assetItems.value.map(({ asset }) => asset.id)
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([cat, dog])
+    await toggleStack(job)
+    expect(listedIds()).toEqual([job.id, 'cat', 'dog'])
+
+    search.value = 'cat'
+    expect(isStackExpanded(job)).toBe(false)
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([cat])
+    await toggleStack(job)
+    expect(listedIds()).toEqual([job.id, 'cat'])
+
+    search.value = ''
+    expect(listedIds()).toEqual([job.id, 'cat', 'dog'])
+  })
+
   it('ignores assets without stack metadata', async () => {
     const asset = createAsset({
       id: 'no-meta',

@@ -16,8 +16,9 @@ import type { PagedList } from '@/utils/pagedList'
 type AssetsQuery = NonNullable<ListAssetsData['query']>
 type ServerSort = Pick<AssetsQuery, 'sort' | 'order'>
 
+const NEWEST_FIRST: ServerSort = { sort: 'created_at', order: 'desc' }
 const SERVER_SORTS: Partial<Record<MediaAssetSortOption, ServerSort>> = {
-  newest: { sort: 'created_at', order: 'desc' },
+  newest: NEWEST_FIRST,
   oldest: { sort: 'created_at', order: 'asc' },
   az: { sort: 'name', order: 'asc' },
   za: { sort: 'name', order: 'desc' },
@@ -64,8 +65,8 @@ export function useServerSortedAssets(
       () => toValue(enabled),
     ],
     ([currentTab, option, term, isEnabled], _, onCleanup) => {
-      const serverSort = isEnabled ? SERVER_SORTS[option] : undefined
-      if (!serverSort || (option === 'newest' && !term)) {
+      const serverSort = SERVER_SORTS[option] ?? NEWEST_FIRST
+      if (!isEnabled || (serverSort === NEWEST_FIRST && !term)) {
         list.value = undefined
         return
       }
