@@ -6,5 +6,5 @@ export type {
   WorkflowLinkObject,
   WorkflowLinkTuple,
   WorkflowNode
-} from './linkTopology.js'
-export { describeTopologyError, validateLinkTopology } from './linkTopology.js'
+} from './linkTopology.ts'
+export { describeTopologyError, validateLinkTopology } from './linkTopology.ts'
