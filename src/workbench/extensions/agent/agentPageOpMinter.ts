@@ -23,6 +23,8 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow's id, or null when none is bound. */
+  boundWorkflowId?(): string | null
   /** The bound workflow tab's own live root graph, on the canvas or not. */
   boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
@@ -148,6 +150,9 @@ export function retainDocOpMinterForPage(
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
+    boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
+    onWorkflowEditsDropped: (workflowId: string) =>
+      session()?.noteUnboundLocalIntent(workflowId),
   })
   owner.minter = attached
   minters.set(transport, owner)
