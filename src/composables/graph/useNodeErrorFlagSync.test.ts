@@ -11,6 +11,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   createMockCanvasRenderingContext2D,
@@ -84,6 +85,7 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
     onTestFinished(() => canvas.unbindEvents())
     canvas.dirty_canvas = false
+    useCanvasStore().canvas = canvas
     return canvas
   }
 

@@ -842,6 +842,20 @@ describe('recordSubmissionNodeErrors', () => {
 
     expect(store.nodeErrorsFor(id)).toEqual(later)
   })
+
+  it("an empty acceptance keeps the job's errors after a build adds its own", () => {
+    const store = useExecutionErrorStore()
+    const { id } = createRoot()
+    const build = {
+      '5': nodeError([validationError('exception_during_validation')]),
+    }
+    store.recordNodeErrors(id, errors, 'job-1')
+    store.addNodeErrors(id, build)
+
+    store.recordSubmissionNodeErrors(id, {}, 'job-1')
+
+    expect(store.nodeErrorsFor(id)).toEqual({ ...errors, ...build })
+  })
 })
 
 describe('submission refusal outlives earlier jobs', () => {

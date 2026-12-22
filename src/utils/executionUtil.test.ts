@@ -295,12 +295,14 @@ describe('graphToPrompt when a virtual node throws', () => {
     {
       case: 'a top-level node',
       thrown: new Error('preset missing'),
+      message: 'preset missing',
       add: (graph: LGraph, thrown: unknown) =>
         String(addThrowingNode(graph, thrown).id),
     },
     {
       case: 'a node inside a subgraph, by execution id',
       thrown: new Error('preset missing'),
+      message: 'preset missing',
       add: (graph: LGraph, thrown: unknown) => {
         const subgraph = createTestSubgraph({ rootGraph: graph })
         const inner = addThrowingNode(subgraph, thrown)
@@ -312,12 +314,20 @@ describe('graphToPrompt when a virtual node throws', () => {
     {
       case: 'a node that throws a string',
       thrown: 'preset missing',
+      message: 'preset missing',
+      add: (graph: LGraph, thrown: unknown) =>
+        String(addThrowingNode(graph, thrown).id),
+    },
+    {
+      case: 'a node that throws an object without a message',
+      thrown: { code: 'E_PRESET' },
+      message: '',
       add: (graph: LGraph, thrown: unknown) =>
         String(addThrowingNode(graph, thrown).id),
     },
   ])(
     'marks $case and rejects with the thrown value',
-    async ({ thrown, add }) => {
+    async ({ thrown, add, message }) => {
       const graph = createTestRootGraph()
       const rootGraphId = toRootGraphId(graph.id)
       const executionId = add(graph, thrown)
@@ -332,7 +342,6 @@ describe('graphToPrompt when a virtual node throws', () => {
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
-      const message = 'preset missing'
       expect({
         nodeErrors: store.nodeErrorsFor(rootGraphId),
         overlayOpen: store.isErrorOverlayOpenFor(rootGraphId),
