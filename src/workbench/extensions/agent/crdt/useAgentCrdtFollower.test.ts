@@ -4467,6 +4467,28 @@ describe('useAgentCrdtFollower', () => {
         }
       })
 
+      it('HC-13: shows a dropped edit as waiting after the threshold until the document resets', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13' })
+          writer.noteUnboundLocalIntent('wf-hc-13')
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-13'])
+
+          dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {
         const writer = mountWriter('wf-hc-11')
         writer.enqueue([deleteNode('1')])

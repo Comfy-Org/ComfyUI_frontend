@@ -1008,12 +1008,13 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
+  const workflowsWithUnsentIntent = new Set<string>()
   const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
-    waitingEdits.update(pendingWorkflowIds)
+    waitingEdits.update([...pendingWorkflowIds, ...workflowsWithUnsentIntent])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
   const noteSettledHumanOps = (
@@ -1550,6 +1551,7 @@ function startAgentCrdtFollower(
     if (heldSenders.has(detail.workflowId))
       heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
     workflowsWithUnsyncedOps.delete(detail.workflowId)
+    workflowsWithUnsentIntent.delete(detail.workflowId)
     recordUnsynced()
     events.onReset?.(detail.workflowId)
     connected.value = false
@@ -1900,6 +1902,7 @@ function startAgentCrdtFollower(
     noteUnboundLocalIntent: (target = workflowId.value) => {
       if (target === null) return
       workflowsWithUnsyncedOps.add(target)
+      workflowsWithUnsentIntent.add(target)
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>
