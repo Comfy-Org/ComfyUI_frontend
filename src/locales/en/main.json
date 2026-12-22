@@ -5689,6 +5689,17 @@
     "edited": "Edited",
     "editedFrom": "Edited from {file}",
     "editedVersionsHelp": "If the workflow was edited after this version was saved, use 'Open as workflow' at the bottom to see the exact version that ran.",
+    "export": {
+      "description": "Download this file's history as a ZIP to keep or share.",
+      "downloaded": "History downloaded",
+      "failed": "Couldn't export the history. Try again.",
+      "files": "File names and content hashes",
+      "included": "What's included",
+      "noPrompts": "Prompts aren't included.",
+      "steps": "Every step and when it happened",
+      "title": "Export history",
+      "workflows": "Workflow names and versions"
+    },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
     "help": {

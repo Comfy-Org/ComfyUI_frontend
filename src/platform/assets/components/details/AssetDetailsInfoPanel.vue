@@ -114,8 +114,14 @@
       </LineageTrail>
     </div>
 
-    <div v-if="hasWorkflow" class="mx-4 flex shrink-0 flex-col pt-3.5 pb-4">
+    <div class="mx-4 flex shrink-0 flex-col gap-2 pt-3.5 pb-4 empty:hidden">
+      <ExportHistoryDialog
+        v-if="identity"
+        :key="identity.id"
+        :asset-id="identity.id"
+      />
       <Button
+        v-if="hasWorkflow"
         variant="secondary"
         class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
         data-testid="asset-details-open-workflow"
@@ -156,6 +162,7 @@ import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetai
 import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
+import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import LineageTrail from '@/platform/assets/lineage/LineageTrail.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
