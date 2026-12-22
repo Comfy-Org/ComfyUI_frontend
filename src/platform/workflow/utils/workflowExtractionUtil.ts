@@ -7,10 +7,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import {
-  getAssetContentId,
-  getAssetUrl,
-} from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { isCloud } from '@/platform/distribution/types'
 import {
   getJobApiPrompt,
@@ -22,7 +19,7 @@ import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 function fetchAssetFile(asset: AssetItem): Promise<Response> {
   return isCloud && asset.hash
-    ? api.fetchApi(`/assets/${getAssetContentId(asset)}/content`)
+    ? api.fetchApi(`/assets/${asset.id}/content`)
     : fetch(getAssetUrl(asset))
 }
 
