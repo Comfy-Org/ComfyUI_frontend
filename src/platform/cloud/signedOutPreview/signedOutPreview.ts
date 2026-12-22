@@ -9,6 +9,12 @@ import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  captureGuestCampaign,
+  clearGuestCampaign,
+  guestCampaign,
+  takeHubReturn,
+} from '@/platform/cloud/signedOutPreview/guestReturn'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
@@ -16,7 +22,9 @@ const ADMISSION_TIMEOUT_MS = 10_000
 const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
 const SIGNED_IN_RETURN_KEY = 'Comfy.SignedOutPreview.ReturnShareId'
 
-type ProbeOutcome = 'listed' | 'unlisted' | 'failed'
+type ProbeOutcome = { body: ArrayBuffer } | 'unlisted' | 'failed'
+
+let admittedBody: ArrayBuffer | undefined
 
 const admittedShareId = ref<string | null>(null)
 const probes = new Map<string, Promise<ProbeOutcome>>()
@@ -43,9 +51,13 @@ export function previewShareIdFromQuery(query: LocationQuery): string | null {
   return share
 }
 
-function probeOutcome(response: Response): ProbeOutcome {
-  if (response.ok) return 'listed'
-  return response.status === 404 ? 'unlisted' : 'failed'
+async function probeOutcome(response: Response): Promise<ProbeOutcome> {
+  if (!response.ok) return response.status === 404 ? 'unlisted' : 'failed'
+  try {
+    return { body: await response.arrayBuffer() }
+  } catch {
+    return 'failed'
+  }
 }
 
 function takeEarlyAdmission(shareId: string): Promise<Response> | undefined {
@@ -77,10 +89,7 @@ function admissionOutcome(shareId: string): Promise<ProbeOutcome> {
 function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
-    probe = admissionOutcome(shareId).then((outcome) => {
-      if (outcome === 'failed') probes.delete(shareId)
-      return outcome
-    })
+    probe = admissionOutcome(shareId).finally(() => probes.delete(shareId))
     probes.set(shareId, probe)
   }
   return probe
@@ -101,7 +110,11 @@ export async function admitSignedOutPreview(
   const outcome = await probeShare(shareId)
   if (admission !== latestAdmission) return false
   if (outcome === 'unlisted') safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-  if (outcome !== 'listed') return false
+  if (typeof outcome === 'string') return false
+  admittedBody = outcome.body
+  const served = window.__SHARE_SNAPSHOT__
+  if (served?.shareId === shareId) served.managed = true
+  if (query.share === shareId) captureGuestCampaign(shareId, query)
   installGuestApi()
   admittedShareId.value = shareId
   safeSessionStorage.setItem(ADMITTED_SHARE_KEY, shareId)
@@ -143,7 +156,9 @@ function sharePath(shareId: string): string {
 }
 
 export function signUpPath(shareId: string): string {
-  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(sharePath(shareId)))}`
+  const params = guestCampaign(shareId)
+  params.set('previousFullPath', encodeURIComponent(sharePath(shareId)))
+  return `/cloud/signup?${params}`
 }
 
 export function opensAsAppForGuest(
@@ -160,9 +175,11 @@ export function opensAsAppForGuest(
 function leaveGuestViewFor(path: (shareId: string) => string): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
+  const destination = path(shareId)
+  clearGuestCampaign()
   safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
   safeSessionStorage.setItem(SIGNED_IN_RETURN_KEY, shareId)
-  window.location.assign(path(shareId))
+  window.location.assign(destination)
   return true
 }
 
@@ -176,7 +193,9 @@ export function leaveForSignedInShare(): boolean {
 
 export function takeGuestReturn(shareId: string): boolean {
   if (isSignedOutPreview()) return false
-  if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId) return false
+  const fromHub = takeHubReturn(shareId)
+  if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId)
+    return fromHub
   safeSessionStorage.removeItem(SIGNED_IN_RETURN_KEY)
   return true
 }
@@ -233,6 +252,19 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   }
   const path = route.split('?')[0]
   if (path in GUEST_STUBS) return jsonResponse(GUEST_STUBS[path])
+  const shareId = admittedShareId.value
+  if (
+    shareId &&
+    admittedBody &&
+    path === `/workflows/published/${encodeURIComponent(shareId)}`
+  ) {
+    options?.signal?.throwIfAborted()
+    const body = admittedBody
+    admittedBody = undefined
+    return new Response(body, {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
   const headersDeadline = new AbortController()
   const timer = setTimeout(
     () =>

@@ -23,6 +23,7 @@ import type { Toast } from '@/components/ui/toast/toastStore'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
@@ -90,6 +91,9 @@ vi.mock<unknown>(
 )
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
+  spy: true,
+})
 
 vi.mock(import('@/platform/workspace/deploymentHint'), () => ({
   readDeploymentHint: vi.fn<typeof readDeploymentHint>(() => 'deployment'),
@@ -369,6 +373,19 @@ describe('GraphCanvas first-run tour wiring', () => {
       source: 'default',
     })
     mocks.loadSharedWorkflowFromUrlIfPresent.mockResolvedValue(undefined)
+  })
+
+  it('opens a preview without restoring a default workflow or loading a template', async () => {
+    vi.mocked(isSignedOutPreview).mockReturnValue(true)
+    onTestFinished(() => vi.mocked(isSignedOutPreview).mockReset())
+    await mountGraphCanvas({}, undefined, {
+      initialPath: '/?share=abcdef123456&preview=1',
+    })
+
+    expect(mocks.initializeWorkflow).not.toHaveBeenCalled()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(mocks.loadSharedWorkflowFromUrlIfPresent).toHaveBeenCalledOnce()
   })
 
   it('hands the startup outcome to the first-run entry point', async () => {

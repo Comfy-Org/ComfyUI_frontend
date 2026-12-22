@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useOAuthPostLoginRedirect } from '@/platform/cloud/oauth/useOAuthPostLoginRedirect'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
+import { prepareHubReturn } from '@/platform/cloud/signedOutPreview/guestReturn'
 
 /**
  * Shared post-authentication redirect logic used by both CloudLoginView and
@@ -23,7 +24,7 @@ export function usePostAuthRedirect(options: {
   const toast = useToast()
   const { resumeOAuthIfNeeded } = useOAuthPostLoginRedirect()
 
-  async function onAuthSuccess() {
+  async function onAuthSuccess(newHubUserId?: string) {
     toast.success(options.successSummary, { duration: 2000 })
 
     const oauthResume = await resumeOAuthIfNeeded(route.query)
@@ -41,6 +42,9 @@ export function usePostAuthRedirect(options: {
 
     const previousFullPath = getSafePreviousFullPath(route.query)
     if (previousFullPath) {
+      if (newHubUserId) {
+        await prepareHubReturn(route.query, previousFullPath, newHubUserId)
+      }
       await router.replace(previousFullPath)
       return
     }

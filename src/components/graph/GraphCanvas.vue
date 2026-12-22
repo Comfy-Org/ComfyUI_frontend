@@ -227,6 +227,8 @@ import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidge
 import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -1227,6 +1229,29 @@ async function completeStartupLinks(
   }
 }
 
+async function restoreStartupWorkflow(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean,
+) {
+  if (isSignedOutPreview()) {
+    return {
+      outcome: 'url-intent' as const,
+      template: undefined,
+      activatedWorkflow: undefined,
+    }
+  }
+  const outcome = await workflowPersistence.initializeWorkflow()
+  await workflowPersistence.restoreWorkflowTabsState()
+  const result = await loadStartupTemplate(
+    hasLinkedTemplateNavigation,
+    deploymentConfirmed,
+  )
+  if (!workflowStore.activeWorkflow)
+    await useWorkflowService().loadDefaultWorkflow()
+  await useFirstRunEntry().handleStartupOutcome(outcome)
+  return { ...result, outcome }
+}
+
 onMounted(async () => {
   if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
@@ -1310,23 +1335,18 @@ onMounted(async () => {
 
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
-      async () => {
-        startupOutcome = await workflowPersistence.initializeWorkflow()
-        await workflowPersistence.restoreWorkflowTabsState()
-        const result = await loadStartupTemplate(
+      () =>
+        restoreStartupWorkflow(
           hasLinkedTemplateNavigation,
           deploymentConfirmed,
-        )
-        if (!workflowStore.activeWorkflow)
-          await useWorkflowService().loadDefaultWorkflow()
-        await useFirstRunEntry().handleStartupOutcome(startupOutcome)
-        return result
-      },
+        ),
     )
+    startupOutcome = loaded.outcome
     urlTemplate = loaded.template
     startupWorkflow = loaded.activatedWorkflow ?? captureStartupWorkflow()
     bootstrapOutcome = 'completed'
   } catch (error) {
+    if (isSignedOutPreview()) removeShareSnapshot()
     startupError = { error }
     throw error
   } finally {
@@ -1344,6 +1364,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (isSignedOutPreview()) removeShareSnapshot()
   dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()

@@ -547,6 +547,19 @@ describe('the saved copy loader in index.html', () => {
     expect(document.getElementById('share-snapshot')).toBeNull()
   })
 
+  it('keeps the copy until the mounted editor finishes a slow share load', async () => {
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    const served = window.__SHARE_SNAPSHOT__
+    if (!served) throw new Error('missing snapshot')
+    served.managed = true
+    await vi.advanceTimersByTimeAsync(16_000)
+    expect(shownCopy().host).not.toBeNull()
+    removeShareSnapshot()
+    expect(shownCopy().host).toBeNull()
+  })
+
   it('takes the copy down after 15 seconds if the app never does', async () => {
     serve(listed, () => Promise.resolve(reply(200, copyHtml)))
     runLoader(`?share=${SHARE_ID}&preview=1`)

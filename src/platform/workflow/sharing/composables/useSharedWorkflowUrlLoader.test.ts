@@ -802,7 +802,9 @@ describe('useSharedWorkflowUrlLoader', () => {
       )
       expect(useToast().error).toHaveBeenCalledWith('Error', {
         description: 'Failed to load shared workflow',
+        action: { label: 'Retry', onClick: expect.any(Function) },
       })
+      expect(useRouter().replace).not.toHaveBeenCalled()
       expect(markSharedGraphLoaded).not.toHaveBeenCalled()
     })
 

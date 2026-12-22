@@ -1,4 +1,5 @@
 import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
+import { getAdditionalUserInfo } from 'firebase/auth'
 import type { UserCredential } from 'firebase/auth'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -52,6 +53,13 @@ export function useCloudAuthPage(options: {
     defaultRedirect: options.defaultRedirect,
   })
 
+  async function newHubUserId(credential: UserCredential) {
+    if (!options.isNewUser || route.query.hub_signup !== '1') return
+    if (!getAdditionalUserInfo(credential)?.isNewUser) return
+    if (!(await confirmedCloudSignIn(credential.user.uid))) return
+    return useAuthStore().userId
+  }
+
   /**
    * Firebase accepts an account an SSO organization holds; ingest refuses its
    * session. That account is signed out again and sent to SSO.
@@ -73,7 +81,7 @@ export function useCloudAuthPage(options: {
       }
       resolveWorkspaceAccountChoice()
     }
-    await redirectAfterAuth()
+    await redirectAfterAuth(await newHubUserId(credential))
   }
 
   const social = useSocialSignIn({
