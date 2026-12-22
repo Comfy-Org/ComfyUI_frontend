@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises'
+
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
@@ -14,10 +17,16 @@ import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   ASK_WORKFLOW_ID,
+  RUN_ASK_ID,
+  answerPath,
   askTurnIds,
   runApprovalAsk,
   askResolved,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
+import {
+  createRouteMockJob,
+  JobsRouteMocker,
+} from '@e2e/fixtures/jobsRouteFixture'
 import {
   nodesWithoutGeometry,
   overlappingNodePairs,
@@ -274,35 +283,75 @@ async function driveThroughDuplicateInsert(
 }
 
 interface RejectedWidgetEditHandles extends DuplicateInsertHandles {
+  accepted?: Awaited<ReturnType<typeof exportGraph>>
   seedInput: Locator
 }
 
 const scenarios = ['ordinary', 'decline', 'decline then Stop'] as const
 type Scenario = (typeof scenarios)[number]
 
+async function exportGraph(page: Page, name: string) {
+  const download = page.waitForEvent('download')
+  await new Topbar(page).exportWorkflow(name)
+  const file = test.info().outputPath(name + '.json')
+  await (await download).saveAs(file)
+  const { nodes, links } = zComfyWorkflow.parse(
+    JSON.parse(await readFile(file, 'utf8')),
+  )
+  return {
+    file,
+    graph: {
+      nodes: nodes
+        .map(({ id, type, widgets_values }) => ({ id, type, widgets_values }))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+      links: [...links].sort(([a], [b]) => a - b),
+    },
+  }
+}
+
+async function capturePromptSubmissions(page: Page) {
+  const prompts: string[] = []
+  await page.route('**/api/prompt', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    prompts.push(route.request().url())
+    return route.fulfill({ status: 400 })
+  })
+  return prompts
+}
+
 async function finishTurn(
   page: Page,
   socket: WebSocketRoute,
-  scenario: Scenario,
+  scenario: Scenario | 'approve',
+  getWebSocket: () => Promise<WebSocketRoute>,
 ) {
   const panel = new AgentPanel(page)
   const stop = panel.stopButton
+  const answers: unknown[] = []
   await expect(stop).toBeVisible()
   if (scenario !== 'ordinary') {
-    await page.route('**/api/agent/threads/*/asks/*/answer', async (route) => {
+    const path = (url: URL) =>
+      decodeURIComponent(url.pathname) === answerPath(RUN_ASK_ID)
+    await page.route(path, async (route) => {
       const { selected } = route.request().postDataJSON()
-      if (selected?.length !== 1 || selected[0] !== 'cancel')
+      answers.push(selected)
+      if (selected?.length !== 1 || !['run', 'cancel'].includes(selected[0]))
         return route.fulfill({ status: 400 })
       await route.fulfill({ json: { status: 'answered' } })
       socket.send(JSON.stringify(askResolved(selected)))
     })
     socket.send(JSON.stringify(runApprovalAsk()))
-    const cancel = panel.root.getByRole('button', {
-      name: enMessages.agent.runApproval.cancel,
+    const choice = scenario === 'approve' ? 'run' : 'cancel'
+    const button = panel.root.getByRole('button', {
+      name: enMessages.agent.runApproval[choice],
       exact: true,
     })
-    await cancel.click()
-    await expect(cancel).toBeHidden()
+    const response = page.waitForResponse((r) => path(new URL(r.url())))
+    await button.click()
+    const result = await response
+    expect(result.ok()).toBe(true)
+    expect(await result.json()).toMatchObject({ status: 'answered' })
+    await expect(button).toBeHidden()
   }
   if (scenario === 'decline then Stop') {
     await page.route(
@@ -322,15 +371,49 @@ async function finishTurn(
   }
   await expect(stop).toBeHidden()
   await expect(panel.sendButton).toBeVisible()
+  expect(answers).toEqual(
+    scenario === 'ordinary'
+      ? []
+      : [[scenario === 'approve' ? 'run' : 'cancel']],
+  )
+  // The synthetic backend submits only on Run. Publish a known older job
+  // in the same history response so an unloaded panel cannot pass.
+  const history = [createRouteMockJob({ id: 'prior-job' })]
+  if (answers.some((answer) => Array.isArray(answer) && answer.includes('run')))
+    history.unshift(createRouteMockJob({ id: 'approved-run' }))
+  await new JobsRouteMocker(page).mockJobsScenario({ history, queue: [] })
+  const ws = await getWebSocket()
+  ws.send(
+    JSON.stringify({
+      type: 'status',
+      data: { status: { exec_info: { queue_remaining: 0 } } },
+    }),
+  )
+  const queue = new QueuePanel(page)
+  await queue.open()
+  await expect(queue.jobRow('prior-job')).toBeVisible()
+  await expect(queue.jobAssetsList.locator('[data-job-id]')).toHaveCount(
+    scenario === 'approve' ? 2 : 1,
+  )
+  return queue
 }
 
 async function driveThroughRejectedWidgetEdit(
   page: Page,
   getAgentSocket: () => Promise<WebSocketRoute>,
-  scenario?: Scenario,
+  turn?: { scenario: Scenario; getWebSocket: () => Promise<WebSocketRoute> },
 ): Promise<RejectedWidgetEditHandles> {
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
-  if (scenario) await finishTurn(page, handles.socket, scenario)
+  const accepted = turn ? await exportGraph(page, 'accepted') : undefined
+  if (turn) {
+    const queue = await finishTurn(
+      page,
+      handles.socket,
+      turn.scenario,
+      turn.getWebSocket,
+    )
+    await queue.overlayToggle.click()
+  }
   const { vueNodes, socket, outboundFrames, copyBNodeId } = handles
 
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
@@ -380,7 +463,7 @@ async function driveThroughRejectedWidgetEdit(
   await nextFrame(page)
   await nextFrame(page)
 
-  return { ...handles, seedInput }
+  return { ...handles, seedInput, accepted }
 }
 
 test.describe(
@@ -442,17 +525,29 @@ test.describe(
     })
 
     // https://linear.app/comfyorg/issue/FRONT-5440
+    test('FRONT-5440: approving Run shows the synthetic completed job', async ({
+      page,
+      getAgentSocket,
+      getWebSocket,
+    }) => {
+      const { socket } = await driveThroughDuplicateInsert(page, getAgentSocket)
+      const queue = await finishTurn(page, socket, 'approve', getWebSocket)
+      await expect(queue.jobRow('approved-run')).toBeVisible()
+    })
+
     for (const scenario of scenarios) {
       test(`FRONT-5440: ${scenario} preserves the accepted graph after refusal`, async ({
         page,
         getAgentSocket,
+        getWebSocket,
         toast,
       }) => {
-        const { vueNodes, seedInput } = await driveThroughRejectedWidgetEdit(
-          page,
-          getAgentSocket,
-          scenario,
-        )
+        const prompts = await capturePromptSubmissions(page)
+        const { vueNodes, seedInput, accepted } =
+          await driveThroughRejectedWidgetEdit(page, getAgentSocket, {
+            scenario,
+            getWebSocket,
+          })
         await expect(
           toast.toastErrors.filter({
             hasText: 'Widget edit was rejected and was not saved',
@@ -460,17 +555,10 @@ test.describe(
         ).toBeVisible()
         await expect(seedInput).toHaveValue(String(SEED_VALUE))
         await expect(vueNodes.nodes).toHaveCount(6)
-        const queue = new QueuePanel(page)
-        await queue.open()
-        await expect(queue.jobAssetsList.locator('[data-job-id]')).toHaveCount(
-          0,
-        )
-        await queue.overlayToggle.click()
         const topbar = new Topbar(page)
-        const download = page.waitForEvent('download')
-        await topbar.exportWorkflow('refusal')
-        const file = test.info().outputPath('refusal.json')
-        await (await download).saveAs(file)
+        const { file, graph } = await exportGraph(page, 'refusal')
+        expect(accepted?.graph.links).toHaveLength(4)
+        expect(graph).toEqual(accepted?.graph)
         await topbar.newWorkflowButton.click()
         await expect(vueNodes.nodes).toHaveCount(0)
         await page.locator('#comfy-file-input').setInputFiles(file)
@@ -479,6 +567,8 @@ test.describe(
           .getByRole('button', { name: 'Fit View (.)', exact: true })
           .click()
         await expect(seedInput).toHaveValue(String(SEED_VALUE))
+        expect((await exportGraph(page, 'reopened')).graph).toEqual(graph)
+        expect(prompts).toEqual([])
       })
     }
 
