@@ -6,7 +6,11 @@ import {
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 test.use({
-  initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false },
+  initialSettings: {
+    'Comfy.Canvas.SmartGuides.Enabled': false,
+    'pysssss.SnapToGrid': true,
+    'Comfy.SnapToGrid.GridSize': 50,
+  },
 })
 
 test.beforeEach(async ({ comfyPage }) => {
@@ -24,7 +28,7 @@ test.beforeEach(async ({ comfyPage }) => {
 })
 
 test(
-  'dragging a DOM widget marked as a drag handle moves its node',
+  'dragging a DOM widget marked as a drag handle moves its node and snaps it on release',
   {
     tag: '@vue-nodes',
   },
@@ -35,10 +39,9 @@ test(
 
     await node.dragHandle(node.widgetRow('drag-handle'), 120, -80)
 
-    await expect(async () => {
-      const after = await ref.getProperty<[number, number]>('pos')
-      expect(after[0] - before[0]).toBeCloseTo(120, -1)
-      expect(after[1] - before[1]).toBeCloseTo(-80, -1)
-    }).toPass({ timeout: 5000 })
+    const onGrid = (value: number) => Math.round(value / 50) * 50
+    await expect
+      .poll(async () => [...(await ref.getProperty<[number, number]>('pos'))])
+      .toEqual([onGrid(before[0] + 120), onGrid(before[1] - 80)])
   },
 )
