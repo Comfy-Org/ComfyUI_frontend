@@ -36,7 +36,7 @@ const DOT_CLASSES: Partial<Record<TabPrimaryStatus, string>> = {
     <i
       v-if="status && ICON_CLASSES[status.kind]"
       role="img"
-      :aria-label="t(status.labelKey)"
+      :aria-label="t(status.labelKey, status.labelParams ?? {})"
       data-testid="workflow-tab-status"
       :data-status="status.kind"
       :class="ICON_CLASSES[status.kind]"
@@ -44,7 +44,7 @@ const DOT_CLASSES: Partial<Record<TabPrimaryStatus, string>> = {
     <span
       v-else-if="status && DOT_CLASSES[status.kind]"
       role="img"
-      :aria-label="t(status.labelKey)"
+      :aria-label="t(status.labelKey, status.labelParams ?? {})"
       data-testid="workflow-tab-status"
       :data-status="status.kind"
       :class="cn('size-2 rounded-full', DOT_CLASSES[status.kind])"

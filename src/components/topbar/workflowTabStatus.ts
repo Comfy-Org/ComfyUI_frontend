@@ -25,11 +25,14 @@ export interface TabStatusSignals {
   editWaiting?: boolean
   workflowStatus?: WorkflowExecutionStatus
   unsaved?: boolean
+  /** An outside client's name; the generic "Agent" text is used when absent. */
+  agentName?: string
 }
 
 export interface ResolvedTabPrimaryStatus {
   kind: TabPrimaryStatus
   labelKey: string
+  labelParams?: Record<string, string>
 }
 
 /** Translation keys for each status line shown in the inactive tab hover popover. */
@@ -47,6 +50,26 @@ export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
   unsaved: 'sideToolbar.workflowTab.status.unsavedChanges',
 }
 
+/** Status lines that name an outside client instead of "Agent". */
+const CLIENT_POPOVER_STATUS_I18N_KEYS: Partial<
+  Record<TabPopoverStatusKind, string>
+> = {
+  'agent-working': 'sideToolbar.workflowTab.status.clientWorking',
+  'agent-replied': 'sideToolbar.workflowTab.status.clientChanged',
+}
+
+/** The text for one popover status line, naming the outside client when there is one. */
+export function tabPopoverStatusText(
+  t: (key: string, params?: Record<string, string>) => string,
+  status: TabPopoverStatusKind,
+  agentName?: string,
+): string {
+  const clientKey = agentName && CLIENT_POPOVER_STATUS_I18N_KEYS[status]
+  return clientKey
+    ? t(clientKey, { client: agentName })
+    : t(TAB_POPOVER_STATUS_I18N_KEYS[status])
+}
+
 /** Resolves the highest-priority status mark for a workflow tab's left status slot. */
 export function resolvePrimaryTabStatus(
   signals: TabStatusSignals,
@@ -61,17 +84,32 @@ export function resolvePrimaryTabStatus(
     return { kind: 'waiting', labelKey: 'g.agentEditNotSent' }
   }
   const workflowRunning = signals.workflowStatus === 'running'
+  const client = signals.agentName
   if (signals.agentWorking && workflowRunning) {
-    return { kind: 'busy', labelKey: 'g.agentWorkingAndWorkflowRunning' }
+    return client
+      ? {
+          kind: 'busy',
+          labelKey: 'g.clientWorkingAndWorkflowRunning',
+          labelParams: { client },
+        }
+      : { kind: 'busy', labelKey: 'g.agentWorkingAndWorkflowRunning' }
   }
   if (signals.agentWorking) {
-    return { kind: 'busy', labelKey: 'g.agentWorking' }
+    return client
+      ? { kind: 'busy', labelKey: 'g.clientWorking', labelParams: { client } }
+      : { kind: 'busy', labelKey: 'g.agentWorking' }
   }
   if (workflowRunning) {
     return { kind: 'busy', labelKey: WORKFLOW_STATUS_I18N_KEYS.running }
   }
   if (signals.agentReplied) {
-    return { kind: 'unseen', labelKey: 'g.agentFinishedUnseen' }
+    return client
+      ? {
+          kind: 'unseen',
+          labelKey: 'g.clientChangedUnseen',
+          labelParams: { client },
+        }
+      : { kind: 'unseen', labelKey: 'g.agentFinishedUnseen' }
   }
   if (signals.workflowStatus === 'completed') {
     return { kind: 'completed', labelKey: WORKFLOW_STATUS_I18N_KEYS.completed }
