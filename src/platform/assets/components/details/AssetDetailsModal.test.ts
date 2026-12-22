@@ -1004,6 +1004,37 @@ describe('AssetDetailsModal', () => {
           .mockResolvedValue({ data: runWithoutCapture })
       }
 
+      it.for([
+        { lineage: true, tag: 'input', offered: false },
+        { lineage: false, tag: 'input', offered: true },
+        { lineage: true, tag: 'output', offered: true },
+        { lineage: false, tag: 'output', offered: true },
+      ])(
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
+        async ({ lineage, tag, offered }) => {
+          Object.assign(useFeatureFlags().flags, {
+            lineagePanelEnabled: lineage,
+          })
+          vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+            data: runWithoutCapture,
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            !!info().queryByRole('button', { name: 'Open as workflow' }),
+          ).toBe(offered)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More options' }),
+          )
+          expect(
+            !!screen.queryByRole('menuitem', {
+              name: 'Open as workflow in new tab',
+            }),
+          ).toBe(offered)
+        },
+      )
+
       it('reads no lineage while the flag is off', async () => {
         const get = vi.spyOn(ingestApiClient, 'get')
         const post = vi.spyOn(ingestApiClient, 'post')

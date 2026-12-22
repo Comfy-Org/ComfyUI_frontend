@@ -23,6 +23,8 @@ import { useNow } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { retryWaitText } from '@/platform/assets/lineage/retryWaitText'
+
 const { retryAt = 0, message } = defineProps<{
   message?: string
   /** Epoch milliseconds before which the server refuses another read. */
@@ -38,10 +40,5 @@ const waitSeconds = computed(() =>
   Math.max(0, Math.ceil((retryAt - now.value.getTime()) / 1000)),
 )
 
-const waitText = computed(() => {
-  const seconds = waitSeconds.value
-  if (seconds <= 60) return t('assetLineage.tryAgainIn', { seconds }, seconds)
-  const minutes = Math.ceil(seconds / 60)
-  return t('assetLineage.tryAgainInMinutes', { minutes }, minutes)
-})
+const waitText = computed(() => retryWaitText(waitSeconds.value))
 </script>
