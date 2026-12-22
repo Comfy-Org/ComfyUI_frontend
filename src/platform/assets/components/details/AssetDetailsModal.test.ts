@@ -1050,10 +1050,10 @@ describe('AssetDetailsModal', () => {
             screen.getByRole('button', { name: 'More options' }),
           )
           expect(
-            !!screen.queryByRole('menuitem', {
-              name: 'Open as workflow in new tab',
-            }),
-          ).toBe(offered)
+            ['Open as workflow in new tab', 'Export workflow'].map(
+              (name) => !!screen.queryByRole('menuitem', { name }),
+            ),
+          ).toEqual([offered, offered])
         },
       )
 

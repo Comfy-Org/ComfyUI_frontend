@@ -305,7 +305,6 @@ const facts = computed(() => {
   ].filter((fact): fact is string => !!fact)
 })
 
-const { flags } = useFeatureFlags()
 const showsOnlyLineage = computed(
   () => flags.lineagePanelEnabled && !flags.assetManagementEnabled,
 )
