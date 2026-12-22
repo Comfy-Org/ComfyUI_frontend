@@ -48,19 +48,15 @@
         </template>
         <template #title>{{ title }}</template>
         <template #actions>
-          <div class="flex shrink-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1.5">
             <Button
               v-if="view.banner.count > 0"
-              variant="muted-textonly"
+              variant="secondary"
               size="sm"
               @click="goToEdits"
             >
               {{ t('agentEdits.view') }}
             </Button>
-            <VerticalDivider
-              v-if="isFinished && view.banner.count > 0"
-              class="max-h-4"
-            />
             <Button
               v-if="isFinished"
               variant="muted-textonly"
@@ -82,7 +78,6 @@
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
 import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
-import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
