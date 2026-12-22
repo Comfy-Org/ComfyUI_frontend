@@ -504,11 +504,9 @@ describe(useWorkflowShareService, () => {
       },
     },
   ])('classifies $case', async ({ failure, expected }) => {
-    vi.mocked(api.fetchApi).mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.reject(failure),
-    } as Response)
+    const response = new Response(null, { status: 200 })
+    vi.spyOn(response, 'json').mockRejectedValue(failure)
+    vi.mocked(api.fetchApi).mockResolvedValue(response)
 
     const service = useWorkflowShareService()
 
