@@ -11,6 +11,7 @@ import { createI18n } from 'vue-i18n'
 import { runWhenGlobalIdle } from '@/base/common/async'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -133,6 +134,7 @@ vi.mock(import('@/composables/useServerReconnectLifecycle'), () => ({
 }))
 
 vi.mock(import('@/base/common/async'), () => ({ runWhenGlobalIdle: vi.fn() }))
+vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(import('@/composables/useBrowserTabTitle'), () => ({
   useBrowserTabTitle: vi.fn(),
 }))
@@ -646,6 +648,35 @@ describe('GraphView - shell layout telemetry', () => {
           expect.objectContaining({ right_side_panel_open: open }),
         ),
       )
+    },
+  )
+})
+
+describe('GraphView - top-up dialog prefetch', () => {
+  afterEach(() => {
+    distribution.isCloud = false
+  })
+
+  it.for([
+    { build: 'Cloud', isCloud: true, loads: 1 },
+    { build: 'local', isCloud: false, loads: 0 },
+  ])(
+    'prefetches the top-up dialogs $loads time(s) once the graph is ready on a $build build',
+    async ({ isCloud, loads }) => {
+      distribution.isCloud = isCloud
+      vi.mocked(runWhenGlobalIdle).mockImplementation((callback) => {
+        callback({ didTimeout: false, timeRemaining: () => 50 })
+        return { dispose: () => {} }
+      })
+      useSettingStore().$patch({
+        settingValues: { 'Comfy.Server.ServerConfigValues': {} },
+      })
+      render(GraphView, { global: { plugins: [i18n] } })
+      expect(loadTopUpDialogs).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Graph ready' }))
+
+      expect(loadTopUpDialogs).toHaveBeenCalledTimes(loads)
     },
   )
 })
