@@ -2,72 +2,104 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useTimeoutFn } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 
-const HIGHLIGHT_HOLD_MS = 2000
+const TURN_SETTLE_MS = 1000
 
 interface EditingAgent {
   name: string
   icon: string
+  /** Ends the run this long after its last edit, for agents that report no turn end. */
+  holdMs?: number
 }
 
-/** The node an agent last edited in one workflow. */
-export interface AgentEdit {
+interface AgentEdits {
   agent: EditingAgent
   rootGraphId: RootGraphId
-  node: NodeLocatorId
+  /** Edited nodes, the latest last. */
+  nodes: readonly NodeLocatorId[]
+}
+
+/** What one agent turn has edited in one workflow so far. */
+export interface AgentEditRun extends AgentEdits {
+  phase: 'working' | 'finished'
+  showsBanner: boolean
 }
 
 export const useAgentEditHighlightStore = defineStore(
   'agentEditHighlight',
   () => {
-    const current = shallowRef<AgentEdit | null>(null)
-    const unseen = shallowRef<readonly AgentEdit[]>([])
-    const hold = useTimeoutFn(
+    const run = shallowRef<AgentEditRun | null>(null)
+    const isFollowing = ref(false)
+    const endDelay = ref(TURN_SETTLE_MS)
+    let currentTurnId: string | null = null
+    const ending = useTimeoutFn(
       () => {
-        current.value = null
+        if (run.value)
+          run.value = { ...run.value, phase: 'finished', showsBanner: true }
       },
-      HIGHLIGHT_HOLD_MS,
+      endDelay,
       { immediate: false },
     )
 
-    function highlight(edit: AgentEdit): void {
-      current.value = edit
-      hold.start()
+    function endAfter(delay: number): void {
+      endDelay.value = delay
+      ending.start()
     }
 
-    function recordEdits({
-      nodes,
-      ...source
-    }: Omit<AgentEdit, 'node'> & { nodes: readonly NodeLocatorId[] }): void {
-      const edits = nodes.map((node) => ({ ...source, node }))
-      const latest = edits.at(-1)
-      if (!latest) return
-      unseen.value = [
-        ...unseen.value.filter(
-          (edit) =>
-            edit.rootGraphId !== source.rootGraphId ||
-            !nodes.includes(edit.node),
-        ),
-        ...edits,
-      ]
-      highlight(latest)
+    function startTurn(turnId: string | null): void {
+      ending.stop()
+      if (turnId === currentTurnId && run.value) {
+        run.value = { ...run.value, phase: 'working' }
+        return
+      }
+      currentTurnId = turnId
+      run.value = null
     }
 
-    function markSeen(edits: readonly AgentEdit[]): void {
-      if (edits.length === 0) return
-      unseen.value = unseen.value.filter((edit) => !edits.includes(edit))
+    function recordEdits({ agent, rootGraphId, nodes }: AgentEdits): void {
+      if (nodes.length === 0) return
+      ending.stop()
+      const previous =
+        run.value?.rootGraphId === rootGraphId ? run.value : undefined
+      const earlier = previous?.nodes.filter((node) => !nodes.includes(node))
+      run.value = {
+        agent,
+        rootGraphId,
+        nodes: [...(earlier ?? []), ...nodes],
+        phase: 'working',
+        showsBanner: previous?.showsBanner ?? false,
+      }
+      if (agent.holdMs !== undefined) endAfter(agent.holdMs)
+    }
+
+    function finishTurn(): void {
+      if (run.value?.phase === 'working') endAfter(TURN_SETTLE_MS)
+    }
+
+    function showBanner(): void {
+      if (run.value && !run.value.showsBanner)
+        run.value = { ...run.value, showsBanner: true }
+    }
+
+    function dismiss(): void {
+      ending.stop()
+      run.value = null
     }
 
     function resetWorkflow(rootGraphId: RootGraphId): void {
-      unseen.value = unseen.value.filter(
-        (edit) => edit.rootGraphId !== rootGraphId,
-      )
-      if (current.value?.rootGraphId !== rootGraphId) return
-      hold.stop()
-      current.value = null
+      if (run.value?.rootGraphId === rootGraphId) dismiss()
     }
 
-    return { current, unseen, highlight, recordEdits, markSeen, resetWorkflow }
+    return {
+      run,
+      isFollowing,
+      startTurn,
+      recordEdits,
+      finishTurn,
+      showBanner,
+      dismiss,
+      resetWorkflow,
+    }
   },
 )

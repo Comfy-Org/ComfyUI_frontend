@@ -178,10 +178,13 @@ export class HostDoc {
 
   // The applier below is the only judge of a recorded op; the cast hands it
   // the structural record and nothing reads the ops as typed before it runs.
-  apply(operations: RecordedGraphOperation[]): HostFrame {
+  apply(
+    operations: RecordedGraphOperation[],
+    actor: string = HOST_ACTOR,
+  ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const ops = mintWireOps(operations as GraphOperation[], {
-      actor: HOST_ACTOR,
+      actor,
       baseVersion: this.seq,
     })
     const result = applyOps(this.doc, ops, this.catalog)
@@ -193,7 +196,7 @@ export class HostDoc {
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
-      HOST_ACTOR,
+      actor,
       ops.map((op) => op.op_id),
     )
   }

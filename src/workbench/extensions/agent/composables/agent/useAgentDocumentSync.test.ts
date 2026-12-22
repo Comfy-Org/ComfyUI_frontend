@@ -309,34 +309,87 @@ describe(useAgentDocumentSync, () => {
       return rootGraph
     }
 
-    it('records agent edits for the open workflow until its document resets', () => {
-      const { id: rootGraphId } = openGraph()
+    function enableHighlight() {
       useRemoteConfigStore().acceptConfig(
         { agent_edit_highlight_enabled: true },
         false,
       )
-      const { events } = setup().followerOptions
-      const highlight = useAgentEditHighlightStore()
+      useAgentConversationStore().setThreadId('thread-1')
+      return useAgentEditHighlightStore()
+    }
 
-      events?.onAgentEdit?.({ workflowId: 'wf-1', nodes: [node] })
-      expect(highlight.current).toEqual({
+    it("records this chat's edits for the open workflow until its document resets", () => {
+      const { id: rootGraphId } = openGraph()
+      const highlight = enableHighlight()
+      const { events } = setup().followerOptions
+
+      events?.onAgentEdit?.({
+        workflowId: 'wf-1',
+        actor: 'agent:thread-1:turn-1',
+        nodes: [node],
+      })
+      expect(highlight.run).toMatchObject({
         agent: { name: 'Comfy Agent', icon: 'icon-[lucide--astroid]' },
         rootGraphId,
-        node,
+        nodes: [node],
       })
 
       events?.onReset?.('wf-1')
-      expect(highlight.current).toBeNull()
-      expect(highlight.unseen).toEqual([])
+      expect(highlight.run).toBeNull()
+    })
+
+    it.for([
+      ['another agent', 'agent:other:turn-1'],
+      ['a thread that shares the prefix', 'agent:thread-10:turn-1'],
+      ['a person', 'human:thread-1:tab-1'],
+      ['an unnamed writer', undefined],
+    ])('ignores an edit by %s', ([, actor]) => {
+      openGraph()
+      const highlight = enableHighlight()
+      const { events } = setup().followerOptions
+
+      events?.onAgentEdit?.({ workflowId: 'wf-1', actor, nodes: [node] })
+
+      expect(highlight.run).toBeNull()
     })
 
     it('records nothing while the flag is off', () => {
       openGraph()
+      useAgentConversationStore().setThreadId('thread-1')
       const { events } = setup().followerOptions
 
-      events?.onAgentEdit?.({ workflowId: 'wf-1', nodes: [node] })
+      events?.onAgentEdit?.({
+        workflowId: 'wf-1',
+        actor: 'agent:thread-1:turn-1',
+        nodes: [node],
+      })
 
-      expect(useAgentEditHighlightStore().current).toBeNull()
+      expect(useAgentEditHighlightStore().run).toBeNull()
+    })
+
+    it('sums up an edit that lands after the turn ended', () => {
+      vi.useFakeTimers()
+      openGraph()
+      const highlight = enableHighlight()
+      const { events } = setup().followerOptions
+
+      events?.onAgentEdit?.({
+        workflowId: 'wf-1',
+        actor: 'agent:thread-1:turn-1',
+        nodes: [node],
+      })
+      vi.advanceTimersByTime(1000)
+
+      expect(highlight.run).toMatchObject({ phase: 'finished' })
+    })
+
+    it('follows edits only while the panel is open', () => {
+      const highlight = useAgentEditHighlightStore()
+      const { unmount } = setup()
+      expect(highlight.isFollowing).toBe(true)
+
+      unmount()
+      expect(highlight.isFollowing).toBe(false)
     })
   })
 })

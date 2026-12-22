@@ -1,4 +1,5 @@
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { agentConversationTest as conversationTest } from '@e2e/fixtures/agentConversationFixture'
 import type { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -25,6 +26,9 @@ const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
 const RING_GAP = 4
+const MESSAGE_ID = '14140000-0000-4000-8000-000000000002'
+const THREAD_ID = '14140000-0000-4000-8000-000000000003'
+const COMFY_AGENT = `agent:${THREAD_ID}:${MESSAGE_ID}`
 
 interface OpenWorkflowOptions {
   vueNodes?: boolean
@@ -50,8 +54,8 @@ async function openWorkflow(
     objectInfo: agentSubgraphNodeDefs,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, {
-        message_id: '14140000-0000-4000-8000-000000000002',
-        thread_id: '14140000-0000-4000-8000-000000000003',
+        message_id: MESSAGE_ID,
+        thread_id: THREAD_ID,
         workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
@@ -66,36 +70,42 @@ async function openWorkflow(
 }
 
 function editInteriorText(host: HostDoc, value: string) {
-  return host.apply([
-    {
-      op: 'set_widget',
-      node_id: AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
-      widget: 'text',
-      value,
-      path: [HOST_ID, INTERIOR_ID],
-      inner_widget: 'text',
-    },
-  ])
+  return host.apply(
+    [
+      {
+        op: 'set_widget',
+        node_id: AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
+        widget: 'text',
+        value,
+        path: [HOST_ID, INTERIOR_ID],
+        inner_widget: 'text',
+      },
+    ],
+    COMFY_AGENT,
+  )
 }
 
 function addSourceNode(host: HostDoc, pos: [number, number]) {
-  return host.apply([
-    {
-      op: 'add_node',
-      node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-      class_type: 'AgentClipSource',
-      pos,
-      node: {
-        id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-        type: 'AgentClipSource',
-        title: 'Added source',
+  return host.apply(
+    [
+      {
+        op: 'add_node',
+        node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+        class_type: 'AgentClipSource',
         pos,
-        size: [180, 80],
-        inputs: [],
-        outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+        node: {
+          id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+          type: 'AgentClipSource',
+          title: 'Added source',
+          pos,
+          size: [180, 80],
+          inputs: [],
+          outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+        },
       },
-    },
-  ])
+    ],
+    COMFY_AGENT,
+  )
 }
 
 function ringMisfit(page: Page, nodeId: string): Promise<number> {
@@ -143,7 +153,7 @@ test.describe(
     for (const vueNodes of [true, false]) {
       const renderer = vueNodes ? 'Vue nodes' : 'canvas nodes'
 
-      test(`marks the node Comfy Agent edited, then clears, with ${renderer}`, async ({
+      test(`marks the node Comfy Agent is editing, with no banner, with ${renderer}`, async ({
         page,
       }) => {
         const { host, socket } = await openWorkflow(page, { vueNodes })
@@ -154,7 +164,7 @@ test.describe(
         await expect(page.getByTestId('agent-edit-badge')).toHaveText(
           'Comfy Agent',
         )
-        await expect(page.getByTestId('agent-edit-ring')).toBeHidden()
+        await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
       })
     }
 
@@ -177,7 +187,7 @@ test.describe(
       })
     })
 
-    test('points to an off-screen edit and moves the view only when asked', async ({
+    test('says so when it edits off screen, and moves the view only when asked', async ({
       page,
     }) => {
       const { host, socket } = await openWorkflow(page)
@@ -185,17 +195,37 @@ test.describe(
 
       socket.send(addSourceNode(host, [5000, 320]))
 
-      const pointer = page.getByRole('button', {
-        name: 'Comfy Agent edited Added source',
-      })
-      await expect(pointer).toBeVisible()
+      const banner = page.getByTestId('agent-edits-banner')
+      await expect(banner).toContainText('Comfy Agent is editing off screen')
       expect(await cameraOf(page)).toEqual(before)
 
-      await pointer.click()
+      await banner.getByRole('button', { name: 'View' }).click()
       await expect(
         new VueNodeHelpers(page).getNodeLocator(SOURCE_ID),
       ).toBeInViewport()
-      await expect(pointer).toBeHidden()
+      await expect
+        .poll(async () => (await cameraOf(page)).scale)
+        .toBeLessThanOrEqual(1)
+      await expect(banner).toBeVisible()
+    })
+
+    test('View leaves the subgraph for an edit made outside it', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+      const nodes = new VueNodeHelpers(page)
+      await nodes.enterSubgraph(HOST_ID)
+      await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+
+      socket.send(addSourceNode(host, [5000, 320]))
+
+      const banner = page.getByTestId('agent-edits-banner')
+      await expect(banner).toContainText(
+        'Comfy Agent is editing outside this subgraph',
+      )
+      await banner.getByRole('button', { name: 'View' }).click()
+      await expect(nodes.getNodeLocator(SOURCE_ID)).toBeInViewport()
+      await expectRingOn(page, SOURCE_ID)
     })
 
     test('shows nothing while the flag is off', async ({ page }) => {
@@ -214,7 +244,46 @@ test.describe(
           ),
         )
         .toBe(true)
+      await expect(page.getByTestId('agent-graph-activity-bar')).toBeVisible()
       await expect(page.getByTestId('agent-edits-overlay')).toHaveCount(0)
+      await expect(page.getByTestId('agent-edits-banner')).toHaveCount(0)
     })
+  },
+)
+
+conversationTest.describe(
+  'Agent edit summary',
+  { tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'] },
+  () => {
+    conversationTest.describe.configure({ timeout: 90_000 })
+    conversationTest.use({
+      conversationCase: 'agent-rec-three-sequential-adds',
+      editHighlightEnabled: true,
+    })
+
+    conversationTest(
+      'a recorded turn ends in one summary that shows every edited node',
+      async ({ agentConversation, page }) => {
+        const added = agentConversation.addedNodeIds()
+        await agentConversation.runTurns()
+
+        const banner = page.getByRole('status').filter({ hasText: 'edited' })
+        await expect(banner).toContainText('Comfy Agent edited 3 nodes')
+        await expect(page.getByTestId('agent-edit-ring')).toBeHidden()
+        await expect(page.getByTestId('agent-graph-added-toast')).toBeHidden()
+        await expect(page.getByTestId('minimap-container')).toHaveAttribute(
+          'aria-label',
+          'Minimap. Highlighted nodes: 3',
+        )
+
+        await banner.getByRole('button', { name: 'View' }).click()
+        await expect
+          .poll(() => agentConversation.nodesOutsideVisibleCanvas(added))
+          .toEqual([])
+
+        await banner.getByRole('button', { name: 'Close' }).click()
+        await expect(banner).toBeHidden()
+      },
+    )
   },
 )

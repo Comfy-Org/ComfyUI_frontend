@@ -1,11 +1,10 @@
 <template>
   <div
-    v-if="view.ring || view.pointer"
+    v-if="view.ring"
     class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
     data-testid="agent-edits-overlay"
   >
     <div
-      v-if="view.ring"
       class="absolute border-2 border-foreground/40"
       :style="ringStyle(view.ring)"
       data-testid="agent-edit-ring"
@@ -25,79 +24,90 @@
         </template>
       </Tag>
     </div>
-
-    <Button
-      v-if="view.pointer"
-      variant="secondary"
-      size="md"
-      :class="
-        cn(
-          'pointer-events-auto absolute max-w-65 gap-1.5 border border-border shadow-md',
-          EDGE[view.pointer.side].anchor,
-        )
-      "
-      :style="{ left: `${view.pointer.x}px`, top: `${view.pointer.y}px` }"
-      data-testid="agent-edit-pointer"
-      @click="goToPointedNode"
-    >
-      <i
-        :class="
-          cn(
-            EDGE[view.pointer.side].arrow,
-            'size-3.5 shrink-0',
-            view.pointer.side !== 'left' && 'order-last',
-          )
-        "
-        aria-hidden="true"
-      />
-      <i
-        :class="cn(view.pointer.agent.icon, 'size-3.5 shrink-0')"
-        aria-hidden="true"
-      />
-      <span class="truncate">
-        {{
-          t(
-            'agentEdits.edited',
-            {
-              agent: view.pointer.agent.name,
-              node: view.pointer.nodeTitle,
-              count: view.pointer.count,
-            },
-            view.pointer.count,
-          )
-        }}
-      </span>
-    </Button>
   </div>
+
+  <Teleport v-if="view.banner" to=".graph-canvas-panel">
+    <div
+      class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
+    >
+      <CanvasBanner
+        data-testid="agent-edits-banner"
+        role="status"
+        :accent="isFinished ? 'border-l-success' : 'border-l-foreground'"
+        class="max-w-full flex-wrap gap-3"
+      >
+        <template #icon>
+          <i
+            :class="
+              isFinished
+                ? 'icon-[lucide--check] text-success'
+                : 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
+            "
+            aria-hidden="true"
+          />
+        </template>
+        <template #title>{{ title }}</template>
+        <template v-if="!isFinished" #description>
+          {{ t('agent.editWhileWorking') }}
+        </template>
+        <template #actions>
+          <div class="flex min-w-0 items-center gap-1">
+            <Button
+              v-if="view.banner.count > 0"
+              variant="secondary"
+              size="sm"
+              @click="goToEdits"
+            >
+              {{ t('agentEdits.view') }}
+            </Button>
+            <Button
+              v-if="isFinished"
+              variant="muted-textonly"
+              size="icon"
+              class="shrink-0"
+              :aria-label="t('g.close')"
+              @click="dismiss"
+            >
+              <i class="icon-[lucide--x]" aria-hidden="true" />
+            </Button>
+          </div>
+        </template>
+      </CanvasBanner>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
+import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { EdgeSide, ScreenRect } from './agentEditGeometry'
+import type { ScreenRect } from './agentEditGeometry'
 import { useAgentEditHighlight } from './useAgentEditHighlight'
 
 const RING_GAP = 4
 const NODE_RADIUS = 12
 const BADGE_MIN_SCALE = 0.5
-const EDGE: Record<EdgeSide, { anchor: string; arrow: string }> = {
-  right: {
-    anchor: '-translate-x-full -translate-y-1/2',
-    arrow: 'icon-[lucide--arrow-right]',
-  },
-  left: { anchor: '-translate-y-1/2', arrow: 'icon-[lucide--arrow-left]' },
-  top: { anchor: '-translate-x-1/2', arrow: 'icon-[lucide--arrow-up]' },
-  bottom: {
-    anchor: '-translate-x-1/2 -translate-y-full',
-    arrow: 'icon-[lucide--arrow-down]',
-  },
-}
 
 const { t } = useI18n()
-const { view, goToPointedNode } = useAgentEditHighlight()
+const { view, goToEdits, dismiss } = useAgentEditHighlight()
+
+const isFinished = computed(() => view.value.banner?.phase === 'finished')
+const title = computed(() => {
+  const { banner } = view.value
+  if (!banner) return ''
+  const agent = banner.agent.name
+  if (isFinished.value)
+    return t('agentEdits.edited', { agent, count: banner.count }, banner.count)
+  return {
+    inView: t('agentEdits.editing', { agent }),
+    offScreen: t('agentEdits.editingOffScreen', { agent }),
+    outsideSubgraph: t('agentEdits.editingOutsideSubgraph', { agent }),
+  }[banner.place]
+})
 
 function ringStyle({ rect, scale }: { rect: ScreenRect; scale: number }) {
   return {

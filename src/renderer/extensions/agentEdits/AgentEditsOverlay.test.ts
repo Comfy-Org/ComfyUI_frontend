@@ -33,6 +33,13 @@ import AgentEditsOverlay from './AgentEditsOverlay.vue'
 const VIEW = [0, 0, 1000, 800] as const
 const agent = { name: 'Comfy Agent', icon: 'icon-[lucide--astroid]' }
 
+vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
+  useFocusNode: () => ({
+    focusNode: vi.fn(),
+    focusNodeInstance: vi.fn(),
+    openGraphOf: async () => useCanvasStore().canvas,
+  }),
+}))
 vi.mock(import('@/composables/canvas/visibleCanvasViewport'), () => ({
   visibleCanvasViewport: () => VIEW,
 }))
@@ -70,12 +77,15 @@ function addSubgraphHost(
 
 function setup(graph: LGraph = createTestRootGraph()) {
   const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
-  document.body.append(canvas.canvas)
+  const panel = document.createElement('div')
+  panel.className = 'graph-canvas-panel'
+  document.body.append(canvas.canvas, panel)
   useCanvasStore().canvas = canvas
-  const { unmount } = render(AgentEditsOverlay, {
+  render(AgentEditsOverlay, {
     global: { plugins: [testI18n] },
   })
   const store = useAgentEditHighlightStore()
+  store.isFollowing = true
 
   async function frame() {
     runCanvasFramePhase(canvas, 'present')
@@ -89,7 +99,11 @@ function setup(graph: LGraph = createTestRootGraph()) {
     store.recordEdits({ agent, rootGraphId: toRootGraphId(graph.id), nodes })
     await nextTick()
   }
-  return { graph, canvas, store, frame, settleView, edit, unmount }
+  async function finishTurn() {
+    store.finishTurn()
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+  return { graph, canvas, store, frame, settleView, edit, finishTurn }
 }
 
 function at(id: number, subgraph: Subgraph | null = null): NodeLocatorId {
@@ -107,7 +121,7 @@ function expectRingOn(canvas: LGraphCanvas, node: LGraphNode) {
   })
 }
 
-const pointer = () => screen.queryByTestId('agent-edit-pointer')
+const banner = () => screen.queryByTestId('agent-edits-banner')
 const ring = () => screen.queryByTestId('agent-edit-ring')
 
 describe('AgentEditsOverlay', () => {
@@ -123,8 +137,8 @@ describe('AgentEditsOverlay', () => {
     expect(screen.queryByTestId('agent-edits-overlay')).toBeNull()
   })
 
-  it('rings and names the edited node, then clears two seconds after the last edit', async () => {
-    const { graph, canvas, edit } = setup()
+  it('rings and names each edited node in turn, with no banner while it is in view', async () => {
+    const { graph, canvas, edit, settleView } = setup()
     const first = addNode(graph, 1, [200, 300])
     const second = addNode(graph, 2, [600, 300])
 
@@ -134,13 +148,43 @@ describe('AgentEditsOverlay', () => {
       'Comfy Agent',
     )
 
-    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expectRingOn(canvas, first)
     await edit(at(2))
+    await settleView()
     expectRingOn(canvas, second)
+    expect(banner()).toBeNull()
+  })
 
-    await vi.advanceTimersByTimeAsync(1900)
-    expectRingOn(canvas, second)
-    await vi.advanceTimersByTimeAsync(200)
+  it('swaps the ring for a summary of every edited node when the turn ends', async () => {
+    const { graph, edit, finishTurn, frame } = setup()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    addNode(graph, 1, [200, 300])
+    const second = addNode(graph, 2, [600, 300])
+    await edit(at(1))
+    await edit(at(2))
+    await edit(at(1))
+
+    await finishTurn()
+    expect(ring()).toBeNull()
+    expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
+
+    graph.remove(second)
+    await frame()
+    expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(banner()).toBeNull()
+  })
+
+  it('hides everything while no one follows the agent', async () => {
+    const { graph, store, edit } = setup()
+    addNode(graph, 1, [200, 300])
+    await edit(at(1))
+
+    store.isFollowing = false
+    await nextTick()
+
     expect(ring()).toBeNull()
   })
 
@@ -170,7 +214,7 @@ describe('AgentEditsOverlay', () => {
     await frame()
 
     expect(ring()).toBeNull()
-    expect(pointer()).toBeNull()
+    expect(banner()).toBeNull()
   })
 
   it('waits for a new node to be drawn before marking it', async () => {
@@ -180,7 +224,7 @@ describe('AgentEditsOverlay', () => {
     graph.add(node)
     await edit(at(1))
     expect(ring()).toBeNull()
-    expect(pointer()).toBeNull()
+    expect(banner()).toBeNull()
 
     place(node, [300, 300])
     await frame()
@@ -204,78 +248,61 @@ describe('AgentEditsOverlay', () => {
   })
 
   describe('off-screen edits', () => {
-    it('names one node, counts more, and never moves the view itself', async () => {
-      const { graph, canvas, edit, settleView } = setup()
-      addNode(graph, 1, [3000, 300], 'KSampler')
-      addNode(graph, 2, [300, 3000])
+    it('says so without moving the view, and stays until the turn ends', async () => {
+      const { graph, canvas, edit, settleView, finishTurn } = setup()
+      addNode(graph, 1, [3000, 300])
+      const near = addNode(graph, 2, [300, 300])
 
       await edit(at(1))
-      expect(pointer()).toHaveTextContent('Comfy Agent edited KSampler')
-      expect(pointer()).toHaveStyle({ left: '972px' })
-
-      await edit(at(2), at(2))
       await settleView()
-      expect(pointer()).toHaveTextContent('Comfy Agent edited 2 nodes')
-      expect(pointer()).toHaveStyle({ top: '716px' })
+      expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
       expect([...canvas.ds.offset]).toEqual([0, 0])
-    })
 
-    it('goes to the latest edit, then the one before', async () => {
-      const { graph, canvas, edit, frame } = setup()
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      const first = addNode(graph, 1, [3000, 300], 'First')
-      const latest = addNode(graph, 2, [3000, 3000], 'Latest')
-      const goTo = vi.spyOn(canvas, 'animateToBounds')
-      await edit(at(1))
       await edit(at(2))
+      await settleView()
+      expectRingOn(canvas, near)
+      expect(banner()).toBeInTheDocument()
+      expect(banner()).not.toHaveTextContent('off screen')
 
-      await user.click(screen.getByRole('button', { name: /2 nodes/ }))
-      expect(goTo).toHaveBeenLastCalledWith(latest.boundingRect, {
-        zoom: 0,
-        viewport: VIEW,
-      })
-      await frame()
-      await user.click(screen.getByRole('button', { name: /First/ }))
-      expect(goTo).toHaveBeenLastCalledWith(first.boundingRect, {
-        zoom: 0,
-        viewport: VIEW,
-      })
-      await frame()
-      expect(pointer()).toBeNull()
+      await finishTurn()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
     })
 
-    it('jumps without animating when animations are off', async () => {
-      const { graph, canvas, edit } = setup()
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    it('ignores a node the view only passes over', async () => {
+      const { graph, canvas, edit, frame, settleView } = setup()
+      addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      await settleView()
+
+      canvas.ds.offset = [-3000, 0]
+      await frame()
+      canvas.ds.offset = [0, 0]
+      await settleView()
+
+      expect(banner()).toBeNull()
+    })
+
+    it('views the latest node while working, then all of them, at 100% at most', async () => {
+      const { graph, canvas, edit, settleView, finishTurn } = setup()
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const animate = vi.spyOn(canvas, 'animateToBounds')
       addNode(graph, 1, [3000, 300])
+      addNode(graph, 2, [6000, 300])
       await edit(at(1))
+      await edit(at(2))
+      await settleView()
 
-      await user.click(screen.getByTestId('agent-edit-pointer'))
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(canvas.ds.scale).toBe(1)
+      expect(canvas.ds.offset[0]).toBeCloseTo(-5600)
 
+      await finishTurn()
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(canvas.ds.scale).toBeLessThan(0.3)
       expect(animate).not.toHaveBeenCalled()
-      expect(canvas.ds.offset[0]).toBeLessThan(-2000)
-    })
-
-    it('forgets an edit once the view rests on it, but not while passing over', async () => {
-      const { graph, canvas, edit, frame, settleView } = setup()
-      addNode(graph, 1, [3000, 300])
-      await edit(at(1))
-      await settleView()
-
-      canvas.ds.offset = [-2700, 0]
-      await frame()
-      expect(pointer()).toBeNull()
-      canvas.ds.offset = [0, 0]
-      await settleView()
-      expect(pointer()).toBeInTheDocument()
-
-      canvas.ds.offset = [-2700, 0]
-      await settleView()
-      canvas.ds.offset = [0, 0]
-      await settleView()
-      expect(pointer()).toBeNull()
     })
   })
 
@@ -284,6 +311,8 @@ describe('AgentEditsOverlay', () => {
       const root = createTestRootGraph()
       const outer = createTestSubgraph({ rootGraph: root })
       const inner = createTestSubgraph({ rootGraph: root })
+      root.subgraphs.set(outer.id, outer)
+      root.subgraphs.set(inner.id, inner)
       const outerHost = addSubgraphHost(root, outer, 10, [300, 300])
       const innerHost = addSubgraphHost(outer, inner, 20, [500, 200])
       const outerNode = addNode(outer, 21, [200, 500])
@@ -343,16 +372,22 @@ describe('AgentEditsOverlay', () => {
       expectRingOn(canvas, outerHost)
     })
 
-    it('counts several edits inside one off-screen subgraph as one node', async () => {
-      const { root, outer, inner, outerHost } = nestedWorkflow()
-      const { edit, frame } = setup(root)
-      place(outerHost, [3000, 300])
-      outerHost.title = 'Upscale'
+    it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {
+      const { root, outer } = nestedWorkflow()
+      addNode(root, 1, [300, 600])
+      const { canvas, edit, settleView, finishTurn } = setup(root)
+      canvas.setGraph(outer)
+      await nextTick()
 
-      await edit(at(21, outer), at(30, inner))
-      await frame()
+      await edit(at(1))
+      await settleView()
+      expect(ring()).toBeNull()
+      expect(banner()).toHaveTextContent(
+        'Comfy Agent is editing outside this subgraph',
+      )
 
-      expect(pointer()).toHaveTextContent('Comfy Agent edited Upscale')
+      await finishTurn()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
     })
   })
 })

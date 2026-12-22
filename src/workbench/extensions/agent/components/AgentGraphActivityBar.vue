@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useApp } from '@/scripts/appInstance'
@@ -21,6 +22,7 @@ const { canvas, graph } = defineProps<{
   graph: LGraph | null
 }>()
 const activity = useAgentGraphActivityStore()
+const { flags } = useFeatureFlags()
 const teleportTarget = ref<HTMLElement | null>(null)
 onMounted(() => {
   teleportTarget.value = document.querySelector('.graph-canvas-panel')
@@ -171,7 +173,7 @@ onUnmounted(() => {
 <template>
   <Teleport v-if="teleportTarget" :to="teleportTarget">
     <div
-      v-if="visibleState"
+      v-if="visibleState && !flags.agentEditHighlightEnabled"
       class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
     >
       <CanvasBanner

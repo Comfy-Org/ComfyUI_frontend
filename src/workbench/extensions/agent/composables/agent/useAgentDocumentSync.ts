@@ -87,6 +87,17 @@ export function useAgentDocumentSync({
   const editHighlight = useAgentEditHighlightStore()
   const { flags } = useFeatureFlags()
 
+  function isOpenThreadActor(actor: string | undefined): boolean {
+    const { threadId } = conversationStore
+    return threadId !== null && actor?.startsWith(`agent:${threadId}:`) === true
+  }
+
+  editHighlight.isFollowing = true
+  if (isTurnIdle()) editHighlight.finishTurn()
+  onScopeDispose(() => {
+    editHighlight.isFollowing = false
+  })
+
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
@@ -116,14 +127,20 @@ export function useAgentDocumentSync({
           if (isTurnIdle()) graphActivity.finishTurn()
         }
       },
-      onAgentEdit({ nodes }) {
+      onAgentEdit({ actor, nodes }) {
         const rootGraph = useApp().rootGraphOrUndefined
-        if (!rootGraph || !flags.agentEditHighlightEnabled) return
+        if (
+          !rootGraph ||
+          !flags.agentEditHighlightEnabled ||
+          !isOpenThreadActor(actor)
+        )
+          return
         editHighlight.recordEdits({
           agent: { name: t('agent.title'), icon: 'icon-[lucide--astroid]' },
           rootGraphId: toRootGraphId(rootGraph.id),
           nodes,
         })
+        if (isTurnIdle()) editHighlight.finishTurn()
       },
       onReset(workflowId) {
         graphActivity.resetWorkflow(workflowId)

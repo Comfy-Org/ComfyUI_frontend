@@ -307,6 +307,7 @@ interface AgentCrdtFollowerEvents {
   }) => void
   onAgentEdit?: (event: {
     workflowId: string
+    actor: string | undefined
     nodes: readonly NodeLocatorId[]
   }) => void
   onReset?: (workflowId: string) => void
@@ -352,12 +353,12 @@ function notifyAppliedUpdate(
 }
 
 function notifyAgentEdit(
-  workflowId: string,
+  { workflowId, actor }: ClassifiedDocUpdate,
   outcome: FrameOutcome,
   events: AgentCrdtFollowerEvents,
 ): void {
   if (!outcome.applied || !outcome.agentEditedNodes?.length) return
-  events.onAgentEdit?.({ workflowId, nodes: outcome.agentEditedNodes })
+  events.onAgentEdit?.({ workflowId, actor, nodes: outcome.agentEditedNodes })
 }
 
 function notifyLineageConfirmed(
@@ -1506,7 +1507,7 @@ function startAgentCrdtFollower(
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
     notifyAppliedUpdate(update, outcome, events)
-    notifyAgentEdit(update.workflowId, outcome, events)
+    notifyAgentEdit(update, outcome, events)
     const nodes = outcome.nodes
     const created = outcome.applied ? outcome.createdNodeIds : []
     reportFrameProjection(update, outcome)

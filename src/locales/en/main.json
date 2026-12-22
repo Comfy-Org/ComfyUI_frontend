@@ -7315,7 +7315,11 @@
     "partner": "Partner"
   },
   "agentEdits": {
-    "edited": "{agent} edited {node} | {agent} edited {count} nodes"
+    "editing": "{agent} is editing",
+    "editingOffScreen": "{agent} is editing off screen",
+    "editingOutsideSubgraph": "{agent} is editing outside this subgraph",
+    "edited": "{agent} edited 1 node | {agent} edited {count} nodes",
+    "view": "View"
   },
   "agent": {
     "compare": {
