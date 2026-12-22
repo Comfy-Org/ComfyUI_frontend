@@ -8037,7 +8037,7 @@
         "cloud": "Comfy Cloud only"
       },
       "targetDescriptions": {
-        "both": "Recommended. Your assistant picks whichever fits the task.",
+        "both": "Recommended. Your assistant picks what fits the task.",
         "local": "Uses your GPU, models and nodes. Works with desktop apps like Claude Desktop and Cursor. Saves to your output folder.",
         "cloud": "Uses Comfy's GPUs and your credits. Works in every assistant, including ChatGPT. Saves to your Cloud assets."
       },
