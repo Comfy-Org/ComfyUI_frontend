@@ -16,11 +16,16 @@
         {{ $t('mcpSettings.permissionsHeading') }}
       </h3>
       <template v-if="view.showLocal">
-        <FieldSwitch
-          id="mcp-local-enabled"
-          v-model="localEnabled"
-          :label="$t('mcpSettings.local.toggle')"
-        />
+        <div class="flex flex-col gap-1">
+          <FieldSwitch
+            id="mcp-local-enabled"
+            v-model="localEnabled"
+            :label="$t('mcpSettings.local.toggle')"
+          />
+          <p class="m-0 text-xs text-muted-foreground">
+            {{ $t('mcpSettings.local.toggleHint') }}
+          </p>
+        </div>
         <LayoutField singleline :label="$t('mcpSettings.local.statusLabel')">
           <span
             role="status"

@@ -132,6 +132,7 @@
           {{
             $t('mcpSettings.testStep', {
               assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
+              prompt: $t(`mcpSettings.testPrompts.${testPromptTarget}`),
             })
           }}
         </li>
@@ -224,6 +225,10 @@ const {
 const selectedId = ref<McpAssistantId>('claude')
 const plan = computed(() =>
   getMcpSetupPlan(selectedId.value, targets, { address, tools }),
+)
+
+const testPromptTarget = computed<McpTargets>(() =>
+  selectedId.value === 'chatgpt' ? 'cloud' : targets,
 )
 
 const TELEMETRY_ASSISTANT: Record<McpAssistantId, McpSettingsAssistant> = {
