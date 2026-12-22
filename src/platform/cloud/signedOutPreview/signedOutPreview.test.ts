@@ -506,7 +506,9 @@ describe('leaveForSignUp', () => {
       pilot_device: 'Mobile',
       pilot_qa: '1',
     }
-    await (await load()).admitSignedOutPreview({
+    await (
+      await load()
+    ).admitSignedOutPreview({
       share: 'abc',
       preview: '1',
       hub_signup: '1',
@@ -530,7 +532,9 @@ describe('leaveForSignUp', () => {
   })
 
   it('does not carry a campaign to another share opened in the tab', async () => {
-    await (await load()).admitSignedOutPreview({
+    await (
+      await load()
+    ).admitSignedOutPreview({
       share: 'abc',
       preview: '1',
       utm_source: 'twitter',
