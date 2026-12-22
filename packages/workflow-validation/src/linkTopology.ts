@@ -55,7 +55,8 @@ export type TopologyError =
     }
 
 function graphLabel(graph: WorkflowGraph, index: number): string {
-  return graph.name ?? graph.id ?? `subgraph[${index}]`
+  const id = graph.id ?? `subgraph[${index}]`
+  return graph.name ? `${graph.name} (${id})` : id
 }
 
 function toLinkContext(
