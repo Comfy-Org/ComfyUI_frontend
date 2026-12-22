@@ -174,6 +174,7 @@ function renderTab({
   realTemplate = false,
   realList = false,
   sortable = false,
+  searchable = false,
   realModal = false,
 } = {}) {
   return render(AssetsSidebarTab, {
@@ -195,7 +196,14 @@ function renderTab({
                 template:
                   "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>",
               }
-            : true,
+            : searchable
+              ? {
+                  props: ['searchQuery'],
+                  emits: ['update:searchQuery'],
+                  template:
+                    '<input aria-label="Search" :value="searchQuery" @input="$emit(\'update:searchQuery\', $event.target.value)" />',
+                }
+              : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -721,6 +729,144 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(
       requests.map((params) => [params.get('tags_any'), params.get('order')]),
     ).toEqual([['input', 'asc']])
+  })
+
+  describe('searching', () => {
+    const searchBox = () => screen.getByRole('textbox', { name: 'Search' })
+
+    function mockServer() {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async () =>
+          Response.json({ assets: [], total: 0, has_more: false }),
+        )
+      const requests = () =>
+        fetchApi.mock.calls.map(([url]) => {
+          const { searchParams } = new URL(url, 'http://localhost')
+          return [
+            searchParams.get('tags_any'),
+            searchParams.get('name_contains'),
+          ]
+        })
+      return { fetchApi, requests }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+    })
+
+    it('sends one trimmed request once typing pauses, and lists the store again as soon as the search is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+
+      await fireEvent.update(searchBox(), 'c')
+      await vi.advanceTimersByTimeAsync(200)
+      await fireEvent.update(searchBox(), ' cat ')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(requests()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(150)
+      expect(requests()).toEqual([['output,temp', 'cat']])
+      expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+
+      await fireEvent.update(searchBox(), '')
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it('sends nothing for a blank search', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), '   ')
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
+    it.for([
+      { state: 'applied', typedFor: 400 },
+      { state: 'still waiting for typing to pause', typedFor: 100 },
+    ])(
+      'opens the other tab without a search that is $state',
+      async ({ typedFor }) => {
+        enableFlags('assets', 'asset_management')
+        const { fetchApi, requests } = mockServer()
+        const { inputAssets } = useAssetsStore()
+        const reload = vi
+          .spyOn(inputAssets, 'invalidate')
+          .mockResolvedValue(undefined)
+        renderTab({ searchable: true, realTemplate: true })
+        await fireEvent.update(searchBox(), 'cat')
+        await vi.advanceTimersByTimeAsync(typedFor)
+        fetchApi.mockClear()
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(searchBox()).toHaveValue('')
+        expect(requests().map(([, search]) => search)).not.toContain('cat')
+        expect(reload).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('searches an open folder in the browser and drops the search when leaving it', async () => {
+      enableFlags('assets', 'asset_management')
+      const { fetchApi, requests } = mockServer()
+      fetchApi.mockImplementation(async () =>
+        Response.json({ assets: [folderAsset], total: 1, has_more: false }),
+      )
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'cat', name: 'cat.png' },
+        { ...folderAsset, id: 'dog', name: 'dog.png' },
+      ])
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toEqual([['output,temp', 'multi']])
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await fireEvent.update(searchBox(), 'dog')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(screen.getByText('dog.png')).toBeVisible()
+      expect(screen.queryByText('cat.png')).not.toBeInTheDocument()
+      expect(requests()).toHaveLength(1)
+
+      await fireEvent.update(searchBox(), '')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to all assets' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toHaveLength(1)
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it.for([['assets'], ['asset_management']])(
+      'searches the loaded assets in the browser with only %s on',
+      async ([flag]) => {
+        enableFlags(flag)
+        const { requests } = mockServer()
+        useAssetsStore().outputAssets.items = [
+          folderAsset,
+          { ...folderAsset, id: 'forest', name: 'forest.png' },
+        ]
+        renderTab({ searchable: true })
+
+        await fireEvent.update(searchBox(), 'forrest')
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(screen.getByText('forest.png')).toBeVisible()
+        expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+        expect(requests().map(([, search]) => search)).not.toContain('forrest')
+      },
+    )
   })
 
   it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
