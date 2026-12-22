@@ -10,6 +10,14 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import {
+  ASK_WORKFLOW_ID,
+  askTurnIds,
+  runApprovalAsk,
+  askResolved,
+} from '@e2e/fixtures/data/agent/agentAskFrames'
 import {
   nodesWithoutGeometry,
   overlappingNodePairs,
@@ -21,11 +29,12 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import { expect, mergeTests } from '@playwright/test'
 import type { Locator, Page, WebSocketRoute } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 const test = mergeTests(agentTest, webSocketFixture)
 
-const WORKFLOW_ID = 'b3f1c4a2-0000-4000-8000-000000000030'
-const MESSAGE_ID = 'b3f1c4a2-0000-4000-8000-000000000031'
-const THREAD_ID = 'b3f1c4a2-0000-4000-8000-000000000032'
+const WORKFLOW_ID = ASK_WORKFLOW_ID
+const { message_id: MESSAGE_ID, thread_id: THREAD_ID } = askTurnIds
 
 const PROMPT_TEXT = 'a shiba inu wearing sunglasses, z-image-turbo'
 const SEED_VALUE = 111111
@@ -268,11 +277,60 @@ interface RejectedWidgetEditHandles extends DuplicateInsertHandles {
   seedInput: Locator
 }
 
+const scenarios = ['ordinary', 'decline', 'decline then Stop'] as const
+type Scenario = (typeof scenarios)[number]
+
+async function finishTurn(
+  page: Page,
+  socket: WebSocketRoute,
+  scenario: Scenario,
+) {
+  const panel = new AgentPanel(page)
+  const stop = panel.stopButton
+  await expect(stop).toBeVisible()
+  if (scenario !== 'ordinary') {
+    await page.route('**/api/agent/threads/*/asks/*/answer', async (route) => {
+      const { selected } = route.request().postDataJSON()
+      if (selected?.length !== 1 || selected[0] !== 'cancel')
+        return route.fulfill({ status: 400 })
+      await route.fulfill({ json: { status: 'answered' } })
+      socket.send(JSON.stringify(askResolved(selected)))
+    })
+    socket.send(JSON.stringify(runApprovalAsk()))
+    const cancel = panel.root.getByRole('button', {
+      name: enMessages.agent.runApproval.cancel,
+      exact: true,
+    })
+    await cancel.click()
+    await expect(cancel).toBeHidden()
+  }
+  if (scenario === 'decline then Stop') {
+    await page.route(
+      '**/api/agent/threads/*/messages/*/cancel',
+      async (route) => {
+        await route.fulfill({ status: 202, json: { status: 'cancelling' } })
+        socket.send(
+          JSON.stringify({ type: 'agent_message_done', data: askTurnIds }),
+        )
+      },
+    )
+    await stop.click()
+  } else {
+    socket.send(
+      JSON.stringify({ type: 'agent_message_done', data: askTurnIds }),
+    )
+  }
+  await expect(stop).toBeHidden()
+  await expect(panel.sendButton).toBeVisible()
+}
+
 async function driveThroughRejectedWidgetEdit(
   page: Page,
   getAgentSocket: () => Promise<WebSocketRoute>,
+  scenario?: Scenario,
 ): Promise<RejectedWidgetEditHandles> {
   const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
+  if (scenario) await finishTurn(page, handles.socket, scenario)
   const { vueNodes, socket, outboundFrames, copyBNodeId } = handles
 
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
@@ -382,6 +440,47 @@ test.describe(
       await expect.poll(() => nodesWithoutGeometry(vueNodes.nodes)).toEqual([])
       await expect.poll(() => overlappingNodePairs(vueNodes.nodes)).toEqual([])
     })
+
+    // https://linear.app/comfyorg/issue/FRONT-5440
+    for (const scenario of scenarios) {
+      test(`FRONT-5440: ${scenario} preserves the accepted graph after refusal`, async ({
+        page,
+        getAgentSocket,
+        toast,
+      }) => {
+        const { vueNodes, seedInput } = await driveThroughRejectedWidgetEdit(
+          page,
+          getAgentSocket,
+          scenario,
+        )
+        await expect(
+          toast.toastErrors.filter({
+            hasText: 'Widget edit was rejected and was not saved',
+          }),
+        ).toBeVisible()
+        await expect(seedInput).toHaveValue(String(SEED_VALUE))
+        await expect(vueNodes.nodes).toHaveCount(6)
+        const queue = new QueuePanel(page)
+        await queue.open()
+        await expect(queue.jobAssetsList.locator('[data-job-id]')).toHaveCount(
+          0,
+        )
+        await queue.overlayToggle.click()
+        const topbar = new Topbar(page)
+        const download = page.waitForEvent('download')
+        await topbar.exportWorkflow('refusal')
+        const file = test.info().outputPath('refusal.json')
+        await (await download).saveAs(file)
+        await topbar.newWorkflowButton.click()
+        await expect(vueNodes.nodes).toHaveCount(0)
+        await page.locator('#comfy-file-input').setInputFiles(file)
+        await expect(vueNodes.nodes).toHaveCount(6)
+        await page
+          .getByRole('button', { name: 'Fit View (.)', exact: true })
+          .click()
+        await expect(seedInput).toHaveValue(String(SEED_VALUE))
+      })
+    }
 
     test('a rejected widget edit is reported and rolled back to the value the shared document kept', async ({
       page,
