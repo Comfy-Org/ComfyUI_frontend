@@ -1,5 +1,5 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -23,7 +23,7 @@ function assetIdOf(
   output: Record<string, unknown> | undefined,
   shown: { imgs?: HTMLImageElement[]; imageIndex?: number | null } = {},
 ) {
-  vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue(output)
+  if (output) useNodeOutputStore().nodeOutputs['7'] = output
   return shownOutputAssetId(createMockLGraphNode({ id: 7, ...shown }))
 }
 
@@ -69,6 +69,23 @@ describe('shownOutputAssetId', () => {
     expect(
       assetIdOf({ images }, { imgs: [image('b')], imageIndex: 1 }),
     ).toBeUndefined()
+  })
+
+  it('answers nothing when the first file has no asset and none is shown', () => {
+    expect(
+      assetIdOf({ images: [saved('a'), saved('b', 'id-b')] }),
+    ).toBeUndefined()
+  })
+
+  it('matches a shown file the server named with its folder', () => {
+    const annotated = { ...saved('b', 'id-b'), filename: 'b.png [temp]' }
+
+    expect(
+      assetIdOf(
+        { images: [saved('a', 'id-a'), annotated] },
+        { imgs: [image('b', 'temp')], imageIndex: 1 },
+      ),
+    ).toBe('id-b')
   })
 
   it.for([

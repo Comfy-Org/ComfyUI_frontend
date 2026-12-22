@@ -18,6 +18,16 @@ function output(id: string): AssetItem {
   }
 }
 
+type Read = Awaited<ReturnType<typeof readLineageFile>>
+
+function slowRead() {
+  let answer!: (read: Read) => void
+  const slow = new Promise<Read>((resolve) => {
+    answer = resolve
+  })
+  return { slow, answer }
+}
+
 describe('useNodeOutputDetailsStore', () => {
   it('opens the file linked to the run that made it, until closed', async () => {
     vi.mocked(readLineageFile).mockResolvedValue({
@@ -59,11 +69,7 @@ describe('useNodeOutputDetailsStore', () => {
   )
 
   it('shows the last file asked for when an earlier answer comes late', async () => {
-    type Read = Awaited<ReturnType<typeof readLineageFile>>
-    let answerFirst!: (read: Read) => void
-    const slow = new Promise<Read>((resolve) => {
-      answerFirst = resolve
-    })
+    const { slow, answer: answerFirst } = slowRead()
     vi.mocked(readLineageFile)
       .mockReturnValueOnce(slow)
       .mockResolvedValueOnce({ status: 'ok', data: output('b') })
@@ -75,5 +81,18 @@ describe('useNodeOutputDetailsStore', () => {
     await first
 
     expect(store.asset?.id).toBe('b')
+  })
+
+  it('stays closed when the answer comes after closing', async () => {
+    const { slow, answer } = slowRead()
+    vi.mocked(readLineageFile).mockReturnValueOnce(slow)
+    const store = useNodeOutputDetailsStore()
+
+    const opening = store.open('a')
+    store.close()
+    answer({ status: 'ok', data: output('a') })
+    await opening
+
+    expect(store.asset).toBeUndefined()
   })
 })

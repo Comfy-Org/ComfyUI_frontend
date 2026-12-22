@@ -36,6 +36,7 @@ export const useNodeOutputDetailsStore = defineStore(
     }
 
     function close() {
+      request.abort()
       asset.value = undefined
     }
 

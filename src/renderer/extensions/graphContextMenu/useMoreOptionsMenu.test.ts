@@ -177,9 +177,11 @@ describe('useMoreOptionsMenu "How it was made" option', () => {
       LiteGraph.vueNodesMode = false
     })
     Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: flag })
-    vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue({
-      images: [{ filename: 'a.png', type: 'output', id }],
-    })
+    for (const node of nodes) {
+      useNodeOutputStore().nodeOutputs[node.id] = {
+        images: [{ filename: 'a.png', type: 'output', id }],
+      }
+    }
     selectedItemsRef.value = nodes
     return mountMoreOptionsMenu().menuOptions.value.find(
       (option) => option.id === 'howItWasMade',

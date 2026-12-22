@@ -1,6 +1,5 @@
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
-import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -23,9 +22,9 @@ function isFile(output: AugmentedResultItem, params: URLSearchParams) {
 /** The asset id of the output the node shows, or of its first one when that can't be told. */
 export function shownOutputAssetId(node: LGraphNode): string | undefined {
   const outputs = filterPreviewableResults(
-    parseNodeOutput(node.id, useNodeOutputStore().getNodeOutputs(node)),
-  )
+    useNodeOutputStore().getNodeOutputItems(node),
+  ).filter((output) => output.filename)
   const params = shownFileParams(node)
   const shown = params && outputs.find((output) => isFile(output, params))
-  return (shown ?? outputs.find((output) => output.id))?.id
+  return (shown ?? outputs.at(0))?.id
 }
