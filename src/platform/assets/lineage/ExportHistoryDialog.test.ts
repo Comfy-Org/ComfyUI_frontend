@@ -239,6 +239,23 @@ describe('ExportHistoryDialog', () => {
     ])
   })
 
+  it('stops the task poll in flight when the dialog closes', async () => {
+    startsTask()
+    const polls: AbortSignal[] = []
+    vi.mocked(api.fetchApi).mockImplementation(async (_route, options) => {
+      polls.push(options?.signal ?? new AbortController().signal)
+      return new Promise<Response>(() => {})
+    })
+    const { confirm, cancel } = await openDialog()
+
+    await confirm()
+    await vi.advanceTimersByTimeAsync(2_000)
+    await cancel()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(polls.map((signal) => signal.aborted)).toEqual([true])
+  })
+
   it('downloads nothing after Cancel', async () => {
     startsTask()
     const downloads = watchDownloads()

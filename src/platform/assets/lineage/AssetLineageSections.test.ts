@@ -299,6 +299,19 @@ describe('AssetLineageSections', () => {
     expect(screen.getByText(shown)).toBeInTheDocument()
   })
 
+  it('counts a rate limit given as a date', async () => {
+    vi.useFakeTimers()
+    const retryAfter = new Date(Date.now() + 2_700_000).toUTCString()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText('Try again in 45 minutes.')).toBeInTheDocument()
+  })
+
   it('switches from minutes to seconds once a minute or less is left', async () => {
     vi.useFakeTimers()
     answers.set('/assets/a-1/lineage', refusal(429, { 'retry-after': '121' }))

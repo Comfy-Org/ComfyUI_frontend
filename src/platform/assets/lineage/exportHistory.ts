@@ -28,13 +28,14 @@ function isUnfinished({ status }: TaskResponse) {
 
 async function waitForTask(
   taskId: TaskId,
-  isCanceled: () => boolean,
+  signal: AbortSignal,
 ): Promise<FinishedTask | undefined> {
+  const isCanceled = () => signal.aborted
   let failedPolls = 0
   while (!isCanceled()) {
     await delay(POLL_INTERVAL_MS)
     if (isCanceled()) return undefined
-    const poll = await taskService.getTask(taskId)
+    const poll = await taskService.getTask(taskId, signal)
     if (poll.ok) {
       failedPolls = 0
       if (!isUnfinished(poll.value)) return { ok: true, task: poll.value }
@@ -64,7 +65,7 @@ export async function exportHistory(
   if (isCanceled()) return 'canceled'
   if (started.status !== 'ok') return 'failed'
 
-  const finished = await waitForTask(started.data.task_id, isCanceled)
+  const finished = await waitForTask(started.data.task_id, signal)
   if (!finished || isCanceled()) return 'canceled'
   if (!finished.ok) return reportFailure(finished.error)
 
