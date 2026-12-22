@@ -284,12 +284,11 @@ function readList(source: unknown): unknown[] {
   return Array.isArray(source) ? source : []
 }
 
-function collectDefinitionIds(source: unknown, ids: string[]): void {
+function* walkDefinitions(source: unknown): Generator {
   const pending = [source]
   while (pending.length > 0) {
     const definition = pending.pop()
-    const id = plain(readField(definition, 'id'))
-    if (typeof id === 'string') ids.push(id)
+    yield definition
     const container = readField(definition, 'definitions')
     const nested = readField(container, 'subgraphs')
     const definitions =
@@ -706,7 +705,11 @@ export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
   const root = definitionsMap(doc)
   if (!root) return ids
   root.forEach((value) => {
-    if (value instanceof Y.Map) collectDefinitionIds(value, ids)
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id === 'string') ids.push(id)
+    }
   })
   return ids
 }
@@ -853,4 +856,51 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
+}
+
+// A slot index is local to the document. Connecting a widget can reorder live inputs.
+export function resolveBoundaryInput<
+  T extends { id: string; name: string; type: unknown },
+>(
+  doc: Y.Doc,
+  definitionId: string,
+  index: number,
+  slots: readonly T[],
+): T | undefined {
+  const root = definitionsMap(doc)
+  if (!root) return
+  let inputs: unknown[] | undefined
+  for (const value of root.values()) {
+    for (const definition of walkDefinitions(value)) {
+      if (readField(definition, 'id') !== definitionId) continue
+      if (inputs) return
+      inputs = readList(readField(definition, 'inputs'))
+    }
+  }
+  if (!inputs) return
+  const declaration = inputs[index]
+  const name = readField(declaration, 'name')
+  const type = readField(declaration, 'type')
+  const id = readField(declaration, 'id')
+  if (typeof name !== 'string' || typeof type !== 'string') return
+  if (typeof id === 'string' && id.length > 0) {
+    if (
+      inputs.some(
+        (other) => other !== declaration && readField(other, 'id') === id,
+      )
+    )
+      return
+    const matches = slots.filter((slot) => slot.id === id)
+    if (matches.length)
+      return matches.length === 1 && matches[0].type === type
+        ? matches[0]
+        : undefined
+  }
+  // Recreated inputs have fresh IDs. Never substitute a surviving namesake.
+  if (inputs.filter((input) => readField(input, 'name') === name).length !== 1)
+    return
+  const matches = slots.filter((slot) => slot.name === name)
+  return matches.length === 1 && matches[0].type === type
+    ? matches[0]
+    : undefined
 }

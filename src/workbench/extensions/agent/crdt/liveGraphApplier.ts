@@ -80,6 +80,7 @@ import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  resolveBoundaryInput,
   readDocPromotedWidgets,
   readSubgraphDefinitions,
   readSubgraphInteriorLinks,
@@ -2415,19 +2416,38 @@ export class LiveGraphApplier {
   ): void {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
-    if (!target) return
-    const targetSlot = resolveLiveInputSlot(
-      target,
-      slotNames?.get(link.target)?.inputs,
-      link.targetSlot,
-    )
-    const input = target.inputs.at(targetSlot)
-    const name = declaredInputNames(doc, definitionId)[link.originSlot]
-    if (!name) return
-    const source = subgraph.rootGraph.subgraphs
-      .get(definitionId)
-      ?.inputNode.slots.find((slot) => slot.name === name)
-    if (!input || !source || input.link != null) return
+    const targetSlot = target
+      ? resolveLiveInputSlot(
+          target,
+          slotNames?.get(link.target)?.inputs,
+          link.targetSlot,
+        )
+      : -1
+    const input = target?.inputs[targetSlot]
+    const slots =
+      subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots
+    const source =
+      slots && resolveBoundaryInput(doc, definitionId, link.originSlot, slots)
+    if (
+      !target ||
+      !input ||
+      !source ||
+      !LiteGraph.isValidConnection(source.type, input.type)
+    ) {
+      this.reportOnce(
+        `interior-link:${definitionId}:${link.id}`,
+        `Cannot resolve document interior link ${link.id} on the canvas`,
+        'agent_graph_link_unresolved',
+        {
+          definitionId,
+          linkId: link.id,
+          originFound: !!source,
+          targetFound: !!input,
+        },
+      )
+      return
+    }
+    if (input.link != null) return
     source.connect(input, target)
   }
 
