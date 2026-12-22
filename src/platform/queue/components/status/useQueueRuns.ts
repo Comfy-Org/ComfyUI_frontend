@@ -2,6 +2,7 @@ import { useNow, useTimeoutFn } from '@vueuse/core'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { WaitReason } from '@/platform/queue/components/capacity/runCapacity'
 import { waitReasonKey } from '@/platform/queue/components/capacity/runCapacity'
 import { useWaitReasons } from '@/platform/queue/components/capacity/useRunCapacity'
 import type {
@@ -89,6 +90,15 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     { immediate: true },
   )
 
+  /** With nothing to switch to, marking the run on the canvas is noise. */
+  const canSwitchRun = computed(() =>
+    activeJobs.value.some((job) => job.canFocus),
+  )
+  function canvasState(job: JobListItem): RunRow['canvas'] {
+    if (job.canFocus) return 'available'
+    return job.isOnCanvas && canSwitchRun.value ? 'shown' : undefined
+  }
+
   function runningRow(job: JobListItem): RunRow {
     const progress = Math.round(job.progressTotalPercent ?? 0)
     const startedAt = remembered[job.id]?.startedAt
@@ -96,12 +106,24 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
       ...baseRow(job.id),
       canCancel: canCancelJob(job.taskRef?.job),
       status: 'running',
+      canvas: canvasState(job),
       progress,
       subtitle: formatRunningSubtitle(
         progress,
         startedAt === undefined ? undefined : now.value.getTime() - startedAt,
       ),
     }
+  }
+
+  const planHeldIds = computed(() =>
+    activeIds.value.filter((id) => waitReasons.value.get(id) === 'plan'),
+  )
+  /** Only plan waits have a place: other limits also hold runs we cannot see. */
+  function heldSubtitle(id: string, reason: WaitReason): string {
+    const label = t(waitReasonKey(reason))
+    if (reason !== 'plan') return label
+    const position = planHeldIds.value.indexOf(id) + 1
+    return t('queueStatus.heldPosition', { reason: label, position })
   }
 
   function queuedRow(job: JobListItem, index: number): RunRow {
@@ -115,7 +137,7 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
       canCancel: canCancelJob(job.taskRef?.job),
       status: 'queued',
       held: reason !== undefined,
-      subtitle: reason ? t(waitReasonKey(reason)) : position,
+      subtitle: reason ? heldSubtitle(job.id, reason) : position,
     }
   }
 

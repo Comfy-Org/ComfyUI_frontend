@@ -310,6 +310,9 @@ export function useJobList() {
     return filteredTaskEntries.value.map(({ task, state }) => {
       const isFocused =
         state === 'running' && task.jobId === executionStore.activeJobId
+      const isOnCanvas =
+        isFocused &&
+        executionStore.rememberStampAndCheckActiveWorkflow(task.jobId)
       const isActive =
         isFocused ||
         (state === 'running' &&
@@ -348,12 +351,10 @@ export function useJobList() {
         ...progressFills(progress, modelDownload),
         runningNodeName: progress?.currentNodeName,
         isFocused,
+        isOnCanvas,
         canFocus:
           state === 'running' &&
-          !(
-            isFocused &&
-            executionStore.rememberStampAndCheckActiveWorkflow(task.jobId)
-          ) &&
+          !isOnCanvas &&
           !!executionStore.openWorkflowForJob(task.jobId),
         executionTimeMs: task.executionTime,
         computeHours:

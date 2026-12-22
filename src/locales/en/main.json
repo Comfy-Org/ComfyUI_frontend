@@ -1836,6 +1836,10 @@
     "history": "Job history",
     "nextUp": "Next up",
     "queuedPosition": "Number {position} in the queue",
+    "heldPosition": "{reason} · #{position}",
+    "showOnCanvas": "Show {title} on canvas",
+    "showOnCanvasTooltip": "Show on canvas",
+    "onCanvas": "On canvas",
     "failedRow": "Failed. Other runs keep going.",
     "details": "Details"
   },

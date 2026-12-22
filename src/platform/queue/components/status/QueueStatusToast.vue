@@ -11,6 +11,7 @@
     @cancel-all="cancelRuns([...idsWith('running'), ...idsWith('queued')])"
     @history="openHistory"
     @details="openRunDetails"
+    @show-on-canvas="showOnCanvas"
     @view="onViewItem"
     @open-workflow="openWorkflow"
     @dismiss-outcome="dismissOutcome"
@@ -32,6 +33,7 @@ import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { loadJobWorkflow } from '@/platform/queue/actions/loadJobWorkflow'
+import { showJobOnCanvas } from '@/platform/queue/actions/showJobOnCanvas'
 import { useRunCapacity } from '@/platform/queue/components/capacity/useRunCapacity'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
 import { useJobList } from '@/platform/queue/composables/useJobList'
@@ -141,6 +143,8 @@ const onViewItem = wrapWithErrorHandlingAsync(openGallery)
 const openWorkflow = wrapWithErrorHandlingAsync(async (job: JobListItem) => {
   if (job.taskRef) await loadJobWorkflow(job.taskRef, useApp())
 })
+
+const showOnCanvas = wrapWithErrorHandlingAsync(showJobOnCanvas)
 
 const failedTask = shallowRef<TaskItemImpl | null>(null)
 const { errorMessageValue, reportJobError } = useJobErrorReporting({

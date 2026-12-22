@@ -86,6 +86,37 @@ describe('QueueStatusRow', () => {
     )
   })
 
+  it('shows a run on the canvas from anywhere on its row but the stop button', async () => {
+    const { emitted } = renderRow(run('running', { canvas: 'available' }))
+    const show = screen.getByRole('button', {
+      name: 'Show Seedance shot on canvas',
+    })
+    expect(show).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByTestId('queue-status-row-canvas-arrow'),
+    ).toBeInTheDocument()
+    await userEvent.click(show)
+    expect(emitted('showOnCanvas')).toHaveLength(1)
+    await userEvent.click(screen.getByTestId('queue-status-row-cancel'))
+    expect(emitted('showOnCanvas')).toHaveLength(1)
+    expect(emitted('cancel')).toHaveLength(1)
+  })
+
+  it('marks the run that the canvas shows', () => {
+    renderRow(run('running', { canvas: 'shown', subtitle: '8% · 0:04' }))
+    expect(screen.getByText('8% · 0:04 · On canvas')).toBeInTheDocument()
+    expect(screen.queryByTestId('queue-status-row-canvas-arrow')).toBeNull()
+    expect(screen.getByTestId('queue-status-row-canvas')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('offers no canvas button when there is nothing to switch', () => {
+    renderRow(run('running'))
+    expect(screen.queryByTestId('queue-status-row-canvas')).toBeNull()
+  })
+
   it('swaps the action for details on a failed job', async () => {
     const { emitted } = renderRow(run('failed', { subtitle: 'Failed' }))
     expect(screen.queryByTestId('queue-status-row-cancel')).toBeNull()

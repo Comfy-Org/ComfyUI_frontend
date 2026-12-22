@@ -48,6 +48,7 @@
           @cancel-all="emit('cancelAll')"
           @history="openHistory"
           @details="emit('details', $event)"
+          @show-on-canvas="emit('showOnCanvas', $event)"
           @upgrade="pinned = true"
         />
       </Transition>
@@ -115,6 +116,7 @@ const emit = defineEmits<{
   cancelAll: []
   history: []
   details: [id: string]
+  showOnCanvas: [id: string]
   view: [job: JobListItem]
   openWorkflow: [job: JobListItem]
   dismissOutcome: []

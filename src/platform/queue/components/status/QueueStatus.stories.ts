@@ -115,6 +115,7 @@ function useSimulatedRuns(args: Args) {
   const runs = ref<Run[]>([])
   const outcome = ref<BatchOutcome | null>(null)
   const limits = computed<Plan>(() => PLANS[plan.value])
+  const pickedId = ref<string>()
   let count = 0
 
   const inState = (state: Run['state']) =>
@@ -184,9 +185,16 @@ function useSimulatedRuns(args: Args) {
     settle('cancelled')
   }
 
-  function waitingSubtitle(run: Run, position: number) {
+  function heldSubtitle(run: Run, position: number) {
     const reason: WaitReason = run.elsewhere ?? limits.value.scope
-    if (args.limitReported) return t(waitReasonKey(reason))
+    const label = t(waitReasonKey(reason))
+    return reason === 'plan'
+      ? t('queueStatus.heldPosition', { reason: label, position })
+      : label
+  }
+
+  function waitingSubtitle(run: Run, position: number) {
+    if (args.limitReported) return heldSubtitle(run, position)
     return position === 1
       ? t('queueStatus.nextUp')
       : t('queueStatus.queuedPosition', { position })
@@ -199,6 +207,18 @@ function useSimulatedRuns(args: Args) {
     return waitingSubtitle(run, position)
   }
 
+  /** The run the canvas shows: the picked one, or the first while it runs. */
+  const shownId = computed(() => {
+    const running = inState('running')
+    return (running.find(({ id }) => id === pickedId.value) ?? running.at(0))
+      ?.id
+  })
+  function canvasState(run: Run): RunRow['canvas'] {
+    if (run.state !== 'running' || inState('running').length < 2)
+      return undefined
+    return run.id === shownId.value ? 'shown' : 'available'
+  }
+
   function toRow(run: Run, status: RunRow['status'], index = 0): RunRow {
     return {
       id: run.id,
@@ -206,6 +226,7 @@ function useSimulatedRuns(args: Args) {
       status,
       progress: run.progress,
       canCancel: true,
+      canvas: canvasState(run),
       held: status === 'queued' && args.limitReported,
       subtitle: subtitle(run, index + 1),
     }
@@ -235,6 +256,7 @@ function useSimulatedRuns(args: Args) {
   return {
     plan,
     limits,
+    pickedId,
     outcome,
     rows,
     recents,
@@ -342,6 +364,7 @@ const meta: Meta<Args> = {
         capacity,
         cancelAll: () => sim.cancel(({ state }) => state !== 'completed'),
         cancelOne: (id: string) => sim.cancel((run) => run.id === id),
+        showOnCanvas: (id: string) => (sim.pickedId.value = id),
         clearQueue: () => sim.cancel(({ state }) => state === 'waiting'),
         outcome: sim.outcome,
         plansOpen,
@@ -363,6 +386,7 @@ const meta: Meta<Args> = {
           :capacity
           :outcome
           @cancel="cancelOne"
+          @show-on-canvas="showOnCanvas"
           @clear-queue="clearQueue"
           @cancel-all="cancelAll"
           @dismiss-outcome="outcome = null"

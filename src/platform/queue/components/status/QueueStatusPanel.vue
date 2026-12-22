@@ -23,6 +23,7 @@
         :delay-ms="Math.min(index, 3) * 20"
         @cancel="emit('cancel', run.id)"
         @details="emit('details', run.id)"
+        @show-on-canvas="emit('showOnCanvas', run.id)"
       />
     </div>
 
@@ -115,6 +116,7 @@ const emit = defineEmits<{
   cancelAll: []
   history: []
   details: [id: string]
+  showOnCanvas: [id: string]
   upgrade: []
 }>()
 

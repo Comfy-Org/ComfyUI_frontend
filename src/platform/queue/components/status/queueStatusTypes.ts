@@ -12,6 +12,8 @@ export type RunRow = {
   canCancel: boolean
   /** A limit or a busy machine holds this queued run back. */
   held?: boolean
+  /** Set while there are several runs the canvas can show. */
+  canvas?: 'shown' | 'available'
 }
 
 /** How a batch ended. */

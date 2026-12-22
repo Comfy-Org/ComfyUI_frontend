@@ -11,9 +11,11 @@
     data-testid="queue-status-row"
   >
     <div class="flex min-w-0 flex-1 flex-col">
-      <span class="truncate text-sm/5 text-foreground" :title="run.title">
-        {{ run.title }}
-      </span>
+      <QueueStatusRowTitle
+        :title="run.title"
+        :canvas="run.canvas"
+        @show-on-canvas="emit('showOnCanvas')"
+      />
       <span class="flex items-center gap-1 text-xs/4 text-muted-foreground">
         <i
           v-if="isFailed"
@@ -21,7 +23,7 @@
           data-testid="queue-status-row-failed-icon"
           aria-hidden
         />
-        <span class="truncate">{{ run.subtitle }}</span>
+        <span class="truncate">{{ subtitle }}</span>
       </span>
     </div>
 
@@ -35,19 +37,29 @@
     >
       {{ t('queueStatus.details') }}
     </Button>
-    <TextTooltip v-else-if="canCancel" :text="actionTooltip" side="left">
-      <Button
-        variant="muted-textonly"
-        size="icon"
-        class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
-        :aria-label="actionLabel"
-        :data-action="isRunning ? 'stop' : 'remove'"
-        data-testid="queue-status-row-cancel"
-        @click="emit('cancel')"
+    <div v-else class="flex shrink-0 items-center">
+      <span
+        v-if="run.canvas === 'available'"
+        class="pointer-events-none flex size-8 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+        data-testid="queue-status-row-canvas-arrow"
+        aria-hidden
       >
-        <i :class="actionIcon" aria-hidden />
-      </Button>
-    </TextTooltip>
+        <i class="icon-[lucide--arrow-right]" />
+      </span>
+      <TextTooltip v-if="canCancel" :text="actionTooltip" side="left">
+        <Button
+          variant="muted-textonly"
+          size="icon"
+          class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+          :aria-label="actionLabel"
+          :data-action="isRunning ? 'stop' : 'remove'"
+          data-testid="queue-status-row-cancel"
+          @click="emit('cancel')"
+        >
+          <i :class="actionIcon" aria-hidden />
+        </Button>
+      </TextTooltip>
+    </div>
 
     <!-- Clipped by the row's corners, so it reads as the edge of the run. -->
     <span
@@ -67,6 +79,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import QueueStatusRowTitle from './QueueStatusRowTitle.vue'
 import type { RunRow } from './queueStatusTypes'
 
 const { run, canCancel = true } = defineProps<{
@@ -75,12 +88,18 @@ const { run, canCancel = true } = defineProps<{
   canCancel?: boolean
 }>()
 
-const emit = defineEmits<{ cancel: []; details: [] }>()
+const emit = defineEmits<{ cancel: []; details: []; showOnCanvas: [] }>()
 
 const { t } = useI18n()
 
 const isRunning = computed(() => run.status === 'running')
 const isFailed = computed(() => run.status === 'failed')
+const isOnCanvas = computed(() => run.canvas === 'shown')
+const subtitle = computed(() =>
+  isOnCanvas.value
+    ? `${run.subtitle} · ${t('queueStatus.onCanvas')}`
+    : run.subtitle,
+)
 const actionIcon = computed(() =>
   isRunning.value ? 'icon-[lucide--square] size-3.5' : 'icon-[lucide--x]',
 )

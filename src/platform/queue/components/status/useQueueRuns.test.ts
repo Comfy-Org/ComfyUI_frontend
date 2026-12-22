@@ -66,8 +66,40 @@ describe('useQueueRuns', () => {
     const { rows } = setup([job('b', 'pending')])
     expect(rows.value[0]).toMatchObject({
       held: true,
-      subtitle: 'Waiting: plan limit is full',
+      subtitle: 'Waiting: plan limit is full · #1',
     })
+  })
+
+  it('counts the place among the runs that the plan holds', () => {
+    reasons.set('b', 'provider').set('c', 'plan').set('d', 'plan')
+    const { rows } = setup([
+      job('d', 'pending'),
+      job('c', 'pending'),
+      job('b', 'pending'),
+    ])
+    expect(rows.value.map(({ subtitle }) => subtitle)).toEqual([
+      'Waiting for the provider',
+      'Waiting: plan limit is full · #1',
+      'Waiting: plan limit is full · #2',
+    ])
+  })
+
+  it('gives no place in a workspace queue, where other members also wait', () => {
+    reasons.set('b', 'workspace')
+    const { rows } = setup([job('b', 'pending')])
+    expect(rows.value[0].subtitle).toBe('Waiting: workspace limit is full')
+  })
+
+  it('marks the run on the canvas only while another one can replace it', async () => {
+    const shown = { ...job('a', 'running'), isOnCanvas: true }
+    const { rows, jobs } = setup([shown])
+    expect(rows.value[0].canvas).toBeUndefined()
+    jobs.value = [{ ...job('b', 'running'), canFocus: true }, shown]
+    await nextTick()
+    expect(rows.value.map(({ id, canvas }) => [id, canvas])).toEqual([
+      ['a', 'shown'],
+      ['b', 'available'],
+    ])
   })
 
   it('keeps a failed run in the list while others run', async () => {

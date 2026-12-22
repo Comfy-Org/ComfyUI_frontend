@@ -139,6 +139,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import { showJobOnCanvas } from '@/platform/queue/actions/showJobOnCanvas'
 import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
 import type {
   JobGroup,
@@ -148,9 +149,7 @@ import {
   iconForJobState,
   isActiveJobState,
 } from '@/platform/queue/presentation/queueDisplay'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useExecutionStore } from '@/stores/executionStore'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
@@ -432,16 +431,8 @@ function isPreviewableCompletedJob(job: JobListItem) {
   return job.state === 'completed' && !!getPreviewOutput(job)
 }
 
-const executionStore = useExecutionStore()
-
 async function focusJob(job: JobListItem) {
-  if (!job.canFocus || executionStore.focusJob(job.id)) return
-  const workflow = executionStore.openWorkflowForJob(job.id)
-  if (!workflow) return
-  const opened = await useWorkflowService().openWorkflow(workflow, {
-    initiator: 'user',
-  })
-  if (opened) executionStore.focusJob(job.id)
+  if (job.canFocus) await showJobOnCanvas(job.id)
 }
 
 function emitViewItem(job: JobListItem) {

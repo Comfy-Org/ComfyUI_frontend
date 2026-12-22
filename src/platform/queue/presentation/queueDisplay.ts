@@ -274,6 +274,8 @@ export type JobListItem = {
   progressCurrentPercent?: number
   runningNodeName?: string
   isFocused?: boolean
+  /** The canvas shows the progress of this run now. */
+  isOnCanvas?: boolean
   canFocus?: boolean
   executionTimeMs?: number
   computeHours?: number
