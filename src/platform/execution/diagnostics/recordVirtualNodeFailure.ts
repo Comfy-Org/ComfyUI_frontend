@@ -17,6 +17,7 @@ export function recordVirtualNodeFailure(
   const rootGraphId = toRootGraphId(graph.rootGraph.id)
   const executionErrorStore = useExecutionErrorStore()
   executionErrorStore.recordNodeErrors(rootGraphId, {
+    ...executionErrorStore.nodeErrorsFor(rootGraphId),
     [id]: {
       class_type: type,
       dependent_outputs: [],
