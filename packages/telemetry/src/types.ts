@@ -729,6 +729,8 @@ export interface SearchQueryMetadata {
  * Node added metadata. `source` indicates how the user initiated the add.
  * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
  * (`_alt` when Alt was held).
+ * `agent_live_turn`: a node the in-app Agent added to the open canvas during
+ * a live turn.
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -740,6 +742,7 @@ export type NodeAddSource =
   | 'file_drop'
   | 'file_drop_alt'
   | 'programmatic'
+  | 'agent_live_turn'
   | 'unknown'
 
 export interface NodeAddedMetadata {

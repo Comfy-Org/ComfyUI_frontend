@@ -127,6 +127,90 @@ describe('useOutputStacks', () => {
     expect(assetItems.value.map(({ id }) => id)).toEqual(['a', 'b'])
   })
 
+  describe('when the search changes', () => {
+    const file = (id: string) =>
+      createAsset({ id, name: `${id}.png`, user_metadata: undefined })
+
+    function setup() {
+      const search = ref('')
+      const job = createAsset()
+      const stacks = useOutputStacks({ assets: ref([job]), search })
+      const listedIds = () =>
+        stacks.assetItems.value.map(({ asset }) => asset.id)
+      return { ...stacks, search, job, listedIds }
+    }
+
+    it('closes an open job and lists its files afresh each time', async () => {
+      const { search, job, listedIds, toggleStack } = setup()
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        file('cat'),
+        file('dog'),
+      ])
+      await toggleStack(job)
+      expect(listedIds()).toEqual([job.id, 'cat', 'dog'])
+
+      search.value = 'cat'
+      expect(listedIds()).toEqual([job.id])
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([file('cat')])
+      await toggleStack(job)
+      expect(listedIds()).toEqual([job.id, 'cat'])
+
+      search.value = ''
+      expect(listedIds()).toEqual([job.id])
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([file('dog')])
+      await toggleStack(job)
+      expect(listedIds()).toEqual([job.id, 'dog'])
+    })
+
+    it('drops the files of a job that was still loading', async () => {
+      const { search, job, listedIds, toggleStack } = setup()
+      const before = createDeferred<AssetItem[]>()
+      const after = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems)
+        .mockReturnValueOnce(before.promise)
+        .mockReturnValueOnce(after.promise)
+      const openingBefore = toggleStack(job)
+
+      search.value = 'cat'
+      const openingAfter = toggleStack(job)
+      before.resolve([file('dog')])
+      await openingBefore
+      expect(listedIds()).toEqual([job.id])
+
+      after.resolve([file('cat')])
+      await openingAfter
+      expect(listedIds()).toEqual([job.id, 'cat'])
+    })
+
+    it('keeps a job closed when its load ends after returning to the same search', async () => {
+      const { search, job, listedIds, toggleStack } = setup()
+      const files = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems).mockReturnValue(files.promise)
+      const opening = toggleStack(job)
+
+      search.value = 'cat'
+      search.value = ''
+      files.resolve([file('dog')])
+      await opening
+
+      expect(listedIds()).toEqual([job.id])
+    })
+  })
+
+  it('does not expand a job without an ID', async () => {
+    const asset = createAsset({
+      user_metadata: { jobId: '', subfolder: 'outputs', outputCount: 2 },
+    })
+    const { isStackExpanded, toggleStack } = useOutputStacks({
+      assets: ref([asset]),
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([createAsset()])
+
+    await toggleStack(asset)
+
+    expect(isStackExpanded(asset)).toBe(false)
+  })
+
   it('ignores assets without stack metadata', async () => {
     const asset = createAsset({
       id: 'no-meta',

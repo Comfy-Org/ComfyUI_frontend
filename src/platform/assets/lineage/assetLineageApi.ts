@@ -1,4 +1,11 @@
-import type { AssetLineageResponse } from '@comfyorg/ingest-types'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { assetItemSchema } from '@comfyorg/assets-core/schema'
+import type {
+  AssetDownloadResponse,
+  AssetLineageResponse,
+  AssetLineageSourcesResponse,
+  CreateLineageTraceExportData,
+} from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AxiosRequestConfig } from 'axios'
 import axios from 'axios'
@@ -20,6 +27,7 @@ type LineageRead<T> =
 function refusedRead(
   error: unknown,
   operation: string,
+  errorType: string,
 ): Exclude<LineageRead<never>, { status: 'ok' }> {
   try {
     handleAxiosError(error, operation)
@@ -35,7 +43,7 @@ function refusedRead(
     }
     reportError(handled, {
       surface: 'assets',
-      errorType: 'failure_loading_asset_lineage',
+      errorType,
     })
   }
   return { status: 'failed' }
@@ -45,7 +53,7 @@ async function read<T>(
   route: string,
   operation: string,
   signal: AbortSignal,
-  options: Pick<AxiosRequestConfig, '__skipStatusRetry'>,
+  options?: Pick<AxiosRequestConfig, 'params' | '__skipStatusRetry'>,
 ): Promise<LineageRead<T>> {
   try {
     const auth = await requestAuth({ inSelectedProject: false })
@@ -57,7 +65,7 @@ async function read<T>(
     return { status: 'ok', data: response.data }
   } catch (error) {
     if (axios.isCancel(error) || signal.aborted) return { status: 'failed' }
-    return refusedRead(error, operation)
+    return refusedRead(error, operation, 'failure_loading_asset_lineage')
   }
 }
 
@@ -68,4 +76,70 @@ export function readAssetLineage(assetId: string, signal: AbortSignal) {
     signal,
     { __skipStatusRetry: true },
   )
+}
+
+interface SourcesPage {
+  slotRef: string
+  cursor?: string
+  limit: number
+}
+
+export function readLineageSources(
+  assetId: string,
+  { slotRef, cursor, limit }: SourcesPage,
+  signal: AbortSignal,
+) {
+  return read<AssetLineageSourcesResponse>(
+    `/assets/${encodeURIComponent(assetId)}/lineage/sources`,
+    'getAssetLineageSources',
+    signal,
+    {
+      params: { slot_ref: slotRef, cursor, limit },
+      __skipStatusRetry: true,
+    },
+  )
+}
+
+/** Reads a file another file's lineage names, which may sit in any project. */
+export async function readLineageFile(
+  assetId: string,
+  signal: AbortSignal,
+): Promise<LineageRead<AssetItem>> {
+  const answer = await read<unknown>(
+    `/assets/${encodeURIComponent(assetId)}`,
+    'getLineageFile',
+    signal,
+  )
+  if (answer.status !== 'ok') return answer
+  const parsed = assetItemSchema.safeParse(answer.data)
+  if (parsed.success) return { status: 'ok', data: parsed.data }
+  reportError(parsed.error, {
+    surface: 'assets',
+    errorType: 'failure_parsing_lineage_file',
+  })
+  return { status: 'failed' }
+}
+
+/** Queues the ZIP of one file's history; its task id is polled like any other. */
+export async function startHistoryExport(
+  assetId: string,
+  signal: AbortSignal,
+): Promise<LineageRead<AssetDownloadResponse>> {
+  const body: CreateLineageTraceExportData['body'] = { asset_ids: [assetId] }
+  try {
+    const auth = await requestAuth({ inSelectedProject: false })
+    const response = await ingestApiClient.post<AssetDownloadResponse>(
+      ingestApiUrl('/assets/lineage/export'),
+      body,
+      { ...auth, signal, __skipStatusRetry: true },
+    )
+    return { status: 'ok', data: response.data }
+  } catch (error) {
+    if (axios.isCancel(error) || signal.aborted) return { status: 'failed' }
+    return refusedRead(
+      error,
+      'createLineageTraceExport',
+      'error_exporting_asset_history',
+    )
+  }
 }
