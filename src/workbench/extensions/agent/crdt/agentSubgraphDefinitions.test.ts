@@ -25,6 +25,7 @@ import {
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readSubgraphInteriorTypes,
+  resolveBoundaryInput,
 } from './agentSubgraphDefinitions'
 
 const CATALOG: WidgetCatalog = {
@@ -1139,5 +1140,49 @@ describe('interior node reads', () => {
       expect.objectContaining({ origin_id: 7, target_id: 2, target_slot: 0 }),
     )
     expect(doc.getMap<unknown>('links').has('8')).toBe(false)
+  })
+})
+
+describe('resolveBoundaryInput', () => {
+  const first = { id: 'a', name: 'value', type: 'INT' }
+  const second = { ...first, id: 'b' }
+
+  it('finds the second nested input after reorder and refuses its surviving sibling', () => {
+    const inner = createTestSubgraphData()
+    const outer = createTestSubgraphData({
+      definitions: { subgraphs: [inner] },
+    })
+    const doc = seed(outer)
+    const definitions = storedDefinition(doc, outer.id).get('definitions')
+    assert.instanceOf(definitions, Y.Map)
+    const subgraphs = definitions.get('subgraphs')
+    assert.instanceOf(subgraphs, Y.Map)
+    const nested = subgraphs.get(inner.id)
+    assert.instanceOf(nested, Y.Map)
+    nested.set('inputs', [first, second])
+    expect(resolveBoundaryInput(doc, inner.id, 1, [second, first])).toBe(second)
+    expect(resolveBoundaryInput(doc, inner.id, 1, [first])).toBeUndefined()
+    expect(
+      resolveBoundaryInput(doc, inner.id, 1, [
+        { ...second, type: 'STRING' },
+        first,
+      ]),
+    ).toBeUndefined()
+  })
+
+  it('keeps empty names distinct from missing declarations and rejects ambiguous replacements', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const empty = { ...first, name: '' }
+    storedDefinition(doc, definition.id).set('inputs', [{}, empty, second])
+    expect(resolveBoundaryInput(doc, definition.id, 0, [empty])).toBeUndefined()
+    expect(resolveBoundaryInput(doc, definition.id, 1, [empty])).toBe(empty)
+    expect(resolveBoundaryInput(doc, definition.id, 3, [empty])).toBeUndefined()
+    expect(
+      resolveBoundaryInput(doc, definition.id, 2, [
+        first,
+        { ...first, id: 'c' },
+      ]),
+    ).toBeUndefined()
   })
 })

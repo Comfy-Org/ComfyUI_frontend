@@ -222,13 +222,23 @@ test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    for (const { reorder, expected } of [
-      { reorder: false, expected: null },
-      { reorder: true, expected: [-10, 7, 'seed', 'INT', 'INT'] },
+    const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#discussion_r5024665686
+    for (const { change, expected } of [
+      { change: 'removed', expected: null },
+      {
+        change: 'reordered',
+        expected: [-10, 7, 'seed', 'INT', 'INT', expect.any(String)],
+      },
+      {
+        change: 'duplicated',
+        expected: [-10, 7, 'seed', 'INT', 'INT', seedId],
+      },
+      { change: 'retyped', expected: null },
     ])
       test(
         'FRONT-5428 restores only the original seed after refusal when the input is ' +
-          (reorder ? 'reordered' : 'removed'),
+          change,
         async ({ browser, agentFlagEnabled }) => {
           test.setTimeout(120000)
           const host = agentSubgraphHostDoc()
@@ -255,23 +265,38 @@ test.describe(
                     g.inputs[link.origin_slot]?.name,
                     g.inputs[link.origin_slot]?.type,
                     input.type,
+                    g.inputs[link.origin_slot]?.id,
                   ]
                 : null
             }, seedIds)
           }
           try {
-            expect(await source(a)).toEqual([-10, 6, 'seed', 'INT', 'INT'])
+            expect(await source(a)).toEqual([
+              -10,
+              6,
+              'seed',
+              'INT',
+              'INT',
+              seedId,
+            ])
             a.socket.rejectHumanBatches(1, { held: true })
             const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
             await expect(a.nodes.getNodeLocator(id)).toBeVisible()
             await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
-            await a.page.evaluate((reorder) => {
+            await a.page.evaluate((change) => {
               const graph = window.app!.canvas.graph!
               const g = graph.rootGraph.subgraphs.get(graph.id)!
+              if (change === 'duplicated') {
+                const original = g.inputs.find((i) => i.name === 'seed')!
+                g.addInput('seed', 'INT')
+                original.disconnect()
+                return
+              }
               g.addInput('other', 'STRING')
               g.removeInput(g.inputs.find((i) => i.name === 'seed')!)
-              if (reorder) g.addInput('seed', 'INT')
-            }, reorder)
+              if (change === 'reordered') g.addInput('seed', 'INT')
+              if (change === 'retyped') g.addInput('seed', 'STRING')
+            }, change)
             expect(await source(a)).toBeNull()
             const p = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
             const s = await humanAdd(b.page, 'KSampler', [500, 900])
@@ -287,7 +312,7 @@ test.describe(
             await expectConverged(host, tabs)
             expect(await Promise.all(tabs.map(source))).toEqual([
               expected,
-              [-10, 6, 'seed', 'INT', 'INT'],
+              [-10, 6, 'seed', 'INT', 'INT', seedId],
             ])
           } finally {
             await close()
