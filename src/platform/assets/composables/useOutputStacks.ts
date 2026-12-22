@@ -34,6 +34,7 @@ function describeFiles(asset: AssetItem): string {
     asset.name,
     metadata?.nodeId,
     metadata?.subfolder,
+    metadata?.outputCount,
     metadata?.allOutputs?.map((output) => [
       output.assetId,
       getOutputKey(output),
@@ -87,8 +88,7 @@ export function useOutputStacks({
         continue
       }
 
-      const children = stacksByJobId.value.get(jobId)?.children ?? []
-      for (const child of children) {
+      for (const child of listedChildren(asset, jobId)) {
         items.push({
           id: child.id,
           asset: withParentCanModify(child, asset.can_modify),
@@ -118,6 +118,19 @@ export function useOutputStacks({
 
   function hasCurrentFiles(asset: AssetItem, jobId: string): boolean {
     return stacksByJobId.value.get(jobId)?.files === describeFiles(asset)
+  }
+
+  function listedChildren(asset: AssetItem, jobId: string): AssetItem[] {
+    const children = stacksByJobId.value.get(jobId)?.children ?? []
+    if (hasCurrentFiles(asset, jobId)) return children
+
+    const metadata = getOutputAssetMetadata(asset.user_metadata)
+    const currentIds = new Set(
+      metadata?.allOutputs?.map(({ assetId }) => assetId),
+    )
+    return children.filter(
+      ({ id }) => currentIds.has(id) && id !== metadata?.assetId,
+    )
   }
 
   function followFiles(asset: AssetItem) {

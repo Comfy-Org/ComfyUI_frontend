@@ -210,6 +210,7 @@ describe('useOutputStacks', () => {
         name: `${cover}.png`,
         user_metadata: {
           jobId: 'job-1',
+          assetId: cover,
           nodeId: 'node-1',
           subfolder: 'outputs',
           outputCount: ids.length,
@@ -272,6 +273,44 @@ describe('useOutputStacks', () => {
       assets.value = [after]
 
       await vi.waitFor(() => expect(listedNames()).toEqual(listed))
+    })
+
+    it.for([
+      { gone: 'a file', after: jobWith('a', 'c'), listed: ['a.png', 'c.png'] },
+      {
+        gone: 'the file shown on the card',
+        after: jobWith('b', 'c'),
+        listed: ['b.png', 'c.png'],
+      },
+    ])(
+      'stops listing $gone at once, before the new list loads',
+      async ({ after, listed }) => {
+        const { assets, listedNames } = await openJob(jobWith('a', 'b', 'c'))
+        vi.mocked(resolveOutputAssetItems).mockReturnValue(
+          createDeferred<AssetItem[]>().promise,
+        )
+
+        assets.value = [after]
+
+        expect(listedNames()).toEqual(listed)
+      },
+    )
+
+    it('loads the list again when only the number of files changes', async () => {
+      const job = jobWith('a', 'b')
+      const { assets, listedNames } = await openJob(job)
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        file('b'),
+        file('c'),
+      ])
+
+      assets.value = [
+        { ...job, user_metadata: { ...job.user_metadata, outputCount: 3 } },
+      ]
+
+      await vi.waitFor(() =>
+        expect(listedNames()).toEqual(['a.png', 'b.png', 'c.png']),
+      )
     })
 
     it('closes a job whose changed files cannot be loaded', async () => {
