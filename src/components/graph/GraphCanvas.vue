@@ -53,6 +53,7 @@
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
       <NodeContextMenu />
+      <NodeOutputDetails v-if="flags.lineagePanelEnabled" />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
     <slot name="legacy-menu" />
@@ -217,6 +218,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
@@ -383,6 +385,9 @@ const {
   hidden: isChromeHiddenByStartScreen,
   chromeClass: startScreenChromeClass,
 } = useStartScreenChrome('bottom')
+const NodeOutputDetails = defineAsyncComponent(
+  () => import('@/platform/assets/components/details/NodeOutputDetails.vue'),
+)
 const NewTabStartScreen = defineAsyncComponent(
   () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue'),
 )
@@ -444,6 +449,7 @@ const showUI = computed(
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
+const { flags } = useFeatureFlags()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 // Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).

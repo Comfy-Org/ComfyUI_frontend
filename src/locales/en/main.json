@@ -759,6 +759,7 @@
     "alpha": "Alpha"
   },
   "contextMenu": {
+    "How it was made": "How it was made",
     "Inputs": "Inputs",
     "Outputs": "Outputs",
     "Properties": "Properties",
