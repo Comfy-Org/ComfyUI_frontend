@@ -2264,6 +2264,11 @@ export class LiveGraphApplier {
   ): NodeId | undefined {
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return toNodeId(nodeId)
+    // A document id with no mapping is, by the single-namespace contract, the
+    // echo of a node this tab added itself (document id === live id). Ids a
+    // mapping already claims are refused, so a renumbered node is never hit.
+    // A peer reusing an unclaimed live id for a different node would break the
+    // contract; edits still type-check against the live node.
     return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
   }
 
