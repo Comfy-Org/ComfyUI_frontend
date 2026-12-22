@@ -318,6 +318,21 @@ describe('useOutputStacks', () => {
       await vi.waitFor(() => expect(listedNames()).toEqual(['a.png', 'c.png']))
     })
 
+    it('stays open when its files change back before the new ones load', async () => {
+      const { assets, listedNames } = await openJob(jobWith('a', 'b', 'c'))
+      const obsolete = createDeferred<AssetItem[]>()
+      vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(obsolete.promise)
+
+      assets.value = [jobWith('a', 'b')]
+      await nextTick()
+      assets.value = [jobWith('a', 'b', 'c')]
+      await nextTick()
+      obsolete.resolve([])
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(listedNames()).toEqual(['a.png', 'b.png', 'c.png'])
+    })
+
     it('lists files that arrive while the job is still opening', async () => {
       const opening = createDeferred<AssetItem[]>()
       const assets = ref([jobWith('a', 'b')])

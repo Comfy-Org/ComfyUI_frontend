@@ -69,10 +69,8 @@ export function useOutputStacks({
   )
 
   watch(
-    () => assets.value.filter(isExpandedWithOldFiles),
-    (changed) => {
-      for (const asset of changed) void loadStack(asset)
-    },
+    () => assets.value.filter(isStackExpanded),
+    (expanded) => expanded.forEach(followFiles),
   )
 
   const assetItems = computed<OutputStackListItem[]>(() => {
@@ -122,10 +120,11 @@ export function useOutputStacks({
     return stacksByJobId.value.get(jobId)?.files === describeFiles(asset)
   }
 
-  function isExpandedWithOldFiles(asset: AssetItem): boolean {
+  function followFiles(asset: AssetItem) {
     const jobId = getStackJobId(asset)
-    if (!jobId || !expandedStackJobIds.value.has(jobId)) return false
-    return !hasCurrentFiles(asset, jobId)
+    if (!jobId) return
+    if (hasCurrentFiles(asset, jobId)) loadsByJobId.delete(jobId)
+    else void loadStack(asset)
   }
 
   function collapse(jobId: string) {
