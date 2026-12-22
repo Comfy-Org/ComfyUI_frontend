@@ -2426,8 +2426,12 @@ export class LiveGraphApplier {
     const input = target?.inputs[targetSlot]
     const slots =
       subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots
-    const source =
-      slots && resolveBoundaryInput(doc, definitionId, link.originSlot, slots)
+    const source = resolveBoundaryInput(
+      doc,
+      definitionId,
+      link.originSlot,
+      slots,
+    )
     if (
       !target ||
       !input ||
