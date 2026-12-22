@@ -66,20 +66,22 @@
           />
           {{ t('queueStatus.clearQueue') }}
         </Button>
-        <Button
-          variant="muted-textonly"
-          size="sm"
-          :class="footerButtonClass"
-          data-testid="queue-status-cancel-all"
-          @click="emit('cancelAll')"
-        >
-          <i
-            class="icon-[lucide--square] size-3.5"
-            data-testid="queue-status-cancel-all-icon"
-            aria-hidden
-          />
-          {{ t('queueStatus.cancelAll') }}
-        </Button>
+        <TextTooltip :text="cancelAllTooltip" side="top">
+          <Button
+            variant="muted-textonly"
+            size="sm"
+            :class="footerButtonClass"
+            data-testid="queue-status-cancel-all"
+            @click="emit('cancelAll')"
+          >
+            <i
+              class="icon-[lucide--square] size-3.5"
+              data-testid="queue-status-cancel-all-icon"
+              aria-hidden
+            />
+            {{ t('queueStatus.cancelAll') }}
+          </Button>
+        </TextTooltip>
       </div>
     </div>
   </div>
@@ -87,10 +89,12 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { isCloud } from '@/platform/distribution/types'
 import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
 import RunCapacityPanel from '@/platform/queue/components/capacity/RunCapacityPanel.vue'
 
@@ -131,5 +135,11 @@ const queuedCount = computed(
   () => cancellable.value.filter((run) => run.status === 'queued').length,
 )
 const hasBulkActions = computed(() => cancellable.value.length > 1)
+/** Local runs are free: only Cloud, or a run limit, means runs cost credits. */
+const cancelAllTooltip = computed(() =>
+  (isCloud || capacity) && rows.some((run) => run.status === 'running')
+    ? t('queueStatus.cancelAllTooltip')
+    : '',
+)
 const footerButtonClass = 'gap-1.5 hover:text-foreground'
 </script>

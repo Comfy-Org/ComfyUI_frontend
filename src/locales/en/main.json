@@ -1791,7 +1791,7 @@
       "oneAtATime": "One run at a time",
       "upgradeTitleOne": "Your plan runs one at a time",
       "upgradeTitle": "Your plan runs {limit} at a time",
-      "upgradeBody": "{plan} runs {limit}, so {count} more would start now.",
+      "upgradeBody": "{plan} runs {limit} at a time.",
       "upgradeAction": "Upgrade",
       "workspaceTitle": "Your workspace runs {limit} at a time",
       "askOwnerBody": "Runs from everyone in the workspace share this limit. Ask a workspace owner to raise it.",
@@ -1813,6 +1813,7 @@
   },
   "queueStatus": {
     "cancelAll": "Cancel all",
+    "cancelAllTooltip": "Runs that already started still use credits.",
     "activeGenerations": "Active generations",
     "runningPercent": "Running {percent}%",
     "runningCount": "{count} running",

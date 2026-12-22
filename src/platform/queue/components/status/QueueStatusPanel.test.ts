@@ -93,6 +93,32 @@ describe('QueueStatusPanel', () => {
     expect(emitted('cancelAll')).toHaveLength(1)
   })
 
+  it('warns that started runs still use credits before Cancel all', async () => {
+    const user = userEvent.setup()
+    renderPanel({
+      rows: [run('a', 'running'), run('b', 'queued')],
+      capacity: full,
+    })
+    await user.hover(screen.getByTestId('queue-status-cancel-all'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Runs that already started still use credits.',
+    )
+  })
+
+  it.for([
+    { name: 'no run has started', status: 'queued', capacity: full },
+    { name: 'runs are local and free', status: 'running', capacity: null },
+  ] as const)(
+    'has no credits warning when $name',
+    async ({ status, capacity }) => {
+      const user = userEvent.setup()
+      renderPanel({ rows: [run('a', status), run('b', 'queued')], capacity })
+      await user.hover(screen.getByTestId('queue-status-cancel-all'))
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      expect(screen.queryByRole('tooltip')).toBeNull()
+    },
+  )
+
   it('marks Clear queue with an X and Cancel all with the stop square', () => {
     renderPanel({
       rows: [run('a', 'running'), run('b', 'queued')],

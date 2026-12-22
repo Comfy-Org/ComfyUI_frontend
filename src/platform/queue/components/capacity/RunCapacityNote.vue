@@ -46,7 +46,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from './runCapacity'
-import { capacityNoteKind, runsStartedByUpgrade } from './runCapacity'
+import { capacityNoteKind } from './runCapacity'
 
 const { capacity, upgradedTo } = defineProps<{
   capacity: RunCapacity
@@ -92,7 +92,6 @@ const body = computed(() => {
         ? t('queue.capacity.upgradeBody', {
             plan: offer.planName,
             limit: offer.limit,
-            count: runsStartedByUpgrade(capacity),
           })
         : ''
     case 'askOwner':

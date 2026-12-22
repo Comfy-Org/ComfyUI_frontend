@@ -27,13 +27,11 @@ describe('RunCapacityNote', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('names the limit and the runs an upgrade would start', () => {
+  it('names the limit and the limit of the bigger plan', () => {
     renderNote({ capacity: capacity() })
 
     expect(screen.getByText('Your plan runs 3 at a time')).toBeInTheDocument()
-    expect(
-      screen.getByText('Pro runs 5, so 2 more would start now.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Pro runs 5 at a time.')).toBeInTheDocument()
   })
 
   it('says one at a time when the plan runs a single job', () => {
@@ -47,9 +45,7 @@ describe('RunCapacityNote', () => {
     })
 
     expect(screen.getByText('Your plan runs one at a time')).toBeInTheDocument()
-    expect(
-      screen.getByText('Creator runs 3, so 1 more would start now.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Creator runs 3 at a time.')).toBeInTheDocument()
   })
 
   it('emits upgrade from the upgrade button', async () => {
