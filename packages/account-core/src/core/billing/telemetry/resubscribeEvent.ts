@@ -1,8 +1,9 @@
 import type { BillingDeclineReason } from '#/core/billing/operationState'
+
 import type {
   BillingFailed,
   BillingRecoveredSucceeded,
-  BillingStarted
+  BillingStarted,
 } from './stages'
 import type { PaymentIntentSource, ResubscribeSource } from './vocabulary'
 

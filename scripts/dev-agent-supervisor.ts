@@ -12,13 +12,13 @@ export function spawnGroup(
   command: string,
   args: string[],
   cwd: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
 ): ChildProcess {
   return spawn(command, args, {
     cwd,
     detached: process.platform !== 'win32',
     env,
-    stdio: 'inherit'
+    stdio: 'inherit',
   })
 }
 
@@ -65,18 +65,18 @@ export function wait(ms: number): Promise<void> {
 
 async function waitForExit(
   child: ChildProcess,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<void> {
   if (hasExited(child)) return
   await Promise.race([
     new Promise<void>((resolveExit) => child.once('exit', () => resolveExit())),
-    wait(timeoutMs)
+    wait(timeoutMs),
   ])
 }
 
 async function waitForGroupExit(
   child: ChildProcess,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<void> {
   if (process.platform === 'win32') return await waitForExit(child, timeoutMs)
   const deadline = Date.now() + timeoutMs
@@ -103,7 +103,7 @@ export async function waitForHttp(
   child: ChildProcess,
   url: string,
   stopped: () => boolean,
-  label: string
+  label: string,
 ): Promise<void> {
   const deadline = Date.now() + 120_000
   while (Date.now() < deadline && !stopped()) {
@@ -130,11 +130,11 @@ export function waitForStartup(
   supervisor: {
     exitRequested: Promise<number>
     requested: () => boolean
-  }
+  },
 ): Promise<number | null> {
   return Promise.race([
     supervisor.exitRequested,
-    waitForHttp(child, url, supervisor.requested, label).then(() => null)
+    waitForHttp(child, url, supervisor.requested, label).then(() => null),
   ])
 }
 
@@ -171,18 +171,18 @@ export function supervise(dataDir: string) {
         const newestFirst = [...children].reverse()
         for (const child of newestFirst) stopGroup(child, 'SIGTERM')
         await Promise.all(
-          newestFirst.map((child) => waitForGroupExit(child, 2000))
+          newestFirst.map((child) => waitForGroupExit(child, 2000)),
         )
         for (const child of newestFirst) {
           if (groupIsAlive(child)) stopGroup(child, 'SIGKILL')
         }
         await Promise.all(
-          newestFirst.map((child) => waitForGroupExit(child, 1000))
+          newestFirst.map((child) => waitForGroupExit(child, 1000)),
         )
         const liveGroups = newestFirst.filter(groupIsAlive)
         if (liveGroups.length > 0) {
           throw new Error(
-            `Process groups ${liveGroups.map((child) => child.pid).join(', ')} are still running; preserved ${dataDir}`
+            `Process groups ${liveGroups.map((child) => child.pid).join(', ')} are still running; preserved ${dataDir}`,
           )
         }
         await rm(dataDir, { force: true, recursive: true })
@@ -199,6 +199,6 @@ export function supervise(dataDir: string) {
       // Every watched child is a service; leaving on its own is a failure even at 0.
       child.once('exit', (code) => requestExit(code === 0 ? 1 : (code ?? 1)))
       child.once('error', () => requestExit(1))
-    }
+    },
   }
 }

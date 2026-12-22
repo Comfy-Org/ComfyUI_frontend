@@ -1,14 +1,14 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Job History Actions', { tag: '@ui' }, () => {
   test.use({
     initialSettings: {
       'Comfy.Queue.QPOV2': false,
-      'Comfy.Queue.ShowRunProgressBar': true
-    }
+      'Comfy.Queue.ShowRunProgressBar': true,
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -16,14 +16,14 @@ test.describe('Job History Actions', { tag: '@ui' }, () => {
   })
 
   test('opens settings and explains what clearing history preserves', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const panel = comfyPage.queuePanel
     await panel.moreOptionsButton.click()
     await expect(panel.dockedHistoryAction).not.toBeChecked()
     await expect(panel.runProgressAction).toBeChecked()
     await expect(panel.clearHistoryAction).toHaveAccessibleDescription(
-      "Media assets won't be deleted."
+      "Media assets won't be deleted.",
     )
   })
 
@@ -38,7 +38,7 @@ test.describe('Job History Actions', { tag: '@ui' }, () => {
   })
 
   test('keyboard toggles run progress without closing the menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const panel = comfyPage.queuePanel
     await panel.moreOptionsButton.focus()
@@ -50,7 +50,7 @@ test.describe('Job History Actions', { tag: '@ui' }, () => {
     await expect(panel.runProgressAction).not.toBeChecked()
     await expect
       .poll(() =>
-        comfyPage.settings.getSetting('Comfy.Queue.ShowRunProgressBar')
+        comfyPage.settings.getSetting('Comfy.Queue.ShowRunProgressBar'),
       )
       .toBe(false)
     await panel.runProgressAction.press('Escape')
@@ -62,13 +62,13 @@ test.describe('Job History Actions', { tag: '@ui' }, () => {
     {
       control: 'filterButton',
       initial: 'All workflows',
-      selected: 'Current workflow'
+      selected: 'Current workflow',
     },
     {
       control: 'sortButton',
       initial: 'Most recent',
-      selected: 'Total generation time (longest first)'
-    }
+      selected: 'Total generation time (longest first)',
+    },
   ] as const) {
     test(`${control} selects one option and closes`, async ({ comfyPage }) => {
       const panel = comfyPage.queuePanel

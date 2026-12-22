@@ -8,7 +8,7 @@ describe('MarkdownText', () => {
     'javascript:alert(1)',
     'JaVaScRiPt:alert(1)',
     'data:text/html,<script>alert(1)</script>',
-    'vbscript:msgbox(1)'
+    'vbscript:msgbox(1)',
   ])('does not make %s clickable', (url) => {
     render(MarkdownText, { props: { text: `[click me](${url})` } })
 
@@ -18,12 +18,12 @@ describe('MarkdownText', () => {
 
   it('keeps an http(s) link clickable', () => {
     render(MarkdownText, {
-      props: { text: '[docs](https://docs.comfy.org/)' }
+      props: { text: '[docs](https://docs.comfy.org/)' },
     })
 
     expect(screen.getByRole('link')).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/'
+      'https://docs.comfy.org/',
     )
   })
 

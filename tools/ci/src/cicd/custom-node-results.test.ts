@@ -4,7 +4,7 @@ import {
   parseStats,
   parseTierSessions,
   validateOrdinaryResult,
-  validateProofResult
+  validateProofResult,
 } from './custom-node-results'
 
 describe('custom-node result policy', () => {
@@ -13,7 +13,7 @@ describe('custom-node result policy', () => {
   it('parses exact Playwright totals', () => {
     expect(parseStats({ stats: green, ignored: true })).toEqual(green)
     expect(() => parseStats({ stats: { ...green, skipped: -1 } })).toThrow(
-      /non-negative/
+      /non-negative/,
     )
     expect(() => parseStats({})).toThrow(/stats/)
   })
@@ -22,24 +22,24 @@ describe('custom-node result policy', () => {
     expect(() => validateOrdinaryResult(green, 30)).not.toThrow()
     expect(() => validateOrdinaryResult(green, 31)).toThrow(/collected/)
     expect(() =>
-      validateOrdinaryResult({ ...green, unexpected: 1 }, undefined)
+      validateOrdinaryResult({ ...green, unexpected: 1 }, undefined),
     ).toThrow(/failed/)
     expect(() =>
-      validateOrdinaryResult({ ...green, skipped: 1 }, undefined)
+      validateOrdinaryResult({ ...green, skipped: 1 }, undefined),
     ).toThrow(/skipped/)
     expect(() =>
-      validateOrdinaryResult({ ...green, flaky: 1 }, undefined)
+      validateOrdinaryResult({ ...green, flaky: 1 }, undefined),
     ).toThrow(/retry/)
   })
 
   it('extracts independent tier sessions', () => {
     expect(
       parseTierSessions(
-        '[tier-session] pid=12 tier=S1 pageId=a\n[tier-session] pid=13 tier=S2 pageId=b\n'
-      )
+        '[tier-session] pid=12 tier=S1 pageId=a\n[tier-session] pid=13 tier=S2 pageId=b\n',
+      ),
     ).toEqual([
       { pid: '12', tier: 'S1', pageId: 'a' },
-      { pid: '13', tier: 'S2', pageId: 'b' }
+      { pid: '13', tier: 'S2', pageId: 'b' },
     ])
   })
 
@@ -51,7 +51,7 @@ describe('custom-node result policy', () => {
         {
           title:
             'S1: every enrolled registered node mounts on the canvas renderer',
-          tests: [{ status: 'expected' }]
+          tests: [{ status: 'expected' }],
         },
         {
           title:
@@ -67,31 +67,31 @@ describe('custom-node result policy', () => {
                       name: 's2-failures.json',
                       contentType: 'application/json',
                       body: Buffer.from(JSON.stringify([failure])).toString(
-                        'base64'
-                      )
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+                        'base64',
+                      ),
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
         },
         {
           title:
             'S3: enrolled registered-node save/reload outcomes match exact contracts',
-          tests: [{ status: 'expected' }]
+          tests: [{ status: 'expected' }],
         },
         {
           title: 'S9: calibrated model-free node corpus executes',
-          tests: [{ status: 'expected' }]
-        }
-      ]
+          tests: [{ status: 'expected' }],
+        },
+      ],
     }
     const log = [
       '[tier-session] pid=10 tier=S1 pageId=a',
       '[tier-session] pid=10 tier=S2 pageId=b',
       '[tier-session] pid=11 tier=S3 pageId=c',
-      '[tier-session] pid=11 tier=S9 pageId=d'
+      '[tier-session] pid=11 tier=S9 pageId=d',
     ].join('\n')
     expect(
       validateProofResult({
@@ -99,8 +99,8 @@ describe('custom-node result policy', () => {
         row: '2',
         expectedCollected: 4,
         suiteOutcome: 'failure',
-        log
-      })
+        log,
+      }),
     ).toContain(failure)
     expect(() =>
       validateProofResult({
@@ -108,8 +108,8 @@ describe('custom-node result policy', () => {
         row: '2',
         expectedCollected: 4,
         suiteOutcome: 'success',
-        log
-      })
+        log,
+      }),
     ).toThrow(/did not break/)
   })
 
@@ -133,36 +133,36 @@ describe('custom-node result policy', () => {
                       name: 's1-failures.json',
                       contentType: 'application/json',
                       body: Buffer.from(JSON.stringify([failure])).toString(
-                        'base64'
-                      )
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+                        'base64',
+                      ),
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
         },
         {
           title:
             'S2: every enrolled registered node mounts on the DOM renderer',
-          tests: [{ status: 'expected' }]
+          tests: [{ status: 'expected' }],
         },
         {
           title:
             'S3: enrolled registered-node save/reload outcomes match exact contracts',
-          tests: [{ status: 'expected' }]
+          tests: [{ status: 'expected' }],
         },
         {
           title: 'S9: calibrated model-free node corpus executes',
-          tests: [{ status: 'expected' }]
-        }
-      ]
+          tests: [{ status: 'expected' }],
+        },
+      ],
     }
     const log = [
       '[tier-session] pid=10 tier=S1 pageId=a',
       '[tier-session] pid=11 tier=S2 pageId=b',
       '[tier-session] pid=10 tier=S3 pageId=c',
-      '[tier-session] pid=10 tier=S9 pageId=d'
+      '[tier-session] pid=10 tier=S9 pageId=d',
     ].join('\n')
     expect(
       validateProofResult({
@@ -170,8 +170,8 @@ describe('custom-node result policy', () => {
         row: '1',
         expectedCollected: 4,
         suiteOutcome: 'failure',
-        log
-      })
+        log,
+      }),
     ).toContain(failure)
   })
 
@@ -188,17 +188,17 @@ describe('custom-node result policy', () => {
               tests: [
                 {
                   status: 'unexpected',
-                  results: [{ error: { message: failure } }]
-                }
-              ]
-            }
-          ]
+                  results: [{ error: { message: failure } }],
+                },
+              ],
+            },
+          ],
         },
         row: '15',
         expectedCollected: 1,
         suiteOutcome: 'failure',
-        log: ''
-      })
+        log: '',
+      }),
     ).toContain(failure)
   })
 
@@ -220,21 +220,21 @@ describe('custom-node result policy', () => {
                         {
                           name: 'proof.json',
                           contentType: 'application/json',
-                          body: Buffer.from('{').toString('base64')
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+                          body: Buffer.from('{').toString('base64'),
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
         },
         row: '15',
         expectedCollected: 1,
         suiteOutcome: 'failure',
-        log: ''
-      })
+        log: '',
+      }),
     ).toThrow(/proof\.json attachment is not valid JSON/)
   })
 })

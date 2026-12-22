@@ -30,12 +30,12 @@ const { kind } = defineProps<{
 const COPY = {
   autoTopUpFailed: {
     title: 'workspacePanel.billingStatus.autoTopUpFailed.title',
-    body: 'workspacePanel.billingStatus.autoTopUpFailed.body'
+    body: 'workspacePanel.billingStatus.autoTopUpFailed.body',
   },
   autoTopUpOff: {
     title: 'workspacePanel.billingStatus.autoTopUpOff.title',
-    body: 'workspacePanel.billingStatus.autoTopUpOff.body'
-  }
+    body: 'workspacePanel.billingStatus.autoTopUpOff.body',
+  },
 } as const satisfies Record<
   AutoTopUpBannerKind,
   { title: string; body: string }

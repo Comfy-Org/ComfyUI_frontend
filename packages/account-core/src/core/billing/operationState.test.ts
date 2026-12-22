@@ -5,12 +5,12 @@ import type {
   BillingOperationIdentity,
   BillingOperationState,
   BillingPresentationState,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 import {
   BillingOpStatusSchema,
   reduceBillingOperation,
-  validateActionUrl
+  validateActionUrl,
 } from './operationState'
 import { projectPaymentStep } from './paymentProjection'
 
@@ -20,7 +20,7 @@ function pending(
   overrides: Partial<
     Omit<PendingBillingOperation, 'presentation' | 'hostedDestination'>
   > = {},
-  presentation: BillingPresentationState = { presentation: 'embedded' }
+  presentation: BillingPresentationState = { presentation: 'embedded' },
 ): PendingBillingOperation {
   return {
     id: 'op-1',
@@ -31,7 +31,7 @@ function pending(
     attemptStartedAt: 500,
     phase: 'pending',
     customerActionSeen: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -40,17 +40,17 @@ function status(overrides: Partial<BillingOpStatus> = {}): BillingOpStatus {
     id: 'op-1',
     status: 'pending',
     started_at: '2026-09-14T00:00:00.000Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function polled(
   state: BillingOperationState,
-  overrides: Partial<BillingOpStatus>
+  overrides: Partial<BillingOpStatus>,
 ) {
   return reduceBillingOperation(state, {
     type: 'status_polled',
-    status: status(overrides)
+    status: status(overrides),
   })
 }
 
@@ -58,22 +58,22 @@ describe('reduceBillingOperation', () => {
   it.for([
     {
       phase: 'awaiting_payment_method',
-      expected: 'https://checkout.example/resumed'
+      expected: 'https://checkout.example/resumed',
     },
-    { phase: 'awaiting_invoice_payment', expected: undefined }
+    { phase: 'awaiting_invoice_payment', expected: undefined },
   ] as const)(
     'keeps a reissued checkout link through a poll that omits it only while it waits on a card ($phase)',
     ({ phase, expected }) => {
       const reissued = reduceBillingOperation(pending(), {
         type: 'action_reissued',
-        actionUrl: 'https://checkout.example/resumed'
+        actionUrl: 'https://checkout.example/resumed',
       })
 
       const next = polled(reissued, { phase })
 
       expect(next).toMatchObject({ phase: 'pending' })
       expect((next as PendingBillingOperation).actionUrl).toBe(expected)
-    }
+    },
   )
 
   it('terminalizes on the server verdict and keeps the coded reason only', () => {
@@ -82,7 +82,7 @@ describe('reduceBillingOperation', () => {
       decline_reason: 'insufficient_funds',
       recovery_action: 'replace_payment_method',
       retryable: true,
-      error_message: 'Your card has insufficient funds. (Stripe: card_error)'
+      error_message: 'Your card has insufficient funds. (Stripe: card_error)',
     })
 
     expect(failed).toMatchObject({
@@ -90,13 +90,13 @@ describe('reduceBillingOperation', () => {
       id: 'op-1',
       declineReason: 'insufficient_funds',
       recoveryAction: 'replace_payment_method',
-      retryable: true
+      retryable: true,
     })
     expect(JSON.stringify(failed)).not.toContain('Stripe')
     expect(polled(pending(), { status: 'failed' })).toMatchObject({
       phase: 'failed',
       declineReason: 'generic',
-      retryable: false
+      retryable: false,
     })
     expect(polled(pending(), { status: 'succeeded' }).phase).toBe('succeeded')
   })
@@ -106,17 +106,17 @@ describe('reduceBillingOperation', () => {
     const legacyFailure = {
       status: 'failed',
       error_message: 'topup_carried_invoice_balance',
-      topup_purchase_amount: { amount_cents: 2500, currency: 'usd' }
+      topup_purchase_amount: { amount_cents: 2500, currency: 'usd' },
     } as const satisfies Partial<BillingOpStatus>
 
     expect(polled(operation, legacyFailure)).not.toHaveProperty(
-      'hostedCheckoutAmountCents'
+      'hostedCheckoutAmountCents',
     )
     expect(
       polled(operation, {
         status: 'failed',
-        topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' }
-      })
+        topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' },
+      }),
     ).toMatchObject({ hostedCheckoutAmountCents: 2500 })
   })
 
@@ -126,7 +126,7 @@ describe('reduceBillingOperation', () => {
       duration: 'MONTHLY',
       tier: 'TEAM',
       price_cents: 66_500,
-      currency: 'usd'
+      currency: 'usd',
     } as const
 
     const next = polled(pending(), { plan })
@@ -144,10 +144,11 @@ describe('reduceBillingOperation', () => {
 
   it('treats a reconciliation authentication state as terminal like the status', () => {
     expect(
-      polled(pending(), { authentication_state: 'reconciliation_needed' }).phase
+      polled(pending(), { authentication_state: 'reconciliation_needed' })
+        .phase,
     ).toBe('reconciliation_needed')
     expect(polled(pending(), { status: 'reconciliation_needed' }).phase).toBe(
-      'reconciliation_needed'
+      'reconciliation_needed',
     )
   })
 
@@ -156,33 +157,33 @@ describe('reduceBillingOperation', () => {
 
     expect(polled(succeeded, { status: 'failed' })).toBe(succeeded)
     expect(reduceBillingOperation(succeeded, { type: 'superseded' })).toBe(
-      succeeded
+      succeeded,
     )
     expect(
       reduceBillingOperation(succeeded, {
         type: 'presentation_switched',
         presentation: 'hosted',
-        hostedDestination: 'stripe'
-      })
+        hostedDestination: 'stripe',
+      }),
     ).toBe(succeeded)
   })
 
   it('adopts a challenge for the embedded presentation only', () => {
     const embedded = polled(pending(), {
       authentication_state: 'requires_action',
-      payment_intent_client_secret: 'pi_secret'
+      payment_intent_client_secret: 'pi_secret',
     })
     const hosted = polled(
       pending({}, { presentation: 'hosted', hostedDestination: 'stripe' }),
       {
         authentication_state: 'requires_action',
-        payment_intent_client_secret: 'pi_secret'
-      }
+        payment_intent_client_secret: 'pi_secret',
+      },
     )
 
     expect(embedded).toMatchObject({
       challenge: { clientSecret: 'pi_secret', status: 'required' },
-      customerActionSeen: true
+      customerActionSeen: true,
     })
     expect(hosted).toMatchObject({ phase: 'pending', customerActionSeen: true })
     expect((hosted as PendingBillingOperation).challenge).toBeUndefined()
@@ -192,57 +193,57 @@ describe('reduceBillingOperation', () => {
     const inProgress = reduceBillingOperation(
       polled(pending(), {
         authentication_state: 'requires_action',
-        payment_intent_client_secret: 'pi_secret'
+        payment_intent_client_secret: 'pi_secret',
       }),
-      { type: 'challenge_started' }
+      { type: 'challenge_started' },
     )
     const failed = reduceBillingOperation(inProgress, {
       type: 'challenge_settled',
-      outcome: 'failed'
+      outcome: 'failed',
     })
     const completed = reduceBillingOperation(inProgress, {
       type: 'challenge_settled',
-      outcome: 'completed'
+      outcome: 'completed',
     })
     const echo = {
       authentication_state: 'requires_action',
       payment_intent_client_secret: 'pi_secret',
-      action_url: 'https://billing.example/continue'
+      action_url: 'https://billing.example/continue',
     } as const
 
     expect(polled(failed, echo)).toMatchObject({
       authenticationState: 'failed_retryable',
       challenge: { status: 'failed' },
-      actionUrl: 'https://billing.example/continue'
+      actionUrl: 'https://billing.example/continue',
     })
     expect(polled(completed, echo)).toMatchObject({
       authenticationState: 'processing',
-      challenge: { status: 'completed' }
+      challenge: { status: 'completed' },
     })
     expect(
-      (polled(completed, echo) as PendingBillingOperation).actionUrl
+      (polled(completed, echo) as PendingBillingOperation).actionUrl,
     ).toBeUndefined()
 
     const moved = polled(completed, {
       authentication_state: 'requires_action',
-      payment_intent_client_secret: 'pi_other'
+      payment_intent_client_secret: 'pi_other',
     })
     expect(moved).toMatchObject({
       authenticationState: 'requires_action',
-      challenge: { clientSecret: 'pi_other', status: 'required' }
+      challenge: { clientSecret: 'pi_other', status: 'required' },
     })
   })
 
   it('carries the decline reason only while the customer may retry', () => {
     const declined = polled(pending(), {
       authentication_state: 'failed_retryable',
-      decline_reason: 'card_declined'
+      decline_reason: 'card_declined',
     })
     expect(declined).toMatchObject({ declineReason: 'card_declined' })
 
     const processing = polled(declined, { authentication_state: 'processing' })
     expect(
-      (processing as PendingBillingOperation).declineReason
+      (processing as PendingBillingOperation).declineReason,
     ).toBeUndefined()
   })
 
@@ -250,55 +251,55 @@ describe('reduceBillingOperation', () => {
     "keeps the server's %s reason on a settled failure",
     (reason) => {
       expect(
-        polled(pending(), { status: 'failed', decline_reason: reason })
+        polled(pending(), { status: 'failed', decline_reason: reason }),
       ).toMatchObject({ phase: 'failed', declineReason: reason })
-    }
+    },
   )
 
   it.for([
     { latest: true, expected: true },
     { latest: false, expected: false },
-    { latest: undefined, expected: undefined }
+    { latest: undefined, expected: undefined },
   ])(
     "carries only the latest poll's cancelable claim ($latest)",
     ({ latest, expected }) => {
       const claimed = polled(pending(), {
         authentication_state: 'failed_retryable',
-        cancelable: true
+        cancelable: true,
       })
 
       const next = polled(claimed, {
         authentication_state: 'failed_retryable',
-        ...(latest === undefined ? {} : { cancelable: latest })
+        ...(latest === undefined ? {} : { cancelable: latest }),
       })
 
       expect((next as PendingBillingOperation).cancelable).toBe(expected)
-    }
+    },
   )
 
   it.for([
     {
       latest: '2026-10-30T15:40:00Z',
-      expected: '2026-10-30T15:40:00Z'
+      expected: '2026-10-30T15:40:00Z',
     },
-    { latest: undefined, expected: undefined }
+    { latest: undefined, expected: undefined },
   ])(
     "carries only the latest poll's authentication deadline ($latest)",
     ({ latest, expected }) => {
       const served = polled(pending({ kind: 'topup' }), {
         authentication_state: 'requires_action',
-        authentication_deadline: '2026-10-30T15:40:00Z'
+        authentication_deadline: '2026-10-30T15:40:00Z',
       })
 
       const next = polled(served, {
         authentication_state: 'requires_action',
-        ...(latest === undefined ? {} : { authentication_deadline: latest })
+        ...(latest === undefined ? {} : { authentication_deadline: latest }),
       })
 
       expect((next as PendingBillingOperation).authenticationDeadline).toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('keeps the deadline cleared over an echo of the challenge this tab completed, and takes one for a new challenge', () => {
@@ -308,35 +309,35 @@ describe('reduceBillingOperation', () => {
         polled(pending({ kind: 'topup' }), {
           authentication_state: 'requires_action',
           authentication_deadline: DEADLINE,
-          payment_intent_client_secret: 'pi_secret'
+          payment_intent_client_secret: 'pi_secret',
         }),
-        { type: 'challenge_started' }
+        { type: 'challenge_started' },
       ),
-      { type: 'challenge_settled', outcome: 'completed' }
+      { type: 'challenge_settled', outcome: 'completed' },
     )
 
     const echo = polled(completed, {
       authentication_state: 'requires_action',
       authentication_deadline: DEADLINE,
-      payment_intent_client_secret: 'pi_secret'
+      payment_intent_client_secret: 'pi_secret',
     })
     const moved = polled(completed, {
       authentication_state: 'requires_action',
       authentication_deadline: '2026-10-30T16:10:00Z',
-      payment_intent_client_secret: 'pi_other'
+      payment_intent_client_secret: 'pi_other',
     })
 
     expect(
-      (echo as PendingBillingOperation).authenticationDeadline
+      (echo as PendingBillingOperation).authenticationDeadline,
     ).toBeUndefined()
     expect((moved as PendingBillingOperation).authenticationDeadline).toBe(
-      '2026-10-30T16:10:00Z'
+      '2026-10-30T16:10:00Z',
     )
   })
 
   it.for([
     { served: '2026-10-30T16:10:00Z', expected: '2026-10-30T16:10:00Z' },
-    { served: undefined, expected: undefined }
+    { served: undefined, expected: undefined },
   ])(
     'takes the deadline the server serves when it re-serves a failed challenge ($served)',
     ({ served, expected }) => {
@@ -345,24 +346,24 @@ describe('reduceBillingOperation', () => {
           polled(pending({ kind: 'topup' }), {
             authentication_state: 'requires_action',
             authentication_deadline: '2026-10-30T15:40:00Z',
-            payment_intent_client_secret: 'pi_secret'
+            payment_intent_client_secret: 'pi_secret',
           }),
-          { type: 'challenge_started' }
+          { type: 'challenge_started' },
         ),
-        { type: 'challenge_settled', outcome: 'failed' }
+        { type: 'challenge_settled', outcome: 'failed' },
       )
 
       const reserved = polled(failed, {
         authentication_state: 'requires_action',
         payment_intent_client_secret: 'pi_secret',
-        ...(served === undefined ? {} : { authentication_deadline: served })
+        ...(served === undefined ? {} : { authentication_deadline: served }),
       })
 
       expect(reserved).toMatchObject({
         phase: 'pending',
-        authenticationDeadline: expected
+        authenticationDeadline: expected,
       })
-    }
+    },
   )
 
   it('clears the deadline when a hosted flow moves past a failed challenge and the server later omits both secret and deadline', () => {
@@ -373,46 +374,46 @@ describe('reduceBillingOperation', () => {
             authentication_state: 'requires_action',
             authentication_deadline: '2026-10-30T15:40:00Z',
             payment_intent_client_secret: 'pi_a',
-            action_url: 'https://billing.example/continue'
+            action_url: 'https://billing.example/continue',
           }),
-          { type: 'challenge_started' }
+          { type: 'challenge_started' },
         ),
-        { type: 'challenge_settled', outcome: 'failed' }
+        { type: 'challenge_settled', outcome: 'failed' },
       ),
       {
         type: 'presentation_switched',
         presentation: 'hosted',
-        hostedDestination: 'billing_web'
-      }
+        hostedDestination: 'billing_web',
+      },
     )
     const servedB = polled(hosted, {
       authentication_state: 'requires_action',
       authentication_deadline: '2026-10-30T16:10:00Z',
-      payment_intent_client_secret: 'pi_b'
+      payment_intent_client_secret: 'pi_b',
     })
 
     const secretless = polled(servedB, {
-      authentication_state: 'requires_action'
+      authentication_state: 'requires_action',
     })
 
     expect(hosted).toMatchObject({
       presentation: 'hosted',
-      actionUrl: 'https://billing.example/continue'
+      actionUrl: 'https://billing.example/continue',
     })
     expect(servedB).toMatchObject({
       phase: 'pending',
-      authenticationDeadline: '2026-10-30T16:10:00Z'
+      authenticationDeadline: '2026-10-30T16:10:00Z',
     })
     expect(secretless).toMatchObject({
       phase: 'pending',
-      authenticationDeadline: undefined
+      authenticationDeadline: undefined,
     })
   })
 
   it('drops the authentication deadline once the server settles the operation', () => {
     const served = polled(pending({ kind: 'topup' }), {
       authentication_state: 'requires_action',
-      authentication_deadline: '2026-10-30T15:40:00Z'
+      authentication_deadline: '2026-10-30T15:40:00Z',
     })
 
     const next = polled(served, { status: 'succeeded' })
@@ -422,7 +423,7 @@ describe('reduceBillingOperation', () => {
 
   it('reads a retryable failure served without a reason as a generic decline', () => {
     const failed = polled(pending(), {
-      authentication_state: 'failed_retryable'
+      authentication_state: 'failed_retryable',
     })
 
     expect(failed).toMatchObject({ declineReason: 'generic' })
@@ -433,42 +434,42 @@ describe('reduceBillingOperation', () => {
     const challenged = polled(pending(), {
       authentication_state: 'requires_action',
       payment_intent_client_secret: 'pi_secret',
-      action_url: 'https://billing.example/continue'
+      action_url: 'https://billing.example/continue',
     })
     const failed = reduceBillingOperation(
       reduceBillingOperation(challenged, { type: 'challenge_started' }),
-      { type: 'challenge_settled', outcome: 'failed' }
+      { type: 'challenge_settled', outcome: 'failed' },
     )
 
     const hosted = reduceBillingOperation(failed, {
       type: 'presentation_switched',
       presentation: 'hosted',
-      hostedDestination: 'billing_web'
+      hostedDestination: 'billing_web',
     })
     expect(hosted).toMatchObject({
       id: 'op-1',
       presentation: 'hosted',
       hostedDestination: 'billing_web',
       actionUrl: 'https://billing.example/continue',
-      challenge: { clientSecret: 'pi_secret', status: 'failed' }
+      challenge: { clientSecret: 'pi_secret', status: 'failed' },
     })
 
     const rolledBack = reduceBillingOperation(hosted, {
       type: 'presentation_switched',
-      presentation: 'embedded'
+      presentation: 'embedded',
     })
     expect(rolledBack).toMatchObject({
       id: 'op-1',
       presentation: 'embedded',
-      challenge: { clientSecret: 'pi_secret', status: 'required' }
+      challenge: { clientSecret: 'pi_secret', status: 'required' },
     })
     expect(rolledBack.hostedDestination).toBeUndefined()
     expect(
       reduceBillingOperation(hosted, {
         type: 'presentation_switched',
         presentation: 'hosted',
-        hostedDestination: 'billing_web'
-      })
+        hostedDestination: 'billing_web',
+      }),
     ).toBe(hosted)
   })
 })
@@ -476,7 +477,7 @@ describe('reduceBillingOperation', () => {
 describe('validateActionUrl', () => {
   it('accepts only absolute https links', () => {
     expect(validateActionUrl('https://billing.example/x')).toBe(
-      'https://billing.example/x'
+      'https://billing.example/x',
     )
     expect(validateActionUrl('http://billing.example/x')).toBeUndefined()
     expect(validateActionUrl('javascript:alert(1)')).toBeUndefined()
@@ -491,11 +492,11 @@ describe('BillingOperationIdentity', () => {
     kind: 'subscription',
     scope: SCOPE,
     observedAt: 1_000,
-    attemptStartedAt: 500
+    attemptStartedAt: 500,
   } as const
 
   function readDestination(
-    identity: BillingOperationIdentity
+    identity: BillingOperationIdentity,
   ): string | undefined {
     return identity.hostedDestination
   }
@@ -504,13 +505,13 @@ describe('BillingOperationIdentity', () => {
     const hosted: BillingOperationIdentity = {
       ...core,
       presentation: 'hosted',
-      hostedDestination: 'billing_web'
+      hostedDestination: 'billing_web',
     }
 
     // @ts-expect-error a hosted presentation without a destination
     const missing: BillingOperationIdentity = {
       ...core,
-      presentation: 'hosted'
+      presentation: 'hosted',
     }
 
     expect(readDestination(hosted)).toBe('billing_web')
@@ -524,7 +525,7 @@ describe('BillingOperationIdentity', () => {
       ...core,
       presentation: 'embedded',
       // @ts-expect-error an embedded presentation is served from no origin
-      hostedDestination: 'stripe'
+      hostedDestination: 'stripe',
     }
 
     expect(readDestination(embedded)).toBe('stripe')
@@ -533,8 +534,8 @@ describe('BillingOperationIdentity', () => {
         ...core,
         presentation: 'embedded',
         // @ts-expect-error the same conflict crossing a function boundary
-        hostedDestination: 'stripe'
-      })
+        hostedDestination: 'stripe',
+      }),
     ).toBe('stripe')
   })
 })
@@ -556,11 +557,11 @@ describe('BillingOpStatusSchema charge_breakdown', () => {
             kind: 'promotion',
             code: 'SAVE10',
             amount_off_cents: 100,
-            duration_in_months: 3
-          }
-        }
-      ]
-    }
+            duration_in_months: 3,
+          },
+        },
+      ],
+    },
   })
 
   it('reads every amount as a number', () => {
@@ -587,15 +588,15 @@ describe('BillingOpStatusSchema auto_top_up', () => {
         threshold_credits: 1000,
         target_credits: 5000,
         monthly_budget_cents: 2000,
-        monthly_budget_is_default: false
+        monthly_budget_is_default: false,
       },
-      auto_top_up_activation: 'on'
+      auto_top_up_activation: 'on',
     })
     expect(parsed.auto_top_up).toEqual({
       threshold_credits: 1000,
       target_credits: 5000,
       monthly_budget_cents: 2000,
-      monthly_budget_is_default: false
+      monthly_budget_is_default: false,
     })
     expect(parsed.auto_top_up_activation).toBe('on')
   })
@@ -610,11 +611,11 @@ describe('BillingOpStatusSchema auto_top_up', () => {
             target_credits: 5000,
             monthly_budget_cents: 2000,
             monthly_budget_is_default: false,
-            [field]: 2 ** 53
-          }
-        })
+            [field]: 2 ** 53,
+          },
+        }),
       )
       expect(parsed.success).toBe(false)
-    }
+    },
   )
 })

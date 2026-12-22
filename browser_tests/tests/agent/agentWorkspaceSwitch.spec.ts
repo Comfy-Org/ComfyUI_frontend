@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test'
 import {
   PERSONAL_WORKSPACE_NAME,
-  TEAM_WORKSPACE_NAME
+  TEAM_WORKSPACE_NAME,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { agentWorkspaceSwitcherTest as test } from '@e2e/tests/agent/agentWorkspaceSwitchFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Agent workspace switching', { tag: '@ui' }, () => {
   test('retires the old socket and recovers the panel under the new workspace identity', async ({
@@ -11,13 +11,13 @@ test.describe('Agent workspace switching', { tag: '@ui' }, () => {
     agentPanel,
     getAgentSocket,
     nextAgentSocket,
-    page
+    page,
   }) => {
     await agentPanel.open()
     await expect(agentPanel.composer).toBeVisible()
     const originalSocket = await getAgentSocket()
     expect(new URL(originalSocket.url()).searchParams.get('token')).toBe(
-      'mock-workspace-token-ws-personal'
+      'mock-workspace-token-ws-personal',
     )
     let originalSocketClosed = false
     originalSocket.onClose(() => {
@@ -27,7 +27,7 @@ test.describe('Agent workspace switching', { tag: '@ui' }, () => {
 
     await page.getByRole('button', { name: 'Current user' }).click()
     await expect(page.getByTestId('workspace-switcher-trigger')).toContainText(
-      PERSONAL_WORKSPACE_NAME
+      PERSONAL_WORKSPACE_NAME,
     )
     await page.getByTestId('workspace-switcher-trigger').click()
     await page
@@ -38,12 +38,12 @@ test.describe('Agent workspace switching', { tag: '@ui' }, () => {
     const replacementSocket = await replacementSocketOpened
     await expect.poll(() => originalSocketClosed).toBe(true)
     expect(new URL(replacementSocket.url()).searchParams.get('token')).toBe(
-      'mock-workspace-token-ws-team'
+      'mock-workspace-token-ws-team',
     )
     await expect
       .poll(() => agentIdentityReads)
       .toContainEqual({
-        workspaceId: 'ws-team'
+        workspaceId: 'ws-team',
       })
     await expect(agentPanel.composer).toBeVisible()
   })

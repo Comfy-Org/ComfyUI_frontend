@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { SkillPack } from '@/platform/skills/types'
 
@@ -13,7 +12,7 @@ const {
   buttonId,
   busy = false,
   disabled = false,
-  hasDraft = false
+  hasDraft = false,
 } = defineProps<{
   pack: SkillPack
   buttonId: string
@@ -37,13 +36,13 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t('agent.editWithAgent'),
     icon: 'icon-[lucide--astroid]',
     class: 'cursor-pointer',
-    command: () => emit('editWithAgent')
+    command: () => emit('editWithAgent'),
   },
   {
     label: t('agent.editManually'),
     icon: 'icon-[lucide--square-pen]',
     class: 'cursor-pointer',
-    command: () => emit('edit')
+    command: () => emit('edit'),
   },
   ...(hasDraft
     ? [
@@ -51,8 +50,8 @@ const menuItems = computed<MenuItem[]>(() => [
           label: t('agent.discardDraftChanges'),
           icon: 'icon-[lucide--undo-2]',
           class: 'cursor-pointer',
-          command: () => emit('discardDraft')
-        }
+          command: () => emit('discardDraft'),
+        },
       ]
     : []),
   { separator: true },
@@ -61,8 +60,8 @@ const menuItems = computed<MenuItem[]>(() => [
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
     class: 'cursor-pointer',
-    command: () => emit('delete')
-  }
+    command: () => emit('delete'),
+  },
 ])
 </script>
 

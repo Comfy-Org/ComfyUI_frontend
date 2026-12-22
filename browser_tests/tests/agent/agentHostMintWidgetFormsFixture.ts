@@ -1,10 +1,8 @@
-import type { Locator } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import type { Locator } from '@playwright/test'
 
 const PREVIEW_TYPE = 'PreviewAny'
 export const PREVIEW_NODE_ID = 711
@@ -24,7 +22,7 @@ const previewNodeDef: ComfyNodeDef = {
   input: { required: { source: ['*', {}] } },
   output: ['STRING'],
   output_is_list: [false],
-  output_name: ['STRING']
+  output_name: ['STRING'],
 }
 
 const comboNodeDef: ComfyNodeDef = {
@@ -36,19 +34,19 @@ const comboNodeDef: ComfyNodeDef = {
   output_node: false,
   input: {
     required: {
-      choice: ['COMBO', { multiselect: false, options: [] }]
-    }
+      choice: ['COMBO', { multiselect: false, options: [] }],
+    },
   },
   output: ['STRING', 'INT'],
   output_is_list: [false, false],
-  output_name: ['STRING', 'INDEX']
+  output_name: ['STRING', 'INDEX'],
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [PREVIEW_TYPE]: { widget_order: [] },
-    [COMBO_TYPE]: { widget_order: ['choice'] }
-  }
+    [COMBO_TYPE]: { widget_order: ['choice'] },
+  },
 }
 
 const seed: WorkflowJSON = {
@@ -64,7 +62,7 @@ const seed: WorkflowJSON = {
       inputs: [{ name: 'source', type: '*', link: null }],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: COMBO_NODE_ID,
@@ -79,25 +77,25 @@ const seed: WorkflowJSON = {
           name: 'choice',
           type: 'COMBO',
           widget: { name: 'choice' },
-          link: null
-        }
+          link: null,
+        },
       ],
       outputs: [
         { name: 'STRING', type: 'STRING', links: [] },
-        { name: 'INDEX', type: 'INT', links: [] }
+        { name: 'INDEX', type: 'INT', links: [] },
       ],
       properties: {},
       widgets_values: ['first', 0, 'first', 'second', 'third', ''],
       widgets_values_form: {
-        order: ['choice', 'index', 'option1', 'option2', 'option3', 'option4']
-      }
-    }
+        order: ['choice', 'index', 'option1', 'option2', 'option3', 'option4'],
+      },
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 interface HostMintWidgetForms {
@@ -122,20 +120,20 @@ export const hostMintWidgetFormsTest = agentTest.extend<{
       messageId: MESSAGE_ID,
       nodeDefs: {
         [PREVIEW_TYPE]: previewNodeDef,
-        [COMBO_TYPE]: comboNodeDef
+        [COMBO_TYPE]: comboNodeDef,
       },
       samplerNodeId: COMBO_NODE_ID,
       seed,
       threadId: THREAD_ID,
       visibleNodeId: PREVIEW_NODE_ID,
-      workflowId: WORKFLOW_ID
+      workflowId: WORKFLOW_ID,
     })
 
     await use({
       combo: rig.vueNodes.getNodeLocator(String(COMBO_NODE_ID)),
       missingWidgetReports,
       preview: rig.vueNodes.getNodeLocator(String(PREVIEW_NODE_ID)),
-      rig
+      rig,
     })
-  }
+  },
 })

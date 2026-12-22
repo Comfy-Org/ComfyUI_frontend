@@ -1,9 +1,8 @@
+import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
-import { fetchHistory } from '@comfyorg/api-client/jobs/fetchJobs'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { FirebaseError } from 'firebase/app'
 import type { Auth, User, UserCredential } from 'firebase/auth'
 import * as firebaseAuth from 'firebase/auth'
@@ -11,51 +10,52 @@ import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { i18n } from '@/i18n'
+import type { IdentityObserver } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { replayIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession,
+} from '@/platform/auth/desktopHost/desktopHostSession'
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   capturePreservedQuery,
-  clearPreservedQuery
+  clearPreservedQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import {
   isSurveyReplayRequested,
-  requestOnboardingReplay
+  requestOnboardingReplay,
 } from '@/platform/onboarding/onboardingReplay'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useDialogService } from '@/services/dialogService'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { api } from '@/scripts/api'
-import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   isStorageAvailable,
   registerWorkflowPersistence,
   releaseWorkflowStorageAuthFence,
-  resetStorageAvailable
+  resetStorageAvailable,
 } from '@/platform/workflow/persistence/base/storageIO'
-import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
-import {
-  startDesktopHostSession,
-  stopDesktopHostSession
-} from '@/platform/auth/desktopHost/desktopHostSession'
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
-import type { IdentityObserver } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { replayIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { getAccountStorageScope } from '@/platform/workflow/persistence/base/storageKeys'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+import { useDialogService } from '@/services/dialogService'
 
 const { mockDistributionTypes } = vi.hoisted(() => ({
   mockDistributionTypes: {
     isCloud: true,
     isDesktop: false,
-    DISTRIBUTION: 'cloud'
-  }
+    DISTRIBUTION: 'cloud',
+  },
 }))
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 type MockUser = Omit<User, 'getIdToken' | 'delete'> & {
@@ -89,7 +89,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/services/dialogService'))
 vi.mock<unknown>(
   import('@/platform/distribution/types'),
-  () => mockDistributionTypes
+  () => mockDistributionTypes,
 )
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -114,7 +114,7 @@ describe('useAuthStore', () => {
     uid: 'test-user-id',
     email: 'test@example.com',
     getIdToken: vi.fn().mockResolvedValue('mock-id-token'),
-    delete: vi.fn().mockResolvedValue(undefined)
+    delete: vi.fn().mockResolvedValue(undefined),
   } as Partial<User> as MockUser
 
   beforeEach(async () => {
@@ -122,7 +122,7 @@ describe('useAuthStore', () => {
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)
 
     vi.mocked(useDialogService, { partial: true }).mockReturnValue({
-      showErrorDialog: vi.fn()
+      showErrorDialog: vi.fn(),
     })
 
     vi.mocked(firebaseAuth.initializeAuth).mockReturnValue(mockAuth)
@@ -130,7 +130,7 @@ describe('useAuthStore', () => {
     const port = replayIdentityPort(() => mockUser)
     authStateCallback = port.emit
     vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
-      (_, callback) => port.register(callback as IdentityObserver)
+      (_, callback) => port.register(callback as IdentityObserver),
     )
 
     respondToFetch(CUSTOMERS_URL, createCustomerResponse)
@@ -143,7 +143,7 @@ describe('useAuthStore', () => {
     vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue(null)
     vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(null)
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: null
+      activeWorkspaceId: null,
     })
   })
 
@@ -166,7 +166,7 @@ describe('useAuthStore', () => {
     // First, cause an error
     const mockError = new Error('Invalid password')
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockRejectedValueOnce(
-      mockError
+      mockError,
     )
 
     try {
@@ -177,7 +177,7 @@ describe('useAuthStore', () => {
 
     // Now, succeed on next attempt
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValueOnce({
-      user: mockUser
+      user: mockUser,
     } as Partial<UserCredential> as UserCredential)
 
     await store.login('test@example.com', 'correct-password')
@@ -189,9 +189,9 @@ describe('useAuthStore', () => {
       {
         name: 'an account switch',
         next: () => ({ ...mockUser, uid: 'account-b' }),
-        revokes: 1
+        revokes: 1,
       },
-      { name: 'the same account again', next: () => mockUser, revokes: 0 }
+      { name: 'the same account again', next: () => mockUser, revokes: 0 },
     ])('revokes $revokes time(s) on $name', ({ next, revokes }) => {
       const revokeAll = vi
         .spyOn(partnerNodeTokens, 'revokeAll')
@@ -211,7 +211,7 @@ describe('useAuthStore', () => {
 
       expect(firebaseAuth.updatePassword).toHaveBeenCalledWith(
         mockUser,
-        'hunter22!!'
+        'hunter22!!',
       )
     })
 
@@ -220,7 +220,7 @@ describe('useAuthStore', () => {
 
       await expect(store.updatePassword('hunter22!!')).rejects.toMatchObject({
         name: 'AuthStoreError',
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
       expect(firebaseAuth.updatePassword).not.toHaveBeenCalled()
     })
@@ -230,22 +230,22 @@ describe('useAuthStore', () => {
     it('reports an unknown email as sent, so the reset form cannot be used to enumerate accounts', async () => {
       vi.mocked(firebaseAuth.sendPasswordResetEmail).mockRejectedValueOnce({
         code: 'auth/user-not-found',
-        message: 'Firebase: Error (auth/user-not-found).'
+        message: 'Firebase: Error (auth/user-not-found).',
       })
 
       await expect(
-        store.sendPasswordReset('ghost@example.com')
+        store.sendPasswordReset('ghost@example.com'),
       ).resolves.toBeUndefined()
     })
 
     it('still surfaces every other reset failure', async () => {
       vi.mocked(firebaseAuth.sendPasswordResetEmail).mockRejectedValueOnce({
         code: 'auth/network-request-failed',
-        message: 'Firebase: Error (auth/network-request-failed).'
+        message: 'Firebase: Error (auth/network-request-failed).',
       })
 
       await expect(
-        store.sendPasswordReset('user@example.com')
+        store.sendPasswordReset('user@example.com'),
       ).rejects.toMatchObject({ code: 'auth/network-request-failed' })
     })
   })
@@ -261,19 +261,49 @@ describe('useAuthStore', () => {
       const registeredByFirstMint = observedAuths().length
       expect(
         registeredByFirstMint,
-        'the store listener and the port both registered'
+        'the store listener and the port both registered',
       ).toBe(2)
       expect(
         new Set(observedAuths()),
-        'every observer, the port included, targets the one Auth instance; identity is not pushed from this store'
+        'every observer, the port included, targets the one Auth instance; identity is not pushed from this store',
       ).toEqual(new Set([mockAuth]))
 
       await useWorkspaceAuthStore().mintAtLogin()
 
       expect(
         observedAuths(),
-        'a later mint reuses the port the first one subscribed'
+        'a later mint reuses the port the first one subscribed',
       ).toHaveLength(registeredByFirstMint)
+    })
+  })
+
+  describe('account-scoped browser storage', () => {
+    it('scopes Cloud storage to whichever account is signed in', async () => {
+      expect(getAccountStorageScope()).toBe('test-user-id:personal')
+
+      authStateCallback(null)
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('unauthenticated:personal')
+
+      authStateCallback({ ...mockUser, uid: 'next-user-id' })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('next-user-id:personal')
+    })
+
+    it('keeps two API-key accounts apart when nobody is signed in', async () => {
+      authStateCallback(null)
+      const keys = useApiKeyAuthStore()
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-a',
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-a:personal')
+
+      keys.currentUser = fromPartial<NonNullable<typeof keys.currentUser>>({
+        id: 'key-account-b',
+      })
+      await nextTick()
+      expect(getAccountStorageScope()).toBe('key-account-b:personal')
     })
   })
 
@@ -281,7 +311,7 @@ describe('useAuthStore', () => {
     beforeEach(() => {
       authStateCallback(null)
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-api-key'
+        'X-API-KEY': 'test-api-key',
       })
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('test-api-key')
     })
@@ -300,31 +330,31 @@ describe('useAuthStore', () => {
       const request = store.createCustomer()
       await createRequestStarted
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(
-        'another-api-key'
+        'another-api-key',
       )
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'another-api-key'
+        'X-API-KEY': 'another-api-key',
       })
       resolveCreate(createCustomerResponse())
 
       await expect(request).rejects.toMatchObject({
         name: 'AuthStoreError',
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
     })
 
     const accountAFailureResponse = () =>
       Response.json(
         { message: 'account A backend error' },
-        { status: 500, statusText: 'Internal Server Error' }
+        { status: 500, statusText: 'Internal Server Error' },
       )
 
     const switchToAnotherApiKey = () => {
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(
-        'another-api-key'
+        'another-api-key',
       )
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'another-api-key'
+        'X-API-KEY': 'another-api-key',
       })
     }
 
@@ -345,7 +375,7 @@ describe('useAuthStore', () => {
       resolveCreate(accountAFailureResponse())
 
       await expect(request).rejects.toMatchObject({
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
     })
   })
@@ -354,7 +384,7 @@ describe('useAuthStore', () => {
     it('should login with valid credentials', async () => {
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
 
       const result = await store.login('test@example.com', 'password')
@@ -362,7 +392,7 @@ describe('useAuthStore', () => {
       expect(firebaseAuth.signInWithEmailAndPassword).toHaveBeenCalledWith(
         mockAuth,
         'test@example.com',
-        'password'
+        'password',
       )
       expect(result).toEqual(mockUserCredential)
       expect(store.loading).toBe(false)
@@ -371,17 +401,17 @@ describe('useAuthStore', () => {
     it('should handle login errors', async () => {
       const mockError = new Error('Invalid password')
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockRejectedValue(
-        mockError
+        mockError,
       )
 
       await expect(
-        store.login('test@example.com', 'wrong-password')
+        store.login('test@example.com', 'wrong-password'),
       ).rejects.toThrow('Invalid password')
 
       expect(firebaseAuth.signInWithEmailAndPassword).toHaveBeenCalledWith(
         mockAuth,
         'test@example.com',
-        'wrong-password'
+        'wrong-password',
       )
       expect(store.loading).toBe(false)
     })
@@ -390,7 +420,7 @@ describe('useAuthStore', () => {
       // Set up multiple login promises
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
 
       const loginPromise1 = store.login('user1@example.com', 'password1')
@@ -406,12 +436,12 @@ describe('useAuthStore', () => {
     it('throws instead of creating a customer when the ID token is unavailable right after sign-in', async () => {
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
       mockUser.getIdToken.mockResolvedValueOnce(undefined)
 
       await expect(store.login('test@example.com', 'password')).rejects.toThrow(
-        i18n.global.t('toastMessages.userNotAuthenticated')
+        i18n.global.t('toastMessages.userNotAuthenticated'),
       )
 
       expect(customerRequestBody()).toBeUndefined()
@@ -422,7 +452,7 @@ describe('useAuthStore', () => {
     it('should register a new user', async () => {
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
 
       const result = await store.register('new@example.com', 'password')
@@ -430,7 +460,7 @@ describe('useAuthStore', () => {
       expect(firebaseAuth.createUserWithEmailAndPassword).toHaveBeenCalledWith(
         mockAuth,
         'new@example.com',
-        'password'
+        'password',
       )
       expect(result).toEqual(mockUserCredential)
       expect(store.loading).toBe(false)
@@ -439,37 +469,37 @@ describe('useAuthStore', () => {
     it('should handle registration errors', async () => {
       const mockError = new Error('Email already in use')
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockRejectedValue(
-        mockError
+        mockError,
       )
 
       await expect(
-        store.register('existing@example.com', 'password')
+        store.register('existing@example.com', 'password'),
       ).rejects.toThrow('Email already in use')
 
       expect(firebaseAuth.createUserWithEmailAndPassword).toHaveBeenCalledWith(
         mockAuth,
         'existing@example.com',
-        'password'
+        'password',
       )
       expect(store.loading).toBe(false)
     })
 
     it('forwards the turnstile token to createCustomer as turnstile_token', async () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
 
       await store.register('new@example.com', 'password', 'turnstile-abc')
 
       expect(customerRequestBody()).toEqual({
         turnstile_token: 'turnstile-abc',
-        signup_source: 'cloud'
+        signup_source: 'cloud',
       })
     })
 
     it('omits turnstile_token when no turnstile token is provided', async () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
 
       await store.register('new@example.com', 'password')
@@ -482,14 +512,14 @@ describe('useAuthStore', () => {
         uid: 'completed-uid',
         email: 'completed@example.com',
         getIdToken: vi.fn().mockResolvedValue('completed-token'),
-        delete: vi.fn().mockResolvedValue(undefined)
+        delete: vi.fn().mockResolvedValue(undefined),
       } as Partial<User> as MockUser
       const switchedInUser = {
         uid: 'switched-uid',
-        getIdToken: vi.fn().mockResolvedValue('switched-token')
+        getIdToken: vi.fn().mockResolvedValue('switched-token'),
       } as Partial<User> as MockUser
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: completedUser
+        user: completedUser,
       } as Partial<UserCredential> as UserCredential)
       // Auth has already switched to another user by the time provisioning runs.
       authStateCallback(switchedInUser)
@@ -500,23 +530,23 @@ describe('useAuthStore', () => {
         expect.stringContaining('/customers'),
         expect.objectContaining({
           headers: expect.objectContaining({
-            Authorization: 'Bearer completed-token'
-          })
-        })
+            Authorization: 'Bearer completed-token',
+          }),
+        }),
       )
     })
 
     it('rolls back the orphaned Firebase user when customer creation fails', async () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
       // The server-side customer creation (where Turnstile is validated) fails.
       respondToFetch(CUSTOMERS_URL, () =>
-        Response.json({}, { status: 403, statusText: 'Forbidden' })
+        Response.json({}, { status: 403, statusText: 'Forbidden' }),
       )
 
       await expect(
-        store.register('new@example.com', 'password', 'turnstile-bad')
+        store.register('new@example.com', 'password', 'turnstile-bad'),
       ).rejects.toThrow()
 
       // The just-created user is deleted so the email is freed for retry.
@@ -525,30 +555,30 @@ describe('useAuthStore', () => {
 
     it('reports an orphaning rollback failure to telemetry', async () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
       mockUser.delete.mockRejectedValue(new Error('delete down'))
       respondToFetch(CUSTOMERS_URL, () =>
-        Response.json({}, { status: 403, statusText: 'Forbidden' })
+        Response.json({}, { status: 403, statusText: 'Forbidden' }),
       )
 
       await expect(
-        store.register('new@example.com', 'password', 'turnstile-bad')
+        store.register('new@example.com', 'password', 'turnstile-bad'),
       ).rejects.toThrow()
 
       expect(mockUser.delete).toHaveBeenCalledTimes(2)
       expect(
         mockReportError,
-        'a silently orphaned account bricks every retry with email-already-in-use and nobody learns'
+        'a silently orphaned account bricks every retry with email-already-in-use and nobody learns',
       ).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'auth',
-        errorType: 'auth_signup_rollback_failed'
+        errorType: 'auth_signup_rollback_failed',
       })
     })
 
     it('does not delete the user on a successful registration', async () => {
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
 
       await store.register('new@example.com', 'password')
@@ -560,14 +590,14 @@ describe('useAuthStore', () => {
       // Regression guard: the rollback must be scoped to register only — login
       // signs in an EXISTING user, so a customer hiccup must never delete it.
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue({
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential)
       respondToFetch(CUSTOMERS_URL, () =>
-        Response.json({}, { status: 403, statusText: 'Forbidden' })
+        Response.json({}, { status: 403, statusText: 'Forbidden' }),
       )
 
       await expect(
-        store.login('test@example.com', 'password')
+        store.login('test@example.com', 'password'),
       ).rejects.toThrow()
       expect(mockUser.delete).not.toHaveBeenCalled()
     })
@@ -593,8 +623,8 @@ describe('useAuthStore', () => {
         registerWorkflowPersistence({
           flush: () => {},
           cancel: () => {},
-          resumeAfterAbort
-        })
+          resumeAfterAbort,
+        }),
       )
 
       await expect(store.logout()).rejects.toThrow('Network error')
@@ -606,7 +636,7 @@ describe('useAuthStore', () => {
         surface: 'auth',
         errorType: 'failure_logging_out_user',
         level: 'warning',
-        tags: { outcome: 'degraded', persistence_resumed: true }
+        tags: { outcome: 'degraded', persistence_resumed: true },
       })
     })
 
@@ -627,7 +657,7 @@ describe('useAuthStore', () => {
         surface: 'auth',
         errorType: 'failure_logging_out_user',
         level: 'warning',
-        tags: { outcome: 'degraded', persistence_resumed: false }
+        tags: { outcome: 'degraded', persistence_resumed: false },
       })
     })
   })
@@ -635,24 +665,24 @@ describe('useAuthStore', () => {
   describe('sendPasswordReset', () => {
     it('delegates to Firebase with the given email', async () => {
       vi.mocked(firebaseAuth.sendPasswordResetEmail).mockResolvedValue(
-        undefined
+        undefined,
       )
 
       await store.sendPasswordReset('test@example.com')
 
       expect(firebaseAuth.sendPasswordResetEmail).toHaveBeenCalledWith(
         mockAuth,
-        'test@example.com'
+        'test@example.com',
       )
     })
 
     it('propagates errors from Firebase', async () => {
       vi.mocked(firebaseAuth.sendPasswordResetEmail).mockRejectedValue(
-        new Error('user not found')
+        new Error('user not found'),
       )
 
       await expect(
-        store.sendPasswordReset('missing@example.com')
+        store.sendPasswordReset('missing@example.com'),
       ).rejects.toThrow('user not found')
     })
   })
@@ -683,14 +713,14 @@ describe('useAuthStore', () => {
       mockUser.getIdToken.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveToken = resolve
-        })
+        }),
       )
       const tokenPromise = store.getIdToken()
       const nextUser = {
         ...mockUser,
         uid: 'different-user-id',
         email: 'different@example.com',
-        getIdToken: vi.fn().mockResolvedValue('different-user-token')
+        getIdToken: vi.fn().mockResolvedValue('different-user-token'),
       } as MockUser
 
       authStateCallback(nextUser)
@@ -704,18 +734,18 @@ describe('useAuthStore', () => {
       mockUser.getIdToken.mockReturnValueOnce(
         new Promise((_, reject) => {
           rejectToken = reject
-        })
+        }),
       )
       const tokenPromise = store.getIdToken()
       const nextUser = {
         ...mockUser,
         uid: 'different-user-id',
-        getIdToken: vi.fn().mockResolvedValue('different-user-token')
+        getIdToken: vi.fn().mockResolvedValue('different-user-token'),
       } as MockUser
 
       authStateCallback(nextUser)
       rejectToken(
-        new FirebaseError(firebaseAuth.AuthErrorCodes.USER_DISABLED, 'stale')
+        new FirebaseError(firebaseAuth.AuthErrorCodes.USER_DISABLED, 'stale'),
       )
 
       await expect(tokenPromise).resolves.toBeUndefined()
@@ -727,7 +757,7 @@ describe('useAuthStore', () => {
       // Setup mock for login
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
 
       // Login
@@ -765,7 +795,7 @@ describe('useAuthStore', () => {
       // Mock network failure (auth/network-request-failed error from Firebase)
       const networkError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
-        'mock error'
+        'mock error',
       )
 
       mockUser.getIdToken.mockRejectedValue(networkError)
@@ -781,7 +811,7 @@ describe('useAuthStore', () => {
       // Mock a non-network error using actual Firebase Auth error code
       const authError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.USER_DISABLED,
-        'User account is disabled.'
+        'User account is disabled.',
       )
 
       mockUser.getIdToken.mockRejectedValue(authError)
@@ -793,8 +823,8 @@ describe('useAuthStore', () => {
         authError,
         {
           title: i18n.global.t('errorDialog.defaultTitle'),
-          reportType: 'authenticationError'
-        }
+          reportType: 'authenticationError',
+        },
       )
       expect(token).toBeUndefined()
     })
@@ -809,7 +839,7 @@ describe('useAuthStore', () => {
       {
         name: 'a token minted now although a cached one exists',
         mint: async () => 'minted-token',
-        token: 'minted-token'
+        token: 'minted-token',
       },
       {
         name: 'the cached token when a new one cannot be minted',
@@ -817,11 +847,11 @@ describe('useAuthStore', () => {
           Promise.reject(
             new FirebaseError(
               firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
-              'offline'
-            )
+              'offline',
+            ),
           ),
-        token: 'cached-token'
-      }
+        token: 'cached-token',
+      },
     ])('returns $name', async ({ mint, token }) => {
       mockUser.getIdToken.mockImplementation(cachedUnless(mint))
 
@@ -831,23 +861,23 @@ describe('useAuthStore', () => {
     it('reports a mint that failed and fell back to the cached token', async () => {
       const offline = new FirebaseError(
         firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
-        'offline'
+        'offline',
       )
       mockUser.getIdToken.mockImplementation(
-        cachedUnless(() => Promise.reject(offline))
+        cachedUnless(() => Promise.reject(offline)),
       )
 
       await store.getFreshIdToken()
 
       expect(mockReportError).toHaveBeenCalledWith(offline, {
         surface: 'auth',
-        errorType: 'auth_id_token_refresh_failed'
+        errorType: 'auth_id_token_refresh_failed',
       })
     })
 
     it('leaves getIdToken on the cached token', async () => {
       mockUser.getIdToken.mockImplementation(
-        cachedUnless(async () => 'minted-token')
+        cachedUnless(async () => 'minted-token'),
       )
 
       await expect(store.getIdToken()).resolves.toBe('cached-token')
@@ -866,8 +896,8 @@ describe('useAuthStore', () => {
           () =>
             new Promise((resolve) => {
               finishMint = resolve
-            })
-        )
+            }),
+        ),
       )
       const token = store.getFreshIdToken()
 
@@ -887,7 +917,7 @@ describe('useAuthStore', () => {
       mockUser.getIdToken.mockReset()
       const networkError = new FirebaseError(
         firebaseAuth.AuthErrorCodes.NETWORK_REQUEST_FAILED,
-        'mock error'
+        'mock error',
       )
       mockUser.getIdToken.mockRejectedValue(networkError)
 
@@ -901,14 +931,14 @@ describe('useAuthStore', () => {
       it('should sign in with Google', async () => {
         const mockUserCredential = { user: mockUser }
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue(
-          mockUserCredential as Partial<UserCredential> as UserCredential
+          mockUserCredential as Partial<UserCredential> as UserCredential,
         )
 
         const result = await store.loginWithGoogle()
 
         expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
           mockAuth,
-          expect.any(firebaseAuth.GoogleAuthProvider)
+          expect.any(firebaseAuth.GoogleAuthProvider),
         )
         expect(result).toEqual(mockUserCredential)
         expect(store.loading).toBe(false)
@@ -916,7 +946,7 @@ describe('useAuthStore', () => {
 
       it('never sends a turnstile_token on the customer request (OAuth is exempt)', async () => {
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue({
-          user: mockUser
+          user: mockUser,
         } as Partial<UserCredential> as UserCredential)
 
         await store.loginWithGoogle()
@@ -929,12 +959,12 @@ describe('useAuthStore', () => {
         vi.mocked(firebaseAuth.signInWithPopup).mockRejectedValue(mockError)
 
         await expect(store.loginWithGoogle()).rejects.toThrow(
-          'Google authentication failed'
+          'Google authentication failed',
         )
 
         expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
           mockAuth,
-          expect.any(firebaseAuth.GoogleAuthProvider)
+          expect.any(firebaseAuth.GoogleAuthProvider),
         )
         expect(store.loading).toBe(false)
       })
@@ -942,26 +972,26 @@ describe('useAuthStore', () => {
 
     describe('finishing a closed popup’s late result', () => {
       const credential = {
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential
 
       it.for(['loginWithGoogle', 'loginWithGithub'] as const)(
         '%s finishes the handed-over credential without opening another popup',
         async (method) => {
           const result = await store[method]({
-            resumed: Promise.resolve(credential)
+            resumed: Promise.resolve(credential),
           })
 
           expect(result).toBe(credential)
           expect(firebaseAuth.signInWithPopup).not.toHaveBeenCalled()
           expect(customerRequestBody()).toEqual({ signup_source: 'cloud' })
           expect(useTelemetry()?.trackAuth).toHaveBeenCalledOnce()
-        }
+        },
       )
 
       it.for([
         ['loginWithGoogle', 'signInWithGoogle'],
-        ['loginWithGithub', 'signInWithGitHub']
+        ['loginWithGithub', 'signInWithGitHub'],
       ] as const)(
         '%s hands the popup options to the identity',
         async ([method, identityMethod]) => {
@@ -973,7 +1003,7 @@ describe('useAuthStore', () => {
           await store[method]({ popup })
 
           expect(signIn).toHaveBeenCalledWith(popup)
-        }
+        },
       )
     })
 
@@ -981,14 +1011,14 @@ describe('useAuthStore', () => {
       it('should sign in with Github', async () => {
         const mockUserCredential = { user: mockUser }
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue(
-          mockUserCredential as Partial<UserCredential> as UserCredential
+          mockUserCredential as Partial<UserCredential> as UserCredential,
         )
 
         const result = await store.loginWithGithub()
 
         expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
           mockAuth,
-          expect.any(firebaseAuth.GithubAuthProvider)
+          expect.any(firebaseAuth.GithubAuthProvider),
         )
         expect(result).toEqual(mockUserCredential)
         expect(store.loading).toBe(false)
@@ -996,7 +1026,7 @@ describe('useAuthStore', () => {
 
       it('never sends a turnstile_token on the customer request (OAuth is exempt)', async () => {
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue({
-          user: mockUser
+          user: mockUser,
         } as Partial<UserCredential> as UserCredential)
 
         await store.loginWithGithub()
@@ -1009,12 +1039,12 @@ describe('useAuthStore', () => {
         vi.mocked(firebaseAuth.signInWithPopup).mockRejectedValue(mockError)
 
         await expect(store.loginWithGithub()).rejects.toThrow(
-          'Github authentication failed'
+          'Github authentication failed',
         )
 
         expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
           mockAuth,
-          expect.any(firebaseAuth.GithubAuthProvider)
+          expect.any(firebaseAuth.GithubAuthProvider),
         )
         expect(store.loading).toBe(false)
       })
@@ -1024,24 +1054,24 @@ describe('useAuthStore', () => {
       '%s aborts provisioning with the explicit gate error when no ID token can be minted',
       async (method) => {
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue({
-          user: mockUser
+          user: mockUser,
         } as Partial<UserCredential> as UserCredential)
         mockUser.getIdToken.mockResolvedValue('')
 
         await expect(store[method]()).rejects.toThrow(
-          i18n.global.t('toastMessages.userNotAuthenticated')
+          i18n.global.t('toastMessages.userNotAuthenticated'),
         )
         expect(
           customerRequestBody(),
-          'provisioning must be gated on a mintable ID token, not attempted and left to fail downstream'
+          'provisioning must be gated on a mintable ID token, not attempted and left to fail downstream',
         ).toBeUndefined()
-      }
+      },
     )
 
     it('should handle concurrent social login attempts correctly', async () => {
       const mockUserCredential = { user: mockUser }
       vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue(
-        mockUserCredential as Partial<UserCredential> as UserCredential
+        mockUserCredential as Partial<UserCredential> as UserCredential,
       )
 
       const googleLoginPromise = store.loginWithGoogle()
@@ -1054,12 +1084,12 @@ describe('useAuthStore', () => {
 
     describe('sign-up telemetry OR logic', () => {
       const mockUserCredential = {
-        user: mockUser
+        user: mockUser,
       } as Partial<UserCredential> as UserCredential
 
       beforeEach(() => {
         vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue(
-          mockUserCredential
+          mockUserCredential,
         )
       })
 
@@ -1069,15 +1099,15 @@ describe('useAuthStore', () => {
           vi.mocked(firebaseAuth.getAdditionalUserInfo).mockReturnValue({
             isNewUser: true,
             providerId: 'google.com',
-            profile: null
+            profile: null,
           })
 
           await store[method]()
 
           expect(useTelemetry()?.trackAuth).toHaveBeenCalledWith(
-            expect.objectContaining({ is_new_user: true })
+            expect.objectContaining({ is_new_user: true }),
           )
-        }
+        },
       )
 
       it.for(['loginWithGoogle', 'loginWithGithub'] as const)(
@@ -1086,15 +1116,15 @@ describe('useAuthStore', () => {
           vi.mocked(firebaseAuth.getAdditionalUserInfo).mockReturnValue({
             isNewUser: false,
             providerId: 'google.com',
-            profile: null
+            profile: null,
           })
 
           await store[method]({ isNewUser: true })
 
           expect(useTelemetry()?.trackAuth).toHaveBeenCalledWith(
-            expect.objectContaining({ is_new_user: true })
+            expect.objectContaining({ is_new_user: true }),
           )
-        }
+        },
       )
 
       it.for(['loginWithGoogle', 'loginWithGithub'] as const)(
@@ -1103,15 +1133,15 @@ describe('useAuthStore', () => {
           vi.mocked(firebaseAuth.getAdditionalUserInfo).mockReturnValue({
             isNewUser: false,
             providerId: 'google.com',
-            profile: null
+            profile: null,
           })
 
           await store[method]()
 
           expect(useTelemetry()?.trackAuth).toHaveBeenCalledWith(
-            expect.objectContaining({ is_new_user: false })
+            expect.objectContaining({ is_new_user: false }),
           )
-        }
+        },
       )
 
       it.for(['loginWithGoogle', 'loginWithGithub'] as const)(
@@ -1122,9 +1152,9 @@ describe('useAuthStore', () => {
           await store[method]()
 
           expect(useTelemetry()?.trackAuth).toHaveBeenCalledWith(
-            expect.objectContaining({ is_new_user: false })
+            expect.objectContaining({ is_new_user: false }),
           )
-        }
+        },
       )
     })
   })
@@ -1133,37 +1163,37 @@ describe('useAuthStore', () => {
     const mockUserCredential = {
       user: mockUser,
       providerId: null,
-      operationType: 'signIn'
+      operationType: 'signIn',
     } satisfies UserCredential
 
     const preserveShareAuth = () => {
       capturePreservedQuery(
         PRESERVED_QUERY_NAMESPACES.SHARE_AUTH,
         { share: 'share-1' },
-        ['share']
+        ['share'],
       )
     }
 
     const expectShareAuthConsumed = () => {
       expect(
-        sessionStorage.getItem('Comfy.PreservedQuery.share_auth')
+        sessionStorage.getItem('Comfy.PreservedQuery.share_auth'),
       ).toBeNull()
     }
 
     beforeEach(() => {
       vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential
+        mockUserCredential,
       )
       vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValue(
-        mockUserCredential
+        mockUserCredential,
       )
       vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue(
-        mockUserCredential
+        mockUserCredential,
       )
       vi.mocked(firebaseAuth.getAdditionalUserInfo).mockReturnValue({
         isNewUser: true,
         providerId: 'google.com',
-        profile: null
+        profile: null,
       })
     })
 
@@ -1177,7 +1207,7 @@ describe('useAuthStore', () => {
         is_new_user: true,
         user_id: 'test-user-id',
         email: 'test@example.com',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
       expectShareAuthConsumed()
     })
@@ -1192,7 +1222,7 @@ describe('useAuthStore', () => {
         is_new_user: false,
         user_id: 'test-user-id',
         email: 'test@example.com',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
       expectShareAuthConsumed()
     })
@@ -1207,7 +1237,7 @@ describe('useAuthStore', () => {
         is_new_user: true,
         user_id: 'test-user-id',
         email: 'test@example.com',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
       expectShareAuthConsumed()
     })
@@ -1222,7 +1252,7 @@ describe('useAuthStore', () => {
         is_new_user: true,
         user_id: 'test-user-id',
         email: 'test@example.com',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
       expectShareAuthConsumed()
     })
@@ -1240,7 +1270,7 @@ describe('useAuthStore', () => {
 
       await expect(store.getAuthHeaderOrThrow()).rejects.toMatchObject({
         name: 'AuthStoreError',
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
     })
   })
@@ -1256,7 +1286,7 @@ describe('useAuthStore', () => {
 
       await expect(store.getFirebaseAuthHeaderOrThrow()).rejects.toMatchObject({
         name: 'AuthStoreError',
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
     })
   })
@@ -1273,14 +1303,14 @@ describe('useAuthStore', () => {
 
       expect(customerRequestBody()).toEqual({
         turnstile_token: 'token-xyz',
-        signup_source: 'cloud'
+        signup_source: 'cloud',
       })
     })
 
     it('should use API key auth when no Firebase user is present', async () => {
       authStateCallback(null)
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-api-key'
+        'X-API-KEY': 'test-api-key',
       })
 
       const result = await store.createCustomer()
@@ -1290,9 +1320,9 @@ describe('useAuthStore', () => {
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
-            'X-API-KEY': 'test-api-key'
-          })
-        })
+            'X-API-KEY': 'test-api-key',
+          }),
+        }),
       )
       expect(result).toEqual({ id: 'test-customer-id' })
     })
@@ -1305,9 +1335,9 @@ describe('useAuthStore', () => {
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
-            Authorization: 'Bearer mock-id-token'
-          })
-        })
+            Authorization: 'Bearer mock-id-token',
+          }),
+        }),
       )
       expect(result).toEqual({ id: 'test-customer-id' })
     })
@@ -1315,7 +1345,7 @@ describe('useAuthStore', () => {
     it('should not fall back to API key when Firebase token retrieval fails', async () => {
       mockUser.getIdToken.mockResolvedValue(undefined)
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-api-key'
+        'X-API-KEY': 'test-api-key',
       })
 
       await expect(store.createCustomer()).rejects.toThrow()
@@ -1333,7 +1363,7 @@ describe('useAuthStore', () => {
 
     it('carries the HTTP status on a non-ok response', async () => {
       vi.mocked(fetch).mockResolvedValueOnce(
-        new Response(null, { status: 422, statusText: 'Unprocessable Entity' })
+        new Response(null, { status: 422, statusText: 'Unprocessable Entity' }),
       )
 
       const error = await store.createCustomer().catch((e: unknown) => e)
@@ -1345,13 +1375,13 @@ describe('useAuthStore', () => {
       vi.mocked(fetch).mockResolvedValueOnce(
         Response.json(
           { code: 'sso_required', message: 'x', organization_id: 'org_1' },
-          { status: 403 }
-        )
+          { status: 403 },
+        ),
       )
 
       await expect(store.createCustomer()).rejects.toMatchObject({
         name: 'SsoRequiredAuthError',
-        organizationId: 'org_1'
+        organizationId: 'org_1',
       })
     })
 
@@ -1361,8 +1391,8 @@ describe('useAuthStore', () => {
       await expect(store.createCustomer()).rejects.toMatchObject({
         name: 'AuthStoreError',
         message: i18n.global.t('toastMessages.failedToCreateCustomer', {
-          error: 'No customer ID returned'
-        })
+          error: 'No customer ID returned',
+        }),
       })
     })
   })
@@ -1371,16 +1401,16 @@ describe('useAuthStore', () => {
     const accountB: MockUser = {
       ...mockUser,
       uid: 'account-b-id',
-      email: 'b@example.com'
+      email: 'b@example.com',
     }
 
     it.for([
       { change: 'a token refresh', apply: () => store.notifyTokenRefreshed() },
       {
         change: 'a direct account switch',
-        apply: () => authStateCallback(accountB)
+        apply: () => authStateCallback(accountB),
       },
-      { change: 'sign-out', apply: () => authStateCallback(null) }
+      { change: 'sign-out', apply: () => authStateCallback(null) },
     ])(
       'lets the next /jobs poll reach the server after $change',
       async ({ apply }) => {
@@ -1391,7 +1421,7 @@ describe('useAuthStore', () => {
         await fetchHistory(jobsFetch)
 
         expect(jobsFetch).toHaveBeenCalledTimes(2)
-      }
+      },
     )
   })
 
@@ -1404,10 +1434,10 @@ describe('useAuthStore', () => {
         workspace: {
           id: 'workspace-personal',
           name: 'Personal',
-          type: 'personal'
+          type: 'personal',
         },
         role: 'owner',
-        permissions: ['owner:*']
+        permissions: ['owner:*'],
       })
 
     it('re-mints the unified token instead of returning the cached one', async () => {
@@ -1417,7 +1447,7 @@ describe('useAuthStore', () => {
       await expect(store.getAuthToken()).resolves.toBe('cached-token')
       await expect(store.getAuthToken()).resolves.toBe('cached-token')
       await expect(store.getAuthToken({ forceRefresh: true })).resolves.toBe(
-        'reminted-token'
+        'reminted-token',
       )
     })
 
@@ -1427,11 +1457,11 @@ describe('useAuthStore', () => {
 
       respondToFetch(
         /\/auth\/token$/,
-        () => new Response(null, { status: 503 })
+        () => new Response(null, { status: 503 }),
       )
 
       await expect(
-        store.getAuthToken({ forceRefresh: true })
+        store.getAuthToken({ forceRefresh: true }),
       ).resolves.toBeUndefined()
     })
   })
@@ -1440,7 +1470,7 @@ describe('useAuthStore', () => {
     const accountB: MockUser = {
       ...mockUser,
       uid: 'account-b-id',
-      email: 'b@example.com'
+      email: 'b@example.com',
     }
 
     it('does not reset the socket on the initial sign-in', () => {
@@ -1473,13 +1503,13 @@ describe('useAuthStore', () => {
               accountASignal = options?.signal ?? undefined
               options?.onAuthHeader?.(true)
               resolveAccountA = resolve
-            })
+            }),
         )
         .mockImplementationOnce(async (_route, options) => {
           options?.onAuthHeader?.(true)
           return new Response(
             JSON.stringify({ subscription_required: false }),
-            { status: 200 }
+            { status: 200 },
           )
         })
 
@@ -1493,8 +1523,8 @@ describe('useAuthStore', () => {
       await refreshRemoteConfig()
       resolveAccountA?.(
         new Response(JSON.stringify({ subscription_required: true }), {
-          status: 200
-        })
+          status: 200,
+        }),
       )
       await accountARefresh
 
@@ -1543,7 +1573,7 @@ describe('useAuthStore in local/desktop distribution', () => {
     uid: 'local-user-id',
     email: 'local@example.com',
     getIdToken: vi.fn().mockResolvedValue('mock-id-token'),
-    delete: vi.fn().mockResolvedValue(undefined)
+    delete: vi.fn().mockResolvedValue(undefined),
   } as Partial<User> as MockUser
 
   beforeEach(async () => {
@@ -1557,7 +1587,7 @@ describe('useAuthStore in local/desktop distribution', () => {
     const port = replayIdentityPort(() => mockUser)
     authStateCallback = port.emit
     vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
-      (_, callback) => port.register(callback as IdentityObserver)
+      (_, callback) => port.register(callback as IdentityObserver),
     )
     vi.mocked(firebaseAuth.onIdTokenChanged).mockImplementation(() => vi.fn())
 
@@ -1577,7 +1607,7 @@ describe('useAuthStore in local/desktop distribution', () => {
 
   it('signs in with email through the same package identity path as cloud', async () => {
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValue({
-      user: mockUser
+      user: mockUser,
     } as Partial<UserCredential> as UserCredential)
 
     const result = await store.login('local@example.com', 'password')
@@ -1598,14 +1628,14 @@ describe('useAuthStore in local/desktop distribution', () => {
 
   it('signs in with Google through the same package identity path as cloud', async () => {
     vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValue({
-      user: mockUser
+      user: mockUser,
     } as Partial<UserCredential> as UserCredential)
 
     const result = await store.loginWithGoogle()
 
     expect(firebaseAuth.signInWithPopup).toHaveBeenCalledWith(
       mockAuth,
-      expect.any(firebaseAuth.GoogleAuthProvider)
+      expect.any(firebaseAuth.GoogleAuthProvider),
     )
     expect(result.user).toEqual(mockUser)
   })
@@ -1615,14 +1645,14 @@ describe('useAuthStore in local/desktop distribution', () => {
       uid: 'local-user-b',
       email: 'local-b@example.com',
       getIdToken: vi.fn().mockResolvedValue('mock-id-token-b'),
-      delete: vi.fn().mockResolvedValue(undefined)
+      delete: vi.fn().mockResolvedValue(undefined),
     } as Partial<User> as MockUser
 
     authStateCallback(accountB)
 
     expect(
       api.resetSocket,
-      'socket re-handshake is a cloud-only side effect (isCloud && identityChanged); local/desktop has no realtime socket to reset'
+      'socket re-handshake is a cloud-only side effect (isCloud && identityChanged); local/desktop has no realtime socket to reset',
     ).not.toHaveBeenCalled()
   })
 
@@ -1634,7 +1664,7 @@ describe('useAuthStore in local/desktop distribution', () => {
 
     expect(
       mintSpy,
-      'mintAtLogin is gated on isCloud; local/desktop has no Cloud workspace JWT to mint'
+      'mintAtLogin is gated on isCloud; local/desktop has no Cloud workspace JWT to mint',
     ).not.toHaveBeenCalled()
   })
 
@@ -1657,7 +1687,10 @@ describe('useAuthStore in local/desktop distribution', () => {
     Object.assign(teams, { activeWorkspaceId: 'ws-ready', initState: 'ready' })
     finishInitialization()
 
-    await expect(context).resolves.toEqual({ headers, workspaceId: 'ws-ready' })
+    await expect(context).resolves.toEqual({
+      headers,
+      workspaceId: 'ws-ready',
+    })
     expect(ensureHeader).toHaveBeenCalledWith('ws-ready')
   })
 
@@ -1667,24 +1700,24 @@ describe('useAuthStore in local/desktop distribution', () => {
       return {
         getState: vi.fn(async () => state),
         getWorkspaceToken: vi.fn(
-          async (_workspaceId: string): Promise<string | null> => 'host-token'
+          async (_workspaceId: string): Promise<string | null> => 'host-token',
         ),
         requestSignIn: vi.fn(async () => state),
         signOut: vi.fn(async (): Promise<DesktopHostAuthState> => ({
-          status: 'signed_out'
+          status: 'signed_out',
         })),
         onChanged: vi.fn((listener: (next: DesktopHostAuthState) => void) => {
           listeners.add(listener)
           return () => listeners.delete(listener)
         }),
         push: (next: DesktopHostAuthState) =>
-          listeners.forEach((listener) => listener(next))
+          listeners.forEach((listener) => listener(next)),
       }
     }
 
     beforeEach(() => {
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'stored-key'
+        'X-API-KEY': 'stored-key',
       })
     })
 
@@ -1695,7 +1728,7 @@ describe('useAuthStore in local/desktop distribution', () => {
         status: 'signed_in',
         userId: 'host-user',
         email: 'host@example.com',
-        workspaceId: 'ws-host'
+        workspaceId: 'ws-host',
       })
       await startDesktopHostSession(bridge)
 
@@ -1710,7 +1743,7 @@ describe('useAuthStore in local/desktop distribution', () => {
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual(hostHeader)
       await expect(store.getWorkspaceAuthContext()).resolves.toEqual({
         headers: hostHeader,
-        workspaceId: 'ws-host'
+        workspaceId: 'ws-host',
       })
       expect(bridge.getWorkspaceToken).toHaveBeenCalledWith('ws-host')
       expect(mockUser.getIdToken).not.toHaveBeenCalled()
@@ -1721,8 +1754,8 @@ describe('useAuthStore in local/desktop distribution', () => {
         hostBridge({
           status: 'signed_in',
           userId: 'host-user',
-          workspaceId: 'ws-host'
-        })
+          workspaceId: 'ws-host',
+        }),
       )
 
       await expect(store.getFreshIdToken()).resolves.toBe('host-token')
@@ -1740,7 +1773,7 @@ describe('useAuthStore in local/desktop distribution', () => {
       bridge.push({
         status: 'signed_in',
         userId: 'host-user',
-        workspaceId: 'ws-host'
+        workspaceId: 'ws-host',
       })
 
       await vi.waitFor(() => expect(initialize).toHaveBeenCalledOnce())
@@ -1755,8 +1788,8 @@ describe('useAuthStore in local/desktop distribution', () => {
         hostBridge({
           status: 'signed_in',
           userId: 'host-user',
-          workspaceId: 'ws-host'
-        })
+          workspaceId: 'ws-host',
+        }),
       )
       await nextTick()
       expect(initialize).not.toHaveBeenCalled()
@@ -1772,7 +1805,7 @@ describe('useAuthStore in local/desktop distribution', () => {
       const reset = vi.spyOn(teams, 'resetForIdentityChange')
       const clearWorkspace = vi.spyOn(
         useWorkspaceAuthStore(),
-        'clearWorkspaceContext'
+        'clearWorkspaceContext',
       )
       const initialize = vi.spyOn(teams, 'initialize').mockResolvedValue()
       const bridge = hostBridge({ status: 'signed_out' })
@@ -1781,14 +1814,14 @@ describe('useAuthStore in local/desktop distribution', () => {
       bridge.push({
         status: 'signed_in',
         userId: 'host-user',
-        workspaceId: 'ws-host'
+        workspaceId: 'ws-host',
       })
       await nextTick()
 
       expect(clearWorkspace).toHaveBeenCalled()
       expect(reset).toHaveBeenCalledOnce()
       expect(reset.mock.invocationCallOrder[0]).toBeLessThan(
-        initialize.mock.invocationCallOrder[0]
+        initialize.mock.invocationCallOrder[0],
       )
     })
 
@@ -1818,7 +1851,7 @@ describe('useAuthStore in local/desktop distribution', () => {
       bridge.getWorkspaceToken.mockReturnValueOnce(
         new Promise((resolve) => {
           release = resolve
-        })
+        }),
       )
       await startDesktopHostSession(bridge)
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
@@ -1832,41 +1865,41 @@ describe('useAuthStore in local/desktop distribution', () => {
 
     it.for([
       { name: 'matches', hostWorkspace: 'ws-a', expected: 'host-token' },
-      { name: 'differs', hostWorkspace: 'ws-b', expected: undefined }
+      { name: 'differs', hostWorkspace: 'ws-b', expected: undefined },
     ])(
       'uses the Desktop token for this tab only when its workspace $name',
       async ({ hostWorkspace, expected }) => {
         const bridge = hostBridge({ status: 'signed_in', userId: 'host-user' })
         bridge.getWorkspaceToken.mockImplementation(async (workspaceId) =>
-          workspaceId === hostWorkspace ? 'host-token' : null
+          workspaceId === hostWorkspace ? 'host-token' : null,
         )
         await startDesktopHostSession(bridge)
         Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
 
         await expect(store.getWorkspaceAuthToken()).resolves.toBe(expected)
         await expect(store.getWorkspaceAuthHeader()).resolves.toEqual(
-          expected ? { Authorization: `Bearer ${expected}` } : null
+          expected ? { Authorization: `Bearer ${expected}` } : null,
         )
         expect(bridge.getWorkspaceToken).toHaveBeenCalledWith('ws-a')
-      }
+      },
     )
 
     it('returns the workspace token or refuses, never another credential', async () => {
       const bridge = hostBridge({ status: 'signed_in', userId: 'host-user' })
       bridge.getWorkspaceToken.mockImplementation(async (workspaceId) =>
-        workspaceId === 'ws-a' ? 'host-token' : null
+        workspaceId === 'ws-a' ? 'host-token' : null,
       )
       await startDesktopHostSession(bridge)
 
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
       await expect(store.getWorkspaceAuthTokenOrThrow()).resolves.toBe(
-        'host-token'
+        'host-token',
       )
 
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
       await expect(store.getWorkspaceAuthTokenOrThrow()).rejects.toMatchObject({
         name: 'AuthStoreError',
-        message: i18n.global.t('toastMessages.userNotAuthenticated')
+        message: i18n.global.t('toastMessages.userNotAuthenticated'),
       })
     })
 
@@ -1901,7 +1934,7 @@ describe('useAuthStore in local/desktop distribution', () => {
     it('reports a failed logout when Desktop keeps its session', async () => {
       const signedIn: DesktopHostAuthState = {
         status: 'signed_in',
-        userId: 'host-user'
+        userId: 'host-user',
       }
       const bridge = hostBridge(signedIn)
       bridge.signOut.mockResolvedValue(signedIn)
@@ -1926,7 +1959,7 @@ describe('store construction order', () => {
     uid: 'construction-user-id',
     email: 'construction@example.com',
     getIdToken: vi.fn().mockResolvedValue('mock-id-token'),
-    delete: vi.fn().mockResolvedValue(undefined)
+    delete: vi.fn().mockResolvedValue(undefined),
   } as Partial<User> as MockUser
   const tokenResponse = {
     token: 'construction-token',
@@ -1934,12 +1967,12 @@ describe('store construction order', () => {
     user_id: 'uid-1',
     workspace: { id: 'workspace-personal', name: 'Personal', type: 'personal' },
     role: 'owner',
-    permissions: ['owner:*']
+    permissions: ['owner:*'],
   }
 
   beforeEach(() => {
     vi.mocked(useDialogService, { partial: true }).mockReturnValue({
-      showErrorDialog: vi.fn()
+      showErrorDialog: vi.fn(),
     })
     vi.mocked(firebaseAuth.initializeAuth).mockReturnValue(mockAuth)
     vi.mocked(firebaseAuth.onIdTokenChanged).mockImplementation(() => vi.fn())
@@ -1951,7 +1984,7 @@ describe('store construction order', () => {
   it('building the workspace store first subscribes its port and mints once Firebase delivers on its microtask', async () => {
     const port = replayIdentityPort(() => mockUser)
     vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
-      (_, callback) => port.register(callback as IdentityObserver)
+      (_, callback) => port.register(callback as IdentityObserver),
     )
 
     const workspaceAuth = useWorkspaceAuthStore()
@@ -1959,7 +1992,7 @@ describe('store construction order', () => {
 
     expect(
       port.observers.size,
-      'the authStore listener and the session client port'
+      'the authStore listener and the session client port',
     ).toBe(2)
     await expect(workspaceAuth.mintAtLogin()).resolves.toBe(true)
     expect(workspaceAuth.getUnifiedToken()).toBe('construction-token')
@@ -1980,17 +2013,17 @@ describe('a stored API key while Firebase restores the saved sign-in', () => {
   beforeEach(() => {
     firebaseObservers.length = 0
     vi.mocked(useDialogService, { partial: true }).mockReturnValue({
-      showErrorDialog: vi.fn()
+      showErrorDialog: vi.fn(),
     })
     vi.mocked(firebaseAuth.initializeAuth).mockReturnValue(
-      fromPartial<Auth>({ currentUser: null })
+      fromPartial<Auth>({ currentUser: null }),
     )
     vi.mocked(firebaseAuth.onIdTokenChanged).mockImplementation(() => vi.fn())
     vi.mocked(firebaseAuth.onAuthStateChanged).mockImplementation(
       (_, callback) => {
         firebaseObservers.push(callback as IdentityObserver)
         return vi.fn()
-      }
+      },
     )
   })
 
@@ -2013,7 +2046,7 @@ describe('a stored API key while Firebase restores the saved sign-in', () => {
   it('keeps the stored key when the first Firebase answer is that nobody is signed in', () => {
     storeHoldingAnEarlierKey()
     vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(
-      'earlier-account-key'
+      'earlier-account-key',
     )
 
     firebaseReports(null)

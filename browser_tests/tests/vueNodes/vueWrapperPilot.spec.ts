@@ -1,19 +1,20 @@
+import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   centerOnGraph,
   measureIdle,
-  measureLoad
+  measureLoad,
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 import {
   measurePanFlicks,
-  measureZoomSteps
+  measureZoomSteps,
 } from '@e2e/fixtures/utils/gesturePerf'
 
 async function captureLayout(comfyPage: ComfyPage, output: string) {
@@ -25,7 +26,7 @@ async function captureLayout(comfyPage: ComfyPage, output: string) {
       comfyPage,
       'load',
       createChainWorkflow(nodeCount),
-      'vue'
+      'vue',
     )
     await comfyPage.expectNodeCount(nodeCount)
     const elements =
@@ -44,15 +45,15 @@ async function captureLayout(comfyPage: ComfyPage, output: string) {
           viewport: page.viewportSize(),
           nodeCount,
           elements,
-          measurements
+          measurements,
         },
         null,
-        2
-      )
+        2,
+      ),
     )
     for (const m of measurements) {
       console.log(
-        `Layout diagnostic: ${m.name}; ${elements} graph elements after load; ${m.layouts} layouts (${m.layoutDurationMs.toFixed(1)} ms), ${m.styleRecalcs} style recalcs (${m.styleRecalcDurationMs.toFixed(1)} ms)`
+        `Layout diagnostic: ${m.name}; ${elements} graph elements after load; ${m.layouts} layouts (${m.layoutDurationMs.toFixed(1)} ms), ${m.styleRecalcs} style recalcs (${m.styleRecalcDurationMs.toFixed(1)} ms)`,
       )
     }
   } finally {
@@ -63,11 +64,11 @@ async function captureLayout(comfyPage: ComfyPage, output: string) {
 test(
   'observes the default workflow for wrapper mutations',
   {
-    tag: ['@vue-nodes', '@node', '@widget']
+    tag: ['@vue-nodes', '@node', '@widget'],
   },
   async ({ comfyPage }) => {
     const output = process.env.VUE_WRAPPER_PILOT_CAPTURE
-    if (!output) throw new Error('Run pnpm audit:vue-wrapper-mutations')
+    assert(output, 'Run pnpm audit:vue-wrapper-mutations')
     const measureLayout = process.env.VUE_WRAPPER_PILOT_LAYOUT === '1'
     if (measureLayout) test.setTimeout(180_000)
 
@@ -78,7 +79,7 @@ test(
     const modelSocket = sampler.getSlot('model')
     await expect(modelSocket).toBeVisible()
     await expect(
-      sampler.root.getByTestId('widget-layout-field-label').first()
+      sampler.root.getByTestId('widget-layout-field-label').first(),
     ).toBeVisible()
     await page.evaluate(async () => {
       await document.fonts.ready
@@ -88,7 +89,7 @@ test(
     const screenshot = await sampler.root.screenshot({
       path: `${output}.png`,
       animations: 'disabled',
-      caret: 'hide'
+      caret: 'hide',
     })
     const baselinePath = process.env.VUE_WRAPPER_PILOT_BASELINE
     const screenshotDifference = baselinePath
@@ -106,7 +107,7 @@ test(
             }
             const [a, b] = await Promise.all([
               decode(baseline),
-              decode(current)
+              decode(current),
             ])
             if (a.width !== b.width || a.height !== b.height) return 1
             let changed = 0
@@ -122,8 +123,8 @@ test(
           },
           [
             await readFile(baselinePath, 'base64'),
-            screenshot.toString('base64')
-          ]
+            screenshot.toString('base64'),
+          ],
         )
       : 0
     const initial = {
@@ -132,13 +133,13 @@ test(
         .evaluateAll((nodes) =>
           nodes.reduce(
             (count, node) => count + 1 + node.querySelectorAll('*').length,
-            0
-          )
+            0,
+          ),
         ),
       node: await sampler.boundingBox(),
       modelSocket: await modelSocket.boundingBox(),
       accessibility: await sampler.root.ariaSnapshot(),
-      screenshotDifference
+      screenshotDifference,
     }
 
     const label = sampler.root.getByText('model', { exact: true })
@@ -152,7 +153,7 @@ test(
 
     const collapseButton = sampler.root.getByRole('button', {
       name: 'Collapse',
-      exact: true
+      exact: true,
     })
     let collapse = false
     if (await collapseButton.isVisible()) {
@@ -162,7 +163,7 @@ test(
       const collapsed = !(await sampler.body.isVisible())
       const expandButton = sampler.root.getByRole('button', {
         name: 'Expand',
-        exact: true
+        exact: true,
       })
       if (collapsed && (await expandButton.isVisible())) {
         await expandButton.press('Enter')
@@ -175,5 +176,5 @@ test(
     if (measureLayout)
       await test.step('Collect layout diagnostics', () =>
         captureLayout(comfyPage, output))
-  }
+  },
 )

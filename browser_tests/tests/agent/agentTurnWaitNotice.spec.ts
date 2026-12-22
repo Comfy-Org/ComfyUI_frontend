@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
 import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
+import { expect } from '@playwright/test'
 
 const FRAME_RETRY_TIMEOUT = 15_000
 
 test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
   test('shows own-limit notice with limit copy, keeps Send enabled, persists dismiss across tab switch and remount, reappears on new episode, and clears on work', async ({
-    tabChats
+    tabChats,
   }) => {
     await test.step('own-limit wait shows fallback copy, hourglass row, and busy tab indicator', async () => {
       await tabChats.panel.sendMessage('Wait on own limit')
@@ -16,7 +15,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full' })
         await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          'Your agents are all busy. This starts when one of them finishes.'
+          'Your agents are all busy. This starts when one of them finishes.',
         )
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
@@ -27,14 +26,14 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.'
+          '4 agents are working. This starts when one of them finishes.',
         )
       }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 1 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '1 agent is working. This starts when it finishes.'
+          '1 agent is working. This starts when it finishes.',
         )
       }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
@@ -45,7 +44,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(tabChats.panel.sendButton).toBeEnabled()
       await tabChats.panel.sendButton.click()
       await expect(
-        tabChats.panel.composerStack.getByText('Follow-up while waiting')
+        tabChats.panel.composerStack.getByText('Follow-up while waiting'),
       ).toBeVisible()
       await expect(tabChats.panel.turnWaitNotice).toBeVisible()
     })
@@ -81,7 +80,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         tabChats.sendTurnStatus(0, { reason: 'queue_position', limit: 4 })
         await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.'
+          '4 agents are working. This starts when one of them finishes.',
         )
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
       }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
@@ -92,21 +91,21 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await expect(tabChats.panel.turnWaitNotice).toBeHidden()
       await expect(tabChats.panel.turnWaitStartingRow).toHaveCount(0)
       await expect(
-        tabChats.panel.conversation.getByText('First reply ready.')
+        tabChats.panel.conversation.getByText('First reply ready.'),
       ).toBeVisible()
 
       tabChats.complete(0)
       await expect(
         tabChats.panel.userMessageBubbles.filter({
-          hasText: 'Follow-up while waiting'
-        })
+          hasText: 'Follow-up while waiting',
+        }),
       ).toBeVisible()
       await expect(
-        tabChats.panel.conversation.getByText('Thinking...', { exact: true })
+        tabChats.panel.conversation.getByText('Thinking...', { exact: true }),
       ).toBeVisible()
       tabChats.sendDelta(0, 'Queued follow-up done.')
       await expect(
-        tabChats.panel.conversation.getByText('Queued follow-up done.')
+        tabChats.panel.conversation.getByText('Queued follow-up done.'),
       ).toBeVisible()
       tabChats.complete(0)
       await tabChats.panel.expectTurnSettled()
@@ -115,7 +114,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
   })
 
   test('shows row only for shared waits, suppresses wait surfaces during an open ask, and preserves wait across background stash and resume', async ({
-    tabChats
+    tabChats,
   }) => {
     await test.step('shared fleet and unknown wait reasons show hourglass row without composer notice', async () => {
       await tabChats.panel.sendMessage('Wait on shared capacity')
@@ -143,7 +142,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
     await test.step('an open ask card suppresses both wait surfaces', async () => {
       tabChats.sendAsk(0, 'ask-wait-suppression', 'Which style should I try?')
       await expect(
-        tabChats.panel.conversation.getByText('Which style should I try?')
+        tabChats.panel.conversation.getByText('Which style should I try?'),
       ).toBeVisible()
 
       await expect(async () => {
@@ -172,21 +171,21 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
       await tabChats.tab(0).click()
       await expect(tabChats.panel.turnWaitNotice).toBeVisible()
       await expect(tabChats.panel.turnWaitNotice).toHaveText(
-        '4 agents are working. This starts when one of them finishes.'
+        '4 agents are working. This starts when one of them finishes.',
       )
       await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
 
       await expect(async () => {
         tabChats.sendTurnStatus(1, { reason: 'turn_user_full', limit: 2 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
-          '4 agents are working. This starts when one of them finishes.'
+          '4 agents are working. This starts when one of them finishes.',
         )
       }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await tabChats.tab(1).click()
       await expect(tabChats.panel.turnWaitNotice).toBeVisible()
       await expect(tabChats.panel.turnWaitNotice).toHaveText(
-        '2 agents are working. This starts when one of them finishes.'
+        '2 agents are working. This starts when one of them finishes.',
       )
       await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
 

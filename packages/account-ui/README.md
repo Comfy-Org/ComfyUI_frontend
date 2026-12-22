@@ -51,7 +51,7 @@ import { BillingBanner } from '@comfyorg/account-ui/billing'
 import type {
   BillingBannerAction,
   BillingBannerCopy,
-  BillingBannerView
+  BillingBannerView,
 } from '@comfyorg/account-ui/billing'
 
 const copy: Pick<BillingBannerCopy, 'dismiss' | 'actions'> = {
@@ -65,8 +65,9 @@ const copy: Pick<BillingBannerCopy, 'dismiss' | 'actions'> = {
     choosePlan: 'Choose a plan',
     contactSales: 'Contact sales',
     finishPayment: 'Finish payment',
-    viewPlans: 'View on Plans'
-  }
+    viewPlans: 'View on Plans',
+    updateBillingAddress: 'Update billing address',
+  },
 }
 
 const view: BillingBannerView = {
@@ -74,7 +75,7 @@ const view: BillingBannerView = {
   title: 'Your account is on hold',
   body: 'Contact support to restore access.',
   action: 'contactSupport',
-  href: 'https://support.comfy.org'
+  href: 'https://support.comfy.org',
 }
 
 function onAction(action: BillingBannerAction) {

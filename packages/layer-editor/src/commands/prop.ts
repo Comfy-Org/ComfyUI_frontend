@@ -8,7 +8,7 @@ export class PropCommand<T> implements Command {
     private readonly set: (v: T) => void,
     private readonly before: T,
     private after: T,
-    private readonly mergeKey?: string
+    private readonly mergeKey?: string,
   ) {}
 
   apply(dir: Direction): void {
