@@ -24,6 +24,7 @@
     "src/platform/assets/components/AssetExportProgressDialog.vue",
     "src/platform/assets/components/AssetsListItem.vue",
     "src/platform/assets/components/ModelImportProgressDialog.vue",
+    "src/platform/assets/components/details/NodeOutputDetails.vue",
     "src/platform/assets/components/sidebar/AssetsSidebarTab.vue",
     "src/platform/assets/composables/useAssetBrowserDialog.ts",
     "src/platform/assets/composables/useAssetDownload.ts",
@@ -38,6 +39,7 @@
     "src/platform/assets/integration/createAssetWidget.ts",
     "src/platform/assets/integration/openModelLibraryBrowser.ts",
     "src/platform/assets/integration/resolveWidgetValueAsset.ts",
+    "src/platform/assets/integration/shownNodeOutput.ts",
     "src/platform/assets/integration/startModelNodeDragFromAsset.ts",
     "src/platform/assets/integration/useAssetsSidebarTab.ts",
     "src/platform/assets/integration/useModelLibrarySidebarTab.ts",
@@ -45,6 +47,7 @@
     "src/platform/assets/services/assetService.ts",
     "src/platform/assets/stores/assetDownloadStore.ts",
     "src/platform/assets/stores/assetsStore.ts",
+    "src/platform/assets/stores/nodeOutputDetailsStore.ts",
     "src/platform/assets/stores/useAssetSelectionStore.ts",
     "src/platform/assets/types/assetDownload.ts",
     "src/platform/assets/types/modelImport.ts",
@@ -56,6 +59,14 @@
     "src/platform/assets/utils/mediaIconUtil.ts"
   ],
   "characterizationScenarios": [
+    {
+      "name": "A canvas node resolves the output it shows to an asset and opens it in the details dialog",
+      "checks": [
+        "src/platform/assets/integration/shownNodeOutput.test.ts",
+        "src/platform/assets/stores/nodeOutputDetailsStore.test.ts",
+        "src/platform/assets/components/details/NodeOutputDetails.test.ts"
+      ]
+    },
     {
       "name": "Portable asset entries preserve normalized data, metadata, filtering, media ordering, import sources, selection, and query identity",
       "checks": [

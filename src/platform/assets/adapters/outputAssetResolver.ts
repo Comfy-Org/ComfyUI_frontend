@@ -17,6 +17,7 @@ const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
 type StoredOutputIdentity = {
   type: ResultItemType
+  assetId?: string
   hash?: string
 }
 
@@ -26,14 +27,14 @@ type WithStoredOutputIdentity = {
 
 function withStoredOutputIdentity(
   item: AssetItem,
-  { type, hash }: AugmentedResultItem,
+  { type, assetId, hash }: AugmentedResultItem,
 ): AssetItem {
   if (!type) return item
-  const identity: StoredOutputIdentity = { type, hash }
+  const identity: StoredOutputIdentity = { type, assetId, hash }
   return Object.assign(item, { [storedOutputIdentityKey]: identity })
 }
 
-/** Root and stored hash of the grouped output an expanded stack item was built from. */
+/** Root, asset ID and stored hash of the grouped output an expanded stack item was built from. */
 export function getStoredOutputIdentity(
   asset: AssetItem & WithStoredOutputIdentity,
 ): StoredOutputIdentity | undefined {

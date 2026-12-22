@@ -897,6 +897,7 @@ export const useAuthStore = defineStore('auth', () => {
     userId,
 
     // Actions
+    awaitUnifiedMint,
     login,
     loginWithCustomToken,
     register,

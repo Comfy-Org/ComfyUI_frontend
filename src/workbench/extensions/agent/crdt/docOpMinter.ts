@@ -174,6 +174,13 @@ export interface DocOpMinterDeps {
    * that input must be read again.
    */
   onDeferredLinkIntentEnded?(input: DeferredLinkInput): void
+  /** The bound workflow's id, or null when no workflow is bound. */
+  boundWorkflowId?(): string | null
+  /**
+   * Local edits on `workflowId`'s canvas were dropped before reaching its
+   * document, so the canvas holds edits the document lacks.
+   */
+  onWorkflowEditsDropped?(workflowId: string): void
 }
 
 /** The grown input a deferred link edit addressed. */
@@ -333,6 +340,7 @@ interface PendingGrownSlot {
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
+  workflowId: string | null
 }
 
 interface PendingWidgetValue {
@@ -824,6 +832,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onDeferredLinkIntentEnded?.(deferredLinkInput(state))
   }
 
+  function noteDroppedEdits(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0 && state.workflowId !== null)
+      deps.onWorkflowEditsDropped?.(state.workflowId)
+  }
+
   function pendingSlotKey(state: PendingGrownSlot): string {
     return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
   }
@@ -836,6 +849,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    const sameWorkflow =
+      state.workflowId !== null &&
+      state.workflowId === (deps.boundWorkflowId?.() ?? null)
+    if (sameWorkflow) noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -847,6 +864,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         boundRootGraphId,
         operations: state.deferred.map(({ kind }) => kind),
       },
+      reported,
+      {
+        slot_divergence: 'workflow_changed',
+        same_workflow:
+          state.workflowId === null ? 'unknown' : String(sameWorkflow),
+      },
     )
     return true
   }
@@ -857,6 +880,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    noteDroppedEdits(state)
     // The host applies a grow whose source it lacks as a delete-wins no-op,
     // so the slot never appears; that differs from a grow still in transit.
     const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
@@ -1945,6 +1969,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         since: performance.now(),
         sent: false,
         deferred: [],
+        workflowId:
+          deps.boundRootGraphId() === rootGraphId
+            ? (deps.boundWorkflowId?.() ?? null)
+            : null,
       },
     )
     retryGrownSlotsSoon()

@@ -149,7 +149,6 @@
 <script setup lang="ts">
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
-import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
@@ -161,11 +160,15 @@ import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
+import {
+  unrefElement,
+  useAsyncState,
+  useDebounceFn,
+  useElementVisibility,
+} from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
   computed,
-  defineAsyncComponent,
   onUnmounted,
   ref,
   toValue,
@@ -180,7 +183,6 @@ import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
 import {
   getAssetType,
   isGeneratedTempOutput,
@@ -208,15 +210,13 @@ import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
+import { openDedicatedViewer } from '@/platform/assets/integration/openDedicatedViewer'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import type { AssetSource } from '@/platform/assets/stores/useAssetSelectionStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import {
-  getAssetContentId,
-  getAssetViewUrl,
-} from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal,
@@ -232,18 +232,12 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import { useDialogStore } from '@/stores/dialogStore'
 import {
   getMediaTypeFromFilename,
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
 import { WrappedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
-
-const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
-)
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
@@ -392,7 +386,16 @@ const sortBy = ref<MediaAssetSortOption>('newest')
 const isServerSorted = computed(
   () => flags.assetsEnabled && flags.assetManagementEnabled,
 )
-const sortedAssets = useServerSortedAssets(activeTab, sortBy, isServerSorted)
+const serverSearch = ref('')
+const appliedServerSearch = computed(() =>
+  isServerSorted.value ? serverSearch.value : '',
+)
+const sortedAssets = useServerSortedAssets(
+  activeTab,
+  sortBy,
+  serverSearch,
+  isServerSorted,
+)
 const currentAssets = computed(
   () =>
     sortedAssets.value ??
@@ -468,8 +471,31 @@ const baseAssets = computed(() => {
 const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
   useMediaAssetFiltering(baseAssets, {
     sortBy,
-    isSorted: () => isServerSorted.value && !isInFolderView.value,
+    isServerQueried: () => isServerSorted.value && !isInFolderView.value,
   })
+
+const SERVER_SEARCH_DEBOUNCE_MS = 300
+const setServerSearch = useDebounceFn(
+  (search: string) => {
+    if (!isInFolderView.value) serverSearch.value = search
+  },
+  () => (searchQuery.value.trim() ? SERVER_SEARCH_DEBOUNCE_MS : 0),
+)
+
+watch(
+  activeTab,
+  () => {
+    searchQuery.value = ''
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => (isInFolderView.value ? undefined : searchQuery.value.trim()),
+  (search) => {
+    if (search !== undefined) void setServerSearch(search)
+  },
+  { flush: 'sync' },
+)
 
 const {
   assetItems: listViewAssetItems,
@@ -478,6 +504,7 @@ const {
   toggleStack: toggleListViewStack,
 } = useOutputStacks({
   assets: filteredAssets,
+  search: appliedServerSearch,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
@@ -562,7 +589,10 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
 )
 
 function opensInDetailsModal(asset: AssetItem): boolean {
-  return flags.assetManagementEnabled && isHostedInDetailsModal(asset)
+  return (
+    (flags.assetManagementEnabled || flags.lineagePanelEnabled) &&
+    isHostedInDetailsModal(asset)
+  )
 }
 
 const detailsAssets = computed(() =>
@@ -596,12 +626,15 @@ useProjectOutputsRefresh(
 watch(
   activeTab,
   () => {
-    searchQuery.value = ''
-    // Reset pagination state when tab changes
     if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true },
 )
+
+watch(appliedServerSearch, () => {
+  clearSelection()
+  hideContextMenu()
+})
 
 function handleAssetSelect(
   asset: AssetItem,
@@ -822,24 +855,6 @@ const handleBulkOpenWorkflow = async (assets: AssetItem[]) => {
 const handleBulkExportWorkflow = async (assets: AssetItem[]) => {
   await exportMultipleWorkflows(assets)
   clearSelection()
-}
-
-function openDedicatedViewer(asset: AssetItem): boolean {
-  if (isHdrImageFilename(asset.name)) {
-    openHdrViewer(getAssetViewUrl(asset))
-    return true
-  }
-  if (getMediaTypeFromFilename(asset.name) !== '3D') return false
-  useDialogStore().showDialog({
-    key: 'asset-3d-viewer',
-    title: getAssetDisplayName(asset),
-    component: Load3dViewerContent,
-    props: {
-      modelUrl: getAssetViewUrl(asset),
-    },
-    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
-  })
-  return true
 }
 
 async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
