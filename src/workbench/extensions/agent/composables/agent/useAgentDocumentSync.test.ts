@@ -10,7 +10,7 @@ import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/s
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
-import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -311,11 +311,11 @@ describe(useAgentDocumentSync, () => {
 
     function enableHighlight() {
       useRemoteConfigStore().acceptConfig(
-        { agent_edit_highlight_enabled: true },
+        { agent_highlight_enabled: true },
         false,
       )
       useAgentConversationStore().setThreadId('thread-1')
-      return useAgentEditHighlightStore()
+      return useAgentHighlightStore()
     }
 
     it("records this chat's edits for the open workflow until its document resets", () => {
@@ -364,7 +364,7 @@ describe(useAgentDocumentSync, () => {
         nodes: [node],
       })
 
-      expect(useAgentEditHighlightStore().run).toBeNull()
+      expect(useAgentHighlightStore().run).toBeNull()
     })
 
     it('sums up an edit that lands after the turn ended', () => {
@@ -384,7 +384,7 @@ describe(useAgentDocumentSync, () => {
     })
 
     it('follows edits only while the panel is open', () => {
-      const highlight = useAgentEditHighlightStore()
+      const highlight = useAgentHighlightStore()
       const { unmount } = setup()
       expect(highlight.isFollowing).toBe(true)
 

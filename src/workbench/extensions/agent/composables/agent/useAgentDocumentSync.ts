@@ -10,7 +10,7 @@ import {
   writeWorkflowDraftLineage,
 } from '@/platform/workflow/core/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
-import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -84,7 +84,7 @@ export function useAgentDocumentSync({
   const conversationStore = useAgentConversationStore()
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
-  const editHighlight = useAgentEditHighlightStore()
+  const agentHighlight = useAgentHighlightStore()
   const { flags } = useFeatureFlags()
 
   function isOpenThreadActor(actor: string | undefined): boolean {
@@ -92,10 +92,10 @@ export function useAgentDocumentSync({
     return threadId !== null && actor?.startsWith(`agent:${threadId}:`) === true
   }
 
-  editHighlight.isFollowing = true
-  if (isTurnIdle()) editHighlight.finishTurn()
+  agentHighlight.isFollowing = true
+  if (isTurnIdle()) agentHighlight.finishTurn()
   onScopeDispose(() => {
-    editHighlight.isFollowing = false
+    agentHighlight.isFollowing = false
   })
 
   const {
@@ -131,21 +131,21 @@ export function useAgentDocumentSync({
         const rootGraph = useApp().rootGraphOrUndefined
         if (
           !rootGraph ||
-          !flags.agentEditHighlightEnabled ||
+          !flags.agentHighlightEnabled ||
           !isOpenThreadActor(actor)
         )
           return
-        editHighlight.recordEdits({
+        agentHighlight.recordEdits({
           agent: { name: t('agent.title'), icon: 'icon-[lucide--astroid]' },
           rootGraphId: toRootGraphId(rootGraph.id),
           nodes,
         })
-        if (isTurnIdle()) editHighlight.finishTurn()
+        if (isTurnIdle()) agentHighlight.finishTurn()
       },
       onReset(workflowId) {
         graphActivity.resetWorkflow(workflowId)
         const rootGraph = useApp().rootGraphOrUndefined
-        if (rootGraph) editHighlight.resetWorkflow(toRootGraphId(rootGraph.id))
+        if (rootGraph) agentHighlight.resetWorkflow(toRootGraphId(rootGraph.id))
       },
       onLineageConfirmed({ workflowId, lineageSeq }) {
         const path = bindingStore.tabPathFor(workflowId)

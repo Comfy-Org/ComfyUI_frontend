@@ -53,7 +53,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
-import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
@@ -584,7 +584,7 @@ const executionStore = useExecutionStore()
 
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
-const editHighlight = useAgentEditHighlightStore()
+const agentHighlight = useAgentHighlightStore()
 useAgentGraphActivityPresentation({
   graph: () => canvasStore.currentGraph,
 })
@@ -1069,12 +1069,12 @@ watch(
     wasTurnActive = active
     if (active) {
       graphActivity.startTurn(turnId)
-      editHighlight.startTurn(turnId)
+      agentHighlight.startTurn(turnId)
       return
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      editHighlight.finishTurn()
+      agentHighlight.finishTurn()
       if (billingType.value === 'workspace') void refreshAgentBillingAfterTurn()
     }
   },

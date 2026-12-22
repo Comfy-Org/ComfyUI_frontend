@@ -21,7 +21,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
@@ -84,7 +84,7 @@ function setup(graph: LGraph = createTestRootGraph()) {
   render(AgentEditsOverlay, {
     global: { plugins: [testI18n] },
   })
-  const store = useAgentEditHighlightStore()
+  const store = useAgentHighlightStore()
   store.isFollowing = true
 
   async function frame() {
@@ -110,10 +110,10 @@ function at(id: number, subgraph: Subgraph | null = null): NodeLocatorId {
   return createNodeLocatorId(subgraph?.id ?? null, toNodeId(id))
 }
 
-function expectRingOn(canvas: LGraphCanvas, node: LGraphNode) {
+function expectOutlineOn(canvas: LGraphCanvas, node: LGraphNode) {
   const [x, y, width, height] = node.boundingRect
   const { offset, scale } = canvas.ds
-  expect(screen.getByTestId('agent-edit-ring')).toHaveStyle({
+  expect(screen.getByTestId('agent-highlight-outline')).toHaveStyle({
     left: `${(x + offset[0]) * scale - 4}px`,
     top: `${(y + offset[1]) * scale - 4}px`,
     width: `${width * scale + 8}px`,
@@ -122,7 +122,7 @@ function expectRingOn(canvas: LGraphCanvas, node: LGraphNode) {
 }
 
 const banner = () => screen.queryByTestId('agent-edits-banner')
-const ring = () => screen.queryByTestId('agent-edit-ring')
+const outline = () => screen.queryByTestId('agent-highlight-outline')
 
 describe('AgentEditsOverlay', () => {
   beforeEach(() => {
@@ -137,26 +137,26 @@ describe('AgentEditsOverlay', () => {
     expect(screen.queryByTestId('agent-edits-overlay')).toBeNull()
   })
 
-  it('rings and names each edited node in turn, with no banner while it is in view', async () => {
+  it('outlines and names each edited node in turn, with no banner while it is in view', async () => {
     const { graph, canvas, edit, settleView } = setup()
     const first = addNode(graph, 1, [200, 300])
     const second = addNode(graph, 2, [600, 300])
 
     await edit(at(1))
-    expectRingOn(canvas, first)
+    expectOutlineOn(canvas, first)
     expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
       'Comfy Agent',
     )
 
     await vi.advanceTimersByTimeAsync(60_000)
-    expectRingOn(canvas, first)
+    expectOutlineOn(canvas, first)
     await edit(at(2))
     await settleView()
-    expectRingOn(canvas, second)
+    expectOutlineOn(canvas, second)
     expect(banner()).toBeNull()
   })
 
-  it('swaps the ring for a summary of every edited node when the turn ends', async () => {
+  it('swaps the outline for a summary of every edited node when the turn ends', async () => {
     const { graph, edit, finishTurn, frame } = setup()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     addNode(graph, 1, [200, 300])
@@ -166,7 +166,7 @@ describe('AgentEditsOverlay', () => {
     await edit(at(1))
 
     await finishTurn()
-    expect(ring()).toBeNull()
+    expect(outline()).toBeNull()
     expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
 
     graph.remove(second)
@@ -185,7 +185,7 @@ describe('AgentEditsOverlay', () => {
     store.isFollowing = false
     await nextTick()
 
-    expect(ring()).toBeNull()
+    expect(outline()).toBeNull()
   })
 
   it('follows the canvas and drops the badge below half zoom', async () => {
@@ -196,16 +196,16 @@ describe('AgentEditsOverlay', () => {
     canvas.ds.scale = 0.5
     canvas.ds.offset = [40, 60]
     await frame()
-    expectRingOn(canvas, node)
+    expectOutlineOn(canvas, node)
     expect(screen.getByTestId('agent-edit-badge')).toBeInTheDocument()
 
     canvas.ds.scale = 0.49
     await frame()
-    expectRingOn(canvas, node)
+    expectOutlineOn(canvas, node)
     expect(screen.queryByTestId('agent-edit-badge')).toBeNull()
   })
 
-  it('removes the ring when the highlighted node is deleted', async () => {
+  it('removes the outline when the highlighted node is deleted', async () => {
     const { graph, edit, frame } = setup()
     const node = addNode(graph, 1, [300, 300])
     await edit(at(1))
@@ -213,7 +213,7 @@ describe('AgentEditsOverlay', () => {
     graph.remove(node)
     await frame()
 
-    expect(ring()).toBeNull()
+    expect(outline()).toBeNull()
     expect(banner()).toBeNull()
   })
 
@@ -223,12 +223,12 @@ describe('AgentEditsOverlay', () => {
     node.id = toNodeId(1)
     graph.add(node)
     await edit(at(1))
-    expect(ring()).toBeNull()
+    expect(outline()).toBeNull()
     expect(banner()).toBeNull()
 
     place(node, [300, 300])
     await frame()
-    expectRingOn(canvas, node)
+    expectOutlineOn(canvas, node)
   })
 
   it('shows nothing on another workflow whose nodes share the same ids', async () => {
@@ -240,11 +240,11 @@ describe('AgentEditsOverlay', () => {
 
     canvas.setGraph(other)
     await frame()
-    expect(ring()).toBeNull()
+    expect(outline()).toBeNull()
 
     canvas.setGraph(graph)
     await frame()
-    expectRingOn(canvas, node)
+    expectOutlineOn(canvas, node)
   })
 
   describe('off-screen edits', () => {
@@ -260,7 +260,7 @@ describe('AgentEditsOverlay', () => {
 
       await edit(at(2))
       await settleView()
-      expectRingOn(canvas, near)
+      expectOutlineOn(canvas, near)
       expect(banner()).toBeInTheDocument()
       expect(banner()).not.toHaveTextContent('off screen')
 
@@ -328,25 +328,25 @@ describe('AgentEditsOverlay', () => {
       }
     }
 
-    it('rings the subgraph node for an edit one level down', async () => {
+    it('outlines the subgraph node for an edit one level down', async () => {
       const { root, outer, outerHost } = nestedWorkflow()
       const { canvas, edit } = setup(root)
 
       await edit(at(21, outer))
 
-      expectRingOn(canvas, outerHost)
+      expectOutlineOn(canvas, outerHost)
       expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
         'Comfy Agent',
       )
     })
 
-    it('rings the outermost subgraph node for an edit in a nested subgraph', async () => {
+    it('outlines the outermost subgraph node for an edit in a nested subgraph', async () => {
       const { root, inner, outerHost } = nestedWorkflow()
       const { canvas, edit } = setup(root)
 
       await edit(at(30, inner))
 
-      expectRingOn(canvas, outerHost)
+      expectOutlineOn(canvas, outerHost)
     })
 
     it('moves to the right node at once while entering and leaving', async () => {
@@ -357,19 +357,19 @@ describe('AgentEditsOverlay', () => {
 
       canvas.setGraph(outer)
       await nextTick()
-      expectRingOn(canvas, innerHost)
+      expectOutlineOn(canvas, innerHost)
 
       canvas.setGraph(inner)
       await nextTick()
-      expectRingOn(canvas, innerNode)
+      expectOutlineOn(canvas, innerNode)
 
       canvas.setGraph(outer)
       await nextTick()
-      expectRingOn(canvas, innerHost)
+      expectOutlineOn(canvas, innerHost)
 
       canvas.setGraph(root)
       await nextTick()
-      expectRingOn(canvas, outerHost)
+      expectOutlineOn(canvas, outerHost)
     })
 
     it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {
@@ -381,7 +381,7 @@ describe('AgentEditsOverlay', () => {
 
       await edit(at(1))
       await settleView()
-      expect(ring()).toBeNull()
+      expect(outline()).toBeNull()
       expect(banner()).toHaveTextContent(
         'Comfy Agent is editing outside this subgraph',
       )

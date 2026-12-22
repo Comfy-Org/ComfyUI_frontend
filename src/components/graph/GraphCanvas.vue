@@ -32,7 +32,7 @@
       @dispose="onLinkOverlayDispose"
     />
     <AgentEditsOverlay
-      v-if="comfyAppReady && flags.agentEditHighlightEnabled && !linearMode"
+      v-if="comfyAppReady && flags.agentHighlightEnabled && !linearMode"
     />
     <template v-if="comfyAppReady && openSubgraph && !linearMode">
       <SubgraphIoPanel

@@ -110,7 +110,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   cancellation_survey_id?: string
   'agent-in-app-experience'?: boolean
   'Comfy.Agent.CrdtDebug'?: boolean
-  agent_edit_highlight_enabled?: boolean
+  agent_highlight_enabled?: boolean
   partner_node_governance_enabled?: boolean
   /** Kill switch for the local partner-nodes run gate; defaults on client-side. */
   partner_run_gate_enabled?: boolean

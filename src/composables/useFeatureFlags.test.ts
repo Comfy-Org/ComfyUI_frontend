@@ -73,10 +73,10 @@ describe('useFeatureFlags', () => {
     { value: true, enabled: true },
   ])('resolves the agent edit highlight: $value', ({ value, enabled }) => {
     useRemoteConfigStore().acceptConfig(
-      { agent_edit_highlight_enabled: value },
+      { agent_highlight_enabled: value },
       false,
     )
-    expect(useFeatureFlags().flags.agentEditHighlightEnabled).toBe(enabled)
+    expect(useFeatureFlags().flags.agentHighlightEnabled).toBe(enabled)
   })
 
   afterEach(() => {

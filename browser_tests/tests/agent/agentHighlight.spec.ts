@@ -25,7 +25,7 @@ import { expect } from '@playwright/test'
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
-const RING_GAP = 4
+const OUTLINE_GAP = 4
 const MESSAGE_ID = '14140000-0000-4000-8000-000000000002'
 const THREAD_ID = '14140000-0000-4000-8000-000000000003'
 const COMFY_AGENT = `agent:${THREAD_ID}:${MESSAGE_ID}`
@@ -49,7 +49,7 @@ async function openWorkflow(
   await page.setViewportSize({ width: 1920, height: 1080 })
   await bootAgentApp(page, true, {
     onboardingCompleted: true,
-    features: { agent_edit_highlight_enabled: highlightEnabled },
+    features: { agent_highlight_enabled: highlightEnabled },
     settings: { 'Comfy.VueNodes.Enabled': vueNodes },
     objectInfo: agentSubgraphNodeDefs,
     beforeNavigate: async (page) => {
@@ -108,33 +108,33 @@ function addSourceNode(host: HostDoc, pos: [number, number]) {
   )
 }
 
-function ringMisfit(page: Page, nodeId: string): Promise<number> {
+function outlineMisfit(page: Page, nodeId: string): Promise<number> {
   return page.evaluate(
     ({ nodeId, gap }) => {
       const { canvas } = window.app!
       const node = canvas.graph?.nodes.find(({ id }) => String(id) === nodeId)
-      const ring = document
-        .querySelector('[data-testid="agent-edit-ring"]')
+      const outline = document
+        .querySelector('[data-testid="agent-highlight-outline"]')
         ?.getBoundingClientRect()
-      if (!node || !ring) return Infinity
+      if (!node || !outline) return Infinity
       const [x, y, width, height] = node.boundingRect
       const { offset, scale } = canvas.ds
       const element = canvas.canvas.getBoundingClientRect()
       const left = element.left + (x + offset[0]) * scale - gap
       const top = element.top + (y + offset[1]) * scale - gap
       return Math.max(
-        Math.abs(ring.left - left),
-        Math.abs(ring.top - top),
-        Math.abs(ring.width - width * scale - gap * 2),
-        Math.abs(ring.height - height * scale - gap * 2),
+        Math.abs(outline.left - left),
+        Math.abs(outline.top - top),
+        Math.abs(outline.width - width * scale - gap * 2),
+        Math.abs(outline.height - height * scale - gap * 2),
       )
     },
-    { nodeId, gap: RING_GAP },
+    { nodeId, gap: OUTLINE_GAP },
   )
 }
 
-async function expectRingOn(page: Page, nodeId: string): Promise<void> {
-  await expect.poll(() => ringMisfit(page, nodeId)).toBeLessThan(1)
+async function expectOutlineOn(page: Page, nodeId: string): Promise<void> {
+  await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
 }
 
 function cameraOf(page: Page) {
@@ -145,7 +145,7 @@ function cameraOf(page: Page) {
 }
 
 test.describe(
-  'Agent edit highlight',
+  'Agent highlight',
   { tag: ['@cloud', '@agent', '@canvas', '@subgraph'] },
   () => {
     test.describe.configure({ timeout: 60_000 })
@@ -160,7 +160,7 @@ test.describe(
 
         socket.send(addSourceNode(host, [700, 320]))
 
-        await expectRingOn(page, SOURCE_ID)
+        await expectOutlineOn(page, SOURCE_ID)
         await expect(page.getByTestId('agent-edit-badge')).toHaveText(
           'Comfy Agent',
         )
@@ -176,14 +176,14 @@ test.describe(
 
       await test.step('from outside, the subgraph node is marked', async () => {
         socket.send(editInteriorText(host, 'a lighthouse at dawn'))
-        await expectRingOn(page, HOST_ID)
+        await expectOutlineOn(page, HOST_ID)
       })
 
       await test.step('inside, the edited node itself is marked', async () => {
         await nodes.enterSubgraph(HOST_ID)
         await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
         socket.send(editInteriorText(host, 'a lighthouse at dusk'))
-        await expectRingOn(page, INTERIOR_ID)
+        await expectOutlineOn(page, INTERIOR_ID)
       })
     })
 
@@ -225,7 +225,7 @@ test.describe(
       )
       await banner.getByRole('button', { name: 'View' }).click()
       await expect(nodes.getNodeLocator(SOURCE_ID)).toBeInViewport()
-      await expectRingOn(page, SOURCE_ID)
+      await expectOutlineOn(page, SOURCE_ID)
     })
 
     test('shows nothing while the flag is off', async ({ page }) => {
@@ -258,7 +258,7 @@ conversationTest.describe(
     conversationTest.describe.configure({ timeout: 90_000 })
     conversationTest.use({
       conversationCase: 'agent-rec-three-sequential-adds',
-      editHighlightEnabled: true,
+      agentHighlightEnabled: true,
     })
 
     conversationTest(
@@ -269,7 +269,7 @@ conversationTest.describe(
 
         const banner = page.getByRole('status').filter({ hasText: 'edited' })
         await expect(banner).toContainText('Comfy Agent edited 3 nodes')
-        await expect(page.getByTestId('agent-edit-ring')).toBeHidden()
+        await expect(page.getByTestId('agent-highlight-outline')).toBeHidden()
         await expect(page.getByTestId('agent-graph-added-toast')).toBeHidden()
         await expect(page.getByTestId('minimap-container')).toHaveAttribute(
           'aria-label',

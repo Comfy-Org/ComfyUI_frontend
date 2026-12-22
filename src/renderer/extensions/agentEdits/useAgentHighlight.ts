@@ -9,8 +9,8 @@ import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { unionBox } from '@/lib/litegraph/src/utils/arrange'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { AgentEditRun } from '@/stores/agentEditHighlightStore'
-import { useAgentEditHighlightStore } from '@/stores/agentEditHighlightStore'
+import type { AgentEditRun } from '@/stores/agentHighlightStore'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 
 import type { ScreenRect } from './agentEditGeometry'
 import {
@@ -27,7 +27,11 @@ const CHROME_MAX_AGE_MS = 250
 type EditPlace = 'inView' | 'offScreen' | 'outsideSubgraph'
 
 interface HighlightView {
-  ring: { agent: AgentEditRun['agent']; rect: ScreenRect; scale: number } | null
+  outline: {
+    agent: AgentEditRun['agent']
+    rect: ScreenRect
+    scale: number
+  } | null
   banner: {
     agent: AgentEditRun['agent']
     phase: AgentEditRun['phase']
@@ -36,12 +40,12 @@ interface HighlightView {
   } | null
 }
 
-const NOTHING_SHOWN: HighlightView = { ring: null, banner: null }
+const NOTHING_SHOWN: HighlightView = { outline: null, banner: null }
 
-export function useAgentEditHighlight() {
+export function useAgentHighlight() {
   const canvasStore = useCanvasStore()
   const settingStore = useSettingStore()
-  const store = useAgentEditHighlightStore()
+  const store = useAgentHighlightStore()
   const { openGraphOf } = useFocusNode()
   const motionPreference = usePreferredReducedMotion()
 
@@ -91,7 +95,7 @@ export function useAgentEditHighlight() {
     trackCamera(canvas)
     view.value =
       run.phase === 'finished'
-        ? { ring: null, banner: finishedBanner(graph, run) }
+        ? { outline: null, banner: finishedBanner(graph, run) }
         : workingView(canvas, graph, run)
   }
 
@@ -113,7 +117,7 @@ export function useAgentEditHighlight() {
     const { place, rect } = locateLatest(canvas, graph, run)
     if (place !== 'inView' && !viewSettling.isPending.value) store.showBanner()
     return {
-      ring: rect && { agent, rect, scale: canvas.ds.scale },
+      outline: rect && { agent, rect, scale: canvas.ds.scale },
       banner: store.run?.showsBanner
         ? { agent, phase, place, count: editedNodes(graph, run).length }
         : null,

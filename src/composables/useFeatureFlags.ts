@@ -458,10 +458,10 @@ export function useFeatureFlags() {
         remoteConfig()['Comfy.Agent.CrdtDebug'],
       )
     },
-    get agentEditHighlightEnabled() {
+    get agentHighlightEnabled() {
       return resolveStrictBooleanFlag(
-        ServerFeatureFlag.AGENT_EDIT_HIGHLIGHT_ENABLED,
-        remoteConfig().agent_edit_highlight_enabled,
+        ServerFeatureFlag.AGENT_HIGHLIGHT_ENABLED,
+        remoteConfig().agent_highlight_enabled,
       )
     },
     get agentInAppExperienceEnabled() {
@@ -545,8 +545,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
-      [ServerFeatureFlag.AGENT_EDIT_HIGHLIGHT_ENABLED]:
-        flags.agentEditHighlightEnabled,
+      [ServerFeatureFlag.AGENT_HIGHLIGHT_ENABLED]: flags.agentHighlightEnabled,
       [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,

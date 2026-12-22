@@ -1,24 +1,24 @@
 <template>
   <div
-    v-if="view.ring"
+    v-if="view.outline"
     class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
     data-testid="agent-edits-overlay"
   >
     <div
       class="absolute border-2 border-foreground/40"
-      :style="ringStyle(view.ring)"
-      data-testid="agent-edit-ring"
+      :style="outlineStyle(view.outline)"
+      data-testid="agent-highlight-outline"
     >
       <Tag
-        v-if="view.ring.scale >= BADGE_MIN_SCALE"
+        v-if="view.outline.scale >= BADGE_MIN_SCALE"
         shape="rounded"
-        :label="view.ring.agent.name"
+        :label="view.outline.agent.name"
         class="absolute bottom-full left-0 mb-1.5"
         data-testid="agent-edit-badge"
       >
         <template #icon>
           <i
-            :class="cn(view.ring.agent.icon, 'size-3.5 shrink-0')"
+            :class="cn(view.outline.agent.icon, 'size-3.5 shrink-0')"
             aria-hidden="true"
           />
         </template>
@@ -86,14 +86,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ScreenRect } from './agentEditGeometry'
-import { useAgentEditHighlight } from './useAgentEditHighlight'
+import { useAgentHighlight } from './useAgentHighlight'
 
-const RING_GAP = 4
+const OUTLINE_GAP = 4
 const NODE_RADIUS = 12
 const BADGE_MIN_SCALE = 0.5
 
 const { t } = useI18n()
-const { view, goToEdits, dismiss } = useAgentEditHighlight()
+const { view, goToEdits, dismiss } = useAgentHighlight()
 
 const isFinished = computed(() => view.value.banner?.phase === 'finished')
 const title = computed(() => {
@@ -109,13 +109,13 @@ const title = computed(() => {
   }[banner.place]
 })
 
-function ringStyle({ rect, scale }: { rect: ScreenRect; scale: number }) {
+function outlineStyle({ rect, scale }: { rect: ScreenRect; scale: number }) {
   return {
-    left: `${rect.x - RING_GAP}px`,
-    top: `${rect.y - RING_GAP}px`,
-    width: `${rect.width + RING_GAP * 2}px`,
-    height: `${rect.height + RING_GAP * 2}px`,
-    borderRadius: `${NODE_RADIUS * scale + RING_GAP}px`,
+    left: `${rect.x - OUTLINE_GAP}px`,
+    top: `${rect.y - OUTLINE_GAP}px`,
+    width: `${rect.width + OUTLINE_GAP * 2}px`,
+    height: `${rect.height + OUTLINE_GAP * 2}px`,
+    borderRadius: `${NODE_RADIUS * scale + OUTLINE_GAP}px`,
   }
 }
 </script>

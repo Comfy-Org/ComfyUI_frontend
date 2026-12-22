@@ -173,7 +173,7 @@ onUnmounted(() => {
 <template>
   <Teleport v-if="teleportTarget" :to="teleportTarget">
     <div
-      v-if="visibleState && !flags.agentEditHighlightEnabled"
+      v-if="visibleState && !flags.agentHighlightEnabled"
       class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
     >
       <CanvasBanner

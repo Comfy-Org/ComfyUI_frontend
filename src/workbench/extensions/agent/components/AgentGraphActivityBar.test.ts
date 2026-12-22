@@ -348,7 +348,7 @@ describe('AgentGraphActivityBar', () => {
 
   it('leaves the report to the edit highlight when that is on', async () => {
     useRemoteConfigStore().acceptConfig(
-      { agent_edit_highlight_enabled: true },
+      { agent_highlight_enabled: true },
       false,
     )
     useAgentGraphActivityStore().recordMaterialized(TARGET, [toNodeId(1)])
