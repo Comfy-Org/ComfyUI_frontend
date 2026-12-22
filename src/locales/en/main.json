@@ -5718,6 +5718,7 @@
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
+    "runBy": "Run by",
     "sameContentAs": "Same content as {file}",
     "sameContentAsFiles": "Same content as {count} files",
     "showing": "Showing {shown} of {total}",

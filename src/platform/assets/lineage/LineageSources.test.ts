@@ -5,7 +5,7 @@ import type {
   LineageInput,
 } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -133,11 +133,11 @@ beforeEach(() => {
   })
 })
 
-function renderSources(response: AssetLineageResponse) {
+function renderSources(response: AssetLineageResponse, isUpload = false) {
   opened = response
   const onOpen = vi.fn()
   render(AssetLineageSections, {
-    props: { assetId: 'opened', isUpload: false, onOpen },
+    props: { assetId: 'opened', isUpload, onOpen },
     global: { plugins: [i18n] },
   })
   return { onOpen }
@@ -413,5 +413,121 @@ describe('Copies', () => {
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeDisabled()
     expect(screen.getByText('Try again in 59 minutes.')).toBeInTheDocument()
+  })
+})
+
+describe('the opened file', () => {
+  const RUN = lineage([]).job
+  const ORIGINAL = [{ asset_id: 'original', job_id: null }]
+  const UPLOADED =
+    "This file was uploaded, not made in Comfy, so there's no run to show."
+
+  it.for<
+    [
+      string,
+      Partial<AssetLineageResponse['asset']>,
+      boolean,
+      AssetLineageResponse['job'],
+      string[],
+    ]
+  >([
+    [
+      'an upload with the same content as an output',
+      { sources: ORIGINAL },
+      true,
+      null,
+      [UPLOADED, 'Same content as original.png'],
+    ],
+    [
+      'an upload claimed as edited',
+      { sources: ORIGINAL, edit: { via: 'edited', claimed: true } },
+      true,
+      null,
+      [
+        UPLOADED,
+        'Edited from original.png',
+        "The uploader says they edited this in the mask editor, but we can't confirm that.",
+      ],
+    ],
+    [
+      'an upload stripped of its workflow',
+      { sources: ORIGINAL, edit: { via: 'stripped', claimed: false } },
+      true,
+      null,
+      [
+        UPLOADED,
+        'Edited from original.png',
+        'This file was uploaded without its saved workflow.',
+      ],
+    ],
+    [
+      'more matching outputs than are listed',
+      { sources: ORIGINAL, sources_truncated: true },
+      true,
+      null,
+      [UPLOADED, 'Same content as original.png and more'],
+    ],
+    [
+      'several matching outputs',
+      {
+        sources: [...ORIGINAL, { asset_id: 'second', job_id: null }],
+      },
+      true,
+      null,
+      [UPLOADED, 'Same content as original.png and more'],
+    ],
+    ['a file with no matching output', { sources: [] }, true, null, [UPLOADED]],
+    [
+      'a run whose output matches an earlier one',
+      { sources: ORIGINAL },
+      false,
+      RUN,
+      ['Same content as original.png'],
+    ],
+    [
+      'a file without a run that is not an upload',
+      { sources: ORIGINAL },
+      false,
+      null,
+      ['Same content as original.png'],
+    ],
+  ])('says where %s came from', async ([, asset, isUpload, job, shown]) => {
+    renderSources(
+      lineage([], {
+        asset: { ...lineage([]).asset, ...asset },
+        job,
+      }),
+      isUpload,
+    )
+    const details = await screen.findByRole('region', {
+      name: 'Generation details',
+    })
+
+    await vi.waitFor(() =>
+      expect(
+        within(details)
+          .queryAllByText(
+            /^(This file was uploaded|Same content as|Edited from|The uploader)/,
+          )
+          .map((line) => line.textContent.trim()),
+      ).toEqual(shown),
+    )
+  })
+
+  it('shows nothing for a file without a run, an upload or an origin', async () => {
+    renderSources(lineage([], { job: null }))
+
+    await vi.waitFor(() =>
+      expect(
+        vi
+          .mocked(ingestApiClient.get)
+          .mock.calls.some(([url]) => url.endsWith('/lineage')),
+      ).toBe(true),
+    )
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'Generation details' }),
+      ).not.toBeInTheDocument(),
+    )
   })
 })
