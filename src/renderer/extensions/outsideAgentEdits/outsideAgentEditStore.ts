@@ -4,17 +4,13 @@ import { shallowRef } from 'vue'
 
 import type { OutsideClient } from './outsideAgentClients'
 
-/** How long an edit stays marked before it fades. */
-export const EDIT_MARK_HOLD_MS = 3000
-/** Fade-out at the end of the hold. */
-export const EDIT_MARK_FADE_MS = 300
+/** How long the highlight stays on a client's last edited node. */
+export const EDIT_MARK_HOLD_MS = 2000
 
 export interface OutsideAgentEditMark {
   id: number
   client: OutsideClient
   nodeId: NodeId
-  /** True once the hold is over and the mark is fading out. */
-  leaving: boolean
 }
 
 /** A node edited off screen that the person hasn't seen yet. */
@@ -43,15 +39,18 @@ export const useOutsideAgentEditStore = defineStore('outsideAgentEdits', () => {
     timers.add(timer)
   }
 
+  /**
+   * The client "grabs" the node it just edited: its highlight moves there at
+   * once, leaving the previous node with no fade. One highlight per client.
+   */
   function markEdit(
     edit: OutsideAgentUnseenEdit,
     options: { offscreen: boolean },
   ) {
     const id = nextId++
-    // One mark per node: a new edit restarts the hold.
     marks.value = [
-      ...marks.value.filter((mark) => mark.nodeId !== edit.nodeId),
-      { ...edit, id, leaving: false },
+      ...marks.value.filter((mark) => mark.client.label !== edit.client.label),
+      { ...edit, id },
     ]
     if (options.offscreen)
       unseen.value = [
@@ -59,13 +58,9 @@ export const useOutsideAgentEditStore = defineStore('outsideAgentEdits', () => {
         edit,
       ]
 
+    // After the client's last edit, the highlight stays briefly, then goes.
     later(EDIT_MARK_HOLD_MS, () => {
-      marks.value = marks.value.map((mark) =>
-        mark.id === id ? { ...mark, leaving: true } : mark,
-      )
-      later(EDIT_MARK_FADE_MS, () => {
-        marks.value = marks.value.filter((mark) => mark.id !== id)
-      })
+      marks.value = marks.value.filter((mark) => mark.id !== id)
     })
   }
 

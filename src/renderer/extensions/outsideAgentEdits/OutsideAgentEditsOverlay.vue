@@ -7,13 +7,7 @@
     <div
       v-for="ring in nodeRings"
       :key="ring.nodeId"
-      :class="
-        cn(
-          'absolute border-2 border-foreground/40 transition-opacity duration-300 ease-out',
-          !reduced && 'outside-agent-fade-in',
-          ring.leaving && 'opacity-0',
-        )
-      "
+      class="absolute border-2 border-foreground/40"
       :style="{ ...rectStyle(ring.rect), borderRadius: `${ring.radius}px` }"
     >
       <span
@@ -132,7 +126,6 @@ const nodeRings = computed(() => {
       {
         nodeId: mark.nodeId,
         client: mark.client,
-        leaving: mark.leaving,
         compact: canvas.ds.scale < COMPACT_BADGE_BELOW_SCALE,
         radius,
         rect: {
@@ -210,15 +203,3 @@ function jumpToLatest() {
   editStore.markEdit(latest, { offscreen: false })
 }
 </script>
-
-<style scoped>
-@keyframes outside-agent-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-.outside-agent-fade-in {
-  animation: outside-agent-fade-in 150ms ease-out;
-}
-</style>
