@@ -55,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   loadTopUp: vi.fn(async () => undefined),
   loadSettings: vi.fn(),
   loadAssets: vi.fn(async () => undefined),
+  loadAssetWorkflow: vi.fn(async () => undefined),
   loadLocalHandoff: vi.fn(async () => undefined),
   useDeployment: vi.fn(),
   useWorkspace: vi.fn(),
@@ -148,6 +149,14 @@ vi.mock(
 vi.mock(import('@/platform/settings/composables/useSettingsUrlLoader'), () => ({
   useSettingsUrlLoader: mocks.useSettings,
 }))
+vi.mock(
+  import('@/platform/assets/composables/useAssetWorkflowUrlLoader'),
+  () => ({
+    useAssetWorkflowUrlLoader: () => ({
+      loadAssetWorkflowFromUrl: mocks.loadAssetWorkflow,
+    }),
+  }),
+)
 vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'), () => ({
   useAssetsUrlLoader: mocks.useAssets,
 }))
@@ -596,6 +605,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadTopUp).toHaveBeenCalledOnce()
     expect(mocks.loadSettings).toHaveBeenCalledOnce()
     expect(mocks.loadAssets).toHaveBeenCalledOnce()
+    expect(mocks.loadAssetWorkflow).toHaveBeenCalledOnce()
     expect(mocks.loadLocalHandoff).toHaveBeenCalledOnce()
   })
 
@@ -615,6 +625,18 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.loadAssets.mock.invocationCallOrder[0],
     )
+    expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.loadAssetWorkflow.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('opens a file workflow only after the linked workflow has opened', async () => {
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+    await runUrlActionLoaders()
+
+    expect(
+      workflowLinkUrlLoader.openWorkflowLinkFromUrl.mock.invocationCallOrder[0],
+    ).toBeLessThan(mocks.loadAssetWorkflow.mock.invocationCallOrder[0])
   })
 
   // With ?deployment the deployment link owns ?workspace too: the workspace
