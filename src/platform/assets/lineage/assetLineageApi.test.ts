@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosAdapter, AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -14,12 +15,22 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
   getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
   attachRetryInterceptor: (client) =>
     attachRetryableStatusRetry(client, { sleep: async () => {} }),
 })
+
+function answerEveryRequest(send: AxiosAdapter) {
+  const original = ingestApiClient.defaults.adapter
+  ingestApiClient.defaults.adapter = send
+  onTestFinished(() => {
+    ingestApiClient.defaults.adapter = original
+  })
+}
 
 function refuseEveryRequest() {
   const send = vi.fn<AxiosAdapter>(async (config) => {
@@ -36,11 +47,7 @@ function refuseEveryRequest() {
       }),
     )
   })
-  const original = ingestApiClient.defaults.adapter
-  ingestApiClient.defaults.adapter = send
-  onTestFinished(() => {
-    ingestApiClient.defaults.adapter = original
-  })
+  answerEveryRequest(send)
   return send
 }
 
@@ -70,4 +77,20 @@ it('retries a rate limited file by itself, since its row has no countdown', asyn
     status: 'limited',
   })
   expect(request.mock.calls.length).toBeGreaterThan(1)
+})
+
+it('reports a file it cannot read as failed instead of showing a broken row', async () => {
+  answerEveryRequest(async (config) => ({
+    config,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    data: { id: 'a-1' },
+  }))
+
+  expect(await readLineageFile('a-1', signal)).toEqual({ status: 'failed' })
+  expect(reportError).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ errorType: 'failure_parsing_lineage_file' }),
+  )
 })
