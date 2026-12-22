@@ -102,6 +102,7 @@ function refusal(status: number, headers: Record<string, string> = {}) {
 
 let opened: AssetLineageResponse
 let sourcePages: (AssetLineageSourcesResponse | Error)[]
+let failedFileReads: number
 
 function pageRequests() {
   return vi
@@ -112,6 +113,7 @@ function pageRequests() {
 
 beforeEach(() => {
   sourcePages = []
+  failedFileReads = 0
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     if (url.endsWith('/lineage')) return { data: opened }
     if (url.endsWith('/lineage/sources')) {
@@ -121,6 +123,7 @@ beforeEach(() => {
     }
     const id = url.slice(url.lastIndexOf('/') + 1)
     if (id.startsWith('hidden')) throw refusal(404)
+    if (id.startsWith('broken') && failedFileReads-- > 0) throw refusal(500)
     return {
       data: {
         id,
@@ -557,6 +560,37 @@ describe('the opened file', () => {
       kind: 'file',
       asset: expect.objectContaining({ id: 'original' }),
     })
+  })
+
+  it('offers a retry when the file it came from fails to load', async () => {
+    const user = userEvent.setup()
+    failedFileReads = 1
+    renderSources(
+      lineage([], {
+        asset: {
+          ...lineage([]).asset,
+          edit: { via: 'edited', claimed: true },
+          sources: [{ asset_id: 'broken', job_id: null }],
+        },
+        job: null,
+      }),
+      true,
+    )
+
+    expect(
+      await screen.findByText("History can't load right now"),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'broken.png' }),
+    ).toBeInTheDocument()
+    expect(panelLines()).toEqual([
+      'Edited from broken.png',
+      CLAIMED,
+      'Generation details',
+      UPLOADED,
+    ])
   })
 
   it('shows nothing for a file without a run, an upload or an origin', async () => {

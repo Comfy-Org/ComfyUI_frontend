@@ -13,7 +13,7 @@ type Origin = Pick<LineageGroup, 'edit' | 'sources_truncated'> & {
 /** Names the file this one was edited from or has the same content as, and how far to trust an edit. */
 export function useLineageOrigin(origin: MaybeRefOrGetter<Origin | undefined>) {
   const { t } = useI18n()
-  const { file: source } = useLineageFile(
+  const { file: source, reload } = useLineageFile(
     () => toValue(origin)?.sources?.at(0)?.asset_id,
   )
 
@@ -44,5 +44,5 @@ export function useLineageOrigin(origin: MaybeRefOrGetter<Origin | undefined>) {
       : undefined
   })
 
-  return { source, isEdit, hasMore, line, editNote }
+  return { source, reload, isEdit, hasMore, line, editNote }
 }

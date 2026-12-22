@@ -38,6 +38,11 @@
       <span class="block">{{ t('assetLineage.help.identical') }}</span>
     </LineageNote>
   </div>
+  <LineageLoadFailure
+    v-else-if="source.phase === 'failed'"
+    class="px-5 py-3.5"
+    @retry="reload"
+  />
 </template>
 
 <script setup lang="ts">
@@ -46,6 +51,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse } from '@comfyorg/ingest-types'
 import { useI18n } from 'vue-i18n'
 
+import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
 import LineageNote from '@/platform/assets/lineage/LineageNote.vue'
 import { useLineageOrigin } from '@/platform/assets/lineage/useLineageOrigin'
 
@@ -57,5 +63,7 @@ const { asset } = defineProps<{ asset: AssetLineageResponse['asset'] }>()
 const emit = defineEmits<{ openFile: [asset: AssetItem] }>()
 
 const { t } = useI18n()
-const { source, isEdit, hasMore, editNote } = useLineageOrigin(() => asset)
+const { source, reload, isEdit, hasMore, editNote } = useLineageOrigin(
+  () => asset,
+)
 </script>
