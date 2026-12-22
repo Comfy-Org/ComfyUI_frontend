@@ -144,6 +144,27 @@ async function expectOutlineOn(page: Page, nodeId: string): Promise<void> {
   await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
 }
 
+/** Pans at 100% until the node's top-left corner is at `target` on the page. */
+async function moveNodeTo(
+  page: Page,
+  nodeId: string,
+  target: { x: number; y: number },
+): Promise<void> {
+  await page.evaluate(
+    ({ nodeId, target }) => {
+      const { canvas } = window.app!
+      const node = canvas.graph!.nodes.find(({ id }) => String(id) === nodeId)!
+      const element = canvas.canvas.getBoundingClientRect()
+      canvas.ds.scale = 1
+      canvas.ds.offset[0] = target.x - element.left - node.boundingRect[0]
+      canvas.ds.offset[1] = target.y - element.top - node.boundingRect[1]
+      canvas.setDirty(true, true)
+    },
+    { nodeId, target },
+  )
+  await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
+}
+
 function cameraOf(page: Page) {
   return page.evaluate(() => {
     const { ds } = window.app!.canvas
@@ -175,7 +196,7 @@ test.describe(
       })
     }
 
-    test('outlines every node of one update, with a single badge on the last', async ({
+    test('outlines every node of one update, with a single badge', async ({
       page,
     }) => {
       const { host, socket } = await openWorkflow(page)
@@ -195,11 +216,37 @@ test.describe(
       await expectOutlineOn(page, SOURCE_ID)
       const badge = page.getByTestId('agent-edit-badge')
       await expect(badge).toHaveCount(1)
-      await expect(
-        page.getByTestId('agent-highlight-outline').last(),
-      ).toContainText('Comfy Agent')
       await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
     })
+
+    for (const corner of ['left', 'right'] as const) {
+      test(`the badge is not covered or cut off at the top ${corner}`, async ({
+        page,
+      }) => {
+        const { host, socket } = await openWorkflow(page)
+        socket.send(addSourceNode(host, IN_VIEW))
+        await expectOutlineOn(page, SOURCE_ID)
+
+        const topBar = (await page.getByTestId('queue-button').boundingBox())!
+        const openCanvas = (await page
+          .locator('.graph-canvas-panel')
+          .boundingBox())!
+        const barBottom = topBar.y + topBar.height
+        const canvasRight = openCanvas.x + openCanvas.width
+        const nodeX = { left: openCanvas.x - 30, right: canvasRight - 110 }
+        await moveNodeTo(page, SOURCE_ID, {
+          x: nodeX[corner],
+          y: barBottom - 10,
+        })
+
+        const badge = page.getByTestId('agent-edit-badge')
+        await expect(badge).toBeVisible()
+        const { x, y, width } = (await badge.boundingBox())!
+        expect(y).toBeGreaterThanOrEqual(barBottom)
+        expect(x).toBeGreaterThanOrEqual(openCanvas.x)
+        expect(x + width).toBeLessThanOrEqual(canvasRight)
+      })
+    }
 
     test('marks the subgraph node, then the edited node once inside it', async ({
       page,

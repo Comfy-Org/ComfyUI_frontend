@@ -5,27 +5,27 @@
     data-testid="agent-edits-overlay"
   >
     <div
-      v-for="{ nodeId, rect, hasBadge } in view.highlight.outlines"
+      v-for="{ nodeId, rect } in view.highlight.outlines"
       :key="nodeId"
       class="absolute border-2 border-foreground/40"
       :style="outlineStyle(rect, view.highlight.scale)"
       data-testid="agent-highlight-outline"
+    />
+    <Tag
+      v-if="view.highlight.badge && view.highlight.scale >= BADGE_MIN_SCALE"
+      shape="rounded"
+      :label="view.highlight.agent.name"
+      class="absolute w-max max-w-none"
+      :style="badgeStyle(view.highlight.badge)"
+      data-testid="agent-edit-badge"
     >
-      <Tag
-        v-if="hasBadge && view.highlight.scale >= BADGE_MIN_SCALE"
-        shape="rounded"
-        :label="view.highlight.agent.name"
-        class="absolute bottom-full left-0 mb-1.5 w-max max-w-none"
-        data-testid="agent-edit-badge"
-      >
-        <template #icon>
-          <i
-            :class="cn(view.highlight.agent.icon, 'size-3.5 shrink-0')"
-            aria-hidden="true"
-          />
-        </template>
-      </Tag>
-    </div>
+      <template #icon>
+        <i
+          :class="cn(view.highlight.agent.icon, 'size-3.5 shrink-0')"
+          aria-hidden="true"
+        />
+      </template>
+    </Tag>
   </div>
 
   <Teleport v-if="view.banner" to=".graph-canvas-panel">
@@ -88,6 +88,7 @@ import type { ScreenRect } from './agentEditGeometry'
 import { useAgentHighlight } from './useAgentHighlight'
 
 const OUTLINE_GAP = 4
+const BADGE_GAP = 6
 const NODE_RADIUS = 12
 const BADGE_MIN_SCALE = 0.5
 
@@ -115,6 +116,24 @@ function outlineStyle(rect: ScreenRect, scale: number) {
     width: `${rect.width + OUTLINE_GAP * 2}px`,
     height: `${rect.height + OUTLINE_GAP * 2}px`,
     borderRadius: `${NODE_RADIUS * scale + OUTLINE_GAP}px`,
+  }
+}
+
+/** Above the node's top-left corner, moved only as far as it takes to stay in the visible area. */
+function badgeStyle({
+  rect,
+  visible,
+}: {
+  rect: ScreenRect
+  visible: ScreenRect
+}) {
+  const left = Math.max(rect.x - OUTLINE_GAP, visible.x)
+  const bottom = rect.y - OUTLINE_GAP - BADGE_GAP
+  const roomRight = visible.x + visible.width - left
+  return {
+    left: `${left}px`,
+    top: `${bottom}px`,
+    transform: `translate(min(0px, calc(${roomRight}px - 100%)), max(-100%, ${visible.y - bottom}px))`,
   }
 }
 </script>

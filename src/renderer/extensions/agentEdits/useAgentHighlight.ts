@@ -12,10 +12,10 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
-import { findLast } from '@/utils/arrayUtil'
 
 import type { ScreenRect } from './agentEditGeometry'
 import {
+  distanceToTopLeft,
   framingFor,
   insideChrome,
   isInView,
@@ -34,11 +34,23 @@ interface LocatedEdit {
   rect: ScreenRect | null
 }
 
+interface DrawnEdit extends LocatedEdit {
+  nodeId: NodeId
+  rect: ScreenRect
+}
+
+interface BadgeHolder {
+  update: AgentEditRun['latestNodes']
+  graph: LGraph
+  nodeId: NodeId | null
+}
+
 interface HighlightView {
   highlight: {
     agent: AgentEditRun['agent']
     scale: number
-    outlines: { nodeId: NodeId; rect: ScreenRect; hasBadge: boolean }[]
+    outlines: DrawnEdit[]
+    badge: { rect: ScreenRect; visible: ScreenRect } | null
   } | null
   banner: {
     agent: AgentEditRun['agent']
@@ -66,6 +78,7 @@ export function useAgentHighlight() {
 
   let chrome: { measuredAt: number; visible: ScreenRect } | null = null
   let lastCamera = ''
+  let badgeHolder: BadgeHolder | null = null
   const viewSettling = useTimeoutFn(
     () => {
       chrome = null
@@ -80,7 +93,7 @@ export function useAgentHighlight() {
     if (!chrome || now - chrome.measuredAt > CHROME_MAX_AGE_MS)
       chrome = {
         measuredAt: now,
-        visible: insideChrome(visibleCanvasViewport(canvas)),
+        visible: insideChrome(uncoveredViewport(canvas)),
       }
     return chrome.visible
   }
@@ -127,24 +140,50 @@ export function useAgentHighlight() {
     const place = isAnyInView ? 'inView' : (edits.at(-1)?.place ?? 'inView')
     if (place !== 'inView' && !viewSettling.isPending.value) store.showBanner()
 
-    const badged = findLast(
-      edits,
-      ({ place, rect }) => place === 'inView' && rect,
+    const outlines = edits.filter(isDrawn)
+    const isWaitingForDraw = edits.some(
+      (edit) => edit.place === 'inView' && !isDrawn(edit),
     )
-    const outlines = edits.flatMap(({ nodeId, rect }) =>
-      nodeId !== null && rect
-        ? { nodeId, rect, hasBadge: nodeId === badged?.nodeId }
-        : [],
-    )
+    const badged = isWaitingForDraw
+      ? undefined
+      : badgedEdit(canvas, graph, run, outlines)
     return {
       highlight:
         outlines.length > 0
-          ? { agent, scale: canvas.ds.scale, outlines }
+          ? {
+              agent,
+              scale: canvas.ds.scale,
+              outlines,
+              badge: badged
+                ? { rect: badged.rect, visible: visibleArea(canvas) }
+                : null,
+            }
           : null,
       banner: store.run?.showsBanner
         ? { agent, phase, place, count: editedNodes(graph, run.nodes).length }
         : null,
     }
+  }
+
+  /** The top-left node in view, kept until it leaves view or another update arrives. */
+  function badgedEdit(
+    canvas: LGraphCanvas,
+    graph: LGraph,
+    { latestNodes: update }: AgentEditRun,
+    outlines: DrawnEdit[],
+  ): DrawnEdit | undefined {
+    const inView = outlines.filter(({ place }) => place === 'inView')
+    const isNewUpdate = badgeHolder?.update !== update
+    if (!isNewUpdate && badgeHolder?.graph === graph) {
+      const { nodeId } = badgeHolder
+      const held = inView.find((edit) => edit.nodeId === nodeId)
+      if (held) return held
+    }
+    if (!isNewUpdate && viewSettling.isPending.value) return undefined
+
+    const next = topLeftOf(inView, visibleArea(canvas))
+    badgeHolder = { update, graph, nodeId: next?.nodeId ?? null }
+    return next
   }
 
   /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
@@ -169,8 +208,8 @@ export function useAgentHighlight() {
   ): LocatedEdit {
     if (nodeId === null) return { nodeId, place: 'outsideSubgraph', rect: null }
     const node = graph.getNodeById(nodeId)
-    const isDrawn = node && node.boundingRect[2] > 0
-    if (!isDrawn) return { nodeId, place: 'inView', rect: null }
+    if (!node || node.boundingRect[2] <= 0)
+      return { nodeId, place: 'inView', rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
     const place = isInView(rect, visibleArea(canvas)) ? 'inView' : 'offScreen'
     return { nodeId, place, rect }
@@ -225,6 +264,39 @@ export function useAgentHighlight() {
   )
 
   return { view, goToEdits, dismiss: store.dismiss }
+}
+
+/** The visible viewport without the parts under the icon sidebar or the bottom panel. */
+function uncoveredViewport(canvas: LGraphCanvas): ReadOnlyRect {
+  const viewport = visibleCanvasViewport(canvas)
+  const panel = document
+    .querySelector('.graph-canvas-panel')
+    ?.getBoundingClientRect()
+  if (!panel?.width) return viewport
+
+  const [x, y, width, height] = viewport
+  const element = canvas.canvas.getBoundingClientRect()
+  const left = Math.max(x, panel.left - element.left)
+  const right = Math.min(x + width, panel.right - element.left)
+  const bottom = Math.min(y + height, panel.bottom - element.top)
+  return [left, y, Math.max(0, right - left), Math.max(0, bottom - y)]
+}
+
+function isDrawn(edit: LocatedEdit): edit is DrawnEdit {
+  return edit.nodeId !== null && edit.rect !== null
+}
+
+function topLeftOf(
+  edits: DrawnEdit[],
+  visible: ScreenRect,
+): DrawnEdit | undefined {
+  return edits
+    .map((edit) => ({ edit, distance: distanceToTopLeft(edit.rect, visible) }))
+    .sort(
+      (a, b) =>
+        a.distance - b.distance ||
+        String(a.edit.nodeId).localeCompare(String(b.edit.nodeId)),
+    )[0]?.edit
 }
 
 function editedNodes(graph: LGraph, nodes: AgentEditRun['nodes']) {

@@ -52,6 +52,10 @@ export function isInView(rect: ScreenRect, view: ScreenRect): boolean {
   return overlapX * overlapY >= smallerArea / 3
 }
 
+export function distanceToTopLeft(rect: ScreenRect, view: ScreenRect): number {
+  return Math.hypot(rect.x - view.x, rect.y - view.y)
+}
+
 /** Framing that fits `bounds` in the view without zooming in past 100%. */
 export function framingFor(
   [x, y, width, height]: ReadOnlyRect,
