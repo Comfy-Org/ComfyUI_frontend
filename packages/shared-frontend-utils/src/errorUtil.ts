@@ -23,19 +23,15 @@ export function toError(value: unknown): Error {
  * Returns `undefined` when the value carries no usable message.
  */
 export function getErrorMessage(value: unknown): string | undefined {
-  try {
-    if (value instanceof Error) return value.message
-    if (typeof value === 'string') return value
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      'message' in value &&
-      typeof value.message === 'string'
-    ) {
-      return value.message
-    }
-    return undefined
-  } catch {
-    return undefined
+  if (value instanceof Error) return value.message
+  if (typeof value === 'string') return value
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'message' in value &&
+    typeof value.message === 'string'
+  ) {
+    return value.message
   }
+  return undefined
 }

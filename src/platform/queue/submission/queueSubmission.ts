@@ -1,11 +1,10 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import type { PromptError } from '@comfyorg/api-client/types'
 import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
@@ -23,11 +22,6 @@ import {
   getGraphLoadGeneration,
   isGraphLoading,
 } from '@/core/graph/graphLoadState'
-import {
-  getPromptBuildCount,
-  virtualNodeFailureSince,
-} from '@/core/graph/promptBuildState'
-import type { VirtualNodeFailure } from '@/core/graph/promptBuildState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
 import { t } from '@/i18n'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -95,6 +89,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
+import { virtualNodeFailureOf } from '@/utils/executionUtil'
 import {
   collectAllNodes,
   getExecutionIdByNode,
@@ -102,20 +97,6 @@ import {
   mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
-
-function virtualNodeFailureErrors(
-  { id, type }: VirtualNodeFailure,
-  error: unknown,
-): Record<string, NodeError> {
-  const message = getErrorMessage(error) ?? ''
-  return {
-    [id]: {
-      class_type: type,
-      dependent_outputs: [],
-      errors: [{ type: 'virtual_node_failed', message, details: message }],
-    },
-  }
-}
 
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
@@ -540,7 +521,6 @@ export class QueueSubmission {
             queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          const promptBuildsBefore = getPromptBuildCount(queueingGraph)
           const p = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
@@ -557,13 +537,9 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false,
               })
-              const failedNode = virtualNodeFailureSince(
-                queueingGraph,
-                promptBuildsBefore,
-                error,
-              )
+              const failure = virtualNodeFailureOf(error)
               if (
-                failedNode &&
+                failure?.rootGraphId === queuedRootGraphId &&
                 queueingGraphKeepsId() &&
                 !hasQueueingGraphReloadedInPlace(
                   queueingGraph,
@@ -572,7 +548,7 @@ export class QueueSubmission {
               ) {
                 executionErrorStore.recordNodeErrors(
                   queuedRootGraphId,
-                  virtualNodeFailureErrors(failedNode, error),
+                  failure.nodeErrors,
                 )
                 executionErrorStore.showErrorOverlayIfViewed(queuedRootGraphId)
               }
