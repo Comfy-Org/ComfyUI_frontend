@@ -5,7 +5,10 @@
     @mouseleave="isHovered = false"
   >
     <video
+      v-if="status !== 'failed'"
       ref="videoElement"
+      data-testid="media-asset-video"
+      :src="src"
       :controls="shouldShowControls"
       preload="metadata"
       muted
@@ -15,23 +18,26 @@
       @click="onVideoClick"
       @play="onVideoPlay"
       @pause="onVideoPause"
+      @error="handleVideoError"
+    ></video>
+    <div
+      v-else
+      role="img"
+      :aria-label="$t('g.videoFailedToLoad')"
+      class="flex size-full items-center justify-center bg-muted"
     >
-      <source
-        v-if="asset.src"
-        :src="asset.src"
-        :type="asset.mime_type ?? undefined"
-      />
-    </video>
-    <VideoPlayOverlay :visible="!isPlaying" size="md" />
+      <i class="icon-[lucide--video-off] size-8 text-muted-foreground" />
+    </div>
+    <VideoPlayOverlay :visible="!isPlaying && status !== 'failed'" size="md" />
   </div>
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
+import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 import { computed, ref } from 'vue'
 
-import type { AssetMeta } from '../schemas/mediaAssetSchema'
-
-import VideoPlayOverlay from './VideoPlayOverlay.vue'
+import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
 
 const { asset, showNativeControls = true } = defineProps<{
   asset: AssetMeta
@@ -42,9 +48,13 @@ const videoElement = ref<HTMLVideoElement | null>(null)
 const isHovered = ref(false)
 const isPlaying = ref(false)
 
+const { src, status, onError } = useRetryableMediaSrc(
+  () => asset.src || undefined,
+)
+
 // Show native controls only while actively playing and hovered.
 const shouldShowControls = computed(
-  () => showNativeControls && isPlaying.value && isHovered.value
+  () => showNativeControls && isPlaying.value && isHovered.value,
 )
 
 const onVideoPlay = () => {
@@ -55,7 +65,13 @@ const onVideoPause = () => {
   isPlaying.value = false
 }
 
+const handleVideoError = () => {
+  isPlaying.value = false
+  onError()
+}
+
 async function onVideoClick(event: MouseEvent) {
+  if (event.detail > 1) return event.preventDefault()
   if (
     event.shiftKey ||
     event.metaKey ||

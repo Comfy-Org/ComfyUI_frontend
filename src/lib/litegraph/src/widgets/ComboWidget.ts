@@ -1,12 +1,15 @@
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type {
+  ComboWidgetValues,
+  IComboWidget,
+  IStringComboWidget,
+} from '@comfyorg/graph-model/widgets'
 import { clamp } from 'es-toolkit/compat'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  IComboWidget,
-  IStringComboWidget
-} from '@/lib/litegraph/src/types/widgets'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { warnDeprecated } from '@/lib/litegraph/src/utils/feedback'
+import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'
 import { extensionValue } from './BaseWidget'
@@ -19,12 +22,31 @@ import type { WidgetEventOptions } from './BaseWidget'
  * https://github.com/kijai/ComfyUI-KJNodes/blob/c3dc82108a2a86c17094107ead61d63f8c76200e/web/js/setgetnodes.js#L401-L404
  */
 type Values =
-  | string[]
-  | Record<string, string>
-  | ((widget?: ComboWidget, node?: LGraphNode) => string[])
+  | Exclude<
+      ComboWidgetValues,
+      (widget?: IComboWidget, node?: LGraphNode) => (string | number)[]
+    >
+  | ((widget?: ComboWidget, node?: LGraphNode) => (string | number)[])
 
-function toArray(values: Values): string[] {
+function toArray(values: Values | null | undefined): (string | number)[] {
+  if (values == null) return []
   return Array.isArray(values) ? values : Object.keys(values)
+}
+
+function toDisplayText(value: unknown): string {
+  if (value == null) return ''
+  try {
+    return String(value)
+  } catch {
+    return ''
+  }
+}
+
+function toContextMenuValue(
+  value: string | number,
+  label: string,
+): string | IContextMenuValue<number> {
+  return typeof value === 'number' ? { content: label, value } : value
 }
 
 export class ComboWidget
@@ -36,25 +58,31 @@ export class ComboWidget
 
     const getOptionLabel = this.options.getOptionLabel
     if (getOptionLabel) {
+      const stringValue =
+        typeof this.value === 'number' ? String(this.value) : this.value
       try {
-        return getOptionLabel(this.value ? String(this.value) : null)
+        return toDisplayText(getOptionLabel(stringValue || null))
       } catch (e) {
         console.error('Failed to map value:', e)
-        return this.value ? String(this.value) : ''
+        return toDisplayText(extensionValue(stringValue))
       }
     }
 
     const rawValues = extensionValue(this.options.values)
     if (rawValues) {
       const values = extensionValue(
-        typeof rawValues === 'function' ? rawValues() : rawValues
+        typeof rawValues === 'function' ? rawValues() : rawValues,
       )
 
       if (values && !Array.isArray(values)) {
-        return values[this.value]
+        const key = this.value
+        const isKey = typeof key === 'string' || typeof key === 'number'
+        return isKey && Object.hasOwn(values, key)
+          ? toDisplayText(values[key])
+          : ''
       }
     }
-    return typeof this.value === 'number' ? String(this.value) : this.value
+    return toDisplayText(this.value)
   }
 
   private getValues(node: LGraphNode): Values {
@@ -80,17 +108,14 @@ export class ComboWidget
     const valuesArray = toArray(values)
     if (!(valuesArray.length > 1)) return false
 
-    // Edge case where the value is both the first and last item in the list
-    const firstValue = valuesArray.at(0)
-    const lastValue = valuesArray.at(-1)
-    if (firstValue === lastValue) return true
-
-    return this.value !== (increment ? lastValue : firstValue)
+    const currentIndex = Array.isArray(values)
+      ? findComboValueIndex(valuesArray, this.value)
+      : valuesArray.indexOf(String(this.value))
+    return currentIndex !== (increment ? valuesArray.length - 1 : 0)
   }
 
   /**
    * Returns `true` if the current value is not the last value in the list.
-   * Handles edge case where the value is both the first and last item in the list.
    */
   override canIncrement(): boolean {
     return this.canUseButton(true)
@@ -111,15 +136,15 @@ export class ComboWidget
   private tryChangeValue(delta: number, options: WidgetEventOptions): void {
     const values = this.getValues(options.node)
     const indexedValues = toArray(values)
+    if (!indexedValues.length) return
 
     // avoids double click event
     options.canvas.last_mouseclick = 0
 
-    const foundIndex =
-      typeof values === 'object'
-        ? indexedValues.indexOf(String(this.value)) + delta
-        : // @ts-expect-error handle non-string values
-          indexedValues.indexOf(this.value) + delta
+    const currentIndex = Array.isArray(values)
+      ? findComboValueIndex(indexedValues, this.value)
+      : indexedValues.indexOf(String(this.value))
+    const foundIndex = currentIndex + delta
 
     const index = clamp(foundIndex, 0, indexedValues.length - 1)
 
@@ -134,7 +159,7 @@ export class ComboWidget
     // Deprecated functionality (warning as of v0.14.5)
     if (typeof this.options.values === 'function') {
       warnDeprecated(
-        'Using a function for values is deprecated. Use an array of unique values instead.'
+        'Using a function for values is deprecated. Use an array of unique values instead.',
       )
     }
 
@@ -152,20 +177,24 @@ export class ComboWidget
         scale: Math.max(1, canvas.ds.scale),
         event: e,
         className: 'dark',
-        callback: (value: string) => {
-          this.setValue(value, { e, node, canvas })
-        }
+        callback: (value?: string | IContextMenuValue<number>) => {
+          const selectedValue = typeof value === 'string' ? value : value?.value
+          if (selectedValue !== undefined) {
+            this.setValue(selectedValue, { e, node, canvas })
+          }
+        },
       }
-      const menu = new LiteGraph.ContextMenu([], menuOptions)
+      const menu = new (litegraph().ContextMenu)<number>([], menuOptions)
 
       const getOptionLabel = this.options.getOptionLabel
       for (const value of values_list) {
         try {
-          const label = getOptionLabel(value)
-          menu.addItem(label, value, menuOptions)
+          const label = getOptionLabel(String(value))
+          menu.addItem(label, toContextMenuValue(value, label), menuOptions)
         } catch (err) {
           console.error('Failed to map value:', err)
-          menu.addItem(value, value, menuOptions)
+          const label = String(value)
+          menu.addItem(label, toContextMenuValue(value, label), menuOptions)
         }
       }
       return
@@ -173,16 +202,17 @@ export class ComboWidget
 
     // Show dropdown menu when user clicks on widget label
     const text_values = values != values_list ? Object.values(values) : values
-    new LiteGraph.ContextMenu(text_values, {
+    new (litegraph().ContextMenu)(text_values, {
       scale: Math.max(1, canvas.ds.scale),
       event: e,
       className: 'dark',
-      callback: (value: string) => {
+      callback: (value?: string | number | IContextMenuValue) => {
+        if (value === undefined || typeof value === 'object') return
         this.setValue(
           values != values_list ? text_values.indexOf(value) : value,
-          { e, node, canvas }
+          { e, node, canvas },
         )
-      }
+      },
     })
   }
 }

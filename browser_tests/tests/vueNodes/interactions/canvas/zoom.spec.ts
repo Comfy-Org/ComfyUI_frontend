@@ -1,7 +1,7 @@
-import {
-  comfyExpect as expect,
-  comfyPageFixture as test
-} from '@e2e/fixtures/ComfyPage'
+import assert from 'node:assert/strict'
+
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
   test(
@@ -11,7 +11,7 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       const checkpointNode =
         comfyPage.vueNodes.getNodeByTitle('Load Checkpoint')
       const nodeBoundingBox = await checkpointNode.boundingBox()
-      if (!nodeBoundingBox) throw new Error('Node bounding box not available')
+      assert(nodeBoundingBox, 'Node bounding box not available')
 
       const nodeMidpointX = nodeBoundingBox.x + nodeBoundingBox.width / 2
       const nodeMidpointY = nodeBoundingBox.y + nodeBoundingBox.height / 2
@@ -22,12 +22,13 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.keyboard.down('Shift')
       await comfyPage.canvasOps.dragAndDrop(
         { x: 200, y: 300 },
-        { x: nodeMidpointX, y: nodeMidpointY }
+        { x: nodeMidpointX, y: nodeMidpointY },
       )
 
-      await expect(comfyPage.canvas).toHaveScreenshot(
-        'zoomed-in-ctrl-shift.png'
+      await expectElementScreenshot(
+        comfyPage.canvas,
+        'zoomed-in-ctrl-shift.png',
       )
-    }
+    },
   )
 })

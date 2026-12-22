@@ -1,4 +1,3 @@
-// eslint-disable-next-line import-x/no-unresolved -- import is correct at time of test execution
 import { app } from '../../scripts/app.js'
 
 const NODE_TYPE = 'DevToolsNodeWithComparerWidget'
@@ -6,7 +5,7 @@ const WIDGET_NAME = 'devtools_comparer'
 
 const EXECUTED_IMAGES = [
   { name: 'A', selected: true, url: '/devtools/comparer/a.png' },
-  { name: 'B', selected: true, url: '/devtools/comparer/b.png' }
+  { name: 'B', selected: true, url: '/devtools/comparer/b.png' },
 ]
 
 /** @see https://github.com/rgthree/rgthree-comfy/blob/main/web/comfyui/image_comparer.js */
@@ -31,7 +30,7 @@ class ComparerWidget {
         return d
       })
     } else {
-      cleanedVal = v.images || []
+      cleanedVal = Array.isArray(v.images) ? v.images : []
     }
     this._value.images = cleanedVal
     this.selected = cleanedVal.filter((d) => d.selected)
@@ -41,7 +40,7 @@ class ComparerWidget {
     return this._value
   }
 
-  draw(ctx, node, width, y, height) {
+  draw(ctx, _node, width, y, height) {
     ctx.save()
     ctx.fillStyle = '#333'
     ctx.fillRect(15, y, width - 15 * 2, height)
@@ -64,19 +63,19 @@ app.registerExtension({
       onNodeCreated?.apply(this, args)
       this.serialize_widgets = true
       this.comparerWidget = this.addCustomWidget(
-        new ComparerWidget(WIDGET_NAME, this)
+        new ComparerWidget(WIDGET_NAME, this),
       )
       this.comparerWidget.value = {
-        images: EXECUTED_IMAGES.map((image) => ({ ...image }))
+        images: EXECUTED_IMAGES.map((image) => ({ ...image })),
       }
     }
 
     const onSerialize = nodeType.prototype.onSerialize
-    nodeType.prototype.onSerialize = function (serialised) {
-      onSerialize?.call(this, serialised)
-      for (const [index] of (serialised.widgets_values || []).entries()) {
+    nodeType.prototype.onSerialize = function (serialized) {
+      onSerialize?.call(this, serialized)
+      for (const [index] of (serialized.widgets_values || []).entries()) {
         if (this.widgets[index]?.name === WIDGET_NAME) {
-          serialised.widgets_values[index] = this.widgets[
+          serialized.widgets_values[index] = this.widgets[
             index
           ].value.images.map((d) => {
             d = { ...d }
@@ -86,5 +85,5 @@ app.registerExtension({
         }
       }
     }
-  }
+  },
 })

@@ -3,20 +3,15 @@ import type { DetachedWindowAPI } from 'happy-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 import LinearView from './LinearView.vue'
 
-vi.mock(import('firebase/auth'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  setPersistence: vi.fn(async () => {}),
-  onAuthStateChanged: vi.fn(() => () => {}),
-  onIdTokenChanged: vi.fn(() => () => {})
-}))
+vi.mock(import('firebase/auth'))
 
 interface ViewState {
   sidebarLocation: 'left' | 'right'
@@ -36,16 +31,12 @@ vi.mock(
         docked: computed(() => true),
         DockedAgentPanel: defineComponent({
           name: 'DockedAgentPanel',
-          setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' })
-        })
-      })
+          setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' }),
+        }),
+      }),
     }
-  }
+  },
 )
-
-vi.mock(import('@/composables/useStablePrimeVueSplitterSizer'), () => ({
-  useStablePrimeVueSplitterSizer: () => ({ onResizeEnd: vi.fn() })
-}))
 
 function setViewport(width: number) {
   const happyDOM = (window as unknown as { happyDOM?: DetachedWindowAPI })
@@ -59,16 +50,16 @@ function setViewport(width: number) {
 const DESKTOP_WIDTH = 1280
 const MOBILE_WIDTH = 640
 
-const passthroughStub = { template: '<div><slot /></div>' }
-
 function leafStub(testId: string) {
   return { template: `<div data-testid="${testId}" />` }
 }
 
 const baseStubs = {
-  Splitter: passthroughStub,
-  SplitterPanel: passthroughStub,
-  DockedAgentPanel: leafStub('docked-agent-panel'),
+  DockedAgentPanel: {
+    props: { hasOpaqueNeighbor: Boolean },
+    template:
+      '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" />',
+  },
   MobileDisplay: leafStub('mobile-display'),
   AppBuilder: leafStub('app-builder'),
   AppModeToolbar: leafStub('app-mode-toolbar'),
@@ -79,7 +70,7 @@ const baseStubs = {
   WorkflowTabs: leafStub('workflow-tabs'),
   LinearControls: leafStub('linear-controls'),
   LinearPreview: leafStub('linear-preview'),
-  LinearProgressBar: leafStub('linear-progress-bar')
+  LinearProgressBar: leafStub('linear-progress-bar'),
 }
 
 function renderView(overrides: Partial<ViewState> = {}) {
@@ -89,21 +80,21 @@ function renderView(overrides: Partial<ViewState> = {}) {
     isArrangeMode: false,
     activeTab: null,
     hasOutputs: false,
-    ...overrides
+    ...overrides,
   }
   useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
     activeMode: state.isArrangeMode
       ? 'builder:arrange'
       : state.isBuilderMode
         ? 'builder:inputs'
-        : 'app'
+        : 'app',
   })
   useSettingStore().settingValues['Comfy.Sidebar.Location'] =
     state.sidebarLocation
   Object.assign(useSidebarTabStore(), { activeSidebarTab: state.activeTab })
   Object.assign(useAppModeStore(), { hasOutputs: state.hasOutputs })
   return render(LinearView, {
-    global: { stubs: baseStubs }
+    global: { stubs: baseStubs },
   })
 }
 
@@ -111,12 +102,12 @@ const sampleTab: SidebarTabExtension = {
   id: 'assets',
   title: 'Assets',
   type: 'custom',
-  render: () => {}
+  render: () => {},
 }
 
 function expectRenderedBefore(first: HTMLElement, second: HTMLElement) {
   expect(
-    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 }
 
@@ -148,7 +139,7 @@ describe('LinearView', () => {
 
     expectRenderedBefore(
       screen.getByTestId('linear-preview'),
-      screen.getByTestId('docked-agent-panel')
+      screen.getByTestId('docked-agent-panel'),
     )
   })
 
@@ -156,14 +147,14 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'left',
       activeTab: sampleTab,
-      hasOutputs: true
+      hasOutputs: true,
     })
 
     expect(screen.getByTestId('side-toolbar')).toBeInTheDocument()
     expect(screen.getByTestId('app-mode-toolbar')).toBeInTheDocument()
     expectRenderedBefore(
       screen.getByTestId('extension-slot'),
-      screen.getByTestId('linear-controls')
+      screen.getByTestId('linear-controls'),
     )
   })
 
@@ -171,12 +162,12 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'right',
       activeTab: sampleTab,
-      hasOutputs: true
+      hasOutputs: true,
     })
 
     expectRenderedBefore(
       screen.getByTestId('linear-controls'),
-      screen.getByTestId('extension-slot')
+      screen.getByTestId('extension-slot'),
     )
   })
 
@@ -192,7 +183,7 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'left',
       isBuilderMode: true,
-      isArrangeMode: true
+      isArrangeMode: true,
     })
 
     expect(screen.getByTestId('app-builder')).toBeInTheDocument()
@@ -204,19 +195,32 @@ describe('LinearView', () => {
     renderView({
       sidebarLocation: 'right',
       isBuilderMode: true,
-      isArrangeMode: true
+      isArrangeMode: true,
     })
 
     expect(screen.getByTestId('app-builder')).toBeInTheDocument()
     expect(screen.queryByTestId('side-toolbar')).not.toBeInTheDocument()
   })
 
-  it('docks the agent panel beside the workspace column, not inside it', () => {
+  it('tells the panel its neighbour is opaque, since app mode hides the canvas', () => {
     renderView()
 
+    expect(screen.getByTestId('docked-agent-panel')).toHaveAttribute(
+      'data-has-opaque-neighbor',
+      'true',
+    )
+  })
+
+  it('docks the agent panel beside the workspace column, below the full-width tab bar', () => {
+    renderView()
+
+    // The tab bar spans above both, so neither it nor the panel sits inside
+    // the workspace column any more.
     const column = within(screen.getByTestId('linear-workspace-column'))
-    expect(column.getByTestId('workflow-tabs')).toBeInTheDocument()
+    expect(column.queryByTestId('workflow-tabs')).toBeNull()
     expect(column.queryByTestId('docked-agent-panel')).toBeNull()
+
+    expect(screen.getByTestId('workflow-tabs')).toBeInTheDocument()
     expect(screen.getByTestId('docked-agent-panel')).toBeInTheDocument()
   })
 })

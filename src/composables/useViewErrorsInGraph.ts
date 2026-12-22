@@ -1,21 +1,24 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 
 export function useViewErrorsInGraph() {
   const canvasStore = useCanvasStore()
-  const executionErrorStore = useExecutionErrorStore()
-  const rightSidePanelStore = useRightSidePanelStore()
+  const errorOverlayStore = useErrorOverlayStore()
+  const propertiesPanelStore = usePropertiesPanelStore()
+  const errorsTabRequestStore = useErrorsTabRequestStore()
 
-  function viewErrorsInGraph() {
+  function viewErrorsInGraph(groupKeys: readonly string[]) {
     canvasStore.linearMode = false
     if (canvasStore.canvas) {
       canvasStore.canvas.deselectAll()
-      canvasStore.updateSelectedItems()
     }
 
-    rightSidePanelStore.openPanel('errors')
-    executionErrorStore.dismissErrorOverlay()
+    if (propertiesPanelStore.openPanel('errors')) {
+      errorsTabRequestStore.requestDetails(groupKeys)
+    }
+    errorOverlayStore.dismissErrorOverlay(canvasStore.rootGraphId)
   }
 
   return { viewErrorsInGraph }

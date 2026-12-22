@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 
-import type { ComfyHubProfile } from '@/schemas/apiSchema'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 
 const mockGetMyProfile = vi.hoisted(() => vi.fn())
 const mockRequestAssetUploadUrl = vi.hoisted(() => vi.fn())
 const mockUploadFileToPresignedUrl = vi.hoisted(() => vi.fn())
 const mockCreateProfile = vi.hoisted(() => vi.fn())
-const mockToastErrorHandler = vi.hoisted(() => vi.fn())
-const mockResolvedUserInfo = vi.hoisted(() => ({
-  value: { id: 'user-a' }
-}))
 
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/comfyHubService'),
@@ -18,22 +17,14 @@ vi.mock<unknown>(
       getMyProfile: mockGetMyProfile,
       requestAssetUploadUrl: mockRequestAssetUploadUrl,
       uploadFileToPresignedUrl: mockUploadFileToPresignedUrl,
-      createProfile: mockCreateProfile
-    })
-  })
+      createProfile: mockCreateProfile,
+    }),
+  }),
 )
 
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
-  useCurrentUser: () => ({
-    resolvedUserInfo: mockResolvedUserInfo
-  })
-}))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
-vi.mock<unknown>(import('@/composables/useErrorHandling'), () => ({
-  useErrorHandling: () => ({
-    toastErrorHandler: mockToastErrorHandler
-  })
-}))
+vi.mock(import('@/composables/useErrorHandling'))
 
 // Must import after vi.mock declarations
 const { useComfyHubProfileGate } = await import('./useComfyHubProfileGate')
@@ -41,7 +32,7 @@ const { useComfyHubProfileGate } = await import('./useComfyHubProfileGate')
 const mockProfile: ComfyHubProfile = {
   username: 'testuser',
   name: 'Test User',
-  description: 'A test profile'
+  description: 'A test profile',
 }
 
 function setCurrentWorkspace(workspaceId: string) {
@@ -51,8 +42,8 @@ function setCurrentWorkspace(workspaceId: string) {
       id: workspaceId,
       type: 'team',
       name: 'Test Workspace',
-      role: 'owner'
-    })
+      role: 'owner',
+    }),
   )
 }
 
@@ -60,13 +51,13 @@ describe('useComfyHubProfileGate', () => {
   let gate: ReturnType<typeof useComfyHubProfileGate>
 
   beforeEach(() => {
-    mockResolvedUserInfo.value = { id: 'user-a' }
+    useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-a' }))
     setCurrentWorkspace('workspace-1')
     mockGetMyProfile.mockResolvedValue(mockProfile)
     mockRequestAssetUploadUrl.mockResolvedValue({
       uploadUrl: 'https://upload.example.com/avatar.png',
       publicUrl: 'https://cdn.example.com/avatar.png',
-      token: 'avatar-token'
+      token: 'avatar-token',
     })
     mockUploadFileToPresignedUrl.mockResolvedValue(undefined)
     mockCreateProfile.mockResolvedValue(mockProfile)
@@ -90,11 +81,14 @@ describe('useComfyHubProfileGate', () => {
     })
 
     it('reuses cached profile state per user', async () => {
+      const resolvedUserInfo = ref({ id: 'user-a' })
+      useCurrentUser().resolvedUserInfo = computed(() => resolvedUserInfo.value)
+      const gate = useComfyHubProfileGate()
       await gate.fetchProfile()
       await gate.fetchProfile()
       expect(mockGetMyProfile).toHaveBeenCalledTimes(1)
 
-      mockResolvedUserInfo.value = { id: 'user-b' }
+      resolvedUserInfo.value = { id: 'user-b' }
       await gate.fetchProfile()
 
       expect(mockGetMyProfile).toHaveBeenCalledTimes(2)
@@ -107,7 +101,7 @@ describe('useComfyHubProfileGate', () => {
 
       expect(gate.hasProfile.value).toBe(false)
       expect(gate.profile.value).toBe(null)
-      expect(mockToastErrorHandler).toHaveBeenCalledOnce()
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledOnce()
     })
 
     it('sets isFetchingProfile during fetch', async () => {
@@ -115,7 +109,7 @@ describe('useComfyHubProfileGate', () => {
       mockGetMyProfile.mockReturnValue(
         new Promise<ComfyHubProfile | null>((resolve) => {
           resolvePromise = resolve
-        })
+        }),
       )
 
       const promise = gate.fetchProfile()
@@ -156,7 +150,7 @@ describe('useComfyHubProfileGate', () => {
         username: 'testuser',
         name: 'Test User',
         description: 'Hello',
-        profilePicture
+        profilePicture,
       })
 
       expect(mockCreateProfile).toHaveBeenCalledWith({
@@ -164,28 +158,28 @@ describe('useComfyHubProfileGate', () => {
         username: 'testuser',
         displayName: 'Test User',
         description: 'Hello',
-        avatarToken: 'avatar-token'
+        avatarToken: 'avatar-token',
       })
     })
 
     it('uploads avatar via upload-url + PUT before create', async () => {
       const profilePicture = new File(['img'], 'avatar.png', {
-        type: 'image/png'
+        type: 'image/png',
       })
 
       await gate.createProfile({
         username: 'testuser',
-        profilePicture
+        profilePicture,
       })
 
       expect(mockRequestAssetUploadUrl).toHaveBeenCalledWith({
         filename: 'avatar.png',
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
       expect(mockUploadFileToPresignedUrl).toHaveBeenCalledWith({
         uploadUrl: 'https://upload.example.com/avatar.png',
         file: profilePicture,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
       const requestCallOrder =
         mockRequestAssetUploadUrl.mock.invocationCallOrder

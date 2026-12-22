@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import '../../agentPanel.css'
+import '@/workbench/extensions/agent/agentPanel.css'
 
 import PanelHeader from './PanelHeader.vue'
 
@@ -12,9 +12,9 @@ const meta: Meta<typeof PanelHeader> = {
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope bg-agent-surface-raised w-100 overflow-hidden rounded-xl"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope bg-secondary text-foreground w-100 overflow-hidden rounded-xl"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -23,5 +23,5 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 export const Maximized: Story = {
-  args: { isMaximized: true }
+  args: { isMaximized: true },
 }

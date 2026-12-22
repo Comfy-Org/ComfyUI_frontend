@@ -44,14 +44,26 @@
   "Comfy_BrowseTemplates": {
     "label": "Vorlagen durchsuchen"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get-Nodes in benannte Verbindungen umwandeln"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Kopieren"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas-Link-Sichtbarkeit umschalten"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Ausgewählte Elemente löschen"
   },
+  "Comfy_Canvas_DeleteSelectedLinks": {
+    "label": "Ausgewählte Verbindungen löschen"
+  },
   "Comfy_Canvas_FitView": {
     "label": "Ansicht an ausgewählte Nodes anpassen"
+  },
+  "Comfy_Canvas_HideSelectedLinks": {
+    "label": "Ausgewählte Verbindungen ausblenden"
   },
   "Comfy_Canvas_Lock": {
     "label": "Canvas sperren"
@@ -83,6 +95,12 @@
   "Comfy_Canvas_SelectAll": {
     "label": "Alle auswählen"
   },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Ausgaben der ausgewählten Nodes in benannte Links umwandeln"
+  },
+  "Comfy_Canvas_ShowSelectedLinks": {
+    "label": "Ausgewählte Verbindungen anzeigen"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Verbindungssichtbarkeit im Canvas umschalten"
   },
@@ -97,6 +115,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Ausgewählte Nodes einklappen/ausklappen"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "Verbindungen bei ausgewählten Nodes ein-/ausblenden"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Mute": {
     "label": "Ausgewählte Nodes stummschalten/Stummschaltung aufheben"
@@ -136,6 +157,9 @@
   },
   "Comfy_ExportWorkflowAPI": {
     "label": "Workflow exportieren (API-Format)"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "Workflow-Bild exportieren"
   },
   "Comfy_Graph_ConvertToSubgraph": {
     "label": "Auswahl in Subgraph umwandeln"
@@ -229,6 +253,12 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Neuer leerer Workflow"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Suche auf dem Startbildschirm fokussieren"
+  },
+  "Comfy_Onboarding_Replay": {
+    "label": "Onboarding wiederholen"
   },
   "Comfy_OpenClipspace": {
     "label": "Clipspace"

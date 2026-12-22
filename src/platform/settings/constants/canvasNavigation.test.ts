@@ -1,8 +1,8 @@
+import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
+import type { SettingParams } from '@comfyorg/settings-core/types'
 import { describe, expect, it } from 'vitest'
 
-import { CANVAS_NAVIGATION_PRESETS } from '@/platform/settings/constants/canvasNavigation'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
-import type { SettingParams } from '@/platform/settings/types'
 
 const NAV = 'Comfy.Canvas.NavigationMode'
 const LEFT = 'Comfy.Canvas.LeftMouseClickBehavior'
@@ -22,7 +22,7 @@ const presetForMode = (mode: unknown) =>
 
 const overrideDefaults = () => ({
   [LEFT]: resolveDefaultValue(settingById(LEFT)),
-  [WHEEL]: resolveDefaultValue(settingById(WHEEL))
+  [WHEEL]: resolveDefaultValue(settingById(WHEEL)),
 })
 
 describe('CANVAS_NAVIGATION_PRESETS', () => {

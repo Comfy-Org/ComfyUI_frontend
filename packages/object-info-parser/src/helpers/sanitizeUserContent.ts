@@ -3,12 +3,13 @@ import type {
   ComfyInputsSpec,
   InputSpec,
   ComboInputSpec,
-  ComboInputSpecV2
-} from '../schemas/nodeDefSchema'
+  ComboInputSpecV2,
+} from '#/schemas/nodeDefSchema'
 import {
   isComboInputSpecV1,
-  isComboInputSpecV2
-} from '../schemas/nodeDefSchema'
+  isComboInputSpecV2,
+  zDynamicGroupInputSpec,
+} from '#/schemas/nodeDefSchema'
 
 const USER_CONTENT_REGEX =
   /\.(png|jpe?g|webp|gif|mp4|mov|webm|wav|mp3|flac|ogg|safetensors|ckpt|pt)$/i
@@ -18,15 +19,15 @@ const KNOWN_USER_UPLOAD_NODES = new Set([
   'LoadImageMask',
   'LoadImageOutput',
   'LoadVideo',
-  'LoadAudio'
+  'LoadAudio',
 ])
 
 export function sanitizeUserContent(
-  defs: Record<string, ComfyNodeDef>
+  defs: Record<string, ComfyNodeDef>,
 ): Record<string, ComfyNodeDef> {
   const nextEntries = Object.entries(defs).map(([className, def]) => [
     className,
-    sanitizeNode(def)
+    sanitizeNode(def),
   ])
   return Object.fromEntries(nextEntries) as Record<string, ComfyNodeDef>
 }
@@ -43,24 +44,24 @@ function sanitizeNode(def: ComfyNodeDef): ComfyNodeDef {
       ...def.input,
       required: sanitizeInputSpecSection(
         def.input.required,
-        shouldClearAllComboOptions
+        shouldClearAllComboOptions,
       ),
       optional: sanitizeInputSpecSection(
         def.input.optional,
-        shouldClearAllComboOptions
+        shouldClearAllComboOptions,
       ),
       hidden: sanitizeHiddenSection(
         def.input.hidden,
-        shouldClearAllComboOptions
-      )
-    }
+        shouldClearAllComboOptions,
+      ),
+    },
   }
 }
 
 function sanitizeInputSpecSection(
-  section: ComfyInputsSpec['required'] | ComfyInputsSpec['optional'],
-  forceEmpty: boolean
-): ComfyInputsSpec['required'] | ComfyInputsSpec['optional'] {
+  section: ComfyInputsSpec['required'],
+  forceEmpty: boolean,
+): ComfyInputsSpec['required'] {
   if (!section) return section
 
   const nextEntries = Object.entries(section).map(([key, value]) => {
@@ -73,13 +74,13 @@ function sanitizeInputSpecSection(
 
 function sanitizeHiddenSection(
   section: ComfyInputsSpec['hidden'],
-  forceEmpty: boolean
+  forceEmpty: boolean,
 ): ComfyInputsSpec['hidden'] {
   if (!section) return section
 
   const nextEntries = Object.entries(section).map(([key, value]) => [
     key,
-    sanitizeInputSpec(value, forceEmpty)
+    sanitizeInputSpec(value, forceEmpty),
   ])
 
   return Object.fromEntries(nextEntries)
@@ -98,12 +99,30 @@ function sanitizeInputSpec(inputSpec: unknown, forceEmpty: boolean): unknown {
     return sanitizeComboInputSpecV2(inputSpec as ComboInputSpecV2, forceEmpty)
   }
 
+  if (inputSpec[0] === 'COMFY_DYNAMICGROUP_V3') {
+    const group = zDynamicGroupInputSpec.safeParse(inputSpec)
+    if (group.success) {
+      const { template } = group.data[1]
+      return [
+        inputSpec[0],
+        {
+          ...inputSpec[1],
+          template: {
+            ...template,
+            required: sanitizeInputSpecSection(template.required, forceEmpty),
+            optional: sanitizeInputSpecSection(template.optional, forceEmpty),
+          },
+        },
+      ]
+    }
+  }
+
   return inputSpec
 }
 
 function sanitizeComboInputSpecV1(
   inputSpec: ComboInputSpec,
-  forceEmpty: boolean
+  forceEmpty: boolean,
 ): ComboInputSpec {
   const [comboValues, options] = inputSpec
   const sanitizedValues = forceEmpty ? [] : filterComboValues(comboValues)
@@ -112,7 +131,7 @@ function sanitizeComboInputSpecV1(
 
 function sanitizeComboInputSpecV2(
   inputSpec: ComboInputSpecV2,
-  forceEmpty: boolean
+  forceEmpty: boolean,
 ): ComboInputSpecV2 {
   const [comboTag, options] = inputSpec
   if (!options?.options) {
@@ -121,7 +140,7 @@ function sanitizeComboInputSpecV2(
 
   const nextOptions = {
     ...options,
-    options: forceEmpty ? [] : filterComboValues(options.options)
+    options: forceEmpty ? [] : filterComboValues(options.options),
   }
 
   return [comboTag, nextOptions]
@@ -129,6 +148,6 @@ function sanitizeComboInputSpecV2(
 
 function filterComboValues(values: (number | string)[]): (number | string)[] {
   return values.filter((value) =>
-    typeof value === 'string' ? !USER_CONTENT_REGEX.test(value) : true
+    typeof value === 'string' ? !USER_CONTENT_REGEX.test(value) : true,
   )
 }

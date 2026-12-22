@@ -1,21 +1,11 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
 import { app } from '@/scripts/app'
 
-const extensions = await vi.hoisted(async () => {
-  const { createExtensionCapture } =
-    await import('@/utils/__tests__/extensionTestUtils')
-  return createExtensionCapture()
-})
-vi.mock(import('@/scripts/app'), async (importOriginal) => {
-  const original = await importOriginal()
-  original.app.registerExtension = extensions.registerExtension
-  return original
-})
-await import('./customWidgets')
-const extension = extensions.getExtension('Comfy.CustomWidgets')
+import { customWidgetsExtension } from './customWidgets'
+
 const TEST_CUSTOM_COMBO_TYPE = 'test/CustomComboCopyPaste'
 
 class TestCustomComboNode extends LGraphNode {
@@ -26,7 +16,7 @@ class TestCustomComboNode extends LGraphNode {
     this.serialize_widgets = true
     this.addOutput('value', '*')
     this.addWidget('combo', 'value', '', () => {}, {
-      values: [] as string[]
+      values: [] as string[],
     })
   }
 }
@@ -37,10 +27,10 @@ function findWidget(node: LGraphNode, name: string) {
 
 describe('CustomCombo copy/paste', () => {
   beforeAll(async () => {
-    await extension.beforeRegisterNodeDef?.(
+    await customWidgetsExtension.beforeRegisterNodeDef?.(
       TestCustomComboNode,
       { name: 'CustomCombo' } as ComfyNodeDef,
-      app
+      app,
     )
   })
 
@@ -64,12 +54,12 @@ describe('CustomCombo copy/paste', () => {
       findWidget(original, 'option3')!.value = 'gamma'
       findWidget(original, 'value')!.value = 'beta'
 
-      const clonedSerialised = original.clone()?.serialize()
+      const clonedSerialized = original.clone()?.serialize()
 
-      expect(clonedSerialised).toBeDefined()
+      expect(clonedSerialized).toBeDefined()
 
       const pasted = LiteGraph.createNode(TEST_CUSTOM_COMBO_TYPE)!
-      pasted.configure(clonedSerialised!)
+      pasted.configure(clonedSerialized!)
       graph.add(pasted)
 
       expect(findWidget(pasted, 'value')!.value).toBe('beta')
@@ -79,7 +69,7 @@ describe('CustomCombo copy/paste', () => {
       expect(findWidget(pasted, 'value')!.options.values).toEqual([
         'alpha',
         'beta',
-        'gamma'
+        'gamma',
       ])
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph

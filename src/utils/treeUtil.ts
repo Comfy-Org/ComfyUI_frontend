@@ -1,14 +1,17 @@
 import type { TreeNode } from '@/types/treeExplorerTypes'
 
-export function buildTree<T>(items: T[], key: (item: T) => string[]): TreeNode {
-  const root: TreeNode = {
+export function buildTree<T>(
+  items: T[],
+  key: (item: T) => string[],
+): TreeNode<T> {
+  const root: TreeNode<T> = {
     key: 'root',
     label: 'root',
-    children: []
+    children: [],
   }
 
-  const map: Record<string, TreeNode> = {
-    root: root
+  const map: Record<string, TreeNode<T>> = {
+    root: root,
   }
 
   for (const item of items) {
@@ -22,11 +25,11 @@ export function buildTree<T>(items: T[], key: (item: T) => string[]): TreeNode {
 
       const id = parent.key + '/' + k
       if (!Object.hasOwn(map, id)) {
-        const node: TreeNode = {
+        const node: TreeNode<T> = {
           key: id,
           label: k,
           leaf: false,
-          children: []
+          children: [],
         }
         map[id] = node
         parent.children?.push(node)
@@ -43,7 +46,7 @@ export function buildTree<T>(items: T[], key: (item: T) => string[]): TreeNode {
  * If a tree root has exactly one non-leaf child folder, promote that
  * folder's children up to the root level, removing the redundant layer.
  */
-export function unwrapTreeRoot(tree: TreeNode): TreeNode {
+export function unwrapTreeRoot<T>(tree: TreeNode<T>): TreeNode<T> {
   if (
     tree.children?.length === 1 &&
     !tree.children[0].leaf &&
@@ -54,9 +57,9 @@ export function unwrapTreeRoot(tree: TreeNode): TreeNode {
   return tree
 }
 
-export function flattenTree<T>(tree: TreeNode): T[] {
+export function flattenTree<T>(tree: TreeNode<T>): T[] {
   const result: T[] = []
-  const stack: TreeNode[] = [tree]
+  const stack: TreeNode<T>[] = [tree]
   while (stack.length) {
     const node = stack.pop()!
     if (node.leaf && node.data) result.push(node.data)
@@ -72,16 +75,16 @@ export function flattenTree<T>(tree: TreeNode): T[] {
  * @param options.groupLeaf - Whether to group leaf nodes together.
  * @returns The sorted node.
  */
-export function sortedTree(
-  node: TreeNode,
+export function sortedTree<T>(
+  node: TreeNode<T>,
   {
-    groupLeaf = false
+    groupLeaf = false,
   }: {
     groupLeaf?: boolean
-  } = {}
-): TreeNode {
-  const newNode: TreeNode = {
-    ...node
+  } = {},
+): TreeNode<T> {
+  const newNode: TreeNode<T> = {
+    ...node,
   }
 
   if (node.children) {
@@ -92,26 +95,24 @@ export function sortedTree(
 
       // Sort folders and files separately by label
       const sortedFolders = folders.sort((a, b) =>
-        a.label.localeCompare(b.label)
+        a.label.localeCompare(b.label),
       )
       const sortedFiles = files.sort((a, b) => a.label.localeCompare(b.label))
 
       // Recursively sort folder children
       newNode.children = [
         ...sortedFolders.map((folder) =>
-          sortedTree(folder, { groupLeaf: true })
+          sortedTree(folder, { groupLeaf: true }),
         ),
-        ...sortedFiles
+        ...sortedFiles,
       ]
     } else {
       const sortedChildren = [...node.children].sort((a, b) =>
-        a.label.localeCompare(b.label)
+        a.label.localeCompare(b.label),
       )
-      newNode.children = [
-        ...sortedChildren.map((child) =>
-          sortedTree(child, { groupLeaf: false })
-        )
-      ]
+      newNode.children = sortedChildren.map((child) =>
+        sortedTree(child, { groupLeaf: false }),
+      )
     }
   }
 
@@ -120,7 +121,7 @@ export function sortedTree(
 
 export const findNodeByKey = <T extends TreeNode>(
   root: T,
-  key: string
+  key: string,
 ): T | null => {
   if (root.key === key) {
     return root

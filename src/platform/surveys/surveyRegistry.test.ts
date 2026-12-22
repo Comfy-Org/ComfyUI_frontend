@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { FeatureSurveyConfig } from './useSurveyEligibility'
-
 import {
   FEATURE_SURVEYS,
   getEnabledSurveys,
   getFloatingSurveys,
-  getSurveyConfig
+  getSurveyConfig,
 } from './surveyRegistry'
+import type { FeatureSurveyConfig } from './useSurveyEligibility'
 
 const TEST_FEATURE_ID = '__test-feature__'
 const TEST_CONFIG: FeatureSurveyConfig = {
@@ -15,7 +14,7 @@ const TEST_CONFIG: FeatureSurveyConfig = {
   typeformId: 'test-form-123',
   triggerThreshold: 5,
   delayMs: 3000,
-  enabled: true
+  enabled: true,
 }
 
 describe('surveyRegistry', () => {
@@ -31,6 +30,20 @@ describe('surveyRegistry', () => {
       delete FEATURE_SURVEYS[key]
     }
     Object.assign(FEATURE_SURVEYS, originalEntries)
+  })
+
+  describe('shipped entries', () => {
+    it('never enables a survey that has no Typeform ID', () => {
+      // An enabled entry with a placeholder ID would open an empty Typeform
+      // dialog for real users, so the placeholder must stay disabled until the
+      // form is published.
+      const enabledWithoutForm = Object.values(originalEntries)
+        .filter((config) => config.enabled !== false)
+        .filter((config) => !config.typeformId)
+        .map((config) => config.featureId)
+
+      expect(enabledWithoutForm).toEqual([])
+    })
   })
 
   describe('getSurveyConfig', () => {
@@ -53,7 +66,7 @@ describe('surveyRegistry', () => {
     it('includes surveys where enabled is undefined', () => {
       const implicitlyEnabled: FeatureSurveyConfig = {
         featureId: '__implicit__',
-        typeformId: 'form-456'
+        typeformId: 'form-456',
       }
       FEATURE_SURVEYS['__implicit__'] = implicitlyEnabled
 
@@ -65,7 +78,7 @@ describe('surveyRegistry', () => {
       const disabledConfig: FeatureSurveyConfig = {
         featureId: '__disabled__',
         typeformId: 'form-789',
-        enabled: false
+        enabled: false,
       }
       FEATURE_SURVEYS['__disabled__'] = disabledConfig
 
@@ -84,7 +97,7 @@ describe('surveyRegistry', () => {
       const explicitFloating: FeatureSurveyConfig = {
         featureId: '__explicit-floating__',
         typeformId: 'form-1',
-        presentation: 'floating'
+        presentation: 'floating',
       }
       FEATURE_SURVEYS['__explicit-floating__'] = explicitFloating
 
@@ -95,7 +108,7 @@ describe('surveyRegistry', () => {
       const inlineCta: FeatureSurveyConfig = {
         featureId: '__inline__',
         typeformId: 'form-2',
-        presentation: 'inline-cta'
+        presentation: 'inline-cta',
       }
       FEATURE_SURVEYS['__inline__'] = inlineCta
 
@@ -107,7 +120,7 @@ describe('surveyRegistry', () => {
         featureId: '__disabled-floating__',
         typeformId: 'form-3',
         presentation: 'floating',
-        enabled: false
+        enabled: false,
       }
       FEATURE_SURVEYS['__disabled-floating__'] = disabledFloating
 

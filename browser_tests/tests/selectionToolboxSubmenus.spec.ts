@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { openMoreOptionsMenu } from '@e2e/fixtures/utils/selectionToolboxMoreOptions'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Selection Toolbox - More Options Submenus',
@@ -11,8 +10,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -25,13 +24,13 @@ test.describe(
       openMoreOptionsMenu(comfyPage, 'KSampler')
 
     test('hides Node Info from More Options menu when the new menu is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', false)
 
       await openMoreOptions(comfyPage)
       const nodeInfoButton = comfyPage.page.getByRole('menuitem', {
-        name: 'Node Info'
+        name: 'Node Info',
       })
       await expect(nodeInfoButton).toBeHidden()
     })
@@ -42,31 +41,26 @@ test.describe(
       )[0]
 
       await openMoreOptions(comfyPage)
-      // Shape now opens via body-appended popover (FE-570); a hover no
-      // longer reveals the submenu — match the Color flow and click.
-      await comfyPage.page.getByText('Shape', { exact: true }).click()
-      const shapePopover = comfyPage.page
-        .locator('.p-popover')
-        .filter({ hasText: 'Default' })
-      await expect(shapePopover.getByText('Box', { exact: true })).toBeVisible()
-      await shapePopover.getByText('Box', { exact: true }).click()
+      await comfyPage.contextMenu.selectShape('Box')
       await comfyPage.nextFrame()
 
       await expect.poll(() => nodeRef.getProperty<number>('shape')).toBe(1)
     })
 
     test('changes node color via Color submenu swatch', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeRef = (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
       )[0]
 
       await openMoreOptions(comfyPage)
-      await comfyPage.page.getByText('Color', { exact: true }).click()
-      const blueSwatch = comfyPage.page.getByTitle('Blue')
-      await expect(blueSwatch.first()).toBeVisible()
-      await blueSwatch.first().click()
+      const colorSubmenu = await comfyPage.contextMenu.openColorSubmenu()
+      const blueSwatch = colorSubmenu.getByRole('menuitem', {
+        name: 'Blue',
+        exact: true,
+      })
+      await blueSwatch.click()
       await comfyPage.nextFrame()
 
       await expect
@@ -81,7 +75,7 @@ test.describe(
       await openMoreOptions(comfyPage)
       await comfyPage.page.getByText('Rename', { exact: true }).click()
       const input = comfyPage.page.locator(
-        '.group-title-editor.node-title-editor .editable-text input'
+        '.group-title-editor.node-title-editor input.editable-text',
       )
       await expect(input).toBeVisible()
       await input.fill('RenamedNode')
@@ -93,50 +87,37 @@ test.describe(
     })
 
     test('closes More Options menu when clicking outside', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptions(comfyPage)
       const renameItem = comfyPage.page.getByText('Rename', { exact: true })
       await expect(renameItem).toBeVisible()
 
-      // Wait for multiple frames to allow PrimeVue's outside click handler to initialize
-      for (let i = 0; i < 30; i++) {
-        await comfyPage.nextFrame()
-      }
-
       await comfyPage.canvasOps.mouseClickAt({ x: 0, y: 50 })
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeHidden()
     })
 
     test('closes More Options menu when clicking the button again (toggle)', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptions(comfyPage)
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeVisible()
 
-      await comfyPage.page.evaluate(() => {
-        const btn = document.querySelector(
-          '[data-testid="more-options-button"]'
-        )
-        if (btn) {
-          const event = new MouseEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            view: window,
-            detail: 1
-          })
-          btn.dispatchEvent(event)
-        }
-      })
+      await comfyPage.selectionToolbox
+        .getByRole('button', {
+          name: 'More Options',
+          exact: true,
+        })
+        .dispatchEvent('click')
       await comfyPage.nextFrame()
 
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeHidden()
     })
-  }
+  },
 )

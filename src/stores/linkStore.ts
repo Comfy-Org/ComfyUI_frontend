@@ -1,16 +1,16 @@
-import { defineStore } from 'pinia'
-import { reactive, shallowRef, toRaw } from 'vue'
-
 import type {
   GraphScope,
   OwningGraphId,
-  RootGraphId
-} from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
-import type { LinkTopology } from '@/types/linkTopology'
-import { isFloatingTopology } from '@/types/linkTopology'
-import type { NodeId } from '@/types/nodeId'
-import type { RemoteMutationContext } from '@/types/graphMutationContext'
+  RootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { defineStore } from 'pinia'
+import { reactive, shallowRef, toRaw } from 'vue'
+
+import { pureRead } from '@/utils/pureRead'
 
 export type EndpointPatch = Partial<
   Pick<
@@ -38,13 +38,13 @@ type EndpointUpdateResult<T> =
 
 function patchedEndpoints(
   topology: LinkTopology,
-  patch: EndpointPatch
+  patch: EndpointPatch,
 ): EndpointPatch {
   return {
     originNodeId: patch.originNodeId ?? topology.originNodeId,
     originSlot: patch.originSlot ?? topology.originSlot,
     targetNodeId: patch.targetNodeId ?? topology.targetNodeId,
-    targetSlot: patch.targetSlot ?? topology.targetSlot
+    targetSlot: patch.targetSlot ?? topology.targetSlot,
   }
 }
 /**
@@ -59,7 +59,7 @@ type OriginSlotKey = string & { readonly __brand: 'OriginSlotKey' }
 function targetKey(
   graphId: OwningGraphId,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): TargetSlotKey {
   return `${graphId}:${nodeId}:${slot}` as TargetSlotKey
 }
@@ -67,7 +67,7 @@ function targetKey(
 function originKey(
   graphId: OwningGraphId,
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): OriginSlotKey {
   return `${graphId}:${nodeId}:${slot}` as OriginSlotKey
 }
@@ -114,7 +114,7 @@ export const useLinkStore = defineStore('link', () => {
       byId: new Map(),
       idsByOwner: new Map(),
       targetIndex: new Map(),
-      originIndex: new Map()
+      originIndex: new Map(),
     })
     roots.set(rootGraphId, created)
     return created
@@ -122,13 +122,13 @@ export const useLinkStore = defineStore('link', () => {
 
   function indexOrigin(
     bucket: RootTopologyBucket,
-    topology: LinkTopology
+    topology: LinkTopology,
   ): void {
     if (isFloatingTopology(topology)) return
     const key = originKey(
       topology.graphId,
       topology.originNodeId,
-      topology.originSlot
+      topology.originSlot,
     )
     const existing = bucket.originIndex.get(key)
     if (existing) {
@@ -140,12 +140,12 @@ export const useLinkStore = defineStore('link', () => {
 
   function unindexOrigin(
     bucket: RootTopologyBucket,
-    topology: LinkTopology
+    topology: LinkTopology,
   ): void {
     const key = originKey(
       topology.graphId,
       topology.originNodeId,
-      topology.originSlot
+      topology.originSlot,
     )
     const links = bucket.originIndex.get(key)
     if (!links?.delete(toRaw(topology))) return
@@ -155,7 +155,7 @@ export const useLinkStore = defineStore('link', () => {
   /** Places a link whose target availability has already been validated. */
   function placeValidated(
     bucket: RootTopologyBucket,
-    topology: LinkTopology
+    topology: LinkTopology,
   ): LinkTopology {
     const placed = reactive(topology)
     bucket.byId.set(placed.id, placed)
@@ -166,7 +166,7 @@ export const useLinkStore = defineStore('link', () => {
       const key = targetKey(
         topology.graphId,
         topology.targetNodeId,
-        topology.targetSlot
+        topology.targetSlot,
       )
       bucket.targetIndex.set(key, placed)
     }
@@ -182,7 +182,6 @@ export const useLinkStore = defineStore('link', () => {
   function registerLink(
     scope: GraphScope,
     topology: LinkTopology,
-    context?: RemoteMutationContext
   ): LinkTopology | undefined {
     const incumbent = roots.get(scope.rootGraphId)?.byId.get(topology.id)
     if (
@@ -190,7 +189,57 @@ export const useLinkStore = defineStore('link', () => {
       incumbent?.graphId === scope.owningGraphId
     )
       return incumbent
-    return replaceLink(scope, undefined, topology, context)
+    return replaceLink(scope, undefined, topology)
+  }
+
+  function canPlaceReplacement(
+    scope: GraphScope,
+    bucket: RootTopologyBucket | undefined,
+    replacement: LinkTopology,
+    replaced: LinkTopology | undefined,
+  ): boolean {
+    const incumbent = bucket?.byId.get(replacement.id)
+    if (incumbent && (!replaced || toRaw(incumbent) !== toRaw(replaced))) {
+      console.error(
+        `Link ${replacement.id} belongs to graph ${incumbent.graphId}; graph ${scope.owningGraphId} cannot overwrite it.`,
+      )
+      return false
+    }
+    if (replaced && (!bucket || !ownsPlacement(scope, bucket, replaced))) {
+      return false
+    }
+    return true
+  }
+
+  function targetSlotIsAvailable(
+    bucket: RootTopologyBucket | undefined,
+    scope: GraphScope,
+    replacement: LinkTopology,
+    expected: LinkTopology | undefined,
+  ): boolean {
+    if (!hasUniqueTarget(replacement)) return true
+    const key = targetKey(
+      scope.owningGraphId,
+      replacement.targetNodeId,
+      replacement.targetSlot,
+    )
+    const existing = bucket?.targetIndex.get(key)
+    if (toRaw(existing) !== toRaw(expected)) {
+      console.error(`Link target slot ${key} is already occupied`)
+      return false
+    }
+    return true
+  }
+
+  function displaceForReplacement(
+    targetBucket: RootTopologyBucket,
+    expected: LinkTopology | undefined,
+    replaced: LinkTopology | undefined,
+  ): void {
+    if (expected) displace(targetBucket, expected)
+    if (replaced && toRaw(replaced) !== toRaw(expected)) {
+      displace(targetBucket, replaced)
+    }
   }
 
   /** Atomically replaces an expected target occupant with a new link. */
@@ -198,35 +247,21 @@ export const useLinkStore = defineStore('link', () => {
     scope: GraphScope,
     expected: LinkTopology | undefined,
     replacement: LinkTopology,
-    _context?: RemoteMutationContext
+    replaced?: LinkTopology,
   ): LinkTopology | undefined {
     const bucket = roots.get(scope.rootGraphId)
     if (expected && (!bucket || !ownsPlacement(scope, bucket, expected))) {
       return undefined
     }
-
-    const incumbent = bucket?.byId.get(replacement.id)
-    if (incumbent) {
-      console.error(
-        `Link ${replacement.id} belongs to graph ${incumbent.graphId}; graph ${scope.owningGraphId} cannot overwrite it.`
-      )
+    if (!canPlaceReplacement(scope, bucket, replacement, replaced)) {
       return undefined
     }
-    if (hasUniqueTarget(replacement)) {
-      const key = targetKey(
-        scope.owningGraphId,
-        replacement.targetNodeId,
-        replacement.targetSlot
-      )
-      const existing = bucket?.targetIndex.get(key)
-      if (toRaw(existing) !== toRaw(expected)) {
-        console.error(`Link target slot ${key} is already occupied`)
-        return undefined
-      }
+    if (!targetSlotIsAvailable(bucket, scope, replacement, expected)) {
+      return undefined
     }
 
     const targetBucket = bucket ?? rootBucket(scope.rootGraphId)
-    if (expected) displace(targetBucket, expected)
+    displaceForReplacement(targetBucket, expected, replaced)
     const owned = Object.assign(replacement, { graphId: scope.owningGraphId })
     const placed = placeValidated(targetBucket, owned)
     revision.value++
@@ -239,7 +274,7 @@ export const useLinkStore = defineStore('link', () => {
       const key = targetKey(
         topology.graphId,
         topology.targetNodeId,
-        topology.targetSlot
+        topology.targetSlot,
       )
       if (toRaw(bucket.targetIndex.get(key)) === toRaw(topology)) {
         bucket.targetIndex.delete(key)
@@ -252,11 +287,7 @@ export const useLinkStore = defineStore('link', () => {
     unindexOrigin(bucket, topology)
   }
 
-  function deleteLink(
-    scope: GraphScope,
-    topology: LinkTopology,
-    _context?: RemoteMutationContext
-  ): boolean {
+  function deleteLink(scope: GraphScope, topology: LinkTopology): boolean {
     const bucket = roots.get(scope.rootGraphId)
     if (!bucket || !ownsPlacement(scope, bucket, topology)) return false
     displace(bucket, topology)
@@ -268,7 +299,7 @@ export const useLinkStore = defineStore('link', () => {
   function ownsPlacement(
     scope: GraphScope,
     bucket: RootTopologyBucket,
-    topology: LinkTopology
+    topology: LinkTopology,
   ): boolean {
     return (
       topology.graphId === scope.owningGraphId &&
@@ -279,17 +310,17 @@ export const useLinkStore = defineStore('link', () => {
   function validateEndpointUpdates(
     scope: GraphScope,
     updates: readonly EndpointUpdate[],
-    vacating: readonly LinkTopology[] = []
+    vacating: readonly LinkTopology[] = [],
   ): EndpointUpdateError | undefined {
     const bucket = roots.get(scope.rootGraphId)
     const participants = [
       ...updates.map(({ topology }) => toRaw(topology)),
-      ...vacating.map((topology) => toRaw(topology))
+      ...vacating.map((topology) => toRaw(topology)),
     ]
     if (new Set(participants).size !== participants.length) {
       return {
         code: 'duplicate-topology',
-        message: 'A link topology may only appear once in an endpoint batch'
+        message: 'A link topology may only appear once in an endpoint batch',
       }
     }
 
@@ -297,7 +328,7 @@ export const useLinkStore = defineStore('link', () => {
       if (!bucket || !ownsPlacement(scope, bucket, topology)) {
         return {
           code: 'unowned-topology',
-          message: `Link ${topology.id} does not own its current placement`
+          message: `Link ${topology.id} does not own its current placement`,
         }
       }
     }
@@ -310,12 +341,12 @@ export const useLinkStore = defineStore('link', () => {
       const key = targetKey(
         topology.graphId,
         final.targetNodeId,
-        final.targetSlot
+        final.targetSlot,
       )
       if (finalOwners.has(key)) {
         return {
           code: 'duplicate-target',
-          message: `Multiple links target input slot ${final.targetNodeId}:${final.targetSlot}`
+          message: `Multiple links target input slot ${final.targetNodeId}:${final.targetSlot}`,
         }
       }
       finalOwners.add(key)
@@ -324,7 +355,7 @@ export const useLinkStore = defineStore('link', () => {
       if (incumbent && !participants.includes(toRaw(incumbent))) {
         return {
           code: 'occupied-target',
-          message: `Link target slot ${final.targetNodeId}:${final.targetSlot} is already occupied`
+          message: `Link target slot ${final.targetNodeId}:${final.targetSlot} is already occupied`,
         }
       }
     }
@@ -335,7 +366,6 @@ export const useLinkStore = defineStore('link', () => {
     scope: GraphScope,
     updates: readonly EndpointUpdate[],
     removals: readonly LinkTopology[] = [],
-    _context?: RemoteMutationContext
   ): EndpointUpdateResult<LinkTopology[]> {
     const error = validateEndpointUpdates(scope, updates, removals)
     if (error) return { ok: false, error }
@@ -358,16 +388,15 @@ export const useLinkStore = defineStore('link', () => {
     scope: GraphScope,
     topology: LinkTopology,
     patch: EndpointPatch,
-    context?: RemoteMutationContext
   ): EndpointUpdateResult<LinkTopology> {
-    const result = updateEndpoints(scope, [{ topology, patch }], [], context)
+    const result = updateEndpoints(scope, [{ topology, patch }])
     return result.ok ? { ok: true, value: result.value[0] } : result
   }
 
   function isInputSlotConnected(
     scope: GraphScope,
     nodeId: NodeId,
-    slot: number
+    slot: number,
   ): boolean {
     return (
       roots
@@ -379,7 +408,7 @@ export const useLinkStore = defineStore('link', () => {
   function getInputSlotLink(
     scope: GraphScope,
     nodeId: NodeId,
-    slot: number
+    slot: number,
   ): LinkTopology | undefined {
     return roots
       .get(scope.rootGraphId)
@@ -389,7 +418,7 @@ export const useLinkStore = defineStore('link', () => {
   function isOutputSlotConnected(
     scope: GraphScope,
     nodeId: NodeId,
-    slot: number
+    slot: number,
   ): boolean {
     return (
       roots
@@ -401,7 +430,7 @@ export const useLinkStore = defineStore('link', () => {
   function getOutputSlotLinks(
     scope: GraphScope,
     nodeId: NodeId,
-    slot: number
+    slot: number,
   ): ReadonlySet<LinkTopology> {
     return (
       roots
@@ -424,7 +453,7 @@ export const useLinkStore = defineStore('link', () => {
 
   function getTopology(
     rootGraphId: RootGraphId,
-    id: LinkId
+    id: LinkId,
   ): LinkTopology | undefined {
     return roots.get(rootGraphId)?.byId.get(id)
   }
@@ -433,14 +462,11 @@ export const useLinkStore = defineStore('link', () => {
     if (roots.delete(graphId)) revision.value++
   }
 
-  function clearOwner(
-    scope: GraphScope,
-    _context?: RemoteMutationContext
-  ): void {
+  function clearOwner(scope: GraphScope): void {
     const bucket = roots.get(scope.rootGraphId)
     const ids = bucket?.idsByOwner.get(scope.owningGraphId)
     if (!bucket || !ids) return
-    for (const id of [...ids]) {
+    for (const id of Array.from(ids)) {
       const topology = bucket.byId.get(id)
       if (topology) displace(bucket, topology)
     }
@@ -456,13 +482,13 @@ export const useLinkStore = defineStore('link', () => {
     validateEndpointUpdates,
     deleteLink,
     isInputSlotConnected,
-    getInputSlotLink,
+    getInputSlotLink: pureRead(getInputSlotLink),
     isOutputSlotConnected,
     getOutputSlotLinks,
     getTopology,
     graphTopologies,
     getRevision,
     clearOwner,
-    clearGraph
+    clearGraph,
   }
 })

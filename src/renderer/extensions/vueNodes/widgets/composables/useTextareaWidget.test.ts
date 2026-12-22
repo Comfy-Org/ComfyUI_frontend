@@ -1,9 +1,9 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
 import { useTextareaWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useTextareaWidget'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
 
 function createMockNode(): {
   node: LGraphNode
@@ -18,7 +18,7 @@ function createMockNode(): {
         name,
         value,
         options: typeof options === 'string' ? { property: options } : options,
-        y: 0
+        y: 0,
       } as IBaseWidget
       node.widgets ??= []
       node.widgets.push(widget)
@@ -32,9 +32,9 @@ function createTextareaSpec(
     default: string
     rows: number
     cols: number
-  }> = {}
+  }> = {},
 ): InputSpec {
-  return { type: 'TEXTAREA', name: 'text', ...overrides } as InputSpec
+  return { type: 'TEXTAREA', name: 'text', ...overrides }
 }
 
 describe('useTextareaWidget', () => {
@@ -43,7 +43,7 @@ describe('useTextareaWidget', () => {
 
     const widget = useTextareaWidget()(
       node,
-      createTextareaSpec({ default: 'hello', rows: 10, cols: 80 })
+      createTextareaSpec({ default: 'hello', rows: 10, cols: 80 }),
     )
 
     expect(addWidget).toHaveBeenCalledWith(
@@ -51,7 +51,7 @@ describe('useTextareaWidget', () => {
       'text',
       'hello',
       expect.any(Function),
-      { serialize: true, rows: 10, cols: 80 }
+      { serialize: true, rows: 10, cols: 80 },
     )
     expect(widget.value).toBe('hello')
   })
@@ -61,7 +61,7 @@ describe('useTextareaWidget', () => {
     const inputSpec = {
       type: 'TEXTAREA',
       name: 'text',
-      options: { default: 'hello', rows: 10, cols: 80 }
+      options: { default: 'hello', rows: 10, cols: 80 },
     } as InputSpec
 
     const widget = useTextareaWidget()(node, inputSpec)
@@ -80,7 +80,7 @@ describe('useTextareaWidget', () => {
       'text',
       '',
       expect.any(Function),
-      { serialize: true, rows: 5, cols: 50 }
+      { serialize: true, rows: 5, cols: 50 },
     )
     expect(widget.type).toBe('textarea')
   })

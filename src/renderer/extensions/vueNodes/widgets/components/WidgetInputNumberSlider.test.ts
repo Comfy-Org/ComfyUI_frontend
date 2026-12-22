@@ -1,172 +1,138 @@
-import PrimeVue from 'primevue/config'
-import InputNumber from 'primevue/inputnumber'
-import { defineComponent } from 'vue'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
-import { render } from '@testing-library/vue'
-
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import WidgetInputNumberSlider from './WidgetInputNumberSlider.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
-const SliderStub = defineComponent({
-  name: 'Slider',
-  props: {
-    modelValue: { type: Array, default: () => [] },
-    min: { type: Number, default: 0 },
-    max: { type: Number, default: 100 },
-    step: { type: Number, default: 1 }
-  },
-  template: `<div data-testid="slider" :data-model-value="JSON.stringify(modelValue)" :data-min="String(min)" :data-max="String(max)" :data-step="String(step)" />`
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: enMessages },
 })
 
-function createSliderWidget(
-  value: number = 5,
-  options: SimplifiedWidget['options'] = {},
-  callback?: (value: number) => void
-): SimplifiedWidget<number> {
-  return createMockWidget<number>({
+function renderComponent(
+  value: number,
+  options: IWidgetOptions = {},
+  name = 'test_slider',
+) {
+  const widgetId = registerTestWidget({
     value,
-    name: 'test_slider',
+    name,
     type: 'float',
     options: { min: 0, max: 100, step: 1, precision: 0, ...options },
-    callback
   })
-}
-
-function renderComponent(widget: SimplifiedWidget<number>, modelValue: number) {
   return render(WidgetInputNumberSlider, {
-    global: {
-      plugins: [PrimeVue],
-      components: { InputNumber },
-      stubs: { Slider: SliderStub }
+    global: { plugins: [i18n] },
+    props: { widgetId, modelValue: value },
+  })
+}
+
+describe('WidgetInputNumberSlider', () => {
+  it.for([5, 42])(
+    'renders %s in the slider and number input',
+    async (value) => {
+      renderComponent(value)
+
+      expect(await screen.findByRole('slider')).toHaveAttribute(
+        'aria-valuenow',
+        String(value),
+      )
+      expect(screen.getByRole('spinbutton')).toHaveValue(String(value))
     },
-    props: {
-      widget,
-      modelValue
-    }
-  })
-}
+  )
 
-function getSlider(container: Element) {
-  return container.querySelector('[data-testid="slider"]') as HTMLElement
-}
+  it('keeps separate instances bound to their own values', async () => {
+    renderComponent(5, {}, 'first_slider')
+    renderComponent(10, {}, 'second_slider')
 
-function getNumberInput(container: Element) {
-  return container.querySelector(
-    'input[inputmode="numeric"]'
-  ) as HTMLInputElement
-}
-
-describe('WidgetInputNumberSlider Value Binding', () => {
-  describe('Props and Values', () => {
-    it('passes modelValue to slider component', () => {
-      const widget = createSliderWidget(5)
-      const { container } = renderComponent(widget, 5)
-
-      const slider = getSlider(container)
-      expect(JSON.parse(slider.dataset.modelValue!)).toEqual([5])
-    })
-
-    it('handles different initial values', () => {
-      const widget1 = createSliderWidget(5)
-      const { container: container1 } = renderComponent(widget1, 5)
-
-      const widget2 = createSliderWidget(10)
-      const { container: container2 } = renderComponent(widget2, 10)
-
-      const slider1 = getSlider(container1)
-      expect(JSON.parse(slider1.dataset.modelValue!)).toEqual([5])
-
-      const slider2 = getSlider(container2)
-      expect(JSON.parse(slider2.dataset.modelValue!)).toEqual([10])
-    })
+    expect(
+      (await screen.findAllByRole('slider')).map((slider) =>
+        slider.getAttribute('aria-valuenow'),
+      ),
+    ).toEqual(['5', '10'])
   })
 
-  describe('Component Rendering', () => {
-    it('renders slider component', () => {
-      const widget = createSliderWidget(5)
-      const { container } = renderComponent(widget, 5)
+  it.for([
+    { min: -10, max: 50 },
+    { min: -100, max: 100 },
+  ])('applies the range $min to $max', async (options) => {
+    renderComponent(0, options)
+    const slider = await screen.findByRole('slider')
 
-      expect(getSlider(container)).not.toBeNull()
+    expect(slider).toHaveAttribute('aria-valuemin', String(options.min))
+    expect(slider).toHaveAttribute('aria-valuemax', String(options.max))
+  })
+
+  it.for<{
+    name: string
+    options: IWidgetOptions
+    expected: number
+  }>([
+    { name: 'default', options: {}, expected: 6 },
+    { name: 'step2', options: { step2: 0.01 }, expected: 5.01 },
+    { name: 'precision 0', options: { precision: 0 }, expected: 6 },
+    { name: 'precision 1', options: { precision: 1 }, expected: 5.1 },
+    { name: 'precision 5', options: { precision: 5 }, expected: 5.00001 },
+  ])('increments using $name', async ({ options, expected }) => {
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(5, options)
+    const slider = await screen.findByRole('slider')
+
+    slider.focus()
+    await user.keyboard('{ArrowRight}')
+
+    expect(emitted('update:modelValue')).toEqual([[expected]])
+  })
+
+  describe('number field with a declared round', () => {
+    const options = { step2: 0.1, round: 0.05, precision: 2 }
+
+    it.for([
+      { key: '{ArrowUp}', expected: 5.2 },
+      { key: '{PageDown}', expected: 4.1 },
+    ])('snaps the $key step to the round', async ({ key, expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
+
+      await user.click(screen.getByRole('spinbutton'))
+      await user.keyboard(key)
+
+      expect(emitted('update:modelValue')).toEqual([[expected]])
     })
 
-    it('renders input field', () => {
-      const widget = createSliderWidget(5)
-      const { container } = renderComponent(widget, 5)
+    it('steps from the typed draft before it is committed', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
 
-      expect(getNumberInput(container)).not.toBeNull()
+      await user.tripleClick(screen.getByRole('spinbutton'))
+      await user.keyboard('8{ArrowUp}')
+
+      expect(emitted('update:modelValue')).toEqual([[8.1]])
     })
 
-    it('displays initial value in input field', () => {
-      const widget = createSliderWidget(42)
-      const { container } = renderComponent(widget, 42)
+    it('keeps every digit of a typed value', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent(5.123456, options)
 
-      const input = getNumberInput(container)
-      expect(input.value).toBe('42')
+      await user.tripleClick(screen.getByRole('spinbutton'))
+      await user.keyboard('0.987654321{Enter}')
+
+      expect(emitted('update:modelValue')).toEqual([[0.987654321]])
     })
   })
 
-  describe('Widget Options', () => {
-    it('passes widget options to PrimeVue components', () => {
-      const widget = createSliderWidget(5, { min: -10, max: 50 })
-      const { container } = renderComponent(widget, 5)
+  it('commits a typed number input on Enter', async () => {
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(5)
 
-      const slider = getSlider(container)
-      expect(Number(slider.dataset.min)).toBe(-10)
-      expect(Number(slider.dataset.max)).toBe(50)
-    })
+    await user.tripleClick(screen.getByRole('spinbutton'))
+    await user.keyboard('7{Enter}')
 
-    it('handles negative value ranges', () => {
-      const widget = createSliderWidget(0, { min: -100, max: 100 })
-      const { container } = renderComponent(widget, 0)
-
-      const slider = getSlider(container)
-      expect(Number(slider.dataset.min)).toBe(-100)
-      expect(Number(slider.dataset.max)).toBe(100)
-    })
-
-    describe('Step Size', () => {
-      it('should default to 1', () => {
-        const widget = createSliderWidget(5)
-        const { container } = renderComponent(widget, 5)
-
-        const slider = getSlider(container)
-        expect(Number(slider.dataset.step)).toBe(1)
-      })
-
-      it('should get the step2 value if present', () => {
-        const widget = createSliderWidget(5, { step2: 0.01 })
-        const { container } = renderComponent(widget, 5)
-
-        const slider = getSlider(container)
-        expect(Number(slider.dataset.step)).toBe(0.01)
-      })
-
-      it('should be 1 for precision 0', () => {
-        const widget = createSliderWidget(5, { precision: 0 })
-        const { container } = renderComponent(widget, 5)
-
-        const slider = getSlider(container)
-        expect(Number(slider.dataset.step)).toBe(1)
-      })
-
-      it('should be .1 for precision 1', () => {
-        const widget = createSliderWidget(5, { precision: 1 })
-        const { container } = renderComponent(widget, 5)
-
-        const slider = getSlider(container)
-        expect(Number(slider.dataset.step)).toBe(0.1)
-      })
-
-      it('should be .00001 for precision 5', () => {
-        const widget = createSliderWidget(5, { precision: 5 })
-        const { container } = renderComponent(widget, 5)
-
-        const slider = getSlider(container)
-        expect(Number(slider.dataset.step)).toBe(0.00001)
-      })
-    })
+    expect(emitted('update:modelValue')).toEqual([[7]])
   })
 })

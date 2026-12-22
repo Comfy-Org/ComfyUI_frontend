@@ -1,18 +1,28 @@
-import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import type { IContextMenuValue, LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { ISlotType } from '@/lib/litegraph/src/interfaces'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useApp } from '@/scripts/appInstance'
+import type { ComfyExtension } from '@/types/comfy'
 
-import { app } from '../../scripts/app'
 import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 
 // Node that allows you to redirect connections for cleaner graphs
 
-app.registerExtension({
+function prefersLinkReroutes(): boolean {
+  return useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+}
+
+export const rerouteNodeExtension: ComfyExtension = {
   name: 'Comfy.RerouteNode',
   registerCustomNodes() {
     interface RerouteNode extends LGraphNode {
@@ -25,9 +35,6 @@ app.registerExtension({
 
       constructor(title?: string) {
         super(title ?? '')
-        if (!this.properties) {
-          this.properties = {}
-        }
         this.properties.showOutputText = RerouteNode.defaultVisibility
         this.properties.horizontal = false
 
@@ -36,7 +43,6 @@ app.registerExtension({
 
         this.setSize(this.computeSize())
 
-        // This node is purely frontend and does not impact the resulting prompt so should not be serialized
         this.isVirtualNode = true
       }
       override onAfterGraphConfigured() {
@@ -55,18 +61,16 @@ app.registerExtension({
       override onConnectionsChange(
         type: ISlotType,
         _index: number | undefined,
-        connected: boolean
+        connected: boolean,
       ) {
         const { graph } = this
         if (!graph) return
-        if (app.configuringGraph) return
+        if (useApp().configuringGraph) return
 
-        // Prevent multiple connections to different types when we have no input
         if (connected && type === LiteGraph.OUTPUT) {
           const links = outputLinks(graph, this.id, 0)
-          // Ignore wildcard nodes as these will be updated to real types
           const types = new Set(
-            links.map((l) => l.type).filter((t) => t && t !== '*')
+            links.map((l) => l.type).filter((t) => t && t !== '*'),
           )
           if (types.size > 1) {
             const linksToDisconnect = links.slice(0, -1)
@@ -77,54 +81,21 @@ app.registerExtension({
           }
         }
 
-        // Find root input
-        let currentNode: RerouteNode | null = this
-        let updateNodes: RerouteNode[] = []
-        let inputType = null
-        let inputNode = null
-        while (currentNode) {
-          updateNodes.unshift(currentNode)
-          if (currentNode.isInputConnected(0)) {
-            const link = currentNode.getInputLink(0)
-            if (!link) return
-            const node = graph.getNodeById(link.origin_id)
-            if (!node) return
-            if (node instanceof RerouteNode) {
-              if (node === this) {
-                // We've found a circle
-                currentNode.disconnectInput(link.target_slot)
-                currentNode = null
-              } else {
-                // Move the previous node
-                currentNode = node
-              }
-            } else {
-              // We've found the end
-              inputNode = currentNode
-              inputType = node.outputs[link.origin_slot]?.type ?? null
-              break
-            }
-          } else {
-            // This path has no input node
-            currentNode = null
-            break
-          }
-        }
+        const rootInput = findRootInput(this, graph)
+        if (!rootInput) return
+        const { updateNodes, inputNode, inputType } = rootInput
 
-        // Find all outputs
         const nodes: RerouteNode[] = [this]
         let outputType = null
         while (nodes.length) {
-          currentNode = nodes.pop()!
+          const currentNode = nodes.pop()!
           for (const link of outputLinks(graph, currentNode.id, 0)) {
             const node = graph.getNodeById(link.target_id)
             if (!node) continue
             if (node instanceof RerouteNode) {
-              // Follow reroute nodes
               nodes.push(node)
               updateNodes.push(node)
             } else {
-              // We've found an output
               const nodeInput = node.inputs[link.target_slot]
               const nodeOutType = nodeInput.type
               const keep =
@@ -132,7 +103,6 @@ app.registerExtension({
                 !nodeOutType ||
                 LiteGraph.isValidConnection(inputType, nodeOutType)
               if (!keep) {
-                // The output doesnt match our input so disconnect it
                 node.disconnectInput(link.target_slot)
                 continue
               }
@@ -141,22 +111,19 @@ app.registerExtension({
                 link.target_slot,
                 keep,
                 link,
-                nodeInput
+                nodeInput,
               )
               outputType = node.inputs[link.target_slot].type
             }
           }
         }
 
-        const displayType = inputType || outputType || '*'
+        const displayType = slotTypeKey(inputType || outputType || '*')
         const color = LGraphCanvas.link_type_colors[displayType]
 
         let widgetConfig
         let widgetType
-        // Update the types of each node
         for (const node of updateNodes) {
-          // If we dont have an input type we are always wildcard but we'll show the output type
-          // This lets you change the output link to a different type and all nodes will update
           node.outputs[0].type = inputType || '*'
           node.__outputType = displayType
           node.outputs[0].name = node.properties.showOutputText
@@ -167,10 +134,9 @@ app.registerExtension({
           for (const link of outputLinks(graph, node.id, 0)) {
             link.color = color
 
-            if (app.configuringGraph) continue
             const targetNode = graph.getNodeById(link.target_id)
             if (!targetNode) continue
-            const targetInput = targetNode.inputs?.[link.target_slot]
+            const targetInput = targetNode.inputs.at(link.target_slot)
             if (targetInput?.widget) {
               const config = getWidgetConfig(targetInput)
               if (!widgetConfig) {
@@ -180,7 +146,7 @@ app.registerExtension({
 
               const merged = mergeIfValid(targetInput, [
                 config[0],
-                widgetConfig
+                widgetConfig,
               ])
               if (merged.customConfig) {
                 widgetConfig = merged.customConfig
@@ -194,7 +160,7 @@ app.registerExtension({
             node.inputs[0].widget = { name: 'value' }
             setWidgetConfig(node.inputs[0], [
               widgetType ?? `${displayType}`,
-              widgetConfig
+              widgetConfig,
             ])
           } else {
             setWidgetConfig(node.inputs[0], undefined)
@@ -209,7 +175,7 @@ app.registerExtension({
 
       override getExtraMenuOptions(
         _: unknown,
-        options: (IContextMenuValue | null)[]
+        options: (IContextMenuValue | null)[],
       ): IContextMenuValue[] {
         options.unshift(
           {
@@ -223,8 +189,8 @@ app.registerExtension({
                 this.outputs[0].name = ''
               }
               this.setSize(this.computeSize())
-              app.canvas.setDirty(true, true)
-            }
+              useApp().canvas.setDirty(true, true)
+            },
           },
           {
             content:
@@ -232,50 +198,81 @@ app.registerExtension({
               ' Type By Default',
             callback: () => {
               RerouteNode.setDefaultTextVisibility(
-                !RerouteNode.defaultVisibility
+                !RerouteNode.defaultVisibility,
               )
-            }
-          }
+            },
+          },
         )
         return []
       }
       override computeSize(): [number, number] {
         return [
-          this.properties.showOutputText && this.outputs && this.outputs.length
+          this.properties.showOutputText && this.outputs.length
             ? Math.max(
                 75,
                 LiteGraph.NODE_TEXT_SIZE * this.outputs[0].name.length * 0.6 +
-                  40
+                  40,
               )
             : 75,
-          26
+          26,
         ]
       }
 
       static setDefaultTextVisibility(visible: boolean) {
         RerouteNode.defaultVisibility = visible
         if (visible) {
-          localStorage['Comfy.RerouteNode.DefaultVisibility'] = 'true'
+          safeLocalStorage.setItem(
+            'Comfy.RerouteNode.DefaultVisibility',
+            'true',
+          )
         } else {
-          delete localStorage['Comfy.RerouteNode.DefaultVisibility']
+          safeLocalStorage.removeItem('Comfy.RerouteNode.DefaultVisibility')
         }
       }
     }
 
-    // Load default visibility
     RerouteNode.setDefaultTextVisibility(
-      !!localStorage['Comfy.RerouteNode.DefaultVisibility']
+      !!safeLocalStorage.getItem('Comfy.RerouteNode.DefaultVisibility'),
     )
 
+    function findRootInput(start: RerouteNode, graph: LGraph) {
+      const updateNodes: RerouteNode[] = [start]
+      let currentNode = start
+      let inputType: ISlotType | null = null
+      let inputNode: RerouteNode | null = null
+      while (currentNode.isInputConnected(0)) {
+        const link = currentNode.getInputLink(0)
+        if (!link) return null
+        const node = graph.getNodeById(link.origin_id)
+        if (!node) return null
+        if (!(node instanceof RerouteNode)) {
+          inputNode = currentNode
+          inputType = node.outputs[link.origin_slot]?.type ?? null
+          break
+        }
+        if (node === start) {
+          currentNode.disconnectInput(link.target_slot)
+          break
+        }
+        updateNodes.unshift(node)
+        currentNode = node
+      }
+      return { updateNodes, inputNode, inputType }
+    }
+
     LiteGraph.registerNodeType(
-      'Reroute',
+      FrontendOnlyNodeType.Reroute,
       Object.assign(RerouteNode, {
         title_mode: LiteGraph.NO_TITLE,
         title: 'Reroute',
-        collapsable: false
-      })
+        collapsable: false,
+      }),
     )
 
     RerouteNode.category = 'utilities'
-  }
-})
+    Object.defineProperty(RerouteNode, 'skip_list', {
+      get: prefersLinkReroutes,
+      configurable: true,
+    })
+  },
+}

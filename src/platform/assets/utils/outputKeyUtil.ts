@@ -1,4 +1,4 @@
-import type { SerializedNodeId } from '@/types/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 export type OutputKeyParts = {
   nodeId?: SerializedNodeId | null
@@ -9,7 +9,7 @@ export type OutputKeyParts = {
 export function getOutputKey({
   nodeId,
   subfolder,
-  filename
+  filename,
 }: OutputKeyParts): string | null {
   if (nodeId == null || subfolder == null || !filename) {
     return null

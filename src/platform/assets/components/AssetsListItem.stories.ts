@@ -1,20 +1,20 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import Button from '@/components/ui/button/Button.vue'
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
-import { iconForJobState } from '@/utils/queueDisplay'
+import { iconForJobState } from '@/platform/queue/presentation/queueDisplay'
 
 const meta: Meta<typeof AssetsListItem> = {
   title: 'Platform/Assets/AssetsListItem',
   component: AssetsListItem,
   parameters: {
-    layout: 'centered'
+    layout: 'centered',
   },
   decorators: [
     () => ({
-      template: '<div class="p-8 bg-base-background"><story /></div>'
-    })
-  ]
+      template: '<div class="p-8 bg-background"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -28,16 +28,16 @@ export const PendingJob: Story = {
     iconName: iconForJobState('pending'),
     iconClass: 'animate-spin',
     primaryText: 'In queue',
-    secondaryText: '8:59:30pm'
-  }
+    secondaryText: '8:59:30pm',
+  },
 }
 
 export const InitializationJob: Story = {
   args: {
     iconName: iconForJobState('initialization'),
     primaryText: 'Initializing...',
-    secondaryText: '8:59:35pm'
-  }
+    secondaryText: '8:59:35pm',
+  },
 }
 
 export const RunningJob: Story = {
@@ -46,27 +46,27 @@ export const RunningJob: Story = {
     primaryText: 'Total: 30%',
     secondaryText: 'CLIP Text Encode: 70%',
     progressTotalPercent: 30,
-    progressCurrentPercent: 70
-  }
+    progressCurrentPercent: 70,
+  },
 }
 
 export const RunningJobWithActions: Story = {
   args: {
     iconName: iconForJobState('running'),
     progressTotalPercent: 30,
-    progressCurrentPercent: 70
+    progressCurrentPercent: 70,
   },
-  render: renderRunningJobWithActions
+  render: renderRunningJobWithActions,
 }
 
 export const FailedJob: Story = {
   args: {
     iconName: iconForJobState('failed'),
-    iconClass: 'text-destructive-background',
-    iconWrapperClass: 'bg-modal-card-placeholder-background',
+    iconClass: 'text-destructive',
+    iconWrapperClass: 'bg-muted',
     primaryText: 'Failed',
-    secondaryText: '8:59:30pm'
-  }
+    secondaryText: '8:59:30pm',
+  },
 }
 
 export const GeneratedImage: Story = {
@@ -74,8 +74,8 @@ export const GeneratedImage: Story = {
     previewUrl: IMAGE_PREVIEW,
     previewAlt: 'image-032.png',
     primaryText: 'image-032.png',
-    secondaryText: '1.84s'
-  }
+    secondaryText: '1.84s',
+  },
 }
 
 export const GeneratedVideo: Story = {
@@ -84,24 +84,24 @@ export const GeneratedVideo: Story = {
     previewAlt: 'clip-01.mp4',
     isVideoPreview: true,
     primaryText: 'clip-01.mp4',
-    secondaryText: '2m 12s'
-  }
+    secondaryText: '2m 12s',
+  },
 }
 
 export const GeneratedAudio: Story = {
   args: {
     iconName: 'icon-[lucide--music]',
     primaryText: 'soundtrack-01.mp3',
-    secondaryText: '3m 20s'
-  }
+    secondaryText: '3m 20s',
+  },
 }
 
 export const Generated3D: Story = {
   args: {
     iconName: 'icon-[lucide--box]',
     primaryText: 'scene-01.glb',
-    secondaryText: '128 MB'
-  }
+    secondaryText: '128 MB',
+  },
 }
 
 type AssetsListItemProps = InstanceType<typeof AssetsListItem>['$props']
@@ -115,23 +115,23 @@ function renderRunningJobWithActions(args: AssetsListItemProps) {
     template: `
       <AssetsListItem v-bind="args">
         <template #primary>
-          <div class="flex items-center gap-1 text-text-primary">
+          <div class="flex items-center gap-1 text-foreground">
             <span>Total:</span>
             <span class="font-medium">30%</span>
           </div>
         </template>
         <template #secondary>
-          <div class="flex items-center gap-1 text-text-secondary">
+          <div class="flex items-center gap-1">
             <span>CLIP Text Encode:</span>
             <span>70%</span>
           </div>
         </template>
         <template #actions>
           <Button variant="destructive" size="icon" aria-label="Cancel">
-            <i class="icon-[lucide--x] size-4" />
+            <i class="icon-[lucide--x]" />
           </Button>
         </template>
       </AssetsListItem>
-    `
+    `,
   }
 }

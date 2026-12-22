@@ -1,27 +1,55 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
+import {
+  desktopHostUser,
+  isDesktopHostSignedIn,
+  requestDesktopHostWorkspaceSwitch,
+} from '@/platform/auth/desktopHost/desktopHostSession'
+import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { trackSsoWorkspaceLanded } from '@/platform/auth/sso/ssoTelemetry'
+import {
+  isWorkspaceSelectionDenied,
+  WorkspaceAuthError,
+} from '@/platform/auth/workspace/workspaceAuthError'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { reloadPreservingSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isCloud } from '@/platform/distribution/types'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import {
+  NoWorkspaceAccessError,
+  WorkspaceApiError,
+  isAccountScheduledForDeletion,
+} from '@/platform/remote/ingest/ingestApiError'
+import {
   clearWorkflowRestoreState,
-  prepareWorkflowWorkspaceTransition
+  prepareWorkflowWorkspaceTransition,
 } from '@/platform/workflow/persistence/base/storageIO'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
-
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type {
-  BillingRail,
   CurrentWorkspaceResponse,
   ListMembersParams,
+  ListWorkspacesResponse,
   Member,
   PendingInvite as ApiPendingInvite,
-  SubscriptionTier,
-  WorkspaceWithRole
-} from '../api/workspaceApi'
-import { WorkspaceApiError, workspaceApi } from '../api/workspaceApi'
+  WorkspaceWithRole,
+} from '@/platform/workspace/api/workspaceApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import {
+  OpenCloudSsoChoiceRequired,
+  readOpenCloudLaunch,
+} from '@/platform/workspace/openCloudLaunch'
+import { provideTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 export interface WorkspaceMember {
   id: string
@@ -30,28 +58,47 @@ export interface WorkspaceMember {
   joinDate: Date
   role: 'owner' | 'member'
   isOriginalOwner: boolean
+  workspaceAdmin?: boolean
+  canGrantWorkspaceAdmin?: boolean
+  canChangeRole?: boolean
+  canRemove?: boolean
   creditsUsedThisMonth?: number
   monthlyCreditLimit?: number | null
 }
+
+type SetWorkspaceAdminOutcome =
+  | { ok: true; member: WorkspaceMember }
+  | { ok: false; failure: 'no-workspace' | 'request-failed' }
 
 export interface WorkspacePendingInvite {
   id: string
   email: string
   inviteDate: Date
   expiryDate: Date
+  /**
+   * Invite token for building shareable invite links.
+   * Absent/empty for expired invites (the backend omits it).
+   */
+  token?: string
 }
 
-type SubscriptionPlan = string | null
-
 interface WorkspaceState extends WorkspaceWithRole {
-  isSubscribed: boolean
-  subscriptionPlan: SubscriptionPlan
-  subscriptionTier: SubscriptionTier | null
   members: WorkspaceMember[]
+  membersLoaded: boolean
+  totalMembers?: number
   pendingInvites: WorkspacePendingInvite[]
+  pendingInvitesLoaded: boolean
 }
 
 type InitState = 'uninitialized' | 'loading' | 'ready' | 'error'
+interface OpenCloudRecovery {
+  targetId: string | null
+  refusals: Map<string, WorkspaceAuthError>
+}
+
+type BootWorkspaceSelection =
+  | { ok: true; workspaceId: string }
+  | { ok: false; error: unknown }
 
 function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
   return {
@@ -61,32 +108,35 @@ function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
     joinDate: new Date(member.joined_at),
     role: member.role,
     isOriginalOwner: member.is_original_owner,
+    workspaceAdmin: member.workspace_admin ?? false,
+    canGrantWorkspaceAdmin:
+      member.capabilities?.can_grant_workspace_admin === true,
+    canChangeRole: member.capabilities?.can_change_role === true,
+    canRemove: member.capabilities?.can_remove === true,
     creditsUsedThisMonth: member.credits_used_this_month,
-    monthlyCreditLimit: member.monthly_credit_limit
+    monthlyCreditLimit: member.monthly_credit_limit,
   }
 }
 
 function mapApiInviteToPendingInvite(
-  invite: ApiPendingInvite
+  invite: ApiPendingInvite,
 ): WorkspacePendingInvite {
   return {
     id: invite.id,
     email: invite.email,
     inviteDate: new Date(invite.invited_at),
-    expiryDate: new Date(invite.expires_at)
+    expiryDate: new Date(invite.expires_at),
+    token: invite.token,
   }
 }
 
 function createWorkspaceState(workspace: WorkspaceWithRole): WorkspaceState {
   return {
     ...workspace,
-    // Personal workspaces use user-scoped subscription from useSubscription()
-    isSubscribed:
-      workspace.type === 'personal' || !!workspace.subscription_tier,
-    subscriptionPlan: null,
-    subscriptionTier: workspace.subscription_tier ?? null,
     members: [],
-    pendingInvites: []
+    membersLoaded: false,
+    pendingInvites: [],
+    pendingInvitesLoaded: false,
   }
 }
 
@@ -98,7 +148,7 @@ function createWorkspaceState(workspace: WorkspaceWithRole): WorkspaceState {
  * billing actions stay hidden rather than 403 on click.
  */
 function createWorkspaceStateFromCredential(
-  current: CurrentWorkspaceResponse
+  current: CurrentWorkspaceResponse,
 ): WorkspaceState {
   return createWorkspaceState({
     id: current.id,
@@ -106,7 +156,7 @@ function createWorkspaceStateFromCredential(
     type: current.type,
     role: current.role ?? 'member',
     created_at: '',
-    joined_at: ''
+    joined_at: '',
   })
 }
 
@@ -121,39 +171,109 @@ export function sortWorkspaces<T extends WorkspaceWithRole>(list: T[]): T[] {
 }
 
 function getLastWorkspaceId(): string | null {
-  try {
-    return localStorage.getItem(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID)
-  } catch {
-    return null
-  }
+  return safeLocalStorage.getItem(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID)
 }
 
 function setLastWorkspaceId(workspaceId: string): void {
-  try {
-    localStorage.setItem(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID, workspaceId)
-  } catch {
+  const result = safeLocalStorage.setItem(
+    WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID,
+    workspaceId,
+  )
+  if (result !== 'ok') {
     console.warn('Failed to persist last workspace ID to localStorage')
   }
 }
 
+/** The workspace a switch reloads into, read once by the next initialization. */
+function setSwitchTargetId(workspaceId: string): void {
+  const result = safeSessionStorage.setItem(
+    WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+    workspaceId,
+  )
+  if (result !== 'ok' || !safeSessionStorage.isPersistent) {
+    console.warn('Failed to persist the workspace switch target')
+  }
+}
+
+function takeSwitchTargetId(): string | null {
+  const id = safeSessionStorage.getItem(WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID)
+  if (!safeSessionStorage.remove(WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID).ok)
+    return null
+  return id
+}
+
 function clearLastWorkspaceId(): void {
-  try {
-    localStorage.removeItem(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID)
-  } catch {
+  if (!safeLocalStorage.remove(WORKSPACE_STORAGE_KEYS.LAST_WORKSPACE_ID).ok) {
     console.warn('Failed to clear last workspace ID from localStorage')
   }
 }
 
-const MAX_OWNED_WORKSPACES = 10
+/** An ingest deployed before `can_create_workspace` omits it; only an explicit false refuses. */
+type ListedWorkspaces = Omit<ListWorkspacesResponse, 'can_create_workspace'> &
+  Partial<Pick<ListWorkspacesResponse, 'can_create_workspace'>> & {
+    /** The SSO organization's workspace a sign-in opens (cloud#12614). */
+    default_workspace_id?: string
+  }
+
+type CreationDeniedReason = NonNullable<
+  NonNullable<ListWorkspacesResponse['denied_reasons']>['can_create_workspace']
+>
+
+const CREATION_DENIED_REASONS: Record<CreationDeniedReason, true> = {
+  organization_managed: true,
+  owned_workspace_limit: true,
+}
+
+function isCreationDeniedReason(
+  reason: string,
+): reason is CreationDeniedReason {
+  return Object.hasOwn(CREATION_DENIED_REASONS, reason)
+}
+
+function parseCreationDeniedReason(
+  reason: string | undefined,
+): CreationDeniedReason | undefined {
+  return reason !== undefined && isCreationDeniedReason(reason)
+    ? reason
+    : undefined
+}
+
+function reportSsoLanding(
+  { default_workspace_id }: ListedWorkspaces,
+  workspaceId: string,
+): void {
+  trackSsoWorkspaceLanded(
+    !!default_workspace_id && workspaceId === default_workspace_id,
+  )
+}
+
 const MAX_INIT_RETRIES = 3
 const BASE_RETRY_DELAY_MS = 1000
+const INIT_READ_WITHOUT_STATUS_RETRY = { skipStatusRetry: true }
+
+const MAX_SESSION_REVOKED_RETRIES = 1
+
+function initRetryDelay(
+  error: unknown,
+  attempt: number,
+  sessionRevokedRetries: number,
+): number | null {
+  if (attempt >= MAX_INIT_RETRIES) return null
+  if (isAccountScheduledForDeletion(error)) return null
+  if (!(error instanceof SessionRevokedError)) {
+    return BASE_RETRY_DELAY_MS * Math.pow(2, attempt)
+  }
+  if (error.code === 'TOKEN_REVOKED') return null
+  if (sessionRevokedRetries >= MAX_SESSION_REVOKED_RETRIES) return null
+  return BASE_RETRY_DELAY_MS
+}
 
 export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
+  const { flags } = useFeatureFlags()
   const initState = ref<InitState>('uninitialized')
   const workspaces = shallowRef<WorkspaceState[]>([])
   const mutableActiveWorkspaceId = ref<string | null>(null)
   const activeWorkspaceId = computed(() => mutableActiveWorkspaceId.value)
-  const billingRailByWorkspaceId = shallowRef<Record<string, BillingRail>>({})
   const error = ref<Error | null>(null)
 
   const isCreating = ref(false)
@@ -162,14 +282,16 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   const isFetchingWorkspaces = ref(false)
   const mutableWorkspaceTransitionGeneration = ref(0)
   const workspaceTransitionGeneration = computed(
-    () => mutableWorkspaceTransitionGeneration.value
+    () => mutableWorkspaceTransitionGeneration.value,
   )
-  let identityGeneration = 0
+  const identityGeneration = ref(0)
   let initializationPromise: Promise<void> | null = null
-  let pendingWorkspaceSwitch: Promise<void> | null = null
+  let openCloudRecovery: OpenCloudRecovery | null = null
+  let hostChangedWhileLoading = false
+  let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
   function isStaleIdentity(generation: number): boolean {
-    return generation !== identityGeneration
+    return generation !== identityGeneration.value
   }
 
   function isStaleWorkspace(generation: number, workspaceId: string): boolean {
@@ -179,38 +301,53 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   const activeWorkspace = computed(
-    () => workspaces.value.find((w) => w.id === activeWorkspaceId.value) ?? null
+    () =>
+      workspaces.value.find((w) => w.id === activeWorkspaceId.value) ?? null,
   )
 
   const personalWorkspace = computed(
-    () => workspaces.value.find((w) => w.type === 'personal') ?? null
+    () => workspaces.value.find((w) => w.type === 'personal') ?? null,
   )
 
   const isInPersonalWorkspace = computed(
-    () => activeWorkspace.value?.type === 'personal'
+    () => activeWorkspace.value?.type === 'personal',
   )
-
-  const activeWorkspaceBillingRail = computed(() => {
-    const workspaceId = activeWorkspaceId.value
-    return workspaceId
-      ? (billingRailByWorkspaceId.value[workspaceId] ?? null)
-      : null
-  })
 
   const sharedWorkspaces = computed(() =>
-    workspaces.value.filter((w) => w.type !== 'personal')
+    workspaces.value.filter((w) => w.type !== 'personal'),
   )
 
-  const ownedWorkspacesCount = computed(
-    () => workspaces.value.filter((w) => w.role === 'owner').length
+  const serverRefusesCreation = ref(false)
+  const creationDeniedReason = ref<CreationDeniedReason>()
+  const maxOwnedWorkspaces = ref<number>()
+
+  const canCreateWorkspace = computed(() => !serverRefusesCreation.value)
+
+  const createWorkspaceRefusal = computed<
+    CreationDeniedReason | 'unknown' | null
+  >(() =>
+    serverRefusesCreation.value
+      ? (creationDeniedReason.value ?? 'unknown')
+      : null,
   )
 
-  const canCreateWorkspace = computed(
-    () => ownedWorkspacesCount.value < MAX_OWNED_WORKSPACES
-  )
+  function applyWorkspaceList(response: ListedWorkspaces): void {
+    workspaces.value = sortWorkspaces(
+      response.workspaces.map(createWorkspaceState),
+    )
+    serverRefusesCreation.value = response.can_create_workspace === false
+    creationDeniedReason.value = parseCreationDeniedReason(
+      response.denied_reasons?.can_create_workspace,
+    )
+    maxOwnedWorkspaces.value = response.max_owned_workspaces
+  }
 
   const members = computed<WorkspaceMember[]>(
-    () => activeWorkspace.value?.members ?? []
+    () => activeWorkspace.value?.members ?? [],
+  )
+
+  const membersLoaded = computed(
+    () => activeWorkspace.value?.membersLoaded ?? false,
   )
 
   // The active workspace's original owner (creator). Prefers the
@@ -222,40 +359,25 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const owners = members.value.filter((m) => m.role === 'owner')
     if (owners.length === 0) return null
     return owners.reduce((earliest, m) =>
-      m.joinDate < earliest.joinDate ? m : earliest
+      m.joinDate < earliest.joinDate ? m : earliest,
     ).id
   })
 
-  // True when the current user is that original owner. Single-sourced from
-  // `originalOwnerId` so the two creator signals can never disagree. Matches the
-  // self-row by email (the stable current-user join key; member.id is a cloud
-  // user id, not the Firebase uid) and fails closed until members load.
-  const isCurrentUserOriginalOwner = computed(() => {
-    const email = useCurrentUser().userEmail.value?.toLowerCase()
-    if (!email) return false
-    const selfRow = members.value.find((m) => m.email.toLowerCase() === email)
-    return !!selfRow && selfRow.id === originalOwnerId.value
-  })
-
   const pendingInvites = computed<WorkspacePendingInvite[]>(
-    () => activeWorkspace.value?.pendingInvites ?? []
+    () => activeWorkspace.value?.pendingInvites ?? [],
+  )
+
+  const pendingInvitesLoaded = computed(
+    () => activeWorkspace.value?.pendingInvitesLoaded ?? false,
   )
 
   const workspaceId = computed(() => activeWorkspace.value?.id ?? null)
 
   const workspaceName = computed(() => activeWorkspace.value?.name ?? '')
 
-  const isWorkspaceSubscribed = computed(
-    () => activeWorkspace.value?.isSubscribed ?? false
-  )
-
-  const subscriptionPlan = computed(
-    () => activeWorkspace.value?.subscriptionPlan ?? null
-  )
-
   function updateWorkspace(
     workspaceId: string,
-    updates: Partial<WorkspaceState>
+    updates: Partial<WorkspaceState>,
   ) {
     const index = workspaces.value.findIndex((w) => w.id === workspaceId)
     if (index === -1) return
@@ -265,7 +387,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     workspaces.value = [
       ...workspaces.value.slice(0, index),
       updated,
-      ...workspaces.value.slice(index + 1)
+      ...workspaces.value.slice(index + 1),
     ]
   }
 
@@ -274,13 +396,61 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     updateWorkspace(activeWorkspaceId.value, updates)
   }
 
-  function setWorkspaceBillingRail(
-    workspaceId: string,
-    billingRail: BillingRail
-  ) {
-    billingRailByWorkspaceId.value = {
-      ...billingRailByWorkspaceId.value,
-      [workspaceId]: billingRail
+  function requiresWorkspaceSso(error: unknown): boolean {
+    return (
+      flags.ssoEnabled &&
+      error instanceof WorkspaceAuthError &&
+      error.code === 'SSO_REQUIRED'
+    )
+  }
+
+  function canSkipRefusedWorkspace(
+    error: unknown,
+    isFallback: boolean,
+  ): error is WorkspaceAuthError {
+    return (
+      error instanceof WorkspaceAuthError &&
+      isWorkspaceSelectionDenied(error.code) &&
+      (isFallback || !requiresWorkspaceSso(error))
+    )
+  }
+
+  async function selectBootWorkspace(
+    preferredIds: readonly (string | null | undefined)[],
+    recovery: OpenCloudRecovery | null,
+    generation: number,
+  ): Promise<BootWorkspaceSelection> {
+    const listedIds = new Set(workspaces.value.map((workspace) => workspace.id))
+    const candidates = new Set([...preferredIds, ...listedIds])
+    const workspaceAuthStore = useWorkspaceAuthStore()
+    for (const id of candidates) {
+      if (isStaleIdentity(generation)) break
+      if (!id || !listedIds.has(id) || recovery?.refusals.has(id)) continue
+      const isFallback = recovery !== null && id !== recovery.targetId
+      try {
+        if (isFallback) {
+          await workspaceAuthStore.switchWorkspace(id, {
+            suppressSsoPrompt: true,
+          })
+        } else {
+          await workspaceAuthStore.switchWorkspace(id)
+        }
+        return { ok: true, workspaceId: id }
+      } catch (error) {
+        if (!recovery || !canSkipRefusedWorkspace(error, isFallback)) {
+          return { ok: false, error }
+        }
+        recovery.refusals.set(id, error)
+      }
+    }
+    const canChooseSsoWorkspace = workspaces.value.some(({ id }) =>
+      requiresWorkspaceSso(recovery?.refusals.get(id)),
+    )
+    return {
+      ok: false,
+      error: canChooseSsoWorkspace
+        ? new OpenCloudSsoChoiceRequired()
+        : new NoWorkspaceAccessError('No workspaces available'),
     }
   }
 
@@ -292,22 +462,56 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Call once on app boot.
    */
   async function performInitialization(): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     initState.value = 'loading'
     isFetchingWorkspaces.value = true
     error.value = null
 
     const workspaceAuthStore = useWorkspaceAuthStore()
-    const isApiKeySession = useCurrentUser().isApiKeyLogin.value
+    const isApiKeySession = useCurrentUserAccess().isApiKeyLogin.value
+    const storedSwitchTargetId = takeSwitchTargetId()
+    const launch = isCloud
+      ? readOpenCloudLaunch(globalThis.location.href)
+      : null
+    if (
+      launch &&
+      (!storedSwitchTargetId || launch.targetId === storedSwitchTargetId)
+    ) {
+      if (
+        !openCloudRecovery ||
+        openCloudRecovery.targetId !== launch.targetId
+      ) {
+        openCloudRecovery = { targetId: launch.targetId, refusals: new Map() }
+      }
+    } else {
+      openCloudRecovery = null
+    }
+    const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
 
+    let sessionRevokedRetries = 0
     for (let attempt = 0; attempt <= MAX_INIT_RETRIES; attempt++) {
+      let failure: unknown
       try {
-        // An API-key credential is bound to exactly one workspace on the
-        // server. There is no discovery, switching, or token exchange for it:
-        // the server echoes the binding back and the key itself authenticates
-        // workspace-scoped calls.
+        if (isDesktopHostSignedIn()) {
+          const response = await workspaceApi.list(
+            INIT_READ_WITHOUT_STATUS_RETRY,
+          )
+          if (isStaleIdentity(generation)) return
+          applyWorkspaceList(response)
+          const hostWorkspaceId = desktopHostUser.value?.workspaceId
+          if (!workspaces.value.some((w) => w.id === hostWorkspaceId)) {
+            throw new NoWorkspaceAccessError('Desktop workspace not available')
+          }
+          mutableActiveWorkspaceId.value = hostWorkspaceId ?? null
+          initState.value = 'ready'
+          isFetchingWorkspaces.value = false
+          return
+        }
+
         if (isApiKeySession) {
-          const current = await workspaceApi.getCurrentWorkspace()
+          const current = await workspaceApi.getCurrentWorkspace(
+            INIT_READ_WITHOUT_STATUS_RETRY,
+          )
           if (isStaleIdentity(generation)) return
           workspaces.value = [createWorkspaceStateFromCredential(current)]
           mutableActiveWorkspaceId.value = current.id
@@ -316,134 +520,113 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
           return
         }
 
-        const { useSessionCookie } =
-          await import('@/platform/auth/session/useSessionCookie')
-        await useSessionCookie().ensureSessionCookie()
+        await ensureSessionCookie()
         if (isStaleIdentity(generation)) return
 
-        // 1. Try to restore workspace context from session (page refresh case)
-        const hasValidSession = workspaceAuthStore.initializeFromSession()
+        const sessionWorkspace = workspaceAuthStore.initializeFromSession()
+          ? workspaceAuthStore.currentWorkspace
+          : null
+        const response: ListedWorkspaces = await workspaceApi.list(
+          INIT_READ_WITHOUT_STATUS_RETRY,
+        )
+        if (isStaleIdentity(generation)) return
+        applyWorkspaceList(response)
 
-        if (hasValidSession && workspaceAuthStore.currentWorkspace) {
-          // Valid session exists - fetch workspace list and verify access
-          const response = await workspaceApi.list()
-          if (isStaleIdentity(generation)) return
-          workspaces.value = sortWorkspaces(
-            response.workspaces.map(createWorkspaceState)
-          )
-
-          if (workspaces.value.length === 0) {
-            throw new Error('No workspaces available')
+        if (sessionWorkspace) {
+          if (!workspaces.value.length) {
+            throw new NoWorkspaceAccessError('No workspaces available')
           }
-
-          // Verify session workspace exists in fetched list
-          const sessionWorkspaceId = workspaceAuthStore.currentWorkspace.id
-          const sessionWorkspaceExists = workspaces.value.some(
-            (w) => w.id === sessionWorkspaceId
-          )
-
-          if (sessionWorkspaceExists) {
-            mutableActiveWorkspaceId.value = sessionWorkspaceId
+          if (workspaces.value.some((w) => w.id === sessionWorkspace.id)) {
+            mutableActiveWorkspaceId.value = sessionWorkspace.id
+            reportSsoLanding(response, sessionWorkspace.id)
             initState.value = 'ready'
             isFetchingWorkspaces.value = false
             return
           }
-
-          // Session workspace not found (deleted/access revoked) - fallback to default
           if (isCloud) clearWorkflowRestoreState()
           workspaceAuthStore.clearWorkspaceContext()
+        }
 
-          const personal = workspaces.value.find((w) => w.type === 'personal')
-          const fallbackWorkspaceId = personal?.id ?? workspaces.value[0].id
+        const preferredIds = sessionWorkspace
+          ? [
+              openCloudRecovery?.targetId,
+              workspaces.value.find((w) => w.type === 'personal')?.id,
+            ]
+          : [
+              storedSwitchTargetId ?? openCloudRecovery?.targetId,
+              tabWorkspaceId,
+              response.default_workspace_id,
+              getLastWorkspaceId(),
+            ]
+        const selection = await selectBootWorkspace(
+          preferredIds,
+          openCloudRecovery,
+          generation,
+        )
 
-          await workspaceAuthStore.switchWorkspace(fallbackWorkspaceId)
+        if (isStaleIdentity(generation)) return
+        if (selection.ok) {
+          const targetWorkspaceId = selection.workspaceId
+          mutableActiveWorkspaceId.value = targetWorkspaceId
+          setLastWorkspaceId(targetWorkspaceId)
+          reportSsoLanding(response, targetWorkspaceId)
 
-          if (isStaleIdentity(generation)) return
-
-          mutableActiveWorkspaceId.value = fallbackWorkspaceId
-          setLastWorkspaceId(fallbackWorkspaceId)
           initState.value = 'ready'
           isFetchingWorkspaces.value = false
           return
         }
-
-        // 2. No valid session - fetch workspaces and pick default
-        const response = await workspaceApi.list()
-        if (isStaleIdentity(generation)) return
-        workspaces.value = sortWorkspaces(
-          response.workspaces.map(createWorkspaceState)
-        )
-
-        if (workspaces.value.length === 0) {
-          throw new Error('No workspaces available')
-        }
-
-        // 3. Determine target workspace (priority: localStorage > personal)
-        let targetWorkspaceId: string | null = null
-
-        const lastId = getLastWorkspaceId()
-        if (lastId && workspaces.value.some((w) => w.id === lastId)) {
-          targetWorkspaceId = lastId
-        }
-
-        if (!targetWorkspaceId) {
-          const personal = workspaces.value.find((w) => w.type === 'personal')
-          targetWorkspaceId = personal?.id ?? workspaces.value[0].id
-        }
-
-        // 4. Exchange Firebase token for workspace token
-        await workspaceAuthStore.switchWorkspace(targetWorkspaceId)
-
-        if (isStaleIdentity(generation)) return
-
-        // 5. Set active workspace
-        mutableActiveWorkspaceId.value = targetWorkspaceId
-        setLastWorkspaceId(targetWorkspaceId)
-
-        initState.value = 'ready'
-        isFetchingWorkspaces.value = false
-        return
-      } catch (e) {
-        if (isStaleIdentity(generation)) return
-        const isNoWorkspacesError =
-          e instanceof Error && e.message === 'No workspaces available'
-        // A definitive 4xx on the credential lookup cannot be repaired by
-        // resending the same key; retries stay reserved for transient
-        // failures (network, 408/429, 5xx).
-        const isPermanentCredentialError =
-          isApiKeySession &&
-          e instanceof WorkspaceApiError &&
-          e.status !== undefined &&
-          e.status >= 400 &&
-          e.status < 500 &&
-          e.status !== 408 &&
-          e.status !== 429
-
-        // Don't retry on permanent errors (no workspaces available)
-        if (
-          isNoWorkspacesError ||
-          isPermanentCredentialError ||
-          attempt >= MAX_INIT_RETRIES
-        ) {
-          error.value = e instanceof Error ? e : new Error('Unknown error')
-          initState.value = 'error'
-          isFetchingWorkspaces.value = false
-          throw e
-        }
-
-        // Retry with exponential backoff for transient errors
-        const delay = BASE_RETRY_DELAY_MS * Math.pow(2, attempt)
-        const errorMessage = e instanceof Error ? e.message : String(e)
-        console.warn(
-          `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${MAX_INIT_RETRIES + 1}), retrying in ${delay}ms: ${errorMessage}`
-        )
-        await new Promise((resolve) => setTimeout(resolve, delay))
-        if (isStaleIdentity(generation)) return
+        failure = selection.error
+      } catch (caught) {
+        failure = caught
       }
+
+      if (isStaleIdentity(generation)) return
+      const isNoWorkspacesError =
+        failure instanceof NoWorkspaceAccessError &&
+        (failure.status === undefined || flags.ssoEnabled)
+      const isPermanentCredentialError =
+        isApiKeySession &&
+        failure instanceof WorkspaceApiError &&
+        failure.status !== undefined &&
+        failure.status >= 400 &&
+        failure.status < 500 &&
+        failure.status !== 408 &&
+        failure.status !== 429
+
+      const delay = initRetryDelay(failure, attempt, sessionRevokedRetries)
+      if (
+        isNoWorkspacesError ||
+        isPermanentCredentialError ||
+        requiresWorkspaceSso(failure) ||
+        delay === null
+      ) {
+        error.value =
+          failure instanceof Error ? failure : new Error('Unknown error')
+        initState.value = 'error'
+        isFetchingWorkspaces.value = false
+        throw failure
+      }
+
+      if (failure instanceof SessionRevokedError) sessionRevokedRetries++
+      const errorMessage =
+        failure instanceof Error ? failure.message : String(failure)
+      console.warn(
+        `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${MAX_INIT_RETRIES + 1}), retrying in ${delay}ms: ${errorMessage}`,
+      )
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      if (isStaleIdentity(generation)) return
     }
 
     if (isStaleIdentity(generation)) return
     isFetchingWorkspaces.value = false
+  }
+
+  function wasOpenCloudWorkspaceRefused(id: string): boolean {
+    return openCloudRecovery?.refusals.has(id) ?? false
+  }
+
+  function clearOpenCloudRecovery(): void {
+    openCloudRecovery = null
   }
 
   function initialize(): Promise<void> {
@@ -456,11 +639,15 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     initializationPromise = promise
     void promise.then(
       () => {
-        if (initializationPromise === promise) initializationPromise = null
+        if (initializationPromise !== promise) return
+        initializationPromise = null
+        hostChangedWhileLoading = false
       },
       () => {
-        if (initializationPromise === promise) initializationPromise = null
-      }
+        if (initializationPromise !== promise) return
+        initializationPromise = null
+        retryIfHostChangedWhileLoading()
+      },
     )
     return promise
   }
@@ -469,14 +656,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Re-fetch workspaces from API without changing active workspace.
    */
   async function refreshWorkspaces(): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     isFetchingWorkspaces.value = true
     try {
       const response = await workspaceApi.list()
       if (isStaleIdentity(generation)) return
-      workspaces.value = sortWorkspaces(
-        response.workspaces.map(createWorkspaceState)
-      )
+      applyWorkspaceList(response)
     } finally {
       if (!isStaleIdentity(generation)) {
         isFetchingWorkspaces.value = false
@@ -509,38 +694,45 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     return true
   }
 
-  /**
-   * Switch to a different workspace.
-   * Clears workspace context and reloads the page.
-   */
-  async function executeWorkspaceSwitch(workspaceId: string): Promise<void> {
-    const generation = identityGeneration
+  function finishWorkspaceSwitch(transition: number): void {
+    if (transition === mutableWorkspaceTransitionGeneration.value)
+      isSwitching.value = false
+  }
+
+  async function executeWorkspaceSwitch(
+    workspaceId: string,
+    isCurrent?: () => boolean,
+  ): Promise<false | void> {
+    const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
 
-    mutableWorkspaceTransitionGeneration.value++
+    const transition = ++mutableWorkspaceTransitionGeneration.value
     isSwitching.value = true
 
     try {
-      // Verify workspace exists in our list (user has access)
-      const workspace = workspaces.value.find((w) => w.id === workspaceId)
+      let workspace = workspaces.value.find((w) => w.id === workspaceId)
       if (!workspace) {
-        // Workspace not in list - try refetching in case it was added
         await refreshWorkspaces()
-        if (isStaleIdentity(generation)) return
-        const refreshedWorkspace = workspaces.value.find(
-          (w) => w.id === workspaceId
-        )
-        if (!refreshedWorkspace) {
-          throw new Error('Workspace not found or access denied')
-        }
+        workspace = workspaces.value.find((w) => w.id === workspaceId)
       }
 
       if (isStaleIdentity(generation)) return
+      if (isCurrent?.() === false) {
+        finishWorkspaceSwitch(transition)
+        return false
+      }
+      if (!workspace) throw new Error('Workspace not found or access denied')
 
       if (!isCloud) {
-        await workspaceAuthStore.switchWorkspace(workspaceId)
+        const switched = isDesktopHostSignedIn()
+          ? await requestDesktopHostWorkspaceSwitch(workspaceId)
+          : await workspaceAuthStore
+              .switchWorkspace(workspaceId)
+              .then(
+                () => workspaceAuthStore.currentWorkspace?.id === workspaceId,
+              )
         if (isStaleIdentity(generation)) return
-        if (workspaceAuthStore.currentWorkspace?.id !== workspaceId) {
+        if (!switched) {
           throw new Error('Workspace authentication did not switch')
         }
         mutableActiveWorkspaceId.value = workspaceId
@@ -552,29 +744,32 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       prepareWorkflowWorkspaceTransition()
       workspaceAuthStore.clearWorkspaceContext()
       setLastWorkspaceId(workspaceId)
+      setSwitchTargetId(workspaceId)
 
-      // Reload to reinitialize with new workspace
-      window.location.reload()
-      // Code after this won't run (page reloads)
+      reloadPreservingSafeExtensionBoot()
     } catch (e) {
-      if (!isStaleIdentity(generation)) {
-        isSwitching.value = false
-      }
+      finishWorkspaceSwitch(transition)
+      if (isCurrent?.() === false) return false
       throw e
     }
   }
 
-  async function switchWorkspace(workspaceId: string): Promise<void> {
-    if (workspaceId === activeWorkspaceId.value) return
+  async function switchWorkspace(
+    workspaceId: string,
+    isCurrent?: () => boolean,
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
     if (!isCloud && isSwitching.value) {
       console.error('Workspace switch already in progress')
-      return
+      return false
     }
+    if (workspaceId === activeWorkspaceId.value) return true
 
-    const workspaceSwitch = executeWorkspaceSwitch(workspaceId)
+    const generation = identityGeneration.value
+    const workspaceSwitch = executeWorkspaceSwitch(workspaceId, isCurrent)
     pendingWorkspaceSwitch = workspaceSwitch
     try {
-      await workspaceSwitch
+      return (await workspaceSwitch) !== false && !isStaleIdentity(generation)
     } finally {
       if (pendingWorkspaceSwitch === workspaceSwitch) {
         pendingWorkspaceSwitch = null
@@ -583,14 +778,14 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   function waitForWorkspaceSwitch(): Promise<void> {
-    return pendingWorkspaceSwitch ?? Promise.resolve()
+    return pendingWorkspaceSwitch?.then(() => undefined) ?? Promise.resolve()
   }
 
   /**
    * Create a new workspace and switch to it.
    */
   async function createWorkspace(name: string): Promise<WorkspaceState> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const workspaceAuthStore = useWorkspaceAuthStore()
 
     isCreating.value = true
@@ -627,7 +822,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * If deleting active workspace, switches to personal.
    */
   async function deleteWorkspace(workspaceId?: string): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const targetId = workspaceId ?? activeWorkspaceId.value
     if (!targetId) throw new Error('No workspace to delete')
 
@@ -646,13 +841,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       if (isStaleIdentity(generation)) return
 
       if (targetId === activeWorkspaceId.value) {
-        // Deleted active workspace - go to personal
-        const personal = personalWorkspace.value
+        // Sorted personal-first, so this is personal or the next team.
+        const fallback = workspaces.value.find((w) => w.id !== targetId)
         prepareWorkflowWorkspaceTransition()
         workspaceAuthStore.clearWorkspaceContext()
-        if (personal) {
-          setLastWorkspaceId(personal.id)
-        }
+        if (fallback) setLastWorkspaceId(fallback.id)
+        else clearLastWorkspaceId()
         window.location.reload()
         // Code after this won't run (page reloads)
       } else {
@@ -673,9 +867,9 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    */
   async function renameWorkspace(
     workspaceId: string,
-    newName: string
+    newName: string,
   ): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const updated = await workspaceApi.update(workspaceId, { name: newName })
     if (isStaleIdentity(generation)) return
     updateWorkspace(workspaceId, { name: updated.name })
@@ -692,7 +886,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   async function leaveWorkspace(): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const current = activeWorkspace.value
     if (!current) throw new Error('No active workspace')
 
@@ -703,7 +897,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
     const personal = workspaces.value.find(
       (workspace) =>
-        workspace.type === 'personal' && workspace.id !== current.id
+        workspace.type === 'personal' && workspace.id !== current.id,
     )
     prepareWorkflowWorkspaceTransition()
     workspaceAuthStore.clearWorkspaceContext()
@@ -716,23 +910,33 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     // Code after this won't run (page reloads)
   }
 
+  let latestMembersRequest = 0
+
   /**
    * Fetch members for the current workspace.
    */
   async function fetchMembers(
-    params: ListMembersParams = {}
+    params: ListMembersParams = {},
   ): Promise<WorkspaceMember[]> {
-    const generation = identityGeneration
+    const request = ++latestMembersRequest
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     if (!workspaceId) return []
 
     const response = await workspaceApi.listMembers({
       ...params,
-      limit: params.limit ?? 100
+      limit: params.limit ?? 100,
     })
     const members = response.members.map(mapApiMemberToWorkspaceMember)
-    if (!isStaleWorkspace(generation, workspaceId)) {
-      updateWorkspace(workspaceId, { members })
+    if (
+      request === latestMembersRequest &&
+      !isStaleWorkspace(generation, workspaceId)
+    ) {
+      updateWorkspace(workspaceId, {
+        members,
+        membersLoaded: true,
+        totalMembers: response.pagination.total,
+      })
     }
     return members
   }
@@ -752,7 +956,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    */
   async function ensureMembersLoaded(): Promise<void> {
     const workspaceId = activeWorkspaceId.value
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     if (!workspaceId) return
     if (loadedMemberWorkspaceIds.has(workspaceId)) return
     if (
@@ -766,7 +970,10 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     inFlightMembersRequest = request
     try {
       await fetchMembers()
-      if (!isStaleWorkspace(generation, workspaceId)) {
+      if (
+        !isStaleWorkspace(generation, workspaceId) &&
+        activeWorkspace.value?.membersLoaded
+      ) {
         loadedMemberWorkspaceIds.add(workspaceId)
       }
     } catch (e) {
@@ -784,7 +991,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Remove a member from the current workspace.
    */
   async function removeMember(userId: string): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     if (!workspaceId) return
 
@@ -795,7 +1002,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const current = workspaces.value.find((w) => w.id === workspaceId)
     if (current) {
       updateWorkspace(workspaceId, {
-        members: current.members.filter((m) => m.id !== userId)
+        members: current.members.filter((m) => m.id !== userId),
+        totalMembers:
+          current.totalMembers === undefined
+            ? undefined
+            : Math.max(0, current.totalMembers - 1),
       })
     }
   }
@@ -805,9 +1016,9 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    */
   async function changeMemberRole(
     userId: string,
-    role: WorkspaceMember['role']
+    role: WorkspaceMember['role'],
   ): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     if (!workspaceId) return
     if (
@@ -827,10 +1038,55 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (current) {
       updateWorkspace(workspaceId, {
         members: current.members.map((m) =>
-          m.id === userId ? { ...m, role } : m
-        )
+          m.id === userId
+            ? { ...m, role, canGrantWorkspaceAdmin: undefined }
+            : m,
+        ),
       })
     }
+  }
+
+  async function setMemberWorkspaceAdmin(
+    userId: string,
+    workspaceAdmin: boolean,
+  ): Promise<SetWorkspaceAdminOutcome> {
+    const generation = identityGeneration.value
+    const workspaceId = activeWorkspaceId.value
+    if (!workspaceId) return { ok: false, failure: 'no-workspace' }
+    let updated: Member
+    try {
+      updated = workspaceAdmin
+        ? await projectsApi.grantWorkspaceAdmin(userId)
+        : await projectsApi.revokeWorkspaceAdmin(userId)
+    } catch (error) {
+      reportError(error, {
+        errorType: 'failure_updating_workspace_admin',
+        surface: 'workspace',
+      })
+      return { ok: false, failure: 'request-failed' }
+    }
+    const member = mapApiMemberToWorkspaceMember(updated)
+    if (isStaleWorkspace(generation, workspaceId)) return { ok: true, member }
+    const current = workspaces.value.find((w) => w.id === workspaceId)
+    if (current) {
+      updateWorkspace(workspaceId, {
+        members: current.members.map((m) =>
+          m.id === userId
+            ? {
+                ...m,
+                role: member.role,
+                workspaceAdmin: member.workspaceAdmin,
+                ...(updated.capabilities && {
+                  canGrantWorkspaceAdmin: member.canGrantWorkspaceAdmin,
+                  canChangeRole: member.canChangeRole,
+                  canRemove: member.canRemove,
+                }),
+              }
+            : m,
+        ),
+      })
+    }
+    return { ok: true, member }
   }
 
   /**
@@ -842,23 +1098,32 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (!current) return
     updateActiveWorkspace({
       members: current.members.map((m) =>
-        m.id === userId ? { ...m, monthlyCreditLimit: limit } : m
-      )
+        m.id === userId ? { ...m, monthlyCreditLimit: limit } : m,
+      ),
     })
   }
+
+  let latestInvitesRequest = 0
 
   /**
    * Fetch pending invites for the current workspace.
    */
   async function fetchPendingInvites(): Promise<WorkspacePendingInvite[]> {
-    const generation = identityGeneration
+    const request = ++latestInvitesRequest
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     if (!workspaceId) return []
 
     const response = await workspaceApi.listInvites()
     const invites = response.invites.map(mapApiInviteToPendingInvite)
-    if (!isStaleWorkspace(generation, workspaceId)) {
-      updateWorkspace(workspaceId, { pendingInvites: invites })
+    if (
+      request === latestInvitesRequest &&
+      !isStaleWorkspace(generation, workspaceId)
+    ) {
+      updateWorkspace(workspaceId, {
+        pendingInvites: invites,
+        pendingInvitesLoaded: true,
+      })
     }
     return invites
   }
@@ -867,7 +1132,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Create an invite for the current workspace.
    */
   async function createInvite(email: string): Promise<WorkspacePendingInvite> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     const response = await workspaceApi.createInvite({ email })
     const invite = mapApiInviteToPendingInvite(response)
@@ -878,7 +1143,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const current = workspaces.value.find((w) => w.id === workspaceId)
     if (current) {
       updateWorkspace(workspaceId, {
-        pendingInvites: [...current.pendingInvites, invite]
+        pendingInvites: [...current.pendingInvites, invite],
       })
     }
 
@@ -889,7 +1154,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Revoke a pending invite.
    */
   async function revokeInvite(inviteId: string): Promise<void> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const workspaceId = activeWorkspaceId.value
     await workspaceApi.revokeInvite(inviteId)
     if (!workspaceId || isStaleWorkspace(generation, workspaceId)) {
@@ -898,7 +1163,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const current = workspaces.value.find((w) => w.id === workspaceId)
     if (current) {
       updateWorkspace(workspaceId, {
-        pendingInvites: current.pendingInvites.filter((i) => i.id !== inviteId)
+        pendingInvites: current.pendingInvites.filter((i) => i.id !== inviteId),
       })
     }
   }
@@ -906,13 +1171,13 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   const resendingInviteIds = new Set<string>()
 
   async function resendInvite(
-    inviteId: string
+    inviteId: string,
   ): Promise<WorkspacePendingInvite> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const resendKey = `${generation}:${inviteId}`
     const workspace = activeWorkspace.value
     const invite = workspace?.pendingInvites.find(
-      (invite) => invite.id === inviteId
+      (invite) => invite.id === inviteId,
     )
     if (resendingInviteIds.has(resendKey)) {
       console.error('Invite resend already in progress')
@@ -924,17 +1189,17 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     resendingInviteIds.add(resendKey)
     try {
       const refreshed = mapApiInviteToPendingInvite(
-        await workspaceApi.resendInvite(inviteId)
+        await workspaceApi.resendInvite(inviteId),
       )
       if (isStaleIdentity(generation)) return refreshed
       const currentWorkspace = workspaces.value.find(
-        (candidate) => candidate.id === workspace.id
+        (candidate) => candidate.id === workspace.id,
       )
       if (currentWorkspace) {
         updateWorkspace(workspace.id, {
           pendingInvites: currentWorkspace.pendingInvites.map((invite) =>
-            invite.id === inviteId ? refreshed : invite
-          )
+            invite.id === inviteId ? refreshed : invite,
+          ),
         })
       }
       return refreshed
@@ -948,25 +1213,29 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
    * Returns workspace info so UI can offer "View Workspace" button.
    */
   async function acceptInvite(
-    token: string
+    token: string,
   ): Promise<{ workspaceId: string; workspaceName: string }> {
-    const generation = identityGeneration
+    const generation = identityGeneration.value
     const response = await workspaceApi.acceptInvite(token)
 
-    // Refresh workspace list to include newly joined workspace
+    // Refresh workspace list to include newly joined workspace. The invite is
+    // already consumed at this point, so a refresh failure must not surface
+    // as an accept failure — the next workspace fetch reconciles the list.
     if (!isStaleIdentity(generation)) {
-      await refreshWorkspaces()
+      try {
+        await refreshWorkspaces()
+      } catch (error) {
+        reportError(error, {
+          errorType: 'error_refreshing_workspaces_after_invite_accept',
+          surface: 'workspace',
+        })
+      }
     }
 
     return {
       workspaceId: response.workspace_id,
-      workspaceName: response.workspace_name
+      workspaceName: response.workspace_name,
     }
-  }
-
-  //TODO: when billing lands update this
-  function subscribeWorkspace(plan: SubscriptionPlan = 'PRO_MONTHLY') {
-    console.warn(plan, 'Billing endpoint has not been added yet.')
   }
 
   /**
@@ -978,15 +1247,81 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     workspaceAuthStore.destroy()
   }
 
+  // A switch made in Desktop (its chooser, or another view) re-scopes this
+  // view's credential. The tab drops its old scope at once and takes the new
+  // workspace only once the account's list confirms it.
+  async function followDesktopHostWorkspace(
+    hostWorkspaceId: string,
+  ): Promise<void> {
+    const generation = identityGeneration.value
+    mutableActiveWorkspaceId.value = null
+    const isListed = () =>
+      workspaces.value.some((w) => w.id === hostWorkspaceId)
+    if (!isListed()) {
+      await refreshWorkspaces().catch((error: unknown) =>
+        reportError(error, {
+          errorType: 'error_refreshing_workspaces_for_desktop_host',
+          surface: 'workspace',
+        }),
+      )
+      if (
+        isStaleIdentity(generation) ||
+        desktopHostUser.value?.workspaceId !== hostWorkspaceId
+      ) {
+        return
+      }
+    }
+    if (isListed()) mutableActiveWorkspaceId.value = hostWorkspaceId
+  }
+
+  function retryInitializationForHost(): void {
+    initialize().catch((error: unknown) =>
+      reportError(error, {
+        errorType: 'error_reinitializing_workspaces_for_desktop_host',
+        surface: 'workspace',
+      }),
+    )
+  }
+
+  watch(desktopHostUser, (hostUser) => {
+    if (!hostUser) return
+    if (initState.value === 'loading') hostChangedWhileLoading = true
+    if (initState.value === 'error') retryInitializationForHost()
+  })
+
+  function retryIfHostChangedWhileLoading(): void {
+    const retry = hostChangedWhileLoading && desktopHostUser.value !== null
+    hostChangedWhileLoading = false
+    if (retry) retryInitializationForHost()
+  }
+
+  watch(
+    () => desktopHostUser.value?.workspaceId,
+    (hostWorkspaceId) => {
+      if (
+        !hostWorkspaceId ||
+        initState.value !== 'ready' ||
+        hostWorkspaceId === mutableActiveWorkspaceId.value
+      ) {
+        return
+      }
+      void followDesktopHostWorkspace(hostWorkspaceId)
+    },
+  )
+
   function resetForIdentityChange(): void {
-    identityGeneration++
+    identityGeneration.value++
     mutableWorkspaceTransitionGeneration.value++
     pendingWorkspaceSwitch = null
     initializationPromise = null
+    openCloudRecovery = null
+    hostChangedWhileLoading = false
     initState.value = 'uninitialized'
     workspaces.value = []
+    serverRefusesCreation.value = false
+    creationDeniedReason.value = undefined
+    maxOwnedWorkspaces.value = undefined
     mutableActiveWorkspaceId.value = null
-    billingRailByWorkspaceId.value = {}
     error.value = null
     isCreating.value = false
     isDeleting.value = false
@@ -1003,6 +1338,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     workspaces,
     activeWorkspaceId,
     workspaceTransitionGeneration,
+    identityGeneration: computed(() => identityGeneration.value),
     error,
     isCreating,
     isDeleting,
@@ -1013,21 +1349,24 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     activeWorkspace,
     personalWorkspace,
     isInPersonalWorkspace,
-    activeWorkspaceBillingRail,
     sharedWorkspaces,
-    ownedWorkspacesCount,
     canCreateWorkspace,
+    serverRefusesCreation,
+    creationDeniedReason,
+    maxOwnedWorkspaces,
+    createWorkspaceRefusal,
     members,
-    isCurrentUserOriginalOwner,
+    membersLoaded,
     pendingInvites,
+    pendingInvitesLoaded,
     originalOwnerId,
     workspaceId,
     workspaceName,
-    isWorkspaceSubscribed,
-    subscriptionPlan,
 
     // Initialization & Cleanup
     initialize,
+    wasOpenCloudWorkspaceRefused,
+    clearOpenCloudRecovery,
     destroy,
     resetForIdentityChange,
     refreshWorkspaces,
@@ -1047,6 +1386,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     ensureMembersLoaded,
     removeMember,
     changeMemberRole,
+    setMemberWorkspaceAdmin,
     setMemberCreditLimit,
 
     // Invite Actions
@@ -1056,9 +1396,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     resendInvite,
     acceptInvite,
 
-    // Subscription
-    subscribeWorkspace,
     updateActiveWorkspace,
-    setWorkspaceBillingRail
   }
 })
+
+provideTeamWorkspaceStore(useTeamWorkspaceStore)

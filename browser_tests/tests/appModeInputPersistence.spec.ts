@@ -1,10 +1,10 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   saveCloseAndReopenInBuilder,
-  setupBuilder
+  setupBuilder,
 } from '@e2e/fixtures/utils/builderTestUtils'
 
 const WIDGETS = ['seed', 'steps', 'cfg']
@@ -14,15 +14,11 @@ test.describe(
   { tag: '@ui' },
   () => {
     test.use({
-      initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
-    })
-
-    test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.appMode.enableLinearMode()
+      initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
     })
 
     test('persists selected inputs after save and reopen without visibility errors', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { appMode } = comfyPage
       await setupBuilder(comfyPage, undefined, WIDGETS)
@@ -36,9 +32,9 @@ test.describe(
       await expect(appMode.select.inputItemTitles).toHaveText(WIDGETS)
       for (const widget of WIDGETS) {
         await expect(
-          appMode.select.getInputItemSubtitle(widget)
+          appMode.select.getInputItemSubtitle(widget),
         ).not.toContainText('Widget not visible')
       }
     })
-  }
+  },
 )

@@ -1,15 +1,98 @@
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph,
+} from '@comfyorg/graph-model/entityRegistry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { claimOutputNames } from '@/core/graph/namedOutputs/namedOutputs'
+import type { WidgetRefusalReport } from '@/lib/litegraph/src/node/widgetsView'
+import { refuseAmbiguousNodeWidgets } from '@/lib/litegraph/src/node/widgetsView'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+import { useWidgetComponents } from '@/stores/widgetComponents'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { UUID } from '@/utils/uuid'
 
 import { registerNodeState, unregisterNodeState } from './nodeShellState'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { NodeId } from '@/types/nodeId'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { UUID } from '@/utils/uuid'
+const REFUSAL_TEARDOWN_ERROR_TYPE = 'failure_tearing_down_refused_widget'
+
+const REFUSAL_ALERTS: Record<
+  RefusedWidget<IBaseWidget>['cause'],
+  {
+    errorType: string
+    message: (nodeId: LGraphNode['id'], name: string | undefined) => string
+  }
+> = {
+  'unreadable-name': {
+    errorType: 'failure_reading_widget_name',
+    message: (nodeId) =>
+      `Refused a widget on node ${nodeId}: no widget identity can be derived from its name`,
+  },
+  'unresolved-duplicate': {
+    errorType: 'failure_resolving_widget_duplicate_name',
+    message: (nodeId, name) =>
+      `Kept a widget named "${name}" that node ${nodeId} already has under that name: the rename was declined rather than impossible, so the widget is left in place and the pair is unresolved for now`,
+  },
+  'duplicate-name': {
+    errorType: 'failure_renaming_widget_duplicate_name',
+    message: (nodeId, name) =>
+      `Refused a widget named "${name}": node ${nodeId} already has a widget of that name and the duplicate cannot be renamed`,
+  },
+}
+
+function safeRead(read: () => unknown): string | undefined {
+  try {
+    const value = read()
+    return value === undefined ? undefined : String(value)
+  } catch {
+    return undefined
+  }
+}
+
+function reportWidgetRefusal(
+  node: LGraphNode,
+  report: WidgetRefusalReport,
+): void {
+  if (report.kind === 'teardown-failure') {
+    reportError(report.error, {
+      errorType: REFUSAL_TEARDOWN_ERROR_TYPE,
+      surface: 'graph',
+      level: 'warning',
+      tags: { node_type: node.type },
+      context: { nodeId: String(node.id) },
+    })
+    return
+  }
+
+  const { widget, cause, name } = report.finding
+  const alert = REFUSAL_ALERTS[cause]
+  reportError(new Error(alert.message(node.id, name)), {
+    errorType: alert.errorType,
+    surface: 'graph',
+    level: 'warning',
+    tags: { node_type: node.type },
+    context: {
+      nodeId: String(node.id),
+      widgetName: name,
+      widgetType: safeRead(() => widget.type),
+    },
+  })
+}
+
+/** Loads a node's saved components into their stores, renaming any output name another output in the graph already holds. */
+export function adoptNodeComponents(
+  graph: LGraph | Subgraph,
+  node: LGraphNode,
+): void {
+  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
+  claimOutputNames(graph, node)
+}
 
 /**
  * Registers a node's shell state and its widget bindings with the app
@@ -19,16 +102,20 @@ import type { UUID } from '@/utils/uuid'
 export function attachNodeToStores(
   graph: LGraph | Subgraph,
   node: LGraphNode,
-  mintId: () => NodeId
+  mintId: () => NodeId,
 ): void {
   while (!registerNodeState(graph, node)) {
     const collidedId = node.id
     node.id = mintId()
     console.warn(
-      `[nodeShell] Node id ${collidedId} is already registered in root graph ${graph.rootGraph.id}; reminted as ${node.id}.`
+      `[nodeShell] Node id ${collidedId} is already registered in root graph ${graph.rootGraph.id}; reminted as ${node.id}.`,
     )
   }
 
+  adoptNodeComponents(graph, node)
+  refuseAmbiguousNodeWidgets(node, (report) =>
+    reportWidgetRefusal(node, report),
+  )
   if (!node.widgets) return
   for (const widget of node.widgets) {
     if (isNodeBindable(widget)) widget.setNodeId(node.id)
@@ -36,7 +123,7 @@ export function attachNodeToStores(
   useWidgetValueStore().setNodeWidgetOrder(
     graph.rootGraph.id,
     node.id,
-    getWidgetIds(node.widgets)
+    getWidgetIds(node.widgets),
   )
 }
 
@@ -49,7 +136,7 @@ type WidgetDetachMode = 'keep-values' | 'discard-values'
 
 function releaseNodePreviewExposures(
   rootGraphId: UUID,
-  node: LGraphNode
+  node: LGraphNode,
 ): void {
   const previewExposureStore = usePreviewExposureStore()
   const hostNodeLocator = String(node.id)
@@ -66,12 +153,13 @@ function releaseNodePreviewExposures(
 export function detachNodeFromStores(
   graph: Pick<LGraph, 'rootGraph'>,
   node: LGraphNode,
-  mode: WidgetDetachMode = 'keep-values'
+  mode: WidgetDetachMode = 'keep-values',
 ): void {
   const rootGraphId = graph.rootGraph.id
+  useWidgetComponents().detachNode(rootGraphId, node.id, node.properties)
   unregisterNodeState(node)
   useWidgetValueStore().releaseNodeWidgets(rootGraphId, node.id, {
-    discardValues: mode === 'discard-values'
+    discardValues: mode === 'discard-values',
   })
   releaseNodePreviewExposures(rootGraphId, node)
 }
@@ -84,7 +172,7 @@ export function detachNodeFromStores(
  * widget values go with it — the same reach as the wipe a root graph performs.
  */
 export function detachAllNodesFromStores(
-  graph: Pick<LGraph, '_nodes' | '_subgraphs' | 'rootGraph'>
+  graph: Pick<LGraph, '_nodes' | '_subgraphs' | 'rootGraph'>,
 ): void {
   for (const node of graph._nodes) {
     detachNodeFromStores(graph, node, 'discard-values')

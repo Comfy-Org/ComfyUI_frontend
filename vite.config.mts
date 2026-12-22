@@ -1,38 +1,63 @@
+import { execSync } from 'child_process'
+import { existsSync } from 'fs'
+import type { IncomingMessage, ServerResponse } from 'http'
+import { resolve } from 'path'
+import { Readable } from 'stream'
+import type { ReadableStream as NodeReadableStream } from 'stream/web'
+
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { execSync } from 'child_process'
 import { config as dotenvConfig } from 'dotenv'
-import type { IncomingMessage, ServerResponse } from 'http'
-import { Readable } from 'stream'
-import type { ReadableStream as NodeReadableStream } from 'stream/web'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { FileSystemIconLoader } from 'unplugin-icons/loaders'
 import IconsResolver from 'unplugin-icons/resolver'
 import Icons from 'unplugin-icons/vite'
-import Components from 'unplugin-vue-components/vite'
 import typegpuPlugin from 'unplugin-typegpu/vite'
-import { resolve } from 'path'
-import { defineConfig } from 'vitest/config'
+import Components from 'unplugin-vue-components/vite'
 import type { ProxyOptions } from 'vite'
 import { createHtmlPlugin } from 'vite-plugin-html'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { defineConfig } from 'vitest/config'
 
+import { cloudflareAccessHeaders } from './build/cloudflareAccess.ts'
+import {
+  createDevAgentConfig,
+  devServerAgentRoutes,
+} from './build/devAgentConfig.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
+import { devShareSnapshots } from './build/plugins/devShareSnapshots.ts'
+import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
+import {
+  hasCompleteSentryUploadConfig,
+  resolveSentryUploadConfig,
+} from './build/sentryUploadConfig.ts'
 
 dotenvConfig()
 
 const IS_DEV = process.env.NODE_ENV === 'development'
 const SHOULD_MINIFY = process.env.ENABLE_MINIFY === 'true'
 const ANALYZE_BUNDLE = process.env.ANALYZE_BUNDLE === 'true'
-// vite dev server will listen on all addresses, including LAN and public addresses
-const VITE_REMOTE_DEV = process.env.VITE_REMOTE_DEV === 'true'
 const DISABLE_TEMPLATES_PROXY = process.env.DISABLE_TEMPLATES_PROXY === 'true'
 const GENERATE_SOURCEMAP = process.env.GENERATE_SOURCEMAP !== 'false'
 const COLLECT_COVERAGE = process.env.COLLECT_COVERAGE === 'true'
 const IS_STORYBOOK = process.env.npm_lifecycle_event === 'storybook'
 const TEST_SYSTEM_TIME = Date.parse('2024-06-15T12:00:00Z')
 const BROWSER_TESTS_DIR = resolve('browser_tests')
+const FRONTEND_SCRIPT_TESTS = [
+  'scripts/agentConversationFromLangfuse.test.ts',
+  'scripts/registry-census/matrix_runner.test.ts',
+  'scripts/testingPinia.test.ts',
+]
+const ISOLATED_STORE_TESTS = [
+  'src/stores/entityIdStore.test.ts',
+  'src/testing/pinia.test.ts',
+]
+const CENSUS_TESTS = ['scripts/registry-census/*.census.test.ts']
+
+const NODE_ENVIRONMENT_TESTS = [
+  'src/platform/workflow/validation/schemas/shippedTemplates.test.ts',
+]
 
 const CRITICAL_COVERAGE_DIRS = [
   'src/base',
@@ -41,22 +66,29 @@ const CRITICAL_COVERAGE_DIRS = [
   'src/lib/litegraph/src/node',
   'src/lib/litegraph/src/subgraph',
   'src/lib/litegraph/src/utils',
+  'src/platform/assets/adapters',
   'src/platform/assets/composables',
-  'src/platform/assets/mappings',
-  'src/platform/assets/schemas',
+  'src/platform/assets/integration',
   'src/platform/assets/services',
+  'src/platform/assets/stores',
+  'src/platform/assets/types',
   'src/platform/assets/utils',
-  'src/platform/errorCatalog',
+  'src/platform/extensions',
+  'src/platform/billing/api',
+  'src/platform/billing/composables',
+  'src/platform/billing/stores',
+  'src/platform/billing/utils',
   'src/platform/keybindings',
-  'src/platform/missingMedia',
-  'src/platform/missingModel',
   'src/platform/navigation',
-  'src/platform/nodeReplacement',
   'src/platform/remote',
   'src/platform/remoteConfig',
   'src/platform/secrets',
   'src/platform/settings',
   'src/platform/workflow',
+  'src/platform/workflowErrors/errorCatalog',
+  'src/platform/workflowErrors/missingMedia',
+  'src/platform/workflowErrors/missingModel',
+  'src/platform/workflowErrors/nodeReplacement',
   'src/platform/workspace/api',
   'src/platform/workspace/auth',
   'src/platform/workspace/composables',
@@ -67,11 +99,11 @@ const CRITICAL_COVERAGE_DIRS = [
   'src/services',
   'src/stores',
   'src/utils',
-  'src/workbench/extensions/manager/composables',
-  'src/workbench/extensions/manager/services',
-  'src/workbench/extensions/manager/stores',
-  'src/workbench/extensions/manager/utils',
-  'src/workbench/utils'
+  'src/platform/customNodes/manager/composables',
+  'src/platform/customNodes/manager/services',
+  'src/platform/customNodes/manager/stores',
+  'src/platform/customNodes/manager/utils',
+  'src/workbench/utils',
 ]
 
 // A single glob key so vitest aggregates all critical dirs into one
@@ -82,14 +114,33 @@ const CRITICAL_COVERAGE_THRESHOLDS = {
   statements: 69,
   branches: 60,
   functions: 67,
-  lines: 70
+  lines: 70,
 }
 
-// WebGL2 / pixel-processing passes that need a real rendering context,
-// which happy-dom does not provide. TODO: cover via browser tests.
-const LAYER_EDITOR_GPU_COVERAGE_EXCLUDE = [
-  'src/renderer/extensions/layerEditor/engine/compositor/webglCompositor.ts'
-]
+// Keep this high-coverage surface separate from the lower general floor.
+const AGENT_PANEL_COVERAGE_ROOT = 'src/workbench/extensions/agent'
+const AGENT_PANEL_COVERAGE_GLOB = `${AGENT_PANEL_COVERAGE_ROOT}/**/*.{ts,vue}`
+
+// Fail closed if the coverage root moves instead of matching zero files.
+if (!existsSync(resolve(import.meta.dirname, AGENT_PANEL_COVERAGE_ROOT))) {
+  throw new Error(
+    `Agent coverage bucket root '${AGENT_PANEL_COVERAGE_ROOT}' does not exist. ` +
+      'If the directory moved, update AGENT_PANEL_COVERAGE_ROOT — otherwise the ' +
+      'coverage floor for the agent surface silently passes on zero files.',
+  )
+}
+
+// Re-measured 2026-10-22 on a full `pnpm test:coverage` run against this tree:
+// 95.88% statements / 91.70% branches / 96.69% functions / 97.51% lines. The
+// floor sits ~3 points under each, which is about one large untested file of
+// headroom: tight enough that a real regression trips it, loose enough that
+// ordinary churn does not.
+const AGENT_PANEL_COVERAGE_THRESHOLDS = {
+  statements: 93,
+  branches: 88,
+  functions: 94,
+  lines: 95,
+}
 
 const NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE = [
   'src/lib/litegraph/imgs/**',
@@ -100,7 +151,7 @@ const NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE = [
   'src/lib/litegraph/src/canvas/**',
   'src/lib/litegraph/src/infrastructure/**',
   'src/lib/litegraph/src/types/**',
-  'src/lib/litegraph/src/widgets/**'
+  'src/lib/litegraph/src/widgets/**',
 ]
 
 // Open Graph / Twitter Meta Tags Constants
@@ -118,8 +169,8 @@ export function getCanonicalTags(distribution: string | undefined) {
         {
           tag: 'link',
           attrs: { rel: 'canonical', href: `${VITE_OG_URL}/` },
-          injectTo: 'head' as const
-        }
+          injectTo: 'head' as const,
+        },
       ]
     : []
 }
@@ -136,7 +187,11 @@ const DISTRIBUTION: 'desktop' | 'localhost' | 'cloud' =
     : IS_CLOUD_URL
       ? 'cloud'
       : 'localhost'
-
+const SENTRY_UPLOAD_ENABLED = DISTRIBUTION === 'cloud' && !IS_DEV
+const SENTRY_UPLOAD =
+  SENTRY_UPLOAD_ENABLED && hasCompleteSentryUploadConfig(process.env)
+    ? resolveSentryUploadConfig(process.env)
+    : undefined
 // Nightly builds are from main branch; RC/stable builds are from core/* branches
 // Can be overridden via IS_NIGHTLY env var for testing
 const IS_NIGHTLY = process.env.IS_NIGHTLY === 'true'
@@ -150,7 +205,7 @@ if (!GIT_COMMIT) {
   try {
     GIT_COMMIT = execSync('git rev-parse HEAD', {
       timeout: 5000,
-      windowsHide: true
+      windowsHide: true,
     })
       .toString()
       .trim()
@@ -179,13 +234,13 @@ function assetCacheBustNames() {
   if (!salt) return {}
   if (!/^[a-zA-Z0-9]+$/.test(salt)) {
     throw new Error(
-      `ASSET_CACHE_BUST must be alphanumeric (got "${salt}") — it becomes part of every asset filename.`
+      `ASSET_CACHE_BUST must be alphanumeric (got "${salt}") — it becomes part of every asset filename.`,
     )
   }
   return {
     entryFileNames: `assets/[name]-cb${salt}-[hash].js`,
     chunkFileNames: `assets/[name]-cb${salt}-[hash].js`,
-    assetFileNames: `assets/[name]-cb${salt}-[hash][extname]`
+    assetFileNames: `assets/[name]-cb${salt}-[hash][extname]`,
   }
 }
 
@@ -202,23 +257,32 @@ const DEV_SEVER_FALLBACK_URL =
 
 const DEV_SERVER_COMFYUI_URL =
   DEV_SERVER_COMFYUI_ENV_URL || DEV_SEVER_FALLBACK_URL
-const DEV_AGENT_URL = process.env.DEV_AGENT_URL
-const DEV_AGENT_SESSION_TOKEN = process.env.DEV_AGENT_SESSION_TOKEN
+const devAgentConfig = createDevAgentConfig(process.env, DISTRIBUTION)
 
-if (Boolean(DEV_AGENT_URL) !== Boolean(DEV_AGENT_SESSION_TOKEN)) {
+const accessHeaders = cloudflareAccessHeaders(
+  process.env,
+  DEV_SERVER_COMFYUI_URL,
+)
+
+if (accessHeaders && process.env.VITE_REMOTE_DEV === 'true') {
   throw new Error(
-    'DEV_AGENT_URL and DEV_AGENT_SESSION_TOKEN must be configured together.'
+    'Cloudflare Access credentials cannot be used with VITE_REMOTE_DEV; bind the authenticated proxy to loopback.',
   )
 }
 
-if (process.env.VITE_AGENT_STANDALONE === 'true' && !DEV_AGENT_URL) {
-  throw new Error(
-    'VITE_AGENT_STANDALONE requires DEV_AGENT_URL and DEV_AGENT_SESSION_TOKEN; start via scripts/dev-agent-integration.ts.'
-  )
+// Cloudflare routes on the Host header, so a token is only usable on a request
+// that carries the backend's host rather than the dev server's.
+const backendProxyConfig: ProxyOptions = {
+  ...(DISTRIBUTION === 'cloud' ? { secure: false, changeOrigin: true } : {}),
+  ...(accessHeaders
+    ? {
+        headers: accessHeaders,
+        changeOrigin: true,
+        secure: true,
+        bypass: rejectForeignCaller,
+      }
+    : {}),
 }
-
-const cloudProxyConfig =
-  DISTRIBUTION === 'cloud' ? { secure: false, changeOrigin: true } : {}
 
 // The agent proxy adds the session token, so only the dev server's own pages may use it.
 function isCrossOrigin(req: IncomingMessage): boolean {
@@ -231,10 +295,62 @@ function isCrossOrigin(req: IncomingMessage): boolean {
   }
 }
 
+// A foreign page cannot read a cross-origin response without CORS headers, but
+// the request still reaches the gated backend with our service token attached,
+// so a CORS-simple `POST /api/interrupt` from another localhost port drives a
+// real side effect on it. `Origin` covers those writes; browsers omit it on a
+// simple GET, so `Sec-Fetch-Site` covers the rest. A caller that sends neither
+// is not a browser page and is left alone, which is the policy `/api/agent`
+// already applies to its own token.
+function isForeignCaller(req: IncomingMessage): boolean {
+  if (isCrossOrigin(req)) return true
+  const site = req.headers['sec-fetch-site']
+  return typeof site === 'string' && site !== 'same-origin' && site !== 'none'
+}
+
+// Refuses the caller before the Access token is attached. Vite turns a `false`
+// bypass result into a bare 404, so the 403 and its reason are written here
+// first; the already-ended response makes Vite's status assignment a no-op.
+// `res` is undefined on a WebSocket upgrade, which `authenticatedWsGuard`
+// owns, so this leaves that path untouched.
+function rejectForeignCaller(
+  req: IncomingMessage,
+  res: ServerResponse | undefined,
+): false | null {
+  if (!accessHeaders || !res || !isForeignCaller(req)) return null
+  res.statusCode = 403
+  res.end('The authenticated dev proxy serves the dev server origin only')
+  return false
+}
+
+// `bypass` is a single slot, so a route that already owns one has to run the
+// credential guard itself rather than inheriting it from `backendProxyConfig`.
+function guardedBypass(
+  bypass: NonNullable<ProxyOptions['bypass']>,
+): NonNullable<ProxyOptions['bypass']> {
+  return (req, res, options) =>
+    rejectForeignCaller(req, res) === false ? false : bypass(req, res, options)
+}
+
+// Browsers do not apply the same-origin policy to WebSocket handshakes, so any
+// page can open ws://localhost:5173/ws. Once the service token rides on that
+// upgrade the dev server is an authenticated relay to the gated backend, so
+// reject a cross-origin upgrade the same way `/api/agent` does. Only applied
+// where credentials are actually attached, leaving the unconfigured checkout's
+// `/ws` proxy exactly as it was.
+const authenticatedWsGuard: Pick<ProxyOptions, 'configure'> = accessHeaders
+  ? {
+      configure: (proxy) => {
+        proxy.on('proxyReqWs', (_proxyReq, req, socket) => {
+          if (isCrossOrigin(req)) socket.destroy()
+        })
+      },
+    }
+  : {}
 function handleGcsRedirect(
   proxyRes: IncomingMessage,
   req: IncomingMessage,
-  res: ServerResponse
+  res: ServerResponse,
 ) {
   const location = proxyRes.headers.location
   const isGcsRedirect =
@@ -271,7 +387,7 @@ function handleGcsRedirect(
       res.statusCode = gcsResponse.status
       res.setHeader(
         'Content-Type',
-        gcsResponse.headers.get('content-type') || 'application/octet-stream'
+        gcsResponse.headers.get('content-type') || 'application/octet-stream',
       )
 
       for (const header of [
@@ -280,7 +396,7 @@ function handleGcsRedirect(
         'accept-ranges',
         'cache-control',
         'etag',
-        'last-modified'
+        'last-modified',
       ]) {
         const value = gcsResponse.headers.get(header)
         if (value) {
@@ -301,11 +417,11 @@ function handleGcsRedirect(
 
 const gcsRedirectProxyConfig: ProxyOptions = {
   target: DEV_SERVER_COMFYUI_URL,
-  ...cloudProxyConfig,
+  ...backendProxyConfig,
   selfHandleResponse: true,
   configure: (proxy) => {
     proxy.on('proxyRes', handleGcsRedirect)
-  }
+  },
 }
 
 // Disabling absolute asset-URL transforms under Vitest keeps `/assets/...` as
@@ -318,8 +434,11 @@ const vuePluginOptions = process.env.VITEST
 export default defineConfig({
   base: DISTRIBUTION === 'cloud' ? '/' : '',
   server: {
-    host: VITE_REMOTE_DEV ? '0.0.0.0' : undefined,
+    host: devAgentConfig.host,
     allowedHosts: process.env.AMP_ORB ? true : undefined,
+    warmup: {
+      clientFiles: ['./src/main.ts', './src/views/GraphView.vue'],
+    },
     watch: {
       ignored: [
         './browser_tests/**',
@@ -333,50 +452,31 @@ export default defineConfig({
         '**/coverage/**',
         '**/dist/**',
         '**/playwright-report/**',
-        '**/test-results/**'
-      ]
+        '**/test-results/**',
+      ],
     },
     proxy: {
       '/internal': {
         target: DEV_SERVER_COMFYUI_URL,
-        ...cloudProxyConfig
+        ...backendProxyConfig,
       },
 
       ...(DISTRIBUTION === 'cloud'
         ? {
             '/api/view': gcsRedirectProxyConfig,
-            '/api/viewvideo': gcsRedirectProxyConfig
+            '/api/viewvideo': gcsRedirectProxyConfig,
           }
         : {}),
 
-      ...(DEV_AGENT_URL && DEV_AGENT_SESSION_TOKEN
-        ? {
-            '/api/agent': {
-              target: DEV_AGENT_URL,
-              ws: true,
-              headers: {
-                Authorization: `Bearer ${DEV_AGENT_SESSION_TOKEN}`
-              },
-              rewrite: (path: string) => path.replace(/^\/api/, ''),
-              configure: (proxy) => {
-                proxy.on('proxyReqWs', (_proxyReq, req, socket) => {
-                  if (isCrossOrigin(req)) socket.destroy()
-                })
-              },
-              bypass: (req, res) => {
-                if (!res || !isCrossOrigin(req)) return null
-                res.statusCode = 403
-                res.end('The agent proxy serves the dev server origin only')
-                return false
-              }
-            }
-          }
-        : {}),
+      ...devServerAgentRoutes(devAgentConfig.proxy, {
+        target: DEV_SERVER_COMFYUI_URL,
+        ...backendProxyConfig,
+      }),
 
       '/api': {
         target: DEV_SERVER_COMFYUI_URL,
-        ...cloudProxyConfig,
-        bypass: (req, res, _options) => {
+        ...backendProxyConfig,
+        bypass: guardedBypass((req, res, _options) => {
           if (!res) return null
 
           // Return empty array for extensions API as these modules
@@ -394,67 +494,70 @@ export default defineConfig({
           }
 
           return null
-        }
+        }),
       },
 
       '/oauth': {
         target: DEV_SERVER_COMFYUI_URL,
-        ...cloudProxyConfig,
-        bypass: (req) => {
+        ...backendProxyConfig,
+        bypass: guardedBypass((req) => {
           const path = (req.url ?? '').split('?')[0]
           if (path === '/oauth/consent' || path.startsWith('/oauth/consent/')) {
             return req.url
           }
           return null
-        }
+        }),
       },
 
       '/ws': {
         target: DEV_SERVER_COMFYUI_URL,
         ws: true,
-        ...cloudProxyConfig
+        ...backendProxyConfig,
+        ...authenticatedWsGuard,
       },
 
       '/workflow_templates': {
         target: DEV_SERVER_COMFYUI_URL,
-        ...cloudProxyConfig
+        ...backendProxyConfig,
       },
 
       '/extensions': {
         target: DEV_SERVER_COMFYUI_URL,
         changeOrigin: true,
-        ...cloudProxyConfig
+        ...backendProxyConfig,
       },
 
       '/docs': {
         target: DEV_SERVER_COMFYUI_URL,
         changeOrigin: true,
-        ...cloudProxyConfig
+        ...backendProxyConfig,
       },
 
       ...(!DISABLE_TEMPLATES_PROXY
         ? {
             '/templates': {
               target: DEV_SERVER_COMFYUI_URL,
-              ...cloudProxyConfig
-            }
+              ...backendProxyConfig,
+            },
           }
         : {}),
 
       '/testsubrouteindex': {
         target: 'http://localhost:5173',
-        rewrite: (path) => path.substring('/testsubrouteindex'.length)
-      }
-    }
+        rewrite: (path) => path.substring('/testsubrouteindex'.length),
+      },
+    },
   },
 
   plugins: [
     ...(!DISABLE_VUE_PLUGINS
       ? [vueDevTools(), vue(vuePluginOptions), createHtmlPlugin({})]
       : [vue(vuePluginOptions)]),
+    vueDevtoolsKitStub(!DISABLE_VUE_PLUGINS),
     tailwindcss(),
     typegpuPlugin({}),
     comfyAPIPlugin(IS_DEV),
+    devShareSnapshots(resolve(import.meta.dirname, 'dev-share-snapshots')),
     {
       name: 'emit-build-manifest',
       generateBundle() {
@@ -463,10 +566,20 @@ export default defineConfig({
           fileName: 'build-manifest.json',
           source: JSON.stringify({
             commit: GIT_COMMIT,
-            distribution: DISTRIBUTION
-          })
+            distribution: DISTRIBUTION,
+          }),
         })
-      }
+      },
+    },
+    {
+      name: 'inject-frontend-commit',
+      transformIndexHtml: () => [
+        {
+          tag: 'script',
+          children: `globalThis.__COMFYUI_FRONTEND_COMMIT__=${JSON.stringify(GIT_COMMIT)}`,
+          injectTo: 'head-prepend',
+        },
+      ],
     },
     // Exclude proprietary fonts from non-cloud builds
     {
@@ -479,7 +592,7 @@ export default defineConfig({
             }
           }
         }
-      }
+      },
     },
     // Inject legacy user stylesheet links for desktop/localhost only
     {
@@ -496,22 +609,13 @@ export default defineConfig({
               attrs: {
                 rel: 'stylesheet',
                 type: 'text/css',
-                href: 'user.css'
+                href: 'user.css',
               },
-              injectTo: 'head-prepend'
+              injectTo: 'head-prepend',
             },
-            {
-              tag: 'link',
-              attrs: {
-                rel: 'stylesheet',
-                type: 'text/css',
-                href: 'api/userdata/user.css'
-              },
-              injectTo: 'head-prepend'
-            }
-          ]
+          ],
         }
-      }
+      },
     },
 
     // Twitter/Open Graph meta tags plugin (cloud distribution only)
@@ -521,7 +625,7 @@ export default defineConfig({
         if (DISTRIBUTION !== 'cloud') {
           return {
             html,
-            tags: [{ tag: 'title', children: 'ComfyUI', injectTo: 'head' }]
+            tags: [{ tag: 'title', children: 'ComfyUI', injectTo: 'head' }],
           }
         }
 
@@ -534,94 +638,94 @@ export default defineConfig({
             {
               tag: 'meta',
               attrs: { name: 'description', content: VITE_OG_DESC },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { name: 'keywords', content: VITE_OG_KEYWORDS },
-              injectTo: 'head'
+              injectTo: 'head',
             },
 
             // Twitter Card tags
             {
               tag: 'meta',
               attrs: { name: 'twitter:card', content: 'summary_large_image' },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { name: 'twitter:title', content: VITE_OG_TITLE },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { name: 'twitter:description', content: VITE_OG_DESC },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { name: 'twitter:image', content: VITE_OG_IMAGE },
-              injectTo: 'head'
+              injectTo: 'head',
             },
 
             // Open Graph tags (Twitter fallback & other platforms)
             {
               tag: 'meta',
               attrs: { property: 'og:title', content: VITE_OG_TITLE },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:description', content: VITE_OG_DESC },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:image', content: VITE_OG_IMAGE },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:url', content: VITE_OG_URL },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:type', content: 'website' },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:site_name', content: 'Comfy Cloud' },
-              injectTo: 'head'
+              injectTo: 'head',
             },
             {
               tag: 'meta',
               attrs: { property: 'og:locale', content: 'en_US' },
-              injectTo: 'head'
-            }
-          ]
+              injectTo: 'head',
+            },
+          ],
         }
-      }
+      },
     },
     Icons({
       compiler: 'vue3',
       customCollections: {
-        comfy: FileSystemIconLoader('packages/design-system/src/icons')
-      }
+        comfy: FileSystemIconLoader('packages/design-system/src/icons'),
+      },
     }),
 
     Components({
-      dts: true,
+      dts: !process.env.VITEST,
       resolvers: [
         IconsResolver({
-          customCollections: ['comfy']
-        })
+          customCollections: ['comfy'],
+        }),
       ],
       dirs: ['src/components', 'src/layout', 'src/views'],
       deep: true,
       extensions: ['vue'],
-      directoryAsNamespace: true
+      directoryAsNamespace: true,
     }),
 
     // Bundle analyzer - generates dist/stats.html after build
@@ -633,36 +737,26 @@ export default defineConfig({
             open: true,
             gzipSize: true,
             brotliSize: true,
-            template: 'treemap' // or 'sunburst', 'network'
-          })
+            template: 'treemap', // or 'sunburst', 'network'
+          }),
         ]
       : []),
 
     // Sentry sourcemap upload plugin
     // Uploads sourcemaps to both staging and prod Sentry projects so that
     // error stack traces are readable in both environments.
-    ...(DISTRIBUTION === 'cloud' &&
-    process.env.SENTRY_AUTH_TOKEN &&
-    process.env.SENTRY_ORG &&
-    process.env.SENTRY_PROJECT &&
-    !IS_DEV
+    ...(SENTRY_UPLOAD_ENABLED
       ? [
-          sentryVitePlugin({
-            org: process.env.SENTRY_ORG,
-            project: process.env.SENTRY_PROJECT,
-            authToken: process.env.SENTRY_AUTH_TOKEN
-          }),
-          ...(process.env.SENTRY_PROJECT_PROD
-            ? [
-                sentryVitePlugin({
-                  org: process.env.SENTRY_ORG,
-                  project: process.env.SENTRY_PROJECT_PROD,
-                  authToken: process.env.SENTRY_AUTH_TOKEN
-                })
-              ]
-            : [])
+          {
+            name: 'validate-sentry-upload-config',
+            apply: 'build' as const,
+            configResolved: () => {
+              resolveSentryUploadConfig(process.env)
+            },
+          },
+          ...(SENTRY_UPLOAD ? [sentryVitePlugin(SENTRY_UPLOAD)] : []),
         ]
-      : [])
+      : []),
   ],
 
   build: {
@@ -693,12 +787,12 @@ export default defineConfig({
           'vendor-xterm',
           'vendor-tiptap',
           'vendor-chart',
-          'vendor-yjs'
+          'vendor-yjs',
         ]
         return deps.filter(
-          (dep) => !lazyVendors.some((vendor) => dep.includes(vendor))
+          (dep) => !lazyVendors.some((vendor) => dep.includes(vendor)),
         )
-      }
+      },
     },
     rolldownOptions: {
       treeshake: {
@@ -720,8 +814,8 @@ export default defineConfig({
           'console.time',
           'console.timeEnd',
           'console.timeLog',
-          'console.trace'
-        ]
+          'console.trace',
+        ],
       },
       output: {
         keepNames: true,
@@ -732,120 +826,112 @@ export default defineConfig({
             {
               name: 'vendor-vue-core',
               test: /[\\/]node_modules[\\/](vue|@vue|pinia|vue-router)[\\/]/,
-              priority: 20
+              priority: 20,
             },
 
             {
               name: 'vendor-firebase',
               test: /[\\/]node_modules[\\/](@?firebase|@firebase)[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-sentry',
               test: /[\\/]node_modules[\\/]@sentry[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-datadog',
               test: /[\\/]node_modules[\\/]@datadog[\\/]/,
-              priority: 15
+              priority: 15,
             },
 
             // UI component libraries
             {
-              name: 'vendor-primevue',
-              test: /[\\/]node_modules[\\/](@?primevue|@primeuix)[\\/]/,
-              priority: 15
-            },
-            {
               name: 'vendor-reka-ui',
               test: /[\\/]node_modules[\\/]reka-ui[\\/]/,
-              priority: 15
+              priority: 15,
             },
 
             // Heavy optional features
             {
               name: 'vendor-three',
               test: /[\\/]node_modules[\\/](three|@sparkjsdev)[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-tiptap',
               test: /[\\/]node_modules[\\/]@tiptap[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-chart',
               test: /[\\/]node_modules[\\/]chart\.js[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-xterm',
               test: /[\\/]node_modules[\\/]@xterm[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-yjs',
               test: /[\\/]node_modules[\\/](yjs|lib0)[\\/]/,
-              priority: 15
+              priority: 15,
             },
             {
               name: 'vendor-ag-psd',
               test: /[\\/]node_modules[\\/]ag-psd[\\/]/,
-              priority: 15
+              priority: 15,
             },
 
             // Utilities and validation
             {
               name: 'vendor-vueuse',
               test: /[\\/]node_modules[\\/]@vueuse[\\/]/,
-              priority: 12
+              priority: 12,
             },
             {
               name: 'vendor-i18n',
               test: /[\\/]node_modules[\\/](vue-i18n|@intlify)[\\/]/,
-              priority: 12
+              priority: 12,
             },
             {
               name: 'vendor-zod',
               test: /[\\/]node_modules[\\/](zod|zod-validation-error)[\\/]/,
-              priority: 12
+              priority: 12,
             },
             {
               name: 'vendor-axios',
               test: /[\\/]node_modules[\\/]axios[\\/]/,
-              priority: 12
+              priority: 12,
             },
             {
               name: 'vendor-markdown',
               test: /[\\/]node_modules[\\/](marked|dompurify)[\\/]/,
-              priority: 12
+              priority: 12,
             },
-
-            // Catch-all for remaining node_modules
-            {
-              name: 'vendor-other',
-              test: /[\\/]node_modules[\\/]/,
-              priority: 0,
-              minSize: 10000
-            }
-          ]
-        }
-      }
-    }
+          ],
+        },
+      },
+    },
   },
 
   define: {
     __COMFYUI_FRONTEND_VERSION__: JSON.stringify(
-      process.env.npm_package_version
+      process.env.npm_package_version,
     ),
-    __COMFYUI_FRONTEND_COMMIT__: JSON.stringify(GIT_COMMIT),
+    __COMFYUI_FRONTEND_COMMIT__: process.env.VITEST
+      ? JSON.stringify(GIT_COMMIT)
+      : 'globalThis.__COMFYUI_FRONTEND_COMMIT__',
     __SENTRY_DSN__: JSON.stringify(process.env.SENTRY_DSN || ''),
     __ALGOLIA_APP_ID__: JSON.stringify(process.env.ALGOLIA_APP_ID || ''),
     __ALGOLIA_API_KEY__: JSON.stringify(process.env.ALGOLIA_API_KEY || ''),
     __USE_PROD_CONFIG__: process.env.USE_PROD_CONFIG === 'true',
     __DISTRIBUTION__: JSON.stringify(DISTRIBUTION),
-    __IS_NIGHTLY__: JSON.stringify(IS_NIGHTLY)
+    __IS_NIGHTLY__: JSON.stringify(IS_NIGHTLY),
+    'import.meta.env.VITE_DEV_AGENT_PROXY_CREDENTIAL': JSON.stringify(
+      devAgentConfig.proxySuppliesCredential ? 'true' : '',
+    ),
   },
 
   resolve: {
@@ -855,15 +941,15 @@ export default defineConfig({
       '@/utils/formatUtil': '/packages/shared-frontend-utils/src/formatUtil.ts',
       '@/utils/networkUtil':
         '/packages/shared-frontend-utils/src/networkUtil.ts',
+      '@/utils/urlSafety': '/packages/shared-frontend-utils/src/urlSafety.ts',
       '@': '/src',
-      '@e2e': BROWSER_TESTS_DIR
-    }
+      '@e2e': BROWSER_TESTS_DIR,
+    },
   },
 
   optimizeDeps: {
     exclude: ['@comfyorg/comfyui-electron-types'],
-    include: ['primevue/datatable', 'primevue/column'],
-    entries: ['index.html']
+    entries: ['index.html'],
   },
 
   test: {
@@ -871,6 +957,20 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    strictTags: true,
+    tags: [
+      {
+        name: 'concurrent-safe',
+        description:
+          'Independent async tests with test-owned state and cleanup.',
+        concurrent: true,
+      },
+      {
+        name: 'shared-state',
+        description: 'Sequential siblings; not a cross-file resource lock.',
+        concurrent: false,
+      },
+    ],
     fakeTimers: { now: TEST_SYSTEM_TIME, shouldAdvanceTime: true },
     globals: true,
     environment: 'happy-dom',
@@ -884,22 +984,79 @@ export default defineConfig({
           // then. Unit tests should never depend on the network.
           disableIframePageLoading: true,
           disableCSSFileLoading: true,
-          disableJavaScriptFileLoading: true
-        }
-      }
+          disableJavaScriptFileLoading: true,
+        },
+      },
     },
     // Pin the timezone so date-formatting assertions are deterministic
     // regardless of the contributor's local timezone (CI runs in UTC).
     env: { TZ: 'UTC' },
-    setupFiles: ['./vitest.timer.setup.ts', './vitest.setup.ts'],
     retry: process.env.CI ? 2 : 0,
-    include: [
-      'src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'scripts/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'browser_tests/**/*.test.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'tools/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
-      'build/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'frontend',
+          setupFiles: [
+            './vitest.console.setup.ts',
+            './vitest.timer.setup.ts',
+            './vitest.setup.ts',
+          ],
+          exclude: [...ISOLATED_STORE_TESTS, ...NODE_ENVIRONMENT_TESTS],
+          include: [
+            'src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            'packages/api-client/src/**/*.test.ts',
+            'packages/graph-model/src/**/*.test.ts',
+            'packages/settings-core/src/**/*.test.ts',
+            'packages/theme-core/src/**/*.test.ts',
+            'packages/telemetry/src/**/*.test.ts',
+            'browser_tests/**/*.test.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            ...FRONTEND_SCRIPT_TESTS,
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'node-environment',
+          environment: 'node',
+          setupFiles: [
+            './vitest.console.setup.ts',
+            './vitest.network.setup.ts',
+            './vitest.timer.setup.ts',
+          ],
+          include: NODE_ENVIRONMENT_TESTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'isolated-stores',
+          environment: 'node',
+          setupFiles: [
+            './vitest.console.setup.ts',
+            './vitest.network.setup.ts',
+          ],
+          include: ISOLATED_STORE_TESTS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'tooling',
+          environment: 'node',
+          setupFiles: [
+            './vitest.console.setup.ts',
+            './vitest.network.setup.ts',
+          ],
+          exclude: [...FRONTEND_SCRIPT_TESTS, ...CENSUS_TESTS],
+          include: [
+            'scripts/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            'tools/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            'build/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+          ],
+        },
+      },
     ],
     coverage: {
       provider: 'v8',
@@ -912,12 +1069,15 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/locales/**',
         'src/assets/**',
-        ...LAYER_EDITOR_GPU_COVERAGE_EXCLUDE,
-        ...NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE
+        'packages/**',
+        ...NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE,
       ],
-      thresholds: {
-        [CRITICAL_COVERAGE_GLOB]: CRITICAL_COVERAGE_THRESHOLDS
-      }
+      thresholds: process.env.VITEST_SHARD
+        ? undefined
+        : {
+            [CRITICAL_COVERAGE_GLOB]: CRITICAL_COVERAGE_THRESHOLDS,
+            [AGENT_PANEL_COVERAGE_GLOB]: AGENT_PANEL_COVERAGE_THRESHOLDS,
+          },
     },
     exclude: [
       'src/__ecs_matrix__/**',
@@ -926,8 +1086,8 @@ export default defineConfig({
       '**/cypress/**',
       '**/.{idea,git,cache,output,temp}/**',
       '**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build,eslint}.config.*',
-      '**/.{oxlintrc,oxfmtrc}.json'
+      '**/.{oxlintrc,oxfmtrc}.json',
     ],
-    silent: 'passed-only'
-  }
+    silent: 'passed-only',
+  },
 })

@@ -6,8 +6,8 @@
     preserveAspectRatio="xMidYMid meet"
     :class="
       cn(
-        'aspect-square w-full rounded-[5px] bg-node-component-surface',
-        disabled ? 'cursor-default' : 'cursor-crosshair'
+        'aspect-square w-full rounded-[5px] bg-node',
+        disabled ? 'cursor-default' : 'cursor-crosshair',
       )
     "
     @pointerdown.stop="onSvgPointerDown"
@@ -84,20 +84,19 @@
 </template>
 
 <script setup lang="ts">
+import type { CurveInterpolation } from '@comfyorg/graph-model/curve'
+import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, toRef, useTemplateRef } from 'vue'
 
 import { useCurveEditor } from '@/composables/useCurveEditor'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import type { CurveInterpolation, CurvePoint } from './types'
-
 import { histogramToPath } from '@/utils/histogramUtil'
 
 const {
   curveColor = 'white',
   histogram,
   disabled = false,
-  interpolation = 'monotone_cubic'
+  interpolation = 'monotone_cubic',
 } = defineProps<{
   curveColor?: string
   histogram?: Uint32Array | null
@@ -106,15 +105,20 @@ const {
 }>()
 
 const modelValue = defineModel<CurvePoint[]>({
-  required: true
+  required: true,
 })
+
+const emit = defineEmits<{
+  editEnd: []
+}>()
 
 const svgRef = useTemplateRef<SVGSVGElement>('svgRef')
 
 const { curvePath, handleSvgPointerDown, startDrag } = useCurveEditor({
   svgRef,
   modelValue,
-  interpolation: toRef(() => interpolation)
+  interpolation: toRef(() => interpolation),
+  onEditEnd: () => emit('editEnd'),
 })
 
 function onSvgPointerDown(e: PointerEvent) {
@@ -122,6 +126,6 @@ function onSvgPointerDown(e: PointerEvent) {
 }
 
 const histogramPath = computed(() =>
-  histogram ? histogramToPath(histogram) : ''
+  histogram ? histogramToPath(histogram) : '',
 )
 </script>

@@ -1,44 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type Load3d from '@/extensions/core/load3d/Load3d'
-import Load3DConfiguration, {
-  parseAnnotatedFilename
-} from '@/extensions/core/load3d/Load3DConfiguration'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import type { Dictionary } from '@comfyorg/graph-model/interfaces'
+import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
+import type { Settings } from '@comfyorg/settings-core/types'
 import type {
   CameraConfig,
   GizmoConfig,
   LightConfig,
   ModelConfig,
-  SceneConfig
-} from '@/extensions/core/load3d/interfaces'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
-import type { Dictionary } from '@/lib/litegraph/src/interfaces'
+  SceneConfig,
+  StoredModelConfig,
+} from '@comfyorg/viewport3d/load3d/interfaces'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { Vector3 } from 'three'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive } from 'vue'
+
+import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
+import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import type { NodeProperty } from '@/lib/litegraph/src/LGraphNode'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
-vi.mock('@/scripts/api', () => ({
-  api: {
-    apiURL: (p: string) => p,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchCustomEvent: vi.fn(),
-    fetchApi: vi.fn(),
-    getSystemStats: vi.fn()
-  }
+vi.mock(import('@/scripts/api'), () => ({
+  api: fromPartial({ apiURL: (path: string) => path }),
+}))
+vi.mock(import('@/scripts/app'))
+
+vi.mock(import('@comfyorg/viewport3d/load3d/Load3d'), () => ({
+  default: fromAny(class {}),
 }))
 
-vi.mock('@/scripts/app', () => ({
-  app: { rootGraph: { extra: {} } }
-}))
+vi.mock(import('@/extensions/core/load3d/reportLoadModelOutcome'))
 
-vi.mock('@/extensions/core/load3d/Load3d', () => ({ default: class {} }))
-
-vi.mock('@/extensions/core/load3d/Load3dUtils', () => ({
-  default: {
+vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
+  default: fromAny({
+    isSameResourceURL: vi.fn((a: string | null, b: string) => a === b),
     splitFilePath: vi.fn(),
-    getResourceURL: vi.fn()
-  }
+    getResourceURL: vi.fn(),
+  }),
 }))
 
 type WithPrivate = {
@@ -53,8 +56,16 @@ function createConfig(properties?: Dictionary<NodeProperty | undefined>) {
   return new Load3DConfiguration(load3d, properties) as unknown as WithPrivate
 }
 
-function stubSettings(values: Record<string, unknown>) {
+function stubSettings(values: Partial<Settings>) {
   vi.mocked(useSettingStore().get).mockImplementation((key) => values[key])
+}
+
+function reactiveWidget(value: IBaseWidget['value']): IBaseWidget {
+  return reactive(fromPartial<IBaseWidget>({ value }))
+}
+
+function reactiveNumericWidget(value: number): INumericWidget {
+  return reactive(fromPartial<INumericWidget>({ type: 'number', value }))
 }
 
 const defaultGizmo: GizmoConfig = {
@@ -62,14 +73,14 @@ const defaultGizmo: GizmoConfig = {
   mode: 'translate',
   position: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0 },
-  scale: { x: 1, y: 1, z: 1 }
+  scale: { x: 1, y: 1, z: 1 },
 }
 
 const hdriDefaults = {
   enabled: false,
   hdriPath: '',
   showAsBackground: false,
-  intensity: 1
+  intensity: 1,
 } as const
 
 describe('Load3DConfiguration.loadModelConfig', () => {
@@ -80,7 +91,7 @@ describe('Load3DConfiguration.loadModelConfig', () => {
       upDirection: 'original',
       materialMode: 'original',
       showSkeleton: false,
-      gizmo: defaultGizmo
+      gizmo: defaultGizmo,
     })
   })
 
@@ -94,7 +105,7 @@ describe('Load3DConfiguration.loadModelConfig', () => {
     const stored: ModelConfig = {
       upDirection: '+y',
       materialMode: 'wireframe',
-      showSkeleton: true
+      showSkeleton: true,
     }
     const properties = { 'Model Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -112,7 +123,7 @@ describe('Load3DConfiguration.loadModelConfig', () => {
     const stored: ModelConfig = {
       upDirection: 'original',
       materialMode: 'original',
-      showSkeleton: false
+      showSkeleton: false,
     }
     const properties = { 'Model Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -121,22 +132,22 @@ describe('Load3DConfiguration.loadModelConfig', () => {
     createConfig(properties).loadModelConfig()
 
     expect((properties['Model Config'] as ModelConfig).gizmo).toEqual(
-      defaultGizmo
+      defaultGizmo,
     )
   })
 
   it('backfills scale on legacy gizmo config missing the scale field', () => {
-    const legacyGizmo = {
+    const legacyGizmo: Partial<GizmoConfig> = {
       enabled: true,
       mode: 'rotate',
       position: { x: 1, y: 2, z: 3 },
-      rotation: { x: 0.1, y: 0.2, z: 0.3 }
-    } as unknown as GizmoConfig
-    const stored: ModelConfig = {
+      rotation: { x: 0.1, y: 0.2, z: 0.3 },
+    }
+    const stored: StoredModelConfig = {
       upDirection: 'original',
       materialMode: 'original',
       showSkeleton: false,
-      gizmo: legacyGizmo
+      gizmo: legacyGizmo,
     }
     const properties = { 'Model Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -149,7 +160,7 @@ describe('Load3DConfiguration.loadModelConfig', () => {
       mode: 'rotate',
       position: { x: 1, y: 2, z: 3 },
       rotation: { x: 0.1, y: 0.2, z: 0.3 },
-      scale: { x: 1, y: 1, z: 1 }
+      scale: { x: 1, y: 1, z: 1 },
     })
   })
 
@@ -159,13 +170,13 @@ describe('Load3DConfiguration.loadModelConfig', () => {
       mode: 'scale',
       position: { x: 5, y: 6, z: 7 },
       rotation: { x: 1, y: 2, z: 3 },
-      scale: { x: 2, y: 2, z: 2 }
+      scale: { x: 2, y: 2, z: 2 },
     }
     const stored: ModelConfig = {
       upDirection: '-z',
       materialMode: 'normal',
       showSkeleton: false,
-      gizmo: fullGizmo
+      gizmo: fullGizmo,
     }
     const properties = { 'Model Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -177,13 +188,14 @@ describe('Load3DConfiguration.loadModelConfig', () => {
   })
 })
 
-describe('Load3DConfiguration.silentOnNotFound propagation', () => {
-  let loadModelSpy: ReturnType<typeof vi.fn>
+describe('Load3DConfiguration model load reporting', () => {
+  let loadModelSpy: ReturnType<typeof vi.fn<Load3d['loadModel']>>
 
   function makeLoad3dMock(): Load3d {
-    loadModelSpy = vi.fn().mockResolvedValue(undefined)
+    loadModelSpy = vi.fn<Load3d['loadModel']>().mockResolvedValue('loaded')
     return {
       loadModel: loadModelSpy,
+      clearModel: vi.fn(),
       setUpDirection: vi.fn(),
       setMaterialMode: vi.fn(),
       setTargetSize: vi.fn(),
@@ -198,63 +210,172 @@ describe('Load3DConfiguration.silentOnNotFound propagation', () => {
       setHDRIIntensity: vi.fn(),
       setHDRIAsBackground: vi.fn(),
       setHDRIEnabled: vi.fn(),
-      emitModelReady: vi.fn()
+      emitModelReady: vi.fn(),
+      setConfigurationCleanup: vi.fn(),
     } as unknown as Load3d
   }
 
   async function flush() {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    await Promise.resolve()
   }
 
   beforeEach(() => {
     vi.mocked(Load3dUtils.splitFilePath).mockReturnValue(['', 'model.glb'])
     vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
-      '/view?filename=model.glb'
+      '/view?filename=model.glb',
     )
   })
 
-  it('configureForSaveMesh forwards silentOnNotFound: true to loadModel', async () => {
-    const config = new Load3DConfiguration(makeLoad3dMock())
-    config.configureForSaveMesh('output', 'model.glb', {
-      silentOnNotFound: true
-    })
-    await flush()
-    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb', {
-      silentOnNotFound: true
-    })
-  })
+  it.for([
+    {
+      name: 'configureForSaveMesh forwards silentOnNotFound',
+      configure: (config: Load3DConfiguration) =>
+        config.configureForSaveMesh('output', 'model.glb', {
+          silentOnNotFound: true,
+        }),
+      silentOnNotFound: true,
+    },
+    {
+      name: 'configureForSaveMesh defaults silentOnNotFound to false',
+      configure: (config: Load3DConfiguration) =>
+        config.configureForSaveMesh('output', 'model.glb'),
+      silentOnNotFound: false,
+    },
+    {
+      name: 'configure forwards silentOnNotFound from settings',
+      configure: (config: Load3DConfiguration) =>
+        config.configure({
+          modelWidget: fromPartial<IBaseWidget>({ value: 'model.glb' }),
+          loadFolder: 'output',
+          silentOnNotFound: true,
+        }),
+      silentOnNotFound: true,
+    },
+    {
+      name: 'configure defaults silentOnNotFound to false',
+      configure: (config: Load3DConfiguration) =>
+        config.configure({
+          modelWidget: fromPartial<IBaseWidget>({ value: 'model.glb' }),
+          loadFolder: 'output',
+        }),
+      silentOnNotFound: false,
+    },
+  ])(
+    '$name when reporting a failed load',
+    async ({ configure, silentOnNotFound }) => {
+      const load3d = makeLoad3dMock()
+      loadModelSpy.mockResolvedValue('not-found')
+      configure(new Load3DConfiguration(load3d))
+      await flush()
 
-  it('configureForSaveMesh uses silentOnNotFound: false when option is omitted', async () => {
-    const config = new Load3DConfiguration(makeLoad3dMock())
-    config.configureForSaveMesh('output', 'model.glb')
-    await flush()
-    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb', {
-      silentOnNotFound: false
-    })
-  })
+      expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb')
+      expect(reportLoadModelOutcome).toHaveBeenCalledWith('not-found', {
+        silentOnNotFound,
+      })
+      expect(load3d.emitModelReady).not.toHaveBeenCalled()
+    },
+  )
 
-  it('configure forwards silentOnNotFound: true from settings to loadModel', async () => {
-    const config = new Load3DConfiguration(makeLoad3dMock())
-    config.configure({
-      modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
-      loadFolder: 'output',
-      silentOnNotFound: true
-    })
-    await flush()
-    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb', {
-      silentOnNotFound: true
-    })
-  })
+  describe('while keeping the loaded model', () => {
+    const requestedModelUrl = '/view?filename=model.glb'
 
-  it('configure uses silentOnNotFound: false when setting is omitted', async () => {
-    const config = new Load3DConfiguration(makeLoad3dMock())
-    config.configure({
-      modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
-      loadFolder: 'output'
+    function viewerShowing(
+      originalURL: string,
+      currentModel: object | null = {},
+    ) {
+      const load3d = makeLoad3dMock()
+      Object.assign(load3d, { modelManager: { originalURL, currentModel } })
+      return load3d
+    }
+
+    it.for([
+      {
+        name: 'configure',
+        run: (config: Load3DConfiguration) =>
+          config.configure({
+            modelWidget: fromPartial<IBaseWidget>({ value: 'model.glb' }),
+            loadFolder: 'output',
+          }),
+      },
+      {
+        name: 'configureForSaveMesh',
+        run: (config: Load3DConfiguration) =>
+          config.configureForSaveMesh('output', 'model.glb'),
+      },
+    ])(
+      '$name does not reload the model the viewer already shows',
+      async ({ run }) => {
+        const load3d = viewerShowing(requestedModelUrl)
+
+        keepingLoadedModel(load3d, () => run(new Load3DConfiguration(load3d)))
+        await flush()
+
+        expect(loadModelSpy).not.toHaveBeenCalled()
+      },
+    )
+
+    it.for([
+      {
+        name: 'a different model',
+        load3d: () => viewerShowing('/view?filename=other.glb'),
+      },
+      {
+        name: 'no model after a failed load of the same file',
+        load3d: () => viewerShowing(requestedModelUrl, null),
+      },
+    ])(
+      'loads the model when the viewer shows $name',
+      async ({ load3d: make }) => {
+        const load3d = make()
+
+        keepingLoadedModel(load3d, () =>
+          new Load3DConfiguration(load3d).configureForSaveMesh(
+            'output',
+            'model.glb',
+          ),
+        )
+        await flush()
+
+        expect(loadModelSpy).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('does not restore the initial camera on a later model change', async () => {
+      const load3d = viewerShowing(requestedModelUrl)
+      const widget = reactiveWidget('model.glb')
+      keepingLoadedModel(load3d, () =>
+        new Load3DConfiguration(load3d).configure({
+          modelWidget: widget,
+          loadFolder: 'output',
+          cameraState: {
+            position: new Vector3(1, 2, 3),
+            target: new Vector3(0, 0, 0),
+            zoom: 1,
+            cameraType: 'perspective',
+          },
+        }),
+      )
+      await flush()
+
+      widget.value = 'other.glb'
+      await flush()
+
+      expect(loadModelSpy).toHaveBeenCalledOnce()
+      expect(load3d.setCameraState).not.toHaveBeenCalled()
     })
-    await flush()
-    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb', {
-      silentOnNotFound: false
+
+    it('loads the shown model again once keeping ends', async () => {
+      const load3d = viewerShowing(requestedModelUrl)
+      keepingLoadedModel(load3d, () => {})
+
+      new Load3DConfiguration(load3d).configureForSaveMesh(
+        'output',
+        'model.glb',
+      )
+      await flush()
+
+      expect(loadModelSpy).toHaveBeenCalledOnce()
     })
   })
 
@@ -265,14 +386,14 @@ describe('Load3DConfiguration.silentOnNotFound propagation', () => {
       position: { x: 1, y: 2, z: 3 },
       target: { x: 0, y: 0, z: 0 },
       zoom: 1,
-      cameraType: 'perspective' as const
+      cameraType: 'perspective' as const,
     }
     config.configure({
       modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
       loadFolder: 'output',
       cameraState: cameraState as unknown as Parameters<
         Load3DConfiguration['configure']
-      >[0]['cameraState']
+      >[0]['cameraState'],
     })
     await flush()
 
@@ -281,7 +402,7 @@ describe('Load3DConfiguration.silentOnNotFound propagation', () => {
     expect(setCameraStateMock).toHaveBeenCalledWith(cameraState)
     expect(emitModelReadyMock).toHaveBeenCalledTimes(1)
     expect(setCameraStateMock.mock.invocationCallOrder[0]).toBeLessThan(
-      emitModelReadyMock.mock.invocationCallOrder[0]
+      emitModelReadyMock.mock.invocationCallOrder[0],
     )
   })
 
@@ -290,10 +411,10 @@ describe('Load3DConfiguration.silentOnNotFound propagation', () => {
     const config = new Load3DConfiguration(load3d)
     config.configure({
       modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
-      loadFolder: 'output'
+      loadFolder: 'output',
     })
     await flush()
-    expect(vi.mocked(load3d.emitModelReady)).toHaveBeenCalledTimes(1)
+    expect(load3d.emitModelReady).toHaveBeenCalledTimes(1)
   })
 
   it('configureForSaveMesh also emits modelReady once the load resolves', async () => {
@@ -301,50 +422,104 @@ describe('Load3DConfiguration.silentOnNotFound propagation', () => {
     const config = new Load3DConfiguration(load3d)
     config.configureForSaveMesh('output', 'model.glb')
     await flush()
-    expect(vi.mocked(load3d.emitModelReady)).toHaveBeenCalledTimes(1)
+    expect(load3d.emitModelReady).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not publish effects for a load superseded by clear', async () => {
+    let resolveLoad!: (outcome: 'cancelled') => void
+    const load3d = makeLoad3dMock()
+    vi.mocked(load3d.loadModel).mockImplementation(
+      () =>
+        new Promise<'cancelled'>((resolve) => {
+          resolveLoad = resolve
+        }),
+    )
+    const modelWidget = reactiveWidget('a.glb')
+    const config = new Load3DConfiguration(load3d)
+
+    config.configure({ modelWidget, loadFolder: 'output' })
+    modelWidget.value = ''
+    resolveLoad('cancelled')
+    await flush()
+
+    expect(load3d.setUpDirection).not.toHaveBeenCalled()
+    expect(load3d.setMaterialMode).not.toHaveBeenCalled()
+    expect(load3d.emitModelReady).not.toHaveBeenCalled()
+  })
+
+  it('publishes effects only for the replacement after clear', async () => {
+    let resolveFirst!: (outcome: 'cancelled') => void
+    let resolveSecond!: (outcome: 'loaded') => void
+    const load3d = makeLoad3dMock()
+    vi.mocked(load3d.loadModel)
+      .mockImplementationOnce(
+        () =>
+          new Promise<'cancelled'>((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<'loaded'>((resolve) => {
+            resolveSecond = resolve
+          }),
+      )
+    const modelWidget = reactiveWidget('a.glb')
+    const config = new Load3DConfiguration(load3d)
+
+    config.configure({ modelWidget, loadFolder: 'output' })
+    modelWidget.value = ''
+    modelWidget.value = 'b.glb'
+    resolveFirst('cancelled')
+    resolveSecond('loaded')
+    await flush()
+
+    expect(load3d.setUpDirection).toHaveBeenCalledTimes(1)
+    expect(load3d.setMaterialMode).toHaveBeenCalledTimes(1)
+    expect(load3d.emitModelReady).toHaveBeenCalledTimes(1)
   })
 })
 
-describe('parseAnnotatedFilename', () => {
+describe('parseAnnotatedPath', () => {
   it('strips a [output] suffix and switches to the output folder', () => {
-    expect(parseAnnotatedFilename('foo.glb [output]', 'input')).toEqual({
-      filename: 'foo.glb',
-      folder: 'output'
+    expect(parseAnnotatedPath('foo.glb [output]', 'input')).toEqual({
+      filepath: 'foo.glb',
+      rootFolder: 'output',
     })
   })
 
   it('strips a [input] suffix and switches to the input folder', () => {
-    expect(parseAnnotatedFilename('sub/foo.glb [input]', 'output')).toEqual({
-      filename: 'sub/foo.glb',
-      folder: 'input'
+    expect(parseAnnotatedPath('sub/foo.glb [input]', 'output')).toEqual({
+      filepath: 'sub/foo.glb',
+      rootFolder: 'input',
     })
   })
 
   it('strips a [temp] suffix and switches to the temp folder', () => {
-    expect(parseAnnotatedFilename('foo.glb [temp]', 'input')).toEqual({
-      filename: 'foo.glb',
-      folder: 'temp'
+    expect(parseAnnotatedPath('foo.glb [temp]', 'input')).toEqual({
+      filepath: 'foo.glb',
+      rootFolder: 'temp',
     })
   })
 
   it('returns the value unchanged with the fallback folder when unannotated', () => {
-    expect(parseAnnotatedFilename('foo.glb', 'input')).toEqual({
-      filename: 'foo.glb',
-      folder: 'input'
+    expect(parseAnnotatedPath('foo.glb', 'input')).toEqual({
+      filepath: 'foo.glb',
+      rootFolder: 'input',
     })
   })
 
   it('does not strip a non-folder annotation', () => {
-    expect(parseAnnotatedFilename('foo.glb [draft]', 'input')).toEqual({
-      filename: 'foo.glb [draft]',
-      folder: 'input'
+    expect(parseAnnotatedPath('foo.glb [draft]', 'input')).toEqual({
+      filepath: 'foo.glb [draft]',
+      rootFolder: 'input',
     })
   })
 
   it('only matches a trailing annotation, not one in the middle', () => {
-    expect(parseAnnotatedFilename('foo [output] bar.glb', 'input')).toEqual({
-      filename: 'foo [output] bar.glb',
-      folder: 'input'
+    expect(parseAnnotatedPath('foo [output] bar.glb', 'input')).toEqual({
+      filepath: 'foo [output] bar.glb',
+      rootFolder: 'input',
     })
   })
 })
@@ -354,14 +529,14 @@ describe('Load3DConfiguration.loadSceneConfig', () => {
     const stored: SceneConfig = {
       showGrid: false,
       backgroundColor: '#123456',
-      backgroundImage: 'bg.png'
+      backgroundImage: 'bg.png',
     }
     const properties = { 'Scene Config': stored } as Dictionary<
       NodeProperty | undefined
     >
     stubSettings({
       'Comfy.Load3D.ShowGrid': true,
-      'Comfy.Load3D.BackgroundColor': 'aaaaaa'
+      'Comfy.Load3D.BackgroundColor': 'aaaaaa',
     })
 
     expect(createConfig(properties).loadSceneConfig()).toEqual(stored)
@@ -371,13 +546,13 @@ describe('Load3DConfiguration.loadSceneConfig', () => {
   it('falls back to settings and prepends # to the background color', () => {
     stubSettings({
       'Comfy.Load3D.ShowGrid': false,
-      'Comfy.Load3D.BackgroundColor': 'abcdef'
+      'Comfy.Load3D.BackgroundColor': 'abcdef',
     })
 
     expect(createConfig().loadSceneConfig()).toEqual({
       showGrid: false,
       backgroundColor: '#abcdef',
-      backgroundImage: ''
+      backgroundImage: '',
     })
   })
 })
@@ -386,7 +561,7 @@ describe('Load3DConfiguration.loadCameraConfig', () => {
   it('returns the persisted Camera Config when present', () => {
     const stored: CameraConfig = {
       cameraType: 'orthographic',
-      fov: 50
+      fov: 50,
     }
     const properties = { 'Camera Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -402,7 +577,7 @@ describe('Load3DConfiguration.loadCameraConfig', () => {
 
     expect(createConfig().loadCameraConfig()).toEqual({
       cameraType: 'perspective',
-      fov: 35
+      fov: 35,
     })
   })
 })
@@ -413,7 +588,7 @@ describe('Load3DConfiguration.loadLightConfig', () => {
 
     expect(createConfig().loadLightConfig()).toEqual({
       intensity: 4,
-      hdri: hdriDefaults
+      hdri: hdriDefaults,
     })
   })
 
@@ -426,7 +601,7 @@ describe('Load3DConfiguration.loadLightConfig', () => {
 
     expect(createConfig(properties).loadLightConfig()).toEqual({
       intensity: 7,
-      hdri: hdriDefaults
+      hdri: hdriDefaults,
     })
   })
 
@@ -438,14 +613,14 @@ describe('Load3DConfiguration.loadLightConfig', () => {
 
     expect(createConfig(properties).loadLightConfig()).toEqual({
       intensity: 4,
-      hdri: hdriDefaults
+      hdri: hdriDefaults,
     })
   })
 
   it('merges persisted hdri partial over hdri defaults', () => {
     const stored: Partial<LightConfig> = {
       intensity: 2,
-      hdri: { hdriPath: 'env.hdr', enabled: true } as LightConfig['hdri']
+      hdri: { hdriPath: 'env.hdr', enabled: true } as LightConfig['hdri'],
     }
     const properties = { 'Light Config': stored } as Dictionary<
       NodeProperty | undefined
@@ -457,8 +632,8 @@ describe('Load3DConfiguration.loadLightConfig', () => {
         enabled: true,
         hdriPath: 'env.hdr',
         showAsBackground: false,
-        intensity: 1
-      }
+        intensity: 1,
+      },
     })
   })
 })
@@ -467,8 +642,8 @@ describe('Load3DConfiguration.configure forwards persisted + settings to load3d'
   let load3d: Load3d
 
   function makeLoad3dMock(): Load3d {
-    return {
-      loadModel: vi.fn().mockResolvedValue(undefined),
+    return fromPartial<Load3d>({
+      loadModel: vi.fn<Load3d['loadModel']>().mockResolvedValue('loaded'),
       setUpDirection: vi.fn(),
       setMaterialMode: vi.fn(),
       setTargetSize: vi.fn(),
@@ -483,12 +658,14 @@ describe('Load3DConfiguration.configure forwards persisted + settings to load3d'
       setHDRIIntensity: vi.fn(),
       setHDRIAsBackground: vi.fn(),
       setHDRIEnabled: vi.fn(),
-      emitModelReady: vi.fn()
-    } as unknown as Load3d
+      emitModelReady: vi.fn(),
+      setConfigurationCleanup: vi.fn(),
+    })
   }
 
   async function flush() {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    await Promise.resolve()
   }
 
   beforeEach(() => {
@@ -502,13 +679,13 @@ describe('Load3DConfiguration.configure forwards persisted + settings to load3d'
       'Comfy.Load3D.ShowGrid': true,
       'Comfy.Load3D.BackgroundColor': '282828',
       'Comfy.Load3D.CameraType': 'orthographic',
-      'Comfy.Load3D.LightIntensity': 6
+      'Comfy.Load3D.LightIntensity': 6,
     })
 
     const config = new Load3DConfiguration(load3d)
     config.configure({
       modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
-      loadFolder: 'output'
+      loadFolder: 'output',
     })
     await flush()
 
@@ -524,22 +701,22 @@ describe('Load3DConfiguration.configure forwards persisted + settings to load3d'
       'Scene Config': {
         showGrid: false,
         backgroundColor: '#101010',
-        backgroundImage: ''
+        backgroundImage: '',
       },
       'Camera Config': { cameraType: 'perspective', fov: 60 },
-      'Light Config': { intensity: 9 }
+      'Light Config': { intensity: 9 },
     } as unknown as Dictionary<NodeProperty | undefined>
     stubSettings({
       'Comfy.Load3D.ShowGrid': true,
       'Comfy.Load3D.BackgroundColor': '282828',
       'Comfy.Load3D.CameraType': 'orthographic',
-      'Comfy.Load3D.LightIntensity': 1
+      'Comfy.Load3D.LightIntensity': 1,
     })
 
     const config = new Load3DConfiguration(load3d, properties)
     config.configure({
       modelWidget: { value: 'model.glb' } as unknown as IBaseWidget,
-      loadFolder: 'output'
+      loadFolder: 'output',
     })
     await flush()
 
@@ -553,13 +730,14 @@ describe('Load3DConfiguration.configure forwards persisted + settings to load3d'
 
 describe('Load3DConfiguration "none" model handling', () => {
   let load3d: Load3d
-  let loadModelSpy: ReturnType<typeof vi.fn>
+  let loadModelSpy: ReturnType<typeof vi.fn<Load3d['loadModel']>>
   let clearModelSpy: ReturnType<typeof vi.fn>
 
   function makeLoad3dMock(): Load3d {
-    loadModelSpy = vi.fn().mockResolvedValue(undefined)
+    let cleanup: (() => void) | undefined
+    loadModelSpy = vi.fn<Load3d['loadModel']>().mockResolvedValue('loaded')
     clearModelSpy = vi.fn()
-    return {
+    return fromPartial<Load3d>({
       loadModel: loadModelSpy,
       clearModel: clearModelSpy,
       setUpDirection: vi.fn(),
@@ -576,12 +754,17 @@ describe('Load3DConfiguration "none" model handling', () => {
       setHDRIIntensity: vi.fn(),
       setHDRIAsBackground: vi.fn(),
       setHDRIEnabled: vi.fn(),
-      emitModelReady: vi.fn()
-    } as unknown as Load3d
+      emitModelReady: vi.fn(),
+      setConfigurationCleanup: vi.fn((nextCleanup: () => void) => {
+        cleanup?.()
+        cleanup = nextCleanup
+      }),
+    })
   }
 
   async function flush() {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    await Promise.resolve()
   }
 
   beforeEach(() => {
@@ -594,7 +777,7 @@ describe('Load3DConfiguration "none" model handling', () => {
     const config = new Load3DConfiguration(load3d)
     config.configure({
       modelWidget: { value: 'none' } as unknown as IBaseWidget,
-      loadFolder: 'input'
+      loadFolder: 'input',
     })
     await flush()
 
@@ -602,9 +785,22 @@ describe('Load3DConfiguration "none" model handling', () => {
     expect(clearModelSpy).not.toHaveBeenCalled()
   })
 
+  it('clears the kept model when a reloaded node restores "none"', async () => {
+    keepingLoadedModel(load3d, () =>
+      new Load3DConfiguration(load3d).configure({
+        modelWidget: reactiveWidget('none'),
+        loadFolder: 'input',
+      }),
+    )
+    await flush()
+
+    expect(clearModelSpy).toHaveBeenCalledOnce()
+    expect(loadModelSpy).not.toHaveBeenCalled()
+  })
+
   it('clears the model (and skips loadModel) when the widget value changes to "none"', async () => {
     const config = new Load3DConfiguration(load3d)
-    const widget = { value: 'model.glb' } as unknown as IBaseWidget
+    const widget = reactiveWidget('model.glb')
     config.configure({ modelWidget: widget, loadFolder: 'input' })
     await flush()
 
@@ -620,7 +816,7 @@ describe('Load3DConfiguration "none" model handling', () => {
 
   it('loads a model when the widget value transitions from "none" to a real path', async () => {
     const config = new Load3DConfiguration(load3d)
-    const widget = { value: 'none' } as unknown as IBaseWidget
+    const widget = reactiveWidget('none')
     config.configure({ modelWidget: widget, loadFolder: 'input' })
     await flush()
 
@@ -629,16 +825,93 @@ describe('Load3DConfiguration "none" model handling', () => {
     widget.value = 'model.glb'
     await flush()
 
-    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb', {
-      silentOnNotFound: false
+    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'model.glb')
+  })
+
+  it('stops reacting as soon as the viewer lifecycle is removed', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Load3D')
+    graph.add(node)
+    const modelWidget = node.addWidget(
+      'string',
+      'model_file',
+      'none',
+      () => undefined,
+    )
+    const config = new Load3DConfiguration(load3d)
+    config.configure({ modelWidget, loadFolder: 'input' })
+    await flush()
+    const cleanup = vi
+      .mocked(load3d.setConfigurationCleanup)
+      .mock.calls.at(-1)?.[0]
+    assert.exists(cleanup, 'Expected reactive configuration cleanup')
+    graph.remove(node)
+    expect(modelWidget.widgetId).toBeUndefined()
+    cleanup()
+    loadModelSpy.mockClear()
+
+    modelWidget.value = 'ignored.glb'
+    await flush()
+
+    expect(loadModelSpy).not.toHaveBeenCalled()
+  })
+
+  it('reloads the model when the CRDT follower writes model_file through widgetValueStore', async () => {
+    const onSceneInvalidated = vi.fn()
+    const graph = new LGraph()
+    const node = new LGraphNode('Load3D')
+    graph.add(node)
+    const modelWidget = node.addWidget(
+      'string',
+      'model_file',
+      'none',
+      () => undefined,
+    )
+    const widgetId = modelWidget.widgetId
+    assert.exists(widgetId, 'Expected a store-backed widget id')
+
+    new Load3DConfiguration(load3d).configure({
+      modelWidget,
+      loadFolder: 'input',
+      onSceneInvalidated,
     })
+    await flush()
+    loadModelSpy.mockClear()
+    onSceneInvalidated.mockClear()
+
+    const applied = useWidgetValueStore().setValue(widgetId, 'agent.glb')
+
+    expect(applied).toBe(true)
+    expect(onSceneInvalidated).toHaveBeenCalledTimes(1)
+    expect(loadModelSpy).toHaveBeenCalledWith(expect.any(String), 'agent.glb')
+    expect(modelWidget.value).toBe('agent.glb')
+  })
+
+  it('stops reacting to the previous widget once configure runs with a replacement', async () => {
+    const oldWidget = reactiveWidget('none')
+    const replacementWidget = reactiveWidget('none')
+    const config = new Load3DConfiguration(load3d)
+    config.configure({ modelWidget: oldWidget, loadFolder: 'input' })
+    config.configure({ modelWidget: replacementWidget, loadFolder: 'input' })
+    await flush()
+    loadModelSpy.mockClear()
+
+    oldWidget.value = 'stale.glb'
+    replacementWidget.value = 'restored.glb'
+    await flush()
+
+    expect(loadModelSpy).toHaveBeenCalledTimes(1)
+    expect(loadModelSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      'restored.glb',
+    )
   })
 })
 
 describe('Load3DConfiguration.onSceneInvalidated', () => {
   function makeLoad3dMock(): Load3d {
     return {
-      loadModel: vi.fn().mockResolvedValue(undefined),
+      loadModel: vi.fn<Load3d['loadModel']>().mockResolvedValue('loaded'),
       clearModel: vi.fn(),
       setUpDirection: vi.fn(),
       setMaterialMode: vi.fn(),
@@ -654,12 +927,14 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
       setHDRIIntensity: vi.fn(),
       setHDRIAsBackground: vi.fn(),
       setHDRIEnabled: vi.fn(),
-      emitModelReady: vi.fn()
+      emitModelReady: vi.fn(),
+      setConfigurationCleanup: vi.fn(),
     } as unknown as Load3d
   }
 
   async function flush() {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    await Promise.resolve()
   }
 
   beforeEach(() => {
@@ -669,8 +944,8 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
 
   it('width.callback invokes onSceneInvalidated', async () => {
     const onSceneInvalidated = vi.fn()
-    const width = { value: 1024 } as unknown as IBaseWidget
-    const height = { value: 1024 } as unknown as IBaseWidget
+    const width = reactiveNumericWidget(1024)
+    const height = reactiveNumericWidget(1024)
     const config = new Load3DConfiguration(makeLoad3dMock())
 
     config.configure({
@@ -678,19 +953,19 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
       loadFolder: 'input',
       width,
       height,
-      onSceneInvalidated
+      onSceneInvalidated,
     })
     await flush()
 
-    width.callback!(2048)
+    width.value = 2048
 
     expect(onSceneInvalidated).toHaveBeenCalledTimes(1)
   })
 
   it('height.callback invokes onSceneInvalidated', async () => {
     const onSceneInvalidated = vi.fn()
-    const width = { value: 1024 } as unknown as IBaseWidget
-    const height = { value: 1024 } as unknown as IBaseWidget
+    const width = reactiveNumericWidget(1024)
+    const height = reactiveNumericWidget(1024)
     const config = new Load3DConfiguration(makeLoad3dMock())
 
     config.configure({
@@ -698,24 +973,24 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
       loadFolder: 'input',
       width,
       height,
-      onSceneInvalidated
+      onSceneInvalidated,
     })
     await flush()
 
-    height.callback!(2048)
+    height.value = 2048
 
     expect(onSceneInvalidated).toHaveBeenCalledTimes(1)
   })
 
   it('model_file widget callback invokes onSceneInvalidated after the model loads', async () => {
     const onSceneInvalidated = vi.fn()
-    const modelWidget = { value: 'none' } as unknown as IBaseWidget
+    const modelWidget = reactiveWidget('none')
     const config = new Load3DConfiguration(makeLoad3dMock())
 
     config.configure({
       modelWidget,
       loadFolder: 'input',
-      onSceneInvalidated
+      onSceneInvalidated,
     })
     await flush()
 
@@ -728,20 +1003,22 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
   it('preserves any pre-existing model widget callback alongside the invalidation hook', async () => {
     const onSceneInvalidated = vi.fn()
     const original = vi.fn()
-    const modelWidget = {
+    const modelWidget = reactiveWidget('none')
+    Object.assign(modelWidget, {
       value: 'none',
-      callback: original
-    } as unknown as IBaseWidget
+      callback: original,
+    })
     const config = new Load3DConfiguration(makeLoad3dMock())
 
     config.configure({
       modelWidget,
       loadFolder: 'input',
-      onSceneInvalidated
+      onSceneInvalidated,
     })
     await flush()
 
     modelWidget.value = 'model.glb'
+    modelWidget.callback?.('model.glb')
     await flush()
 
     expect(original).toHaveBeenCalledWith('model.glb')
@@ -749,21 +1026,25 @@ describe('Load3DConfiguration.onSceneInvalidated', () => {
   })
 
   it('callbacks remain safe when onSceneInvalidated is omitted', async () => {
-    const width = { value: 1024 } as unknown as IBaseWidget
-    const height = { value: 1024 } as unknown as IBaseWidget
-    const modelWidget = { value: 'none' } as unknown as IBaseWidget
+    const width = reactiveNumericWidget(1024)
+    const height = reactiveNumericWidget(1024)
+    const modelWidget = reactiveWidget('none')
     const config = new Load3DConfiguration(makeLoad3dMock())
 
     config.configure({
       modelWidget,
       loadFolder: 'input',
       width,
-      height
+      height,
     })
     await flush()
 
-    expect(() => width.callback!(2048)).not.toThrow()
-    expect(() => height.callback!(2048)).not.toThrow()
+    expect(() => {
+      width.value = 2048
+    }).not.toThrow()
+    expect(() => {
+      height.value = 2048
+    }).not.toThrow()
     expect(() => {
       modelWidget.value = 'model.glb'
     }).not.toThrow()

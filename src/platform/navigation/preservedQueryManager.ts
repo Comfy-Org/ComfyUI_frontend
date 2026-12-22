@@ -1,5 +1,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+
 const STORAGE_PREFIX = 'Comfy.PreservedQuery.'
 const preservedQueries = new Map<string, Record<string, string>>()
 
@@ -8,14 +10,14 @@ const readQueryParam = (value: unknown): string | undefined => {
   if (!Array.isArray(value)) return undefined
   return value.find(
     (entry: unknown): entry is string =>
-      typeof entry === 'string' && entry !== ''
+      typeof entry === 'string' && entry !== '',
   )
 }
 
 const getStorageKey = (namespace: string) => `${STORAGE_PREFIX}${namespace}`
 
 const isValidQueryRecord = (
-  value: unknown
+  value: unknown,
 ): value is Record<string, string> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false
@@ -25,37 +27,43 @@ const isValidQueryRecord = (
 
 const readFromStorage = (namespace: string): Record<string, string> | null => {
   try {
-    const raw = sessionStorage.getItem(getStorageKey(namespace))
+    const raw = safeSessionStorage.getItem(getStorageKey(namespace))
     if (!raw) return null
 
     const parsed = JSON.parse(raw)
     if (!isValidQueryRecord(parsed)) {
       console.warn('[preservedQuery] invalid storage format')
-      sessionStorage.removeItem(getStorageKey(namespace))
+      safeSessionStorage.removeItem(getStorageKey(namespace))
       return null
     }
     return parsed
-  } catch (error) {
+  } catch {
     console.warn('[preservedQuery] storage operation failed')
-    sessionStorage.removeItem(getStorageKey(namespace))
+    removeFromStorage(namespace)
     return null
   }
 }
 
+const removeFromStorage = (namespace: string) => {
+  safeSessionStorage.removeItem(getStorageKey(namespace))
+}
+
 const writeToStorage = (
   namespace: string,
-  payload: Record<string, string> | null
+  payload: Record<string, string> | null,
 ) => {
-  try {
-    if (!payload || Object.keys(payload).length === 0) {
-      sessionStorage.removeItem(getStorageKey(namespace))
-      return
-    }
-    sessionStorage.setItem(getStorageKey(namespace), JSON.stringify(payload))
-  } catch (error) {
+  if (!payload || Object.keys(payload).length === 0) {
+    safeSessionStorage.removeItem(getStorageKey(namespace))
+    return
+  }
+  const result = safeSessionStorage.setItem(
+    getStorageKey(namespace),
+    JSON.stringify(payload),
+  )
+  if (result !== 'ok') {
     console.warn('[preservedQuery] failed to write storage', {
       namespace,
-      error
+      result,
     })
   }
 }
@@ -80,7 +88,7 @@ export const capturePreservedQuery = (
   namespace: string,
   query: LocationQuery,
   keys: string[],
-  { merge = false }: { merge?: boolean } = {}
+  { merge = false }: { merge?: boolean } = {},
 ) => {
   if (!merge) {
     const payload: Record<string, string> = {}
@@ -100,7 +108,7 @@ export const capturePreservedQuery = (
 
   hydratePreservedQuery(namespace)
   const payload: Record<string, string> = {
-    ...(preservedQueries.get(namespace) ?? {})
+    ...preservedQueries.get(namespace),
   }
   const state = { changed: false }
 
@@ -132,7 +140,7 @@ export const capturePreservedQuery = (
 
 export function getPreservedQueryParam(
   namespace: string,
-  key: string
+  key: string,
 ): string | undefined {
   hydratePreservedQuery(namespace)
   return preservedQueries.get(namespace)?.[key]
@@ -140,12 +148,12 @@ export function getPreservedQueryParam(
 
 export const mergePreservedQueryIntoQuery = (
   namespace: string,
-  query?: LocationQueryRaw
+  query?: LocationQueryRaw,
 ): LocationQueryRaw | undefined => {
   const payload = preservedQueries.get(namespace)
   if (!payload) return undefined
 
-  const nextQuery: LocationQueryRaw = { ...(query || {}) }
+  const nextQuery: LocationQueryRaw = { ...query }
   let changed = false
 
   for (const [key, value] of Object.entries(payload)) {

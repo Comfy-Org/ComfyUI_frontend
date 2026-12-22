@@ -1,7 +1,7 @@
-import type { Op } from '@comfyorg/comfy-multi-player'
 import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { DocOp } from './docFrameClient'
 import type { GraphOperation } from './graphOperations'
 import { mintWireOps } from './opEnvelope'
 import type { OpsResultView } from './opSender'
@@ -20,20 +20,20 @@ function addNode(id: number): AddNodeOperation {
     node_id: id,
     class_type: 'PropertyNode',
     pos: [id, -id],
-    node: { id, type: 'PropertyNode', marker: id }
+    node: { id, type: 'PropertyNode', marker: id },
   }
 }
 
 const arbOperations = fc
   .uniqueArray(fc.integer({ min: 1, max: 1_000_000 }), {
     minLength: 1,
-    maxLength: 40
+    maxLength: 40,
   })
   .map((ids) => ids.map(addNode))
 
 function enqueue(
   sender: ReturnType<typeof createOpSender>,
-  operations: GraphOperation[]
+  operations: GraphOperation[],
 ): void {
   sender.enqueue(Object.assign([...operations], { target: TARGET, operations }))
 }
@@ -42,7 +42,7 @@ function mintContext(firstVersion: number) {
   return {
     actor: ACTOR,
     baseVersion: firstVersion,
-    firstVersion
+    firstVersion,
   }
 }
 
@@ -51,7 +51,7 @@ function opsResult(applied: string[]): OpsResultView {
     workflowId: WORKFLOW_ID,
     ok: true,
     applied,
-    skipped: []
+    skipped: [],
   }
   return result
 }
@@ -70,13 +70,14 @@ describe('CRDT human write-leg invariants (property)', () => {
       tab: TAB,
       actor: () => ACTOR,
       baseVersion: () => 0,
+      observedCounter: () => undefined,
       observedVersion: () => 0,
       reserveVersions: (
         _workflowId: string,
         _observed: number,
-        _count: number
+        _count: number,
       ) => 1,
-      onBatchSettled: () => {}
+      onBatchSettled: () => {},
     }
     const sender = createOpSender(deps)
 
@@ -100,11 +101,11 @@ describe('CRDT human write-leg invariants (property)', () => {
         fc.nat({ max: Number.MAX_SAFE_INTEGER - 40 }),
         (operations, baseVersion) => {
           const minted = operations.flatMap((operation, index) =>
-            mintWireOps([operation], mintContext(baseVersion + index))
+            mintWireOps([operation], mintContext(baseVersion + index)),
           )
 
           expect(new Set(minted.map((op) => op.op_id))).toHaveLength(
-            operations.length
+            operations.length,
           )
           for (const [index, op] of minted.entries()) {
             expect(op.op_id).toMatch(/^[0-9a-f]{32}$/)
@@ -112,21 +113,25 @@ describe('CRDT human write-leg invariants (property)', () => {
             expect(op.base_version).toBe(baseVersion + index)
             expect(op.stamp).toEqual([op.base_version, ACTOR])
           }
-        }
-      )
+        },
+      ),
     )
   })
 
   it('serializes arbitrary operation sequences in causal mint order', () => {
     fc.assert(
       fc.property(arbOperations, (operations) => {
-        const sent: Op[][] = []
+        const sent: (readonly DocOp[])[] = []
         let producerVersion = 41
         let resultListener = (_result: OpsResultView): void => {
           throw new Error('Expected an operation-result listener')
         }
         const deps = {
-          sendOps: (_workflowId: string, _tab: string, ops: Op[]) => {
+          sendOps: (
+            _workflowId: string,
+            _tab: string,
+            ops: readonly DocOp[],
+          ) => {
             sent.push(ops)
             return true
           },
@@ -138,17 +143,18 @@ describe('CRDT human write-leg invariants (property)', () => {
           tab: TAB,
           actor: () => ACTOR,
           baseVersion: () => ++producerVersion,
+          observedCounter: () => undefined,
           observedVersion: () => 41,
           reserveVersions: (
             _workflowId: string,
             observed: number,
-            count: number
+            count: number,
           ) => {
             const firstVersion = Math.max(producerVersion, observed) + 1
             producerVersion = firstVersion + count - 1
             return firstVersion
           },
-          onBatchSettled: () => {}
+          onBatchSettled: () => {},
         }
         const sender = createOpSender(deps)
 
@@ -164,17 +170,17 @@ describe('CRDT human write-leg invariants (property)', () => {
           delivered.map((op) => {
             if (op.op !== 'add_node') throw new Error('Expected add_node')
             return op.node_id
-          })
+          }),
         ).toEqual(operations.map((operation) => operation.node_id))
         expect(new Set(delivered.map((op) => op.op_id))).toHaveLength(
-          operations.length
+          operations.length,
         )
         expect(delivered.map((op) => op.base_version)).toEqual(
-          operations.map((_, index) => 42 + index)
+          operations.map((_, index) => 42 + index),
         )
         expect(sender.pending()).toBe(0)
         sender.detach()
-      })
+      }),
     )
   })
 
@@ -185,10 +191,14 @@ describe('CRDT human write-leg invariants (property)', () => {
         arbOperations,
         fc.integer({ min: 1, max: 4 }),
         (operations, failedAttempts) => {
-          const attempts: Op[][] = []
+          const attempts: (readonly DocOp[])[] = []
           let callCount = 0
           const deps = {
-            sendOps: (_workflowId: string, _tab: string, ops: Op[]) => {
+            sendOps: (
+              _workflowId: string,
+              _tab: string,
+              ops: readonly DocOp[],
+            ) => {
               attempts.push(ops)
               callCount += 1
               return callCount > failedAttempts
@@ -198,13 +208,14 @@ describe('CRDT human write-leg invariants (property)', () => {
             tab: TAB,
             actor: () => ACTOR,
             baseVersion: () => 73,
+            observedCounter: () => undefined,
             observedVersion: () => 72,
             reserveVersions: (
               _workflowId: string,
               observed: number,
-              _count: number
+              _count: number,
             ) => observed + 1,
-            onBatchSettled: () => {}
+            onBatchSettled: () => {},
           }
           const sender = createOpSender(deps)
 
@@ -218,8 +229,8 @@ describe('CRDT human write-leg invariants (property)', () => {
           expect(attempts.at(-1)).toEqual(minted)
           expect(attempts).toHaveLength(failedAttempts + 2)
           sender.detach()
-        }
-      )
+        },
+      ),
     )
   })
 })

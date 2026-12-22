@@ -1,12 +1,12 @@
 const DEFAULT_NUMBER_FORMAT: Intl.NumberFormatOptions = {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 2
+  maximumFractionDigits: 2,
 }
 
 const formatNumber = ({
   value,
   locale,
-  options
+  options,
 }: {
   value: number
   locale?: string
@@ -14,7 +14,7 @@ const formatNumber = ({
 }): string => {
   const merged: Intl.NumberFormatOptions = {
     ...DEFAULT_NUMBER_FORMAT,
-    ...options
+    ...options,
   }
 
   if (
@@ -34,13 +34,23 @@ export const COMFY_CREDIT_RATE_CENTS = CREDITS_PER_USD / 100 // credits per cent
 export const usdToCents = (usd: number): number => Math.round(usd * 100)
 
 export const centsToCredits = (cents: number): number =>
-  Math.round(cents * COMFY_CREDIT_RATE_CENTS)
+  Math.round((cents * CREDITS_PER_USD) / 100)
 
 export const creditsToCents = (credits: number): number =>
   Math.round(credits / COMFY_CREDIT_RATE_CENTS)
 
 export const usdToCredits = (usd: number): number =>
   Math.round(usd * CREDITS_PER_USD)
+
+export const microUsdToCredits = (microUsd: number): number =>
+  (microUsd * CREDITS_PER_USD) / 1_000_000
+
+/**
+ * True for a real charge below one whole credit. Rounding would report it as 0
+ * (a free turn) or 1 (more than was charged), so charge displays show "<1".
+ */
+export const isSubCreditCharge = (credits: number): boolean =>
+  credits > 0 && credits < 1
 
 export const creditsToUsd = (credits: number): number =>
   Math.round((credits / CREDITS_PER_USD) * 100) / 100
@@ -66,52 +76,52 @@ export type FormatFromUsdOptions = {
 export const formatCredits = ({
   value,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatOptions): string =>
   formatNumber({ value, locale, options: numberOptions })
 
 export const formatCreditsFromCents = ({
   cents,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromCentsOptions): string =>
   formatCredits({
     value: centsToCredits(cents),
     locale,
-    numberOptions
+    numberOptions,
   })
 
 export const formatCreditsFromUsd = ({
   usd,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromUsdOptions): string =>
   formatCredits({
     value: usdToCredits(usd),
     locale,
-    numberOptions
+    numberOptions,
   })
 
 export const formatUsd = ({
   value,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatOptions): string =>
   formatNumber({
     value,
     locale,
-    options: numberOptions
+    options: numberOptions,
   })
 
 export const formatUsdFromCents = ({
   cents,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromCentsOptions): string =>
   formatUsd({
     value: cents / 100,
     locale,
-    numberOptions
+    numberOptions,
   })
 
 /**

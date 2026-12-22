@@ -1,14 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import PrimeVue from 'primevue/config'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
-import InputText from 'primevue/inputtext'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import UrlInput from './UrlInput.vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: enMessages },
+})
 
 describe('UrlInput', () => {
   function renderComponent(
@@ -16,16 +21,13 @@ describe('UrlInput', () => {
       placeholder?: string
       disabled?: boolean
       'onUpdate:modelValue'?: (value: string) => void
-    }
+    },
   ) {
     const user = userEvent.setup()
 
     const result = render(UrlInput, {
-      global: {
-        plugins: [PrimeVue],
-        components: { IconField, InputIcon, InputText }
-      },
-      props
+      global: { plugins: [i18n] },
+      props,
     })
 
     return { ...result, user }
@@ -35,7 +37,7 @@ describe('UrlInput', () => {
     renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      disabled: true
+      disabled: true,
     })
 
     expect(screen.getByRole('textbox')).toBeDisabled()
@@ -46,7 +48,7 @@ describe('UrlInput', () => {
     const { user } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
 
     const input = screen.getByRole('textbox')
@@ -60,112 +62,142 @@ describe('UrlInput', () => {
   })
 
   it('renders spinner when validation is loading', async () => {
-    const { container, rerender } = renderComponent({
+    const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
       validateUrlFn: () =>
         new Promise(() => {
           // Never resolves, simulating perpetual loading state
-        })
+        }),
     })
 
     await rerender({ modelValue: 'https://test.com' })
     await nextTick()
     await nextTick()
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon uses pi-spinner class with no ARIA role
-    expect(container.querySelector('.pi-spinner')).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    ).toHaveAttribute('data-validation-state', 'LOADING')
   })
 
   it('renders check icon when validation is valid', async () => {
-    const { container, rerender } = renderComponent({
+    const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      validateUrlFn: () => Promise.resolve(true)
+      validateUrlFn: () => Promise.resolve(true),
     })
 
     await rerender({ modelValue: 'https://test.com' })
     await nextTick()
     await nextTick()
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon uses pi-check class with no ARIA role
-    expect(container.querySelector('.pi-check')).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    ).toHaveAttribute('data-validation-state', 'VALID')
   })
 
   it('renders cross icon when validation is invalid', async () => {
-    const { container, rerender } = renderComponent({
+    const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      validateUrlFn: () => Promise.resolve(false)
+      validateUrlFn: () => Promise.resolve(false),
     })
 
     await rerender({ modelValue: 'https://test.com' })
     await nextTick()
     await nextTick()
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon uses pi-times class with no ARIA role
-    expect(container.querySelector('.pi-times')).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    ).toHaveAttribute('data-validation-state', 'INVALID')
   })
 
   it('validates on mount', async () => {
-    const { container } = renderComponent({
+    renderComponent({
       modelValue: 'https://test.com',
-      validateUrlFn: () => Promise.resolve(true)
+      validateUrlFn: () => Promise.resolve(true),
     })
 
     await nextTick()
     await nextTick()
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon uses pi-check class with no ARIA role
-    expect(container.querySelector('.pi-check')).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    ).toHaveAttribute('data-validation-state', 'VALID')
   })
 
   it('triggers validation when clicking the validation icon', async () => {
     let validationCount = 0
-    const { container, user } = renderComponent({
+    const { user } = renderComponent({
       modelValue: 'https://test.com',
       validateUrlFn: () => {
         validationCount++
         return Promise.resolve(true)
-      }
+      },
     })
 
     // Wait for initial validation
     await nextTick()
     await nextTick()
 
-    // Click the validation icon
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon uses pi-check class with no ARIA role
-    const icon = container.querySelector('.pi-check')!
-    await user.click(icon)
+    await user.click(
+      screen.getByRole('button', { name: enMessages.g.validate }),
+    )
     await nextTick()
     await nextTick()
 
     expect(validationCount).toBe(2) // Once on mount, once on click
   })
 
+  it('disables URL validation when the input is disabled', async () => {
+    let validationCount = 0
+    const { user } = renderComponent({
+      modelValue: 'https://test.com',
+      disabled: true,
+      validateUrlFn: () => {
+        validationCount++
+        return Promise.resolve(true)
+      },
+    })
+
+    await nextTick()
+    await nextTick()
+
+    const validationButton = screen.getByRole('button', {
+      name: enMessages.g.validate,
+    })
+    expect(validationButton).toBeDisabled()
+
+    await user.click(validationButton)
+
+    expect(validationCount).toBe(1)
+  })
+
   it('prevents multiple simultaneous validations', async () => {
     let validationCount = 0
-    const { container, rerender, user } = renderComponent({
+    const { rerender, user } = renderComponent({
       modelValue: '',
       validateUrlFn: () => {
         validationCount++
         return new Promise(() => {
           // Never resolves, simulating perpetual loading state
         })
-      }
+      },
     })
 
     await rerender({ modelValue: 'https://test.com' })
     await nextTick()
     await nextTick()
 
-    // Trigger multiple validations in quick succession
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- PrimeVue InputIcon
-    const spinner = container.querySelector('.pi-spinner')!
-    await user.click(spinner)
-    await user.click(spinner)
-    await user.click(spinner)
+    const validationButton = screen.getByRole('button', {
+      name: enMessages.g.validate,
+    })
+    await user.click(validationButton)
+    await user.click(validationButton)
+    await user.click(validationButton)
 
     await nextTick()
     await nextTick()
@@ -177,7 +209,7 @@ describe('UrlInput', () => {
     it('trims whitespace when user types', async () => {
       renderComponent({
         modelValue: '',
-        placeholder: 'Enter URL'
+        placeholder: 'Enter URL',
       })
 
       const input = screen.getByRole('textbox')
@@ -204,7 +236,7 @@ describe('UrlInput', () => {
     it('trims whitespace when value set externally', async () => {
       const { rerender } = renderComponent({
         modelValue: '  https://initial-value.com  ',
-        placeholder: 'Enter URL'
+        placeholder: 'Enter URL',
       })
 
       const input = screen.getByRole('textbox')

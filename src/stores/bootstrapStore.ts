@@ -1,26 +1,66 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
+import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@/platform/telemetry/reportError'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { CustomNodesI18n } from '@/schemas/apiSchema'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
+
+/**
+ * The browser aborts in-flight XHRs when the page unloads or redirects (e.g.
+ * the cloud login/user-check flow during boot). That is not a failure of the
+ * request, and rethrowing it makes `useAsyncState` hand it to
+ * `globalThis.reportError`, which Sentry records as an unhandled error. The
+ * i18n request sets no axios timeout, so ECONNABORTED here is always an abort.
+ */
+function isAbortedRequest(error: unknown): boolean {
+  return (
+    axios.isCancel(error) ||
+    (axios.isAxiosError(error) && error.code === axios.AxiosError.ECONNABORTED)
+  )
+}
+
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504])
+const I18N_RETRY_DELAY_MS = 1_000
+const I18N_RETRY_TIMEOUT_MS = 10_000
+
+function isTransientFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || TRANSIENT_STATUSES.has(status)
+}
 
 /**
  * Backends that vendor no custom-node locale files do not implement
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
+ * An aborted request (page unload/redirect) is likewise treated as none.
  */
-async function fetchCustomNodesI18n(): Promise<CustomNodesI18n | undefined> {
+async function fetchCustomNodesI18n(
+  retriesLeft = 1,
+): Promise<Awaited<ReturnType<typeof api.getCustomNodesI18n>> | undefined> {
   try {
     return await api.getCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
+    if (isAbortedRequest(error)) return
+    if (retriesLeft > 0 && isTransientFailure(error)) {
+      await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
+      return Promise.race([
+        fetchCustomNodesI18n(retriesLeft - 1),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS),
+        ),
+      ])
+    }
     throw error
   }
 }
@@ -36,10 +76,9 @@ const AUTH_WAIT_RETRY_DELAY_MS = 3_000
  * token or a broken auth response can never hang bootstrap forever.
  *
  * Only isInitialized is awaited — onAuthStateChanged fires with null for
- * signed-out users, which sets isInitialized but not isAuthenticated.
- * Awaiting isAuthenticated here would make every signed-out page load wait
- * 35s and fire a false Sentry timeout. The router guard handles the
- * login redirect for unauthenticated users separately.
+ * signed-out users, so a signed-out load resolves this wait immediately
+ * instead of burning the timeout and firing a false Sentry report. Waiting
+ * for an actual user is a separate, unbounded wait in the caller.
  *
  * Retries once after a short delay; if auth is still unresolved, reports it
  * to every observability sink and lets bootstrap continue rather than leaving
@@ -50,7 +89,7 @@ async function waitForCloudAuth(): Promise<void> {
   const waitForResolution = () =>
     until(isInitialized).toBe(true, {
       timeout: AUTH_WAIT_TIMEOUT_MS,
-      throwOnTimeout: true
+      throwOnTimeout: true,
     })
 
   try {
@@ -58,15 +97,18 @@ async function waitForCloudAuth(): Promise<void> {
   } catch (error) {
     console.warn(
       '[bootstrapStore] Auth did not resolve in time, retrying once',
-      error
+      error,
     )
     await new Promise((resolve) =>
-      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS)
+      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS),
     )
     try {
       await waitForResolution()
     } catch (retryError) {
-      reportError(retryError, { errorType: 'bootstrap_auth_wait_timeout' })
+      reportError(retryError, {
+        surface: 'platform',
+        errorType: 'bootstrap_auth_wait_timeout',
+      })
     }
   }
 }
@@ -78,15 +120,16 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   const {
     isReady: isI18nReady,
     error: i18nError,
-    execute: loadI18n
+    execute: loadI18n,
   } = useAsyncState(
-    async () => {
-      const { mergeCustomNodesI18n } = await import('@/i18n')
-      const i18nData = await fetchCustomNodesI18n()
-      if (i18nData) mergeCustomNodesI18n(i18nData)
-    },
+    () =>
+      bootstrapTracer.settle('bootstrap/i18n', async () => {
+        const { mergeCustomNodesI18n } = await import('@/i18n')
+        const i18nData = await fetchCustomNodesI18n()
+        if (i18nData) mergeCustomNodesI18n(i18nData)
+      }),
     undefined,
-    { immediate: false }
+    { immediate: false },
   )
 
   let storesLoaded = false
@@ -98,29 +141,45 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
     return [
       bootstrapTracer.settle('bootstrap/settings', () => settingStore.load()),
       bootstrapTracer.settle('bootstrap/workflows', () =>
-        workflowStore.loadWorkflows()
-      )
+        workflowStore.loadWorkflows(),
+      ),
     ]
   }
 
   async function startStoreBootstrap() {
+    void loadI18n()
+
     if (isCloud) {
       await bootstrapTracer.settle('auth-gate/initialized', waitForCloudAuth)
+      await bootstrapTracer.settle('auth-gate/identity', bootCloudIdentity)
+
+      const authStore = useAuthStore()
+      const apiKeyAuthStore = useApiKeyAuthStore()
+      await bootstrapTracer.settle('auth-gate/sign-in', () =>
+        until(
+          () =>
+            !needsWorkspaceAccountChoice() &&
+            (authStore.isAuthenticated ||
+              apiKeyAuthStore.isAuthenticated ||
+              isSignedOutPreview()),
+        ).toBe(true),
+      )
     }
 
     const userStore = useUserStore()
     await bootstrapTracer.settle('auth-gate/user-store', () =>
-      userStore.initialize()
+      userStore.initialize(),
     )
 
     const { needsLogin } = storeToRefs(userStore)
     await bootstrapTracer.settle('auth-gate/needs-login', () =>
-      until(needsLogin).toBe(false)
+      until(needsLogin).toBe(false),
     )
 
-    void loadI18n()
+    if (!isCloud) {
+      api.prefetchNodeDefs()
+    }
     const storeLoads = loadAuthenticatedStores()
-
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')
     })
@@ -129,6 +188,6 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   return {
     isI18nReady,
     i18nError,
-    startStoreBootstrap
+    startStoreBootstrap,
   }
 })

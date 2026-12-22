@@ -1,14 +1,17 @@
+import { watchEffect } from 'vue'
+import type { WatchStopHandle } from 'vue'
 import { createI18n } from 'vue-i18n'
+import type { PluralizationRule } from 'vue-i18n'
 
+import { RUSSIAN_PLURAL_FORM_COUNT } from '@/i18nPluralForms'
 import {
   getDefaultLocale,
   localeDefinitions,
-  resolveSupportedLocale
+  resolveSupportedLocale,
 } from '@/locales/localeConfig'
 import type { SupportedLocale } from '@/locales/localeConfig'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
-// Import only English locale eagerly as the default/fallback
 import enCommands from './locales/en/commands.json' with { type: 'json' }
 import en from './locales/en/main.json' with { type: 'json' }
 import enNodes from './locales/en/nodeDefs.json' with { type: 'json' }
@@ -20,13 +23,13 @@ function buildLocale<
   M extends Record<string, unknown>,
   N extends Record<string, unknown>,
   C extends Record<string, unknown>,
-  S extends Record<string, unknown>
+  S extends Record<string, unknown>,
 >(main: M, nodes: N, commands: C, settings: S) {
   return {
     ...main,
     nodeDefs: nodes,
     commands: commands,
-    settings: settings
+    settings: settings,
   } as M & { nodeDefs: N; commands: C; settings: S }
 }
 
@@ -66,14 +69,14 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
         loaders.main(),
         loaders.nodeDefs(),
         loaders.commands(),
-        loaders.settings()
+        loaders.settings(),
       ])
 
       const messages = buildLocale(
         main.default,
         nodes.default,
         commands.default,
-        settings.default
+        settings.default,
       )
 
       i18n.global.setLocaleMessage(locale, messages as LocaleMessages)
@@ -102,7 +105,7 @@ export async function loadLocale(locale: SupportedLocale): Promise<void> {
  * `Comfy.Locale` from an older build) and self-heal persisted state.
  */
 export async function setActiveLocale(
-  input: string | readonly string[] | null | undefined
+  input: string | readonly string[] | null | undefined,
 ): Promise<SupportedLocale> {
   const resolved = resolveSupportedLocale(input)
   if (typeof input === 'string' && input && input !== resolved) {
@@ -150,7 +153,7 @@ export function setBackendNodeText(
     name?: unknown
     display_name?: unknown
     description?: unknown
-  }>
+  }>,
 ): void {
   backendNodeText.clear()
   for (const def of defs) {
@@ -206,7 +209,7 @@ function translateNodeDefText(
   nodeName: string,
   path: string,
   fallback: string,
-  read: MessageReader
+  read: MessageReader,
 ): string {
   for (const candidate of nodeDefKeyCandidates(nodeName)) {
     const key = `nodeDefs.${candidate}.${path}`
@@ -230,7 +233,7 @@ function resolveNodeDefPath(
   path: string,
   backend: string | undefined,
   fallback: string,
-  read: MessageReader
+  read: MessageReader,
 ): string {
   if (customNodesProvide(nodeName, path)) {
     return translateNodeDefText(nodeName, path, fallback, read)
@@ -243,7 +246,7 @@ function resolveNodeDefPath(
 export function resolveNodeDefText(
   field: NodeDefTextField,
   nodeName: string,
-  backendValue?: string
+  backendValue?: string,
 ): string {
   const backend = backendValue ?? backendNodeText.get(nodeName)?.[field]
   const fallback = backend ?? (field === 'display_name' ? nodeName : '')
@@ -268,7 +271,7 @@ export function resolveNodeDefSlotText(
   nodeName: string,
   slot: string | number,
   backendValue?: string,
-  fallbackValue = ''
+  fallbackValue = '',
 ): string {
   const slotPath =
     typeof slot === 'string'
@@ -280,39 +283,94 @@ export function resolveNodeDefSlotText(
     `${slotPath}.${field}`,
     backendValue,
     backendValue ?? fallbackValue,
-    slotMessageReader(field)
+    slotMessageReader(field),
   )
 }
 
-// Only include English in the initial bundle; other locales lazy-load.
-const enMessages = buildLocale(en, enNodes, enCommands, enSettings)
-type LocaleMessages = typeof enMessages
-
-const messages: Partial<Record<SupportedLocale, LocaleMessages>> = {
-  en: enMessages
+type LocaleMessages = typeof en & {
+  nodeDefs: typeof enNodes
+  commands: typeof enCommands
+  settings: typeof enSettings
 }
 
-export const i18n = createI18n({
-  // Must set `false`, as Vue I18n Legacy API is for Vue 2
-  legacy: false,
-  locale: getDefaultLocale(),
-  fallbackLocale: 'en',
-  escapeParameter: true,
-  messages,
-  // Ignore warnings for locale options as each option is in its own language.
-  // e.g. "English", "中文", "Русский", "日本語", "한국어", "Français", "Español"
-  missingWarn: /^(?!settings\.Comfy_Locale\.options\.).+/,
-  fallbackWarn: /^(?!settings\.Comfy_Locale\.options\.).+/
-})
+export const FALLBACK_LOCALE = 'en'
 
-/** Convenience shorthand: i18n.global */
-export const t: (typeof i18n.global)['t'] = i18n.global.t
-// vue-i18n 11's te() consults the fallback locale; default to the active
-// locale to preserve the v9 behavior our fallback paths rely on.
-export const te: (typeof i18n.global)['te'] = (key, locale) =>
+const russianPluralRules = new Intl.PluralRules('ru')
+
+const russianPluralRule: PluralizationRule = (
+  choice,
+  choicesLength,
+  defaultRule,
+) => {
+  if (choicesLength !== RUSSIAN_PLURAL_FORM_COUNT) {
+    return defaultRule ? defaultRule(choice, choicesLength) : 0
+  }
+
+  switch (russianPluralRules.select(choice)) {
+    case 'one':
+      return 0
+    case 'few':
+      return 1
+    case 'many':
+      return 2
+    default:
+      return 3
+  }
+}
+
+function createAppI18n() {
+  const messages: Partial<Record<SupportedLocale, LocaleMessages>> = {
+    en: buildLocale(en, enNodes, enCommands, enSettings),
+  }
+  return createI18n({
+    legacy: false,
+    locale: getDefaultLocale(),
+    fallbackLocale: FALLBACK_LOCALE,
+    escapeParameter: true,
+    pluralRules: { ru: russianPluralRule },
+    messages,
+    missingWarn: /^(?!settings\.Comfy_Locale\.options\.).+/,
+    fallbackWarn: /^(?!settings\.Comfy_Locale\.options\.).+/,
+  })
+}
+
+type AppI18n = ReturnType<typeof createAppI18n>
+type AppComposer = AppI18n['global']
+
+let appI18n: AppI18n | undefined
+
+function appI18nInstance(): AppI18n {
+  return (appI18n ??= createAppI18n())
+}
+
+/** The app's i18n plugin, created on first use rather than at import. */
+export const i18n: AppI18n = {
+  get mode() {
+    return appI18nInstance().mode
+  },
+  get global() {
+    return appI18nInstance().global
+  },
+  install: (app, ...options) => appI18nInstance().install(app, ...options),
+  dispose: () => appI18nInstance().dispose(),
+}
+
+/** Keeps `<html lang>` on the active UI locale. */
+export function syncDocumentLanguage(
+  root = document.documentElement,
+): WatchStopHandle {
+  return watchEffect(() => {
+    root.lang = i18n.global.locale.value
+  })
+}
+
+export const t: AppComposer['t'] = (...args: unknown[]): string =>
+  Reflect.apply(i18n.global.t, undefined, args)
+export const te: AppComposer['te'] = (key, locale) =>
   i18n.global.te(key, locale ?? i18n.global.locale.value)
-export const d: (typeof i18n.global)['d'] = i18n.global.d
-const tm = i18n.global.tm
+export const d: AppComposer['d'] = (...args: unknown[]): string =>
+  Reflect.apply(i18n.global.d, undefined, args)
+const tm: AppComposer['tm'] = (key) => i18n.global.tm(key)
 
 function rawTranslationOrFallback(key: string, fallbackMessage: string) {
   const message = tm(key)

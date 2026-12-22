@@ -1,22 +1,23 @@
-import { getActivePinia } from 'pinia'
-import { fireEvent, render, screen } from '@testing-library/vue'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
-import PrimeVue from 'primevue/config'
-import InputText from 'primevue/inputtext'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-
-import { toNodeId } from '@/types/nodeId'
+import { h } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import type { NodeState } from '@/types/nodeState'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import enMessages from '@/locales/en/main.json'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@/schemas/apiSchema'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
-import { ComfyNodeDefImpl, useNodeDefStore } from '@/stores/nodeDefStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import NodeHeader from './NodeHeader.vue'
+import SharedNodeTooltip from './SharedNodeTooltip.vue'
 
 const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   inputs: [],
@@ -28,7 +29,7 @@ const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   mode: 0,
   flags: { collapsed: false },
   ...overrides,
-  properties: overrides.properties ?? {}
+  properties: overrides.properties ?? {},
 })
 
 const setupMockStores = () => {
@@ -37,18 +38,15 @@ const setupMockStores = () => {
   const settingStore = useSettingStore()
   const nodeDefStore = useNodeDefStore()
 
-  // Mock tooltip delay setting
   vi.spyOn(settingStore, 'get').mockImplementation(
     <K extends keyof Settings>(key: K): Settings[K] => {
       switch (key) {
         case 'Comfy.EnableTooltips':
           return true as Settings[K]
-        case 'LiteGraph.Node.TooltipDelay':
-          return 500 as Settings[K]
         default:
           return undefined as Settings[K]
       }
-    }
+    },
   )
 
   // Mock node definition store
@@ -62,23 +60,23 @@ const setupMockStores = () => {
       required: {
         model: ['MODEL', {}],
         positive: ['CONDITIONING', {}],
-        negative: ['CONDITIONING', {}]
+        negative: ['CONDITIONING', {}],
       },
       optional: {},
-      hidden: {}
+      hidden: {},
     },
     output: ['LATENT'],
     output_is_list: [false],
     output_name: ['samples'],
     output_node: false,
     deprecated: false,
-    experimental: false
+    experimental: false,
   }
 
   const mockNodeDef = new ComfyNodeDefImpl(baseMockNodeDef)
 
   vi.spyOn(nodeDefStore, 'nodeDefsByName', 'get').mockReturnValue({
-    KSampler: mockNodeDef
+    KSampler: mockNodeDef,
   })
 
   return { settingStore, nodeDefStore, pinia }
@@ -88,31 +86,20 @@ const createGlobalConfig = () => {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   const { pinia } = setupMockStores()
 
-  const tooltipDirective = {
-    mounted: vi.fn(),
-    updated: vi.fn(),
-    unmounted: vi.fn()
-  }
-
   return {
-    tooltipDirective,
     global: {
-      plugins: [PrimeVue, i18n, pinia],
-      components: { InputText },
-      directives: {
-        tooltip: tooltipDirective
-      }
-    }
+      plugins: [i18n, pinia],
+    },
   }
 }
 
 const renderHeader = (props?: Partial<ComponentProps<typeof NodeHeader>>) => {
-  const { global, tooltipDirective } = createGlobalConfig()
+  const { global } = createGlobalConfig()
   const onCollapse = vi.fn()
   const onUpdateTitle = vi.fn()
   const user = userEvent.setup()
@@ -124,40 +111,40 @@ const renderHeader = (props?: Partial<ComponentProps<typeof NodeHeader>>) => {
       collapsed: false,
       onCollapse,
       'onUpdate:title': onUpdateTitle,
-      ...props
-    }
+      ...props,
+    },
   })
 
-  return { ...result, user, onCollapse, onUpdateTitle, tooltipDirective }
+  return { ...result, user, onCollapse, onUpdateTitle }
 }
 
 describe('NodeHeader.vue', () => {
   it('emits collapse when collapse button is clicked', async () => {
     const { user, onCollapse } = renderHeader()
-    await user.click(screen.getByTestId('node-collapse-button'))
+    await user.click(screen.getByRole('button', { name: 'Collapse' }))
     expect(onCollapse).toHaveBeenCalled()
   })
 
   it('shows the current node title and updates when prop changes', async () => {
     const { rerender } = renderHeader({
-      nodeData: makeNodeData({ title: 'Original' })
+      nodeData: makeNodeData({ title: 'Original' }),
     })
     expect(screen.getByTestId('node-title').textContent).toContain('Original')
 
     await rerender({
       nodeData: makeNodeData({ title: 'Updated' }),
-      collapsed: false
+      collapsed: false,
     })
     expect(screen.getByTestId('node-title').textContent).toContain('Updated')
   })
 
   it('allows renaming via double click and emits update:title on confirm', async () => {
     const { user, onUpdateTitle } = renderHeader({
-      nodeData: makeNodeData({ title: 'Start' })
+      nodeData: makeNodeData({ title: 'Start' }),
     })
 
     // Enter edit mode
-    // eslint-disable-next-line testing-library/prefer-user-event
+    // oxlint-disable-next-line testing-library/prefer-user-event
     await fireEvent.dblClick(screen.getByTestId('node-header-1'))
 
     // Edit and confirm
@@ -171,10 +158,10 @@ describe('NodeHeader.vue', () => {
 
   it('cancels rename on escape and keeps previous title', async () => {
     const { user, onUpdateTitle } = renderHeader({
-      nodeData: makeNodeData({ title: 'KeepMe' })
+      nodeData: makeNodeData({ title: 'KeepMe' }),
     })
 
-    // eslint-disable-next-line testing-library/prefer-user-event
+    // oxlint-disable-next-line testing-library/prefer-user-event
     await fireEvent.dblClick(screen.getByTestId('node-header-1'))
     const input = screen.getByTestId('node-title-input')
     await user.clear(input)
@@ -186,64 +173,93 @@ describe('NodeHeader.vue', () => {
     expect(screen.getByTestId('node-title').textContent).toContain('KeepMe')
   })
 
-  it('renders correct chevron icon based on collapsed prop', async () => {
+  it('names the action and exposes the expanded state', async () => {
     const { rerender } = renderHeader({ collapsed: false })
-    const collapseButton = screen.getByTestId('node-collapse-button')
-    // eslint-disable-next-line testing-library/no-node-access
-    const expandedIcon = collapseButton.querySelector('i')!
-    expect(expandedIcon.classList).not.toContain('-rotate-90')
+    expect(screen.getByRole('button', { name: 'Collapse' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
 
     await rerender({
       nodeData: makeNodeData(),
-      collapsed: true
+      collapsed: true,
     })
-    // eslint-disable-next-line testing-library/no-node-access
-    const collapsedIcon = collapseButton.querySelector('i')!
-    expect(collapsedIcon.classList).toContain('-rotate-90')
+    expect(screen.getByRole('button', { name: 'Expand' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
   })
 
+  it.for([
+    { showMissingWarning: true, shown: true },
+    { showMissingWarning: false, shown: false },
+  ])(
+    'shows the missing resources icon when showMissingWarning is $showMissingWarning',
+    ({ showMissingWarning, shown }) => {
+      renderHeader({ showMissingWarning })
+      expect(
+        screen.queryByRole('img', { name: 'Missing resources' }) !== null,
+      ).toBe(shown)
+    },
+  )
+
   describe('Tooltips', () => {
-    it('applies tooltip directive to node title with correct configuration', () => {
-      const { tooltipDirective } = renderHeader({
-        nodeData: makeNodeData({ type: 'KSampler' })
+    it('shows the node description for its title', () => {
+      renderHeader({
+        nodeData: makeNodeData({ type: 'KSampler' }),
       })
 
-      expect(screen.getByTestId('node-title')).toBeInTheDocument()
-      expect(tooltipDirective.mounted).toHaveBeenCalled()
+      expect(screen.getByTestId('node-title')).toHaveAttribute(
+        'data-node-tooltip',
+        'Advanced sampling node for diffusion models',
+      )
+    })
+
+    it('describes the new type when the node data changes type', async () => {
+      const { rerender } = renderHeader({
+        nodeData: makeNodeData({ type: 'UnknownNode' }),
+      })
+      await rerender({ nodeData: makeNodeData({ type: 'KSampler' }) })
+
+      expect(screen.getByTestId('node-title')).toHaveAttribute(
+        'data-node-tooltip',
+        'Advanced sampling node for diffusion models',
+      )
     })
 
     it('disables tooltip when editing is active', async () => {
-      const { tooltipDirective } = renderHeader({
-        nodeData: makeNodeData({ type: 'KSampler' })
-      })
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 200, 20),
+      )
+      const title = 'A truncated KSampler title'
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        () =>
+          h(TooltipProvider, { delayDuration: 100 }, () => [
+            h(NodeHeader, {
+              nodeData: makeNodeData({ type: 'KSampler', title }),
+            }),
+            h(SharedNodeTooltip),
+          ]),
+        createGlobalConfig(),
+      )
 
-      tooltipDirective.updated.mockClear()
+      await user.hover(screen.getByTestId('node-title'))
+      await vi.advanceTimersByTimeAsync(100)
+      expect(screen.getByRole('tooltip')).toHaveTextContent(title)
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'Advanced sampling node for diffusion models',
+      )
 
-      // eslint-disable-next-line testing-library/prefer-user-event
-      await fireEvent.dblClick(screen.getByTestId('node-header-1'))
+      await user.dblClick(screen.getByTestId('node-title'))
 
-      expect(tooltipDirective.updated).toHaveBeenCalled()
-    })
+      expect(screen.getByTestId('node-title-input')).toBeInTheDocument()
+      await user.unhover(screen.getByTestId('node-title'))
+      await user.hover(screen.getByTestId('node-title'))
+      await vi.advanceTimersByTimeAsync(1000)
 
-    it('creates tooltip configuration when component mounts', () => {
-      const { tooltipDirective } = renderHeader({
-        nodeData: makeNodeData({ type: 'KSampler' })
-      })
-
-      expect(tooltipDirective.mounted).toHaveBeenCalled()
-      const mountedCall = tooltipDirective.mounted.mock.calls[0]
-      const binding = mountedCall[1]
-      expect(binding.value).toBeDefined()
-    })
-
-    it('uses tooltip container from provide/inject', () => {
-      const { tooltipDirective } = renderHeader({
-        nodeData: makeNodeData({ type: 'KSampler' })
-      })
-
-      expect(tooltipDirective.mounted).toHaveBeenCalled()
-      const mountedEl = tooltipDirective.mounted.mock.calls[0][0]
-      expect(mountedEl).toBe(screen.getByTestId('node-title'))
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     })
   })
 })

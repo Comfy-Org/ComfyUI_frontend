@@ -1,16 +1,17 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { WORKFLOW_ASSET_EXPLANATION } from '../workflows/add'
 import { runAddWorkflow } from './addWorkflow'
 
 const { findProjectRoot } = vi.hoisted(() => ({
-  findProjectRoot: vi.fn()
+  findProjectRoot: vi.fn(),
 }))
 
-vi.mock('../recorder/runner', () => ({ findProjectRoot }))
+vi.mock(import('../recorder/runner'), () => ({ findProjectRoot }))
 
 const tempDirs: string[] = []
 
@@ -24,18 +25,16 @@ describe('runAddWorkflow', () => {
     const projectRoot = mkdtempSync(join(tmpdir(), 'comfy-workflow-command-'))
     tempDirs.push(projectRoot)
     mkdirSync(join(projectRoot, 'browser_tests', 'assets'), {
-      recursive: true
+      recursive: true,
     })
     const sourcePath = join(projectRoot, 'example.json')
     writeFileSync(sourcePath, '{"nodes":[]}')
     findProjectRoot.mockReturnValue(projectRoot)
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     runAddWorkflow(sourcePath)
 
-    expect(log).toHaveBeenCalledOnce()
-    expect(log).toHaveBeenCalledWith('example')
-    expect(error).toHaveBeenCalledWith(WORKFLOW_ASSET_EXPLANATION)
+    expect(console.log).toHaveBeenCalledOnce()
+    expect(console.log).toHaveBeenCalledWith('example')
+    expect(console.error).toHaveBeenCalledWith(WORKFLOW_ASSET_EXPLANATION)
   })
 })

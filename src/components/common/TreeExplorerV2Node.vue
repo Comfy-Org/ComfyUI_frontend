@@ -1,6 +1,6 @@
 <template>
   <TreeItem
-    v-slot="{ isExpanded, isSelected, handleToggle, handleSelect }"
+    v-slot="{ isExpanded, handleToggle, handleSelect }"
     :value="item.value"
     :level="item.level"
     as-child
@@ -9,18 +9,19 @@
     <div
       v-if="item.value.type === 'node'"
       v-bind="$attrs"
-      :class="cn(ROW_CLASS, isSelected && 'bg-comfy-input')"
-      :style="rowStyle"
+      :class="cn(treeItemClass, 'overflow-hidden')"
+      :style="treeItemIndent(item.level)"
       draggable="true"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
       @contextmenu="handleContextMenu"
+      @pointerdown="handleContextMenu"
       @mouseenter="handleMouseEnter"
       @mouseleave="handleMouseLeave"
       @dragstart="handleDragStart"
       @dragend="handleDragEnd"
     >
-      <i class="icon-[comfy--node] size-4 shrink-0 text-muted-foreground" />
-      <span class="text-foreground min-w-0 flex-1 truncate text-sm">
+      <i class="icon-[comfy--node] text-muted-foreground" />
+      <span class="min-w-0 flex-1 truncate">
         <slot name="node" :node="item.value">
           {{ item.value.label }}
         </slot>
@@ -34,7 +35,7 @@
           :aria-label="$t('g.delete')"
           @click.stop="deleteBlueprint"
         >
-          <i class="icon-[lucide--trash-2] bg-destructive-background" />
+          <i class="icon-[lucide--trash-2] bg-destructive" />
         </Button>
         <Button
           v-if="isUserBlueprint"
@@ -62,24 +63,23 @@
     <div
       v-else
       v-bind="$attrs"
-      :class="cn(ROW_CLASS, isSelected && 'bg-comfy-input')"
-      :style="rowStyle"
+      :class="cn(treeItemClass, 'overflow-hidden')"
+      :style="treeItemIndent(item.level)"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
       @contextmenu="clearContextMenuNode"
+      @pointerdown="clearContextMenuNode"
     >
       <i
         v-if="item.hasChildren"
         :class="
           cn(
-            'icon-[lucide--chevron-down] size-4 shrink-0 text-muted-foreground transition-transform',
-            !isExpanded && '-rotate-90'
+            'icon-[lucide--chevron-down] text-muted-foreground transition-transform',
+            !isExpanded && '-rotate-90',
           )
         "
       />
-      <i
-        :class="cn(item.value.icon, 'size-4 shrink-0 text-muted-foreground')"
-      />
-      <span class="text-foreground min-w-0 flex-1 truncate text-sm">
+      <i :class="cn(item.value.icon, 'text-muted-foreground')" />
+      <span class="min-w-0 flex-1 truncate">
         <slot name="folder" :node="item.value">
           {{ item.value.label }}
         </slot>
@@ -98,26 +98,27 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import {
+  treeItemClass,
+  treeItemIndent,
+} from '@comfyorg/design-system/lib/tree/treeStyles'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { FlattenedItem } from 'reka-ui'
 import { TreeItem } from 'reka-ui'
 import { computed, inject, useTemplateRef } from 'vue'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 import { useNodePreviewAndDrag } from '@/composables/node/useNodePreviewAndDrag'
-import Button from '@/components/ui/button/Button.vue'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { InjectKeyContextMenuNode } from '@/types/treeExplorerTypes'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
-
-const ROW_CLASS =
-  'group/tree-node flex w-full min-w-0 cursor-pointer select-none items-center gap-3 overflow-hidden py-2 outline-none hover:bg-comfy-input rounded'
 
 const { item } = defineProps<{
   item: FlattenedItem<RenderedTreeExplorerNode<ComfyNodeDefImpl>>
@@ -126,7 +127,7 @@ const { item } = defineProps<{
 const emit = defineEmits<{
   nodeClick: [
     node: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
-    event: MouseEvent
+    event: MouseEvent,
   ]
 }>()
 
@@ -143,7 +144,7 @@ const isBookmarked = computed(() => {
 })
 
 const isUserBlueprint = computed(() =>
-  subgraphStore.isUserBlueprint(nodeDef.value?.name)
+  subgraphStore.isUserBlueprint(nodeDef.value?.name),
 )
 
 function toggleBookmark() {
@@ -171,17 +172,13 @@ const {
   handleMouseEnter: baseHandleMouseEnter,
   handleMouseLeave,
   handleDragStart: baseHandleDragStart,
-  handleDragEnd
+  handleDragEnd,
 } = useNodePreviewAndDrag(nodeDef, previewRef)
-
-const rowStyle = computed(() => ({
-  paddingLeft: `${8 + (item.level - 1) * 24}px`
-}))
 
 function handleClick(
   e: MouseEvent,
   handleToggle: () => void,
-  handleSelect: () => void
+  handleSelect: () => void,
 ) {
   handleSelect()
   if (item.value.type === 'folder') {

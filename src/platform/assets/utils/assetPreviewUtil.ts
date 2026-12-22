@@ -1,7 +1,10 @@
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/stores/assetsStore'
+
+import { getAssetContentId } from './assetUrlUtil'
+import { cappedTotalParams } from './cappedTotalParams'
 
 interface AssetRecord {
   id: string
@@ -9,6 +12,7 @@ interface AssetRecord {
   hash?: string | null
   preview_url?: string
   preview_id?: string | null
+  user_metadata?: Record<string, unknown>
 }
 
 /**
@@ -18,10 +22,14 @@ export function isAssetPreviewSupported(): boolean {
   return useFeatureFlags().flags.assetsEnabled
 }
 
-async function fetchAssets(
-  params: Record<string, string>
+async function fetchOwnAssets(
+  params: Record<string, string>,
 ): Promise<AssetRecord[]> {
-  const query = new URLSearchParams(params)
+  const query = new URLSearchParams({
+    ...params,
+    include_public: 'false',
+    ...cappedTotalParams(),
+  })
   const res = await api.fetchApi(`/assets?${query}`)
   if (!res.ok) return []
   const data = await res.json()
@@ -31,7 +39,7 @@ async function fetchAssets(
 export function resolvePreviewUrl(asset: AssetRecord): string {
   if (asset.preview_url) return api.apiURL(asset.preview_url)
 
-  const contentId = asset.preview_id ?? asset.id
+  const contentId = asset.preview_id ?? getAssetContentId(asset)
   return api.apiURL(`/assets/${contentId}/content`)
 }
 
@@ -41,18 +49,18 @@ export function resolvePreviewUrl(asset: AssetRecord): string {
  * On local, filenames are not hashed; use name_contains to match.
  */
 export async function findOutputAsset(
-  name: string
+  name: string,
 ): Promise<AssetRecord | undefined> {
-  const byHash = await fetchAssets({ hash: name })
+  const byHash = await fetchOwnAssets({ hash: name })
   const hashMatch = byHash.find((a) => a.hash === name)
   if (hashMatch) return hashMatch
 
-  const byName = await fetchAssets({ name_contains: name })
+  const byName = await fetchOwnAssets({ name_contains: name })
   return byName.find((a) => a.name === name)
 }
 
 export async function findServerPreviewUrl(
-  name: string
+  name: string,
 ): Promise<string | null> {
   try {
     const asset = await findOutputAsset(name)
@@ -66,7 +74,7 @@ export async function findServerPreviewUrl(
 
 export async function persistThumbnail(
   name: string,
-  blob: Blob
+  blob: Blob,
 ): Promise<void> {
   try {
     const asset = await findOutputAsset(name)
@@ -77,11 +85,11 @@ export async function persistThumbnail(
       data: await blobToDataUrl(blob),
       name: previewFilename,
       tags: ['output'],
-      user_metadata: { filename: previewFilename }
+      user_metadata: { filename: previewFilename },
     })
 
     await assetService.updateAsset(asset.id, {
-      preview_id: uploaded.id
+      preview_id: uploaded.id,
     })
     await useAssetsStore().outputAssets.invalidate()
   } catch {

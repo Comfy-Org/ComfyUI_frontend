@@ -5,7 +5,7 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -19,7 +19,6 @@ describe('node shell registration', () => {
     graph.add(first)
     const duplicate = new LGraphNode('duplicate')
     duplicate.id = first.id
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     graph.add(duplicate)
 
@@ -29,12 +28,18 @@ describe('node shell registration', () => {
     expect(
       useNodeDataStore()
         .getGraphNodesFor(graph.id, graph.id)
-        .map(({ id }) => id)
+        .map(({ id }) => id),
     ).toEqual([first.id, duplicate.id])
-    expect(warn).toHaveBeenCalledOnce()
-    expect(warn.mock.calls[0][0]).toContain(`Node id ${first.id} `)
-    expect(warn.mock.calls[0][0]).toContain(`reminted as ${duplicate.id}`)
-    expect(warn.mock.calls[0][0]).toContain(`root graph ${graph.rootGraph.id}`)
+    expect(console.warn).toHaveBeenCalledOnce()
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
+      `Node id ${first.id} `,
+    )
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
+      `reminted as ${duplicate.id}`,
+    )
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
+      `root graph ${graph.rootGraph.id}`,
+    )
   })
 })
 
@@ -58,7 +63,7 @@ describe('node shell teardown', () => {
     const widgetValueStore = useWidgetValueStore()
 
     expect(widgetValueStore.getNodeWidgetIds(rootGraphId, node.id)).toEqual([
-      widgetId
+      widgetId,
     ])
 
     subgraph.remove(node)
@@ -76,13 +81,13 @@ describe('node shell teardown', () => {
     const previewExposureStore = usePreviewExposureStore()
     previewExposureStore.addExposure(rootGraph.id, hostLocator, {
       sourceNodeId: 1,
-      sourcePreviewName: 'images'
+      sourcePreviewName: 'images',
     })
 
     rootGraph.remove(hostNode)
 
     expect(
-      previewExposureStore.getExposures(rootGraph.id, hostLocator)
+      previewExposureStore.getExposures(rootGraph.id, hostLocator),
     ).toEqual([])
   })
 
@@ -96,7 +101,7 @@ describe('node shell teardown', () => {
     const previewExposureStore = usePreviewExposureStore()
     previewExposureStore.addExposure(graphId, hostLocator, {
       sourceNodeId: 1,
-      sourcePreviewName: 'images'
+      sourcePreviewName: 'images',
     })
     const widgetValueStore = useWidgetValueStore()
 

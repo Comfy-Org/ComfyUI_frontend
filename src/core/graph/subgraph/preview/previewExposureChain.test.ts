@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 import type { PreviewExposureChainContext } from './previewExposureChain'
@@ -22,7 +22,7 @@ interface NestedHostMapping {
 
 function makeContext(
   exposureMap: Map<string, FixtureExposure[]>,
-  nested: NestedHostMapping[]
+  nested: NestedHostMapping[],
 ): PreviewExposureChainContext {
   return {
     getExposures(rootGraphId, hostLocator) {
@@ -32,32 +32,24 @@ function makeContext(
       const match = nested.find(
         (n) =>
           n.fromHostLocator === hostLocator &&
-          n.fromSourceNodeId === sourceNodeId
+          n.fromSourceNodeId === sourceNodeId,
       )
       if (!match) return undefined
       return {
         rootGraphId: match.toRootGraphId,
-        hostNodeLocator: match.toHostLocator
+        hostNodeLocator: match.toHostLocator,
       }
-    }
+    },
   }
 }
 
 describe(resolvePreviewExposureChain, () => {
-  let warnSpy: ReturnType<typeof vi.spyOn>
-
-  beforeEach(() => {
-    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  })
-
-  afterEach(() => {
-    warnSpy.mockRestore()
-  })
+  beforeEach(() => {})
 
   it('returns undefined when the named exposure is not on the starting host', () => {
     const ctx = makeContext(new Map(), [])
     expect(
-      resolvePreviewExposureChain(rootGraphA, 'host-a', 'absent', ctx)
+      resolvePreviewExposureChain(rootGraphA, 'host-a', 'absent', ctx),
     ).toBeUndefined()
   })
 
@@ -69,10 +61,10 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'preview',
             sourceNodeId: toNodeId('42'),
-            sourcePreviewName: '$$canvas-image-preview'
-          }
-        ]
-      ]
+            sourcePreviewName: '$$canvas-image-preview',
+          },
+        ],
+      ],
     ])
     const ctx = makeContext(exposureMap, [])
 
@@ -80,7 +72,7 @@ describe(resolvePreviewExposureChain, () => {
       rootGraphA,
       'host-a',
       'preview',
-      ctx
+      ctx,
     )
 
     expect(result).toEqual({
@@ -91,15 +83,15 @@ describe(resolvePreviewExposureChain, () => {
           exposure: {
             name: 'preview',
             sourceNodeId: toNodeId('42'),
-            sourcePreviewName: '$$canvas-image-preview'
-          }
-        }
+            sourcePreviewName: '$$canvas-image-preview',
+          },
+        },
       ],
       leaf: {
         rootGraphId: rootGraphA,
         sourceNodeId: toNodeId('42'),
-        sourcePreviewName: '$$canvas-image-preview'
-      }
+        sourcePreviewName: '$$canvas-image-preview',
+      },
     })
   })
 
@@ -111,9 +103,9 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'outer-preview',
             sourceNodeId: toNodeId('99'),
-            sourcePreviewName: 'inner-preview'
-          }
-        ]
+            sourcePreviewName: 'inner-preview',
+          },
+        ],
       ],
       [
         `${rootGraphA}|host-inner`,
@@ -121,25 +113,25 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'inner-preview',
             sourceNodeId: toNodeId('leaf-node'),
-            sourcePreviewName: '$$canvas-image-preview'
-          }
-        ]
-      ]
+            sourcePreviewName: '$$canvas-image-preview',
+          },
+        ],
+      ],
     ])
     const ctx = makeContext(exposureMap, [
       {
         fromHostLocator: 'host-outer',
         fromSourceNodeId: toNodeId('99'),
         toRootGraphId: rootGraphA,
-        toHostLocator: 'host-inner'
-      }
+        toHostLocator: 'host-inner',
+      },
     ])
 
     const result = resolvePreviewExposureChain(
       rootGraphA,
       'host-outer',
       'outer-preview',
-      ctx
+      ctx,
     )
 
     expect(result?.steps).toHaveLength(2)
@@ -148,7 +140,7 @@ describe(resolvePreviewExposureChain, () => {
     expect(result?.leaf).toEqual({
       rootGraphId: rootGraphA,
       sourceNodeId: toNodeId('leaf-node'),
-      sourcePreviewName: '$$canvas-image-preview'
+      sourcePreviewName: '$$canvas-image-preview',
     })
   })
 
@@ -160,9 +152,9 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'p1',
             sourceNodeId: toNodeId('sub-a'),
-            sourcePreviewName: 'p2'
-          }
-        ]
+            sourcePreviewName: 'p2',
+          },
+        ],
       ],
       [
         `${rootGraphA}|host-2`,
@@ -170,9 +162,9 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'p2',
             sourceNodeId: toNodeId('sub-b'),
-            sourcePreviewName: 'p3'
-          }
-        ]
+            sourcePreviewName: 'p3',
+          },
+        ],
       ],
       [
         `${rootGraphB}|host-3`,
@@ -180,24 +172,24 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'p3',
             sourceNodeId: toNodeId('leaf'),
-            sourcePreviewName: '$$canvas-image-preview'
-          }
-        ]
-      ]
+            sourcePreviewName: '$$canvas-image-preview',
+          },
+        ],
+      ],
     ])
     const ctx = makeContext(exposureMap, [
       {
         fromHostLocator: 'host-1',
         fromSourceNodeId: toNodeId('sub-a'),
         toRootGraphId: rootGraphA,
-        toHostLocator: 'host-2'
+        toHostLocator: 'host-2',
       },
       {
         fromHostLocator: 'host-2',
         fromSourceNodeId: toNodeId('sub-b'),
         toRootGraphId: rootGraphB,
-        toHostLocator: 'host-3'
-      }
+        toHostLocator: 'host-3',
+      },
     ])
 
     const result = resolvePreviewExposureChain(rootGraphA, 'host-1', 'p1', ctx)
@@ -206,12 +198,12 @@ describe(resolvePreviewExposureChain, () => {
     expect(result?.steps.map((s) => s.exposure.name)).toEqual([
       'p1',
       'p2',
-      'p3'
+      'p3',
     ])
     expect(result?.leaf).toEqual({
       rootGraphId: rootGraphB,
       sourceNodeId: toNodeId('leaf'),
-      sourcePreviewName: '$$canvas-image-preview'
+      sourcePreviewName: '$$canvas-image-preview',
     })
   })
 
@@ -223,33 +215,33 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'outer',
             sourceNodeId: toNodeId('99'),
-            sourcePreviewName: 'missing-on-inner'
-          }
-        ]
+            sourcePreviewName: 'missing-on-inner',
+          },
+        ],
       ],
-      [`${rootGraphA}|host-inner`, []]
+      [`${rootGraphA}|host-inner`, []],
     ])
     const ctx = makeContext(exposureMap, [
       {
         fromHostLocator: 'host-outer',
         fromSourceNodeId: toNodeId('99'),
         toRootGraphId: rootGraphA,
-        toHostLocator: 'host-inner'
-      }
+        toHostLocator: 'host-inner',
+      },
     ])
 
     const result = resolvePreviewExposureChain(
       rootGraphA,
       'host-outer',
       'outer',
-      ctx
+      ctx,
     )
 
     expect(result?.steps).toHaveLength(1)
     expect(result?.leaf).toEqual({
       rootGraphId: rootGraphA,
       sourceNodeId: toNodeId('99'),
-      sourcePreviewName: 'missing-on-inner'
+      sourcePreviewName: 'missing-on-inner',
     })
   })
 
@@ -261,29 +253,29 @@ describe(resolvePreviewExposureChain, () => {
           {
             name: 'cyclic',
             sourceNodeId: toNodeId('sub'),
-            sourcePreviewName: 'cyclic'
-          }
-        ]
-      ]
+            sourcePreviewName: 'cyclic',
+          },
+        ],
+      ],
     ])
     const ctx = makeContext(exposureMap, [
       {
         fromHostLocator: 'host-a',
         fromSourceNodeId: toNodeId('sub'),
         toRootGraphId: rootGraphA,
-        toHostLocator: 'host-a'
-      }
+        toHostLocator: 'host-a',
+      },
     ])
 
     const result = resolvePreviewExposureChain(
       rootGraphA,
       'host-a',
       'cyclic',
-      ctx
+      ctx,
     )
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('cycle detected')
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('cycle detected'),
     )
     expect(result?.steps).toHaveLength(1)
     expect(result?.leaf.sourceNodeId).toBe(toNodeId('sub'))

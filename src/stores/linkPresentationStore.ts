@@ -1,32 +1,31 @@
-import { defineStore } from 'pinia'
-import { reactive } from 'vue'
-
-import { reportError } from '@/platform/telemetry/reportError'
 import type {
   GraphScope,
   OwningGraphId,
-  RootGraphId
-} from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
-import type { LinkPresentation } from '@/types/linkPresentation'
+  RootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { defineStore } from 'pinia'
+import { reactive } from 'vue'
 
 const EMPTY_LINK_IDS: readonly LinkId[] = []
 
 function isDefaultLinkPresentation(
   hidden: boolean | undefined,
-  label: string | undefined
+  label: string | undefined,
 ): boolean {
   return !hidden && label === undefined
 }
 
 function compactLinkPresentation(
   hidden: boolean | undefined,
-  label: string | undefined
+  label: string | undefined,
 ): LinkPresentation | undefined {
   if (isDefaultLinkPresentation(hidden, label)) return undefined
   return {
     ...(hidden && { hidden: true }),
-    ...(label !== undefined && { label })
+    ...(label !== undefined && { label }),
   }
 }
 
@@ -53,7 +52,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
   function createRootBucket(rootGraphId: RootGraphId): RootPresentationBucket {
     const created = reactive<RootPresentationBucket>({
       byId: new Map(),
-      idsByOwner: new Map()
+      idsByOwner: new Map(),
     })
     roots.set(rootGraphId, created)
     return created
@@ -62,7 +61,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
   function index(
     bucket: RootPresentationBucket,
     entry: OwnedLinkPresentation,
-    linkId: LinkId
+    linkId: LinkId,
   ): void {
     const ownerIds = bucket.idsByOwner.get(entry.graphId)
     if (ownerIds) ownerIds.add(linkId)
@@ -73,7 +72,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     rootGraphId: RootGraphId,
     bucket: RootPresentationBucket,
     linkId: LinkId,
-    graphId: OwningGraphId
+    graphId: OwningGraphId,
   ): void {
     bucket.byId.delete(linkId)
     const ownerIds = bucket.idsByOwner.get(graphId)
@@ -86,18 +85,19 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
   function patch(
     scope: GraphScope,
     linkId: LinkId,
-    partial: LinkPresentation
+    partial: LinkPresentation,
   ): void {
     const bucket = roots.get(scope.rootGraphId)
     const incumbent = bucket?.byId.get(linkId)
     if (incumbent && incumbent.graphId !== scope.owningGraphId) {
       reportError(new Error('Link presentation ownership conflict'), {
+        surface: 'platform',
         errorType: 'link_presentation_ownership_conflict',
         context: {
           linkId,
           incumbentGraphId: incumbent.graphId,
-          requestingGraphId: scope.owningGraphId
-        }
+          requestingGraphId: scope.owningGraphId,
+        },
       })
       return
     }
@@ -121,7 +121,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
   /** For stashing presentation across a transfer. */
   function take(
     scope: GraphScope,
-    linkId: LinkId
+    linkId: LinkId,
   ): LinkPresentation | undefined {
     const bucket = roots.get(scope.rootGraphId)
     const entry = bucket?.byId.get(linkId)
@@ -132,7 +132,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
 
   function getPresentation(
     scope: GraphScope,
-    linkId: LinkId
+    linkId: LinkId,
   ): Readonly<LinkPresentation> | undefined {
     const entry = roots.get(scope.rootGraphId)?.byId.get(linkId)
     return entry?.graphId === scope.owningGraphId
@@ -145,7 +145,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     const ownerIds = bucket?.idsByOwner.get(scope.owningGraphId)
     if (!bucket || !ownerIds) return EMPTY_LINK_IDS
     return [...ownerIds].filter(
-      (linkId) => bucket.byId.get(linkId)?.presentation.hidden
+      (linkId) => bucket.byId.get(linkId)?.presentation.hidden,
     )
   }
 
@@ -157,7 +157,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     const bucket = roots.get(scope.rootGraphId)
     const ownerIds = bucket?.idsByOwner.get(scope.owningGraphId)
     if (!bucket || !ownerIds) return
-    for (const linkId of [...ownerIds]) {
+    for (const linkId of Array.from(ownerIds)) {
       displace(scope.rootGraphId, bucket, linkId, scope.owningGraphId)
     }
   }
@@ -168,6 +168,6 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
     getPresentation,
     graphHiddenLinkIds,
     clearGraph,
-    clearOwner
+    clearOwner,
   }
 })

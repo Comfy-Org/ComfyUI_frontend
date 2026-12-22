@@ -3,16 +3,11 @@ import { computed } from 'vue'
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
 import { isCanvasGestureWheel } from '@/base/wheelGestures'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
-
-function currentCanvasElement(): HTMLCanvasElement | null {
-  return app.canvas.canvas
-}
 
 /**
  * Composable for handling canvas interactions from Vue components.
@@ -21,10 +16,9 @@ function currentCanvasElement(): HTMLCanvasElement | null {
 export function useCanvasInteractions() {
   const settingStore = useSettingStore()
   const canvasStore = useCanvasStore()
-  const { getCanvas } = canvasStore
 
   const isStandardNavMode = computed(
-    () => settingStore.get('Comfy.Canvas.NavigationMode') === 'standard'
+    () => settingStore.get('Comfy.Canvas.NavigationMode') === 'standard',
   )
 
   /**
@@ -84,7 +78,7 @@ export function useCanvasInteractions() {
    */
   const forwardMiddlePointerIfNeeded = (
     event: PointerEvent,
-    isMiddleInput: (event: PointerEvent) => boolean
+    isMiddleInput: (event: PointerEvent) => boolean,
   ) => {
     if (isMiddleInput(event)) {
       forwardEventToCanvas(event)
@@ -95,8 +89,7 @@ export function useCanvasInteractions() {
   }
 
   const handleLeftButtonReadOnlyPointer = (event: PointerEvent) => {
-    const canvas = getCanvas()
-    if (canvas.read_only && event.buttons === 1) {
+    if (canvasStore.canvas?.read_only && event.buttons === 1) {
       event.preventDefault()
       event.stopPropagation()
       forwardEventToCanvas(event)
@@ -122,12 +115,12 @@ export function useCanvasInteractions() {
    * Forwards an event to the LiteGraph canvas
    */
   const forwardEventToCanvas = (
-    event: WheelEvent | PointerEvent | MouseEvent
+    event: WheelEvent | PointerEvent | MouseEvent,
   ) => {
     // Honor wheel capture only when the element is focused
     if (event instanceof WheelEvent && !shouldForwardWheelEvent(event)) return
 
-    const canvasEl = currentCanvasElement()
+    const canvasEl = canvasStore.canvas?.canvas
     if (!canvasEl) return
     event.preventDefault()
     event.stopPropagation()
@@ -143,8 +136,8 @@ export function useCanvasInteractions() {
           deltaY,
           ctrlKey,
           metaKey,
-          shiftKey
-        })
+          shiftKey,
+        }),
       )
       return
     }
@@ -163,6 +156,6 @@ export function useCanvasInteractions() {
     handlePointerMove,
     handlePointerUp,
     forwardEventToCanvas,
-    shouldHandleNodePointerEvents
+    shouldHandleNodePointerEvents,
   }
 }

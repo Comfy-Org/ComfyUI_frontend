@@ -1,14 +1,14 @@
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import defaultWorkflow from '@e2e/assets/default.json' with { type: 'json' }
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
 
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
-import type { UserDataFullInfo } from '@/schemas/apiSchema'
-
 test.describe('Workflows sidebar', () => {
   test.use({
-    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' }
+    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -19,6 +19,30 @@ test.describe('Workflows sidebar', () => {
 
   test.afterEach(async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({})
+  })
+
+  test('draws each section divider as a single 1px line', async ({
+    comfyPage,
+  }) => {
+    const separators = comfyPage.menu.workflowsTab.root.getByRole('separator')
+    await expect(separators).toHaveCount(2)
+
+    const borderWidths = await Promise.all(
+      (await separators.all()).map((separator) =>
+        separator.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return [
+            style.borderTopWidth,
+            style.borderRightWidth,
+            style.borderBottomWidth,
+            style.borderLeftWidth,
+          ]
+        }),
+      ),
+    )
+
+    const singleTopLine = ['1px', '0px', '0px', '0px']
+    expect(borderWidths).toEqual([singleTopLine, singleTopLine])
   })
 
   test('Can create new blank workflow', async ({ comfyPage }) => {
@@ -36,7 +60,7 @@ test.describe('Workflows sidebar', () => {
   test('Can show top level saved workflows', async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
       'workflow1.json': 'default.json',
-      'workflow2.json': 'default.json'
+      'workflow2.json': 'default.json',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -67,7 +91,7 @@ test.describe('Workflows sidebar', () => {
         }
 
         const syncFulfilled = syncBlocked.then(() =>
-          route.fulfill({ json: emptyWorkflowList })
+          route.fulfill({ json: emptyWorkflowList }),
         )
         syncFulfillments.push(syncFulfilled)
         await syncFulfilled
@@ -77,7 +101,7 @@ test.describe('Workflows sidebar', () => {
 
       try {
         const syncRequest = comfyPage.page.waitForRequest((request) =>
-          workflowsSyncRoute.test(request.url())
+          workflowsSyncRoute.test(request.url()),
         )
 
         await tab.refreshButton.click()
@@ -93,7 +117,7 @@ test.describe('Workflows sidebar', () => {
 
       await expect(tab.refreshButton).toBeEnabled()
       await expect(tab.refreshButton).toHaveAttribute('aria-busy', 'false')
-    }
+    },
   )
 
   test('Can duplicate workflow', async ({ comfyPage }) => {
@@ -121,13 +145,13 @@ test.describe('Workflows sidebar', () => {
         'workflow1',
         '*workflow1 (Copy)',
         '*workflow1 (Copy) (2)',
-        '*workflow1 (Copy) (3)'
+        '*workflow1 (Copy) (3)',
       ])
   })
 
   test('Can open workflow after insert', async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
-      'workflow1.json': 'nodes/single_ksampler.json'
+      'workflow1.json': 'nodes/single_ksampler.json',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -145,12 +169,12 @@ test.describe('Workflows sidebar', () => {
   })
 
   test('Can rename nested workflow from opened workflow item', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
       foo: {
-        'bar.json': 'default.json'
-      }
+        'bar.json': 'default.json',
+      },
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -181,13 +205,13 @@ test.describe('Workflows sidebar', () => {
   })
 
   test('Exported workflow does not contain localized slot names', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     await expect
       .poll(async () => {
         const exportedWorkflow = await comfyPage.workflow.getExportedWorkflow({
-          api: false
+          api: false,
         })
         for (const node of exportedWorkflow.nodes) {
           for (const slot of node.inputs ?? []) {
@@ -209,7 +233,7 @@ test.describe('Workflows sidebar', () => {
   })
 
   test('Can export same workflow with different locales', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -226,12 +250,12 @@ test.describe('Workflows sidebar', () => {
       .poll(() => comfyPage.workflow.getExportedWorkflow({ api: false }))
       .toBeDefined()
     const downloadedContent = await comfyPage.workflow.getExportedWorkflow({
-      api: false
+      api: false,
     })
 
     await comfyPage.settings.setSetting('Comfy.Locale', 'zh')
     await expect(
-      comfyPage.page.getByRole('button', { name: '运行', exact: true })
+      comfyPage.page.getByRole('button', { name: '运行', exact: true }),
     ).toBeVisible()
 
     // Compare the exported workflow with the original
@@ -260,7 +284,7 @@ test.describe('Workflows sidebar', () => {
   })
 
   test('Can save temporary workflow with unmodified name', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await expect
       .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
@@ -270,7 +294,7 @@ test.describe('Workflows sidebar', () => {
     // Should not trigger the overwrite dialog
     await expect
       .poll(() =>
-        comfyPage.page.locator('.comfy-modal-content:visible').count()
+        comfyPage.page.locator('.comfy-modal-content:visible').count(),
       )
       .toBe(0)
 
@@ -303,16 +327,16 @@ test.describe('Workflows sidebar', () => {
   })
 
   test('Restores missing nodes errors silently when switching back to workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'Comfy.RightSidePanel.ShowErrorsTab',
-      true
+      true,
     )
     await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
     const errorOverlay = comfyPage.page.getByTestId(
-      TestIds.dialogs.errorOverlay
+      TestIds.dialogs.errorOverlay,
     )
     await expect(errorOverlay).toBeVisible()
 
@@ -333,18 +357,18 @@ test.describe('Workflows sidebar', () => {
     // Errors tab should still show missing nodes after silent restore
     await openErrorsTab(comfyPage)
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.missingNodePacksGroup)
+      comfyPage.page.getByTestId(TestIds.dialogs.missingNodePacksGroup),
     ).toBeVisible()
   })
 
   test('Can close saved-workflows from the open workflows section', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.saveWorkflow(
-      `tempWorkflow-${test.info().title}`
+      `tempWorkflow-${test.info().title}`,
     )
     const closeButton = comfyPage.page.locator(
-      '.comfyui-workflows-open .close-workflow-button'
+      '.comfyui-workflows-open .close-workflow-button',
     )
     await closeButton.click()
     await expect
@@ -404,7 +428,7 @@ test.describe('Workflows sidebar', () => {
 
   test('Can duplicate workflow from context menu', async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
-      'workflow1.json': 'default.json'
+      'workflow1.json': 'default.json',
     })
 
     const { workflowsTab } = comfyPage.menu
@@ -417,9 +441,31 @@ test.describe('Workflows sidebar', () => {
       .toEqual(['*Unsaved Workflow', '*workflow1 (Copy)'])
   })
 
+  test(
+    'suppresses the native context menu on a saved workflow',
+    { tag: '@ui' },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.setupWorkflowsDirectory({
+        'workflow1.json': 'default.json',
+      })
+      const tab = comfyPage.menu.workflowsTab
+      await tab.open()
+
+      const event = await comfyPage.contextMenu.dispatchFor(
+        tab.getPersistedItem('workflow1'),
+      )
+
+      expect(event.defaultPrevented).toBe(true)
+      await comfyPage.contextMenu.clickMenuItemExact('Duplicate')
+      await expect
+        .poll(() => tab.getOpenedWorkflowNames())
+        .toEqual(['*Unsaved Workflow', '*workflow1 (Copy)'])
+    },
+  )
+
   test('Can drop workflow from workflows sidebar', async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
-      'workflow1.json': 'default.json'
+      'workflow1.json': 'default.json',
     })
 
     await comfyPage.menu.workflowsTab.open()
@@ -439,18 +485,44 @@ test.describe('Workflows sidebar', () => {
     // Calculate the center position of the canvas
     const targetPosition = {
       x: canvasBoundingBox.x + canvasBoundingBox.width / 2,
-      y: canvasBoundingBox.y + canvasBoundingBox.height / 2
+      y: canvasBoundingBox.y + canvasBoundingBox.height / 2,
     }
 
     await comfyPage.page.dragAndDrop(
       '.comfyui-workflows-browse .node-label:has-text("workflow1")',
       '#graph-canvas',
-      { targetPosition }
+      { targetPosition },
     )
 
     // Wait for nodes to be inserted after drag-drop with retryable assertion
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(nodeCount * 2)
+    await comfyPage.expectNodeCount(nodeCount + defaultWorkflow.nodes.length)
+  })
+
+  test('places Delete last after a separator in the row menu', async ({
+    comfyPage,
+  }) => {
+    const { topbar, workflowsTab } = comfyPage.menu
+    const filename = 'workflow-menu-order'
+    await topbar.saveWorkflow(filename)
+    await expect(workflowsTab.getPersistedItem(filename)).toBeVisible()
+
+    await workflowsTab.getPersistedItem(filename).click({ button: 'right' })
+    const menu = comfyPage.contextMenu.ariaMenu
+    await expect(menu).toBeVisible()
+
+    const entries = await menu
+      .getByRole('menuitem')
+      .or(menu.getByRole('separator'))
+      .evaluateAll((elements) =>
+        elements.map((el) =>
+          el.getAttribute('role') === 'separator'
+            ? '---'
+            : el.textContent.trim(),
+        ),
+      )
+
+    expect(entries.at(-2)).toBe('---')
+    expect(entries.at(-1)).toBe('Delete')
+    expect(entries.slice(0, -2)).not.toContain('Delete')
   })
 })

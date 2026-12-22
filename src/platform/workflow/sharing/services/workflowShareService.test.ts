@@ -1,40 +1,29 @@
-import { useAssetsStore } from '@/stores/assetsStore'
+import type { AssetInfo, HubWorkflowDetail } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HubWorkflowDetail } from '@comfyorg/ingest-types'
-
-import type { AssetInfo } from '@/schemas/apiSchema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
+import { api } from '@/scripts/api'
 
 const mockApp = vi.hoisted(() => ({
   rootGraph: {} as object | null,
   get isGraphReady() {
     return this.rootGraph !== null
   },
-  graphToPrompt: vi.fn()
+  graphToPrompt: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: mockApp
+  app: mockApp,
 }))
 
-const mockGetShareableAssets = vi.fn()
-const mockFetchApi = vi.fn()
-
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    addEventListener: vi.fn(),
-    getServerFeature: (_name: string, defaultValue: unknown) => defaultValue,
-    getShareableAssets: (...args: unknown[]) => mockGetShareableAssets(...args),
-    fetchApi: (...args: unknown[]) => mockFetchApi(...args),
-    apiURL: (route: string) => `/api${route}`,
-    fileURL: (route: string) => route
-  }
-}))
+vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 beforeEach(() => {
   vi.spyOn(useAssetsStore().inputAssets, 'invalidate').mockResolvedValue(
-    undefined
+    undefined,
   )
 })
 
@@ -47,7 +36,7 @@ describe(useWorkflowShareService, () => {
       preview_url: '',
       model: false,
       public: false,
-      in_library: false
+      in_library: false,
     },
     {
       id: 'model-1',
@@ -56,15 +45,15 @@ describe(useWorkflowShareService, () => {
       preview_url: '',
       model: true,
       public: false,
-      in_library: false
-    }
+      in_library: false,
+    },
   ]
 
   function mockJsonResponse(payload: unknown, ok = true, status = 200) {
     return {
       ok,
       status,
-      json: async () => payload
+      json: async () => payload,
     } as Response
   }
 
@@ -73,13 +62,13 @@ describe(useWorkflowShareService, () => {
   })
 
   it('returns unpublished status for unknown workflow', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'wf-0',
         publish_time: null,
         share_id: null,
-        listed: false
-      })
+        listed: false,
+      }),
     )
 
     const service = useWorkflowShareService()
@@ -92,70 +81,145 @@ describe(useWorkflowShareService, () => {
   })
 
   it('publishes a workflow and returns a share URL', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'test-workflow',
         share_id: 'abc123',
         publish_time: '2026-02-23T00:00:00Z',
         listed: false,
-        assets: []
-      })
+        assets: [],
+      }),
     )
 
     const service = useWorkflowShareService()
 
     const result = await service.publishWorkflow(
       'test-workflow',
-      mockShareableAssets
+      mockShareableAssets,
     )
 
-    expect(result.shareId).toBe('abc123')
-    expect(result.shareUrl).toBe(`${window.location.origin}/?share=abc123`)
-    expect(result.publishedAt).toBeInstanceOf(Date)
-    expect(mockFetchApi).toHaveBeenCalledWith(
+    expect(result).toEqual({
+      ok: true,
+      shareId: 'abc123',
+      shareUrl: `${window.location.origin}/?share=abc123`,
+      publishedAt: expect.any(Date),
+    })
+    expect(api.fetchApi).toHaveBeenCalledWith(
       '/userdata/test-workflow/publish',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          asset_ids: ['asset-1', 'model-1']
-        })
-      }
+          asset_ids: ['asset-1', 'model-1'],
+        }),
+      },
     )
   })
 
   it('preserves app subpath when normalizing published share URLs', async () => {
     window.history.replaceState({}, '', '/comfy/subpath/?foo=bar#section')
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'test-workflow',
         share_id: 'subpath-id',
         publish_time: '2026-02-23T00:00:00Z',
         listed: false,
-        assets: []
-      })
+        assets: [],
+      }),
     )
 
     const service = useWorkflowShareService()
     const result = await service.publishWorkflow(
       'test-workflow',
-      mockShareableAssets
+      mockShareableAssets,
     )
 
-    expect(result.shareUrl).toBe(
-      `${window.location.origin}/comfy/subpath/?share=subpath-id`
+    expect(result).toEqual({
+      ok: true,
+      shareId: 'subpath-id',
+      shareUrl: `${window.location.origin}/comfy/subpath/?share=subpath-id`,
+      publishedAt: new Date('2026-02-23T00:00:00Z'),
+    })
+  })
+
+  it('returns project_content_not_publishable refusal as data when publishing from a project', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        {
+          code: 'project_content_not_publishable',
+          message: 'Project content cannot be published',
+        },
+        false,
+        403,
+      ),
     )
+
+    const service = useWorkflowShareService()
+
+    await expect(
+      service.publishWorkflow('test-workflow', mockShareableAssets),
+    ).resolves.toEqual({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message:
+        'Content in a project cannot be published. Switch to the default project to publish.',
+    })
+  })
+
+  it.for(['NO_VERSION', 'NOT_FOUND'])(
+    'reports and explains how to recover when publishing fails with %s',
+    async (code) => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        mockJsonResponse({ code, message: 'Backend wording' }, false, 400),
+      )
+
+      await expect(
+        useWorkflowShareService().publishWorkflow(
+          'test-workflow',
+          mockShareableAssets,
+        ),
+      ).resolves.toEqual({
+        ok: false,
+        reason: 'no_saved_version',
+        message:
+          'This workflow has no saved version. Use Save As to save it under a new name, then try again.',
+      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Backend wording'),
+        expect.objectContaining({
+          errorType: 'error_publishing_workflow_no_saved_version',
+          tags: { code },
+        }),
+      )
+    },
+  )
+
+  it('rejects with the server message when the publish error has no mapping', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        { code: 'INVALID_ASSETS', message: 'Asset asset-1 was not found' },
+        false,
+        400,
+      ),
+    )
+
+    await expect(
+      useWorkflowShareService().publishWorkflow(
+        'test-workflow',
+        mockShareableAssets,
+      ),
+    ).rejects.toThrow('Asset asset-1 was not found')
   })
 
   it('reports published status after publishing', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'wf-1',
         share_id: 'wf-1',
         publish_time: '2026-02-23T00:00:00Z',
         listed: false,
-        assets: []
-      })
+        assets: [],
+      }),
     )
 
     const service = useWorkflowShareService()
@@ -168,13 +232,13 @@ describe(useWorkflowShareService, () => {
   })
 
   it('includes prefill data from hub workflow details', async () => {
-    mockFetchApi.mockImplementation(async (path: string) => {
+    vi.mocked(api.fetchApi).mockImplementation(async (path: string) => {
       if (path === '/userdata/wf-prefill/publish') {
         return mockJsonResponse({
           workflow_id: 'wf-prefill',
           share_id: 'wf-prefill',
           publish_time: '2026-02-23T00:00:00Z',
-          listed: true
+          listed: true,
         })
       }
 
@@ -188,7 +252,7 @@ describe(useWorkflowShareService, () => {
           is_app: false,
           tags: [
             { name: 'art', display_name: 'Art' },
-            { name: 'upscale', display_name: 'Upscale' }
+            { name: 'upscale', display_name: 'Upscale' },
           ],
           models: [{ name: 'sdxl', display_name: 'SDXL' }],
           custom_nodes: [{ name: 'impact-pack', display_name: 'Impact Pack' }],
@@ -198,7 +262,7 @@ describe(useWorkflowShareService, () => {
           metadata: { extra: 'value' },
           workflow_json: {},
           assets: [],
-          profile: { username: 'builder' }
+          profile: { username: 'builder' },
         } satisfies HubWorkflowDetail
 
         return mockJsonResponse(detail)
@@ -220,19 +284,19 @@ describe(useWorkflowShareService, () => {
       thumbnailType: 'imageComparison',
       sampleImageUrls: ['https://example.com/img1.png'],
       tutorialUrl: 'https://youtube.com/abc',
-      metadata: { extra: 'value' }
+      metadata: { extra: 'value' },
     })
-    expect(mockFetchApi).toHaveBeenNthCalledWith(2, '/hub/workflows/wf-prefill')
+    expect(api.fetchApi).toHaveBeenNthCalledWith(2, '/hub/workflows/wf-prefill')
   })
 
   it('omits empty metadata from prefill', async () => {
-    mockFetchApi.mockImplementation(async (path: string) => {
+    vi.mocked(api.fetchApi).mockImplementation(async (path: string) => {
       if (path === '/userdata/wf-empty-meta/publish') {
         return mockJsonResponse({
           workflow_id: 'wf-empty-meta',
           share_id: 'wf-empty-meta',
           publish_time: '2026-02-23T00:00:00Z',
-          listed: true
+          listed: true,
         })
       }
 
@@ -246,7 +310,7 @@ describe(useWorkflowShareService, () => {
           metadata: {},
           workflow_json: {},
           assets: [],
-          profile: { username: 'builder' }
+          profile: { username: 'builder' },
         } satisfies HubWorkflowDetail
 
         return mockJsonResponse(detail)
@@ -263,19 +327,19 @@ describe(useWorkflowShareService, () => {
   })
 
   it('rejects hub workflow details that violate the generated contract', async () => {
-    mockFetchApi
+    vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
         mockJsonResponse({
           workflow_id: 'wf-invalid',
           share_id: 'wf-invalid',
           publish_time: '2026-02-23T00:00:00Z',
-          listed: true
-        })
+          listed: true,
+        }),
       )
       .mockResolvedValueOnce(
         mockJsonResponse({
-          name: 'Incomplete response'
-        })
+          name: 'Incomplete response',
+        }),
       )
 
     const service = useWorkflowShareService()
@@ -286,13 +350,13 @@ describe(useWorkflowShareService, () => {
   })
 
   it('returns null prefill when hub workflow details are unavailable', async () => {
-    mockFetchApi.mockImplementation(async (path: string) => {
+    vi.mocked(api.fetchApi).mockImplementation(async (path: string) => {
       if (path === '/userdata/wf-no-meta/publish') {
         return mockJsonResponse({
           workflow_id: 'wf-no-meta',
           share_id: 'wf-no-meta',
           publish_time: '2026-02-23T00:00:00Z',
-          listed: true
+          listed: true,
         })
       }
 
@@ -307,13 +371,13 @@ describe(useWorkflowShareService, () => {
   })
 
   it('does not fetch hub workflow details when publish record is unlisted', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'wf-unlisted',
         share_id: 'wf-unlisted',
         publish_time: '2026-02-23T00:00:00Z',
-        listed: false
-      })
+        listed: false,
+      }),
     )
 
     const service = useWorkflowShareService()
@@ -321,38 +385,38 @@ describe(useWorkflowShareService, () => {
 
     expect(status.isPublished).toBe(true)
     expect(status.prefill).toBeNull()
-    expect(mockFetchApi).toHaveBeenCalledTimes(1)
-    expect(mockFetchApi).toHaveBeenCalledWith('/userdata/wf-unlisted/publish')
+    expect(api.fetchApi).toHaveBeenCalledTimes(1)
+    expect(api.fetchApi).toHaveBeenCalledWith('/userdata/wf-unlisted/publish')
   })
 
   it('preserves app subpath when normalizing publish status share URLs', async () => {
     window.history.replaceState({}, '', '/comfy/subpath/')
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'wf-subpath',
         share_id: 'wf-subpath',
         publish_time: '2026-02-23T00:00:00Z',
         listed: false,
-        assets: []
-      })
+        assets: [],
+      }),
     )
 
     const service = useWorkflowShareService()
     const status = await service.getPublishStatus('wf-subpath')
 
     expect(status.shareUrl).toBe(
-      `${window.location.origin}/comfy/subpath/?share=wf-subpath`
+      `${window.location.origin}/comfy/subpath/?share=wf-subpath`,
     )
   })
 
   it('returns unpublished when publish record has no share id', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         workflow_id: 'wf-2',
         share_id: null,
         publish_time: '2026-02-23T00:00:00Z',
-        listed: false
-      })
+        listed: false,
+      }),
     )
 
     const service = useWorkflowShareService()
@@ -363,7 +427,7 @@ describe(useWorkflowShareService, () => {
   })
 
   it('fetches and maps shared workflow payload', async () => {
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         share_id: 'share-123',
         workflow_id: 'wf-123',
@@ -379,16 +443,16 @@ describe(useWorkflowShareService, () => {
             storage_url: 'storage/a',
             model: false,
             public: false,
-            in_library: false
-          }
-        ]
-      })
+            in_library: false,
+          },
+        ],
+      }),
     )
 
     const service = useWorkflowShareService()
     const shared = await service.getSharedWorkflow('share-123')
 
-    expect(mockFetchApi).toHaveBeenCalledWith('/workflows/published/share-123')
+    expect(api.fetchApi).toHaveBeenCalledWith('/workflows/published/share-123')
     expect(shared).toEqual({
       shareId: 'share-123',
       workflowId: 'wf-123',
@@ -404,85 +468,85 @@ describe(useWorkflowShareService, () => {
           storage_url: 'storage/a',
           model: false,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
   })
 
   it('throws when shared workflow request fails', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({}, false, 404))
+    vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, false, 404))
 
     const service = useWorkflowShareService()
 
     await expect(service.getSharedWorkflow('missing')).rejects.toThrow(
-      'Failed to load shared workflow: 404'
+      'Failed to load shared workflow: 404',
     )
   })
 
   it('imports published assets via POST /assets/import with share_id', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({}, true, 200))
+    vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, true, 200))
 
     const service = useWorkflowShareService()
     await service.importPublishedAssets(['pa-1', 'pa-2'], 'share-id-1')
 
-    expect(mockFetchApi).toHaveBeenCalledWith('/assets/import', {
+    expect(api.fetchApi).toHaveBeenCalledWith('/assets/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         published_asset_ids: ['pa-1', 'pa-2'],
-        share_id: 'share-id-1'
-      })
+        share_id: 'share-id-1',
+      }),
     })
     expect(useAssetsStore().inputAssets.invalidate).toHaveBeenCalledOnce()
   })
 
   it('omits share_id from the payload when not provided', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({}, true, 200))
+    vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, true, 200))
 
     const service = useWorkflowShareService()
     await service.importPublishedAssets(['pa-1'])
 
-    expect(mockFetchApi).toHaveBeenCalledWith('/assets/import', {
+    expect(api.fetchApi).toHaveBeenCalledWith('/assets/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ published_asset_ids: ['pa-1'] })
+      body: JSON.stringify({ published_asset_ids: ['pa-1'] }),
     })
   })
 
   it('omits share_id from the payload when shareId is an empty string', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({}, true, 200))
+    vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, true, 200))
 
     const service = useWorkflowShareService()
     await service.importPublishedAssets(['pa-1'], '')
 
-    expect(mockFetchApi).toHaveBeenCalledWith('/assets/import', {
+    expect(api.fetchApi).toHaveBeenCalledWith('/assets/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ published_asset_ids: ['pa-1'] })
+      body: JSON.stringify({ published_asset_ids: ['pa-1'] }),
     })
   })
 
   it('throws when import request fails', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({}, false, 400))
+    vi.mocked(api.fetchApi).mockResolvedValue(mockJsonResponse({}, false, 400))
 
     const service = useWorkflowShareService()
 
     await expect(
-      service.importPublishedAssets(['bad-id'], 'share-id-1')
+      service.importPublishedAssets(['bad-id'], 'share-id-1'),
     ).rejects.toThrow('Failed to import assets: 400')
     expect(useAssetsStore().inputAssets.invalidate).not.toHaveBeenCalled()
   })
 
   it('throws when shared workflow payload is invalid', async () => {
-    mockFetchApi.mockResolvedValue(
-      mockJsonResponse({ name: 'Invalid', version: 1 })
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse({ name: 'Invalid', version: 1 }),
     )
 
     const service = useWorkflowShareService()
 
     await expect(service.getSharedWorkflow('invalid')).rejects.toThrow(
-      'Failed to load shared workflow: invalid response'
+      'Failed to load shared workflow: invalid response',
     )
   })
 
@@ -492,13 +556,13 @@ describe(useWorkflowShareService, () => {
         linearData: {
           inputs: [
             [1, 'prompt'],
-            [2, 'seed', 'invalid-third-element']
+            [2, 'seed', 'invalid-third-element'],
           ],
-          outputs: []
-        }
-      }
+          outputs: [],
+        },
+      },
     }
-    mockFetchApi.mockResolvedValue(
+    vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
         share_id: 'share-raw',
         workflow_id: 'wf-raw',
@@ -506,8 +570,8 @@ describe(useWorkflowShareService, () => {
         listed: false,
         publish_time: null,
         workflow_json: rawWorkflowJson,
-        assets: []
-      })
+        assets: [],
+      }),
     )
 
     const service = useWorkflowShareService()
@@ -517,7 +581,9 @@ describe(useWorkflowShareService, () => {
   })
 
   it('treats malformed publish-status payload as unpublished', async () => {
-    mockFetchApi.mockResolvedValue(mockJsonResponse({ is_published: true }))
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse({ is_published: true }),
+    )
 
     const service = useWorkflowShareService()
     const status = await service.getPublishStatus('wf-4')
@@ -527,7 +593,7 @@ describe(useWorkflowShareService, () => {
       shareId: null,
       shareUrl: null,
       publishedAt: null,
-      prefill: null
+      prefill: null,
     })
   })
 
@@ -543,12 +609,12 @@ describe(useWorkflowShareService, () => {
 
   it('calls backend API with graph prompt output', async () => {
     mockApp.graphToPrompt.mockResolvedValue({ output: { '1': {} } })
-    mockGetShareableAssets.mockResolvedValue({ assets: [] })
+    vi.mocked(api.getShareableAssets).mockResolvedValue({ assets: [] })
 
     const service = useWorkflowShareService()
     await service.getShareableAssets()
 
-    expect(mockGetShareableAssets).toHaveBeenCalledWith({ '1': {} })
+    expect(api.getShareableAssets).toHaveBeenCalledWith({ '1': {} })
   })
 
   it('propagates error when graphToPrompt fails', async () => {
@@ -561,7 +627,7 @@ describe(useWorkflowShareService, () => {
 
   it('normalizes backend thumbnail field names', async () => {
     mockApp.graphToPrompt.mockResolvedValue({ output: {} })
-    mockGetShareableAssets.mockResolvedValue({
+    vi.mocked(api.getShareableAssets).mockResolvedValue({
       assets: [
         {
           id: 'asset-server-1',
@@ -570,7 +636,7 @@ describe(useWorkflowShareService, () => {
           storage_url: 'storage/a',
           model: false,
           public: false,
-          in_library: false
+          in_library: false,
         },
         {
           id: 'model-server-1',
@@ -579,9 +645,9 @@ describe(useWorkflowShareService, () => {
           storage_url: 'storage/m',
           model: true,
           public: false,
-          in_library: true
-        }
-      ]
+          in_library: true,
+        },
+      ],
     })
 
     const service = useWorkflowShareService()
@@ -595,7 +661,7 @@ describe(useWorkflowShareService, () => {
         storage_url: 'storage/a',
         model: false,
         public: false,
-        in_library: false
+        in_library: false,
       },
       {
         id: 'model-server-1',
@@ -604,14 +670,14 @@ describe(useWorkflowShareService, () => {
         storage_url: 'storage/m',
         model: true,
         public: false,
-        in_library: true
-      }
+        in_library: true,
+      },
     ])
   })
 
   it('returns assets with preview_url intact', async () => {
     mockApp.graphToPrompt.mockResolvedValue({ output: {} })
-    mockGetShareableAssets.mockResolvedValue({
+    vi.mocked(api.getShareableAssets).mockResolvedValue({
       assets: [
         {
           id: 'asset-1',
@@ -620,7 +686,7 @@ describe(useWorkflowShareService, () => {
           storage_url: 'storage/asset',
           model: false,
           public: false,
-          in_library: false
+          in_library: false,
         },
         {
           id: 'model-1',
@@ -629,9 +695,9 @@ describe(useWorkflowShareService, () => {
           storage_url: 'storage/model',
           model: true,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     const service = useWorkflowShareService()
@@ -645,7 +711,7 @@ describe(useWorkflowShareService, () => {
         storage_url: 'storage/asset',
         model: false,
         public: false,
-        in_library: false
+        in_library: false,
       },
       {
         id: 'model-1',
@@ -654,8 +720,8 @@ describe(useWorkflowShareService, () => {
         storage_url: 'storage/model',
         model: true,
         public: false,
-        in_library: false
-      }
+        in_library: false,
+      },
     ])
   })
 })

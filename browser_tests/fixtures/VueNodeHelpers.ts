@@ -1,13 +1,15 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
+import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 /**
  * Vue Node Test Helpers
  */
 import type { Locator, Page } from '@playwright/test'
 
-import { TestIds } from '@e2e/fixtures/selectors'
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import { toNodeId } from '@/types/nodeId'
-import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
 
@@ -16,16 +18,11 @@ export class VueNodeHelpers {
    * Get locator for all Vue node components in the DOM
    */
   public readonly nodes: Locator
-  /**
-   * Get locator for selected Vue node components (using visual selection indicators)
-   */
-  public readonly selectedNodes: Locator
+  public readonly emphasizedNodes: Locator
 
   constructor(private page: Page) {
     this.nodes = page.locator('[data-node-id]')
-    this.selectedNodes = page.locator(
-      '[data-node-id].outline-node-component-outline'
-    )
+    this.emphasizedNodes = page.locator('[data-node-id][data-emphasized]')
   }
 
   /**
@@ -47,14 +44,14 @@ export class VueNodeHelpers {
       .locator('.lg-slot--input')
       .filter({
         has: this.page.locator(
-          `[data-slot-key="${getSlotKey(toNodeId(nodeId), slotIndex, true)}"]`
-        )
+          `[data-slot-key="${getSlotKey(toNodeId(nodeId), slotIndex, true)}"]`,
+        ),
       })
   }
 
   getInputSlotConnectionDot(nodeId: string, slotIndex: number): Locator {
     return this.getInputSlotRow(nodeId, slotIndex).getByTestId(
-      TestIds.node.slotConnectionDot
+      TestIds.node.slotConnectionDot,
     )
   }
 
@@ -63,15 +60,45 @@ export class VueNodeHelpers {
       .locator('.lg-slot--output')
       .filter({
         has: this.page.locator(
-          `[data-slot-key="${getSlotKey(toNodeId(nodeId), slotIndex, false)}"]`
-        )
+          `[data-slot-key="${getSlotKey(toNodeId(nodeId), slotIndex, false)}"]`,
+        ),
       })
   }
 
   getOutputSlotConnectionDot(nodeId: string, slotIndex: number): Locator {
     return this.getOutputSlotRow(nodeId, slotIndex).getByTestId(
-      TestIds.node.slotConnectionDot
+      TestIds.node.slotConnectionDot,
     )
+  }
+
+  async waitForSlotLayout(nodeId: string): Promise<void> {
+    await expect
+      .poll(() =>
+        this.getNodeLocator(nodeId).evaluate((element, id) => {
+          const app = window.app!
+          const node = app.canvas.graph!.getNodeById(id)!
+          const errors = [
+            ...node.inputs.map((_, index) => ({
+              key: `${id}-in-${index}`,
+              position: node.getInputPos(index),
+            })),
+            ...node.outputs.map((_, index) => ({
+              key: `${id}-out-${index}`,
+              position: node.getOutputPos(index),
+            })),
+          ].flatMap(({ key, position }) => {
+            const dot = element.querySelector(`[data-slot-key="${key}"]`)
+            if (!dot) return []
+            const rect = dot.getBoundingClientRect()
+            const [, y] = app.canvasPosToClientPos(position)
+            return [
+              Math.abs(y - rect.top - rect.height / 2) / app.canvas.ds.scale,
+            ]
+          })
+          return errors.length ? Math.max(...errors) : Infinity
+        }, toNodeId(nodeId)),
+      )
+      .toBeLessThan(0.5)
   }
 
   /**
@@ -81,7 +108,7 @@ export class VueNodeHelpers {
    */
   getNodeByTitle(title: string | RegExp): Locator {
     return this.page.locator('[data-node-id]').filter({
-      has: this.page.getByTestId('node-title').filter({ hasText: title })
+      has: this.page.getByTestId('node-title').filter({ hasText: title }),
     })
   }
 
@@ -99,7 +126,7 @@ export class VueNodeHelpers {
     return await this.nodes.evaluateAll((nodes) =>
       nodes
         .map((n) => n.getAttribute('data-node-id'))
-        .filter((id): id is string => id !== null)
+        .filter((id): id is string => id !== null),
     )
   }
 
@@ -115,17 +142,17 @@ export class VueNodeHelpers {
 
         node.setSize([
           node.renderingSize[0] + growth[0],
-          node.renderingSize[1] + growth[1]
+          node.renderingSize[1] + growth[1],
         ])
         return window.app!.canvas.ds.scale
       },
-      { id: toNodeId(nodeId), growth: GRAPH_SIZE_GROWTH }
+      { id: toNodeId(nodeId), growth: GRAPH_SIZE_GROWTH },
     )
 
     await expect(node, label).toHaveBounds({
       ...before,
       width: before.width + GRAPH_SIZE_GROWTH[0] * scale,
-      height: before.height + GRAPH_SIZE_GROWTH[1] * scale
+      height: before.height + GRAPH_SIZE_GROWTH[1] * scale,
     })
   }
 
@@ -139,20 +166,19 @@ export class VueNodeHelpers {
   }
 
   /**
-   * Select multiple Vue nodes by IDs using Ctrl+click
+   * Select multiple Vue nodes by IDs: the first by click, the rest by
+   * Ctrl+click (Cmd+click on macOS)
    */
   async selectNodes(nodeIds: string[]): Promise<void> {
     if (nodeIds.length === 0) return
 
-    // Select first node normally
     await this.selectNode(nodeIds[0])
 
-    // Add additional nodes with Ctrl+click on header
     for (let i = 1; i < nodeIds.length; i++) {
       await this.page
         .locator(`[data-node-id="${nodeIds[i]}"] .lg-node-header`)
         .click({
-          modifiers: ['Control']
+          modifiers: ['ControlOrMeta'],
         })
     }
   }
@@ -181,6 +207,23 @@ export class VueNodeHelpers {
   }
 
   /**
+   * Rename a node via its canvas title editor: double-click the title to
+   * start editing, fill in the new text, then press Enter to commit it
+   * (blurring the input, which is what `EditableText` treats as confirm).
+   *
+   * The `delay` matches the canvas double-clicks elsewhere in this suite: a
+   * zero-delay synthetic dblclick on a canvas surface is a documented flake
+   * source, since the two downs can land inside one frame.
+   */
+  async renameNode(nodeId: string, newTitle: string): Promise<void> {
+    const title = this.getNodeLocator(nodeId).getByTestId('node-title')
+    await title.dblclick({ delay: 5 })
+    const input = title.getByTestId('node-title-input')
+    await input.fill(newTitle)
+    await input.press('Enter')
+  }
+
+  /**
    * Delete selected Vue nodes using Backspace key
    */
   async deleteSelectedWithBackspace(): Promise<void> {
@@ -198,7 +241,7 @@ export class VueNodeHelpers {
     const nodeId = await node.evaluate((el) => el.getAttribute('data-node-id'))
     if (!nodeId) {
       throw new Error(
-        `Vue node titled "${title}" is missing its data-node-id attribute`
+        `Vue node titled "${title}" is missing its data-node-id attribute`,
       )
     }
 
@@ -214,17 +257,25 @@ export class VueNodeHelpers {
     return new VueNodeFixture(this.getNodeLocator(nodeId))
   }
 
+  async setEnabled(enabled: boolean): Promise<void> {
+    const settings = new SettingsHelper(this.page)
+    if ((await settings.getSetting('Comfy.VueNodes.Enabled')) !== enabled) {
+      await settings.setSetting('Comfy.VueNodes.Enabled', enabled)
+    }
+    await this.waitForNodes()
+  }
+
   /**
    * Wait for Vue nodes to be rendered
    */
   async waitForNodes(): Promise<void> {
     await this.page.waitForFunction(
-      () => window.app?.extensionManager && window.app.canvas.graph
+      () => window.app?.extensionManager && window.app.canvas.graph,
     )
     const expectsNodes = await this.page.evaluate(
       () =>
         window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled') &&
-        window.app!.canvas.graph!.nodes.length > 0
+        window.app!.canvas.graph!.nodes.length > 0,
     )
     if (expectsNodes) {
       await expect(this.nodes.first()).toBeVisible()
@@ -238,25 +289,17 @@ export class VueNodeHelpers {
    */
   getWidgetByName(nodeTitle: string, widgetName: string): Locator {
     return this.getNodeByTitle(nodeTitle).getByLabel(widgetName, {
-      exact: true
+      exact: true,
     })
   }
 
-  getWidgetRowByLabel(nodeTitle: string, widgetName: string): Locator {
+  getWidgetRowByLabel(node: string | Locator, widgetName: string): Locator {
     const widgetLabel = this.page
       .getByTestId(TestIds.widgets.layoutFieldLabel)
       .and(this.page.getByText(widgetName, { exact: true }))
 
-    return this.getNodeByTitle(nodeTitle)
-      .getByTestId(TestIds.widgets.widget)
-      .filter({ has: widgetLabel })
-  }
-
-  /**
-   * Get the visible widget tooltip text element (PrimeVue tooltip portal).
-   */
-  getVisibleWidgetTooltip(): Locator {
-    return this.page.locator('.p-tooltip-text:visible')
+    const root = typeof node === 'string' ? this.getNodeByTitle(node) : node
+    return root.getByTestId(TestIds.widgets.widget).filter({ has: widgetLabel })
   }
 
   /**
@@ -265,13 +308,12 @@ export class VueNodeHelpers {
   async selectComboOption(
     nodeTitle: string,
     widgetName: string,
-    optionName: string
+    optionName: string,
   ): Promise<void> {
-    const node = this.getNodeByTitle(nodeTitle)
-    await node.getByRole('combobox', { name: widgetName, exact: true }).click()
-    await this.page
-      .getByRole('option', { name: optionName, exact: true })
-      .click()
+    await new WidgetSelectDefaultFixture(
+      this.getNodeByTitle(nodeTitle),
+      widgetName,
+    ).selectOption(optionName)
   }
 
   /**
@@ -282,8 +324,47 @@ export class VueNodeHelpers {
       input: widget.locator('input'),
       decrementButton: widget.getByTestId(TestIds.widgets.decrement),
       incrementButton: widget.getByTestId(TestIds.widgets.increment),
-      valueControl: widget.getByTestId(TestIds.widgets.valueControl)
+      valueControl: widget.getByTestId(TestIds.widgets.valueControl),
     }
+  }
+
+  getNumberWidgetInput(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).getByRole('spinbutton', {
+      name: widgetName,
+    })
+  }
+
+  async editAndCommitNumber(
+    nodeTitle: string,
+    widgetName: string,
+    value: string,
+  ): Promise<void> {
+    const nodeId = await this.getNodeIdByTitle(nodeTitle)
+    const input = this.getNumberWidgetInput(
+      this.getNodeLocator(nodeId),
+      widgetName,
+    )
+    await input.fill(value)
+    await input.press('Enter')
+    await expect
+      .poll(() =>
+        this.page.evaluate(
+          ({ nodeId, widgetName }) =>
+            window
+              .app!.graph.getNodeById(nodeId)
+              ?.widgets?.find((widget) => widget.name === widgetName)?.value,
+          { nodeId: toNodeId(nodeId), widgetName },
+        ),
+      )
+      .toBe(Number(value))
+    await new VueNodeFixture(this.getNodeLocator(nodeId)).title.click()
+  }
+
+  async setInputNumberValue(widget: Locator, value: string): Promise<void> {
+    const { input } = this.getInputNumberControls(widget)
+    await input.fill(value)
+    await input.blur()
+    await expect(input).toHaveAttribute('aria-valuenow', String(Number(value)))
   }
 
   /**
@@ -308,11 +389,11 @@ export class VueNodeHelpers {
     const box = await editButton.boundingBox()
     if (!box) {
       throw new Error(
-        'subgraph-enter-button has no bounding box: element may be hidden or not in DOM'
+        'subgraph-enter-button has no bounding box: element may be hidden or not in DOM',
       )
     }
     await editButton.click({
-      position: { x: box.width / 2, y: box.height * 0.75 }
+      position: { x: box.width / 2, y: box.height * 0.75 },
     })
   }
   async isSlotConnected(slot: Locator) {
@@ -330,7 +411,7 @@ export class VueNodeHelpers {
           ? node.inputs[Number(slotId)]?.link !== null
           : !!node.outputs[Number(slotId)]?.links?.length
       },
-      [nodeId, type, slotId] as const
+      [nodeId, type, slotId] as const,
     )
   }
 }

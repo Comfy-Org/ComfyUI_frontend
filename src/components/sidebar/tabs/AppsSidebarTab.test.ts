@@ -1,45 +1,41 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import {
-  useWorkflowStore,
-  useWorkflowBookmarkStore
-} from '@/platform/workflow/management/stores/workflowStore'
+import { useAppMode } from '@/composables/useAppMode'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { useCommandStore } from '@/stores/commandStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 import AppsSidebarTab from './AppsSidebarTab.vue'
 vi.mock(import('firebase/auth'))
-vi.mock(import('vuefire'), () => ({ useFirebaseAuth: vi.fn() }))
 
 beforeEach(() => {
+  useAppMode().isAppMode = computed(() => true)
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
   vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(undefined)
   vi.mocked(useWorkflowBookmarkStore().loadBookmarks).mockResolvedValue(
-    undefined
+    undefined,
   )
 })
 
-vi.mock<unknown>(
-  import('@/platform/workflow/core/services/workflowService'),
-  () => ({
-    useWorkflowService: () => ({})
-  })
-)
+vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
-    useSearchQueryTracking: () => undefined
-  })
+    useSearchQueryTracking: () => undefined,
+  }),
 )
 
-vi.mock<unknown>(import('@/composables/useAppMode'), async () => {
-  const { computed } = await import('vue')
-  return { useAppMode: () => ({ isAppMode: computed(() => true) }) }
-})
+vi.mock(import('@/composables/useAppMode'))
 
 const i18n = createI18n({
   legacy: false,
@@ -49,16 +45,16 @@ const i18n = createI18n({
       g: {
         beta: 'Beta',
         refresh: 'Refresh',
-        searchPlaceholder: 'Search {subject}'
+        searchPlaceholder: 'Search {subject}',
       },
       sideToolbar: {
         workflowTab: {
           workflowTreeType: {
             open: 'Open',
             bookmarks: 'Bookmarks',
-            browse: 'Browse'
-          }
-        }
+            browse: 'Browse',
+          },
+        },
       },
       linearMode: {
         appModeToolbar: {
@@ -66,18 +62,12 @@ const i18n = createI18n({
           create: 'Create',
           createApp: 'Create app',
           appsEmptyMessage: 'No apps yet',
-          appsEmptyMessageAction: 'Create one to get started'
-        }
-      }
-    }
-  }
+          appsEmptyMessageAction: 'Create one to get started',
+        },
+      },
+    },
+  },
 })
-
-const noResultsPlaceholderStub = {
-  props: ['buttonLabel'],
-  emits: ['action'],
-  template: '<button @click="$emit(\'action\')">{{ buttonLabel }}</button>'
-}
 
 function renderTab({ hasResults = true }: { hasResults?: boolean } = {}) {
   const user = userEvent.setup()
@@ -86,11 +76,10 @@ function renderTab({ hasResults = true }: { hasResults?: boolean } = {}) {
       plugins: [i18n],
       stubs: {
         BaseWorkflowsSidebarTab: {
-          template: `<div><slot name="header-actions" :has-results="${hasResults}" /><slot name="empty-state" /></div>`
+          template: `<div><slot name="header-actions" :has-results="${hasResults}" /><slot name="empty-state" /></div>`,
         },
-        NoResultsPlaceholder: noResultsPlaceholderStub
-      }
-    }
+      },
+    },
   })
   return { ...result, user }
 }
@@ -106,18 +95,15 @@ function renderTabWithRealBase() {
   const result = render(AppsSidebarTab, {
     global: {
       plugins: [i18n],
-      directives: { tooltip: {} },
       stubs: {
         SidebarTabTemplate: {
           template:
-            '<div><slot name="alt-title" /><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>'
+            '<div><slot name="alt-title" /><slot name="tool-buttons" /><slot name="header" /><slot name="body" /></div>',
         },
         SidebarTopArea: { template: '<div><slot /></div>' },
-        SearchInput: { template: '<input />', methods: { focus() {} } },
         TreeExplorer: { template: '<div data-testid="tree-explorer" />' },
-        NoResultsPlaceholder: noResultsPlaceholderStub
-      }
-    }
+      },
+    },
   })
   return { ...result, user }
 }
@@ -130,7 +116,7 @@ describe('AppsSidebarTab', () => {
   it('shows the create action only when there are results', () => {
     const { unmount } = renderTab({ hasResults: false })
     expect(
-      screen.queryByRole('button', { name: 'Create' })
+      screen.queryByRole('button', { name: 'Create' }),
     ).not.toBeInTheDocument()
     unmount()
 
@@ -144,7 +130,7 @@ describe('AppsSidebarTab', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }))
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.NewBlankWorkflow'
+      'Comfy.NewBlankWorkflow',
     )
   })
 
@@ -154,7 +140,7 @@ describe('AppsSidebarTab', () => {
     await user.click(screen.getByRole('button', { name: 'Create app' }))
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.NewBlankWorkflow'
+      'Comfy.NewBlankWorkflow',
     )
   })
 
@@ -163,31 +149,80 @@ describe('AppsSidebarTab', () => {
       Object.assign(useWorkflowStore(), {
         persistedWorkflows: [
           await makeWorkflow('workflows/my-app.app.json'),
-          await makeWorkflow('workflows/regular.json')
-        ]
+          await makeWorkflow('workflows/regular.json'),
+        ],
       })
 
       renderTabWithRealBase()
 
       expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Create app' })
+        screen.queryByRole('button', { name: 'Create app' }),
       ).not.toBeInTheDocument()
     })
 
     it('shows the empty state when no app workflows exist', async () => {
       Object.assign(useWorkflowStore(), {
-        persistedWorkflows: [await makeWorkflow('workflows/regular.json')]
+        persistedWorkflows: [await makeWorkflow('workflows/regular.json')],
       })
 
       renderTabWithRealBase()
 
       expect(
-        screen.queryByRole('button', { name: 'Create' })
+        screen.queryByRole('button', { name: 'Create' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Create app' })
+        screen.getByRole('button', { name: 'Create app' }),
       ).toBeInTheDocument()
     })
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true,
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true,
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true,
+    ],
+    ['projects off', null, null, true],
+  ] as const)(
+    'gates header Create and empty-state Create app by project.workflow permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+
+      renderTab({ hasResults: true })
+
+      expect(screen.queryByRole('button', { name: 'Create' }) !== null).toBe(
+        expected,
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Create app' }) !== null,
+      ).toBe(expected)
+      expect(screen.getByText(/No apps yet/)).toBeInTheDocument()
+      expect(screen.queryByText(/Create one to get started/) !== null).toBe(
+        expected,
+      )
+    },
+  )
 })

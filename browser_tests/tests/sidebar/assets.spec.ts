@@ -1,23 +1,25 @@
-import { expect, mergeTests } from '@playwright/test'
+import assert from 'node:assert/strict'
 
+import type {
+  JobDetail,
+  RawJobListItem,
+} from '@comfyorg/api-client/jobs/jobTypes'
 import type { Asset } from '@comfyorg/ingest-types'
 import { assetApiFixture } from '@e2e/fixtures/assetApiFixture'
+import { assetsStartupFixture } from '@e2e/fixtures/assetsStartupFixture'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  withOutputAssets,
+  withPagination,
+} from '@e2e/fixtures/helpers/AssetHelper'
 import {
   AssetsHelper,
   createMockJob,
-  createMockJobs
+  createMockJobs,
 } from '@e2e/fixtures/helpers/AssetsHelper'
-import {
-  withOutputAssets,
-  withPagination
-} from '@e2e/fixtures/helpers/AssetHelper'
-import type {
-  JobDetail,
-  RawJobListItem
-} from '@/platform/remote/comfyui/jobs/jobTypes'
+import { expect, mergeTests } from '@playwright/test'
 
-const test = mergeTests(comfyPageFixture, assetApiFixture)
+const test = mergeTests(comfyPageFixture, assetApiFixture, assetsStartupFixture)
 
 // Legacy coverage backed by AssetsHelper's shadow backend. New assets-sidebar
 // browser coverage should use typed route mocks in assetsSidebarTab.spec.ts.
@@ -25,7 +27,7 @@ const test = mergeTests(comfyPageFixture, assetApiFixture)
 const JOB_IDS = {
   alpha: '00000000-0000-4000-a000-00000000000a',
   beta: '00000000-0000-4000-a000-00000000000b',
-  gamma: '00000000-0000-4000-a000-00000000000c'
+  gamma: '00000000-0000-4000-a000-00000000000c',
 } as const
 
 const SAMPLE_JOBS: RawJobListItem[] = [
@@ -39,9 +41,9 @@ const SAMPLE_JOBS: RawJobListItem[] = [
       subfolder: '',
       type: 'output',
       nodeId: '1',
-      mediaType: 'images'
+      mediaType: 'images',
     },
-    outputs_count: 1
+    outputs_count: 1,
   }),
   createMockJob({
     id: 'job-beta',
@@ -53,9 +55,9 @@ const SAMPLE_JOBS: RawJobListItem[] = [
       subfolder: '',
       type: 'output',
       nodeId: '2',
-      mediaType: 'images'
+      mediaType: 'images',
     },
-    outputs_count: 1
+    outputs_count: 1,
   }),
   createMockJob({
     id: 'job-gamma',
@@ -67,23 +69,23 @@ const SAMPLE_JOBS: RawJobListItem[] = [
       subfolder: '',
       type: 'output',
       nodeId: '3',
-      mediaType: 'images'
+      mediaType: 'images',
     },
-    outputs_count: 2
-  })
+    outputs_count: 2,
+  }),
 ]
 
 const SAMPLE_IMPORTED_FILES = [
   'reference_photo.png',
   'background.jpg',
-  'audio_clip.wav'
+  'audio_clip.wav',
 ]
 
 function makeCloudAsset(
   id: string,
   name: string,
   jobId: string,
-  createTime: number
+  createTime: number,
 ): Asset {
   const createdAt = new Date(createTime).toISOString()
   return {
@@ -92,9 +94,10 @@ function makeCloudAsset(
     job_id: jobId,
     mime_type: 'image/png',
     tags: ['output'],
+    can_modify: true,
     preview_url: `/api/view?filename=${name}&type=output`,
     created_at: createdAt,
-    updated_at: createdAt
+    updated_at: createdAt,
   }
 }
 
@@ -109,9 +112,9 @@ const CLOUD_ASSETS: Asset[] = [
     'asset-gamma-extra',
     'abstract_art_alt.png',
     JOB_IDS.gamma,
-    2999
+    2999,
   ),
-  makeCloudAsset('asset-gamma', 'abstract_art.png', JOB_IDS.gamma, 3000)
+  makeCloudAsset('asset-gamma', 'abstract_art.png', JOB_IDS.gamma, 3000),
 ]
 
 const JOB_GAMMA_DETAIL: JobDetail = {
@@ -123,15 +126,15 @@ const JOB_GAMMA_DETAIL: JobDetail = {
         {
           filename: 'abstract_art.png',
           subfolder: '',
-          type: 'output'
+          type: 'output',
         },
         {
           filename: 'abstract_art_alt.png',
           subfolder: '',
-          type: 'output'
-        }
-      ]
-    }
+          type: 'output',
+        },
+      ],
+    },
   },
   workflow: {
     extra_data: {
@@ -141,11 +144,11 @@ const JOB_GAMMA_DETAIL: JobDetail = {
           last_node_id: 0,
           last_link_id: 0,
           nodes: [],
-          links: []
-        }
-      }
-    }
-  }
+          links: [],
+        },
+      },
+    },
+  },
 }
 
 // ==========================================================================
@@ -153,14 +156,8 @@ const JOB_GAMMA_DETAIL: JobDetail = {
 // ==========================================================================
 
 test.describe('Assets sidebar - empty states', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockEmptyState()
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: { setup: async (assets) => assets.mockEmptyState() },
   })
 
   test('Shows empty-state copy for generated tab', async ({ comfyPage }) => {
@@ -193,15 +190,13 @@ test.describe('Assets sidebar - empty states', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - tab navigation', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
+      },
+    },
   })
 
   test('Generated tab is active by default', async ({ comfyPage }) => {
@@ -213,7 +208,7 @@ test.describe('Assets sidebar - tab navigation', () => {
   })
 
   test('Can switch between Generated and Imported tabs', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -243,19 +238,17 @@ test.describe('Assets sidebar - tab navigation', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - grid view display', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
+      },
+    },
   })
 
   test('Displays generated assets as cards in grid view', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -264,7 +257,7 @@ test.describe('Assets sidebar - grid view display', () => {
   })
 
   test('Displays imported files when switching to Imported tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -287,16 +280,18 @@ test.describe('Assets sidebar - grid view display', () => {
           subfolder: '',
           type: 'output',
           nodeId: '1',
-          mediaType: 'images'
+          mediaType: 'images',
         },
-        outputs_count: 1
-      })
+        outputs_count: 1,
+      }),
     ])
 
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
-    await expect(tab.assetCards.locator('.pi-image')).toBeVisible()
+    await expect(
+      tab.assetCards.getByRole('img', { name: 'Image failed to load' }),
+    ).toBeVisible()
   })
 })
 
@@ -305,11 +300,13 @@ test.describe('Assets sidebar - grid view display', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - view mode', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles(SAMPLE_IMPORTED_FILES)
+      },
+    },
   })
 
   test.afterEach(async ({ comfyPage }) => {
@@ -341,7 +338,7 @@ test.describe('Assets sidebar - view mode', () => {
   })
 
   test('Small grid remains active across asset views', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.assets.mockJobDetail('job-gamma', JOB_GAMMA_DETAIL)
 
@@ -359,18 +356,18 @@ test.describe('Assets sidebar - view mode', () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          localStorage.getItem('Comfy.Assets.Sidebar.ViewMode')
-        )
+          localStorage.getItem('Comfy.Assets.Sidebar.ViewMode'),
+        ),
       )
       .toBe('grid-small')
 
     const generatedAssetIds = await tab.assetCards.evaluateAll((cards) =>
-      cards.map((card) => card.getAttribute('data-asset-id'))
+      cards.map((card) => card.getAttribute('data-asset-id')),
     )
     expect(
       generatedAssetIds.every(
-        (id) => typeof id === 'string' && id.trim().length > 0
-      )
+        (id) => typeof id === 'string' && id.trim().length > 0,
+      ),
     ).toBe(true)
     expect(new Set(generatedAssetIds).size).toBe(generatedAssetIds.length)
 
@@ -384,8 +381,8 @@ test.describe('Assets sidebar - view mode', () => {
     await expect
       .poll(() =>
         tab.assetCards.evaluateAll((cards) =>
-          cards.map((card) => card.getAttribute('data-asset-id'))
-        )
+          cards.map((card) => card.getAttribute('data-asset-id')),
+        ),
       )
       .toEqual(generatedAssetIds)
 
@@ -415,15 +412,13 @@ test.describe('Assets sidebar - view mode', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - search', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles([])
+      },
+    },
   })
 
   test('Search input is visible', async ({ comfyPage }) => {
@@ -434,7 +429,7 @@ test.describe('Assets sidebar - search', () => {
   })
 
   test('Filtering assets by search query reduces displayed count', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -473,15 +468,13 @@ test.describe('Assets sidebar - search', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - selection', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles([])
+      },
+    },
   })
 
   test('Clicking an asset card selects it', async ({ comfyPage }) => {
@@ -508,7 +501,7 @@ test.describe('Assets sidebar - selection', () => {
   })
 
   test('Selection shows footer with count and actions', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -550,11 +543,13 @@ test.describe('Assets sidebar - selection', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - context menu', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles([])
+      },
+    },
   })
 
   test.afterEach(async ({ comfyPage }) => {
@@ -567,85 +562,85 @@ test.describe('Assets sidebar - context menu', () => {
 
     await tab.assetCards.first().click({ button: 'right' })
 
-    const contextMenu = comfyPage.page.locator('.p-contextmenu')
+    const contextMenu = comfyPage.page.getByRole('menu')
     await expect(contextMenu).toBeVisible()
   })
 
   test('Context menu contains Download action for output asset', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
     await tab.assetCards.first().click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu')
+      .getByRole('menu')
       .waitFor({ state: 'visible', timeout: 3000 })
 
     await expect(tab.contextMenuItem('Download')).toBeVisible()
   })
 
   test('Context menu contains Inspect action for image assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
     await tab.assetCards.first().click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu')
+      .getByRole('menu')
       .waitFor({ state: 'visible', timeout: 3000 })
 
     await expect(tab.contextMenuItem('Inspect asset')).toBeVisible()
   })
 
   test('Context menu contains Delete action for output assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
     await tab.assetCards.first().click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu')
+      .getByRole('menu')
       .waitFor({ state: 'visible', timeout: 3000 })
 
     await expect(tab.contextMenuItem('Delete')).toBeVisible()
   })
 
   test('Context menu contains Copy job ID for output assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
     await tab.assetCards.first().click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu')
+      .getByRole('menu')
       .waitFor({ state: 'visible', timeout: 3000 })
 
     await expect(tab.contextMenuItem('Copy job ID')).toBeVisible()
   })
 
   test('Context menu contains workflow actions for output assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
     await tab.assetCards.first().click({ button: 'right' })
 
-    const contextMenu = comfyPage.page.locator('.p-contextmenu')
+    const contextMenu = comfyPage.page.getByRole('menu')
     await expect(contextMenu).toBeVisible()
 
     await expect(
-      tab.contextMenuItem('Open as workflow in new tab')
+      tab.contextMenuItem('Open as workflow in new tab'),
     ).toBeVisible()
     await expect(tab.contextMenuItem('Export workflow')).toBeVisible()
   })
 
   test('Cancelling export-workflow filename prompt does not show an error toast', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.assets.mockJobDetail('job-gamma', JOB_GAMMA_DETAIL)
 
@@ -656,7 +651,7 @@ test.describe('Assets sidebar - context menu', () => {
     await tab.contextMenuItem('Export workflow').click()
 
     const promptDialog = comfyPage.page.getByRole('dialog', {
-      name: 'Export Workflow'
+      name: 'Export Workflow',
     })
     await expect(promptDialog).toBeVisible()
 
@@ -667,7 +662,7 @@ test.describe('Assets sidebar - context menu', () => {
   })
 
   test('Confirming export-workflow prompt downloads the file and shows a success toast', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.assets.mockJobDetail('job-gamma', JOB_GAMMA_DETAIL)
 
@@ -678,7 +673,7 @@ test.describe('Assets sidebar - context menu', () => {
     await tab.contextMenuItem('Export workflow').click()
 
     const promptDialog = comfyPage.page.getByRole('dialog', {
-      name: 'Export Workflow'
+      name: 'Export Workflow',
     })
     await expect(promptDialog).toBeVisible()
 
@@ -692,7 +687,7 @@ test.describe('Assets sidebar - context menu', () => {
   })
 
   test('Export-workflow shows a warning toast when the asset has no workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { workflow: _, ...detailWithoutWorkflow } = JOB_GAMMA_DETAIL
     await comfyPage.assets.mockJobDetail('job-gamma', detailWithoutWorkflow)
@@ -708,7 +703,7 @@ test.describe('Assets sidebar - context menu', () => {
   })
 
   test('Bulk context menu shows when multiple assets selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -716,7 +711,7 @@ test.describe('Assets sidebar - context menu', () => {
     const cards = tab.assetCards
     await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(2)
 
-    await tab.dismissToasts()
+    await comfyPage.toast.closeToasts()
 
     // useKeyModifier('Control') needs keyboard events, not click modifiers.
     await cards.first().click()
@@ -728,11 +723,11 @@ test.describe('Assets sidebar - context menu', () => {
     await expect(tab.selectionFooter).toBeVisible()
 
     // dispatchEvent avoids the selection footer intercepting a right click.
-    const contextMenu = comfyPage.page.locator('.p-contextmenu')
+    const contextMenu = comfyPage.page.getByRole('menu')
     await cards.first().dispatchEvent('contextmenu', {
       bubbles: true,
       cancelable: true,
-      button: 2
+      button: 2,
     })
     await expect(contextMenu).toBeVisible()
 
@@ -745,19 +740,17 @@ test.describe('Assets sidebar - context menu', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - bulk actions', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles([])
+      },
+    },
   })
 
   test('Footer shows download button when assets selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -768,7 +761,7 @@ test.describe('Assets sidebar - bulk actions', () => {
   })
 
   test('Footer shows delete button when output assets selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -795,7 +788,7 @@ test.describe('Assets sidebar - bulk actions', () => {
   })
 
   test('Selection count sums the outputs of a stacked asset', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -807,27 +800,14 @@ test.describe('Assets sidebar - bulk actions', () => {
   })
 
   test('Selection bar stays capped, not stretched, on a wide panel', async ({
-    comfyPage
+    comfyPage,
+    comfyMouse,
   }) => {
     await comfyPage.page.setViewportSize({ width: 1600, height: 900 })
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
-    const gutter = comfyPage.page.locator('.p-splitter-gutter').first()
-    await expect(gutter).toBeVisible()
-    const gutterBox = await gutter.boundingBox()
-    if (!gutterBox) {
-      throw new Error('sidebar splitter gutter has no bounding box')
-    }
-    await comfyPage.page.mouse.move(
-      gutterBox.x + gutterBox.width / 2,
-      gutterBox.y + gutterBox.height / 2
-    )
-    await comfyPage.page.mouse.down()
-    await comfyPage.page.mouse.move(900, gutterBox.y + gutterBox.height / 2, {
-      steps: 12
-    })
-    await comfyPage.page.mouse.up()
+    await tab.resize(comfyMouse, 600)
 
     await tab.assetCards.first().click()
     await expect(tab.selectionFooter).toBeVisible()
@@ -851,12 +831,12 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
     await new AssetsHelper(page).mockCloudAssets({
       assets: CLOUD_ASSETS,
       total: CLOUD_ASSETS.length,
-      has_more: false
+      has_more: false,
     })
   })
 
   test('Single job selection uses preserve naming strategy', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const exportRequests = await comfyPage.assets.captureAssetExportRequests()
 
@@ -877,7 +857,7 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
   })
 
   test('Multiple selected assets from one job use preserve naming strategy', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const exportRequests = await comfyPage.assets.captureAssetExportRequests()
     await comfyPage.assets.mockJobDetail(JOB_IDS.gamma, JOB_GAMMA_DETAIL)
@@ -907,13 +887,13 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
     const assetNames = payload.job_asset_name_filters?.[JOB_IDS.gamma] ?? []
     expect(assetNames).toHaveLength(2)
     expect(assetNames).toEqual(
-      expect.arrayContaining(['abstract_art.png', 'abstract_art_alt.png'])
+      expect.arrayContaining(['abstract_art.png', 'abstract_art_alt.png']),
     )
     expect(payload.naming_strategy).toBe('preserve')
   })
 
   test('Multiple selected jobs use job-time naming strategy', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const exportRequests = await comfyPage.assets.captureAssetExportRequests()
 
@@ -933,7 +913,7 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
     const payload = exportRequests[0]
     expect(payload.job_ids).toHaveLength(2)
     expect(payload.job_ids).toEqual(
-      expect.arrayContaining([JOB_IDS.alpha, JOB_IDS.beta])
+      expect.arrayContaining([JOB_IDS.alpha, JOB_IDS.beta]),
     )
     expect(payload.job_asset_name_filters).toBeUndefined()
     expect(payload.naming_strategy).toBe('group_by_job_time')
@@ -945,15 +925,15 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - pagination', () => {
-  test('initial load fetches first batch with offset 0', async ({
-    comfyPage
-  }) => {
-    const manyJobs = createMockJobs(250)
-    await comfyPage.assets.mockOutputHistory(manyJobs)
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => assets.mockOutputHistory(createMockJobs(250)),
+    },
+  })
 
-    // Queue polling also calls /jobs, so wait for completed history only.
+  test('initial load fetches first batch with offset 0', async ({
+    comfyPage,
+  }) => {
     const firstRequest = comfyPage.page.waitForRequest((req) => {
       if (!/\/api\/jobs\?/.test(req.url())) return false
       const url = new URL(req.url())
@@ -972,10 +952,11 @@ test.describe('Assets sidebar - pagination', () => {
 
   test.describe('Assets enabled', () => {
     test.use({
+      assetMocks: {},
       modelLibraryOptions: {
-        operators: [withOutputAssets(30), withPagination({ limit: 1 })]
+        operators: [withOutputAssets(30), withPagination({ limit: 1 })],
       },
-      initialLocalStorage: { 'unified-sidebar': '[43, 57]' }
+      initialLocalStorage: { 'unified-sidebar': '[43, 57]' },
     })
 
     test('Pages assets to fill view', async ({ assetApi: _, comfyPage }) => {
@@ -1001,15 +982,13 @@ test.describe('Assets sidebar - pagination', () => {
 // ==========================================================================
 
 test.describe('Assets sidebar - settings menu', () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(SAMPLE_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
+  test.use({
+    assetMocks: {
+      setup: async (assets) => {
+        await assets.mockOutputHistory(SAMPLE_JOBS)
+        await assets.mockInputFiles([])
+      },
+    },
   })
 
   test('Settings menu shows view mode options', async ({ comfyPage }) => {
@@ -1036,7 +1015,7 @@ test.describe('Assets sidebar - delete confirmation', () => {
   })
 
   test('Right-click delete shows confirmation dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -1051,7 +1030,7 @@ test.describe('Assets sidebar - delete confirmation', () => {
   })
 
   test('Confirming delete removes asset and shows success toast', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -1069,8 +1048,7 @@ test.describe('Assets sidebar - delete confirmation', () => {
     await expect(dialog).toBeHidden()
     await expect(tab.assetCards).toHaveCount(initialCount - 1)
 
-    const successToast = comfyPage.page.locator('.p-toast-message-success')
-    await expect(successToast).toBeVisible()
+    await expect(comfyPage.toast.toastSuccesses).toBeVisible()
   })
 
   test('Cancelling delete preserves asset', async ({ comfyPage }) => {
@@ -1092,114 +1070,6 @@ test.describe('Assets sidebar - delete confirmation', () => {
   })
 })
 
-// ==========================================================================
-// 12. Media type filter (cloud-only)
-// ==========================================================================
-
-const MIXED_MEDIA_JOBS: RawJobListItem[] = [
-  createMockJob({
-    id: 'job-image',
-    create_time: 1000,
-    execution_start_time: 1000,
-    execution_end_time: 1010,
-    preview_output: {
-      filename: 'photo.png',
-      subfolder: '',
-      type: 'output',
-      nodeId: '1',
-      mediaType: 'images'
-    },
-    outputs_count: 1
-  }),
-  createMockJob({
-    id: 'job-video',
-    create_time: 2000,
-    execution_start_time: 2000,
-    execution_end_time: 2010,
-    preview_output: {
-      filename: 'clip.mp4',
-      subfolder: '',
-      type: 'output',
-      nodeId: '2',
-      mediaType: 'video'
-    },
-    outputs_count: 1
-  }),
-  createMockJob({
-    id: 'job-audio',
-    create_time: 3000,
-    execution_start_time: 3000,
-    execution_end_time: 3010,
-    preview_output: {
-      filename: 'track.mp3',
-      subfolder: '',
-      type: 'output',
-      nodeId: '3',
-      mediaType: 'audio'
-    },
-    outputs_count: 1
-  })
-]
-
-// Filter button is guarded by isCloud; cloud CI needs authenticated setup.
-test.describe('Assets sidebar - media type filter', () => {
-  test.fixme(true, 'Requires DISTRIBUTION=cloud build with auth bypass')
-
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.assets.mockOutputHistory(MIXED_MEDIA_JOBS)
-    await comfyPage.assets.mockInputFiles([])
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
-  test.afterEach(async ({ comfyPage }) => {
-    await comfyPage.assets.clearMocks()
-  })
-
-  test('Filter menu shows media type options', async ({ comfyPage }) => {
-    const tab = comfyPage.menu.assetsTab
-    await tab.open()
-
-    await tab.openFilterMenu()
-
-    await expect(tab.filterCheckbox('Image')).toBeVisible()
-    await expect(tab.filterCheckbox('Video')).toBeVisible()
-    await expect(tab.filterCheckbox('Audio')).toBeVisible()
-    await expect(tab.filterCheckbox('3D')).toBeVisible()
-  })
-
-  test('Unchecking image filter hides image assets', async ({ comfyPage }) => {
-    const tab = comfyPage.menu.assetsTab
-    await tab.open()
-
-    const initialCount = tab.assetCards
-    await expect(
-      initialCount,
-      'All three mixed-media jobs should render'
-    ).toHaveCount(3)
-
-    await tab.openFilterMenu()
-    await tab.filterCheckbox('Image').click()
-
-    await expect(tab.assetCards).toHaveCount(1, { timeout: 5000 })
-    await expect(tab.getAssetCardByName('photo.png')).toBeVisible()
-  })
-
-  test('Re-enabling filter restores hidden assets', async ({ comfyPage }) => {
-    const tab = comfyPage.menu.assetsTab
-    await tab.open()
-
-    const initialCount = await tab.assetCards.count()
-
-    await tab.openFilterMenu()
-    await tab.filterCheckbox('Image').click()
-    await expect(tab.assetCards).toHaveCount(1, { timeout: 5000 })
-
-    await tab.filterCheckbox('Image').click()
-    await expect(tab.assetCards).toHaveCount(initialCount, { timeout: 5000 })
-  })
-})
-
 test.describe('Assets sidebar - drag and drop', () => {
   test('Dragging outputs from assets skips upload', async ({ comfyPage }) => {
     await comfyPage.assets.mockOutputHistory([
@@ -1209,9 +1079,9 @@ test.describe('Assets sidebar - drag and drop', () => {
           filename: `test.png`,
           type: 'temp',
           nodeId: '1',
-          mediaType: 'images'
-        }
-      })
+          mediaType: 'images',
+        },
+      }),
     ])
     await comfyPage.page.route('**/upload/image', (route) => {
       expect(true, 'file is not uploaded').toBe(false)
@@ -1230,7 +1100,7 @@ test.describe('Assets sidebar - drag and drop', () => {
 
     const targetPosition =
       await comfyPage.canvasOps.getNodeCenterByTitle('Load Image')
-    if (!targetPosition) throw new Error('Load Image node center not found')
+    assert(targetPosition, 'Load Image node center not found')
 
     await assetsTab.assetCards.dragTo(comfyPage.canvas, { targetPosition })
 
@@ -1246,9 +1116,9 @@ test.describe('Assets sidebar - drag and drop', () => {
           filename: `testimage.png`,
           type: 'temp',
           nodeId: '1',
-          mediaType: 'images'
-        }
-      })
+          mediaType: 'images',
+        },
+      }),
     ])
     const path = comfyPage.assetPath('workflowInMedia/workflow.webp')
     await comfyPage.page.route('**/view?**', (route) => route.fulfill({ path }))
@@ -1274,8 +1144,8 @@ test('Insert as node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
         filename: `1.png`,
         type: 'temp',
         nodeId: '1',
-        mediaType: 'images'
-      }
+        mediaType: 'images',
+      },
     }),
     createMockJob({
       id: 'job2',
@@ -1283,18 +1153,18 @@ test('Insert as node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
         filename: `2.png`,
         type: 'output',
         nodeId: '1',
-        mediaType: 'images'
-      }
+        mediaType: 'images',
+      },
     }),
     createMockJob({
-      id: 'job2',
+      id: 'job3',
       preview_output: {
         filename: `3.png`,
         type: 'input',
         nodeId: '1',
-        mediaType: 'images'
-      }
-    })
+        mediaType: 'images',
+      },
+    }),
   ])
   const { assetsTab } = comfyPage.menu
   await assetsTab.open()
@@ -1303,14 +1173,14 @@ test('Insert as node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
   for (const [index, expectedName] of [
     [0, '1.png [temp]'],
     [1, '2.png [output]'],
-    [2, '3.png']
+    [2, '3.png'],
   ] as const) {
     await comfyPage.nodeOps.clearGraph()
     await assetsTab.assetCards.nth(index).scrollIntoViewIfNeeded()
     await assetsTab.assetCards.nth(index).click({ button: 'right' })
 
-    await expect(comfyPage.contextMenu.primeVueMenu).toBeVisible()
-    await comfyPage.contextMenu.primeVueMenu.getByText('Insert as node').click()
+    await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
+    await comfyPage.contextMenu.ariaMenu.getByText('Insert as node').click()
 
     await expect.poll(() => comfyPage.vueNodes.getNodeCount()).toBe(1)
     const nodes = await comfyPage.nodeOps.getNodeRefsByType('LoadImage')

@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 import { InjectKeyContextMenuNode } from '@/types/treeExplorerTypes'
@@ -22,27 +23,19 @@ beforeEach(() => {
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { delete: 'Delete' } } }
+  messages: { en: { g: { delete: 'Delete' } } },
 })
 
 vi.mock<unknown>(import('@/components/node/NodePreviewCard.vue'), () => ({
-  default: { template: '<div />' }
+  default: { template: '<div />' },
 }))
 
-const mockStartDrag = vi.fn()
-const mockHandleNativeDrop = vi.fn()
-
-vi.mock<unknown>(import('@/composables/node/useNodeDragToCanvas'), () => ({
-  useNodeDragToCanvas: () => ({
-    startDrag: mockStartDrag,
-    handleNativeDrop: mockHandleNativeDrop
-  })
-}))
+vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 
 describe('TreeExplorerV2Node', () => {
   function createMockItem(
     type: 'node' | 'folder',
-    overrides: Record<string, unknown> = {}
+    overrides: Record<string, unknown> = {},
   ): FlattenedItem<RenderedTreeExplorerNode<ComfyNodeDefImpl>> {
     const value = {
       key: 'test-key',
@@ -50,7 +43,7 @@ describe('TreeExplorerV2Node', () => {
       type,
       icon: 'pi pi-folder',
       totalLeaves: 5,
-      ...overrides
+      ...overrides,
     } as RenderedTreeExplorerNode<ComfyNodeDefImpl>
     return {
       _id: 'test-id',
@@ -58,7 +51,7 @@ describe('TreeExplorerV2Node', () => {
       value,
       level: 1,
       hasChildren: type === 'folder',
-      bind: { value, level: 1 }
+      bind: { value, level: 1 },
     }
   }
 
@@ -72,8 +65,8 @@ describe('TreeExplorerV2Node', () => {
         template: `<div data-testid="tree-item"><slot :isExpanded="false" :isSelected="false" :handleToggle="handleToggle" :handleSelect="handleSelect" /></div>`,
         setup() {
           return { handleToggle, handleSelect }
-        }
-      }
+        },
+      },
     }
   }
 
@@ -82,7 +75,7 @@ describe('TreeExplorerV2Node', () => {
     options: {
       provide?: Record<string, unknown>
       treeItemStub?: ReturnType<typeof createTreeItemStub>
-    } = {}
+    } = {},
   ) {
     const treeItemStub = options.treeItemStub ?? createTreeItemStub()
     const onNodeClick = vi.fn()
@@ -91,23 +84,23 @@ describe('TreeExplorerV2Node', () => {
         plugins: [i18n],
         stubs: {
           TreeItem: treeItemStub.stub,
-          Teleport: { template: '<div />' }
+          Teleport: { template: '<div />' },
         },
         provide: {
-          ...options.provide
-        }
+          ...options.provide,
+        },
       },
       props: {
         item: createMockItem('node'),
         onNodeClick,
-        ...props
-      }
+        ...props,
+      },
     })
     return { container, treeItemStub, onNodeClick }
   }
 
   function getTreeNode(container: Element) {
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     return container.querySelector('div.group\\/tree-node')!
   }
 
@@ -115,7 +108,7 @@ describe('TreeExplorerV2Node', () => {
     it('emits nodeClick event when clicked', async () => {
       const user = userEvent.setup()
       const { container, onNodeClick } = renderComponent({
-        item: createMockItem('node')
+        item: createMockItem('node'),
       })
 
       const nodeDiv = getTreeNode(container)
@@ -124,7 +117,7 @@ describe('TreeExplorerV2Node', () => {
       expect(onNodeClick).toHaveBeenCalled()
       expect(onNodeClick.mock.calls[0][0]).toMatchObject({
         type: 'node',
-        label: 'Test Label'
+        label: 'Test Label',
       })
     })
 
@@ -133,7 +126,7 @@ describe('TreeExplorerV2Node', () => {
       const treeItemStub = createTreeItemStub()
       const { container, onNodeClick } = renderComponent(
         { item: createMockItem('folder') },
-        { treeItemStub }
+        { treeItemStub },
       )
 
       const folderDiv = getTreeNode(container)
@@ -148,7 +141,7 @@ describe('TreeExplorerV2Node', () => {
       const treeItemStub = createTreeItemStub()
       const { container, onNodeClick } = renderComponent(
         { item: createMockItem('node') },
-        { treeItemStub }
+        { treeItemStub },
       )
 
       const nodeDiv = getTreeNode(container)
@@ -168,9 +161,9 @@ describe('TreeExplorerV2Node', () => {
         { item: nodeItem },
         {
           provide: {
-            [InjectKeyContextMenuNode as symbol]: contextMenuNode
-          }
-        }
+            [InjectKeyContextMenuNode as symbol]: contextMenuNode,
+          },
+        },
       )
 
       const nodeDiv = getTreeNode(container)
@@ -183,16 +176,16 @@ describe('TreeExplorerV2Node', () => {
       const contextMenuNode = ref<RenderedTreeExplorerNode | null>({
         key: 'stale',
         type: 'node',
-        label: 'Stale'
+        label: 'Stale',
       } as RenderedTreeExplorerNode)
 
       const { container } = renderComponent(
         { item: createMockItem('folder') },
         {
           provide: {
-            [InjectKeyContextMenuNode as symbol]: contextMenuNode
-          }
-        }
+            [InjectKeyContextMenuNode as symbol]: contextMenuNode,
+          },
+        },
       )
 
       const folderDiv = getTreeNode(container)
@@ -207,8 +200,8 @@ describe('TreeExplorerV2Node', () => {
       vi.mocked(useSubgraphStore().isUserBlueprint).mockReturnValue(true)
       renderComponent({
         item: createMockItem('node', {
-          data: { name: 'SubgraphBlueprint.test' }
-        })
+          data: { name: 'SubgraphBlueprint.test' },
+        }),
       })
 
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
@@ -218,12 +211,12 @@ describe('TreeExplorerV2Node', () => {
       vi.mocked(useSubgraphStore().isUserBlueprint).mockReturnValue(false)
       renderComponent({
         item: createMockItem('node', {
-          data: { name: 'KSampler' }
-        })
+          data: { name: 'KSampler' },
+        }),
       })
 
       expect(
-        screen.queryByRole('button', { name: 'Delete' })
+        screen.queryByRole('button', { name: 'Delete' }),
       ).not.toBeInTheDocument()
     })
 
@@ -231,12 +224,12 @@ describe('TreeExplorerV2Node', () => {
       vi.mocked(useSubgraphStore().isUserBlueprint).mockReturnValue(true)
       renderComponent({
         item: createMockItem('node', {
-          data: { name: 'SubgraphBlueprint.test' }
-        })
+          data: { name: 'SubgraphBlueprint.test' },
+        }),
       })
 
       expect(
-        screen.getByRole('button', { name: 'icon.bookmark' })
+        screen.getByRole('button', { name: 'icon.bookmark' }),
       ).toBeInTheDocument()
     })
 
@@ -246,44 +239,42 @@ describe('TreeExplorerV2Node', () => {
       const nodeName = 'SubgraphBlueprint.test'
       renderComponent({
         item: createMockItem('node', {
-          data: { name: nodeName }
-        })
+          data: { name: nodeName },
+        }),
       })
 
       const deleteButton = screen.getByRole('button', { name: 'Delete' })
       await user.click(deleteButton)
 
-      expect(
-        vi.mocked(useSubgraphStore().deleteBlueprint)
-      ).toHaveBeenCalledWith(nodeName)
+      expect(useSubgraphStore().deleteBlueprint).toHaveBeenCalledWith(nodeName)
     })
   })
 
   describe('rendering', () => {
     it('renders node icon for node type', () => {
       const { container } = renderComponent({
-        item: createMockItem('node')
+        item: createMockItem('node'),
       })
 
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('i.icon-\\[comfy--node\\]')).toBeTruthy()
     })
 
     it('renders folder icon for folder type', () => {
       const { container } = renderComponent({
-        item: createMockItem('folder', { icon: 'icon-[lucide--folder]' })
+        item: createMockItem('folder', { icon: 'icon-[lucide--folder]' }),
       })
 
-      /* eslint-disable testing-library/no-container, testing-library/no-node-access */
+      /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
       expect(
-        container.querySelector('i.icon-\\[lucide--folder\\]')
+        container.querySelector('i.icon-\\[lucide--folder\\]'),
       ).toBeTruthy()
-      /* eslint-enable testing-library/no-container, testing-library/no-node-access */
+      /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
     })
 
     it('renders label text', () => {
       renderComponent({
-        item: createMockItem('node', { label: 'My Node' })
+        item: createMockItem('node', { label: 'My Node' }),
       })
 
       expect(screen.getByText('My Node')).toBeInTheDocument()
@@ -293,22 +284,22 @@ describe('TreeExplorerV2Node', () => {
       const { container } = renderComponent({
         item: {
           ...createMockItem('folder'),
-          hasChildren: true
-        }
+          hasChildren: true,
+        },
       })
 
-      /* eslint-disable testing-library/no-container, testing-library/no-node-access */
+      /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
       expect(
-        container.querySelector('i.icon-\\[lucide--chevron-down\\]')
+        container.querySelector('i.icon-\\[lucide--chevron-down\\]'),
       ).toBeTruthy()
-      /* eslint-enable testing-library/no-container, testing-library/no-node-access */
+      /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
     })
   })
 
   describe('drag and drop', () => {
     it('sets draggable attribute on node items', () => {
       const { container } = renderComponent({
-        item: createMockItem('node')
+        item: createMockItem('node'),
       })
 
       const nodeDiv = getTreeNode(container)
@@ -317,7 +308,7 @@ describe('TreeExplorerV2Node', () => {
 
     it('does not set draggable on folder items', () => {
       const { container } = renderComponent({
-        item: createMockItem('folder')
+        item: createMockItem('folder'),
       })
 
       const folderDiv = getTreeNode(container)
@@ -327,30 +318,32 @@ describe('TreeExplorerV2Node', () => {
     it('calls startDrag with native mode on dragstart', async () => {
       const mockData = { name: 'TestNode' }
       const { container } = renderComponent({
-        item: createMockItem('node', { data: mockData })
+        item: createMockItem('node', { data: mockData }),
       })
 
       const nodeDiv = getTreeNode(container)
       await fireEvent.dragStart(nodeDiv)
 
-      expect(mockStartDrag).toHaveBeenCalledWith(mockData, { mode: 'native' })
+      expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(mockData, {
+        mode: 'native',
+      })
     })
 
     it('does not call startDrag for folder items on dragstart', async () => {
       const { container } = renderComponent({
-        item: createMockItem('folder')
+        item: createMockItem('folder'),
       })
 
       const folderDiv = getTreeNode(container)
       await fireEvent.dragStart(folderDiv)
 
-      expect(mockStartDrag).not.toHaveBeenCalled()
+      expect(useNodeDragToCanvas().startDrag).not.toHaveBeenCalled()
     })
 
     it('calls handleNativeDrop on dragend with drop coordinates', async () => {
       const mockData = { name: 'TestNode' }
       const { container } = renderComponent({
-        item: createMockItem('node', { data: mockData })
+        item: createMockItem('node', { data: mockData }),
       })
 
       const nodeDiv = getTreeNode(container)
@@ -364,31 +357,37 @@ describe('TreeExplorerV2Node', () => {
       nodeDiv.dispatchEvent(dragEndEvent)
       await nextTick()
 
-      expect(mockHandleNativeDrop).toHaveBeenCalledWith(100, 200)
+      expect(useNodeDragToCanvas().handleNativeDrop).toHaveBeenCalledWith(
+        100,
+        200,
+      )
     })
 
     it('calls handleNativeDrop regardless of dropEffect', async () => {
       const mockData = { name: 'TestNode' }
       const { container } = renderComponent({
-        item: createMockItem('node', { data: mockData })
+        item: createMockItem('node', { data: mockData }),
       })
 
       const nodeDiv = getTreeNode(container)
 
       await fireEvent.dragStart(nodeDiv)
-      mockHandleNativeDrop.mockClear()
+      vi.mocked(useNodeDragToCanvas().handleNativeDrop).mockClear()
 
       const dragEndEvent = new DragEvent('dragend', { bubbles: true })
       Object.defineProperty(dragEndEvent, 'clientX', { value: 300 })
       Object.defineProperty(dragEndEvent, 'clientY', { value: 400 })
       Object.defineProperty(dragEndEvent, 'dataTransfer', {
-        value: { dropEffect: 'none' }
+        value: { dropEffect: 'none' },
       })
 
       nodeDiv.dispatchEvent(dragEndEvent)
       await nextTick()
 
-      expect(mockHandleNativeDrop).toHaveBeenCalledWith(300, 400)
+      expect(useNodeDragToCanvas().handleNativeDrop).toHaveBeenCalledWith(
+        300,
+        400,
+      )
     })
   })
 })

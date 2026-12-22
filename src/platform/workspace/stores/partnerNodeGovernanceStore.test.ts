@@ -1,48 +1,48 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import type * as PartnerNodePolicyApi from '@/platform/workspace/api/partnerNodePolicyApi'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   PartnerNodePolicy,
-  PartnerProvider
+  PartnerProvider,
 } from '@/platform/workspace/api/partnerNodePolicyApi'
-import { PartnerNodePolicyApiError } from '@/platform/workspace/api/partnerNodePolicyApi'
 import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const mockGetPartnerNodePolicy = vi.hoisted(() => vi.fn())
 const mockGetPartnerProviders = vi.hoisted(() => vi.fn())
 const mockUpdatePartnerNodePolicy = vi.hoisted(() => vi.fn())
-const mockFlags = vi.hoisted(() => ({
-  partnerNodeGovernanceEnabled: true
-}))
-
-vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () => ({ flags: mockFlags })
-}))
-
-vi.mock(
-  import('@/platform/workspace/api/partnerNodePolicyApi'),
-  async (importOriginal) =>
-    ({
-      ...(await importOriginal<typeof PartnerNodePolicyApi>()),
-      getPartnerNodePolicy: mockGetPartnerNodePolicy,
-      getPartnerProviders: mockGetPartnerProviders,
-      updatePartnerNodePolicy: mockUpdatePartnerNodePolicy
-    }) satisfies typeof PartnerNodePolicyApi
+const PartnerNodePolicyApiError = vi.hoisted(
+  () =>
+    class PartnerNodePolicyApiError extends Error {
+      constructor(
+        public readonly status: number,
+        message: string,
+      ) {
+        super(message)
+        this.name = 'PartnerNodePolicyApiError'
+      }
+    },
 )
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/partnerNodePolicyApi'), () => ({
+  getPartnerNodePolicy: mockGetPartnerNodePolicy,
+  getPartnerProviders: mockGetPartnerProviders,
+  PartnerNodePolicyApiError,
+  updatePartnerNodePolicy: mockUpdatePartnerNodePolicy,
+}))
 
 const providers: PartnerProvider[] = [
   {
     id: 'openai',
     displayName: 'OpenAI (inc. Sora)',
-    nodeCategories: ['OpenAI', 'Sora']
+    nodeCategories: ['OpenAI', 'Sora'],
   },
   {
     id: 'route-only',
     displayName: 'Route only',
-    nodeCategories: []
-  }
+    nodeCategories: [],
+  },
 ]
 
 function activateWorkspace(id: string, type: 'personal' | 'team' = 'team') {
@@ -59,7 +59,7 @@ describe('partnerNodeGovernanceStore', () => {
   let store: ReturnType<typeof usePartnerNodeGovernanceStore> | undefined
 
   beforeEach(() => {
-    mockFlags.partnerNodeGovernanceEnabled = true
+    vi.mocked(useFeatureFlags().flags).partnerNodeGovernanceEnabled = true
     mockGetPartnerProviders.mockResolvedValue(providers)
     mockGetPartnerNodePolicy.mockResolvedValue(null)
     activateWorkspace('workspace-one')
@@ -73,7 +73,7 @@ describe('partnerNodeGovernanceStore', () => {
   it('loads the provider catalog and configured policy together', async () => {
     mockGetPartnerNodePolicy.mockResolvedValue({
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: false }]
+      providers: [{ providerId: 'openai', enabled: false }],
     } satisfies PartnerNodePolicy)
 
     store = await createLoadedStore()
@@ -94,7 +94,7 @@ describe('partnerNodeGovernanceStore', () => {
 
   it('hides governance when the backend reports an ineligible workspace', async () => {
     mockGetPartnerProviders.mockRejectedValue(
-      new PartnerNodePolicyApiError(403, 'Forbidden')
+      new PartnerNodePolicyApiError(403, 'Forbidden'),
     )
 
     store = await createLoadedStore()
@@ -105,7 +105,7 @@ describe('partnerNodeGovernanceStore', () => {
 
   it('keeps the catalog when only policy access is forbidden', async () => {
     mockGetPartnerNodePolicy.mockRejectedValue(
-      new PartnerNodePolicyApiError(403, 'Forbidden')
+      new PartnerNodePolicyApiError(403, 'Forbidden'),
     )
 
     store = await createLoadedStore()
@@ -120,12 +120,12 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     }
     const savedPolicy: PartnerNodePolicy = {
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: true }]
+      providers: [{ providerId: 'openai', enabled: true }],
     }
     mockUpdatePartnerNodePolicy.mockResolvedValue(savedPolicy)
     store = await createLoadedStore()
@@ -143,26 +143,26 @@ describe('partnerNodeGovernanceStore', () => {
       id: 'workspace-two',
       type: 'team',
       expectedStatus: 'unconfigured',
-      expectedWorkspaceId: 'workspace-two'
+      expectedWorkspaceId: 'workspace-two',
     },
     {
       id: 'personal-workspace',
       type: 'personal',
       expectedStatus: 'unconfigured',
-      expectedWorkspaceId: 'personal-workspace'
-    }
+      expectedWorkspaceId: 'personal-workspace',
+    },
   ] as const)(
     'clears saving state after switching to a $type workspace',
     async ({ id, type, expectedStatus, expectedWorkspaceId }) => {
       let resolveSave!: (policy: PartnerNodePolicy) => void
       const savedPolicy: PartnerNodePolicy = {
         enforcementEnabled: true,
-        providers: [{ providerId: 'openai', enabled: true }]
+        providers: [{ providerId: 'openai', enabled: true }],
       }
       mockUpdatePartnerNodePolicy.mockReturnValue(
         new Promise((resolve) => {
           resolveSave = resolve
-        })
+        }),
       )
       store = await createLoadedStore()
 
@@ -179,19 +179,19 @@ describe('partnerNodeGovernanceStore', () => {
 
       expect(store.governedWorkspaceId).toBe(expectedWorkspaceId)
       expect(store.policy).toBeNull()
-    }
+    },
   )
 
   it('ignores a save response after switching away and back', async () => {
     let resolveSave!: (policy: PartnerNodePolicy) => void
     const savedPolicy: PartnerNodePolicy = {
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: false }]
+      providers: [{ providerId: 'openai', enabled: false }],
     }
     mockUpdatePartnerNodePolicy.mockReturnValue(
       new Promise((resolve) => {
         resolveSave = resolve
-      })
+      }),
     )
     store = await createLoadedStore()
 
@@ -213,19 +213,19 @@ describe('partnerNodeGovernanceStore', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSave = resolve
-        })
+        }),
       )
       .mockResolvedValueOnce({
         enforcementEnabled: true,
-        providers: [{ providerId: 'openai', enabled: false }]
+        providers: [{ providerId: 'openai', enabled: false }],
       } satisfies PartnerNodePolicy)
     store = await createLoadedStore()
     const acceptedPolicy: PartnerNodePolicy = {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: true },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     }
 
     const savePromise = store.setEnforcementEnabled(true)
@@ -233,10 +233,9 @@ describe('partnerNodeGovernanceStore', () => {
     await store.loadPolicy()
 
     expect(store.isSaving).toBe(true)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     await store.setProviderEnabled('openai', false)
-    expect(consoleError).toHaveBeenCalledWith(
-      'Provider policy save already in progress'
+    expect(console.error).toHaveBeenCalledWith(
+      'Provider policy save already in progress',
     )
     const saveCallCount = mockUpdatePartnerNodePolicy.mock.calls.length
 
@@ -254,14 +253,14 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: true },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     }
     mockUpdatePartnerNodePolicy
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSave = resolve
-        })
+        }),
       )
       .mockResolvedValueOnce(acceptedPolicy)
     store = await createLoadedStore()
@@ -273,10 +272,9 @@ describe('partnerNodeGovernanceStore', () => {
     await vi.waitFor(() => expect(store?.status).toBe('unconfigured'))
 
     expect(store.isSaving).toBe(true)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     await store.setProviderEnabled('openai', false)
-    expect(consoleError).toHaveBeenCalledWith(
-      'Provider policy save already in progress'
+    expect(console.error).toHaveBeenCalledWith(
+      'Provider policy save already in progress',
     )
     expect(mockUpdatePartnerNodePolicy).toHaveBeenCalledOnce()
 
@@ -289,13 +287,13 @@ describe('partnerNodeGovernanceStore', () => {
     let resolveLoad!: (policy: PartnerNodePolicy | null) => void
     const savedPolicy: PartnerNodePolicy = {
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: true }]
+      providers: [{ providerId: 'openai', enabled: true }],
     }
     store = await createLoadedStore()
     mockGetPartnerNodePolicy.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveLoad = resolve
-      })
+      }),
     )
     mockUpdatePartnerNodePolicy.mockResolvedValue(savedPolicy)
 
@@ -305,7 +303,7 @@ describe('partnerNodeGovernanceStore', () => {
     expect(store.policy).toEqual(savedPolicy)
     resolveLoad({
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: false }]
+      providers: [{ providerId: 'openai', enabled: false }],
     })
     await loadPromise
 
@@ -314,7 +312,7 @@ describe('partnerNodeGovernanceStore', () => {
 
   it('creates the initial document when the first provider is changed', async () => {
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -324,8 +322,8 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     })
   })
 
@@ -334,11 +332,11 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: true },
-        { providerId: 'route-only', enabled: false }
-      ]
+        { providerId: 'route-only', enabled: false },
+      ],
     } satisfies PartnerNodePolicy)
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -348,18 +346,18 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: false }
-      ]
+        { providerId: 'route-only', enabled: false },
+      ],
     })
   })
 
   it('keeps a provider missing from an existing restricted policy disabled during a search-scoped bulk disable', async () => {
     mockGetPartnerNodePolicy.mockResolvedValue({
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: true }]
+      providers: [{ providerId: 'openai', enabled: true }],
     } satisfies PartnerNodePolicy)
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -369,14 +367,14 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: false }
-      ]
+        { providerId: 'route-only', enabled: false },
+      ],
     })
   })
 
   it('applies bulk changes to every catalog provider', async () => {
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -386,8 +384,8 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: false }
-      ]
+        { providerId: 'route-only', enabled: false },
+      ],
     })
   })
 
@@ -396,11 +394,11 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: false,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     } satisfies PartnerNodePolicy)
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -410,8 +408,8 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     })
   })
 
@@ -420,11 +418,11 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     } satisfies PartnerNodePolicy)
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -434,14 +432,14 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: false,
       providers: [
         { providerId: 'openai', enabled: false },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     })
   })
 
   it('creates the initial policy when enforcement changes', async () => {
     mockUpdatePartnerNodePolicy.mockImplementation(
-      async (nextPolicy: PartnerNodePolicy) => nextPolicy
+      async (nextPolicy: PartnerNodePolicy) => nextPolicy,
     )
     store = await createLoadedStore()
 
@@ -451,21 +449,21 @@ describe('partnerNodeGovernanceStore', () => {
       enforcementEnabled: true,
       providers: [
         { providerId: 'openai', enabled: true },
-        { providerId: 'route-only', enabled: true }
-      ]
+        { providerId: 'route-only', enabled: true },
+      ],
     })
   })
 
   it('reloads the catalog after an unknown-provider response', async () => {
     mockUpdatePartnerNodePolicy.mockRejectedValue(
-      new PartnerNodePolicyApiError(422, 'Unprocessable Entity')
+      new PartnerNodePolicyApiError(422, 'Unprocessable Entity'),
     )
     store = await createLoadedStore()
     mockGetPartnerProviders.mockClear()
     mockGetPartnerNodePolicy.mockClear()
 
     await expect(store.setEnforcementEnabled(true)).rejects.toEqual(
-      new PartnerNodePolicyApiError(422, 'Unprocessable Entity')
+      new PartnerNodePolicyApiError(422, 'Unprocessable Entity'),
     )
 
     expect(mockGetPartnerProviders).toHaveBeenCalledOnce()
@@ -474,7 +472,7 @@ describe('partnerNodeGovernanceStore', () => {
   })
 
   it('stays inactive when partner-provider governance is disabled', async () => {
-    mockFlags.partnerNodeGovernanceEnabled = false
+    vi.mocked(useFeatureFlags().flags).partnerNodeGovernanceEnabled = false
 
     store = usePartnerNodeGovernanceStore()
     await nextTick()
@@ -501,22 +499,22 @@ describe('partnerNodeGovernanceStore', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveFirst = resolve
-        })
+        }),
       )
       .mockResolvedValueOnce({
         enforcementEnabled: true,
-        providers: [{ providerId: 'openai', enabled: true }]
+        providers: [{ providerId: 'openai', enabled: true }],
       } satisfies PartnerNodePolicy)
     store = usePartnerNodeGovernanceStore()
     await vi.waitFor(() =>
-      expect(mockGetPartnerNodePolicy).toHaveBeenCalledTimes(1)
+      expect(mockGetPartnerNodePolicy).toHaveBeenCalledTimes(1),
     )
 
     activateWorkspace('workspace-two')
     await vi.waitFor(() => expect(store?.status).toBe('configured'))
     resolveFirst({
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: false }]
+      providers: [{ providerId: 'openai', enabled: false }],
     })
     await nextTick()
 

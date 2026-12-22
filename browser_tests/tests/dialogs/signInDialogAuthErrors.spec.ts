@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 /**
  * Firebase error codes beyond the generic `invalid-credential` case
@@ -13,11 +14,11 @@ import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixtu
  */
 test.describe('Sign In dialog — auth error codes', () => {
   test('shows the same neutral copy for a nonexistent account as a wrong password', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'EMAIL_NOT_FOUND'
+      message: 'EMAIL_NOT_FOUND',
     })
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -30,15 +31,15 @@ test.describe('Sign In dialog — auth error codes', () => {
 
     await expect(dialog.root).toBeVisible()
     await expect(
-      comfyPage.page.getByText('Invalid login credentials'),
-      'the same copy as a wrong password keeps sign-in from revealing whether an email has an account'
+      comfyPage.toast.withText('Invalid login credentials'),
+      'the same copy as a wrong password keeps sign-in from revealing whether an email has an account',
     ).toBeVisible()
   })
 
   test('reports a disabled account', async ({ comfyPage }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'USER_DISABLED'
+      message: 'USER_DISABLED',
     })
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -50,18 +51,18 @@ test.describe('Sign In dialog — auth error codes', () => {
     await dialog.signInButton.click()
 
     await expect(
-      comfyPage.page.getByText(
-        'This account has been disabled. Please contact support.'
-      )
+      comfyPage.toast.withText(
+        'This account has been disabled. Please contact support.',
+      ),
     ).toBeVisible()
   })
 
   test('reports rate limiting after repeated failed attempts', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'TOO_MANY_ATTEMPTS_TRY_LATER'
+      message: 'TOO_MANY_ATTEMPTS_TRY_LATER',
     })
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -73,18 +74,18 @@ test.describe('Sign In dialog — auth error codes', () => {
     await dialog.signInButton.click()
 
     await expect(
-      comfyPage.page.getByText(
-        'Too many login attempts. Please wait a moment and try again.'
-      )
+      comfyPage.toast.withText(
+        'Too many login attempts. Please wait a moment and try again.',
+      ),
     ).toBeVisible()
   })
 
   test('reports a duplicate email on sign-up instead of creating a second account', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignUpFailure({
       code: 400,
-      message: 'EMAIL_EXISTS'
+      message: 'EMAIL_EXISTS',
     })
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -97,15 +98,15 @@ test.describe('Sign In dialog — auth error codes', () => {
     await dialog.signUpButton.click()
 
     await expect(
-      comfyPage.page.getByText(
-        'An account with this email already exists. Try signing in instead.'
-      )
+      comfyPage.toast.withText(
+        enMessages.auth.errors['auth/email-already-in-use'],
+      ),
     ).toBeVisible()
     await expect(dialog.root).toBeVisible()
   })
 
   test('reports a dropped connection without claiming invalid credentials', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignInTransportFailure()
 
@@ -118,13 +119,13 @@ test.describe('Sign In dialog — auth error codes', () => {
     await dialog.signInButton.click()
 
     await expect(
-      comfyPage.page.getByText(
-        'Network error. Please check your connection and try again.'
-      )
+      comfyPage.toast.withText(
+        'Network error. Please check your connection and try again.',
+      ),
     ).toBeVisible()
     await expect(
       comfyPage.page.getByText('Invalid login credentials'),
-      'a dropped connection must not be misreported as bad credentials'
+      'a dropped connection must not be misreported as bad credentials',
     ).toBeHidden()
   })
 })

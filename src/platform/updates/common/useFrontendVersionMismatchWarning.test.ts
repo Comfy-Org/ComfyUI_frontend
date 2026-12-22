@@ -3,39 +3,26 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useToastStore } from '@/platform/updates/common/toastStore'
 import { useFrontendVersionMismatchWarning } from '@/platform/updates/common/useFrontendVersionMismatchWarning'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
 
 vi.mock(import('@/config'), () => ({
   default: {
     app_title: 'ComfyUI',
-    app_version: '1.0.0'
-  }
+    app_version: '1.0.0',
+  },
 }))
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    ui: {
-      settings: {
-        dispatchChange: vi.fn()
-      }
-    }
-  }
-}))
+vi.mock(import('@/scripts/app'))
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    getSettings: vi.fn(() => Promise.resolve({})),
-    storeSetting: vi.fn(() => Promise.resolve(undefined))
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function mountVersionWarning(
@@ -47,11 +34,11 @@ function mountVersionWarning(
       setup() {
         result = useFrontendVersionMismatchWarning(...options)
         return () => null
-      }
+      },
     },
     {
-      global: { plugins: [i18n] }
-    }
+      global: { plugins: [i18n] },
+    },
   )
 
   if (!result) throw new Error('Failed to mount version warning')
@@ -60,22 +47,18 @@ function mountVersionWarning(
 
 describe('useFrontendVersionMismatchWarning', () => {
   it('should not show warning when there is no version mismatch', () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
 
     // Mock no version mismatch
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(false)
 
     mountVersionWarning()
 
-    expect(addAlertSpy).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 
   it('should show warning immediately when immediate option is true and there is a mismatch', async () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
     const dismissWarningSpy = vi.spyOn(versionStore, 'dismissWarning')
 
     // Mock version mismatch
@@ -83,7 +66,7 @@ describe('useFrontendVersionMismatchWarning', () => {
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     mountVersionWarning({ immediate: true })
@@ -91,57 +74,38 @@ describe('useFrontendVersionMismatchWarning', () => {
     // For immediate: true, the watcher should fire immediately in onMounted
     await nextTick()
 
-    expect(addAlertSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Version Compatibility Warning')
-    )
-    expect(addAlertSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Frontend version 1.0.0 is outdated')
+    expect(useToast().warning).toHaveBeenCalledWith(
+      'Version Compatibility Warning',
+      {
+        description: expect.stringMatching(
+          /^Frontend version 1\.0\.0 is outdated.* Visit https:\/\/docs\.comfy\.org\//,
+        ),
+      },
     )
     // Should automatically dismiss the warning
     expect(dismissWarningSpy).toHaveBeenCalled()
   })
 
   it('should not show warning immediately when immediate option is false', async () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
 
     // Mock version mismatch
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(true)
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const result = mountVersionWarning({ immediate: false })
     await nextTick()
 
     // Should not show automatically
-    expect(addAlertSpy).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
 
     // But should show when called manually
     result.showWarning()
-    expect(addAlertSpy).toHaveBeenCalledOnce()
-  })
-
-  it('should call showWarning method manually', () => {
-    const toastStore = useToastStore()
-    const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
-    const dismissWarningSpy = vi.spyOn(versionStore, 'dismissWarning')
-
-    vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
-      type: 'outdated',
-      frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
-    })
-
-    const { showWarning } = mountVersionWarning()
-    showWarning()
-
-    expect(addAlertSpy).toHaveBeenCalledOnce()
-    expect(dismissWarningSpy).toHaveBeenCalled()
+    expect(useToast().warning).toHaveBeenCalledOnce()
   })
 
   it('should expose store methods and computed values', () => {
@@ -149,7 +113,7 @@ describe('useFrontendVersionMismatchWarning', () => {
 
     const mockDismissWarning = vi.fn()
     vi.spyOn(versionStore, 'dismissWarning').mockImplementation(
-      mockDismissWarning
+      mockDismissWarning,
     )
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(true)
     vi.spyOn(versionStore, 'hasVersionMismatch', 'get').mockReturnValue(true)
@@ -159,22 +123,20 @@ describe('useFrontendVersionMismatchWarning', () => {
     expect(result.shouldShowWarning.value).toBe(true)
     expect(result.hasVersionMismatch.value).toBe(true)
 
-    void result.dismissWarning()
+    result.dismissWarning()
     expect(mockDismissWarning).toHaveBeenCalled()
   })
 
   it('stops watching for mismatches after unmount', async () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
     const shouldShowWarning = ref(false)
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockImplementation(
-      () => shouldShowWarning.value
+      () => shouldShowWarning.value,
     )
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const { unmount } = mountVersionWarning({ immediate: true })
@@ -184,31 +146,27 @@ describe('useFrontendVersionMismatchWarning', () => {
     shouldShowWarning.value = true
     await nextTick()
 
-    expect(addAlertSpy).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 
   it('should not show warning when warningMessage is null', () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
 
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue(null)
 
     const { showWarning } = mountVersionWarning()
     showWarning()
 
-    expect(addAlertSpy).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 
   it('should only show warning once even if called multiple times', () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
 
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const { showWarning } = mountVersionWarning()
@@ -219,39 +177,46 @@ describe('useFrontendVersionMismatchWarning', () => {
     showWarning()
 
     // Should only have been called once
-    expect(addAlertSpy).toHaveBeenCalledTimes(1)
+    expect(useToast().warning).toHaveBeenCalledTimes(1)
   })
 
   it('should emit a separate alert for each outdated comfy package', () => {
-    const toastStore = useToastStore()
     const versionStore = useVersionCompatibilityStore()
-    const addAlertSpy = vi.spyOn(toastStore, 'addAlert')
 
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue(null)
     vi.spyOn(versionStore, 'packageWarningMessages', 'get').mockReturnValue([
       {
         name: 'comfyui-workflow-templates',
         installedVersion: '0.9.0',
-        requiredVersion: '0.9.5'
+        requiredVersion: '0.9.5',
       },
       {
         name: 'comfyui-embedded-docs',
         installedVersion: '0.4.0',
-        requiredVersion: '0.5.0'
-      }
+        requiredVersion: '0.5.0',
+      },
     ])
 
     const { showWarning } = mountVersionWarning()
     showWarning()
 
-    expect(addAlertSpy).toHaveBeenCalledTimes(2)
-    expect(addAlertSpy).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'Installed comfyui-workflow-templates version 0.9.0'
-      )
-    )
-    expect(addAlertSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Installed comfyui-embedded-docs version 0.4.0')
-    )
+    expect(vi.mocked(useToast().warning).mock.calls).toEqual([
+      [
+        'Version Compatibility Warning',
+        {
+          description: expect.stringMatching(
+            /^Installed comfyui-workflow-templates version 0\.9\.0 /,
+          ),
+        },
+      ],
+      [
+        'Version Compatibility Warning',
+        {
+          description: expect.stringMatching(
+            /^Installed comfyui-embedded-docs version 0\.4\.0 /,
+          ),
+        },
+      ],
+    ])
   })
 })

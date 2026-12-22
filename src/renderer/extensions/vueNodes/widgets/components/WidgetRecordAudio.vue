@@ -1,22 +1,20 @@
 <template>
   <div class="relative" @pointerdown.stop>
-    <div class="mb-4">
-      <Button
-        class="w-full border-0 bg-secondary-background text-base-foreground hover:bg-secondary-background-hover"
-        :disabled="isRecording || readonly"
-        @click="handleStartRecording"
-      >
-        {{ t('g.startRecording', 'Start Recording') }}
-        <i-lucide:mic class="ml-1" />
-      </Button>
-    </div>
+    <Button
+      class="mb-4 flex w-full border-0"
+      :disabled="isRecording || readonly"
+      @click="handleStartRecording"
+    >
+      {{ t('g.startRecording', 'Start Recording') }}
+      <i-lucide:mic class="ml-1" />
+    </Button>
     <div
       v-if="isRecording || isPlaying || recordedURL"
-      class="flex h-14 w-full min-w-0 items-center gap-2 rounded-lg bg-node-component-surface px-3 text-text-secondary"
+      class="flex h-14 w-full min-w-0 items-center gap-2 rounded-lg bg-node px-3 text-muted-foreground"
     >
       <!-- Recording Status -->
       <div class="flex shrink-0 items-center gap-1">
-        <span class="text-xs">
+        <span>
           {{
             isRecording
               ? t('g.listening', 'Listening...')
@@ -35,7 +33,7 @@
         <div
           v-for="(bar, index) in waveformBars"
           :key="index"
-          class="max-h-8 min-h-1 w-0.75 rounded-[1.5px] bg-text-secondary transition-all duration-100"
+          class="max-h-8 min-h-1 w-0.75 rounded-[1.5px] bg-muted-foreground transition-all duration-100"
           :style="{ height: bar.height + 'px' }"
           :title="`Bar ${index + 1}: ${bar.height}px`"
         />
@@ -48,7 +46,7 @@
         class="flex size-8 shrink-0 animate-pulse items-center justify-center rounded-full border-0 bg-smoke-500/33 transition-colors"
         @click="handleStopRecording"
       >
-        <div class="size-2.5 rounded-sm bg-danger-100" />
+        <div class="size-2.5 rounded-sm bg-destructive" />
       </button>
 
       <button
@@ -57,7 +55,7 @@
         class="flex size-8 shrink-0 items-center justify-center rounded-full border-0 bg-smoke-500/33 transition-colors"
         @click="handlePlayRecording"
       >
-        <i class="icon-[lucide--play] size-4 text-text-secondary" />
+        <i class="icon-[lucide--play]" />
       </button>
 
       <button
@@ -66,7 +64,7 @@
         class="flex size-8 shrink-0 items-center justify-center rounded-full border-0 bg-smoke-500/33 transition-colors"
         @click="handleStopPlayback"
       >
-        <i class="icon-[lucide--square] size-4 text-text-secondary" />
+        <i class="icon-[lucide--square]" />
       </button>
     </div>
     <audio
@@ -82,20 +80,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useIntervalFn } from '@vueuse/core'
-import { Button } from 'primevue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import { app } from '@/scripts/app'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAudioPlayback } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioPlayback'
+import { useAudioRecorder } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'
+import { useAudioWaveform } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'
+import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
 import { isDOMWidget } from '@/scripts/domWidget'
-import type { NodeId } from '@/types/nodeId'
-
-import { useAudioPlayback } from '../composables/audio/useAudioPlayback'
-import { useAudioRecorder } from '../composables/audio/useAudioRecorder'
-import { useAudioWaveform } from '../composables/audio/useAudioWaveform'
 import { formatTime } from '@/utils/formatUtil'
 
 const { t } = useI18n()
@@ -117,16 +113,14 @@ const recorder = useAudioRecorder({
     waveform.dispose()
   },
   onError: () => {
-    useToastStore().addAlert(
-      t('g.micPermissionDenied') || 'Microphone permission denied'
-    )
-  }
+    useToast().warning(t('g.micPermissionDenied'))
+  },
 })
 
 const waveform = useAudioWaveform({
   barCount: 18,
   minHeight: 4,
-  maxHeight: 32
+  maxHeight: 32,
 })
 
 const playback = useAudioPlayback(audioRef, {
@@ -135,7 +129,7 @@ const playback = useAudioPlayback(audioRef, {
     if (!isPlaying.value && !isRecording.value) {
       timer.value = Math.floor(duration)
     }
-  }
+  },
 })
 
 // Timer for recording
@@ -145,7 +139,7 @@ const { pause: pauseTimer, resume: resumeTimer } = useIntervalFn(
     timer.value += 1
   },
   1000,
-  { immediate: false }
+  { immediate: false },
 )
 
 // Destructure for template access
@@ -153,13 +147,9 @@ const { isRecording, recordedURL } = recorder
 const { waveformBars } = waveform
 const { isPlaying, audioElementKey } = playback
 
-// Computed for waveform animation
 const isWaveformActive = computed(() => isRecording.value || isPlaying.value)
 
-const litegraphNode = computed(() => {
-  if (!props.nodeId || !app.canvas.graph) return null
-  return app.canvas.graph.getNodeById(props.nodeId) as LGraphNode | null
-})
+const litegraphNode = useWidgetHostNode(() => props.nodeId)
 
 function handleRecordingComplete(blob: Blob) {
   // Create a widget-owned blob URL (independent of useAudioRecorder's

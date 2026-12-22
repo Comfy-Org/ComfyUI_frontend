@@ -1,7 +1,7 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const bookmarksSettingId = 'Comfy.NodeLibrary.Bookmarks.V2'
 const bookmarksCustomizationSettingId =
@@ -23,22 +23,57 @@ async function expectBookmarks(comfyPage: ComfyPage, bookmarks: string[]) {
 
 async function expectBookmarkCustomization(
   comfyPage: ComfyPage,
-  customization: BookmarkCustomizationMap
+  customization: BookmarkCustomizationMap,
 ) {
   await expect
     .poll(() =>
       comfyPage.settings.getSetting<BookmarkCustomizationMap>(
-        bookmarksCustomizationSettingId
-      )
+        bookmarksCustomizationSettingId,
+      ),
     )
     .toEqual(customization)
 }
 
 async function renameInlineFolder(comfyPage: ComfyPage, newName: string) {
-  const renameInput = comfyPage.page.locator('.editable-text input')
+  const renameInput = comfyPage.page.locator('input.editable-text')
   await expect(renameInput).toBeVisible()
   await renameInput.fill(newName)
   await renameInput.press('Enter')
+}
+
+async function holdNextBookmarksSave(page: Page) {
+  let holdRoute: (route: Route) => void = () => {}
+  const heldSave = new Promise<Route>((resolve) => {
+    holdRoute = resolve
+  })
+  await page.route(
+    `**/api/settings/${bookmarksSettingId}`,
+    (route) => holdRoute(route),
+    { times: 1 },
+  )
+  return { heldSave }
+}
+
+async function settingSaveAnswered(page: Page, settingId: string) {
+  await page.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' &&
+      r.url().endsWith(`/api/settings/${settingId}`),
+  )
+}
+
+async function startFolderRename(
+  comfyPage: ComfyPage,
+  folderName: string,
+  newName: string,
+) {
+  await comfyPage.menu.nodeLibraryTab
+    .getFolder(folderName)
+    .click({ button: 'right' })
+  await comfyPage.page
+    .getByRole('menuitem', { name: 'Rename', exact: true })
+    .click()
+  await renameInlineFolder(comfyPage, newName)
 }
 
 test.describe('Node library sidebar', () => {
@@ -46,8 +81,8 @@ test.describe('Node library sidebar', () => {
     initialSettings: {
       'Comfy.NodeLibrary.NewDesign': false,
       [bookmarksSettingId]: [],
-      [bookmarksCustomizationSettingId]: {}
-    }
+      [bookmarksCustomizationSettingId]: {},
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -62,8 +97,8 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('sampling').click()
 
     // Hover over a node to display the preview
-    const nodeSelector = tab.nodeSelector('KSampler (Advanced)')
-    await comfyPage.page.locator(nodeSelector).hover()
+    const node = tab.getNode('KSampler (Advanced)')
+    await node.hover()
 
     // Verify the preview is displayed
     await expect(tab.nodePreview).toBeVisible()
@@ -80,18 +115,16 @@ test.describe('Node library sidebar', () => {
     // Calculate the center position of the canvas
     const targetPosition = {
       x: canvasBoundingBox.x + canvasBoundingBox.width / 2,
-      y: canvasBoundingBox.y + canvasBoundingBox.height / 2
+      y: canvasBoundingBox.y + canvasBoundingBox.height / 2,
     }
 
-    await comfyPage.page
-      .locator(nodeSelector)
-      .dragTo(comfyPage.page.locator(canvasSelector), { targetPosition })
+    await node.dragTo(comfyPage.page.locator(canvasSelector), {
+      targetPosition,
+    })
     await comfyPage.nextFrame()
 
     // Verify the node is added to the canvas
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(count + 1)
+    await comfyPage.expectNodeCount(count + 1)
   })
 
   test('Bookmark node', async ({ comfyPage }) => {
@@ -100,7 +133,10 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('sampling').click()
 
     // Bookmark the node
-    await tab.getNode('KSampler (Advanced)').locator('.bookmark-button').click()
+    await tab
+      .getNode('KSampler (Advanced)')
+      .getByRole('button', { name: 'Bookmark' })
+      .click()
 
     // Verify the bookmark is added to the bookmarks tab
     await expectBookmarks(comfyPage, ['KSamplerAdvanced'])
@@ -108,9 +144,7 @@ test.describe('Node library sidebar', () => {
     await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(2)
 
     // Hover on the bookmark node to display the preview
-    await comfyPage.page
-      .locator('.node-lib-bookmark-tree-explorer .tree-leaf')
-      .hover()
+    await tab.getBookmarkedNode('KSampler (Advanced)').hover()
     await expect(tab.nodePreview).toBeVisible()
   })
 
@@ -133,7 +167,7 @@ test.describe('Node library sidebar', () => {
   test('Can add new bookmark folder', async ({ comfyPage }) => {
     const tab = comfyPage.menu.nodeLibraryTab
     await tab.newFolderButton.click()
-    const textInput = comfyPage.page.locator('.editable-text input')
+    const textInput = comfyPage.page.locator('input.editable-text')
     await textInput.waitFor({ state: 'visible' })
     await textInput.fill('New Folder')
     await textInput.press('Enter')
@@ -148,7 +182,7 @@ test.describe('Node library sidebar', () => {
 
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page.getByRole('menuitem', { name: 'New Folder' }).click()
-    const textInput = comfyPage.page.locator('.editable-text input')
+    const textInput = comfyPage.page.locator('input.editable-text')
     await textInput.waitFor({ state: 'visible' })
     await textInput.fill('bar')
     await textInput.press('Enter')
@@ -175,7 +209,7 @@ test.describe('Node library sidebar', () => {
 
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu-item-label:has-text("Rename")')
+      .getByRole('menuitem', { name: 'Rename', exact: true })
       .click()
     await renameInlineFolder(comfyPage, 'bar')
 
@@ -183,51 +217,55 @@ test.describe('Node library sidebar', () => {
   })
 
   test('Can add bookmark by dragging node to bookmark folder', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(bookmarksSettingId, ['foo/'])
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getFolder('foo')).toBeVisible()
     await tab.getFolder('model').click()
     await tab.getFolder('sampling').click()
-    await comfyPage.page.dragAndDrop(
-      tab.nodeSelector('KSampler (Advanced)'),
-      tab.folderSelector('foo')
-    )
+    await tab.getNode('KSampler (Advanced)').dragTo(tab.getFolder('foo'))
     await expectBookmarks(comfyPage, ['foo/', 'foo/KSamplerAdvanced'])
+    await expect(tab.getFolder('foo')).toHaveAttribute('aria-expanded', 'true')
   })
 
   test('Can add bookmark by clicking bookmark button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.nodeLibraryTab
     await tab.getFolder('model').click()
     await tab.getFolder('sampling').click()
-    await tab.getNode('KSampler (Advanced)').locator('.bookmark-button').click()
+    await tab
+      .getNode('KSampler (Advanced)')
+      .getByRole('button', { name: 'Bookmark' })
+      .click()
     await expectBookmarks(comfyPage, ['KSamplerAdvanced'])
   })
 
   test('Can unbookmark node (Top level bookmark)', async ({ comfyPage }) => {
     await comfyPage.settings.setSetting(bookmarksSettingId, [
-      'KSamplerAdvanced'
+      'KSamplerAdvanced',
     ])
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(1)
-    await tab.getNode('KSampler (Advanced)').locator('.bookmark-button').click()
+    await tab
+      .getNode('KSampler (Advanced)')
+      .getByRole('button', { name: 'Bookmark' })
+      .click()
     await expectBookmarks(comfyPage, [])
   })
 
   test('Can unbookmark node (Library node bookmark)', async ({ comfyPage }) => {
     await comfyPage.settings.setSetting(bookmarksSettingId, [
-      'KSamplerAdvanced'
+      'KSamplerAdvanced',
     ])
     const tab = comfyPage.menu.nodeLibraryTab
     await tab.getFolder('model').click()
     await tab.getFolder('sampling').click()
     await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(2)
     await tab
-      .getNodeInFolder('KSampler (Advanced)', 'sampling')
-      .locator('.bookmark-button')
+      .getNodeInParentFolder('KSampler (Advanced)', 'sampling')
+      .getByRole('button', { name: 'Bookmark' })
       .click()
     await expectBookmarks(comfyPage, [])
   })
@@ -239,7 +277,7 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page.getByLabel('Customize').click()
     const dialog = comfyPage.page.getByRole('dialog', {
-      name: 'Customize Folder'
+      name: 'Customize Folder',
     })
     // Select Folder icon (2nd button in Icon group)
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
@@ -255,9 +293,13 @@ test.describe('Node library sidebar', () => {
     await expectBookmarkCustomization(comfyPage, {
       'foo/': {
         icon: 'pi-folder',
-        color: '#007bff'
-      }
+        color: '#007bff',
+      },
     })
+    await expect(tab.getFolderIcon('foo')).toHaveCSS(
+      'color',
+      'rgb(0, 123, 255)',
+    )
   })
 
   // If color is left as default, it should not be saved
@@ -268,7 +310,7 @@ test.describe('Node library sidebar', () => {
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page.getByLabel('Customize').click()
     const dialog = comfyPage.page.getByRole('dialog', {
-      name: 'Customize Folder'
+      name: 'Customize Folder',
     })
     // Select Folder icon (2nd button in Icon group)
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
@@ -277,13 +319,13 @@ test.describe('Node library sidebar', () => {
     await comfyPage.nextFrame()
     await expectBookmarkCustomization(comfyPage, {
       'foo/': {
-        icon: 'pi-folder'
-      }
+        icon: 'pi-folder',
+      },
     })
   })
 
   test('Can customize bookmark color after interacting with color options', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Open customization dialog
     await comfyPage.settings.setSetting(bookmarksSettingId, ['foo/'])
@@ -293,14 +335,15 @@ test.describe('Node library sidebar', () => {
     await comfyPage.page.getByLabel('Customize').click()
 
     // Click a color option multiple times
-    const customColorOption = comfyPage.page.locator(
-      '.p-togglebutton-content > .pi-palette'
-    )
+    const customColorOption = comfyPage.page.getByRole('button', {
+      name: 'Custom',
+      exact: true,
+    })
     await customColorOption.click()
     await customColorOption.click()
 
     const dialog = comfyPage.page.getByRole('dialog', {
-      name: 'Customize Folder'
+      name: 'Customize Folder',
     })
     await dialog
       .locator('.color-customization-selector-container > button')
@@ -322,7 +365,7 @@ test.describe('Node library sidebar', () => {
         return (
           (
             await comfyPage.settings.getSetting<BookmarkCustomizationMap>(
-              bookmarksCustomizationSettingId
+              bookmarksCustomizationSettingId,
             )
           )['foo/']?.color ?? ''
         )
@@ -335,14 +378,14 @@ test.describe('Node library sidebar', () => {
     await comfyPage.settings.setSetting(bookmarksCustomizationSettingId, {
       'foo/': {
         icon: 'pi-folder',
-        color: '#007bff'
-      }
+        color: '#007bff',
+      },
     })
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getFolder('foo')).toBeVisible()
     await tab.getFolder('foo').click({ button: 'right' })
     await comfyPage.page
-      .locator('.p-contextmenu-item-label:has-text("Rename")')
+      .getByRole('menuitem', { name: 'Rename', exact: true })
       .click()
     await renameInlineFolder(comfyPage, 'bar')
     await comfyPage.nextFrame()
@@ -353,8 +396,8 @@ test.describe('Node library sidebar', () => {
             await comfyPage.settings.getSetting<string[]>(bookmarksSettingId),
           customization:
             await comfyPage.settings.getSetting<BookmarkCustomizationMap>(
-              bookmarksCustomizationSettingId
-            )
+              bookmarksCustomizationSettingId,
+            ),
         }
       })
       .toEqual({
@@ -362,9 +405,9 @@ test.describe('Node library sidebar', () => {
         customization: {
           'bar/': {
             icon: 'pi-folder',
-            color: '#007bff'
-          }
-        }
+            color: '#007bff',
+          },
+        },
       })
   })
 
@@ -373,8 +416,8 @@ test.describe('Node library sidebar', () => {
     await comfyPage.settings.setSetting(bookmarksCustomizationSettingId, {
       'foo/': {
         icon: 'pi-folder',
-        color: '#007bff'
-      }
+        color: '#007bff',
+      },
     })
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getFolder('foo')).toBeVisible()
@@ -389,11 +432,112 @@ test.describe('Node library sidebar', () => {
     await comfyPage.settings.setSetting(bookmarksSettingId, [
       'foo/',
       'foo/KSamplerAdvanced',
-      'KSampler'
+      'KSampler',
     ])
 
     const tab = comfyPage.menu.nodeLibraryTab
     await tab.nodeLibrarySearchBoxInput.fill('KSampler')
     await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(2)
+  })
+})
+
+test.describe('Node library bookmark folder edits while saving', () => {
+  const customization: BookmarkCustomizationMap = {
+    'foo/': { icon: 'pi-folder', color: '#007bff' },
+  }
+
+  test.use({
+    initialSettings: {
+      'Comfy.NodeLibrary.NewDesign': false,
+      [bookmarksSettingId]: ['foo/', 'baz/'],
+      [bookmarksCustomizationSettingId]: customization,
+    },
+  })
+
+  test.beforeEach(async ({ comfyPage }) => {
+    const tab = comfyPage.menu.nodeLibraryTab
+    await tab.open()
+    await expect(tab.getFolder('foo')).toBeVisible()
+    await expect(tab.getFolder('baz')).toBeVisible()
+  })
+
+  test('Refuses a second folder edit until the pending save settles', async ({
+    comfyPage,
+  }) => {
+    const tab = comfyPage.menu.nodeLibraryTab
+    const { heldSave } = await holdNextBookmarksSave(comfyPage.page)
+
+    await startFolderRename(comfyPage, 'foo', 'bar')
+    const renameSave = await heldSave
+
+    await test.step('Deleting another folder is refused with a toast', async () => {
+      await tab.getFolder('baz').click({ button: 'right' })
+      await comfyPage.page.getByLabel('Delete').click()
+
+      await expect(
+        comfyPage.toast.withText(
+          'Your bookmarks are still saving. Try again in a moment.',
+        ),
+      ).toBeVisible()
+      await expect(tab.getFolder('baz')).toBeVisible()
+      await expectBookmarks(comfyPage, ['bar/', 'baz/'])
+    })
+
+    await test.step('The same delete succeeds once the rename is saved', async () => {
+      const renameSaved = Promise.all([
+        settingSaveAnswered(comfyPage.page, bookmarksSettingId),
+        settingSaveAnswered(comfyPage.page, bookmarksCustomizationSettingId),
+      ])
+      await renameSave.fallback()
+      await renameSaved
+
+      await tab.getFolder('baz').click({ button: 'right' })
+      await comfyPage.page.getByLabel('Delete').click()
+
+      await expect(tab.getFolder('baz')).toHaveCount(0)
+      await expectBookmarks(comfyPage, ['bar/'])
+    })
+  })
+
+  test('Reverts a folder rename the server refuses and keeps its customization', async ({
+    comfyPage,
+  }) => {
+    const tab = comfyPage.menu.nodeLibraryTab
+    const { heldSave } = await holdNextBookmarksSave(comfyPage.page)
+
+    await startFolderRename(comfyPage, 'foo', 'bar')
+    const renameSave = await heldSave
+
+    await test.step('A 413 answer restores the old folder name', async () => {
+      const refusalReceived = settingSaveAnswered(
+        comfyPage.page,
+        bookmarksSettingId,
+      )
+      await renameSave.fulfill({ status: 413 })
+      await refusalReceived
+
+      await expect(tab.getFolder('foo')).toBeVisible()
+      await expect(tab.getFolder('bar')).toHaveCount(0)
+      await expect(tab.getFolderIcon('foo')).toHaveCSS(
+        'color',
+        'rgb(0, 123, 255)',
+      )
+      await expectBookmarks(comfyPage, ['foo/', 'baz/'])
+      await expectBookmarkCustomization(comfyPage, customization)
+    })
+
+    await test.step('Retrying the rename succeeds', async () => {
+      await startFolderRename(comfyPage, 'foo', 'bar')
+
+      await expect(tab.getFolder('bar')).toBeVisible()
+      await expect(tab.getFolderIcon('bar')).toHaveCSS(
+        'color',
+        'rgb(0, 123, 255)',
+      )
+      await expectBookmarks(comfyPage, ['bar/', 'baz/'])
+      await expectBookmarkCustomization(comfyPage, {
+        'bar/': { icon: 'pi-folder', color: '#007bff' },
+      })
+    })
   })
 })

@@ -1,25 +1,25 @@
+import type { GroupId } from '@comfyorg/graph-model/groupId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import * as colorUtil from '@comfyorg/shared-frontend-utils/colorUtil'
 import { afterEach, describe, expect, vi } from 'vitest'
+import { reactive } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { containsRect } from '@/lib/litegraph/src/measure'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import type { GroupId } from '@/types/groupId'
-import { toGroupId } from '@/types/groupId'
-import * as colorUtil from '@/utils/colorUtil'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { test } from './__fixtures__/testExtensions'
 
-vi.mock(import('@/utils/colorUtil'), async (importOriginal) => {
-  const actual = await importOriginal<typeof colorUtil>()
-  return { ...actual, readableTextColor: vi.fn(actual.readableTextColor) }
+vi.mock(import('@comfyorg/shared-frontend-utils/colorUtil'), {
+  spy: true,
 })
 
 function createMockContext() {
@@ -36,7 +36,7 @@ function createMockContext() {
     strokeStyle: '',
     globalAlpha: 1,
     textAlign: 'left' as CanvasTextAlign,
-    textBaseline: 'alphabetic' as CanvasTextBaseline
+    textBaseline: 'alphabetic' as CanvasTextBaseline,
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -165,7 +165,7 @@ describe('LGraphGroup', () => {
 
       const [x, y, width, height] = group.boundingRect
       expect([x, y, x + width, y + height].map((edge) => edge % 10)).toEqual([
-        0, 0, 0, 0
+        0, 0, 0, 0,
       ])
       expect(containsRect(group.boundingRect, content.boundingRect)).toBe(true)
     })
@@ -246,16 +246,16 @@ describe('group layout in layoutStore', () => {
     const group = addedGroup(graph, toGroupId(801))
 
     expect(
-      layoutStore.getGroupLayout(graph.rootGraph.id, toGroupId(801))
+      layoutStore.getGroupLayout(graph.rootGraph.id, toGroupId(801)),
     ).toEqual({
       id: toGroupId(801),
       position: { x: 100, y: 100 },
-      size: { width: 300, height: 200 }
+      size: { width: 300, height: 200 },
     })
 
     graph.remove(group)
     expect(
-      layoutStore.getGroupLayout(graph.rootGraph.id, toGroupId(801))
+      layoutStore.getGroupLayout(graph.rootGraph.id, toGroupId(801)),
     ).toBeNull()
   })
 
@@ -282,27 +282,27 @@ describe('group layout in layoutStore', () => {
     secondGroup.pos = [200, 300]
 
     expect(
-      layoutStore.getGroupLayout(firstGraph.id, SHARED_GROUP)?.position
+      layoutStore.getGroupLayout(firstGraph.id, SHARED_GROUP)?.position,
     ).toEqual({
       x: 20,
-      y: 30
+      y: 30,
     })
     expect(
-      layoutStore.getGroupLayout(secondGraph.id, SHARED_GROUP)?.position
+      layoutStore.getGroupLayout(secondGraph.id, SHARED_GROUP)?.position,
     ).toEqual({
       x: 200,
-      y: 300
+      y: 300,
     })
 
     firstGraph.remove(firstGroup)
     expect(layoutStore.getGroupLayout(firstGraph.id, SHARED_GROUP)).toBeNull()
     expect(
-      layoutStore.getGroupLayout(secondGraph.id, SHARED_GROUP)
+      layoutStore.getGroupLayout(secondGraph.id, SHARED_GROUP),
     ).not.toBeNull()
 
     firstGraph.clear()
     expect(
-      layoutStore.getGroupLayout(secondGraph.id, secondGroup.id)
+      layoutStore.getGroupLayout(secondGraph.id, secondGroup.id),
     ).not.toBeNull()
   })
 
@@ -320,9 +320,9 @@ describe('group layout in layoutStore', () => {
             id: g.id,
             title: 'reconfigured',
             bounding: [1, 2, 300, 200],
-            flags: {}
-          })
-      ]
+            flags: {},
+          }),
+      ],
     ]
 
     test.for(mutations)('%s', ([, mutate], { expect }) => {
@@ -334,7 +334,7 @@ describe('group layout in layoutStore', () => {
       expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
         id: group.id,
         position: { x: group.pos[0], y: group.pos[1] },
-        size: { width: group.size[0], height: group.size[1] }
+        size: { width: group.size[0], height: group.size[1] },
       })
     })
   })
@@ -347,7 +347,7 @@ describe('group layout in layoutStore', () => {
       graphId: graph.rootGraph.id,
       groupId: group.id,
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     group.pos = [11, 22]
@@ -379,7 +379,7 @@ describe('group layout in layoutStore', () => {
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,
       position: { x: group.pos[0], y: group.pos[1] },
-      size: { width: group.size[0], height: group.size[1] }
+      size: { width: group.size[0], height: group.size[1] },
     })
   })
 
@@ -405,21 +405,21 @@ describe('group layout in layoutStore', () => {
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,
       position: { x: 25, y: 100 },
-      size: { width: 300, height: 200 }
+      size: { width: 300, height: 200 },
     })
 
     group.size[1] = 450
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,
       position: { x: 25, y: 100 },
-      size: { width: 300, height: 450 }
+      size: { width: 300, height: 450 },
     })
 
     group._bounding.set([30, 40, 500, 600])
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,
       position: { x: 30, y: 40 },
-      size: { width: 500, height: 600 }
+      size: { width: 500, height: 600 },
     })
 
     group._bounding.pos[0] = 35
@@ -427,7 +427,7 @@ describe('group layout in layoutStore', () => {
     expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
       id: group.id,
       position: { x: 35, y: 40 },
-      size: { width: 500, height: 650 }
+      size: { width: 500, height: 650 },
     })
   })
 
@@ -445,7 +445,7 @@ describe('group layout in layoutStore', () => {
       graphId: graph.rootGraph.id,
       groupId: group.id,
       position: { x: 11, y: 12 },
-      size: { width: 410, height: 310 }
+      size: { width: 410, height: 310 },
     })
 
     expect(group.pos).toBe(pos)
@@ -466,5 +466,248 @@ describe('group layout in layoutStore', () => {
     group.pos = [75, 80]
 
     expect(groups.value.get(group.id)?.position).toEqual({ x: 75, y: 80 })
+  })
+})
+
+describe('geometry an extension cannot clobber', () => {
+  function attachedGroup(graph: LGraph, id: number) {
+    const group = new LGraphGroup('group', toGroupId(id))
+    graph.add(group)
+    return group
+  }
+
+  test('a JSON round-trip written back onto a graphless copy keeps geometry working', () => {
+    const graph = new LGraph()
+    const group = new LGraphGroup('group', toGroupId(810))
+    group.pos = [100, 100]
+    group.size = [300, 200]
+
+    Object.assign(group, JSON.parse(JSON.stringify(group)))
+    graph.add(group)
+    group.pos = [110, 120]
+
+    expect([...group.boundingRect]).toEqual([110, 120, 300, 200])
+    expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
+      id: group.id,
+      position: { x: 110, y: 120 },
+      size: { width: 300, height: 200 },
+    })
+  })
+
+  test('a JSON copy excluding graph keeps tracking and moving its existing children', () => {
+    const graph = new LGraph()
+    const group = new LGraphGroup('group', toGroupId(819))
+    group.pos = [100, 100]
+    group.size = [300, 200]
+    graph.add(group)
+    const node = new LGraphNode('inside')
+    node.pos = [150, 150]
+    node.size = [20, 20]
+    graph.add(node)
+    node.updateArea()
+    group.recomputeInsideNodes()
+
+    const copy: Record<string, unknown> = JSON.parse(JSON.stringify(group))
+    delete copy.graph
+    Object.assign(group, copy)
+
+    expect(group.nodes).toEqual([node])
+    expect(() => group.addNodes([node])).not.toThrow()
+
+    group.move(10, 20)
+
+    expect(group.children.has(node)).toBe(true)
+    expect([...node.pos]).toEqual([160, 170])
+  })
+
+  test.for([
+    ['a plain array', '_nodes', [{ id: 1, title: 'plain' }]],
+    ['an empty object', '_children', {}],
+    ['an array', '_children', []],
+    ['a plain object', '_nodes', {}],
+    ['a Set of unmovable items', '_children', new Set([{ id: 1 }])],
+    [
+      'a Set whose member throws on inspection',
+      '_children',
+      new Set([
+        {
+          get move(): never {
+            throw new Error('hostile member')
+          },
+        },
+      ]),
+    ],
+  ] as const)(
+    'assigning %s to %s keeps the live collection',
+    ([, property, assigned], { expect }) => {
+      const graph = new LGraph()
+      const group = attachedGroup(graph, 820)
+      const children = group.children
+      const nodes = group.nodes
+
+      expect(() => Object.assign(group, { [property]: assigned })).not.toThrow()
+
+      expect(group.children).toBe(children)
+      expect(group.nodes).toBe(nodes)
+      expect(console.warn).toHaveBeenCalledOnce()
+    },
+  )
+
+  test('a real array of nodes still replaces _nodes', () => {
+    const graph = new LGraph()
+    const group = attachedGroup(graph, 821)
+    const node = new LGraphNode('inside')
+    graph.add(node)
+
+    Object.assign(group, { _nodes: [node] })
+
+    expect(group.nodes).toEqual([node])
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
+  test.for([
+    ['bounds', [1, 2, 300, 400], [1, 2, 300, 400]],
+    ['_bounding', [1, 2, 300, 400], [1, 2, 300, 400]],
+    ['_pos', [1, 2], [1, 2, 140, 80]],
+    ['_size', [300, 400], [10, 10, 300, 400]],
+  ] as const)(
+    'assigning a plain array to %s updates the buffer instead of replacing it',
+    ([property, assigned, expected], { expect }) => {
+      const graph = new LGraph()
+      const group = attachedGroup(graph, 811)
+      const before: unknown = group[property]
+
+      Object.assign(group, { [property]: assigned })
+
+      expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
+        id: group.id,
+        position: { x: expected[0], y: expected[1] },
+        size: { width: expected[2], height: expected[3] },
+      })
+      expect(group[property]).toBe(before)
+      expect([...group.boundingRect]).toEqual(expected)
+      expect(group.serialize().bounding).toEqual(expected)
+      expect(console.warn).not.toHaveBeenCalled()
+    },
+  )
+
+  test("assigning another group's mutation view is copied, not refused", () => {
+    const graph = new LGraph()
+    const source = attachedGroup(graph, 822)
+    source.pos = [31, 32]
+    source.size = [330, 340]
+    const target = attachedGroup(graph, 823)
+    const targetView = target._bounding
+
+    Object.assign(target, { _bounding: source._bounding })
+
+    expect([...target.boundingRect]).toEqual([31, 32, 330, 340])
+    expect(target._bounding).toBe(targetView)
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
+  test('assigning a typed array is copied, not refused', () => {
+    const graph = new LGraph()
+    const group = attachedGroup(graph, 824)
+
+    Object.assign(group, { bounds: Float64Array.from([7, 8, 90, 100]) })
+
+    expect([...group.boundingRect]).toEqual([7, 8, 90, 100])
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
+  test.for([
+    ['null', 'bounds', null],
+    ['a string', '_bounding', 'nonsense'],
+    ['an empty object', '_pos', {}],
+    ['a null coordinate', '_bounding', [1, null, 300, 400]],
+    ['a symbol coordinate', '_bounding', [1, 2, Symbol('w'), 400]],
+    ['numeric strings', '_bounding', ['1', '2', '300', '400']],
+    ['a boolean coordinate', '_bounding', [true, 2, 300, 400]],
+    ['a NaN coordinate', '_size', [NaN, 400]],
+    ['an infinite coordinate', 'bounds', [1, 2, Infinity, 400]],
+    ['too few coordinates', '_bounding', [1, 2]],
+    [
+      'a throwing coordinate getter',
+      '_bounding',
+      {
+        0: 1,
+        get 1() {
+          throw new Error('Unreadable coordinate')
+        },
+        2: 300,
+        3: 400,
+      },
+    ],
+  ] as const)(
+    'assigning %s to %s leaves the geometry untouched',
+    ([, property, assigned], { expect }) => {
+      const graph = new LGraph()
+      const group = attachedGroup(graph, 812)
+      const view = group[property]
+
+      expect(() => Object.assign(group, { [property]: assigned })).not.toThrow()
+
+      expect(group[property]).toBe(view)
+      expect([...group.pos]).toEqual([10, 10])
+      expect([...group.size]).toEqual([140, 80])
+      expect([...group.boundingRect]).toEqual([10, 10, 140, 80])
+      expect(console.warn).toHaveBeenCalledOnce()
+    },
+  )
+
+  test.for([
+    'bounds',
+    '_pos',
+    '_size',
+    '_bounding',
+    '_nodes',
+    '_children',
+  ] as const)(
+    '%s keeps the descriptor shape the ecosystem already sees',
+    (property, { expect }) => {
+      const group = new LGraphGroup('group', toGroupId(813))
+
+      expect(Object.getOwnPropertyDescriptor(group, property)).toMatchObject({
+        enumerable: true,
+        configurable: true,
+      })
+      expect(Object.keys(group)).toContain(property)
+    },
+  )
+
+  test('a refused write is reported once per group, not once per process', () => {
+    const graph = new LGraph()
+    const first = attachedGroup(graph, 816)
+    const second = attachedGroup(graph, 817)
+
+    Object.assign(first, { bounds: 'nonsense' })
+    Object.assign(first, { _bounding: 'nonsense again' })
+    Object.assign(second, { _pos: 'nonsense' })
+
+    expect(console.warn).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(console.warn).mock.calls[0][0]).toContain('bounds')
+  })
+
+  test('geometry reads and writes through a reactive proxy', () => {
+    const graph = new LGraph()
+    const group = attachedGroup(graph, 814)
+    const reactiveGroup = reactive(group)
+    const view = group._bounding
+
+    group.pos = [60, 70]
+
+    expect([...reactiveGroup.boundingRect]).toEqual([60, 70, 140, 80])
+    expect([...reactiveGroup.pos]).toEqual([60, 70])
+    expect([...reactiveGroup._bounding]).toEqual([60, 70, 140, 80])
+
+    Object.assign(reactiveGroup, { _bounding: [1, 2, 300, 400] })
+
+    expect(group._bounding).toBe(view)
+    expect(layoutStore.getGroupLayout(graph.rootGraph.id, group.id)).toEqual({
+      id: group.id,
+      position: { x: 1, y: 2 },
+      size: { width: 300, height: 400 },
+    })
   })
 })

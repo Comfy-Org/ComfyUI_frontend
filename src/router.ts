@@ -1,33 +1,70 @@
+import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
+import { delay, omit } from 'es-toolkit'
+import { computed, ref, watch } from 'vue'
 import {
   createRouter,
   createWebHashHistory,
-  createWebHistory
+  createWebHistory,
 } from 'vue-router'
-import type { RouteLocationNormalized } from 'vue-router'
+import type {
+  LocationQueryRaw,
+  NavigationGuardReturn,
+  RouteLocationNormalized,
+  Router,
+} from 'vue-router'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { isCloud, isDesktop } from '@/platform/distribution/types'
-import { useTelemetry } from '@/platform/telemetry'
-import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
-import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
-
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import type { CloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import {
+  readsSignedInWebSession,
+  useCloudWebSessionStore,
+} from '@/platform/auth/session/cloudWebSessionStore'
+import { hasPendingInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
+import {
+  hasRecentSsoReentry,
+  markSsoReentry,
+  readSsoHint,
+} from '@/platform/auth/session/ssoReentryStorage'
+import {
+  isWorkspaceSsoReturn,
+  needsWorkspaceAccountChoice,
+  requireWorkspaceAccountChoice,
+  settleWorkspaceSsoReturn,
+  WORKSPACE_SSO_RETURN_PARAM,
+} from '@/platform/auth/session/workspaceSignInHandoff'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
+import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
-import { installDesktopLoginRedemption } from '@/platform/cloud/onboarding/desktopLoginRedemption'
+import {
+  hasPendingDesktopLoginCode,
+  installDesktopLoginRedemption,
+} from '@/platform/cloud/onboarding/desktopLoginRedemption'
+import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import {
+  admitSignedOutPreview,
+  isSignedOutPreview,
+  leaveForSignedInShare,
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
+import { isCloud, isDesktop } from '@/platform/distribution/types'
+import { useUserStore } from '@/platform/localUsers/userStore'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
-
-const cloudOnboardingRoutes = isCloud
-  ? (await import('./platform/cloud/onboarding/onboardingCloudRoutes'))
-      .cloudOnboardingRoutes
-  : []
-
-const isFileProtocol = window.location.protocol === 'file:'
+import { useDialogStore } from '@/stores/dialogStore'
+import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 /**
  * Determine base path for the router.
@@ -42,126 +79,111 @@ function getBasePath(): string {
   return window.location.pathname
 }
 
-const basePath = getBasePath()
-
 function trackPageView(): void {
   useTelemetry()?.trackPageView(document.title, {
-    path: window.location.href
+    path: window.location.href,
   })
 }
 
-const router = createRouter({
-  history: isFileProtocol
-    ? createWebHashHistory()
-    : // Base path must be specified to ensure correct relative paths
-      // Example: For URL 'http://localhost:7801/ComfyBackendDirect',
-      // we need this base path or assets will incorrectly resolve from 'http://localhost:7801/'
-      createWebHistory(basePath),
-  routes: [
-    ...(isCloud ? cloudOnboardingRoutes : []),
-    {
-      path: '/',
-      component: LayoutDefault,
-      children: [
-        {
-          path: '',
-          name: 'GraphView',
-          component: () => import('@/views/GraphView.vue'),
-          beforeEnter: async (_to, _from, next) => {
-            // Then check user store
-            const userStore = useUserStore()
-            await userStore.initialize()
-            if (userStore.needsLogin) {
-              next('/user-select')
-            } else {
-              next()
-            }
-          }
-        },
-        {
-          path: 'user-select',
-          name: 'UserSelectView',
-          component: () => import('@/views/UserSelectView.vue')
-        }
-      ]
+/** Creates the app router with its routes and navigation guards. */
+export async function createAppRouter(): Promise<Router> {
+  const cloudOnboardingRoutes = isCloud
+    ? (await import('./platform/cloud/onboarding/onboardingCloudRoutes'))
+        .cloudOnboardingRoutes
+    : []
+
+  const router = createRouter({
+    history:
+      window.location.protocol === 'file:'
+        ? createWebHashHistory()
+        : createWebHistory(getBasePath()),
+    routes: [
+      ...cloudOnboardingRoutes,
+      {
+        path: '/',
+        component: LayoutDefault,
+        children: [
+          {
+            path: '',
+            name: 'GraphView',
+            component: () =>
+              bootstrapTracer.settle(
+                'bootstrap/graph-view-chunk',
+                () => import('@/views/GraphView.vue'),
+              ),
+            beforeEnter: async () => {
+              const userStore = useUserStore()
+              await userStore.initialize()
+              if (userStore.needsLogin) return '/user-select'
+            },
+          },
+          {
+            path: 'user-select',
+            name: 'UserSelectView',
+            component: () => import('@/platform/localUsers/UserSelectView.vue'),
+          },
+        ],
+      },
+      { path: '/:pathMatch(.*)*', redirect: unmatchedRouteRedirect },
+    ],
+
+    scrollBehavior(_to, _from, savedPosition) {
+      if (savedPosition) {
+        return savedPosition
+      } else {
+        return { top: 0 }
+      }
     },
-    { path: '/:pathMatch(.*)*', redirect: unmatchedRouteRedirect }
-  ],
+  })
 
-  scrollBehavior(_to, _from, savedPosition) {
-    if (savedPosition) {
-      return savedPosition
-    } else {
-      return { top: 0 }
-    }
-  }
-})
+  installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
 
-installPreservedQueryTracker(router, [
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.TEMPLATE,
-    keys: ['template', 'source', 'mode']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.SHARE,
-    keys: ['share']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.INVITE,
-    keys: ['invite']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.CREATE_WORKSPACE,
-    keys: ['create_workspace']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.OAUTH,
-    keys: ['oauth_request_id']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.PRICING,
-    keys: ['pricing', 'stop', 'cycle'],
-    requiredKey: 'pricing'
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.TOPUP,
-    keys: ['topup']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.SETTINGS,
-    keys: ['settings']
-  },
-  {
-    namespace: PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN,
-    keys: ['desktop_login_code'],
-    stripAfterCapture: true
-  }
+  router.beforeEach((to) => {
+    captureOAuthRequestId(to.query)
+  })
+
+  router.afterEach(() => {
+    trackPageView()
+  })
+
+  if (isCloud) installCloudAuthGuards(router)
+
+  return router
+}
+
+const PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS = 3_000
+const WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS = 15_000
+const DESKTOP_ACCOUNT_LOOKUP_TIMEOUT_MS = 3_000
+const AUTHORITATIVE_CONFIG_STATES = new Set(['anonymous', 'authenticated'])
+const RECOVERING_SESSION_PHASES = new Set([
+  'reading',
+  'retry_wait',
+  'restoring',
 ])
 
-router.beforeEach((to, _from, next) => {
-  captureOAuthRequestId(to.query)
-  next()
-})
-
-router.afterEach(() => {
-  trackPageView()
-})
-
-if (isCloud) {
-  const { flags } = useFeatureFlags()
-  const PUBLIC_ROUTE_NAMES = new Set([
+function installCloudAuthGuards(router: Router): void {
+  const WORKSPACE_ACCOUNT_AUTH_ROUTES = new Set([
     'cloud-login',
     'cloud-signup',
     'cloud-forgot-password',
+  ])
+  const STATIC_PUBLIC_ROUTE_NAMES = new Set([
+    'cloud-sorry-contact-support',
+    'cloud-account-deleted',
+  ])
+  const PUBLIC_ROUTE_NAMES = new Set([
+    ...WORKSPACE_ACCOUNT_AUTH_ROUTES,
+    ...STATIC_PUBLIC_ROUTE_NAMES,
+    'cloud-workspace-account',
     'cloud-oauth-consent',
-    'cloud-sorry-contact-support'
   ])
   const PUBLIC_ROUTE_PATHS = new Set([
     '/cloud/login',
     '/cloud/signup',
     '/cloud/forgot-password',
     '/oauth/consent',
-    '/cloud/sorry-contact-support'
+    '/cloud/sorry-contact-support',
+    '/cloud/account-deleted',
   ])
 
   function isPublicRoute(to: RouteLocationNormalized) {
@@ -170,104 +192,407 @@ if (isCloud) {
     const path = to.path
     return PUBLIC_ROUTE_PATHS.has(path)
   }
-  // Global authentication guard
-  router.beforeEach(async (to, _from, next) => {
-    const authStore = useAuthStore()
-
-    // Wait for Firebase auth to initialize
-    // Timeout after 16 seconds
-    if (!authStore.isInitialized) {
-      try {
-        const { isInitialized } = storeToRefs(authStore)
-        await until(isInitialized).toBe(true, { timeout: 16_000 })
-      } catch (error) {
-        console.error('Auth initialization failed:', error)
-        return next({ name: 'cloud-auth-timeout' })
+  async function publicRouteSignIn(): Promise<CloudSignIn> {
+    return Promise.race([
+      cloudSignIn(),
+      delay(PUBLIC_ROUTE_SIGN_IN_TIMEOUT_MS).then(() => 'signed_out' as const),
+    ])
+  }
+  async function workspaceSsoSignIn(): Promise<CloudSignIn> {
+    return Promise.race([
+      cloudSignIn({ requireWebSession: true }),
+      delay(WORKSPACE_SSO_SIGN_IN_TIMEOUT_MS).then(() => 'pending' as const),
+    ])
+  }
+  async function signInOrCurrentUser(
+    check: () => Promise<CloudSignIn>,
+  ): Promise<CloudSignIn> {
+    try {
+      return await check()
+    } catch (error) {
+      reportError(error, {
+        surface: 'auth',
+        errorType: 'cloud_sign_in_check_failed',
+        level: 'warning',
+      })
+      const { useCurrentUser } =
+        await import('@/platform/auth/composables/useCurrentUser')
+      return useCurrentUser().isLoggedIn.value ? 'signed_in' : 'signed_out'
+    }
+  }
+  function recoverWorkspaceSso(
+    to: RouteLocationNormalized,
+    query: LocationQueryRaw,
+    signIn: CloudSignIn,
+    ssoError: ReturnType<typeof readSsoError>,
+  ): NavigationGuardReturn {
+    const isAuthRoute = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    const destination = isAuthRoute
+      ? (getSafePreviousFullPath(to.query) ?? '/')
+      : router.resolve({ path: to.path, query, hash: to.hash }).fullPath
+    const previousFullPath = encodeURIComponent(destination)
+    if (ssoError && !isAuthRoute) {
+      return {
+        name: 'cloud-login',
+        query: { previousFullPath, switchAccount: 'true', sso_error: ssoError },
+        replace: true,
       }
     }
+    if (signIn === 'pending' && !ssoError) {
+      return {
+        name: 'cloud-workspace-account',
+        query: { previousFullPath },
+        replace: true,
+      }
+    }
+  }
+  const watchedSessions = new WeakSet<object>()
+  /** Closes the signed-in tab's dialogs and re-runs this guard on the current route, which then sends the tab to sign-in. */
+  function rerouteWhenSignedOutElsewhere(): void {
+    const webSession = useCloudWebSessionStore()
+    if (watchedSessions.has(webSession)) return
+    watchedSessions.add(webSession)
+    webSession.onSignedOutElsewhere(() => {
+      const dialogs = useDialogStore()
+      dialogs.dialogStack
+        .map(({ key }) => key)
+        .forEach((key) => dialogs.closeDialog({ key }))
+      const { path, query, hash } = router.currentRoute.value
+      void router.replace({ path, query, hash, force: true })
+    })
+  }
+  const watchedAccounts = new WeakSet<object>()
+  function rerouteWhenAccountLeaves(): void {
+    const authStore = useAuthStore()
+    if (watchedAccounts.has(authStore)) return
+    watchedAccounts.add(authStore)
+    const apiKeyAuthStore = useApiKeyAuthStore()
+    const webSession = useCloudWebSessionStore()
+    const remoteConfigStore = useRemoteConfigStore()
+    const { flags: accountFlags } = useFeatureFlags()
+    const account = computed(() => {
+      if (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
+        return 'signed_in'
+      return RECOVERING_SESSION_PHASES.has(webSession.state.phase)
+        ? 'recovering'
+        : 'signed_out'
+    })
+    let hadAccount = false
+    let rerouteEnabled = false
+    let lastUid: string | undefined
+    watch(
+      [
+        account,
+        () => accountFlags.signedOutRerouteEnabled,
+        () => remoteConfigStore.loadState,
+        () => authStore.currentUser?.uid,
+        () => isSignedOutPreview(),
+      ],
+      ([state, enabled, configState, uid]) => {
+        if (uid && lastUid && uid !== lastUid) rerouteEnabled = false
+        if (uid) lastUid = uid
+        if (state === 'signed_in') {
+          if (leaveForSignedInShare()) return
+          hadAccount = true
+          if (enabled || AUTHORITATIVE_CONFIG_STATES.has(configState))
+            rerouteEnabled = enabled
+        }
+        if (state !== 'signed_out' || !hadAccount) return
+        hadAccount = false
+        const reroute = rerouteEnabled
+        rerouteEnabled = false
+        const { path, query, hash, meta } = router.currentRoute.value
+        if (!reroute || !meta.requiresAuth) return
+        void router.replace({ path, query, hash, force: true })
+      },
+      { immediate: true },
+    )
+  }
+  /** A lapsed SSO session goes back through its identity provider, once per tab per window. */
+  function sendToSignIn(
+    to: RouteLocationNormalized,
+    query: LocationQueryRaw,
+  ): NavigationGuardReturn {
+    const { flags } = useFeatureFlags()
+    const ssoError = flags.ssoEnabled
+      ? readSsoError(to.query.sso_error)
+      : undefined
+    const reentry = decideSsoReentry({
+      ssoEnabled: flags.ssoEnabled,
+      sessionEnd: useCloudWebSessionStore().sessionEnd(),
+      hint: readSsoHint(),
+      attempt: ssoError ? 'failed' : hasRecentSsoReentry() ? 'recent' : 'none',
+    })
+    if (reentry.kind === 'sso-redirect' && markSsoReentry()) {
+      trackSsoRequiredShown('cloud_app', 'session_expired', 'redirect')
+      window.location.assign(
+        ssoStartUrl({
+          email: reentry.email,
+          returnTo: withSafeExtensionBootPath(to.fullPath),
+          origin: window.location.origin,
+        }),
+      )
+      return false
+    }
+    return {
+      name: 'cloud-login',
+      query: {
+        ...query,
+        ...(reentry.kind !== 'login' && SSO_ENTRY_OPEN_QUERY),
+        ...(ssoError && { sso_error: ssoError }),
+      },
+    }
+  }
 
-    // Pass authenticated users
-    const authHeader = await authStore.getAuthHeader()
-    const isLoggedIn = !!authHeader
+  let latestNavigation = 0
+  router.beforeEach(async (to, from) => {
+    const navigation = ++latestNavigation
+    if (to.name === 'cloud-auth-timeout') return
+
+    rerouteWhenSignedOutElsewhere()
+    rerouteWhenAccountLeaves()
+    const authStore = useAuthStore()
+    const ssoReturn = to.query[WORKSPACE_SSO_RETURN_PARAM]
+    const workspaceSsoReturn = isWorkspaceSsoReturn(ssoReturn)
+    const webSession = useCloudWebSessionStore()
+
+    if (
+      !authStore.isInitialized &&
+      !workspaceSsoReturn &&
+      !authStore.signedInWithSso
+    ) {
+      const isInteractiveAccountRoute =
+        WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name)) &&
+        to.query.switchAccount === 'true'
+      const isPendingAccountChoice =
+        to.name === 'cloud-workspace-account' &&
+        needsWorkspaceAccountChoice() &&
+        !hasPendingInteractiveSignIn()
+      if (
+        isInteractiveAccountRoute ||
+        isPendingAccountChoice ||
+        STATIC_PUBLIC_ROUTE_NAMES.has(String(to.name))
+      )
+        return
+
+      try {
+        const ssoCookieReady = ref(false)
+        if (useFeatureFlags().flags.ssoEnabled) {
+          void readsSignedInWebSession({ requireSso: true }).then(
+            (signedIn) => {
+              ssoCookieReady.value = signedIn && !hasPendingInteractiveSignIn()
+            },
+            () => undefined,
+          )
+        }
+        await until(
+          () =>
+            authStore.isInitialized ||
+            authStore.signedInWithSso ||
+            ssoCookieReady.value,
+        ).toBe(true, {
+          timeout: 16_000,
+          throwOnTimeout: to.name !== 'cloud-oauth-consent',
+        })
+      } catch (error) {
+        if (navigation !== latestNavigation) return
+        console.error('Auth initialization failed:', error)
+        const destination = WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+          ? getSafePreviousFullPath(to.query)
+          : to.fullPath
+        return {
+          name: 'cloud-auth-timeout',
+          query: destination
+            ? { previousFullPath: encodeURIComponent(destination) }
+            : undefined,
+          replace: true,
+        }
+      }
+    }
+    if (navigation !== latestNavigation) return
+
+    const ssoError = readSsoError(to.query.sso_error)
+    let signIn = await signInOrCurrentUser(() => {
+      if (workspaceSsoReturn) return workspaceSsoSignIn()
+      return isPublicRoute(to) ? publicRouteSignIn() : cloudSignIn()
+    })
+    if (navigation !== latestNavigation) return
+    if (to.query.desktop_open_cloud === '1') {
+      const query = omit(to.query, ['desktop_open_cloud'])
+      const path =
+        to.name === 'cloud-user-check' && query.workspace ? '/' : to.path
+      if (path === '/' && query.workspace && !query.deployment)
+        query.workspace_open = '1'
+      const launchRoute = {
+        path,
+        query,
+        hash: to.hash,
+        replace: true,
+      }
+      const destination =
+        path === to.path
+          ? launchRoute
+          : {
+              name: 'cloud-user-check',
+              query: {
+                previousFullPath: encodeURIComponent(
+                  router.resolve(launchRoute).fullPath,
+                ),
+              },
+              replace: true,
+            }
+      const desktop = window.__comfyDesktop2?.Auth
+      if (desktop?.getCloudLaunchAccount && signIn !== 'signed_out') {
+        const desktopAccount = await Promise.race([
+          desktop.getCloudLaunchAccount().catch(() => null),
+          delay(DESKTOP_ACCOUNT_LOOKUP_TIMEOUT_MS).then(() => null),
+        ])
+        if (navigation !== latestNavigation) return
+        if (
+          signIn !== 'signed_in' ||
+          desktopAccount === null ||
+          desktopAccount !== (webSession.signedInUser?.id ?? authStore.userId)
+        ) {
+          requireWorkspaceAccountChoice()
+          return {
+            name: 'cloud-workspace-account',
+            query: {
+              desktopLaunch: '1',
+              previousFullPath: encodeURIComponent(
+                router.resolve(destination).fullPath,
+              ),
+            },
+            replace: true,
+          }
+        }
+      }
+      return destination
+    }
+    if (ssoReturn) {
+      settleWorkspaceSsoReturn(
+        ssoReturn,
+        to.query.sso_error,
+        signIn === 'signed_in' ? webSession.signedInUser : undefined,
+      )
+      const query = omit(to.query, [WORKSPACE_SSO_RETURN_PARAM, 'sso_error'])
+      if (workspaceSsoReturn) {
+        const recovery = recoverWorkspaceSso(to, query, signIn, ssoError)
+        if (recovery) return recovery
+      }
+      return {
+        path: to.path,
+        query: omit(to.query, [WORKSPACE_SSO_RETURN_PARAM]),
+        hash: to.hash,
+        replace: true,
+      }
+    }
+    if (to.name === 'cloud-workspace-account') {
+      return needsWorkspaceAccountChoice()
+        ? undefined
+        : (getSafePreviousFullPath(to.query) ?? '/')
+    }
+    if (
+      needsWorkspaceAccountChoice() &&
+      !WORKSPACE_ACCOUNT_AUTH_ROUTES.has(String(to.name))
+    ) {
+      return {
+        name: 'cloud-workspace-account',
+        replace: true,
+        query: { previousFullPath: encodeURIComponent(to.fullPath) },
+      }
+    }
+    if (signIn === 'pending' && !isPublicRoute(to)) {
+      signIn = await signInOrCurrentUser(async () => {
+        await useCloudWebSessionStore().whenDecided()
+        return cloudSignIn()
+      })
+    }
+    const needsFirebaseForDesktopCode =
+      signIn === 'signed_in' &&
+      authStore.currentUser === null &&
+      !authStore.signedInWithSso &&
+      hasPendingDesktopLoginCode()
+    const isLoggedIn = signIn === 'signed_in' && !needsFirebaseForDesktopCode
     preserveLoggedOutShareAuthAttribution(to.query, isLoggedIn)
 
-    // Allow public routes
     if (isPublicRoute(to)) {
-      return next()
+      removeShareSnapshot()
+      return
     }
 
-    // Special handling for user-check
-    // These routes need auth but handle their own routing logic
     if (to.name === 'cloud-user-check') {
       if (to.meta.requiresAuth && !isLoggedIn) {
-        return next({ name: 'cloud-login' })
-      }
-      return next()
-    }
-
-    // Prevent redirect loop when coming from user-check
-    if (_from.name === 'cloud-user-check' && to.path === '/') {
-      return next()
-    }
-
-    const query =
-      to.fullPath === '/'
-        ? undefined
-        : { previousFullPath: encodeURIComponent(to.fullPath) }
-
-    // Check if route requires authentication
-    if (to.meta.requiresAuth && !isLoggedIn) {
-      return next({
-        name: 'cloud-login',
-        query
-      })
-    }
-
-    // Handle other protected routes
-    if (!isLoggedIn) {
-      // For Electron, use dialog
-      if (isDesktop) {
-        const dialogService = useDialogService()
-        const loginSuccess = await dialogService.showSignInDialog()
-        return loginSuccess ? next() : next(false)
-      }
-
-      // For web, redirect to login
-      return next({
-        name: 'cloud-login',
-        query
-      })
-    }
-
-    // User is logged in - check if they need onboarding (when enabled)
-    // For root path, check actual user status to handle waitlisted users
-    if (!isDesktop && to.path === '/') {
-      if (!flags.onboardingSurveyEnabled) {
-        return next()
-      }
-      // Import auth functions dynamically to avoid circular dependency
-      const { getSurveyCompletedStatus } =
-        await import('@/platform/cloud/onboarding/auth')
-      try {
-        // Check user's actual status
-        const surveyCompleted = await getSurveyCompletedStatus()
-
-        // Survey is required for all users (when feature flag enabled)
-        if (!surveyCompleted) {
-          return next({ name: 'cloud-survey' })
+        return {
+          name: 'cloud-login',
+          query: {
+            ...(getSafePreviousFullPath(to.query) && {
+              previousFullPath: encodeURIComponent(to.fullPath),
+            }),
+            ...(needsFirebaseForDesktopCode && { switchAccount: 'true' }),
+          },
         }
-      } catch (error) {
-        console.error('Failed to check user status:', error)
-        // On error, redirect to user-check as fallback
-        return next({ name: 'cloud-user-check' })
+      }
+      return
+    }
+
+    if (from.name === 'cloud-user-check' && to.path === '/') {
+      return
+    }
+
+    const query = {
+      ...(to.fullPath !== '/' && {
+        previousFullPath: encodeURIComponent(to.fullPath),
+      }),
+      ...(needsFirebaseForDesktopCode && { switchAccount: 'true' }),
+    }
+
+    if (
+      !isLoggedIn &&
+      to.path === '/' &&
+      (isSignedOutPreview() || (await admitSignedOutPreview(to.query)))
+    ) {
+      return
+    }
+    removeShareSnapshot()
+
+    if (to.meta.requiresAuth && !isLoggedIn) {
+      return sendToSignIn(to, query)
+    }
+
+    if (!isLoggedIn) {
+      if (isDesktop) {
+        const loginSuccess = await useAuthDialogs().showSignInDialog()
+        return loginSuccess
+      }
+
+      return sendToSignIn(to, query)
+    }
+
+    if (!isDesktop && to.path === '/') {
+      if (useFeatureFlags().flags.onboardingSurveyEnabled) {
+        const { getSurveyCompletedStatus } =
+          await import('@/platform/cloud/onboarding/auth')
+        try {
+          const surveyCompleted = await getSurveyCompletedStatus(
+            useAuthStore().userId,
+          )
+
+          if (!surveyCompleted) {
+            return { name: 'cloud-survey', query }
+          }
+        } catch (error) {
+          console.error('Failed to check user status:', error)
+          return { name: 'cloud-user-check', query }
+        }
+      }
+
+      if (authStore.currentUser !== null && hasPendingDesktopLoginCode()) {
+        return { name: 'cloud-desktop-login', query: to.query, hash: to.hash }
       }
     }
 
-    // User is logged in and accessing protected route
-    return next()
+    return
   })
 
   installDesktopLoginRedemption(router)
 }
-
-export default router

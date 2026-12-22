@@ -1,40 +1,63 @@
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  PointTuple as Point,
+  ReadOnlyRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { useEventListener, whenever } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, markRaw, ref, shallowRef } from 'vue'
-import type { Raw } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useAppMode } from '@/composables/useAppMode'
-
-import type { Point, Positionable } from '@/lib/litegraph/src/interfaces'
+import { useSelectionStore } from '@/core/selection/selectionStore'
 import type {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { promoteRecommendedWidgets } from '@/core/graph/subgraph/promotionUtils'
+import { provideViewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { resolveSelectable } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { app } from '@/scripts/app'
-import type { NodeId } from '@/types/nodeId'
+import { useApp } from '@/scripts/appInstance'
 import { isLGraphNode } from '@/utils/litegraphUtil'
+import { createPositionBounds } from '@/utils/positionBounds'
 
-function currentTransform(): LGraphCanvas['ds'] | null {
-  return app.canvas.ds
-}
+let promoteRecommendedWidgets: (subgraphNode: SubgraphNode) => void
 
-function transformElement(ds: LGraphCanvas['ds']): HTMLCanvasElement | null {
-  return ds.element
+/** Called by `promotionUtils` when it loads; it imports this store. */
+export function providePromoteRecommendedWidgets(
+  promote: (subgraphNode: SubgraphNode) => void,
+): void {
+  promoteRecommendedWidgets = promote
 }
 
 export const useTitleEditorStore = defineStore('titleEditor', () => {
   const titleEditorTarget = shallowRef<LGraphNode | LGraphGroup | null>(null)
 
   return {
-    titleEditorTarget
+    titleEditorTarget,
   }
 })
+
+/** Screen pixels reserved at the top of the canvas for the node-selection-mode banner. */
+export const NODE_PICKING_BANNER_CLEARANCE = 96
+
+function belowNodePickingBanner(viewport: ReadOnlyRect): ReadOnlyRect {
+  const [x, y, width, height] = viewport
+  if (height <= NODE_PICKING_BANNER_CLEARANCE * 2) return viewport
+  return [
+    x,
+    y + NODE_PICKING_BANNER_CLEARANCE,
+    width,
+    height - NODE_PICKING_BANNER_CLEARANCE,
+  ]
+}
 
 export const useCanvasStore = defineStore('canvas', () => {
   /**
@@ -43,14 +66,7 @@ export const useCanvasStore = defineStore('canvas', () => {
    * The root LGraphCanvas object is a shallow ref.
    */
   const canvas = shallowRef<LGraphCanvas | null>(null)
-  /**
-   * The selected items on the canvas. All stored items are raw.
-   */
-  const selectedItems = ref<Raw<Positionable>[]>([])
-  const updateSelectedItems = () => {
-    const items = Array.from(canvas.value?.selectedItems ?? [])
-    selectedItems.value = items.map((item) => markRaw(item))
-  }
+  const selectionStore = useSelectionStore()
 
   // Reactive scale percentage that syncs with app.canvas.ds.scale
   const appScalePercentage = ref(100)
@@ -63,7 +79,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     get: () => isAppMode.value,
     set: (val: boolean) => {
       setMode(val ? 'app' : 'graph')
-    }
+    },
   })
   const isReadOnly = ref(false)
 
@@ -71,36 +87,34 @@ export const useCanvasStore = defineStore('canvas', () => {
   let originalOnChanged: ((scale: number, offset: Point) => void) | undefined =
     undefined
   const initScaleSync = () => {
-    const ds = currentTransform()
-    if (ds) {
-      // Initial sync
-      originalOnChanged = ds.onChanged
-      updateAppScalePercentage(ds.scale)
+    const ds = canvas.value?.ds
+    if (!ds) return
 
-      // Set up continuous sync
-      ds.onChanged = () => {
-        const current = currentTransform()
-        if (!current) return
-        if (current.scale) {
-          updateAppScalePercentage(current.scale)
-        }
-        // Call original handler if exists
-        originalOnChanged?.(current.scale, current.offset)
+    originalOnChanged = ds.onChanged
+    updateAppScalePercentage(ds.scale)
+
+    ds.onChanged = () => {
+      if (ds.scale) {
+        updateAppScalePercentage(ds.scale)
       }
+      originalOnChanged?.(ds.scale, ds.offset)
     }
   }
 
   const cleanupScaleSync = () => {
-    const ds = currentTransform()
-    if (ds) {
-      ds.onChanged = originalOnChanged
-      originalOnChanged = undefined
-    }
+    const ds = canvas.value?.ds
+    if (!ds) return
+    ds.onChanged = originalOnChanged
+    originalOnChanged = undefined
   }
 
   const getCanvas = () => {
-    if (!canvas.value) throw new Error('getCanvas: canvas is null')
-    return canvas.value
+    // GraphCanvas registers the app's canvas only after app setup finishes.
+    // Graph loads, camera fits and the search box can run before that, so
+    // fall back to the same canvas on the app instead of throwing.
+    const current = canvas.value ?? useApp().canvasOrUndefined
+    if (!current) throw new Error('getCanvas: canvas is null')
+    return current
   }
 
   /**
@@ -108,32 +122,68 @@ export const useCanvasStore = defineStore('canvas', () => {
    * @param percentage - Zoom percentage value (1-1000, where 1000 = 1000% zoom)
    */
   const setAppZoomFromPercentage = (percentage: number) => {
-    const ds = currentTransform()
-    if (!ds || percentage <= 0) return
+    const currentCanvas = canvas.value
+    if (!currentCanvas || percentage <= 0) return
 
     // Convert percentage to scale (1000% = 10.0 scale)
     const newScale = percentage / 100
-    const element = transformElement(ds)
+    const { ds } = currentCanvas
+    const { element } = ds
 
-    ds.changeScale(
-      newScale,
-      element ? [element.width / 2, element.height / 2] : undefined
-    )
-    app.canvas.setDirty(true, true)
+    ds.changeScale(newScale, [element.width / 2, element.height / 2])
+    currentCanvas.setDirty(true, true)
 
     // Update reactive value immediately for UI consistency
     updateAppScalePercentage(newScale)
   }
 
   const currentGraph = shallowRef<LGraph | null>(null)
-  const rootGraphId = computed(() => currentGraph.value?.rootGraph.id)
+  const rootGraph = computed(() => currentGraph.value?.rootGraph ?? null)
+  const rootGraphId = computed(() =>
+    rootGraph.value ? toRootGraphId(rootGraph.value.id) : undefined,
+  )
+  onScopeDispose(provideViewedRootGraph(() => rootGraph.value))
   const isInSubgraph = ref(false)
   const isGhostPlacing = ref(false)
+  const isPickingNodes = ref(false)
+  const toast = useToast()
 
-  // Provide selection state to all Vue nodes
+  function startNodePicking(): void {
+    const currentCanvas = canvas.value
+    if (!currentCanvas || isPickingNodes.value) return
+    isPickingNodes.value = true
+    toast.held = true
+    const selected = [...currentCanvas.selectedItems]
+    const bounds = createPositionBounds(
+      selected.length ? selected : (currentCanvas.graph?.nodes ?? []),
+      40,
+    )
+    if (bounds) {
+      currentCanvas.animateToBounds(bounds, {
+        viewport: belowNodePickingBanner(visibleCanvasViewport(currentCanvas)),
+      })
+    }
+  }
+
+  function stopNodePicking(): undefined {
+    if (!isPickingNodes.value) return
+    isPickingNodes.value = false
+    toast.held = false
+    canvas.value?.deselectAll()
+  }
+
+  /** The selected items of the on-screen graph, derived from the selection store. */
+  const selectedItems = computed<Positionable[]>(() => {
+    const graph = currentGraph.value
+    if (!graph) return []
+    return selectionStore
+      .selectedKeys(graphScopeOf(graph))
+      .flatMap((key) => resolveSelectable(graph, key) ?? [])
+  })
+
   const selectedNodeIds = computed<Set<NodeId>>(
     () =>
-      new Set(selectedItems.value.filter(isLGraphNode).map((item) => item.id))
+      new Set(selectedItems.value.filter(isLGraphNode).map((item) => item.id)),
   )
 
   whenever(
@@ -146,9 +196,8 @@ export const useCanvasStore = defineStore('canvas', () => {
         () => currentGraph.value?.events,
         'node:before-removed',
         (e: CustomEvent<{ node: LGraphNode }>) => {
-          newCanvas.deselect(e.detail.node)
-          updateSelectedItems()
-        }
+          newCanvas.deselect(e.detail.node, { notify: false })
+        },
       )
 
       isReadOnly.value = newCanvas.read_only
@@ -158,17 +207,17 @@ export const useCanvasStore = defineStore('canvas', () => {
         'litegraph:read-only-changed',
         (event: CustomEvent<{ readOnly: boolean }>) => {
           isReadOnly.value = event.detail.readOnly
-        }
+        },
       )
 
       useEventListener(
         newCanvas.canvas,
         'litegraph:set-graph',
         (event: CustomEvent<{ newGraph?: LGraph; oldGraph: LGraph }>) => {
-          const newGraph = event.detail.newGraph ?? app.canvas.graph // TODO: Ambiguous Graph
+          const newGraph = event.detail.newGraph ?? newCanvas.graph // TODO: Ambiguous Graph
           currentGraph.value = newGraph
-          isInSubgraph.value = Boolean(app.canvas.subgraph)
-        }
+          isInSubgraph.value = Boolean(newCanvas.subgraph)
+        },
       )
 
       useEventListener(newCanvas.canvas, 'subgraph-opened', () => {
@@ -179,7 +228,7 @@ export const useCanvasStore = defineStore('canvas', () => {
         newCanvas.canvas,
         'subgraph-converted',
         (e: CustomEvent<{ subgraphNode: SubgraphNode }>) =>
-          promoteRecommendedWidgets(e.detail.subgraphNode)
+          promoteRecommendedWidgets(e.detail.subgraphNode),
       )
 
       useEventListener(
@@ -192,10 +241,10 @@ export const useCanvasStore = defineStore('canvas', () => {
             const mutations = useLayoutMutations(LayoutSource.Canvas)
             mutations.setNodeOrder(graph, e.detail.nodeId, 'front')
           }
-        }
+        },
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -205,14 +254,17 @@ export const useCanvasStore = defineStore('canvas', () => {
     appScalePercentage,
     linearMode,
     isReadOnly,
-    updateSelectedItems,
     getCanvas,
     setAppZoomFromPercentage,
     initScaleSync,
     cleanupScaleSync,
     currentGraph,
+    rootGraph,
     rootGraphId,
     isInSubgraph,
-    isGhostPlacing
+    isGhostPlacing,
+    isPickingNodes,
+    startNodePicking,
+    stopNodePicking,
   }
 })

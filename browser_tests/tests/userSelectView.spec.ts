@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { userSelectPageFixture as test } from '@e2e/fixtures/UserSelectPage'
+import { expect } from '@playwright/test'
 
 /**
  * Expects ComfyUI backend to be launched with `--multi-user` flag.
@@ -16,7 +15,7 @@ test.describe('User Select View', { tag: '@settings' }, () => {
 
   test('Redirects to user select view if no user is logged in', async ({
     userSelectPage,
-    page
+    page,
   }) => {
     await page.goto(userSelectPage.url)
     await expect(userSelectPage.container).toBeVisible()
@@ -36,7 +35,7 @@ test.describe('User Select View', { tag: '@settings' }, () => {
     await page.goto(userSelectPage.url)
     await expect(page).toHaveURL(userSelectPage.selectionUrl)
     await userSelectPage.existingUserSelect.click()
-    await page.locator('.p-select-list .p-select-option').first().click()
+    await page.getByRole('option').first().click()
     await userSelectPage.nextButton.click()
     await expect(page).toHaveURL(userSelectPage.url)
   })

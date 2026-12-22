@@ -1,43 +1,45 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type {
   IAssetWidget,
   IBaseWidget,
   IComboWidget,
   IWidget,
-  TWidgetType
-} from '@/lib/litegraph/src/types/widgets'
+  TWidgetType,
+} from '@comfyorg/graph-model/widgets'
+
 import { toClass as instantiateClass } from '@/lib/litegraph/src/utils/type'
 
 import { AssetWidget } from './AssetWidget'
 import { BaseWidget } from './BaseWidget'
 import { BooleanWidget } from './BooleanWidget'
+import { BoundingBoxesWidget } from './BoundingBoxesWidget'
 import { BoundingBoxWidget } from './BoundingBoxWidget'
 import { ButtonWidget } from './ButtonWidget'
 import { ChartWidget } from './ChartWidget'
+import { ColorsWidget } from './ColorsWidget'
 import { ColorWidget } from './ColorWidget'
 import { ComboWidget } from './ComboWidget'
+import { CompositorWidget } from './CompositorWidget'
 import { CurveWidget } from './CurveWidget'
 import { FileUploadWidget } from './FileUploadWidget'
 import { GalleriaWidget } from './GalleriaWidget'
 import { GradientSliderWidget } from './GradientSliderWidget'
 import { ImageCompareWidget } from './ImageCompareWidget'
-import { BoundingBoxesWidget } from './BoundingBoxesWidget'
-import { ColorsWidget } from './ColorsWidget'
-import { CompositorWidget } from './CompositorWidget'
-import { PainterWidget } from './PainterWidget'
-import { RangeWidget } from './RangeWidget'
-import { VideoEditWidget } from './VideoEditWidget'
 import { ImageCropWidget } from './ImageCropWidget'
 import { KnobWidget } from './KnobWidget'
 import { LegacyWidget } from './LegacyWidget'
+import { LightInfoWidget } from './LightInfoWidget'
 import { MarkdownWidget } from './MarkdownWidget'
 import { MultiSelectWidget } from './MultiSelectWidget'
 import { NumberWidget } from './NumberWidget'
+import { PainterWidget } from './PainterWidget'
+import { RangeWidget } from './RangeWidget'
 import { SelectButtonWidget } from './SelectButtonWidget'
 import { SliderWidget } from './SliderWidget'
-import { TextWidget } from './TextWidget'
 import { TextareaWidget } from './TextareaWidget'
+import { TextWidget } from './TextWidget'
 import { TreeSelectWidget } from './TreeSelectWidget'
+import { VideoEditWidget } from './VideoEditWidget'
 
 export type WidgetTypeMap = {
   button: ButtonWidget
@@ -69,6 +71,7 @@ export type WidgetTypeMap = {
   range: RangeWidget
   videoedit: VideoEditWidget
   boundingboxes: BoundingBoxesWidget
+  lightinfo: LightInfoWidget
   colors: ColorsWidget
   [key: string]: BaseWidget
 }
@@ -91,7 +94,7 @@ function collectDescriptors(value: object) {
 
 function preserveHiddenFacade(
   descriptors: Map<PropertyKey, PropertyDescriptor>,
-  foreignDescriptors: Map<PropertyKey, PropertyDescriptor>
+  foreignDescriptors: Map<PropertyKey, PropertyDescriptor>,
 ): void {
   const concrete = descriptors.get('hidden')
   const foreign = foreignDescriptors.get('hidden')
@@ -102,14 +105,14 @@ function preserveHiddenFacade(
     configurable: foreign.configurable,
     enumerable: foreign.enumerable,
     get: concrete.get,
-    set: concrete.set
+    set: concrete.set,
   })
 }
 
 function mergeDescriptor(
   concrete: PropertyDescriptor | undefined,
   foreign: PropertyDescriptor,
-  ownForeign: PropertyDescriptor | undefined
+  ownForeign: PropertyDescriptor | undefined,
 ): PropertyDescriptor {
   if (!concrete) return foreign
 
@@ -130,15 +133,15 @@ function mergeDescriptor(
     },
     set(value: unknown) {
       foreign.set?.call(this, value)
-      const normalised = foreign.get?.call(this)
-      concrete.set?.call(this, normalised === undefined ? value : normalised)
-    }
+      const normalized = foreign.get?.call(this)
+      concrete.set?.call(this, normalized === undefined ? value : normalized)
+    },
   }
 }
 
 function adoptConcreteWidget<C extends BaseWidget>(
   widget: IBaseWidget,
-  concrete: C
+  concrete: C,
 ): C {
   if (concrete === widget || !Object.isExtensible(widget)) return concrete
 
@@ -147,14 +150,14 @@ function adoptConcreteWidget<C extends BaseWidget>(
   const foreignDescriptors = collectDescriptors(widget)
   for (const [key, foreignDescriptor] of foreignDescriptors) {
     if (key === 'options') continue
-    descriptors.set(
-      key,
-      mergeDescriptor(
-        descriptors.get(key),
-        foreignDescriptor,
-        Object.getOwnPropertyDescriptor(widget, key)
-      )
+    const descriptor = mergeDescriptor(
+      descriptors.get(key),
+      foreignDescriptor,
+      Object.getOwnPropertyDescriptor(widget, key),
     )
+    if (key === 'disabled' && foreignDescriptor.get)
+      descriptor.get = foreignDescriptor.get
+    descriptors.set(key, descriptor)
   }
   preserveHiddenFacade(descriptors, foreignDescriptors)
 
@@ -162,7 +165,7 @@ function adoptConcreteWidget<C extends BaseWidget>(
     Reflect.ownKeys(widget).some(
       (key) =>
         descriptors.has(key) &&
-        Object.getOwnPropertyDescriptor(widget, key)?.configurable === false
+        Object.getOwnPropertyDescriptor(widget, key)?.configurable === false,
     ) ||
     !Reflect.setPrototypeOf(widget, Object.getPrototypeOf(concrete))
   )
@@ -184,17 +187,17 @@ function adoptConcreteWidget<C extends BaseWidget>(
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets?: true
+  wrapLegacyWidgets?: true,
 ): WidgetTypeMap[TWidget['type']]
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: false
+  wrapLegacyWidgets: false,
 ): WidgetTypeMap[TWidget['type']] | undefined
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets = true
+  wrapLegacyWidgets = true,
 ): WidgetTypeMap[TWidget['type']] | undefined {
   const concrete = instantiateConcreteWidget(widget, node, wrapLegacyWidgets)
   return concrete && wrapLegacyWidgets
@@ -205,7 +208,7 @@ export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
 function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: boolean
+  wrapLegacyWidgets: boolean,
 ): WidgetTypeMap[TWidget['type']] | undefined {
   if (widget instanceof LegacyWidget && !wrapLegacyWidgets) return undefined
   if (widget instanceof BaseWidget) return widget
@@ -271,6 +274,8 @@ function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
       return toWidgetClass(VideoEditWidget, narrowedWidget, node)
     case 'boundingboxes':
       return toWidgetClass(BoundingBoxesWidget, narrowedWidget, node)
+    case 'lightinfo':
+      return toWidgetClass(LightInfoWidget, narrowedWidget, node)
     case 'colors':
       return toWidgetClass(ColorsWidget, narrowedWidget, node)
     default: {

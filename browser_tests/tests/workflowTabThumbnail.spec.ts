@@ -1,25 +1,16 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup()
-  })
-
   async function getTab(comfyPage: ComfyPage, index: number) {
-    const tab = comfyPage.page
-      .locator(`.workflow-tabs .p-togglebutton`)
-      .nth(index)
-    return tab
+    return comfyPage.menu.topbar.getTab(index)
   }
 
   async function getTabPopover(
     comfyPage: ComfyPage,
     index: number,
-    name?: string
+    name?: string,
   ) {
     const tab = await getTab(comfyPage, index)
     await tab.hover()
@@ -36,7 +27,7 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   async function getTabThumbnailImage(
     comfyPage: ComfyPage,
     index: number,
-    name?: string
+    name?: string,
   ) {
     const popover = await getTabPopover(comfyPage, index, name)
     const thumbnailImg = popover.locator('.workflow-preview-thumbnail img')
@@ -61,15 +52,27 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   }
 
   test('Should show thumbnail when hovering over a non-active tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
     const thumbnailImg = await getTabThumbnailImage(
       comfyPage,
       0,
-      'Unsaved Workflow'
+      'Unsaved Workflow',
     )
     await expect(thumbnailImg).toBeVisible()
+    const tab = await getTab(comfyPage, 0)
+    const popover = comfyPage.page.getByRole('dialog')
+    await expect(async () => {
+      const tabBox = await tab.boundingBox()
+      const popoverBox = await popover.boundingBox()
+      if (!tabBox || !popoverBox) throw new Error('Missing tab preview bounds')
+      expect(popoverBox.x).toBeLessThan(tabBox.x + tabBox.width)
+      expect(popoverBox.x + popoverBox.width).toBeGreaterThan(tabBox.x)
+      const gap = popoverBox.y - (tabBox.y + tabBox.height)
+      expect(gap).toBeGreaterThanOrEqual(0)
+      expect(gap).toBeLessThanOrEqual(16)
+    }).toPass({ timeout: 5000 })
   })
 
   test('Should not show thumbnail for active tab', async ({ comfyPage }) => {
@@ -77,9 +80,21 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     const thumbnailImg = await getTabThumbnailImage(
       comfyPage,
       1,
-      'Unsaved Workflow (2)'
+      'Unsaved Workflow (2)',
     )
     await expect(thumbnailImg).toBeHidden()
+  })
+
+  test('Ctrl/Cmd+S saves while a tab thumbnail is visible', async ({
+    comfyPage,
+  }) => {
+    await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+    const popover = await getTabPopover(comfyPage, 0)
+    await expect(popover).not.toHaveAttribute('aria-modal', 'true')
+
+    await comfyPage.page.keyboard.press('ControlOrMeta+s')
+
+    await expect(comfyPage.menu.topbar.getSaveDialog()).toBeVisible()
   })
 
   async function addNode(comfyPage: ComfyPage, category: string, node: string) {
@@ -87,10 +102,10 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
 
     await comfyPage.page.mouse.move(
       canvasArea!.x + canvasArea!.width / 2,
-      canvasArea!.y + canvasArea!.height / 2
+      canvasArea!.y + canvasArea!.height / 2,
     )
     await expect(comfyPage.page.locator('.workflow-popover-fade')).toHaveCount(
-      0
+      0,
     )
 
     await comfyPage.canvasOps.rightClick(200, 200)
@@ -154,7 +169,7 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     await comfyPage.nextFrame()
 
     // Switch to tab 1 and back to update tab 0's thumbnail
-    await (await getTab(comfyPage, 1)).click()
+    await comfyPage.workflow.switchToTab('Unsaved Workflow (2)')
 
     const tab0ThumbnailAfterNewNode = await getNodeThumbnailBase64(comfyPage, 0)
 

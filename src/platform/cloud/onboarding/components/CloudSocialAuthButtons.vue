@@ -5,10 +5,10 @@
     :button-class="
       cn(
         buttonVariants({ variant: 'brand-ghost', size: 'brand' }),
-        'w-full gap-3'
+        'w-full gap-3',
       )
     "
-    label-class="relative top-[0.15em] inline-block"
+    label-class="inline-block"
     @google="emit('google')"
     @github="emit('github')"
   />
@@ -23,17 +23,15 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
-import { SocialAuthButtons } from '@comfyorg/account/vue'
+import SocialAuthButtons from '@comfyorg/account-ui/auth/SocialAuthButtons'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
-
-import { buttonVariants } from '@/components/ui/button/button.variants'
+import { useI18n } from 'vue-i18n'
 
 const {
   googleLabel,
   githubLabel,
-  showInAppBrowserNotice = false
+  showInAppBrowserNotice = false,
 } = defineProps<{
   googleLabel: string
   githubLabel: string

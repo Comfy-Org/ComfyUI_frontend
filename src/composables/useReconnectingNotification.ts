@@ -1,10 +1,11 @@
 import { useDocumentVisibility, useTimeoutFn } from '@vueuse/core'
-import type { ToastMessageOptions } from 'primevue/toast'
-import { useToast } from 'primevue/usetoast'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { createToastId } from '@/types/toastId'
 
 const RECONNECT_TOAST_DELAY_MS = 2000
 // Backgrounded-tab timer throttling can let disconnect and reconnect both fire right as the tab regains focus, racing past RECONNECT_TOAST_DELAY_MS, so use a longer delay during the grace window below.
@@ -15,22 +16,18 @@ export function useReconnectingNotification() {
   const { t } = useI18n()
   const toast = useToast()
   const settingStore = useSettingStore()
+  const { handleSignOut, onUserLogout } = useCurrentUser()
 
-  const reconnectingMessage: ToastMessageOptions = {
-    severity: 'error',
-    summary: t('g.reconnecting')
-  }
-
-  const reconnectingToastShown = ref(false)
   const toastDelayMs = ref(RECONNECT_TOAST_DELAY_MS)
+  const reconnectingToastId = createToastId()
+  const sessionRevokedToastId = createToastId()
 
   const { start, stop, isPending } = useTimeoutFn(
     () => {
-      toast.add(reconnectingMessage)
-      reconnectingToastShown.value = true
+      toast.error(t('g.reconnecting'), { id: reconnectingToastId })
     },
     toastDelayMs,
-    { immediate: false }
+    { immediate: false },
   )
 
   const { start: startGracePeriod } = useTimeoutFn(
@@ -38,7 +35,7 @@ export function useReconnectingNotification() {
       toastDelayMs.value = RECONNECT_TOAST_DELAY_MS
     },
     VISIBILITY_REGAINED_GRACE_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   const visibility = useDocumentVisibility()
@@ -51,6 +48,8 @@ export function useReconnectingNotification() {
     if (isPending.value) start()
   })
 
+  onUserLogout(() => toast.dismiss(sessionRevokedToastId))
+
   function onReconnecting() {
     if (settingStore.get('Comfy.Toast.DisableReconnectingToast')) return
     start()
@@ -58,17 +57,21 @@ export function useReconnectingNotification() {
 
   function onReconnected() {
     stop()
+    toast.dismiss(sessionRevokedToastId)
 
-    if (reconnectingToastShown.value) {
-      toast.remove(reconnectingMessage)
-      toast.add({
-        severity: 'success',
-        summary: t('g.reconnected'),
-        life: 2000
-      })
-      reconnectingToastShown.value = false
+    if (toast.dismiss(reconnectingToastId)) {
+      toast.success(t('g.reconnected'), { duration: 2000 })
     }
   }
 
-  return { onReconnecting, onReconnected }
+  function onRevokedSocketEnded() {
+    stop()
+    toast.dismiss(reconnectingToastId)
+    toast.error(t('g.sessionRevoked'), {
+      id: sessionRevokedToastId,
+      action: { label: t('auth.signOut.signOut'), onClick: handleSignOut },
+    })
+  }
+
+  return { onReconnecting, onReconnected, onRevokedSocketEnded }
 }

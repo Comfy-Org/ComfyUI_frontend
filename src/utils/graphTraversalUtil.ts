@@ -2,19 +2,25 @@ import type {
   LGraph,
   LGraphNode,
   Subgraph,
-  SubgraphNode
-} from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@/lib/litegraph/src/types/globalEnums'
-import type { NodeExecutionId, NodeLocatorId } from '@/types/nodeIdentification'
+  SubgraphNode,
+} from '@comfyorg/graph-model/entityRegistry'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  NodeExecutionId,
+  NodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
 import {
+  createLeafNodeExecutionId,
   createNodeExecutionId,
   createNodeLocatorId,
   getParentExecutionIds,
-  parseNodeLocatorId
-} from '@/types/nodeIdentification'
-import { parseNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
-import type { NodeState } from '@/types/nodeState'
+  parseNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+
+import type { PromotedWidgetExecutionSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import type { UUID } from '@/utils/uuid'
 
 import { isSubgraphIoNode } from './typeGuardUtil'
@@ -22,7 +28,7 @@ import { isSubgraphIoNode } from './typeGuardUtil'
 type RuntimeGraphNode = Omit<LGraphNode, 'isSubgraphNode'> &
   Partial<Pick<LGraphNode, 'isSubgraphNode'>>
 
-function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
+export function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
   return node.isSubgraphNode?.call(node) ?? false
 }
 
@@ -33,15 +39,17 @@ function isSubgraphNode(node: RuntimeGraphNode): node is SubgraphNode {
  */
 export function subgraphIdFromState(
   state: Pick<NodeState, 'graphId'>,
-  rootGraphId: UUID | undefined
+  rootGraphId: UUID | undefined,
 ): UUID | null {
   return rootGraphId && state.graphId !== rootGraphId ? state.graphId : null
 }
 
-/** The locator id for a node described by its shell state. */
+/**
+ * The locator id for a node described by its shell state.
+ */
 export function locatorIdFromState(
   state: Pick<NodeState, 'id' | 'graphId'>,
-  rootGraphId: UUID | undefined
+  rootGraphId: UUID | undefined,
 ): NodeLocatorId | null {
   return createNodeLocatorId(subgraphIdFromState(state, rootGraphId), state.id)
 }
@@ -55,7 +63,7 @@ function parseNodeIdPath(path: string[]): NodeId[] | null {
 
 function createExecutionIdFromPath(
   parentPath: string,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): NodeExecutionId | null {
   const parentNodeIds = parseNodeIdPath(parentPath.split(':'))
   if (!parentNodeIds) return null
@@ -81,7 +89,7 @@ export function parseExecutionId(executionId: string): string[] | null {
  * @returns The local node ID or null if invalid
  */
 export function getLocalNodeIdFromExecutionId(
-  executionId: string
+  executionId: string,
 ): string | null {
   const parts = parseExecutionId(executionId)
   return parts ? parts[parts.length - 1] : null
@@ -106,7 +114,7 @@ export function getSubgraphPathFromExecutionId(executionId: string): string[] {
  */
 export function visitGraphNodes(
   graph: LGraph | Subgraph,
-  visitor: (node: LGraphNode) => void
+  visitor: (node: LGraphNode) => void,
 ): void {
   for (const node of graph.nodes) {
     visitor(node)
@@ -122,7 +130,7 @@ export function visitGraphNodes(
  */
 export function traverseSubgraphPath(
   startGraph: LGraph | Subgraph,
-  path: string[]
+  path: string[],
 ): LGraph | Subgraph | null {
   let currentGraph: LGraph | Subgraph = startGraph
 
@@ -147,7 +155,7 @@ export function traverseSubgraphPath(
  */
 export function triggerCallbackOnAllNodes(
   graph: LGraph | Subgraph,
-  callbackProperty: keyof LGraphNode
+  callbackProperty: keyof LGraphNode,
 ): void {
   forEachNode(graph, (node) => {
     const callback = node[callbackProperty]
@@ -167,23 +175,33 @@ export function triggerCallbackOnAllNodes(
  */
 export function mapAllNodes<T>(
   graph: LGraph | Subgraph,
-  mapFn: (node: LGraphNode) => T | undefined
+  mapFn: (node: LGraphNode) => T | undefined,
 ): T[] {
+  return mapAllNodesWithVisited(graph, mapFn, new Set())
+}
+
+function mapAllNodesWithVisited<T>(
+  graph: LGraph | Subgraph,
+  mapFn: (node: LGraphNode) => T | undefined,
+  visited: Set<LGraph | Subgraph>,
+): T[] {
+  if (visited.has(graph)) return []
+  visited.add(graph)
+
   const results: T[] = []
 
   visitGraphNodes(graph, (node) => {
-    // Recursively map over subgraphs first
     if (isSubgraphNode(node)) {
-      results.push(...mapAllNodes(node.subgraph, mapFn))
+      results.push(...mapAllNodesWithVisited(node.subgraph, mapFn, visited))
     }
 
-    // Apply map function to current node
     const result = mapFn(node)
     if (result !== undefined) {
       results.push(result)
     }
   })
 
+  visited.delete(graph)
   return results
 }
 
@@ -198,7 +216,7 @@ export function mapAllNodes<T>(
  */
 export function mapUniqueNodes<T>(
   graph: LGraph | Subgraph,
-  mapFn: (node: LGraphNode) => T | undefined
+  mapFn: (node: LGraphNode) => T | undefined,
 ): T[] {
   return mapUnvisitedNodes(graph, mapFn, new Set([graph.id]))
 }
@@ -206,7 +224,7 @@ export function mapUniqueNodes<T>(
 function mapUnvisitedNodes<T>(
   graph: LGraph | Subgraph,
   mapFn: (node: LGraphNode) => T | undefined,
-  visited: Set<string>
+  visited: Set<string>,
 ): T[] {
   const results: T[] = []
 
@@ -237,17 +255,28 @@ function mapUnvisitedNodes<T>(
  */
 export function forEachNode(
   graph: LGraph | Subgraph,
-  fn: (node: LGraphNode) => void
+  fn: (node: LGraphNode) => void,
 ): void {
+  forEachNodeWithVisited(graph, fn, new Set())
+}
+
+function forEachNodeWithVisited(
+  graph: LGraph | Subgraph,
+  fn: (node: LGraphNode) => void,
+  visited: Set<LGraph | Subgraph>,
+): void {
+  if (visited.has(graph)) return
+  visited.add(graph)
+
   visitGraphNodes(graph, (node) => {
-    // Recursively process subgraphs first
     if (isSubgraphNode(node)) {
-      forEachNode(node.subgraph, fn)
+      forEachNodeWithVisited(node.subgraph, fn, visited)
     }
 
-    // Execute function on current node
     fn(node)
   })
+
+  visited.delete(graph)
 }
 
 /**
@@ -259,7 +288,7 @@ export function forEachNode(
  */
 export function collectAllNodes(
   graph: LGraph | Subgraph,
-  filter?: (node: LGraphNode) => boolean
+  filter?: (node: LGraphNode) => boolean,
 ): LGraphNode[] {
   return mapAllNodes(graph, (node) => {
     if (!filter || filter(node)) {
@@ -278,7 +307,7 @@ export function collectAllNodes(
  */
 export function findNodeInHierarchy(
   graph: LGraph | Subgraph,
-  nodeId: string | number
+  nodeId: string | number,
 ): LGraphNode | null {
   const localNodeId = parseNodeId(nodeId)
   if (!localNodeId) return null
@@ -307,7 +336,7 @@ export function findNodeInHierarchy(
  */
 export function findSubgraphByUuid(
   graph: LGraph | Subgraph,
-  targetUuid: string
+  targetUuid: string,
 ): Subgraph | null {
   // Fast O(1) lookup via the root graph's centralized subgraph registry.
   if ('subgraphs' in graph && graph.subgraphs instanceof Map) {
@@ -335,10 +364,10 @@ export function findSubgraphByUuid(
  */
 export function findSubgraphPathById(
   rootGraph: LGraph,
-  targetId: string
+  targetId: string,
 ): string[] | null {
   const stack: { graph: LGraph | Subgraph; path: string[] }[] = [
-    { graph: rootGraph, path: [] }
+    { graph: rootGraph, path: [] },
   ]
 
   while (stack.length > 0) {
@@ -371,10 +400,10 @@ export function findSubgraphPathById(
  */
 export function findSubgraphNodePathById(
   rootGraph: LGraph,
-  targetUuid: string
+  targetUuid: string,
 ): string[] | null {
   const stack: { graph: LGraph | Subgraph; path: string[] }[] = [
-    { graph: rootGraph, path: [] }
+    { graph: rootGraph, path: [] },
   ]
 
   while (stack.length > 0) {
@@ -404,7 +433,7 @@ export function findSubgraphNodePathById(
  */
 export function getRootParentNode(
   rootGraph: LGraph,
-  executionId: string
+  executionId: string,
 ): LGraphNode | null {
   const parts = parseExecutionId(executionId)
   if (!parts || parts.length < 2) return null
@@ -426,27 +455,37 @@ export function getRootParentNode(
  */
 export function getNodeByExecutionId(
   rootGraph: LGraph,
-  executionId: string
+  executionId: string,
 ): LGraphNode | null {
-  const localNodeId = getLocalNodeIdFromExecutionId(executionId)
-  if (!localNodeId) return null
+  return resolveExecutionNode(rootGraph, executionId)?.node ?? null
+}
 
-  const subgraphPath = getSubgraphPathFromExecutionId(executionId)
+interface ResolvedExecutionNode {
+  graph: LGraph | Subgraph
+  node: LGraphNode
+}
 
-  // If no subgraph path, it's in the root graph
-  const parsedLocalNodeId = parseNodeId(localNodeId)
-  if (!parsedLocalNodeId) return null
+function resolveExecutionNode(
+  graph: LGraph | Subgraph,
+  executionId: string,
+): ResolvedExecutionNode | null {
+  for (
+    let end = executionId.indexOf(':');
+    end !== -1;
+    end = executionId.indexOf(':', end + 1)
+  ) {
+    const host = graph.getNodeById(toNodeId(executionId.slice(0, end)))
+    if (!host || !isSubgraphNode(host)) continue
 
-  if (subgraphPath.length === 0) {
-    return rootGraph.getNodeById(parsedLocalNodeId) || null
+    const nested = resolveExecutionNode(
+      host.subgraph,
+      executionId.slice(end + 1),
+    )
+    if (nested) return nested
   }
 
-  // Traverse to the target subgraph
-  const targetGraph = traverseSubgraphPath(rootGraph, subgraphPath)
-  if (!targetGraph) return null
-
-  // Get the node from the target graph
-  return targetGraph.getNodeById(parsedLocalNodeId) || null
+  const node = executionId ? graph.getNodeById(toNodeId(executionId)) : null
+  return node ? { graph, node } : null
 }
 
 /**
@@ -461,7 +500,7 @@ export function getNodeByExecutionId(
  */
 export function getExecutionIdByNode(
   rootGraph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): NodeExecutionId | null {
   if (!node.graph) return null
 
@@ -491,7 +530,7 @@ export function getExecutionIdByNode(
  */
 export function isAncestorPathActive(
   rootGraph: LGraph | null | undefined,
-  executionId: string
+  executionId: string,
 ): boolean {
   if (!rootGraph) return true
   for (const ancestorId of getParentExecutionIds(executionId)) {
@@ -509,7 +548,7 @@ export function isAncestorPathActive(
 
 export function isExecutionPathActive(
   rootGraph: LGraph | null | undefined,
-  executionId: string
+  executionId: string,
 ): boolean {
   if (!rootGraph) return true
   const node = getNodeByExecutionId(rootGraph, executionId)
@@ -536,8 +575,14 @@ export function isCandidateScopeActive(
   candidate: {
     nodeId?: string | number | null | undefined
     sourceExecutionId?: string | number | null | undefined
-  }
+    promotedSources?: readonly PromotedWidgetExecutionSource[]
+  },
 ): boolean {
+  if (candidate.promotedSources) {
+    return candidate.promotedSources.some((source) =>
+      isExecutionPathActive(rootGraph, source.executionId),
+    )
+  }
   const executionId = getCandidateActivityExecutionId(candidate)
   return executionId == null || isExecutionPathActive(rootGraph, executionId)
 }
@@ -557,7 +602,8 @@ export function isMissingCandidateActive(
     nodeId?: string | number | null | undefined
     sourceExecutionId?: string | number | null | undefined
     isMissing?: boolean | undefined
-  }
+    promotedSources?: readonly PromotedWidgetExecutionSource[]
+  },
 ): boolean {
   if (candidate.isMissing !== true) return false
   return isCandidateScopeActive(rootGraph, candidate)
@@ -577,7 +623,7 @@ export function isMissingCandidateActive(
 export function getExecutionIdForNodeInGraph(
   rootGraph: LGraph,
   graph: LGraph | Subgraph,
-  nodeId: string | number
+  nodeId: string | number,
 ): NodeExecutionId | null {
   const localNodeId = parseNodeId(nodeId)
   if (!localNodeId) return null
@@ -599,19 +645,36 @@ export function getExecutionIdForNodeInGraph(
  */
 export function executionIdFromState(
   rootGraph: LGraph,
-  state: Pick<NodeState, 'id' | 'graphId'>
+  state: Pick<NodeState, 'id' | 'graphId'>,
 ): NodeExecutionId | null {
   const localNodeId = parseNodeId(state.id)
   if (!localNodeId) return null
 
+  // A root-owned node has no ancestor path to encode, so its raw id can be
+  // kept whole even when it contains a colon that isn't a subgraph-scope
+  // prefix (comfy-multi-player's insert_workflow remapped ids, PM-1580) —
+  // see `createLeafNodeExecutionId`. A node that IS meant to live inside a
+  // subgraph still goes through the strict, segment-splitting path.
+  const fallback = subgraphIdFromState(state, rootGraph.id)
+    ? createNodeExecutionId([localNodeId])
+    : createLeafNodeExecutionId(localNodeId)
+
   const locatorId = locatorIdFromState(state, rootGraph.id)
   const node = locatorId && getNodeByLocatorId(rootGraph, locatorId)
-  if (!node) return createNodeExecutionId([localNodeId])
+  if (!node) return fallback
 
-  return (
-    getExecutionIdByNode(rootGraph, node) ??
-    createNodeExecutionId([localNodeId])
-  )
+  return getExecutionIdByNode(rootGraph, node) ?? fallback
+}
+
+export function getNodeByState(
+  rootGraph: LGraph,
+  state: Pick<NodeState, 'id' | 'graphId'>,
+): LGraphNode | null {
+  const graph =
+    state.graphId === rootGraph.id
+      ? rootGraph
+      : findSubgraphByUuid(rootGraph, state.graphId)
+  return graph?.getNodeById(state.id) ?? null
 }
 
 /**
@@ -625,10 +688,13 @@ export function executionIdFromState(
  */
 export function getNodeByLocatorId(
   rootGraph: LGraph,
-  locatorId: string
+  locatorId: string,
 ): LGraphNode | null {
   const parsedIds = parseNodeLocatorId(locatorId)
-  if (!parsedIds) return null
+  if (!parsedIds) {
+    const leafNodeId = parseNodeId(locatorId)
+    return leafNodeId ? rootGraph.getNodeById(leafNodeId) || null : null
+  }
 
   const { subgraphUuid, localNodeId } = parsedIds
 
@@ -654,7 +720,7 @@ export function getNodeByLocatorId(
  */
 export function executionIdToNodeLocatorId(
   rootGraph: LGraph | undefined,
-  nodeId: string | number
+  nodeId: string | number,
 ): NodeLocatorId | undefined {
   const nodeIdStr = String(nodeId)
 
@@ -666,19 +732,12 @@ export function executionIdToNodeLocatorId(
     return createNodeLocatorId(null, localNodeId)
   }
 
-  // It's an execution node ID — resolve subgraph path
   if (!rootGraph) return undefined
-  const parts = nodeIdStr.split(':')
-  const localNodeId = parts.at(-1)!
-  const subgraphPath = parts.slice(0, -1)
+  const resolved = resolveExecutionNode(rootGraph, nodeIdStr)
+  if (!resolved) return undefined
 
-  const targetGraph = traverseSubgraphPath(rootGraph, subgraphPath)
-  if (!targetGraph) return undefined
-
-  const parsedLocalNodeId = parseNodeId(localNodeId)
-  if (!parsedLocalNodeId) return undefined
-
-  return createNodeLocatorId(targetGraph.id, parsedLocalNodeId)
+  const subgraphUuid = resolved.graph === rootGraph ? null : resolved.graph.id
+  return createNodeLocatorId(subgraphUuid, resolved.node.id)
 }
 
 /**
@@ -706,7 +765,7 @@ export function getRootGraph(graph: LGraph | Subgraph): LGraph | Subgraph {
 export function forEachSubgraphNode(
   rootGraph: LGraph | Subgraph | null | undefined,
   subgraphId: string | null | undefined,
-  fn: (node: LGraphNode) => void
+  fn: (node: LGraphNode) => void,
 ): void {
   if (!rootGraph || !subgraphId) return
 
@@ -729,7 +788,7 @@ export function forEachSubgraphNode(
 export function mapSubgraphNodes<T>(
   rootGraph: LGraph | Subgraph | null | undefined,
   subgraphId: string | null | undefined,
-  mapFn: (node: LGraphNode) => T
+  mapFn: (node: LGraphNode) => T,
 ): T[] {
   if (!rootGraph || !subgraphId) return []
 
@@ -773,7 +832,7 @@ interface TraverseNodesOptions<T> {
  */
 export function traverseNodesDepthFirst<T = void>(
   nodes: LGraphNode[],
-  options?: TraverseNodesOptions<T>
+  options?: TraverseNodesOptions<T>,
 ): void {
   const visitor = options?.visitor ?? (() => undefined as T)
   const initialContext =
@@ -820,7 +879,7 @@ export function traverseNodesDepthFirst<T = void>(
 export function reduceAllNodes<T>(
   graph: LGraph | Subgraph,
   reducer: (accumulator: T, node: LGraphNode) => T,
-  initialValue: T
+  initialValue: T,
 ): T {
   let result = initialValue
   forEachNode(graph, (node) => {
@@ -853,13 +912,13 @@ interface CollectFromNodesOptions<T, C> {
  */
 export function collectFromNodes<T = LGraphNode, C = void>(
   nodes: LGraphNode[],
-  options?: CollectFromNodesOptions<T, C>
+  options?: CollectFromNodesOptions<T, C>,
 ): T[] {
   const {
     collector = (node: LGraphNode) => node as T,
     contextBuilder = () => undefined as C,
-    initialContext = undefined,
-    expandSubgraphs = true
+    initialContext,
+    expandSubgraphs = true,
   } = options || {}
   const results: T[] = []
 
@@ -872,7 +931,7 @@ export function collectFromNodes<T = LGraphNode, C = void>(
       return contextBuilder(node, context)
     },
     initialContext,
-    expandSubgraphs
+    expandSubgraphs,
   })
 
   return results
@@ -887,7 +946,7 @@ export function collectFromNodes<T = LGraphNode, C = void>(
  */
 export function getExecutionIdsForSelectedNodes(
   selectedNodes: LGraphNode[],
-  startGraph = selectedNodes[0]?.graph
+  startGraph = selectedNodes[0]?.graph,
 ): NodeExecutionId[] {
   if (!startGraph) return []
   const rootGraph = startGraph.rootGraph
@@ -898,9 +957,9 @@ export function getExecutionIdsForSelectedNodes(
 
   function buildExecId(
     node: LGraphNode,
-    parentExecutionId: string | null
+    parentExecutionId: string | null,
   ): NodeExecutionId | null {
-    if (!parentExecutionId) return createNodeExecutionId([node.id])
+    if (!parentExecutionId) return createLeafNodeExecutionId(node.id)
 
     return createExecutionIdFromPath(parentExecutionId, node.id)
   }
@@ -908,37 +967,13 @@ export function getExecutionIdsForSelectedNodes(
     collector: buildExecId,
     contextBuilder: buildExecId,
     initialContext: parentPath,
-    expandSubgraphs: true
+    expandSubgraphs: true,
   })
-}
-
-/**
- * Returns the set of local graph node IDs (as strings) for nodes that live in
- * `activeGraph` and whose execution ID appears in `executionIds`.
- *
- * @param rootGraph - The root graph used to resolve execution IDs
- * @param activeGraph - The currently-visible graph scope
- * @param executionIds - Set of execution IDs to look up
- * @returns Set of stringified local node IDs belonging to activeGraph
- */
-export function getActiveGraphNodeIds(
-  rootGraph: LGraph,
-  activeGraph: LGraph | Subgraph,
-  executionIds: Set<NodeExecutionId>
-): Set<string> {
-  const ids = new Set<string>()
-  for (const executionId of executionIds) {
-    const graphNode = getNodeByExecutionId(rootGraph, executionId)
-    if (graphNode?.graph === activeGraph) {
-      ids.add(String(graphNode.id))
-    }
-  }
-  return ids
 }
 
 function findPartialExecutionPathToGraph(
   target: LGraph,
-  root: LGraph
+  root: LGraph,
 ): string | undefined {
   for (const node of root.nodes) {
     if (!node.isSubgraphNode()) continue

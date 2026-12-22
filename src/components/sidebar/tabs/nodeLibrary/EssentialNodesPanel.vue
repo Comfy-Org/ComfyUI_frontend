@@ -6,7 +6,7 @@
     >
       {{
         t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
-          query: searchQuery
+          query: searchQuery,
         })
       }}
     </div>
@@ -14,10 +14,10 @@
       v-for="section in filteredSections"
       :id="`essentials-section-${section.key}`"
       :key="section.key"
-      class="border-b border-border-default last:border-b-0"
+      class="border-b last:border-b-0"
     >
       <div
-        class="sticky top-0 z-10 flex h-14 w-full items-center justify-between border-0 bg-comfy-menu-bg px-4 text-sm font-bold tracking-wide text-muted-foreground"
+        class="sticky top-0 z-10 flex h-14 w-full items-center justify-between bg-background px-4 text-sm font-bold tracking-wide text-muted-foreground"
       >
         <span class="uppercase">{{ $t(`essentials.${section.key}`) }}</span>
       </div>
@@ -27,7 +27,7 @@
       >
         <EssentialNodeCard
           v-for="tile in section.tiles.filter(
-            (tile) => !tile.media || mediaFilters[tile.media]
+            (tile) => !tile.media || mediaFilters[tile.media],
           )"
           :key="tile.nodeName"
           :preview-panel
@@ -37,13 +37,13 @@
       <div v-else class="flex flex-col gap-10 px-4">
         <div
           v-for="subgroup in section.subgroups?.filter(
-            (s) => mediaFilters[s.media]
+            (s) => mediaFilters[s.media],
           )"
           :id="`essentials-subgroup-${subgroup.key}`"
           :key="subgroup.key"
           class="scroll-mt-30 last:pb-4"
         >
-          <div class="text-foreground text-sm leading-[15px] font-normal">
+          <div class="text-sm leading-[15px] font-normal">
             {{ $t(`essentials.${subgroup.key}`) }}
           </div>
           <div
@@ -70,9 +70,10 @@ import { resolveEssentialTileNodeDef } from '@/composables/useEssentialTileNodeD
 import type {
   EssentialsMediaType,
   EssentialSection,
-  EssentialTile
+  EssentialTile,
 } from '@/constants/essentialsNodes'
 import { ESSENTIAL_SECTIONS } from '@/constants/essentialsNodes'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import EssentialNodeCard from './EssentialNodeCard.vue'
@@ -86,14 +87,14 @@ const previewPanel = useTemplateRef('previewPanel')
 const nodeDefStore = useNodeDefStore()
 
 const filteredSections = computed<EssentialSection[]>(() => {
-  const query = searchQuery.trim().toLowerCase()
-  if (!query) return ESSENTIAL_SECTIONS
+  const matches = createTermMatcher(searchQuery)
+  if (!matches) return ESSENTIAL_SECTIONS
 
   const matchesQuery = (tile: EssentialTile) => {
     const name =
       resolveEssentialTileNodeDef(tile, nodeDefStore)?.display_name ??
       tile.nodeName
-    return name.toLowerCase().includes(query)
+    return matches([name])
   }
   return ESSENTIAL_SECTIONS.flatMap<EssentialSection>((section) => {
     if (section.tiles?.length) {

@@ -1,41 +1,29 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { openTypeformDialog } from '@/platform/surveys/openTypeformDialog'
-import { useTelemetry } from '@/platform/telemetry'
 
 import { FEEDBACK_TYPEFORM_ID } from './config'
 import { openFeedbackDialog } from './feedbackDialog'
 
-vi.mock(import('@/i18n'), () => ({
-  t: (key: string) => key
-}))
+vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/surveys/openTypeformDialog'), () => ({
-  openTypeformDialog: vi.fn()
+  openTypeformDialog: vi.fn(),
 }))
 
-const trackUiButtonClicked = vi.fn()
-vi.mock<unknown>(import('@/platform/telemetry'), () => ({
-  useTelemetry: vi.fn(() => ({ trackUiButtonClicked }))
-}))
+vi.mock(import('@comfyorg/telemetry'))
 
-const userEmail = vi.hoisted((): { value: string | undefined } => ({
-  value: undefined
-}))
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
-  useCurrentUser: () => ({ userEmail })
-}))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isNightly: false
+  isNightly: false,
 }))
 
 describe('openFeedbackDialog', () => {
-  beforeEach(() => {
-    userEmail.value = undefined
-  })
-
   it('opens the feedback form tagged with distribution and source', () => {
     openFeedbackDialog('action-bar')
 
@@ -43,29 +31,29 @@ describe('openFeedbackDialog', () => {
       key: 'global-feedback',
       typeformId: FEEDBACK_TYPEFORM_ID,
       title: 'feedback.title',
-      hiddenFields: 'distribution=ccloud,source=action-bar'
+      hiddenFields: 'distribution=ccloud,source=action-bar',
     })
   })
 
   it('includes the logged-in user email as a hidden field', () => {
-    userEmail.value = 'user@example.com'
+    useCurrentUser().userEmail = computed(() => 'user@example.com')
 
     openFeedbackDialog('action-bar')
 
     expect(openTypeformDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         hiddenFields:
-          'distribution=ccloud,source=action-bar,email=user@example.com'
-      })
+          'distribution=ccloud,source=action-bar,email=user@example.com',
+      }),
     )
   })
 
   it('tracks the button click tagged with the opening source', () => {
     openFeedbackDialog('topbar')
 
-    expect(trackUiButtonClicked).toHaveBeenCalledWith({
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'feedback_button_clicked',
-      element_group: 'topbar'
+      element_group: 'topbar',
     })
   })
 

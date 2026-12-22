@@ -1,7 +1,7 @@
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 function safelyReportFirebaseAuthState(report: () => void): void {
   try {
@@ -13,7 +13,7 @@ function safelyReportFirebaseAuthState(report: () => void): void {
 
 /**
  * Keep the Desktop main-process telemetry identity aligned with Firebase auth.
- * Must run after Pinia and VueFire are installed.
+ * Must run after Pinia is installed.
  */
 export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
   const telemetry = window.__comfyDesktop2?.Telemetry
@@ -23,7 +23,7 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
   // multiple Cloud main frames whose isolated browser partitions have
   // different auth states, so main owns all cross-WebContents arbitration.
   safelyReportFirebaseAuthState(() =>
-    telemetry.reportFirebaseAuthState?.({ status: 'pending' })
+    telemetry.reportFirebaseAuthState?.({ status: 'pending' }),
   )
 
   const authStore = useAuthStore()
@@ -40,10 +40,10 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
         telemetry.reportFirebaseAuthState?.(
           userId === null
             ? { status: 'signed_out' }
-            : { status: 'signed_in', userId }
-        )
+            : { status: 'signed_in', userId },
+        ),
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

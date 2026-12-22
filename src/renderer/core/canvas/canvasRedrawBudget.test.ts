@@ -5,12 +5,12 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { createMockCanvas2DContext } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 const PROGRESS_EVENTS = 100
 
@@ -26,7 +26,7 @@ async function drawUntilNoLongerDirty(canvas: LGraphCanvas, maxFrames = 5) {
 }
 
 function createMockCtx(owner: HTMLCanvasElement): CanvasRenderingContext2D {
-  return createMockCanvas2DContext({
+  return createMockCanvasRenderingContext2D({
     canvas: owner,
     translate: vi.fn(),
     scale: vi.fn(),
@@ -54,7 +54,7 @@ function createMockCtx(owner: HTMLCanvasElement): CanvasRenderingContext2D {
     shadowBlur: 0,
     shadowOffsetX: 0,
     shadowOffsetY: 0,
-    imageSmoothingEnabled: true
+    imageSmoothingEnabled: true,
   })
 }
 
@@ -88,7 +88,7 @@ describe('canvas redraw budget while progress events stream in', () => {
       left: 0,
       top: 0,
       width: 1200,
-      height: 800
+      height: 800,
     })
 
     graph = new LGraph()

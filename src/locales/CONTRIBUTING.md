@@ -32,8 +32,8 @@ outputLocales: [
   {
     code: 'zh-TW',
     name: 'Traditional Chinese (Taiwan)',
-    guidance: chineseTraditionalGuidance
-  }
+    guidance: chineseTraditionalGuidance,
+  },
 ]
 ```
 
@@ -131,6 +131,9 @@ and drops them, and any corruption introduced beyond the baseline fails the
 check immediately. oxfmt ignores `src/locales/**/*.json` — the pipeline is the
 sole writer of those bytes, which keeps the manifest's recorded blob hashes
 valid.
+
+Website translations are maintained in
+[Comfy-Org/comfy-website](https://github.com/Comfy-Org/comfy-website/blob/main/apps/website/README.md#generating-translations).
 
 ### Manual Translation Updates
 

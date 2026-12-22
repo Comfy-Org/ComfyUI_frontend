@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
+import { expect } from '@playwright/test'
 
 interface UploadResponse {
   name: string
@@ -14,19 +13,23 @@ const MASK_CANVAS_INDEX = 2
 const successResponse = (name: string): UploadResponse => ({
   name,
   subfolder: 'clipspace',
-  type: 'input'
+  type: 'input',
 })
 
 const fulfillJson = (body: UploadResponse) => ({
   status: 200,
   contentType: 'application/json',
-  body: JSON.stringify(body)
+  body: JSON.stringify(body),
 })
 
 test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
+  test.beforeEach(async ({ comfyPage }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
+  })
+
   test('Save with drawn mask uploads non-empty mask data', async ({
     comfyPage,
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     await maskEditor.drawStrokeAndExpectPixels(dialog)
@@ -41,7 +44,7 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
         observedBodyLength = request.postDataBuffer()?.byteLength ?? 0
       }
       await route.fulfill(
-        fulfillJson(successResponse('clipspace-mask-123.png'))
+        fulfillJson(successResponse('clipspace-mask-123.png')),
       )
     })
 
@@ -68,7 +71,7 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
   })
 
   test('Reopening the editor after save restores the drawn mask', async ({
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     await maskEditor.drawStrokeAndExpectPixels(dialog)
@@ -84,7 +87,7 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
   })
 
   test('Saving immediately refreshes the node preview', async ({
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     const originalPreview = await maskEditor.previewImage.getAttribute('src')
@@ -95,20 +98,20 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     await expect(dialog).toBeHidden()
     await expect(maskEditor.previewImage).not.toHaveAttribute(
       'src',
-      originalPreview ?? ''
+      originalPreview ?? '',
     )
     await expect
       .poll(() =>
         maskEditor.previewImage.evaluate((image) =>
-          image instanceof HTMLImageElement ? image.naturalWidth : 0
-        )
+          image instanceof HTMLImageElement ? image.naturalWidth : 0,
+        ),
       )
       .toBeGreaterThan(0)
   })
 
   test('Saving preserves image colors under the mask', async ({
     comfyPage,
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     await maskEditor.drawStrokeAndExpectPixels(dialog)
@@ -120,7 +123,7 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     const savedRef = await comfyPage.page.evaluate(() => {
       const node = window.app!.graph.nodes.find((n) => n.type === 'LoadImage')!
       const ref = node.images?.[0]
-      return ref
+      return ref?.filename
         ? { filename: ref.filename, subfolder: ref.subfolder ?? '' }
         : null
     })
@@ -133,7 +136,7 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
       async ({ filename, subfolder }) => {
         const loadPixels = async (params: Record<string, string>) => {
           const url = window.app!.api.apiURL(
-            `/view?${new URLSearchParams(params)}`
+            `/view?${new URLSearchParams(params)}`,
           )
           const resp = await fetch(url)
           if (!resp.ok) throw new Error(`${url} -> ${resp.status}`)
@@ -153,8 +156,8 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
           loadPixels({
             filename: 'image64x64.webp',
             subfolder: '',
-            type: 'input'
-          })
+            type: 'input',
+          }),
         ])
 
         let maskedCount = 0
@@ -166,13 +169,13 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
           for (let channel = 0; channel < 3; channel++) {
             maxAbsoluteError = Math.max(
               maxAbsoluteError,
-              Math.abs(savedRgb[i + channel] - original[i + channel])
+              Math.abs(savedRgb[i + channel] - original[i + channel]),
             )
           }
         }
         return { maskedCount, maxAbsoluteError }
       },
-      savedRef!
+      savedRef!,
     )
 
     expect(stats.maskedCount).toBeGreaterThan(0)

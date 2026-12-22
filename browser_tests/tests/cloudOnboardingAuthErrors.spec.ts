@@ -1,17 +1,17 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import type { operations } from '@/types/comfyRegistryTypes'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   CLOUD_SELF_EMAIL,
-  CloudAuthHelper
+  CloudAuthHelper,
 } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import {
   mockCloudBoot,
-  preselectCloudUser
+  preselectCloudUser,
 } from '@e2e/fixtures/utils/cloudBootMocks'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { operations } from '@/types/comfyRegistryTypes'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 type CreateCustomerResponse =
@@ -32,20 +32,20 @@ const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
+        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse,
       })
     })
     await use(page)
   },
   cloudAuth: async ({ page }, use) => {
     await use(new CloudAuthHelper(page))
-  }
+  },
 })
 
 async function openLoginEmailForm(page: Page) {
   await page.goto(APP_URL)
   await expect(
-    page.getByRole('heading', { name: 'Log in to your account' })
+    page.getByRole('heading', { name: 'Log in to your account' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await expect(page.locator('#cloud-sign-in-email')).toBeVisible()
@@ -55,7 +55,7 @@ async function openSignupEmailForm(page: Page) {
   await openLoginEmailForm(page)
   await page.getByRole('link', { name: 'Sign up here' }).click()
   await expect(
-    page.getByRole('heading', { name: 'Create an account' })
+    page.getByRole('heading', { name: 'Create an account' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await expect(page.locator('#comfy-org-sign-up-email')).toBeVisible()
@@ -64,11 +64,12 @@ async function openSignupEmailForm(page: Page) {
 test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => {
   test('shows the same neutral copy for a nonexistent account as a wrong password', async ({
     page,
-    cloudAuth
+    toast,
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'EMAIL_NOT_FOUND'
+      message: 'EMAIL_NOT_FOUND',
     })
     await openLoginEmailForm(page)
 
@@ -78,15 +79,15 @@ test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => 
     await page.getByRole('button', { name: 'Sign in' }).click()
 
     await expect(
-      page.getByText('Invalid login credentials'),
-      'the same copy as a wrong password keeps sign-in from revealing whether an email has an account'
+      toast.withText('Invalid login credentials'),
+      'the same copy as a wrong password keeps sign-in from revealing whether an email has an account',
     ).toBeVisible()
   })
 
-  test('reports a disabled account', async ({ page, cloudAuth }) => {
+  test('reports a disabled account', async ({ page, toast, cloudAuth }) => {
     await cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'USER_DISABLED'
+      message: 'USER_DISABLED',
     })
     await openLoginEmailForm(page)
 
@@ -98,17 +99,18 @@ test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => 
     await page.getByRole('button', { name: 'Sign in' }).click()
 
     await expect(
-      page.getByText('This account has been disabled. Please contact support.')
+      toast.withText('This account has been disabled. Please contact support.'),
     ).toBeVisible()
   })
 
   test('reports rate limiting after repeated failed attempts', async ({
     page,
-    cloudAuth
+    toast,
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'TOO_MANY_ATTEMPTS_TRY_LATER'
+      message: 'TOO_MANY_ATTEMPTS_TRY_LATER',
     })
     await openLoginEmailForm(page)
 
@@ -118,19 +120,20 @@ test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => 
     await page.getByRole('button', { name: 'Sign in' }).click()
 
     await expect(
-      page.getByText(
-        'Too many login attempts. Please wait a moment and try again.'
-      )
+      toast.withText(
+        'Too many login attempts. Please wait a moment and try again.',
+      ),
     ).toBeVisible()
   })
 
   test('reports a duplicate email on sign-up instead of creating a second account', async ({
     page,
-    cloudAuth
+    toast,
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignUpFailure({
       code: 400,
-      message: 'EMAIL_EXISTS'
+      message: 'EMAIL_EXISTS',
     })
     await openSignupEmailForm(page)
 
@@ -142,16 +145,15 @@ test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => 
     await page.getByRole('button', { name: 'Sign up', exact: true }).click()
 
     await expect(
-      page.getByText(
-        'An account with this email already exists. Try signing in instead.'
-      )
+      toast.withText(enMessages.auth.errors['auth/email-already-in-use']),
     ).toBeVisible()
     await expect(page).toHaveURL(/\/cloud\/signup/)
   })
 
   test('reports a dropped connection without claiming invalid credentials', async ({
     page,
-    cloudAuth
+    toast,
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignInTransportFailure()
     await openLoginEmailForm(page)
@@ -164,30 +166,30 @@ test.describe('Cloud onboarding — auth error codes', { tag: '@cloud' }, () => 
     await page.getByRole('button', { name: 'Sign in' }).click()
 
     await expect(
-      page.getByText(
-        'Network error. Please check your connection and try again.'
-      )
+      toast.withText(
+        'Network error. Please check your connection and try again.',
+      ),
     ).toBeVisible()
   })
 
   test('replaces the sign-up form with the region notice inside China', async ({
-    page
+    page,
   }) => {
     await page.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
-      route.fulfill({ contentType: 'text/plain', body: 'loc=CN\n' })
+      route.fulfill({ contentType: 'text/plain', body: 'loc=CN\n' }),
     )
 
     await page.goto(APP_URL)
     await page.getByRole('link', { name: 'Sign up here' }).click()
     await expect(
-      page.getByRole('heading', { name: 'Create an account' })
+      page.getByRole('heading', { name: 'Create an account' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Use email instead' }).click()
 
     await expect(
       page.getByText(
-        'In accordance with local regulatory requirements, our services are temporarily unavailable to users located in China.'
-      )
+        'In accordance with local regulatory requirements, our services are temporarily unavailable to users located in China.',
+      ),
     ).toBeVisible()
     await expect(page.locator('#comfy-org-sign-up-email')).toBeHidden()
   })

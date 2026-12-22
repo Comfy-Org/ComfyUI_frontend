@@ -1,9 +1,6 @@
 <template>
   <div class="flex h-8 items-center gap-2 px-2">
-    <i
-      aria-hidden="true"
-      class="icon-[lucide--search] size-4 shrink-0 text-muted-foreground"
-    />
+    <i aria-hidden="true" class="icon-[lucide--search] text-muted-foreground" />
     <input
       ref="searchInput"
       v-model="searchQuery"
@@ -14,13 +11,13 @@
       @keydown="handleSearchKeydown"
     />
   </div>
-  <DropdownMenuSeparator class="my-1 h-px bg-border-subtle" />
+  <MenuSeparator />
 
   <template v-if="isSearching">
     <template v-if="matchingMediaTypes.length">
-      <DropdownMenuLabel :class="groupLabelClass">
+      <MenuLabel>
         {{ $t('sideToolbar.mediaAssets.filterMediaType') }}
-      </DropdownMenuLabel>
+      </MenuLabel>
       <DropdownMenuCheckboxItem
         v-for="filter in matchingMediaTypes"
         :key="filter.value"
@@ -38,9 +35,10 @@
     </template>
 
     <template v-if="matchingDates.length">
-      <DropdownMenuLabel :class="groupLabelClass">
+      <MenuSeparator v-if="matchingMediaTypes.length" />
+      <MenuLabel>
         {{ $t('sideToolbar.mediaAssets.filterDate') }}
-      </DropdownMenuLabel>
+      </MenuLabel>
       <DropdownMenuRadioGroup :model-value="dateFilter">
         <DropdownMenuRadioItem
           v-for="filter in matchingDates"
@@ -67,114 +65,102 @@
     </div>
   </template>
 
-  <DropdownMenuLabel v-if="!isSearching" :class="groupLabelClass">
+  <MenuLabel v-if="!isSearching">
     {{ $t('sideToolbar.mediaAssets.filterGroupAttribute') }}
-  </DropdownMenuLabel>
+  </MenuLabel>
 
-  <DropdownMenuSub v-if="!isSearching">
+  <MenuSub v-if="!isSearching">
     <DropdownMenuSubTrigger :class="menuItemClass">
-      <i class="icon-[lucide--image] size-4 shrink-0 text-muted-foreground" />
+      <i class="icon-[lucide--image] text-muted-foreground" />
       <span class="flex-1 text-left">
         {{ $t('sideToolbar.mediaAssets.filterMediaType') }}
       </span>
-      <i
-        class="icon-[lucide--chevron-right] size-4 shrink-0 text-muted-foreground"
-      />
+      <i class="icon-[lucide--chevron-right] text-muted-foreground" />
     </DropdownMenuSubTrigger>
-
-    <DropdownMenuPortal>
-      <DropdownMenuSubContent
-        :side-offset="8"
-        :align-offset="-9"
-        :collision-padding="10"
-        :prioritize-position="false"
-        :class="submenuClass"
+    <MenuSubContent
+      :side-offset="8"
+      :align-offset="-9"
+      :collision-padding="10"
+      :prioritize-position="false"
+      class="min-w-40"
+    >
+      <DropdownMenuCheckboxItem
+        v-for="filter in mediaTypeFilterOptions"
+        :key="filter.value"
+        :model-value="mediaTypeFilters.includes(filter.value)"
+        :class="menuItemClass"
+        @click="toggleMediaType(filter.value)"
+        @select.prevent
       >
-        <DropdownMenuCheckboxItem
-          v-for="filter in mediaTypeFilterOptions"
+        <span class="flex-1">{{ $t(filter.label) }}</span>
+        <DropdownMenuItemIndicator class="size-4 shrink-0">
+          <i class="icon-[lucide--check]" />
+        </DropdownMenuItemIndicator>
+      </DropdownMenuCheckboxItem>
+    </MenuSubContent>
+  </MenuSub>
+
+  <MenuSub v-if="!isSearching">
+    <DropdownMenuSubTrigger :class="menuItemClass">
+      <i class="icon-[lucide--calendar] text-muted-foreground" />
+      <span class="flex-1 text-left">
+        {{ $t('sideToolbar.mediaAssets.filterDate') }}
+      </span>
+      <i class="icon-[lucide--chevron-right] text-muted-foreground" />
+    </DropdownMenuSubTrigger>
+    <MenuSubContent
+      :side-offset="8"
+      :align-offset="-9"
+      :collision-padding="10"
+      :prioritize-position="false"
+      class="min-w-40"
+    >
+      <DropdownMenuRadioGroup :model-value="dateFilter">
+        <DropdownMenuRadioItem
+          v-for="filter in dateFilterOptions"
           :key="filter.value"
-          :model-value="mediaTypeFilters.includes(filter.value)"
+          :value="filter.value"
           :class="menuItemClass"
-          @click="toggleMediaType(filter.value)"
+          @click="dateFilter = filter.value"
           @select.prevent
         >
           <span class="flex-1">{{ $t(filter.label) }}</span>
           <DropdownMenuItemIndicator class="size-4 shrink-0">
             <i class="icon-[lucide--check]" />
           </DropdownMenuItemIndicator>
-        </DropdownMenuCheckboxItem>
-      </DropdownMenuSubContent>
-    </DropdownMenuPortal>
-  </DropdownMenuSub>
-
-  <DropdownMenuSub v-if="!isSearching">
-    <DropdownMenuSubTrigger :class="menuItemClass">
-      <i
-        class="icon-[lucide--calendar] size-4 shrink-0 text-muted-foreground"
-      />
-      <span class="flex-1 text-left">
-        {{ $t('sideToolbar.mediaAssets.filterDate') }}
-      </span>
-      <i
-        class="icon-[lucide--chevron-right] size-4 shrink-0 text-muted-foreground"
-      />
-    </DropdownMenuSubTrigger>
-
-    <DropdownMenuPortal>
-      <DropdownMenuSubContent
-        :side-offset="8"
-        :align-offset="-9"
-        :collision-padding="10"
-        :prioritize-position="false"
-        :class="submenuClass"
-      >
-        <DropdownMenuRadioGroup :model-value="dateFilter">
-          <DropdownMenuRadioItem
-            v-for="filter in dateFilterOptions"
-            :key="filter.value"
-            :value="filter.value"
-            :class="menuItemClass"
-            @click="dateFilter = filter.value"
-            @select.prevent
-          >
-            <span class="flex-1">{{ $t(filter.label) }}</span>
-            <DropdownMenuItemIndicator class="size-4 shrink-0">
-              <i class="icon-[lucide--check]" />
-            </DropdownMenuItemIndicator>
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuPortal>
-  </DropdownMenuSub>
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+    </MenuSubContent>
+  </MenuSub>
 </template>
 
 <script setup lang="ts">
+import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
+import { menuItemClass } from '@comfyorg/design-system/lib/menu/menuStyles'
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import MenuSub from '@comfyorg/design-system/menu/MenuSub'
+import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItemIndicator,
-  DropdownMenuLabel,
-  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger
+  DropdownMenuSubTrigger,
 } from 'reka-ui'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
   dateFilterOptions,
-  mediaTypeFilterOptions
+  mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
-import type { MediaAssetDateFilter } from '@/platform/assets/mediaAssetFilterOptions'
 
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
-  required: true
+  required: true,
 })
 const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
-  required: true
+  required: true,
 })
 
 const { t } = useI18n()
@@ -184,24 +170,17 @@ const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 const isSearching = computed(() => normalizedQuery.value.length > 0)
 const matchingMediaTypes = computed(() =>
   mediaTypeFilterOptions.filter((filter) =>
-    t(filter.label).toLowerCase().includes(normalizedQuery.value)
-  )
+    t(filter.label).toLowerCase().includes(normalizedQuery.value),
+  ),
 )
 const matchingDates = computed(() =>
   dateFilterOptions.filter((filter) =>
-    t(filter.label).toLowerCase().includes(normalizedQuery.value)
-  )
+    t(filter.label).toLowerCase().includes(normalizedQuery.value),
+  ),
 )
 const hasSearchResults = computed(
-  () => matchingMediaTypes.value.length > 0 || matchingDates.value.length > 0
+  () => matchingMediaTypes.value.length > 0 || matchingDates.value.length > 0,
 )
-
-const menuItemClass =
-  'flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm outline-none data-highlighted:bg-secondary-background-hover'
-const groupLabelClass =
-  'px-2 pt-1 pb-1.5 text-xs font-semibold text-muted-foreground uppercase'
-const submenuClass =
-  'z-1700 min-w-40 rounded-lg border border-border-subtle bg-base-background p-2 shadow-sm'
 
 onMounted(() => {
   void nextTick(() => searchInput.value?.focus())
@@ -210,7 +189,7 @@ onMounted(() => {
 function toggleMediaType(type: string) {
   if (mediaTypeFilters.value.includes(type)) {
     mediaTypeFilters.value = mediaTypeFilters.value.filter(
-      (filter) => filter !== type
+      (filter) => filter !== type,
     )
   } else {
     mediaTypeFilters.value = [...mediaTypeFilters.value, type]
@@ -259,8 +238,8 @@ function getSearchResults() {
   return menu
     ? Array.from(
         menu.querySelectorAll<HTMLElement>(
-          '[role="menuitemcheckbox"], [role="menuitemradio"]'
-        )
+          '[role="menuitemcheckbox"], [role="menuitemradio"]',
+        ),
       )
     : []
 }

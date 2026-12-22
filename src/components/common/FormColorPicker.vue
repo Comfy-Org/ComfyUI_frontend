@@ -1,6 +1,6 @@
 <template>
   <div class="color-picker-wrapper flex items-center gap-2">
-    <ColorPicker
+    <AppColorPicker
       :id="id"
       v-model="hexValue"
       :disabled="disabled"
@@ -18,16 +18,16 @@
 </template>
 
 <script setup lang="ts">
+import Input from '@comfyorg/design-system/input/Input'
 import { computed, ref, watch } from 'vue'
 
-import ColorPicker from '@/components/ui/color-picker/ColorPicker.vue'
-import Input from '@/components/ui/input/Input.vue'
+import AppColorPicker from '@/components/common/AppColorPicker.vue'
 
 const modelValue = defineModel<string>('modelValue')
 const {
   disabled = false,
   id,
-  ariaLabelledby
+  ariaLabelledby,
 } = defineProps<{
   label?: string
   disabled?: boolean
@@ -36,11 +36,9 @@ const {
 }>()
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
-// Preserve the PrimeVue ColorPicker storage contract (hex without `#`); the
-// underlying picker uses `#`-prefixed hex, so normalize on read/write.
 const hexValue = computed<string>({
   get: () =>
     modelValue.value?.startsWith('#')
@@ -48,7 +46,7 @@ const hexValue = computed<string>({
       : `#${modelValue.value ?? '000000'}`,
   set: (next) => {
     modelValue.value = next.replace(/^#/, '')
-  }
+  },
 })
 
 // Free-text draft so partial typing (e.g. "#f") doesn't roundtrip through

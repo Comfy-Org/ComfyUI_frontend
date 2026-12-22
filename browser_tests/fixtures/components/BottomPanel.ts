@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 class ShortcutsTab {
   readonly essentialsTab: Locator
@@ -43,23 +42,20 @@ export class BottomPanel {
   readonly keyboardShortcutsButton: Locator
   readonly toggleButton: Locator
   readonly closeButton: Locator
-  readonly resizeGutter: Locator
+  readonly resizeHandle: Locator
   readonly shortcuts: ShortcutsTab
   readonly logs: LogsTab
 
   constructor(readonly page: Page) {
     this.root = page.locator('.bottom-panel')
     this.keyboardShortcutsButton = page.getByRole('button', {
-      name: /Keyboard Shortcuts/i
+      name: /Keyboard Shortcuts/i,
     })
     this.toggleButton = page.getByRole('button', {
-      name: /Toggle Bottom Panel/i
+      name: /Toggle Bottom Panel/i,
     })
     this.closeButton = this.root.getByRole('button', { name: /^Close$/i })
-    // PrimeVue renders the splitter gutter outside the panel body.
-    this.resizeGutter = page.locator(
-      '.splitter-overlay-bottom > .p-splitter-gutter'
-    )
+    this.resizeHandle = page.locator('#graph-canvas-panel + [role="separator"]')
     this.shortcuts = new ShortcutsTab(page)
     this.logs = new LogsTab(page)
   }
@@ -72,19 +68,25 @@ export class BottomPanel {
     }
   }
 
+  async grabStripTranslation() {
+    return this.resizeHandle.evaluate(
+      (handle) => getComputedStyle(handle, '::after').translate,
+    )
+  }
+
   async resizeByDragging(deltaY: number): Promise<void> {
-    const gutterBox = await this.resizeGutter.boundingBox()
-    if (!gutterBox) {
-      throw new Error('Bottom panel resize gutter should have layout')
+    const handleBox = await this.resizeHandle.boundingBox()
+    if (!handleBox) {
+      throw new Error('Bottom panel resize handle should have layout')
     }
 
-    const gutterCenterX = gutterBox.x + gutterBox.width / 2
-    const gutterCenterY = gutterBox.y + gutterBox.height / 2
+    const handleCenterX = handleBox.x + handleBox.width / 2
+    const handleCenterY = handleBox.y + handleBox.height / 2
 
-    await this.page.mouse.move(gutterCenterX, gutterCenterY)
+    await this.page.mouse.move(handleCenterX, handleCenterY)
     await this.page.mouse.down()
-    await this.page.mouse.move(gutterCenterX, gutterCenterY + deltaY, {
-      steps: 5
+    await this.page.mouse.move(handleCenterX, handleCenterY + deltaY, {
+      steps: 5,
     })
     await this.page.mouse.up()
   }

@@ -1,20 +1,21 @@
 import fs from 'fs'
 import path from 'path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { describe, expect, it } from 'vitest'
 
 import {
   EXPECTED_PROMPT,
   EXPECTED_PROMPT_NAN_COERCED,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getFromAvifFile } from './avif'
 
 const fixturePath = path.resolve(__dirname, '__fixtures__/with_metadata.avif')
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.avif'
+  '__fixtures__/with_nan_metadata.avif',
 )
 
 describe('AVIF metadata', () => {
@@ -39,7 +40,6 @@ describe('AVIF metadata', () => {
   })
 
   it('returns empty for non-AVIF data', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const file = new File([new Uint8Array(16)], 'fake.avif')
 
     const result = await getFromAvifFile(file)
@@ -49,8 +49,6 @@ describe('AVIF metadata', () => {
   })
 
   it('returns empty when AVIF has valid ftyp but corrupt internal boxes', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-
     const buf = new Uint8Array(40)
     const dv = new DataView(buf.buffer)
     dv.setUint32(0, 16)
@@ -64,7 +62,7 @@ describe('AVIF metadata', () => {
     expect(result).toEqual({})
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining('Error parsing AVIF metadata'),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -72,14 +70,12 @@ describe('AVIF metadata', () => {
     const file = new File([new Uint8Array(16)], 'test.avif')
 
     it('resolves empty when the FileReader fires error', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
       mockFileReaderError('readAsArrayBuffer')
       expect(await getFromAvifFile(file)).toEqual({})
       expect(console.error).not.toHaveBeenCalled()
     })
 
     it('resolves empty when the FileReader fires abort', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
       mockFileReaderAbort('readAsArrayBuffer')
       expect(await getFromAvifFile(file)).toEqual({})
       expect(console.error).not.toHaveBeenCalled()
@@ -94,7 +90,7 @@ const setU16BE = (dv: DataView, off: number, val: number) =>
 
 const buildExifBlob = (
   asciiEntries: string[],
-  endian: 'II' | 'MM' = 'II'
+  endian: 'II' | 'MM' = 'II',
 ): Uint8Array => {
   const isLE = endian === 'II'
   const headerSize = 8
@@ -138,7 +134,7 @@ const buildExifBlob = (
 const buildInfeBox = (
   itemId: number,
   itemType: string,
-  version = 2
+  version = 2,
 ): Uint8Array => {
   const bodySize = 4 + 2 + 2 + 4 + 1 + 1
   const totalSize = 8 + bodySize
@@ -172,7 +168,7 @@ const buildIinfBox = (infeBoxes: Uint8Array[]): Uint8Array => {
 }
 
 const buildIlocBox = (
-  items: { itemId: number; extentOffset: number; extentLength: number }[]
+  items: { itemId: number; extentOffset: number; extentLength: number }[],
 ): Uint8Array => {
   const perItemSize = 2 + 2 + 0 + 2 + (4 + 4)
   const bodySize = 4 + 1 + 1 + 2 + items.length * perItemSize
@@ -243,12 +239,12 @@ const buildAvifFile = (opts: BuildAvifOpts = {}): ArrayBuffer => {
     ftypBrand = 'avif',
     omitMeta = false,
     omitIloc = false,
-    infeVersion = 2
+    infeVersion = 2,
   } = opts
 
   const ftyp = buildFtypBox(ftypBrand)
   if (omitMeta) {
-    return ftyp.slice().buffer as ArrayBuffer
+    return ftyp.slice().buffer
   }
 
   const exifData = buildExifBlob(exifEntries, endian)
@@ -256,13 +252,13 @@ const buildAvifFile = (opts: BuildAvifOpts = {}): ArrayBuffer => {
   const iinf = buildIinfBox([infe])
 
   const realIloc = buildIlocBox([
-    { itemId: 1, extentOffset: 0, extentLength: exifData.length }
+    { itemId: 1, extentOffset: 0, extentLength: exifData.length },
   ])
   const metaSize = 8 + 4 + iinf.length + (omitIloc ? 0 : realIloc.length)
   const exifOffset = ftyp.length + metaSize
 
   const finalIloc = buildIlocBox([
-    { itemId: 1, extentOffset: exifOffset, extentLength: exifData.length }
+    { itemId: 1, extentOffset: exifOffset, extentLength: exifData.length },
   ])
   const finalInner = omitIloc ? [iinf] : [iinf, finalIloc]
   const meta = buildMetaBox(finalInner)
@@ -275,22 +271,17 @@ const buildAvifFile = (opts: BuildAvifOpts = {}): ArrayBuffer => {
   buf.set(meta, p)
   p += meta.length
   buf.set(exifData, p)
-  return buf.slice().buffer as ArrayBuffer
+  return buf.slice().buffer
 }
 
 const fileFromBuffer = (buffer: ArrayBuffer, name = 'test.avif'): File =>
   new File([buffer], name, { type: 'image/avif' })
 
 describe('getFromAvifFile', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    vi.spyOn(console, 'log').mockImplementation(() => undefined)
-  })
-
   it('extracts workflow JSON from EXIF when AVIF has an Exif item', async () => {
     const workflow = '{"nodes":[],"version":1}'
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: [`workflow:${workflow}`] })
+      buildAvifFile({ exifEntries: [`workflow:${workflow}`] }),
     )
 
     const result = await getFromAvifFile(file)
@@ -301,7 +292,7 @@ describe('getFromAvifFile', () => {
   it('extracts prompt JSON from EXIF', async () => {
     const prompt = '{"1":{"class_type":"KSampler"}}'
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: [`prompt:${prompt}`] })
+      buildAvifFile({ exifEntries: [`prompt:${prompt}`] }),
     )
 
     const result = await getFromAvifFile(file)
@@ -312,7 +303,7 @@ describe('getFromAvifFile', () => {
   it('parses big-endian (MM) EXIF data', async () => {
     const workflow = '{"endian":"big"}'
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: [`workflow:${workflow}`], endian: 'MM' })
+      buildAvifFile({ exifEntries: [`workflow:${workflow}`], endian: 'MM' }),
     )
 
     const result = await getFromAvifFile(file)
@@ -322,7 +313,7 @@ describe('getFromAvifFile', () => {
 
   it('returns {} when AVIF major brand is not "avif"', async () => {
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: ['workflow:{}'], ftypBrand: 'heic' })
+      buildAvifFile({ exifEntries: ['workflow:{}'], ftypBrand: 'heic' }),
     )
 
     const result = await getFromAvifFile(file)
@@ -342,8 +333,8 @@ describe('getFromAvifFile', () => {
     const file = fileFromBuffer(
       buildAvifFile({
         exifEntries: ['workflow:{}'],
-        itemType: 'mime'
-      })
+        itemType: 'mime',
+      }),
     )
 
     const result = await getFromAvifFile(file)
@@ -353,7 +344,7 @@ describe('getFromAvifFile', () => {
 
   it('returns {} when EXIF entry uses an unrecognized key', async () => {
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: ['random:thing'] })
+      buildAvifFile({ exifEntries: ['random:thing'] }),
     )
 
     const result = await getFromAvifFile(file)
@@ -363,7 +354,7 @@ describe('getFromAvifFile', () => {
 
   it('returns {} when EXIF entry has malformed JSON', async () => {
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: ['workflow:{notjson'] })
+      buildAvifFile({ exifEntries: ['workflow:{notjson'] }),
     )
 
     const result = await getFromAvifFile(file)
@@ -373,7 +364,7 @@ describe('getFromAvifFile', () => {
 
   it('returns {} (and does not throw) when infe version is unsupported', async () => {
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: ['workflow:{}'], infeVersion: 1 })
+      buildAvifFile({ exifEntries: ['workflow:{}'], infeVersion: 1 }),
     )
 
     const result = await getFromAvifFile(file)
@@ -383,7 +374,7 @@ describe('getFromAvifFile', () => {
 
   it('returns {} when iloc box is missing while iinf has an Exif item', async () => {
     const file = fileFromBuffer(
-      buildAvifFile({ exifEntries: ['workflow:{}'], omitIloc: true })
+      buildAvifFile({ exifEntries: ['workflow:{}'], omitIloc: true }),
     )
 
     const result = await getFromAvifFile(file)
@@ -404,8 +395,8 @@ describe('getFromAvifFile', () => {
     const workflow = '{"nodes":[1]}'
     const file = fileFromBuffer(
       buildAvifFile({
-        exifEntries: [`prompt:${prompt}`, `workflow:${workflow}`]
-      })
+        exifEntries: [`prompt:${prompt}`, `workflow:${workflow}`],
+      }),
     )
 
     const result = await getFromAvifFile(file)

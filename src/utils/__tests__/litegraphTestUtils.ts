@@ -1,38 +1,37 @@
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  Positionable
-} from '@/lib/litegraph/src/interfaces'
+} from '@comfyorg/graph-model/slots'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { vi } from 'vitest'
+
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LGraphEventMap } from '@/lib/litegraph/src/infrastructure/LGraphEventMap'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
-  CanvasPointerEvent,
   ISerialisedGraph,
   LGraph,
   LGraphGroup,
   LinkNetwork,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
-  LGraphCanvas,
   LGraphEventMode,
   LGraphNode,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { vi } from 'vitest'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ChangeTracker } from '@/scripts/changeTracker'
-import type { LinkId } from '@/types/linkId'
-import { toGroupId } from '@/types/groupId'
-import { toLinkId } from '@/types/linkId'
-import type { NodeId } from '@/types/nodeId'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeState } from '@/types/nodeState'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { zeroUuid } from '@/utils/uuid'
 
 /** Creates a node shell state with minimal required fields. */
 export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
@@ -46,7 +45,7 @@ export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
     title: 'Test Node',
     type: 'TestNode',
     ...overrides,
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   }
 }
 
@@ -54,7 +53,7 @@ export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
  * Creates a mock LGraphNode with minimal required properties
  */
 export function createMockLGraphNode(
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
+  overrides: Partial<LGraphNode> | Record<string, unknown> = {},
 ): LGraphNode {
   const nodeOverrides = overrides as Partial<LGraphNode>
   const size = nodeOverrides.size ?? [100, 100]
@@ -66,7 +65,8 @@ export function createMockLGraphNode(
     title: 'Test Node',
     mode: LGraphEventMode.ALWAYS,
     flags: {},
-    ...nodeOverrides
+    title_buttons: [],
+    ...nodeOverrides,
   })
 }
 
@@ -74,12 +74,12 @@ export function createMockLGraphNode(
  * Creates a mock Positionable object
  */
 export function createMockPositionable(
-  overrides: Partial<Positionable> = {}
+  overrides: Partial<Positionable> = {},
 ): Positionable {
   const partial: Partial<Positionable> = {
     id: toGroupId(1),
     pos: [0, 0],
-    ...overrides
+    ...overrides,
   }
   return partial as Positionable
 }
@@ -88,46 +88,15 @@ export function createMockPositionable(
  * Creates a mock LGraphGroup with minimal required properties
  */
 export function createMockLGraphGroup(
-  overrides: Partial<LGraphGroup> = {}
+  overrides: Partial<LGraphGroup> = {},
 ): LGraphGroup {
   const partial: Partial<LGraphGroup> = {
     id: toGroupId(1),
     pos: [0, 0],
     boundingRect: new Rectangle(0, 0, 100, 100),
-    ...overrides
+    ...overrides,
   }
   return partial as LGraphGroup
-}
-
-/**
- * Creates a mock SubgraphNode with sub-nodes
- */
-export function createMockSubgraphNode(
-  subNodes: LGraphNode[],
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
-): LGraphNode {
-  const baseNode = createMockLGraphNode(overrides)
-  return Object.assign(baseNode, {
-    isSubgraphNode: () => true,
-    subgraph: {
-      nodes: subNodes
-    }
-  })
-}
-
-/**
- * Creates a mock LGraphCanvas with minimal required properties for testing
- */
-export function createMockCanvas(
-  overrides: Partial<LGraphCanvas> | Record<string, unknown> = {}
-): LGraphCanvas {
-  return {
-    setDirty: vi.fn(),
-    state: {
-      selectionChanged: false
-    },
-    ...(overrides as Partial<LGraphCanvas>)
-  } as LGraphCanvas
 }
 
 /**
@@ -144,76 +113,19 @@ export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {
     _groups: [],
     links: createMockLinks([]),
     getNodeById: (id: NodeId) => byId.get(String(id)) ?? null,
-    ...overrides
+    ...overrides,
   })
   return Object.assign(graph, { rootGraph: overrides.rootGraph ?? graph })
-}
-
-/**
- * Creates a mock CanvasPointerEvent
- */
-export function createMockCanvasPointerEvent(
-  canvasX: number,
-  canvasY: number,
-  overrides: Partial<CanvasPointerEvent> = {}
-): CanvasPointerEvent {
-  return {
-    canvasX,
-    canvasY,
-    ...overrides
-  } as CanvasPointerEvent
-}
-
-/**
- * Creates a mock CanvasRenderingContext2D
- */
-export function createMockCanvasRenderingContext2D(
-  overrides: Partial<CanvasRenderingContext2D> = {}
-): CanvasRenderingContext2D {
-  const partial: Partial<CanvasRenderingContext2D> = {
-    save: vi.fn(),
-    restore: vi.fn(),
-    translate: vi.fn(),
-    scale: vi.fn(),
-    fillRect: vi.fn(),
-    strokeRect: vi.fn(),
-    fillText: vi.fn(),
-    measureText: vi.fn(() => ({ width: 10 }) as TextMetrics),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    stroke: vi.fn(),
-    fill: vi.fn(),
-    closePath: vi.fn(),
-    arc: vi.fn(),
-    rect: vi.fn(),
-    clip: vi.fn(),
-    clearRect: vi.fn(),
-    setTransform: vi.fn(),
-    roundRect: vi.fn(),
-    getTransform: vi.fn(
-      () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) as DOMMatrix
-    ),
-    font: '',
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 1,
-    globalAlpha: 1,
-    textAlign: 'left',
-    textBaseline: 'alphabetic',
-    ...overrides
-  }
-  return partial as CanvasRenderingContext2D
 }
 
 /**
  * Creates a mock LinkNetwork
  */
 export function createMockLinkNetwork(
-  overrides: Partial<LinkNetwork> = {}
+  overrides: Partial<LinkNetwork> = {},
 ): LinkNetwork {
   return {
-    ...overrides
+    ...overrides,
   } as LinkNetwork
 }
 
@@ -221,14 +133,14 @@ export function createMockLinkNetwork(
  * Creates a mock INodeInputSlot
  */
 export function createMockNodeInputSlot(
-  overrides: Partial<INodeInputSlot> = {}
+  overrides: Partial<INodeInputSlot> = {},
 ): INodeInputSlot {
   return {
     name: 'input',
     type: '*',
     boundingRect: [0, 0, 0, 0],
     link: null,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -236,14 +148,14 @@ export function createMockNodeInputSlot(
  * Creates a mock INodeOutputSlot
  */
 export function createMockNodeOutputSlot(
-  overrides: Partial<INodeOutputSlot> = {}
+  overrides: Partial<INodeOutputSlot> = {},
 ): INodeOutputSlot {
   return {
     name: 'output',
     type: '*',
     boundingRect: [0, 0, 0, 0],
     links: null,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -265,7 +177,7 @@ export function createMockNodeOutputSlot(
  * @returns A fully constructed LGraphNode instance with Float64Array boundingRect
  */
 export function createMockLGraphNodeWithArrayBoundingRect(
-  name: string
+  name: string,
 ): LGraphNode {
   const node = new LGraphNode(name)
   // The actual node has a Float64Array boundingRect, we just need to type it correctly
@@ -282,9 +194,9 @@ export function createMockFileList(files: File[]): FileList {
       item: (index: number) => files[index] ?? null,
       [Symbol.iterator]: function* () {
         yield* files
-      }
+      },
     },
-    files
+    files,
   )
   return fileList
 }
@@ -294,7 +206,7 @@ export function createMockFileList(files: File[]): FileList {
  * The ChangeTracker requires a proper ComfyWorkflowJSON structure
  */
 export function createMockChangeTracker(
-  overrides: Partial<ChangeTracker> = {}
+  overrides: Partial<ChangeTracker> = {},
 ): ChangeTracker {
   const partial = {
     initialState: {
@@ -304,7 +216,7 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     activeState: {
       last_node_id: 0,
@@ -313,11 +225,13 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     undoQueue: [],
     redoQueue: [],
     changeCount: 0,
+    beforeChange: vi.fn(),
+    afterChange: vi.fn(),
     captureCanvasState: vi.fn(),
     checkState: vi.fn(),
     deactivate: vi.fn(),
@@ -325,7 +239,7 @@ export function createMockChangeTracker(
     reset: vi.fn(),
     restore: vi.fn(),
     store: vi.fn(),
-    ...overrides
+    ...overrides,
   }
   return partial as Partial<ChangeTracker> as ChangeTracker
 }
@@ -334,60 +248,15 @@ export function createMockChangeTracker(
  * Creates a mock LoadedComfyWorkflow with sensible defaults
  */
 export function createMockLoadedWorkflow(
-  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {}
+  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {},
 ): LoadedComfyWorkflow {
   return fromPartial<LoadedComfyWorkflow>({
     changeTracker: createMockChangeTracker(),
-    ...overrides
+    graph: null,
+    adoptGraph: vi.fn(),
+    releaseGraph: vi.fn(),
+    ...overrides,
   })
-}
-
-/**
- * Creates a mock MinimapCanvas for minimap testing
- */
-export function createMockMinimapCanvas(
-  overrides: Partial<HTMLCanvasElement> = {}
-): HTMLCanvasElement {
-  const mockGetContext = vi.fn()
-  mockGetContext.mockImplementation((contextId: string) =>
-    contextId === '2d' ? createMockCanvas2DContext() : null
-  )
-
-  const partial: Partial<HTMLCanvasElement> = {
-    width: 200,
-    height: 200,
-    clientWidth: 200,
-    clientHeight: 200,
-    getContext: mockGetContext as HTMLCanvasElement['getContext'],
-    ...overrides
-  }
-  return partial as HTMLCanvasElement
-}
-
-/**
- * Creates a mock CanvasRenderingContext2D for canvas testing
- */
-export function createMockCanvas2DContext(
-  overrides: Partial<CanvasRenderingContext2D> = {}
-): CanvasRenderingContext2D {
-  const partial: Partial<CanvasRenderingContext2D> = {
-    clearRect: vi.fn(),
-    fillRect: vi.fn(),
-    strokeRect: vi.fn(),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    stroke: vi.fn(),
-    arc: vi.fn(),
-    fill: vi.fn(),
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 1,
-    save: vi.fn(),
-    restore: vi.fn(),
-    ...overrides
-  }
-  return partial as CanvasRenderingContext2D
 }
 
 export function createMockLLink(overrides: Partial<LLink> = {}): LLink {
@@ -399,7 +268,7 @@ export function createMockLLink(overrides: Partial<LLink> = {}): LLink {
     target_id: toNodeId(2),
     target_slot: 0,
     _pos: [0, 0],
-    ...overrides
+    ...overrides,
   }
   return partial as LLink
 }
@@ -415,7 +284,7 @@ export function createMockLinks(links: LLink[]): LGraph['links'] {
 }
 export function reloadSerializedGraph(
   serialized: ISerialisedGraph | SerialisableGraph,
-  graphFactory: () => LGraph
+  graphFactory: () => LGraph,
 ): LGraph {
   const payload = JSON.parse(JSON.stringify(serialized)) as typeof serialized
   const reloaded = graphFactory()
@@ -435,7 +304,7 @@ export function createTestLink(
   sourceNode: LGraphNode,
   outputSlot: number,
   targetNode: LGraphNode,
-  inputSlot: number
+  inputSlot: number,
 ): LLink {
   const linkId = toLinkId(Number(graph.state.lastLinkId) + 1)
   graph.state.lastLinkId = linkId
@@ -445,27 +314,10 @@ export function createTestLink(
     sourceNode.id,
     outputSlot,
     targetNode.id,
-    inputSlot
+    inputSlot,
   )
   if (!graph._addLink(link)) {
     throw new Error('Failed to add test link')
   }
   return link
-}
-
-export function createTestCanvas(
-  graph: LGraph,
-  ctx: CanvasRenderingContext2D
-): LGraphCanvas {
-  const element = document.createElement('canvas')
-  element.width = 800
-  element.height = 600
-  element.getContext = vi.fn().mockReturnValue(ctx)
-  element.getBoundingClientRect = vi.fn().mockReturnValue({
-    left: 0,
-    top: 0,
-    width: 800,
-    height: 600
-  })
-  return new LGraphCanvas(element, graph, { skip_render: true })
 }

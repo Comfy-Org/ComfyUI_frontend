@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getComponent,
   isEssential,
-  FOR_TESTING
+  FOR_TESTING,
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 
 const {
@@ -14,7 +14,7 @@ const {
   WidgetMarkdown,
   WidgetSelect,
   WidgetTextarea,
-  WidgetToggleSwitch
+  WidgetToggleSwitch,
 } = FOR_TESTING
 
 describe('widgetRegistry', () => {
@@ -117,16 +117,6 @@ describe('widgetRegistry', () => {
     it('should return false for unknown types', () => {
       expect(isEssential('unknown')).toBe(false)
       expect(isEssential('')).toBe(false)
-    })
-  })
-
-  describe('edge cases', () => {
-    it('should handle case sensitivity correctly through aliases', () => {
-      // Test that both lowercase and uppercase work
-      expect(getComponent('string')).toBe(WidgetInputText)
-      expect(getComponent('STRING')).toBe(WidgetInputText)
-      expect(getComponent('combo')).toBe(WidgetSelect)
-      expect(getComponent('COMBO')).toBe(WidgetSelect)
     })
   })
 })

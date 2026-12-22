@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -5,12 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import * as runGateModule from '@/composables/billing/usePartnerNodesRunGate'
 import * as partnerNodesInGraphModule from '@/composables/node/usePartnerNodesInGraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import * as runGateModule from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
+import { api } from '@/scripts/api'
 
 import PartnerNodesEducationCard from './PartnerNodesEducationCard.vue'
 
@@ -21,35 +25,35 @@ vi.mock<unknown>(
     const hasNodes = ref(true)
     return {
       usePartnerNodesInGraph: () => ({
-        hasPartnerNodes: computed(() => hasNodes.value)
+        hasPartnerNodes: computed(() => hasNodes.value),
       }),
       __setHasPartnerNodes: (value: boolean) => {
         hasNodes.value = value
-      }
+      },
     }
-  }
+  },
 )
 
-vi.mock(import('@/composables/billing/usePartnerNodesRunGate'), async () => {
-  const { computed, ref } = await import('vue')
-  const gate = ref<'sign-in' | 'none'>('none')
-  return {
-    usePartnerNodesRunGate: () => ({
-      gate: computed(() => gate.value),
-      partnerNodes: computed(() => [
-        { nodeName: 'KlingNode', displayName: 'Kling' }
-      ])
-    }),
-    __setGate: (value: 'sign-in' | 'none') => {
-      gate.value = value
+vi.mock(
+  import('@/platform/auth/partnerNode/usePartnerNodesRunGate'),
+  async () => {
+    const { computed, ref } = await import('vue')
+    const gate = ref<'sign-in' | 'none'>('none')
+    return {
+      usePartnerNodesRunGate: () => ({
+        gate: computed(() => gate.value),
+        partnerNodes: computed(() => [
+          { nodeName: 'KlingNode', displayName: 'Kling' },
+        ]),
+      }),
+      __setGate: (value: 'sign-in' | 'none') => {
+        gate.value = value
+      },
     }
-  }
-})
+  },
+)
 
-const showApiNodesSignInDialog = vi.fn()
-vi.mock<unknown>(import('@/services/dialogService'), () => ({
-  useDialogService: () => ({ showApiNodesSignInDialog })
-}))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 const { __setHasPartnerNodes } =
   partnerNodesInGraphModule as typeof partnerNodesInGraphModule & {
@@ -62,7 +66,7 @@ const { __setGate } = runGateModule as typeof runGateModule & {
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const copy = enMessages.partnerNodesEducation
@@ -71,7 +75,7 @@ const CARD_TESTID = 'partner-nodes-education-card'
 
 function renderCard() {
   return render(PartnerNodesEducationCard, {
-    global: { plugins: [getActivePinia()!, i18n] }
+    global: { plugins: [getActivePinia()!, i18n] },
   })
 }
 
@@ -89,7 +93,7 @@ describe('PartnerNodesEducationCard', () => {
   beforeEach(() => {
     __setHasPartnerNodes(true)
     __setGate('none')
-    showApiNodesSignInDialog.mockClear()
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
   })
 
   it('stays hidden until a paid template load requests it', () => {
@@ -113,6 +117,66 @@ describe('PartnerNodesEducationCard', () => {
 
     await userEvent.click(screen.getByTestId('partner-nodes-education-dismiss'))
     expect(screen.queryByTestId(CARD_TESTID)).not.toBeInTheDocument()
+  })
+
+  it('stays closed on later paid template loads once the user closes it', async () => {
+    renderCard()
+    loadPaidTemplate('paid-wf')
+    await nextTick()
+
+    await userEvent.click(screen.getByTestId('partner-nodes-education-dismiss'))
+    expect(api.storeSetting).toHaveBeenCalledWith(
+      'Comfy.PartnerNodesEducation.Dismissed',
+      true,
+    )
+    loadPaidTemplate('another-paid-wf')
+    await nextTick()
+    expect(screen.queryByTestId(CARD_TESTID)).not.toBeInTheDocument()
+  })
+
+  it('stays closed for the session and reports when saving the dismissal fails', async () => {
+    vi.mocked(api.storeSetting).mockRejectedValue(new Error('offline'))
+    renderCard()
+    loadPaidTemplate('paid-wf')
+    await nextTick()
+
+    await userEvent.click(screen.getByTestId('partner-nodes-education-dismiss'))
+    loadPaidTemplate('another-paid-wf')
+    await nextTick()
+    expect(screen.queryByTestId(CARD_TESTID)).not.toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'partner_nodes_education_dismiss_save_failed',
+        }),
+      ),
+    )
+  })
+
+  it('stays hidden for a user who closed it in an earlier session', async () => {
+    useSettingStore().settingValues['Comfy.PartnerNodesEducation.Dismissed'] =
+      true
+    renderCard()
+
+    loadPaidTemplate('paid-wf')
+    await nextTick()
+    expect(screen.queryByTestId(CARD_TESTID)).not.toBeInTheDocument()
+  })
+
+  it('still shows on the next paid template load after a workflow switch retired it', async () => {
+    renderCard()
+    loadPaidTemplate('paid-wf')
+    await nextTick()
+    setActiveWorkflow('other-wf')
+    await nextTick()
+
+    loadPaidTemplate('another-paid-wf')
+    await nextTick()
+    expect(
+      screen.getByTestId(CARD_TESTID),
+      'only an explicit close may suppress the card for good',
+    ).toBeInTheDocument()
   })
 
   it('survives partner nodes registering after the request (template load)', async () => {
@@ -149,7 +213,7 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'card must not describe a workflow the user has left'
+      'card must not describe a workflow the user has left',
     ).not.toBeInTheDocument()
   })
 
@@ -160,14 +224,14 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a request for a workflow the user already left must never show'
+      'a request for a workflow the user already left must never show',
     ).not.toBeInTheDocument()
 
     setActiveWorkflow('paid-wf')
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a request stranded by a mid-load switch must not surface on returning'
+      'a request stranded by a mid-load switch must not surface on returning',
     ).not.toBeInTheDocument()
   })
 
@@ -185,7 +249,7 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a one-off card must not reappear on returning to its workflow'
+      'a one-off card must not reappear on returning to its workflow',
     ).not.toBeInTheDocument()
   })
 
@@ -194,13 +258,13 @@ describe('PartnerNodesEducationCard', () => {
     loadPaidTemplate('paid-wf')
     await nextTick()
     expect(
-      screen.queryByTestId('partner-nodes-education-sign-in')
+      screen.queryByTestId('partner-nodes-education-sign-in'),
     ).not.toBeInTheDocument()
 
     __setGate('sign-in')
     await nextTick()
     expect(
-      screen.getByTestId('partner-nodes-education-sign-in')
+      screen.getByTestId('partner-nodes-education-sign-in'),
     ).toBeInTheDocument()
   })
 
@@ -211,7 +275,9 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
 
     await userEvent.click(screen.getByTestId('partner-nodes-education-sign-in'))
-    expect(showApiNodesSignInDialog).toHaveBeenCalledWith(['Kling'])
+    expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
+      'Kling',
+    ])
   })
 
   it('gives each audio toggle a distinct, side-specific accessible name', async () => {
@@ -230,5 +296,20 @@ describe('PartnerNodesEducationCard', () => {
     await userEvent.click(partnerBtn)
     expect(openBtn).toHaveAccessibleName(copy.unmuteOpen)
     expect(partnerBtn).toHaveAccessibleName(copy.mutePartner)
+  })
+
+  it('explains partner nodes when the information button is tapped', async () => {
+    renderCard()
+    loadPaidTemplate('paid-wf')
+    await nextTick()
+
+    await userEvent.pointer({
+      keys: '[TouchA]',
+      target: screen.getByRole('button', { name: copy.tooltip }),
+    })
+
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      copy.tooltip,
+    )
   })
 })

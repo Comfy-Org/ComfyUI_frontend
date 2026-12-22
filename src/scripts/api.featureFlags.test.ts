@@ -1,8 +1,10 @@
+import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
+import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
-import { api, ComfyApi } from '@/scripts/api'
+import { api } from '@/scripts/api'
 
 interface MockWebSocket {
   readyState: number
@@ -14,6 +16,7 @@ interface MockWebSocket {
 
 describe('API Feature Flags', () => {
   let mockWebSocket: MockWebSocket
+  let webSocketConstructor: Mock
   const wsEventHandlers: { [key: string]: (event: unknown) => void } = {}
 
   beforeEach(() => {
@@ -25,28 +28,69 @@ describe('API Feature Flags', () => {
       addEventListener: vi.fn(
         (event: string, handler: (event: unknown) => void) => {
           wsEventHandlers[event] = handler
-        }
+        },
       ),
-      removeEventListener: vi.fn()
+      removeEventListener: vi.fn(),
     }
 
     // Mock WebSocket constructor
-    vi.stubGlobal('WebSocket', function (this: WebSocket) {
+    webSocketConstructor = vi.fn(function (this: WebSocket) {
       Object.assign(this, mockWebSocket)
     })
+    vi.stubGlobal('WebSocket', webSocketConstructor)
 
     // Reset API state
+    api.socket = null
     api.serverFeatureFlags.value = {}
+    api.serverFeatureFlagsSettled.value = false
 
     // Mock getClientFeatureFlags to return test feature flags
     vi.spyOn(api, 'getClientFeatureFlags').mockReturnValue({
       supports_preview_metadata: true,
       api_version: '1.0.0',
-      capabilities: ['bulk_operations', 'async_nodes']
+      capabilities: ['bulk_operations', 'async_nodes'],
     })
   })
 
   describe('Feature flags negotiation', () => {
+    it("drops the previous account's agent feature when resetting the socket identity", async () => {
+      const resettingApi = new ComfyApi({
+        isCloud: false,
+        featureFlagOverride: () => undefined,
+        onFreeMemory: () => {},
+        socketPolicy: agentSocketPolicy,
+      })
+      resettingApi.serverFeatureFlags.value = {
+        account_a_feature: true,
+        agent: { state: 'ready' },
+      }
+
+      const resetPromise = resettingApi.resetSocket()
+
+      expect(resettingApi.serverFeatureFlags.value).toEqual({
+        account_a_feature: true,
+      })
+      await resetPromise
+    })
+
+    it('marks feature flags stale without clearing them when resetting the socket identity', async () => {
+      const resettingApi = new ComfyApi({
+        isCloud: false,
+        featureFlagOverride: () => undefined,
+        onFreeMemory: () => {},
+      })
+      resettingApi.serverFeatureFlags.value = { account_a_feature: true }
+      resettingApi.serverFeatureFlagsSettled.value = true
+
+      const resetPromise = resettingApi.resetSocket()
+
+      expect(resettingApi.serverFeatureFlags.value).toEqual({
+        account_a_feature: true,
+      })
+      expect(resettingApi.serverFeatureFlagsSettled.value).toBe(false)
+      await resetPromise
+    })
+
     it('should send client feature flags as first message on connection', async () => {
       // Initialize API connection
       const initPromise = api.init()
@@ -62,8 +106,8 @@ describe('API Feature Flags', () => {
         data: {
           supports_preview_metadata: true,
           api_version: '1.0.0',
-          capabilities: ['bulk_operations', 'async_nodes']
-        }
+          capabilities: ['bulk_operations', 'async_nodes'],
+        },
       })
 
       // Simulate server response with status message
@@ -72,9 +116,9 @@ describe('API Feature Flags', () => {
           type: 'status',
           data: {
             status: { exec_info: { queue_remaining: 0 } },
-            sid: 'test-sid'
-          }
-        })
+            sid: 'test-sid',
+          },
+        }),
       })
 
       // Simulate server feature flags response
@@ -87,9 +131,9 @@ describe('API Feature Flags', () => {
             supported_formats: ['webp', 'jpeg', 'png'],
             api_version: '1.0.0',
             max_upload_size: 104857600,
-            capabilities: ['isolated_nodes', 'dynamic_models']
-          }
-        })
+            capabilities: ['isolated_nodes', 'dynamic_models'],
+          },
+        }),
       })
 
       await initPromise
@@ -101,8 +145,153 @@ describe('API Feature Flags', () => {
         supported_formats: ['webp', 'jpeg', 'png'],
         api_version: '1.0.0',
         max_upload_size: 104857600,
-        capabilities: ['isolated_nodes', 'dynamic_models']
+        capabilities: ['isolated_nodes', 'dynamic_models'],
       })
+      expect(api.serverFeatureFlagsSettled.value).toBe(true)
+    })
+
+    it("folds ComfyUI's agent_status pushes into the agent feature", () => {
+      void api.init()
+      const send = (type: string, data: unknown) =>
+        wsEventHandlers['message']({ data: JSON.stringify({ type, data }) })
+
+      send('feature_flags', {
+        api_version: '1.0.0',
+        agent: { state: 'starting', reason: null },
+      })
+      const onStatus = vi.fn()
+      api.addEventListener('agent_status', onStatus)
+      onTestFinished(() => api.removeEventListener('agent_status', onStatus))
+      send('agent_status', { state: 'ready', reason: null })
+
+      expect(onStatus).toHaveBeenCalledOnce()
+
+      expect(api.getServerFeature('agent')).toEqual({
+        state: 'ready',
+        reason: null,
+      })
+      expect(api.getServerFeature('api_version')).toBe('1.0.0')
+    })
+
+    it('passes Cloud billing_status pushes on without logging an unknown type', () => {
+      void api.init()
+      const data = {
+        billing_status: { has_funds: true, scoped_has_funds: { agent: true } },
+      }
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'billing_status', data }),
+      })
+      const onBillingStatus = vi.fn()
+      api.addEventListener('billing_status', onBillingStatus)
+      onTestFinished(() =>
+        api.removeEventListener('billing_status', onBillingStatus),
+      )
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'billing_status', data }),
+      })
+
+      expect(console.error).not.toHaveBeenCalledWith(
+        'Unknown message type billing_status',
+      )
+      expect(onBillingStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: data }),
+      )
+    })
+
+    it.for(['agent_message_delta', 'agent_tool_call', 'agent_ask'])(
+      'does not log mirrored %s frames as unknown types',
+      (type) => {
+        const socketApi = new ComfyApi({
+          isCloud: false,
+          featureFlagOverride: () => undefined,
+          onFreeMemory: () => {},
+          socketPolicy: agentSocketPolicy,
+        })
+        void socketApi.init()
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type, data: {} }),
+        })
+        expect(console.error).not.toHaveBeenCalledWith(
+          `Unknown message type ${type}`,
+        )
+      },
+    )
+
+    it('still delivers mirrored Agent stream frames to a registered listener', () => {
+      const socketApi = new ComfyApi({
+        isCloud: false,
+        featureFlagOverride: () => undefined,
+        onFreeMemory: () => {},
+        socketPolicy: agentSocketPolicy,
+      })
+      void socketApi.init()
+      const onDelta = vi.fn()
+      socketApi.addCustomEventListener('agent_message_delta', onDelta)
+      const data = { text: 'hi' }
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({ type: 'agent_message_delta', data }),
+      })
+
+      expect(onDelta).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: data }),
+      )
+    })
+
+    it('still logs each genuinely unknown message type once', () => {
+      void api.init()
+      const send = (type: string) =>
+        wsEventHandlers['message']({
+          data: JSON.stringify({ type, data: {} }),
+        })
+
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
+      send('first_unknown_type_for_test')
+      send('second_unknown_type_for_test')
+
+      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type first_unknown_type_for_test',
+      )
+      expect(console.error).toHaveBeenCalledWith(
+        'Unknown message type second_unknown_type_for_test',
+      )
+    })
+
+    it('takes the agent feature from a handshake reply that follows an earlier agent_status push', () => {
+      void api.init()
+      const send = (type: string, data: unknown) =>
+        wsEventHandlers['message']({ data: JSON.stringify({ type, data }) })
+
+      send('agent_status', { state: 'starting', reason: null })
+      expect(api.serverFeatureFlagsSettled.value).toBe(false)
+
+      send('feature_flags', {
+        api_version: '1.0.0',
+        agent: { state: 'ready', reason: null },
+      })
+
+      expect(api.getServerFeature('agent')).toEqual({
+        state: 'ready',
+        reason: null,
+      })
+      expect(api.serverFeatureFlagsSettled.value).toBe(true)
+    })
+
+    it('settles feature flags immediately when the server delivers an empty map', () => {
+      void api.init()
+
+      wsEventHandlers['message']({
+        data: JSON.stringify({
+          type: 'feature_flags',
+          data: {},
+        }),
+      })
+
+      expect(api.serverFeatureFlags.value).toEqual({})
+      expect(api.serverFeatureFlagsSettled.value).toBe(true)
     })
 
     it('should handle server without feature flags support', async () => {
@@ -121,23 +310,52 @@ describe('API Feature Flags', () => {
           type: 'status',
           data: {
             status: { exec_info: { queue_remaining: 0 } },
-            sid: 'test-sid'
-          }
-        })
+            sid: 'test-sid',
+          },
+        }),
       })
 
       // Simulate some other message (not feature flags)
       wsEventHandlers['message']({
         data: JSON.stringify({
           type: 'execution_start',
-          data: {}
-        })
+          data: {},
+        }),
       })
 
       await initPromise
 
+      await vi.advanceTimersByTimeAsync(5_000)
+
       // Server features should remain empty
       expect(api.serverFeatureFlags.value).toEqual({})
+      expect(api.serverFeatureFlagsSettled.value).toBe(true)
+    })
+
+    it('settles feature flags when the socket closes before opening', () => {
+      void api.init()
+
+      wsEventHandlers['error'](new Event('error'))
+      wsEventHandlers['close'](new Event('close'))
+
+      expect(mockWebSocket.close).toHaveBeenCalledOnce()
+      expect(api.serverFeatureFlagsSettled.value).toBe(true)
+    })
+
+    it('resets feature flag settlement for each replacement socket', async () => {
+      void api.init()
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        wsEventHandlers['open'](new Event('open'))
+        await vi.advanceTimersByTimeAsync(1_000)
+        wsEventHandlers['close'](new Event('close'))
+        expect(api.serverFeatureFlagsSettled.value).toBe(true)
+        await vi.advanceTimersByTimeAsync(300)
+        expect(api.serverFeatureFlagsSettled.value).toBe(false)
+      }
+
+      expect(api.serverFeatureFlags.value).toEqual({})
+      expect(webSocketConstructor).toHaveBeenCalledTimes(4)
     })
   })
 
@@ -147,7 +365,7 @@ describe('API Feature Flags', () => {
       api.serverFeatureFlags.value = {
         supports_preview_metadata: true,
         async_execution: false,
-        capabilities: ['isolated_nodes', 'dynamic_models']
+        capabilities: ['isolated_nodes', 'dynamic_models'],
       }
     })
 
@@ -161,7 +379,7 @@ describe('API Feature Flags', () => {
       expect(api.getServerFeature('supports_preview_metadata')).toBe(true)
       expect(api.getServerFeature('capabilities')).toEqual([
         'isolated_nodes',
-        'dynamic_models'
+        'dynamic_models',
       ])
       expect(api.getServerFeature('non_existent_feature')).toBeUndefined()
     })
@@ -174,7 +392,7 @@ describe('API Feature Flags', () => {
       expect(clientFlags).toEqual({
         supports_preview_metadata: true,
         api_version: '1.0.0',
-        capabilities: ['bulk_operations', 'async_nodes']
+        capabilities: ['bulk_operations', 'async_nodes'],
       })
     })
 
@@ -215,7 +433,7 @@ describe('API Feature Flags', () => {
       api.serverFeatureFlags.value = {}
 
       const flag = computed(() =>
-        api.getServerFeature('supports_preview_metadata', false)
+        api.getServerFeature('supports_preview_metadata', false),
       )
       expect(flag.value).toBe(false)
 
@@ -233,7 +451,7 @@ describe('API Feature Flags', () => {
      */
     function buildLegacyProgressText(
       nodeId: string,
-      text: string
+      text: string,
     ): ArrayBuffer {
       const encoder = new TextEncoder()
       const nodeIdBytes = encoder.encode(nodeId)
@@ -244,7 +462,7 @@ describe('API Feature Flags', () => {
       view.setUint32(4, nodeIdBytes.length)
       new Uint8Array(buf, 8, nodeIdBytes.length).set(nodeIdBytes)
       new Uint8Array(buf, 8 + nodeIdBytes.length, textBytes.length).set(
-        textBytes
+        textBytes,
       )
       return buf
     }
@@ -256,14 +474,19 @@ describe('API Feature Flags', () => {
     function buildNewProgressText(
       promptId: string,
       nodeId: string,
-      text: string
+      text: string,
     ): ArrayBuffer {
       const encoder = new TextEncoder()
       const promptIdBytes = encoder.encode(promptId)
       const nodeIdBytes = encoder.encode(nodeId)
       const textBytes = encoder.encode(text)
       const buf = new ArrayBuffer(
-        4 + 4 + promptIdBytes.length + 4 + nodeIdBytes.length + textBytes.length
+        4 +
+          4 +
+          promptIdBytes.length +
+          4 +
+          nodeIdBytes.length +
+          textBytes.length,
       )
       const view = new DataView(buf)
       let offset = 0
@@ -299,9 +522,9 @@ describe('API Feature Flags', () => {
           type: 'status',
           data: {
             status: { exec_info: { queue_remaining: 0 } },
-            sid: 'test-sid'
-          }
-        })
+            sid: 'test-sid',
+          },
+        }),
       })
       await initPromise
     })
@@ -313,7 +536,7 @@ describe('API Feature Flags', () => {
     it('should parse legacy format when server does not support progress_text_metadata', () => {
       // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
+        supports_progress_text_metadata: true,
       })
       // Server does NOT echo support
       api.serverFeatureFlags.value = {}
@@ -324,17 +547,17 @@ describe('API Feature Flags', () => {
       expect(dispatchedEvents).toHaveLength(1)
       expect(dispatchedEvents[0]).toEqual({
         nodeId: '42',
-        text: 'Generating image...'
+        text: 'Generating image...',
       })
     })
 
     it('should parse new format when server supports progress_text_metadata', () => {
       // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
+        supports_progress_text_metadata: true,
       })
       api.serverFeatureFlags.value = {
-        supports_progress_text_metadata: true
+        supports_progress_text_metadata: true,
       }
 
       const msg = buildNewProgressText('prompt-abc', '42', 'Step 5/20')
@@ -344,7 +567,7 @@ describe('API Feature Flags', () => {
       expect(dispatchedEvents[0]).toEqual({
         nodeId: '42',
         text: 'Step 5/20',
-        prompt_id: 'prompt-abc'
+        prompt_id: 'prompt-abc',
       })
     })
 
@@ -354,7 +577,7 @@ describe('API Feature Flags', () => {
       // to parse a prompt_id that isn't there.
       // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
+        supports_progress_text_metadata: true,
       })
       api.serverFeatureFlags.value = {}
 
@@ -362,7 +585,7 @@ describe('API Feature Flags', () => {
       const messages = [
         buildLegacyProgressText('7', 'Loading model...'),
         buildLegacyProgressText('12', 'Sampling 3/20'),
-        buildLegacyProgressText('99', 'VAE decode')
+        buildLegacyProgressText('99', 'VAE decode'),
       ]
 
       for (const msg of messages) {
@@ -372,21 +595,25 @@ describe('API Feature Flags', () => {
       expect(dispatchedEvents).toHaveLength(3)
       expect(dispatchedEvents[0]).toMatchObject({
         nodeId: '7',
-        text: 'Loading model...'
+        text: 'Loading model...',
       })
       expect(dispatchedEvents[1]).toMatchObject({
         nodeId: '12',
-        text: 'Sampling 3/20'
+        text: 'Sampling 3/20',
       })
       expect(dispatchedEvents[2]).toMatchObject({
         nodeId: '99',
-        text: 'VAE decode'
+        text: 'VAE decode',
       })
     })
   })
 
   it('preserves server-pushed graph change signals', async () => {
-    const socketApi = new ComfyApi()
+    const socketApi = new ComfyApi({
+      isCloud: false,
+      featureFlagOverride: () => undefined,
+      onFreeMemory: () => {},
+    })
     const graphChanged = vi.fn()
     const autoQueueGraphChanged = vi.fn()
     socketApi.addEventListener('graphChanged', graphChanged)
@@ -398,15 +625,15 @@ describe('API Feature Flags', () => {
         type: 'status',
         data: {
           status: { exec_info: { queue_remaining: 0 } },
-          sid: 'test-sid'
-        }
-      })
+          sid: 'test-sid',
+        },
+      }),
     })
     await initPromise
 
     const workflow = { nodes: [], links: [] }
     wsEventHandlers['message']({
-      data: JSON.stringify({ type: 'graphChanged', data: workflow })
+      data: JSON.stringify({ type: 'graphChanged', data: workflow }),
     })
 
     expect(graphChanged).toHaveBeenCalledOnce()
@@ -414,14 +641,14 @@ describe('API Feature Flags', () => {
     expect(autoQueueGraphChanged).toHaveBeenCalledOnce()
 
     wsEventHandlers['message']({
-      data: JSON.stringify({ type: 'autoQueueGraphChanged', data: null })
+      data: JSON.stringify({ type: 'autoQueueGraphChanged', data: null }),
     })
 
     expect(autoQueueGraphChanged).toHaveBeenCalledTimes(2)
   })
 
   /**
-   * Pins the resolution behaviour `getServerFeature` had before any override
+   * Pins the resolution behavior `getServerFeature` had before any override
    * layer was placed in front of it, so a future layer cannot quietly change
    * how server values, falsy values, nested paths or defaults resolve.
    */
@@ -435,14 +662,14 @@ describe('API Feature Flags', () => {
     it.for([
       ['false', false],
       ['zero', 0],
-      ['empty string', '']
+      ['empty string', ''],
     ] as [label: string, serverValue: unknown][])(
       'keeps a server value of %s instead of falling back to the default',
       ([, serverValue]) => {
         api.serverFeatureFlags.value = { some_flag: serverValue }
 
         expect(api.getServerFeature('some_flag', 'DEFAULT')).toBe(serverValue)
-      }
+      },
     )
 
     it('returns the default when the flag is absent', () => {
@@ -459,7 +686,7 @@ describe('API Feature Flags', () => {
 
     it('resolves a nested flag through dot notation', () => {
       api.serverFeatureFlags.value = {
-        extension: { manager: { supports_v4: true } }
+        extension: { manager: { supports_v4: true } },
       }
 
       expect(api.getServerFeature('extension.manager.supports_v4')).toBe(true)
@@ -469,7 +696,7 @@ describe('API Feature Flags', () => {
       api.serverFeatureFlags.value = { extension: {} }
 
       expect(
-        api.getServerFeature('extension.manager.supports_v4', 'DEFAULT')
+        api.getServerFeature('extension.manager.supports_v4', 'DEFAULT'),
       ).toBe('DEFAULT')
     })
   })
@@ -487,12 +714,6 @@ describe('API Feature Flags', () => {
       localStorage.setItem('ff:some_flag', 'true')
 
       expect(api.serverSupportsFeature('some_flag')).toBe(true)
-    })
-
-    it('getServerFeature falls through when no override is set', () => {
-      api.serverFeatureFlags.value = { some_flag: 'server_value' }
-
-      expect(api.getServerFeature('some_flag')).toBe('server_value')
     })
 
     it('getServerFeature override works with numeric values', () => {

@@ -1,15 +1,19 @@
 <template>
-  <Chip removable @remove="emit('remove', $event)">
-    <Badge size="small" :class="semanticBadgeClass">
+  <Badge
+    variant="chip"
+    removable
+    :remove-label="$t('g.removeFilter', { label: `${badge}: ${text}` })"
+    @remove="emit('remove', $event)"
+  >
+    <Badge variant="badge" :class="semanticBadgeClass">
       {{ badge }}
     </Badge>
     {{ text }}
-  </Chip>
+  </Badge>
 </template>
 
 <script setup lang="ts">
-import Badge from 'primevue/badge'
-import Chip from 'primevue/chip'
+import Badge from '@comfyorg/design-system/badge/Badge'
 import { computed } from 'vue'
 
 export interface SearchFilter {
@@ -23,7 +27,7 @@ const semanticClassMap: Record<string, string> = {
   'i-badge': 'bg-green-500 text-white',
   'o-badge': 'bg-red-500 text-white',
   'c-badge': 'bg-blue-500 text-white',
-  's-badge': 'bg-yellow-500'
+  's-badge': 'bg-yellow-500',
 }
 
 const props = defineProps<Omit<SearchFilter, 'id'>>()

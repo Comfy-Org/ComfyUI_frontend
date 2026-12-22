@@ -1,35 +1,35 @@
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 
 export function forwardMiddleButtonToCanvas(
   inputEl: HTMLElement,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): void {
   inputEl.addEventListener(
     'pointerdown',
     (event) => {
-      if (isMiddlePointerInput(event)) app.canvas.processMouseDown(event)
+      if (isMiddlePointerInput(event)) useApp().canvas.processMouseDown(event)
     },
-    { signal }
+    { signal },
   )
 
   inputEl.addEventListener(
     'pointermove',
     (event) => {
-      if (isMiddleButtonHeld(event)) app.canvas.processMouseMove(event)
+      if (isMiddleButtonHeld(event)) useApp().canvas.processMouseMove(event)
     },
-    { signal }
+    { signal },
   )
 
   inputEl.addEventListener(
     'pointerup',
     (event) => {
-      if (isMiddleButtonEvent(event)) app.canvas.processMouseUp(event)
+      if (isMiddleButtonEvent(event)) useApp().canvas.processMouseUp(event)
     },
-    { signal }
+    { signal },
   )
 }

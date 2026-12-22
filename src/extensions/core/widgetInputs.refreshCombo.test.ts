@@ -1,30 +1,24 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
-import type { ComfyNodeDef, InputSpec } from '@/schemas/nodeDefSchema'
-import { GET_CONFIG } from '@/services/litegraphService'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
 import {
   createMockLGraph,
   createMockLGraphNode,
   createMockLLink,
-  createMockLinks
+  createMockLinks,
 } from '@/utils/__tests__/litegraphTestUtils'
 import { createUuidv4 } from '@/utils/uuid'
 
-vi.mock('@/scripts/app', () => ({
-  app: {
-    canvas: { graph_mouse: [0, 0] },
-    configuringGraph: false,
-    registerExtension: vi.fn()
-  }
-}))
+vi.mock(import('@/scripts/app'))
 
 import { PrimitiveNode } from './widgetInputs'
 
@@ -54,7 +48,7 @@ function registerLink(graph: LGraph, node: PrimitiveNode, linkId: number) {
     originSlot: 0,
     targetNodeId: link.target_id,
     targetSlot: link.target_slot,
-    type: link.type
+    type: link.type,
   })
   if (!registered) throw new Error(`Failed to register link ${linkId}`)
   if (!useLinkStore().isOutputSlotConnected(scope, node.id, 0)) {
@@ -73,21 +67,21 @@ function setupComboNode(inputWidgetName: string | null = TARGET_INPUT_NAME) {
         name: TARGET_INPUT_NAME,
         type: 'COMBO',
         link: toLinkId(1),
-        widget: inputWidgetName ? { name: inputWidgetName } : undefined
-      }
-    ]
+        widget: inputWidgetName ? { name: inputWidgetName } : undefined,
+      },
+    ],
   })
   const link = createMockLLink({
     id: toLinkId(1),
     target_id: targetNode.id,
-    target_slot: 0
+    target_slot: 0,
   })
   const widget = fromPartial<IBaseWidget>({
     type: 'combo',
     name: 'value',
     value: 'euler',
     options: { values: ORIGINAL_OPTIONS },
-    callback: vi.fn()
+    callback: vi.fn(),
   })
 
   const links = createMockLinks([link])
@@ -95,13 +89,13 @@ function setupComboNode(inputWidgetName: string | null = TARGET_INPUT_NAME) {
     id: createUuidv4(),
     links,
     getLink: mockGetLink(links),
-    getNodeById: vi.fn(() => targetNode)
+    getNodeById: vi.fn(() => targetNode),
   })
   node.graph = graph
   registerLink(graph, node, 1)
   node.outputs[0].widget = {
     name: TARGET_INPUT_NAME,
-    [GET_CONFIG]: () => [ORIGINAL_OPTIONS, {}]
+    [GET_CONFIG]: () => [ORIGINAL_OPTIONS, {}],
   }
   node.widgets = [widget]
 
@@ -110,20 +104,20 @@ function setupComboNode(inputWidgetName: string | null = TARGET_INPUT_NAME) {
 
 function defsWithSpec(
   inputSpec: InputSpec,
-  nodeType = TARGET_NODE_TYPE
+  nodeType = TARGET_NODE_TYPE,
 ): Record<string, ComfyNodeDef> {
   return {
     [nodeType]: fromPartial<ComfyNodeDef>({
-      input: { required: { [TARGET_INPUT_NAME]: inputSpec } }
-    })
+      input: { required: { [TARGET_INPUT_NAME]: inputSpec } },
+    }),
   }
 }
 
 describe('PrimitiveNode.refreshComboInNode', () => {
-  it.each<[string, InputSpec]>([
+  it.for<[string, InputSpec]>([
     ['V1', [FRESH_OPTIONS, {}]],
-    ['V2', ['COMBO', { options: FRESH_OPTIONS }]]
-  ])('updates options from fresh %s definitions', (_, inputSpec) => {
+    ['V2', ['COMBO', { options: FRESH_OPTIONS }]],
+  ])('updates options from fresh %s definitions', ([, inputSpec]) => {
     const { node, widget } = setupComboNode()
 
     node.refreshComboInNode(defsWithSpec(inputSpec))
@@ -143,32 +137,32 @@ describe('PrimitiveNode.refreshComboInNode', () => {
           name: TARGET_INPUT_NAME,
           type: 'COMBO',
           link: toLinkId(2),
-          widget: { name: TARGET_INPUT_NAME }
-        }
-      ]
+          widget: { name: TARGET_INPUT_NAME },
+        },
+      ],
     })
     const links = [
       createMockLLink({
         id: toLinkId(1),
         target_id: targetNode.id,
-        target_slot: 0
+        target_slot: 0,
       }),
       createMockLLink({
         id: toLinkId(2),
         target_id: otherTarget.id,
-        target_slot: 0
-      })
+        target_slot: 0,
+      }),
     ]
     graph.links = createMockLinks(links)
     graph.getLink = mockGetLink(graph.links)
     graph.getNodeById = vi.fn((id) =>
-      id === targetNode.id ? targetNode : otherTarget
+      id === targetNode.id ? targetNode : otherTarget,
     )
     registerLink(graph, node, 2)
 
     node.refreshComboInNode({
       ...defsWithSpec([['euler', 'heun'], {}]),
-      ...defsWithSpec([['heun', 'lcm'], {}], 'OtherSampler')
+      ...defsWithSpec([['heun', 'lcm'], {}], 'OtherSampler'),
     })
 
     expect(widget.options.values).toEqual(['heun'])
@@ -189,7 +183,7 @@ describe('PrimitiveNode.refreshComboInNode', () => {
     const { node, widget } = setupComboNode()
     node.outputs[0].widget = {
       name: TARGET_INPUT_NAME,
-      [GET_CONFIG]: () => undefined
+      [GET_CONFIG]: () => undefined,
     }
 
     node.refreshComboInNode({})

@@ -1,12 +1,29 @@
-import type { NodeError } from '@/schemas/apiSchema'
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
+
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
+
+export function runtimeError(
+  nodeId: ExecutionErrorWsMessage['node_id'],
+): ExecutionErrorWsMessage {
+  return {
+    prompt_id: 'prompt',
+    timestamp: 0,
+    node_id: nodeId,
+    node_type: 'KSampler',
+    executed: [],
+    exception_type: 'RuntimeError',
+    exception_message: 'Execution failed',
+    traceback: [],
+  }
+}
 
 export function validationError(
   type: string,
   inputName?: string,
   extraInfo: Record<string, unknown> = {},
   message = `${type} message`,
-  details = `${type} details`
+  details = `${type} details`,
 ): NodeValidationError {
   return {
     type,
@@ -14,17 +31,17 @@ export function validationError(
     details,
     ...(inputName
       ? { extra_info: { ...extraInfo, input_name: inputName } }
-      : {})
+      : {}),
   }
 }
 
 export function nodeError(
   errors: NodeValidationError[],
-  classType = 'InteriorNode'
+  classType = 'InteriorNode',
 ): NodeError {
   return {
     class_type: classType,
     dependent_outputs: [],
-    errors
+    errors,
   }
 }

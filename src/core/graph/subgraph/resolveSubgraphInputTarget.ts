@@ -1,5 +1,5 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@/types/nodeId'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { resolveSubgraphInputLink } from './resolveSubgraphInputLink'
 
@@ -10,7 +10,7 @@ type ResolvedSubgraphInputTarget = {
 
 export function resolveSubgraphInputTarget(
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): ResolvedSubgraphInputTarget | undefined {
   return resolveSubgraphInputLink(
     node,
@@ -19,7 +19,7 @@ export function resolveSubgraphInputTarget(
       if (inputNode.isSubgraphNode()) {
         return {
           nodeId: inputNode.id,
-          widgetName: targetInput.name
+          widgetName: targetInput.name,
         }
       }
 
@@ -28,8 +28,8 @@ export function resolveSubgraphInputTarget(
 
       return {
         nodeId: inputNode.id,
-        widgetName: targetWidget.name
+        widgetName: targetWidget.name,
       }
-    }
+    },
   )
 }

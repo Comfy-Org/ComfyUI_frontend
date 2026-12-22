@@ -4,12 +4,7 @@
     class="relative flex size-full items-center justify-center overflow-hidden"
     :class="containerClass"
   >
-    <Skeleton
-      v-if="!isImageLoaded"
-      width="100%"
-      height="100%"
-      class="absolute inset-0"
-    />
+    <Skeleton v-if="!isImageLoaded" class="absolute inset-0 size-full" />
     <img
       v-if="cachedSrc"
       :src="cachedSrc"
@@ -36,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import Skeleton from 'primevue/skeleton'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { StyleValue } from 'vue'
 
@@ -51,7 +46,7 @@ const {
   containerClass = '',
   imageClass = '',
   imageStyle,
-  rootMargin = '300px'
+  rootMargin = '300px',
 } = defineProps<{
   src: string
   alt?: string
@@ -78,8 +73,8 @@ useIntersectionObserver(
   },
   {
     rootMargin,
-    threshold: 0.1
-  }
+    threshold: 0.1,
+  },
 )
 
 // Only start loading the image when it's in view
@@ -113,7 +108,7 @@ watch(
       hasError.value = false
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const onImageLoad = () => {

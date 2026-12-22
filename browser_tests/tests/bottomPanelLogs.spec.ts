@@ -1,18 +1,18 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   LogsTerminalHelper,
-  logsTerminalFixture
+  logsTerminalFixture,
 } from '@e2e/fixtures/helpers/LogsTerminalHelper'
-import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   getClipboardText,
-  interceptClipboardWrite
+  interceptClipboardWrite,
 } from '@e2e/fixtures/utils/clipboardSpy'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, logsTerminalFixture, webSocketFixture)
 
@@ -28,7 +28,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
       await comfyPage.bottomPanel.toggleLogs()
       await expect(comfyPage.bottomPanel.logs.tab).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toBeVisible()
     })
@@ -59,7 +59,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
     test('shows loading spinner while logs are loading', async ({
       comfyPage,
-      logsTerminal
+      logsTerminal,
     }) => {
       const resolveRaw = await logsTerminal.mockRawLogsPending()
 
@@ -72,7 +72,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
     test('renders initial log entries from the raw-logs API', async ({
       comfyPage,
-      logsTerminal
+      logsTerminal,
     }) => {
       const logLine = 'Hello from ComfyUI backend!'
       await logsTerminal.mockRawLogs([logLine])
@@ -81,13 +81,13 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
       await expect(comfyPage.bottomPanel.logs.xtermScreen).toBeVisible()
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        logLine
+        logLine,
       )
     })
 
     test('appends log entries received via WebSocket', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       await comfyPage.bottomPanel.toggleLogs()
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toBeVisible()
@@ -98,28 +98,81 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
       ws.send(LogsTerminalHelper.buildWsLogFrame([firstLine]))
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        firstLine
+        firstLine,
       )
 
       ws.send(LogsTerminalHelper.buildWsLogFrame([secondLine]))
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        firstLine
+        firstLine,
       )
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        secondLine
+        secondLine,
       )
+    })
+
+    test.describe('live log retention', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Locale': 'en',
+          'Comfy.NodeLibrary.NewDesign': false,
+        },
+      })
+
+      for (const { change, act } of [
+        {
+          change: 'opening and closing the sidebar',
+          act: async (comfyPage: ComfyPage) => {
+            await comfyPage.menu.nodeLibraryTab.open()
+            await comfyPage.menu.nodeLibraryTab.close()
+          },
+        },
+        {
+          change: 'entering and leaving focus mode',
+          act: async (comfyPage: ComfyPage) => {
+            await comfyPage.setFocusMode(true)
+            await comfyPage.setFocusMode(false)
+          },
+        },
+        {
+          change: 'changing the locale',
+          act: async (comfyPage: ComfyPage) => {
+            await comfyPage.settingDialog.selectLocale('zh')
+          },
+        },
+      ]) {
+        test(`retains live logs after ${change}`, async ({
+          comfyPage,
+          getWebSocket,
+        }) => {
+          const { logs } = comfyPage.bottomPanel
+          await comfyPage.bottomPanel.toggleLogs()
+          await expect(logs.loadingSpinner).toBeHidden()
+          await expect(logs.terminalRoot).toBeVisible()
+          const ws = await getWebSocket()
+          ws.send(LogsTerminalHelper.buildWsLogFrame(['Before layout change']))
+          await expect(logs.terminalRoot).toContainText('Before layout change')
+
+          await act(comfyPage)
+
+          await expect(logs.loadingSpinner).toBeHidden()
+          await expect(logs.terminalRoot).toBeVisible()
+          ws.send(LogsTerminalHelper.buildWsLogFrame(['After layout change']))
+          await expect(logs.terminalRoot).toContainText('After layout change')
+          await expect(logs.terminalRoot).toContainText('Before layout change')
+        })
+      }
     })
 
     test('copy button copies terminal contents to clipboard', async ({
       comfyPage,
-      logsTerminal
+      logsTerminal,
     }) => {
       const logLine = 'Copy me to the clipboard'
       await logsTerminal.mockRawLogs([logLine])
 
       await comfyPage.bottomPanel.toggleLogs()
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        logLine
+        logLine,
       )
 
       await interceptClipboardWrite(comfyPage.page)
@@ -135,7 +188,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
     test('shows error message when raw-logs API fails', async ({
       comfyPage,
-      logsTerminal
+      logsTerminal,
     }) => {
       await logsTerminal.mockRawLogsError()
 
@@ -143,7 +196,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
 
       await expect(comfyPage.bottomPanel.logs.errorMessage).toBeVisible()
       await expect(comfyPage.bottomPanel.logs.errorMessage).toContainText(
-        'Unable to load logs'
+        'Unable to load logs',
       )
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toBeHidden()
     })
@@ -151,7 +204,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
     test('resyncs the terminal when the WebSocket reconnects', async ({
       comfyPage,
       logsTerminal,
-      getWebSocket
+      getWebSocket,
     }) => {
       const subscribeFetches = await logsTerminal.mockSubscribeLogs()
       const initialLine = 'pre-reboot log line'
@@ -161,7 +214,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
       await logsTerminal.mockRawLogs([initialLine])
       await comfyPage.bottomPanel.toggleLogs()
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        initialLine
+        initialLine,
       )
 
       // Swap the raw-logs mock so the next fetch returns the post-reboot view.
@@ -171,27 +224,27 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
       await logsTerminal.triggerReconnect(ws, subscribeFetches)
 
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        postRebootLineA
+        postRebootLineA,
       )
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        postRebootLineB
+        postRebootLineB,
       )
       // reset() before write means the pre-reboot line must be gone.
       await expect(comfyPage.bottomPanel.logs.terminalRoot).not.toContainText(
-        initialLine
+        initialLine,
       )
     })
 
     test('resumes WebSocket log streaming after the reconnect', async ({
       comfyPage,
       logsTerminal,
-      getWebSocket
+      getWebSocket,
     }) => {
       const subscribeFetches = await logsTerminal.mockSubscribeLogs()
       await logsTerminal.mockRawLogs(['initial'])
       await comfyPage.bottomPanel.toggleLogs()
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        'initial'
+        'initial',
       )
 
       await logsTerminal.mockRawLogs(['after-reboot snapshot'])
@@ -207,7 +260,7 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
       newWs.send(LogsTerminalHelper.buildWsLogFrame([liveLine]))
 
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
-        liveLine
+        liveLine,
       )
     })
   })

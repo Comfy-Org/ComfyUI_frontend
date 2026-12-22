@@ -1,10 +1,10 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   addNodeWithDisplayName,
-  routeObjectInfoFromSetupApi
+  routeObjectInfoFromSetupApi,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const INJECTED_NODE_TYPE = 'HtmlEscapingProbeNode'
@@ -12,27 +12,16 @@ const SEARCH_TERM = 'HtmlEscapingProbe'
 const XSS_FLAG = '__nodeSearchXss'
 const HTML_PAYLOAD = `${SEARCH_TERM} <img src=x onerror="window.${XSS_FLAG} = true">`
 
-test('Is not vulnerable to xss', async ({ comfyPage }) => {
-  await test.step('in subgraph type', async () => {
-    await comfyPage.workflow.loadWorkflow('xss/xss-e1-subgraph-type')
-    const node = await comfyPage.nodeOps.getNodeRefById(10)
-    await node.click('title', { button: 'right' })
-    await comfyPage.contextMenu.clickLitegraphMenuItem('Properties Panel')
-    await comfyPage.nextFrame()
-    await expect(comfyPage.page.getByText('XSS E1')).toBeHidden()
-  })
-
-  await test.step('in property key', async () => {
-    await comfyPage.workflow.loadWorkflow('xss/xss-e2-property-key')
-    const node = await comfyPage.nodeOps.getNodeRefById(1)
-    await node.click('title', { button: 'right' })
-    await comfyPage.contextMenu.menuItems
-      .getByText('Properties', { exact: true })
-      .click()
-    await comfyPage.contextMenu.clickLitegraphMenuItem('anything')
-    await comfyPage.nextFrame()
-    await expect(comfyPage.page.getByText('XSS E2')).toBeHidden()
-  })
+test('Is not vulnerable to xss in the subgraph type', async ({ comfyPage }) => {
+  await comfyPage.workflow.loadWorkflow('xss/xss-e1-subgraph-type')
+  const node = await comfyPage.nodeOps.getNodeRefById(10)
+  await node.click('title', { button: 'right' })
+  await comfyPage.contextMenu.clickMenuEntry('Properties Panel')
+  await expect(
+    comfyPage.page.locator('.litegraph.dialog'),
+    'the node properties panel opens',
+  ).toBeVisible()
+  await expect(comfyPage.page.getByText('XSS E1')).toBeHidden()
 })
 
 /**
@@ -57,11 +46,10 @@ test(
     const unrouteObjectInfo = await routeObjectInfoFromSetupApi(
       comfyPage.page,
       (objectInfo) =>
-        addNodeWithDisplayName(objectInfo, INJECTED_NODE_TYPE, HTML_PAYLOAD)
+        addNodeWithDisplayName(objectInfo, INJECTED_NODE_TYPE, HTML_PAYLOAD),
     )
 
     try {
-      await comfyPage.searchBoxV2.ensureV2Search()
       // Reload so the node definition store boots from the patched object_info.
       await comfyPage.workflow.reloadAndWaitForApp()
 
@@ -81,10 +69,10 @@ test(
       // Catches the payload executing anywhere on the page, not just inside
       // the result row.
       expect(
-        await comfyPage.page.evaluate((flag) => flag in window, XSS_FLAG)
+        await comfyPage.page.evaluate((flag) => flag in window, XSS_FLAG),
       ).toBe(false)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 )

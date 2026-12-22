@@ -1,14 +1,20 @@
 import {
   preview3dPipelineTest as test,
-  Preview3DPipelineContext
+  Preview3DPipelineContext,
 } from '@e2e/fixtures/helpers/Preview3DPipelineFixture'
+
+test.use({
+  initialSettings: {
+    'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+  },
+})
 
 test.describe(
   'Preview3D execution flow',
   { tag: ['@slow', '@node', '@vue-nodes'] },
   () => {
     test('Preview3D loads model from execution output', async ({
-      preview3dPipeline: pipeline
+      preview3dPipeline: pipeline,
     }) => {
       test.setTimeout(120_000)
 
@@ -19,7 +25,7 @@ test.describe(
     })
 
     test('Preview3D restores last model and camera after save and full reload', async ({
-      preview3dPipeline: pipeline
+      preview3dPipeline: pipeline,
     }) => {
       test.setTimeout(180_000)
 
@@ -30,7 +36,7 @@ test.describe(
       await pipeline.nudgePreview3dCameraIntoProperties()
 
       const savedPath = await pipeline.getModelFileWidgetValue(
-        Preview3DPipelineContext.previewNodeId
+        Preview3DPipelineContext.previewNodeId,
       )
       const savedCamera = await pipeline.getPreview3dCameraStateWhenReady()
       const workflowName =
@@ -41,5 +47,5 @@ test.describe(
       await pipeline.assertPreview3dCanvasNonEmpty()
       await pipeline.assertPreview3dCameraRestored(savedCamera)
     })
-  }
+  },
 )

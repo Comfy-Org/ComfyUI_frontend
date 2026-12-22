@@ -1,7 +1,8 @@
+import type { ServerConfigValue } from '@comfyorg/settings-core/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { ServerConfig, ServerConfigValue } from '@/constants/serverConfig'
+import type { ServerConfig } from '@/constants/serverConfig'
 
 type ServerConfigWithValue<T> = ServerConfig<T> & {
   /**
@@ -26,7 +27,7 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
       return serverConfigs.value.filter((config) => {
         return config.initialValue !== config.value
       })
-    }
+    },
   )
   const revertChanges = () => {
     for (const config of modifiedConfigs.value) {
@@ -57,9 +58,9 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
           config.value === null ||
           config.value === undefined
             ? undefined
-            : config.value
+            : config.value,
         ]
-      })
+      }),
     )
   })
   const launchArgs = computed<Record<string, string>>(() => {
@@ -80,7 +81,7 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
         return config.getValue
           ? config.getValue(config.value)
           : { [config.id]: config.value }
-      })
+      }),
     )
 
     // Convert true to empty string
@@ -91,7 +92,7 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
           return [key, '']
         }
         return [key, value.toString()]
-      })
+      }),
     )
   })
   const commandLineArgs = computed<string>(() => {
@@ -104,14 +105,14 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
 
   function loadServerConfig(
     configs: ServerConfig<ServerConfigValue>[],
-    values: Record<string, ServerConfigValue>
+    values: Record<string, ServerConfigValue>,
   ) {
     for (const config of configs) {
       const value = values[config.id] ?? config.defaultValue
       serverConfigById.value[config.id] = {
         ...config,
         value,
-        initialValue: value
+        initialValue: value,
       }
     }
   }
@@ -125,6 +126,6 @@ export const useServerConfigStore = defineStore('serverConfig', () => {
     launchArgs,
     commandLineArgs,
     revertChanges,
-    loadServerConfig
+    loadServerConfig,
   }
 })

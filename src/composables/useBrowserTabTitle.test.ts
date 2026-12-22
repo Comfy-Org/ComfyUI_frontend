@@ -1,20 +1,18 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
 import { useBrowserTabTitle } from '@/composables/useBrowserTabTitle'
+import { t } from '@/i18n'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 
 vi.mock(import('firebase/auth'))
 
-// Mock i18n module
-vi.mock<unknown>(import('@/i18n'), () => ({
-  t: (key: string, fallback: string) =>
-    key === 'g.nodesRunning' ? 'nodes running' : fallback
-}))
+vi.mock(import('@/i18n'))
 
 let executionStore: ReturnType<typeof useExecutionStore>
 
@@ -26,6 +24,9 @@ let workspaceStore: ReturnType<typeof useWorkspaceStore>
 
 describe('useBrowserTabTitle', () => {
   beforeEach(() => {
+    vi.mocked(t).mockImplementation((key: unknown, fallback: unknown) =>
+      String(key) === 'g.nodesRunning' ? 'nodes running' : String(fallback),
+    )
     executionStore = useExecutionStore()
     settingStore = useSettingStore()
     workflowStore = useWorkflowStore()
@@ -35,7 +36,7 @@ describe('useBrowserTabTitle', () => {
       isIdle: true,
       executionProgress: 0,
       executingNode: null,
-      executingNodeProgress: 0
+      executingNodeProgress: 0,
     })
     executionStore.nodeProgressStates = {}
 
@@ -55,6 +56,14 @@ describe('useBrowserTabTitle', () => {
     scope.stop()
   })
 
+  it('falls back to the document title present when the composable starts', () => {
+    document.title = 'Comfy Cloud'
+    const scope = effectScope()
+    scope.run(() => useBrowserTabTitle())
+    expect(document.title).toBe('Comfy Cloud')
+    scope.stop()
+  })
+
   it('sets workflow name as title when workflow exists and menu enabled', async () => {
     vi.mocked(settingStore.get).mockReturnValue('Enabled')
     workflowStore.activeWorkflow = fromPartial<
@@ -62,7 +71,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: false,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -78,7 +87,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -98,7 +107,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -119,7 +128,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -135,7 +144,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: false,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -159,8 +168,8 @@ describe('useBrowserTabTitle', () => {
     Object.assign(executionStore, { executionProgress: 0.4 })
     Object.assign(executionStore, {
       executingNode: {
-        type: 'Foo'
-      }
+        type: 'Foo',
+      },
     })
     executionStore.nodeProgressStates = {
       '1': {
@@ -168,8 +177,8 @@ describe('useBrowserTabTitle', () => {
         value: 5,
         max: 10,
         node_id: '1',
-        prompt_id: 'test'
-      }
+        prompt_id: 'test',
+      },
     }
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -187,20 +196,62 @@ describe('useBrowserTabTitle', () => {
         value: 5,
         max: 10,
         node_id: '1',
-        prompt_id: 'test'
+        prompt_id: 'test',
       },
       '2': {
         state: 'running',
         value: 8,
         max: 10,
         node_id: '2',
-        prompt_id: 'test'
-      }
+        prompt_id: 'test',
+      },
     }
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
     await nextTick()
     expect(document.title).toBe('[40%][2 nodes running]')
     scope.stop()
+  })
+
+  describe('when a feature sets a title prefix', () => {
+    it('prefixes the title until the feature clears it', async () => {
+      workflowStore.activeWorkflow = fromPartial<
+        NonNullable<typeof workflowStore.activeWorkflow>
+      >({ filename: 'myFlow', isModified: false, isPersisted: true })
+      const titleStore = useBrowserTabTitleStore()
+      const scope = effectScope()
+      scope.run(() => useBrowserTabTitle())
+
+      titleStore.setPrefix('feature', 'Input needed')
+      await nextTick()
+      expect(document.title).toBe('[Input needed] myFlow - ComfyUI')
+
+      titleStore.setPrefix('feature', null)
+      await nextTick()
+      expect(document.title).toBe('myFlow - ComfyUI')
+      scope.stop()
+    })
+
+    it('puts the prefix before execution progress', async () => {
+      Object.assign(executionStore, { isIdle: false, executionProgress: 0.4 })
+      executionStore.nodeProgressStates = {
+        '1': {
+          state: 'running',
+          value: 5,
+          max: 10,
+          node_id: '1',
+          prompt_id: 'test',
+        },
+      }
+      Object.assign(executionStore, {
+        executingNode: { type: 'Foo', title: 'Foo' },
+      })
+      useBrowserTabTitleStore().setPrefix('feature', 'Input needed')
+      const scope = effectScope()
+      scope.run(() => useBrowserTabTitle())
+      await nextTick()
+      expect(document.title).toBe('[Input needed] [40%][50%] Foo')
+      scope.stop()
+    })
   })
 })

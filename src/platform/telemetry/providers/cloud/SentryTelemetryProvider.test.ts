@@ -1,16 +1,20 @@
+import type {
+  ExecutionContext,
+  ShellLayoutMetadata,
+} from '@comfyorg/telemetry/types'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
-import type { ExecutionContext, ShellLayoutMetadata } from '../../types'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+
 import { SentryTelemetryProvider } from './SentryTelemetryProvider'
 
 const mocks = vi.hoisted(() => ({
   addBreadcrumb: vi.fn(),
   setContext: vi.fn(),
   setUser: vi.fn(),
-  onUserLogout: vi.fn(),
-  resolvedUserId: 'existing-user' as string | undefined,
   workflowIsModified: true,
   executionContext: {
     is_template: false,
@@ -23,31 +27,20 @@ const mocks = vi.hoisted(() => ({
     has_api_nodes: true,
     api_node_names: ['PrivateApiNode'],
     has_toolkit_nodes: true,
-    toolkit_node_names: ['PrivateToolkitNode']
-  } satisfies ExecutionContext
+    toolkit_node_names: ['PrivateToolkitNode'],
+  } satisfies ExecutionContext,
 }))
 
 vi.mock(import('@sentry/vue'), () => ({
   addBreadcrumb: mocks.addBreadcrumb,
   setContext: mocks.setContext,
-  setUser: mocks.setUser
+  setUser: mocks.setUser,
 }))
 
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
-  useCurrentUser: () => ({
-    onUserLogout: mocks.onUserLogout,
-    resolvedUserInfo: {
-      value: mocks.resolvedUserId
-        ? {
-            id: mocks.resolvedUserId
-          }
-        : null
-    }
-  })
-}))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
-vi.mock(import('../../utils/getExecutionContext'), () => ({
-  getExecutionContext: () => mocks.executionContext
+vi.mock(import('@/platform/telemetry/utils/getExecutionContext'), () => ({
+  getExecutionContext: () => mocks.executionContext,
 }))
 
 const shellLayout: ShellLayoutMetadata = {
@@ -58,18 +51,20 @@ const shellLayout: ShellLayoutMetadata = {
   active_sidebar_tab: 'node-library',
   right_side_panel_open: false,
   bottom_panel_open: true,
-  open_workflow_tabs: 2
+  open_workflow_tabs: 2,
 }
 
 beforeEach(() => {
+  useCurrentUser().resolvedUserInfo = computed(() => ({
+    id: 'existing-user',
+  }))
   useWorkflowStore().activeWorkflow = fromPartial({
-    isModified: mocks.workflowIsModified
+    isModified: mocks.workflowIsModified,
   })
 })
 
 describe('SentryTelemetryProvider', () => {
   beforeEach(() => {
-    mocks.resolvedUserId = 'existing-user'
     mocks.workflowIsModified = true
   })
 
@@ -81,9 +76,9 @@ describe('SentryTelemetryProvider', () => {
 
     expect(mocks.setUser).toHaveBeenNthCalledWith(1, { id: 'existing-user' })
     expect(mocks.setUser).toHaveBeenNthCalledWith(2, { id: 'new-user' })
-    expect(mocks.onUserLogout).toHaveBeenCalledOnce()
+    expect(useCurrentUser().onUserLogout).toHaveBeenCalledOnce()
 
-    const onLogout = mocks.onUserLogout.mock.calls[0][0]
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
     onLogout()
 
     expect(mocks.setUser).toHaveBeenLastCalledWith(null)
@@ -106,8 +101,8 @@ describe('SentryTelemetryProvider', () => {
         subgraph_count: 3,
         total_node_count: 12,
         has_api_nodes: true,
-        has_toolkit_nodes: true
-      }
+        has_toolkit_nodes: true,
+      },
     )
   })
 
@@ -116,14 +111,14 @@ describe('SentryTelemetryProvider', () => {
 
     provider.trackNodeAdded({
       node_type: 'KSampler',
-      source: 'search_modal'
+      source: 'search_modal',
     })
     provider.trackWorkflowExecution()
     provider.trackExecutionError({
       jobId: 'private-job-id',
       nodeId: 'private-node-id',
       nodeType: 'KSampler',
-      error: 'private exception details'
+      error: 'private exception details',
     })
     provider.trackExecutionSuccess({ jobId: 'private-job-id' })
 
@@ -133,28 +128,56 @@ describe('SentryTelemetryProvider', () => {
       level: 'info',
       data: {
         node_type: 'KSampler',
-        source: 'search_modal'
-      }
+        source: 'search_modal',
+      },
     })
     expect(mocks.addBreadcrumb).toHaveBeenNthCalledWith(2, {
       category: 'workflow.execution',
       message: 'started',
-      level: 'info'
+      level: 'info',
     })
     expect(mocks.addBreadcrumb).toHaveBeenNthCalledWith(3, {
       category: 'workflow.execution',
       message: 'failed',
       level: 'error',
-      data: { node_type: 'KSampler' }
+      data: { node_type: 'KSampler' },
     })
     expect(mocks.addBreadcrumb).toHaveBeenNthCalledWith(4, {
       category: 'workflow.execution',
       message: 'succeeded',
-      level: 'info'
+      level: 'info',
     })
     expect(mocks.setContext).toHaveBeenCalledWith('Workflow Execution', {
       status: 'failure',
-      node_type: 'KSampler'
+      node_type: 'KSampler',
     })
   })
+
+  it.for([
+    ['recovered', 'info'],
+    ['exhausted', 'warning'],
+    ['retry_after_too_long', 'warning'],
+  ] as const)(
+    'records a %s status retry as a %s breadcrumb',
+    ([outcome, level]) => {
+      const metadata = {
+        transport: 'fetch',
+        method: 'GET',
+        host: 'api.comfy.org',
+        route: '/customers/balance',
+        attempts: 2,
+        final_status: 503,
+        outcome,
+      } as const
+
+      new SentryTelemetryProvider().trackFetchStatusRetry(metadata)
+
+      expect(mocks.addBreadcrumb).toHaveBeenCalledExactlyOnceWith({
+        category: 'fetch.status_retry',
+        message: outcome,
+        level,
+        data: metadata,
+      })
+    },
+  )
 })

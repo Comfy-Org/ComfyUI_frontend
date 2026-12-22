@@ -1,21 +1,24 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { Reroute } from '@/lib/litegraph/src/Reroute'
-import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LinkConnectorEventMap } from '@/lib/litegraph/src/infrastructure/LinkConnectorEventMap'
+import type {
+  LGraphNode,
+  LLink,
+  Reroute,
+  SubgraphOutput,
+} from '@comfyorg/graph-model/entityRegistry'
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
+import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
+import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
+import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  LinkNetwork,
-  Point,
-  SlotIndex
-} from '@/lib/litegraph/src/interfaces'
-import type { SubgraphOutput } from '@/lib/litegraph/src/subgraph/SubgraphOutput'
+} from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
+import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
-import { LinkDirection } from '@/lib/litegraph/src/types/globalEnums'
-import type { SubgraphIO } from '@/lib/litegraph/src/types/serialisation'
 
 import { MovingLinkBase } from './MovingLinkBase'
 
@@ -35,7 +38,7 @@ export class MovingInputLink extends MovingLinkBase {
     link: LLink,
     fromReroute?: Reroute,
     dragDirection: LinkDirection = LinkDirection.CENTER,
-    startPoint?: Point
+    startPoint?: Point,
   ) {
     super(network, link, 'input', fromReroute, dragDirection)
 
@@ -50,7 +53,7 @@ export class MovingInputLink extends MovingLinkBase {
 
   canConnectToInput(
     inputNode: NodeLike,
-    input: INodeInputSlot | SubgraphIO
+    input: INodeInputSlot | SubgraphIO,
   ): boolean {
     return this.node.canConnectTo(inputNode, input, this.outputSlot)
   }
@@ -66,7 +69,7 @@ export class MovingInputLink extends MovingLinkBase {
   connectToInput(
     inputNode: LGraphNode,
     input: INodeInputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): LLink | null | undefined {
     if (input === this.inputSlot) return
 
@@ -79,7 +82,7 @@ export class MovingInputLink extends MovingLinkBase {
       this.outputSlot,
       inputNode,
       input,
-      this.fromReroute?.id
+      this.fromReroute?.id,
     )
     transferLinkPresentation(scope, this.presentation, link?.id)
     if (link) events.dispatch('input-moved', this)
@@ -96,7 +99,7 @@ export class MovingInputLink extends MovingLinkBase {
 
   connectToSubgraphOutput(
     output: SubgraphOutput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const graph = this.inputNode.graph
     if (!graph) return
@@ -105,7 +108,7 @@ export class MovingInputLink extends MovingLinkBase {
     const newLink = output.connect(
       this.fromSlot,
       this.node,
-      this.fromReroute?.id
+      this.fromReroute?.id,
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
     events?.dispatch('link-created', newLink)
@@ -116,10 +119,10 @@ export class MovingInputLink extends MovingLinkBase {
     {
       node: inputNode,
       input,
-      link: existingLink
+      link: existingLink,
     }: { node: LGraphNode; input: INodeInputSlot; link: LLink },
     events: CustomEventTarget<LinkConnectorEventMap>,
-    originalReroutes: Reroute[]
+    originalReroutes: Reroute[],
   ): void {
     const { outputNode, outputSlot, fromReroute } = this
     const graph = this.inputNode.graph
@@ -139,7 +142,7 @@ export class MovingInputLink extends MovingLinkBase {
       outputSlot,
       inputNode,
       input,
-      existingLink.parentId
+      existingLink.parentId,
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
     if (newLink) events.dispatch('input-moved', this)
@@ -152,4 +155,10 @@ export class MovingInputLink extends MovingLinkBase {
   disconnect(): boolean {
     return this.inputNode.disconnectInput(this.inputIndex, true)
   }
+}
+
+type RegisteredMovingInputLink = MovingInputLink
+
+declare module '@comfyorg/graph-model/entityRegistry' {
+  interface MovingInputLink extends RegisteredMovingInputLink {}
 }

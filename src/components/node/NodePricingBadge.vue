@@ -5,11 +5,11 @@
 </template>
 
 <script setup lang="ts">
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
 import { evaluateNodeDefPricing } from '@comfyorg/shared-frontend-utils/nodePricing'
 import { ref, watch } from 'vue'
 
-import CreditBadge from '@/components/node/CreditBadge.vue'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 const { nodeDef } = defineProps<{
   nodeDef: ComfyNodeDefImpl
@@ -33,6 +33,6 @@ watch(
         console.error('[NodePricingBadge] pricing evaluation failed:', e)
       })
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

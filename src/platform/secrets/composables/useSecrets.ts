@@ -1,19 +1,21 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useToastStore } from '@/platform/updates/common/toastStore'
-
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   deleteSecret as deleteSecretApi,
   listSecretProviders,
   listSecrets,
-  SecretsApiError
-} from '../api/secretsApi'
-import type { SecretMetadata, SecretProviderInfo } from '../types'
+  SecretsApiError,
+} from '@/platform/secrets/api/secretsApi'
+import type {
+  SecretMetadata,
+  SecretProviderInfo,
+} from '@/platform/secrets/types'
 
 export function useSecrets() {
   const { t } = useI18n()
-  const toastStore = useToastStore()
+  const toast = useToast()
 
   const loading = ref(false)
   const secrets = ref<SecretMetadata[]>([])
@@ -21,7 +23,7 @@ export function useSecrets() {
   const operatingSecretId = ref<string | null>(null)
 
   const existingProviders = computed<string[]>(() =>
-    secrets.value.map((s) => s.provider).filter((p): p is string => p != null)
+    secrets.value.map((s) => s.provider).filter((p): p is string => p != null),
   )
 
   async function fetchSecrets() {
@@ -30,18 +32,10 @@ export function useSecrets() {
       secrets.value = await listSecrets()
     } catch (err) {
       if (err instanceof SecretsApiError) {
-        toastStore.add({
-          severity: 'error',
-          summary: t('g.error'),
-          detail: err.message
-        })
+        toast.error(t('g.error'), { description: err.message })
       } else {
         console.error('Unexpected error fetching secrets:', err)
-        toastStore.add({
-          severity: 'error',
-          summary: t('g.error'),
-          detail: t('g.unknownError')
-        })
+        toast.error(t('g.error'), { description: t('g.unknownError') })
       }
     } finally {
       loading.value = false
@@ -63,18 +57,10 @@ export function useSecrets() {
       secrets.value = secrets.value.filter((s) => s.id !== secret.id)
     } catch (err) {
       if (err instanceof SecretsApiError) {
-        toastStore.add({
-          severity: 'error',
-          summary: t('g.error'),
-          detail: err.message
-        })
+        toast.error(t('g.error'), { description: err.message })
       } else {
         console.error('Unexpected error deleting secret:', err)
-        toastStore.add({
-          severity: 'error',
-          summary: t('g.error'),
-          detail: t('g.unknownError')
-        })
+        toast.error(t('g.error'), { description: t('g.unknownError') })
       }
     } finally {
       operatingSecretId.value = null
@@ -89,6 +75,6 @@ export function useSecrets() {
     existingProviders,
     fetchSecrets,
     fetchProviders,
-    deleteSecret
+    deleteSecret,
   }
 }

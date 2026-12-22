@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
@@ -29,24 +29,24 @@ function fileToObjectUrl(file: File): string {
 
 function extractDroppedImageFile(e: DragEvent): File | undefined {
   return Array.from(e.dataTransfer?.files ?? []).find((f) =>
-    f.type.startsWith('image/')
+    f.type.startsWith('image/'),
   )
 }
 
 const renderStory = (args: StoryArgs) => ({
   components: { DropZone },
   setup() {
-    const imageUrl = ref<string | undefined>(undefined)
+    const mediaUrl = ref<string | undefined>(undefined)
     const hovered = ref(false)
 
     function handleFile(file: File) {
-      imageUrl.value = fileToObjectUrl(file)
+      mediaUrl.value = fileToObjectUrl(file)
     }
 
     const onDragOver = (e: DragEvent) => {
       if (!e.dataTransfer?.items) return false
       return Array.from(e.dataTransfer.items).some(
-        (item) => item.kind === 'file' && item.type.startsWith('image/')
+        (item) => item.kind === 'file' && item.type.startsWith('image/'),
       )
     }
 
@@ -62,10 +62,10 @@ const renderStory = (args: StoryArgs) => ({
 
     const dropIndicator = ref({
       ...args.dropIndicator,
-      onClick
+      onClick,
     })
 
-    return { args, onDragOver, onDragDrop, dropIndicator, imageUrl, hovered }
+    return { args, onDragOver, onDragDrop, dropIndicator, mediaUrl, hovered }
   },
   template: `
     <div
@@ -79,11 +79,11 @@ const renderStory = (args: StoryArgs) => ({
         :force-hovered="hovered"
         :drop-indicator="{
           ...dropIndicator,
-          imageUrl: imageUrl ?? dropIndicator.imageUrl
+          mediaUrl: mediaUrl ?? dropIndicator.mediaUrl
         }"
       />
     </div>
-  `
+  `,
 })
 
 const meta: Meta<StoryArgs> = {
@@ -95,37 +95,37 @@ const meta: Meta<StoryArgs> = {
     docs: {
       description: {
         component:
-          'Linear mode drag-and-drop target with a file upload indicator. Click to browse or drag an image file to upload.'
-      }
-    }
+          'Linear mode drag-and-drop target with a file upload indicator. Click to browse or drag an image file to upload.',
+      },
+    },
   },
   argTypes: {
     onDragOver: { table: { disable: true } },
     onDragDrop: { table: { disable: true } },
     dropIndicator: { control: false },
-    forceHovered: { table: { disable: true } }
+    forceHovered: { table: { disable: true } },
   },
   args: {
     dropIndicator: {
       label: defaultLabel,
-      iconClass: defaultIconClass
-    }
+      iconClass: defaultIconClass,
+    },
   },
   decorators: [
     (story) => ({
       components: { story },
       template: `
-        <div class="w-[440px] rounded-xl bg-component-node-background p-4">
+        <div class="w-[440px] rounded-xl bg-card p-4">
           <story />
         </div>
-      `
-    })
-  ]
+      `,
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
-  render: renderStory
+  render: renderStory,
 }

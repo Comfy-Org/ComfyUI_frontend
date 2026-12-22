@@ -1,16 +1,26 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { describe, expect, it, vi } from 'vitest'
-
-import { fireEvent, render } from '@testing-library/vue'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
-import type { AssetMeta } from '../schemas/mediaAssetSchema'
 import MediaVideoTop from './MediaVideoTop.vue'
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: {} },
+  missingWarn: false,
+  fallbackWarn: false,
+})
+
+const globalConfig = { plugins: [i18n] }
 
 function createVideoAsset(
   src: string,
-  mimeType: AssetMeta['mime_type'] = 'video/mp4'
+  mimeType: AssetMeta['mime_type'] = 'video/mp4',
 ): AssetMeta {
   return fromPartial({
     id: 'video-1',
@@ -18,7 +28,7 @@ function createVideoAsset(
     mime_type: mimeType,
     tags: [],
     kind: 'video',
-    src
+    src,
   })
 }
 
@@ -26,42 +36,107 @@ describe('MediaVideoTop', () => {
   it('renders playable video with darkened paused overlay and play icon', () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
-      }
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
     })
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
     const video = container.querySelector('video')!
     expect(video).toBeInTheDocument()
     expect(video.controls).toBe(false)
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <source> has no ARIA role in happy-dom
-    const source = container.querySelector('source')!
-    expect(source).toHaveAttribute('src', 'https://example.com/thumb.jpg')
-    expect(source).toHaveAttribute('type', 'video/mp4')
+    expect(video).toHaveAttribute('src', 'https://example.com/thumb.jpg')
   })
 
-  it('does not render source element when src is empty', () => {
+  it('renders no src when the asset has no source', () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('')
-      }
+        asset: createVideoAsset(''),
+      },
+      global: globalConfig,
     })
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
-    expect(container.querySelector('video')).toBeInTheDocument()
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <source> has no ARIA role in happy-dom
-    expect(container.querySelector('source')).not.toBeInTheDocument()
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    const video = container.querySelector('video')!
+    expect(video).toBeInTheDocument()
+    expect(video).not.toHaveAttribute('src')
+  })
+
+  it('reloads the video after a load error', async () => {
+    const { container } = render(MediaVideoTop, {
+      props: {
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
+    })
+
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    const video = container.querySelector('video')!
+    await fireEvent.error(video)
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(video).toBeInTheDocument()
+    expect(video).toHaveAttribute('src', 'https://example.com/thumb.jpg')
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- assert the failed-state fallback is absent
+    expect(container.querySelector('[role="img"]')).not.toBeInTheDocument()
+  })
+
+  it('restores the play overlay when the video errors mid-playback', async () => {
+    const { container } = render(MediaVideoTop, {
+      props: {
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
+    })
+
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    const video = container.querySelector('video')!
+    await fireEvent.play(video)
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the paused overlay has no ARIA role
+    expect(container.querySelector('.bg-black\\/15')).not.toBeInTheDocument()
+
+    await fireEvent.error(video)
+
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the paused overlay has no ARIA role
+    expect(container.querySelector('.bg-black\\/15')).toBeInTheDocument()
+  })
+
+  it('shows a failed state once the retries are exhausted', async () => {
+    const { container } = render(MediaVideoTop, {
+      props: {
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
+    })
+
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    const video = container.querySelector('video')!
+    for (const delay of [500, 1000, 2000, 4000, 8000]) {
+      await fireEvent.error(video)
+      await vi.advanceTimersByTimeAsync(delay)
+    }
+    await fireEvent.error(video)
+    await nextTick()
+
+    expect(
+      screen.getByRole('img', { name: 'g.videoFailedToLoad' }),
+    ).toBeVisible()
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    expect(container.querySelector('video')).not.toBeInTheDocument()
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the paused overlay has no ARIA role
+    expect(container.querySelector('.bg-black\\/15')).not.toBeInTheDocument()
   })
 
   it('shows native controls only while playing and hovered', async () => {
     const user = userEvent.setup()
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
-      }
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
     })
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
     const video = container.querySelector('video')!
 
     await fireEvent.play(video)
@@ -84,11 +159,12 @@ describe('MediaVideoTop', () => {
     const user = userEvent.setup()
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
-      }
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
+      },
+      global: globalConfig,
     })
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
     const video = container.querySelector('video')!
     const playSpy = vi
       .spyOn(video, 'play')
@@ -96,7 +172,7 @@ describe('MediaVideoTop', () => {
 
     Object.defineProperty(video, 'paused', {
       value: true,
-      configurable: true
+      configurable: true,
     })
 
     await user.click(video)
@@ -107,18 +183,19 @@ describe('MediaVideoTop', () => {
   it.for([
     { modifier: 'Shift', keyDown: '{Shift>}', keyUp: '{/Shift}' },
     { modifier: 'Ctrl', keyDown: '{Control>}', keyUp: '{/Control}' },
-    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' }
+    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' },
   ])(
     'does not start playback from a $modifier-click',
     async ({ keyDown, keyUp }) => {
       const user = userEvent.setup()
       const { container } = render(MediaVideoTop, {
         props: {
-          asset: createVideoAsset('https://example.com/thumb.jpg')
-        }
+          asset: createVideoAsset('https://example.com/thumb.jpg'),
+        },
+        global: globalConfig,
       })
 
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
       const video = container.querySelector('video')!
       const playSpy = vi
         .spyOn(video, 'play')
@@ -126,7 +203,7 @@ describe('MediaVideoTop', () => {
 
       Object.defineProperty(video, 'paused', {
         value: true,
-        configurable: true
+        configurable: true,
       })
 
       await user.keyboard(keyDown)
@@ -134,7 +211,7 @@ describe('MediaVideoTop', () => {
       await user.keyboard(keyUp)
 
       expect(playSpy).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('pauses playback from a subsequent click when native controls are disabled', async () => {
@@ -142,17 +219,18 @@ describe('MediaVideoTop', () => {
     const { container } = render(MediaVideoTop, {
       props: {
         asset: createVideoAsset('https://example.com/thumb.jpg'),
-        showNativeControls: false
-      }
+        showNativeControls: false,
+      },
+      global: globalConfig,
     })
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
     const video = container.querySelector('video')!
     const pauseSpy = vi.spyOn(video, 'pause').mockImplementation(() => {})
 
     Object.defineProperty(video, 'paused', {
       value: false,
-      configurable: true
+      configurable: true,
     })
 
     await fireEvent.play(video)

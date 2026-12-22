@@ -1,30 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { app } from '@/scripts/app'
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: {
-    canvas: {
-      canvas: {
-        dispatchEvent: vi.fn()
-      }
-    }
-  }
-}))
-
-function createMockLGraphCanvas(read_only = true): LGraphCanvas {
-  const mockCanvas: Partial<LGraphCanvas> = { read_only }
+function createMockLGraphCanvas(
+  read_only = true,
+  canvas = document.createElement('canvas'),
+): LGraphCanvas {
+  const mockCanvas: Partial<LGraphCanvas> = { read_only, canvas }
   return mockCanvas as LGraphCanvas
 }
 
 function createMockPointerEvent({
   type = 'pointermove',
   button = 0,
-  buttons = 1
+  buttons = 1,
 }: {
   type?: string
   button?: PointerEvent['button']
@@ -40,7 +32,7 @@ function createMockWheelEvent(
   ctrlKey = false,
   metaKey = false,
   deltaX = 0,
-  deltaY = 0
+  deltaY = 0,
 ): WheelEvent {
   const mockEvent: Partial<WheelEvent> = {
     ctrlKey,
@@ -48,17 +40,44 @@ function createMockWheelEvent(
     deltaX,
     deltaY,
     preventDefault: vi.fn(),
-    stopPropagation: vi.fn()
+    stopPropagation: vi.fn(),
   }
   return mockEvent as WheelEvent
 }
 
 describe('useCanvasInteractions', () => {
+  let canvasElement: HTMLCanvasElement
+
+  beforeEach(() => {
+    canvasElement = document.createElement('canvas')
+    vi.spyOn(canvasElement, 'dispatchEvent').mockReturnValue(true)
+    useCanvasStore().canvas = createMockLGraphCanvas(false, canvasElement)
+  })
+
+  it.for([
+    { name: 'middle button', button: 1, buttons: 4 },
+    { name: 'primary button', button: 0, buttons: 1 },
+  ])(
+    'ignores $name pointer events before the canvas exists',
+    ({ button, buttons }) => {
+      useCanvasStore().canvas = null
+      const { handlePointerDown } = useCanvasInteractions()
+      const mockEvent = createMockPointerEvent({
+        type: 'pointerdown',
+        button,
+        buttons,
+      })
+
+      handlePointerDown(mockEvent)
+
+      expect(mockEvent.preventDefault).not.toHaveBeenCalled()
+      expect(canvasElement.dispatchEvent).not.toHaveBeenCalled()
+    },
+  )
+
   describe('pointer handlers', () => {
     it('should intercept left mouse events when canvas is read_only to enable space+drag navigation', () => {
-      const { getCanvas } = useCanvasStore()
-      const mockCanvas = createMockLGraphCanvas(true)
-      vi.mocked(getCanvas).mockReturnValue(mockCanvas)
+      useCanvasStore().canvas = createMockLGraphCanvas(true, canvasElement)
 
       const { handlePointerMove } = useCanvasInteractions()
 
@@ -70,29 +89,23 @@ describe('useCanvasInteractions', () => {
     })
 
     it('should forward middle pointerdown events to canvas', () => {
-      const { getCanvas } = useCanvasStore()
-      const mockCanvas = createMockLGraphCanvas(false)
-      vi.mocked(getCanvas).mockReturnValue(mockCanvas)
       const { handlePointerDown } = useCanvasInteractions()
 
       const mockEvent = createMockPointerEvent({
         type: 'pointerdown',
         button: 1,
-        buttons: 4
+        buttons: 4,
       })
       handlePointerDown(mockEvent)
 
       expect(mockEvent.preventDefault).toHaveBeenCalled()
       expect(mockEvent.stopPropagation).toHaveBeenCalled()
-      expect(app.canvas.canvas.dispatchEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'pointerdown' })
+      expect(canvasElement.dispatchEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'pointerdown' }),
       )
     })
 
     it('should forward chorded middle-button drags to canvas', () => {
-      const { getCanvas } = useCanvasStore()
-      const mockCanvas = createMockLGraphCanvas(false)
-      vi.mocked(getCanvas).mockReturnValue(mockCanvas)
       const { handlePointerMove } = useCanvasInteractions()
 
       const mockEvent = createMockPointerEvent({ buttons: 5 })
@@ -100,15 +113,12 @@ describe('useCanvasInteractions', () => {
 
       expect(mockEvent.preventDefault).toHaveBeenCalled()
       expect(mockEvent.stopPropagation).toHaveBeenCalled()
-      expect(app.canvas.canvas.dispatchEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'pointermove' })
+      expect(canvasElement.dispatchEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'pointermove' }),
       )
     })
 
     it('should not prevent default when canvas is not in read_only mode and not middle button', () => {
-      const { getCanvas } = useCanvasStore()
-      const mockCanvas = createMockLGraphCanvas(false)
-      vi.mocked(getCanvas).mockReturnValue(mockCanvas)
       const { handlePointerMove } = useCanvasInteractions()
 
       const mockEvent = createMockPointerEvent({ buttons: 1 })
@@ -251,7 +261,7 @@ describe('useCanvasInteractions', () => {
         expect(mockEvent.stopPropagation).toHaveBeenCalled()
 
         document.body.removeChild(captureElement)
-      }
+      },
     )
 
     it('should forward meta+wheel to canvas when capture element IS focused', () => {
@@ -302,7 +312,7 @@ describe('useCanvasInteractions', () => {
         expect(mockEvent.stopPropagation).toHaveBeenCalled()
 
         document.body.removeChild(captureElement)
-      }
+      },
     )
 
     it('should NOT forward vertical-dominant wheel when capture element IS focused', () => {

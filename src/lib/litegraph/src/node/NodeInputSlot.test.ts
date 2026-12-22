@@ -1,12 +1,12 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
 import type { LinkId } from '@/lib/litegraph/src/LLink'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
-import { toLinkId } from '@/types/linkId'
-import { UNASSIGNED_NODE_ID } from '@/types/nodeId'
 /** `isConnected` is on the class, not the INodeInputSlot interface. */
 function inputSlot(node: LGraphNode, index: number): NodeInputSlot | null {
   const slot = node.inputs[index]
@@ -30,7 +30,6 @@ describe('NodeInputSlot', () => {
   const originalCallbacks = LiteGraph.onDeprecationWarning
 
   beforeEach(() => {
-    onWarning.mockClear()
     LiteGraph.onDeprecationWarning = [onWarning]
     LiteGraph.alwaysRepeatWarnings = true
   })
@@ -49,7 +48,7 @@ describe('NodeInputSlot', () => {
     expect(target.inputs[0].link).toBe(link.id)
     expect(onWarning).toHaveBeenCalledWith(
       expect.stringContaining('input.link is deprecated'),
-      undefined
+      undefined,
     )
 
     target.disconnectInput(0)
@@ -91,7 +90,7 @@ describe('NodeInputSlot', () => {
     }).not.toThrow()
     expect(onWarning).toHaveBeenCalledWith(
       expect.stringContaining('Assignment to input.link is deprecated'),
-      undefined
+      undefined,
     )
     expect(target.inputs[0].link).toBeNull()
     expect(graph.links.has(link.id)).toBe(false)
@@ -106,7 +105,7 @@ describe('NodeInputSlot', () => {
       UNASSIGNED_NODE_ID,
       -1,
       target.id,
-      0
+      0,
     )
     graph.addFloatingLink(floating)
 
@@ -154,8 +153,8 @@ describe('NodeInputSlot construction', () => {
       () =>
         new NodeInputSlot(
           fromAny({ name: 'in', type: 'INT', index: 7, linkId: 3 }),
-          node
-        )
+          node,
+        ),
     ).not.toThrow()
   })
 })

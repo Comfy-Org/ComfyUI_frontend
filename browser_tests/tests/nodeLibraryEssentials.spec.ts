@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
@@ -11,7 +11,7 @@ test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
     await comfyPage.page.evaluate(() => {
       window.app!.api.serverFeatureFlags.value = {
         ...window.app!.api.serverFeatureFlags.value,
-        node_library_essentials_enabled: true
+        node_library_essentials_enabled: true,
       }
     })
 
@@ -28,13 +28,12 @@ test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
         output_node: false,
         python_module: 'comfy_essentials.nodes',
         description: 'Mock essential node for testing',
-        essentials_category: 'Image Generation'
+        essentials_category: 'Image Generation',
       })
     })
   })
 
   test('Essential node cards have node names', async ({ comfyPage }) => {
-    await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', true)
     const tab = comfyPage.menu.nodeLibraryTabV2
     await tab.open()
     await tab.essentialsTab.click()
@@ -46,9 +45,8 @@ test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
   })
 
   test('Node library can switch between all and essentials tabs', async ({
-    comfyPage
+    comfyPage,
   }) => {
-    await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', true)
     const tab = comfyPage.menu.nodeLibraryTabV2
     await tab.open()
     await tab.allTab.click()

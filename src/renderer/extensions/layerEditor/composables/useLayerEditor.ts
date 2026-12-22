@@ -1,12 +1,12 @@
-import {
-  LAYER_EDITOR_DIALOG_KEY,
-  LayerEditorDialogContent,
-  LayerEditorDialogHeader,
-  layerEditorDialogProps
-} from '@/renderer/extensions/layerEditor/composables/layerEditorDialog'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import {
+  LayerEditorDialogContent,
+  LayerEditorDialogHeader,
+  layerEditorDialogProps,
+} from '@/renderer/extensions/layerEditor/composables/layerEditorDialog'
+import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
@@ -19,10 +19,8 @@ export function useLayerEditor() {
 
     const imageUrls = useNodeOutputStore().getNodeImageUrls(node)
     if (!imageUrls || imageUrls.length < 2) {
-      useToastStore().add({
-        severity: 'info',
-        summary: t('layerEditor.title'),
-        detail: t('layerEditor.needsTwoImages')
+      useToast().info(t('layerEditor.title'), {
+        description: t('layerEditor.needsTwoImages'),
       })
       return
     }
@@ -32,13 +30,13 @@ export function useLayerEditor() {
       headerComponent: LayerEditorDialogHeader,
       component: LayerEditorDialogContent,
       props: {
-        node
+        node,
       },
-      dialogComponentProps: layerEditorDialogProps
+      dialogComponentProps: layerEditorDialogProps,
     })
   }
 
   return {
-    openLayerEditor
+    openLayerEditor,
   }
 }

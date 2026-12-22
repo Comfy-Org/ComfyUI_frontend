@@ -1,3 +1,8 @@
+import type {
+  ExecutedWsMessage,
+  JobId,
+} from '@comfyorg/api-client/executionTypes'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -5,8 +10,6 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { flattenNodeOutput } from '@/renderer/extensions/linearMode/flattenNodeOutput'
 import type { InProgressItem } from '@/renderer/extensions/linearMode/linearModeTypes'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import type { ExecutedWsMessage, JobId } from '@/schemas/apiSchema'
 import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -25,14 +28,20 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   const isFollowing = ref(true)
   const trackedJobId = ref<JobId | null>(null)
   const pendingResolve = ref(new Set<JobId>())
-  const executedNodeIds = new Set<string>()
+  const executedNodeIdsByJob = new Map<JobId, Set<string>>()
+
+  function executedNodeIds(jobId: JobId): Set<string> {
+    let ids = executedNodeIdsByJob.get(jobId)
+    if (!ids) executedNodeIdsByJob.set(jobId, (ids = new Set()))
+    return ids
+  }
 
   const activeWorkflowInProgressItems = computed(() => {
     const path = workflowStore.activeWorkflow?.path
     if (!path) return []
     const all = inProgressItems.value
     return all.filter(
-      (i) => executionStore.jobIdToSessionWorkflowPath.get(i.jobId) === path
+      (i) => executionStore.jobIdToSessionWorkflowPath.get(i.jobId) === path,
     )
   })
 
@@ -44,10 +53,10 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
 
   function replaceItem(
     id: string,
-    updater: (item: InProgressItem) => InProgressItem
+    updater: (item: InProgressItem) => InProgressItem,
   ) {
     inProgressItems.value = inProgressItems.value.map((i) =>
-      i.id === id ? updater(i) : i
+      i.id === id ? updater(i) : i,
     )
   }
 
@@ -56,29 +65,36 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   const currentSkeletonId = shallowRef<string | null>(null)
 
   function onJobStart(jobId: JobId) {
-    executedNodeIds.clear()
+    trackedJobId.value = jobId
+    const pending = inProgressItems.value.find(
+      (i) => i.jobId === jobId && i.state !== 'image',
+    )
+    if (pending) {
+      currentSkeletonId.value = pending.id
+      autoSelect(`slot:${pending.id}`, jobId)
+      return
+    }
+    executedNodeIdsByJob.delete(jobId)
 
     const item: InProgressItem = {
       id: makeItemId(jobId),
       jobId,
-      state: 'skeleton'
+      state: 'skeleton',
     }
     currentSkeletonId.value = item.id
     inProgressItems.value = [item, ...inProgressItems.value]
-
-    trackedJobId.value = jobId
     autoSelect(`slot:${item.id}`, jobId)
   }
 
   let raf: number | null = null
   function onLatentPreview(jobId: JobId, url: string, nodeId?: string) {
-    if (nodeId && executedNodeIds.has(nodeId)) return
+    if (nodeId && executedNodeIds(jobId).has(nodeId)) return
 
     // Issue in Firefox where it doesnt seem to always re-render, wrapping in RAF fixes it
     if (raf) cancelAnimationFrame(raf)
     raf = requestAnimationFrame(() => {
       const existing = inProgressItems.value.find(
-        (i) => i.id === currentSkeletonId.value && i.jobId === jobId
+        (i) => i.id === currentSkeletonId.value && i.jobId === jobId,
       )
 
       if (existing) {
@@ -86,7 +102,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         replaceItem(existing.id, (i) => ({
           ...i,
           state: 'latent',
-          latentPreviewUrl: url
+          latentPreviewUrl: url,
         }))
         if (wasEmpty) autoSelect(`slot:${existing.id}`, jobId)
         return
@@ -99,7 +115,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         id: makeItemId(jobId),
         jobId,
         state: 'latent',
-        latentPreviewUrl: url
+        latentPreviewUrl: url,
       }
       currentSkeletonId.value = item.id
       inProgressItems.value = [item, ...inProgressItems.value]
@@ -109,7 +125,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
 
   function onNodeExecuted(jobId: JobId, detail: ExecutedWsMessage) {
     const nodeId = String(detail.display_node || detail.node)
-    executedNodeIds.add(nodeId)
+    executedNodeIds(jobId).add(nodeId)
     if (raf) {
       cancelAnimationFrame(raf)
       raf = null
@@ -126,7 +142,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       return
 
     const skeletonItem = inProgressItems.value.find(
-      (i) => i.id === currentSkeletonId.value && i.jobId === jobId
+      (i) => i.id === currentSkeletonId.value && i.jobId === jobId,
     )
 
     if (skeletonItem) {
@@ -134,7 +150,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         ...skeletonItem,
         state: 'image',
         output: newOutputs[0],
-        latentPreviewUrl: undefined
+        latentPreviewUrl: undefined,
       }
       autoSelect(`slot:${imageItem.id}`, jobId)
 
@@ -142,7 +158,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         id: makeItemId(jobId),
         jobId,
         state: 'image' as const,
-        output: o
+        output: o,
       }))
 
       const idx = inProgressItems.value.indexOf(skeletonItem)
@@ -160,7 +176,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       id: makeItemId(jobId),
       jobId,
       state: 'image' as const,
-      output: o
+      output: o,
     }))
     autoSelect(`slot:${newItems[0].id}`, jobId)
     inProgressItems.value = [...newItems, ...inProgressItems.value]
@@ -175,23 +191,24 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       pendingResolve.value = new Set()
     }
 
-    if (raf) {
-      cancelAnimationFrame(raf)
-      raf = null
-    }
-    currentSkeletonId.value = null
+    executedNodeIdsByJob.delete(jobId)
     if (trackedJobId.value === jobId) {
+      if (raf) {
+        cancelAnimationFrame(raf)
+        raf = null
+      }
+      currentSkeletonId.value = null
       trackedJobId.value = null
     }
 
     const hasImages = inProgressItems.value.some(
-      (i) => i.jobId === jobId && i.state === 'image'
+      (i) => i.jobId === jobId && i.state === 'image',
     )
 
     if (hasImages) {
       // Remove non-image items (skeletons, latents), keep images for absorption
       inProgressItems.value = inProgressItems.value.filter(
-        (i) => i.jobId !== jobId || i.state === 'image'
+        (i) => i.jobId !== jobId || i.state === 'image',
       )
       pendingResolve.value = new Set([...pendingResolve.value, jobId])
     } else {
@@ -202,7 +219,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function removeJobItems(jobId: JobId) {
     const removed = inProgressItems.value.filter((i) => i.jobId === jobId)
     inProgressItems.value = inProgressItems.value.filter(
-      (i) => i.jobId !== jobId
+      (i) => i.jobId !== jobId,
     )
 
     if (
@@ -258,7 +275,8 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
 
   function handleExecuted({ detail }: CustomEvent<ExecutedWsMessage>) {
     const jobId = detail.prompt_id
-    if (jobId !== executionStore.activeJobId) return
+    if (jobId !== executionStore.activeJobId || jobId !== trackedJobId.value)
+      return
     onNodeExecuted(jobId, detail)
   }
 
@@ -269,13 +287,10 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   watch(
     [
       () => executionStore.activeJobId,
-      () => executionStore.jobIdToSessionWorkflowPath
+      () => executionStore.jobIdToSessionWorkflowPath,
     ],
-    ([jobId], [oldJobId]) => {
+    ([jobId]) => {
       if (!isAppMode.value) return
-      if (oldJobId && oldJobId !== jobId) {
-        onJobComplete(oldJobId)
-      }
       // Guard with trackedJobId to avoid double-starting when the
       // path mapping arrives after activeJobId was already set.
       if (
@@ -285,7 +300,23 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       ) {
         onJobStart(jobId)
       }
-    }
+    },
+  )
+
+  function completeEndedJobs() {
+    const live = new Set(Object.keys(executionStore.queuedJobs))
+    const retained = new Set(inProgressItems.value.map((i) => i.jobId))
+    if (trackedJobId.value) retained.add(trackedJobId.value)
+    for (const jobId of retained)
+      if (!live.has(jobId) && !pendingResolve.value.has(jobId))
+        onJobComplete(jobId)
+  }
+
+  watch(
+    () => Object.keys(executionStore.queuedJobs),
+    () => {
+      if (isAppMode.value) completeEndedJobs()
+    },
   )
 
   watch(
@@ -293,25 +324,17 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     (previews) => {
       if (!isAppMode.value) return
       const jobId = executionStore.activeJobId
-      if (!jobId) return
+      if (!jobId || jobId !== trackedJobId.value) return
       const preview = Object.hasOwn(previews, jobId)
         ? previews[jobId]
         : undefined
       if (preview) onLatentPreview(jobId, preview.url, preview.nodeId)
     },
-    { deep: true }
+    { deep: true },
   )
 
   function reconcileOnEnter() {
-    // Complete any tracked job that finished while we were away.
-    // The activeJobId watcher couldn't fire onJobComplete because
-    // isAppMode was false at the time.
-    if (
-      trackedJobId.value &&
-      trackedJobId.value !== executionStore.activeJobId
-    ) {
-      onJobComplete(trackedJobId.value)
-    }
+    completeEndedJobs()
     // Start tracking the current job only if it belongs to this
     // workflow — otherwise we'd adopt another tab's job.
     if (
@@ -345,15 +368,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   }
 
   function cleanupOnLeave() {
-    // If the tracked job already finished (no longer the active job),
-    // complete it now to clean up skeletons/latents. If it's still
-    // running, preserve all items for tab switching.
-    if (
-      trackedJobId.value &&
-      trackedJobId.value !== executionStore.activeJobId
-    ) {
-      onJobComplete(trackedJobId.value)
-    }
+    completeEndedJobs()
   }
 
   watch(
@@ -367,7 +382,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         cleanupOnLeave()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -382,6 +397,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     onJobStart,
     onLatentPreview,
     onNodeExecuted,
-    onJobComplete
+    onJobComplete,
   }
 })

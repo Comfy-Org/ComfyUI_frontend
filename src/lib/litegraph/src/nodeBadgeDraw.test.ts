@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-import type { BadgeData, CoreBadgeData } from '@/types/badgeData'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { BadgeData, CoreBadgeData } from '@/types/badgeData'
+
 import {
   badgeDrawObjects,
   badgeRows,
-  registerBadgeRowsProvider
+  registerBadgeRowsProvider,
 } from './nodeBadgeDraw'
 
 function coreRow(part: CoreBadgeData['part'], text: string): BadgeData {
@@ -16,7 +16,7 @@ function coreRow(part: CoreBadgeData['part'], text: string): BadgeData {
 const registrations: (() => void)[] = []
 
 function register(
-  provider: Parameters<typeof registerBadgeRowsProvider>[0]
+  provider: Parameters<typeof registerBadgeRowsProvider>[0],
 ): () => void {
   const dispose = registerBadgeRowsProvider(provider)
   registrations.push(dispose)
@@ -43,14 +43,13 @@ describe('registerBadgeRowsProvider', () => {
   })
 
   it('keeps the installed provider when a conflicting registration fails', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     register(firstProvider)
     const disposeConflict = register(secondProvider)
     disposeConflict()
 
     expect(badgeRows(node)).toBe(firstRows)
-    expect(error).toHaveBeenCalledWith(
-      'A badge rows provider is already registered'
+    expect(console.error).toHaveBeenCalledWith(
+      'A badge rows provider is already registered',
     )
   })
 
@@ -75,7 +74,7 @@ describe('badgeDrawObjects', () => {
     const badges = badgeDrawObjects(new LGraphNode('n'), [
       coreRow('id', '#5'),
       coreRow('lifecycle', '[BETA]'),
-      coreRow('source', 'my-pack')
+      coreRow('source', 'my-pack'),
     ])
 
     expect(badges).toHaveLength(1)
@@ -87,7 +86,7 @@ describe('badgeDrawObjects', () => {
   it('truncates the joined core text', () => {
     const badges = badgeDrawObjects(new LGraphNode('n'), [
       coreRow('id', '#5'),
-      coreRow('source', 'a'.repeat(40))
+      coreRow('source', 'a'.repeat(40)),
     ])
 
     expect(badges[0].text).toHaveLength(31)
@@ -101,8 +100,8 @@ describe('badgeDrawObjects', () => {
         kind: 'credits',
         text: '$0.04',
         fgColor: '#fff',
-        bgColor: '#8D6932'
-      }
+        bgColor: '#8D6932',
+      },
     ])
 
     expect(badges).toHaveLength(2)

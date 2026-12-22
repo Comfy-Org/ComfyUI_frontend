@@ -1,6 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, parse } from 'node:path'
+
 import pc from 'picocolors'
+
+import { devServerUrl } from '../checks/devServerUrl'
+import { runCommand } from '../cli/run'
+import type { Distribution } from '../devserver/distributions'
+import { buildFfQuery } from '../featureFlags'
+import { box, info } from '../ui/logger'
 import {
   RECORDING_SPEC_BASENAME,
   cleanupRecordedCode,
@@ -9,13 +16,10 @@ import {
   generateRecordingTemplate,
   recordedCodePath,
   recordingTarget,
-  storageStatePath
+  removeLegacyCustomStorageState,
+  storageStateKey,
+  storageStatePath,
 } from './template'
-import { runCommand } from '../cli/run'
-import { devServerUrl } from '../checks/devServerUrl'
-import { box, info } from '../ui/logger'
-import type { Distribution } from '../devserver/distributions'
-import { buildFfQuery } from '../featureFlags'
 
 interface RunnerOptions {
   testName: string
@@ -35,7 +39,7 @@ interface RecordingResult {
 export function findProjectRoot(): string {
   let dir = process.cwd()
   const { root } = parse(dir)
-  while (true) {
+  for (;;) {
     if (existsSync(join(dir, 'playwright.config.ts'))) {
       return dir
     }
@@ -44,7 +48,7 @@ export function findProjectRoot(): string {
   }
   throw new Error(
     'Could not find project root (no playwright.config.ts found). ' +
-      'Run this command from the ComfyUI_frontend directory.'
+      'Run this command from the ComfyUI_frontend directory.',
   )
 }
 
@@ -73,20 +77,29 @@ export function listWorkflows(projectRoot: string): string[] {
   return results.sort()
 }
 
+function readRecordedCode(path: string): string | undefined {
+  if (!existsSync(path)) return undefined
+  try {
+    return readFileSync(path, 'utf-8')
+  } catch {
+    return undefined
+  }
+}
+
 export async function runRecording(
-  options: RunnerOptions
+  options: RunnerOptions,
 ): Promise<RecordingResult> {
   const browserTestsDir = join(options.projectRoot, 'browser_tests')
   const target = recordingTarget(options.distribution)
 
-  // A Ctrl-C'd session can leave a stale autosave behind — the playwright
-  // child flushes it after our signal handler runs. Start clean so this
-  // session can't pick up code recorded by a previous one.
   cleanupRecordedCode(browserTestsDir)
 
   let storageStateFile: string | undefined
   if (target === 'cloud') {
-    storageStateFile = storageStatePath(options.distribution?.id ?? 'cloud')
+    storageStateFile = storageStatePath(storageStateKey(options.distribution))
+    if (options.distribution?.id === 'custom') {
+      removeLegacyCustomStorageState(storageStateFile)
+    }
     ensureStorageStateDir(storageStateFile)
   }
 
@@ -96,9 +109,9 @@ export async function runRecording(
       workflow: options.workflow,
       featureFlags: options.featureFlags,
       target,
-      storageStateFile
+      storageStateFile,
     },
-    browserTestsDir
+    browserTestsDir,
   )
 
   console.log()
@@ -106,19 +119,20 @@ export async function runRecording(
     'A browser window is about to open with a small floating toolbar',
     'at the top middle. That toolbar is all you need.',
     '',
-    '1. Get set up first — sign in, look around. Nothing is recorded',
-    '   until you press Record.',
-    '2. Press the ⏺ Record button in the floating toolbar, then do the',
+    '1. Turn off Pick locator: click the arrow in the toolbar. While',
+    '   it is on, your clicks pick elements instead of using the app.',
+    '2. Get set up — sign in, look around. Nothing is recorded until',
+    '   you press Record.',
+    '3. Press the ⏺ Record button in the floating toolbar, then do the',
     '   thing you want to show: click, type, drag.',
-    '3. Add a proof step (required): press one of the assert buttons',
+    '4. Add a proof step (required): press one of the assert buttons',
     '   next to Record, then click the thing that proves your action',
     '   worked — text that appeared, a value that changed.',
-    '4. When done, just close the window — everything is saved',
-    '   automatically as you go, no copying needed.'
+    '5. When done, just close the window — everything is saved',
+    '   automatically as you go, no copying needed.',
   ])
   console.log()
 
-  // The temp spec calls page.pause(), so a leaked copy hangs later test runs.
   const cleanUp = () => {
     cleanupRecordingTemplate(browserTestsDir)
     cleanupRecordedCode(browserTestsDir)
@@ -140,53 +154,37 @@ export async function runRecording(
         RECORDING_SPEC_BASENAME,
         '--headed',
         '--project=chromium',
-        '--timeout=0'
+        '--timeout=0',
       ],
       {
         cwd: options.projectRoot,
         stdio: 'inherit',
         env: {
           ...process.env,
-          // No PWDEBUG: it breaks inside fixture setup, before the app loads.
           COMFY_TEST_RECORDING: '1',
           PLAYWRIGHT_LOCAL: '1',
-          // The Inspector window confuses non-devs into clicking around in
-          // it; the in-app floating toolbar carries Record and the assert
-          // buttons, which is everything a recording needs.
-          PW_CODEGEN_NO_INSPECTOR: '1',
-          // Without this the fixture records against :8188's bundled frontend.
           PLAYWRIGHT_TEST_URL:
             devServerUrl() +
-            (target === 'cloud' ? buildFfQuery(options.featureFlags ?? {}) : '')
-        }
-      }
+            (target === 'cloud'
+              ? buildFfQuery(options.featureFlags ?? {})
+              : ''),
+        },
+      },
     )
 
     if (result.error) {
       return {
         success: false,
-        error: `Failed to spawn pnpm: ${result.error.message}`
+        error: `Failed to spawn pnpm: ${result.error.message}`,
       }
     }
 
-    // Read before cleanUp() runs in `finally` — it deletes this file.
-    const savedCodePath = recordedCodePath(browserTestsDir)
-    let recordedCode: string | undefined
-    if (existsSync(savedCodePath)) {
-      try {
-        recordedCode = readFileSync(savedCodePath, 'utf-8')
-      } catch {
-        // Fall through to the manual paste flow below.
-      }
-    }
+    const recordedCode = readRecordedCode(recordedCodePath(browserTestsDir))
 
-    // Closing the browser mid-pause makes playwright report a failure even
-    // though the recording itself finished fine — the autosaved code is the
-    // real signal of success.
     if (result.status !== 0 && !recordedCode) {
       return {
         success: false,
-        error: `Playwright exited with status ${result.status}`
+        error: `Playwright exited with status ${result.status}`,
       }
     }
 
@@ -196,7 +194,7 @@ export async function runRecording(
 
     if (!recordedCode) {
       info([
-        "Couldn't find the auto-saved code — falling back to manual paste."
+        "Couldn't find the auto-saved code — falling back to manual paste.",
       ])
     }
 
@@ -204,7 +202,7 @@ export async function runRecording(
   } catch (err) {
     return {
       success: false,
-      error: `Recording failed: ${err instanceof Error ? err.message : String(err)}`
+      error: `Recording failed: ${err instanceof Error ? err.message : String(err)}`,
     }
   } finally {
     process.off('SIGINT', onSignal)

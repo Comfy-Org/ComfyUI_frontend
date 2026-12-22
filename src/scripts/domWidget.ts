@@ -1,5 +1,7 @@
-import _ from 'es-toolkit/compat'
-import { type Component, toRaw } from 'vue'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { toRaw } from 'vue'
+import type { Component } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 // LegacyWidget is imported from its own module, not the barrel: the barrel
@@ -7,115 +9,60 @@ import { useChainCallback } from '@/composables/functional/useChainCallback'
 // would hit its TDZ. LGraphNode/LiteGraph must stay barrel-sourced — a direct
 // LGraphNode import re-triggers the LGraph<->Subgraph cycle.
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IWidgetOptions
-} from '@/lib/litegraph/src/types/widgets'
+import { wasWidgetRefused } from '@/lib/litegraph/src/node/widgetsView'
 import { LegacyWidget } from '@/lib/litegraph/src/widgets/LegacyWidget'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import type {
+  BaseDOMWidget,
+  ComponentWidget,
+  ComponentWidgetCustomProps,
+  DOMWidget,
+  DOMWidgetOptions,
+} from '@/types/domWidget'
 import { generateUUID } from '@/utils/formatUtil'
 
-export interface BaseDOMWidget<
-  V extends object | string = object | string
-> extends IBaseWidget<V, string, DOMWidgetOptions<V>> {
-  // ICustomWidget properties
-  type: string
-  options: DOMWidgetOptions<V>
-  value: V
-  callback?: (value: V) => void
-
-  // BaseDOMWidget properties
-  /** The unique ID of the widget. */
-  readonly id: string
-  /** The node that the widget belongs to. */
-  readonly node: LGraphNode
-  /** Whether the widget is visible. */
-  isVisible(): boolean
-  /** The margin of the widget. */
-  margin: number
+function readDomWidgetValue<V extends object | string>(
+  options: DOMWidgetOptions<V>,
+): V {
+  const { getValue } = options
+  return (
+    (typeof getValue === 'function' ? getValue.call(options) : null) ??
+    ('' as V)
+  )
 }
 
-/**
- * A DOM widget that wraps a custom HTML element as a litegraph widget.
- */
-export interface DOMWidget<
-  T extends HTMLElement,
-  V extends object | string
-> extends BaseDOMWidget<V> {
-  element: T
-  /**
-   * @deprecated Legacy property used by some extensions for customtext
-   * (textarea) widgets. Use {@link element} instead as it provides the same
-   * functionality and works for all DOMWidget types.
-   */
-  inputEl?: T
-}
-
-/**
- * Additional props that can be passed to component widgets.
- * These are in addition to the standard props that are always provided:
- * - modelValue: The widget's value (handled by v-model)
- * - widget: Reference to the widget instance
- * - onUpdate:modelValue: The update handler for v-model
- */
-type ComponentWidgetCustomProps = Record<string, unknown>
-
-/**
- * Standard props that are handled separately by DomWidget.vue and should be
- * omitted when defining custom props for component widgets
- */
-export type ComponentWidgetStandardProps =
-  | 'modelValue'
-  | 'widget'
-  | 'onUpdate:modelValue'
-
-/**
- * A DOM widget that wraps a Vue component as a litegraph widget.
- */
-export interface ComponentWidget<
-  V extends object | string,
-  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps
-> extends BaseDOMWidget<V> {
-  readonly component: Component
-  readonly inputSpec: InputSpec
-  readonly props?: P
-}
-
-export interface DOMWidgetOptions<
-  V extends object | string
-> extends IWidgetOptions {
-  /**
-   * Whether to render a placeholder rectangle when zoomed out.
-   */
-  hideOnZoom?: boolean
-  selectOn?: string[]
-  onHide?: (widget: BaseDOMWidget<V>) => void
-  getValue?: () => V
-  setValue?: (value: V) => void
-  getMinHeight?: () => number
-  getMaxHeight?: () => number
-  getHeight?: () => string | number
-  onDraw?: (widget: BaseDOMWidget<V>) => void
-  margin?: number
-  /**
-   * @deprecated Use `afterResize` instead. This callback is a legacy API
-   * that fires before resize happens, but it is no longer supported. Now it
-   * fires after resize happens.
-   * The resize logic has been upstreamed to litegraph in
-   * https://github.com/Comfy-Org/ComfyUI_frontend/pull/2557
-   */
-  beforeResize?: (this: BaseDOMWidget<V>, node: LGraphNode) => void
-  afterResize?: (this: BaseDOMWidget<V>, node: LGraphNode) => void
+function writeDomWidgetValue<V extends object | string>(
+  options: DOMWidgetOptions<V>,
+  value: V,
+): void {
+  const { setValue } = options
+  if (typeof setValue === 'function') setValue.call(options, value)
 }
 
 export const isDOMWidget = <T extends HTMLElement, V extends object | string>(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is DOMWidget<T, V> => 'element' in widget && !!widget.element
 
 export const isComponentWidget = <V extends object | string>(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is ComponentWidget<V> => 'component' in widget && !!widget.component
+
+type BaseDOMWidgetInit<V extends object | string> = Pick<
+  BaseDOMWidget<V>,
+  'node' | 'name' | 'type' | 'options'
+>
+
+type DOMWidgetInit<
+  T extends HTMLElement,
+  V extends object | string,
+> = BaseDOMWidgetInit<V> & Pick<DOMWidget<T, V>, 'element'>
+
+type ComponentWidgetInit<
+  V extends object | string,
+  P extends ComponentWidgetCustomProps,
+> = Omit<BaseDOMWidgetInit<V>, 'type'> & {
+  type?: string
+} & Pick<ComponentWidget<V, P>, 'component' | 'inputSpec' | 'props'>
 
 abstract class BaseDOMWidgetImpl<V extends object | string>
   extends LegacyWidget<IBaseWidget<V, string, DOMWidgetOptions<V>>>
@@ -126,12 +73,7 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
 
   readonly id: string
 
-  constructor(obj: {
-    node: LGraphNode
-    name: string
-    type: string
-    options: DOMWidgetOptions<V>
-  }) {
+  constructor(obj: BaseDOMWidgetInit<V>) {
     const { node, name, type, options } = obj
     super({ y: 0, name, type, options }, node)
 
@@ -139,11 +81,11 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
   }
 
   override get value(): V {
-    return this.options.getValue?.() ?? ('' as V)
+    return readDomWidgetValue(this.options)
   }
 
   override set value(v: V) {
-    this.options.setValue?.(v)
+    writeDomWidgetValue(this.options, v)
     this.callback?.(this.value)
   }
 
@@ -163,7 +105,7 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
     widget_width: number,
     y: number,
     widget_height: number,
-    lowQuality?: boolean
+    lowQuality?: boolean,
   ): void {
     const isVisible = this.isVisible()
 
@@ -176,7 +118,7 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
         this.margin,
         y + this.margin,
         widget_width - this.margin * 2,
-        (this.computedHeight ?? widget_height) - 2 * this.margin
+        (this.computedHeight ?? widget_height) - 2 * this.margin,
       )
       ctx.fill()
       ctx.fillStyle = originalFillStyle
@@ -192,21 +134,6 @@ abstract class BaseDOMWidgetImpl<V extends object | string>
   override onRemove(): void {
     useDomWidgetStore().unregisterWidget(this.id)
   }
-
-  override createCopyForNode(node: LGraphNode): this {
-    // @ts-expect-error
-    const cloned: this = new (this.constructor as typeof this)({
-      node: node,
-      name: this.name,
-      type: this.type,
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
-  }
 }
 
 export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
@@ -215,40 +142,18 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
 {
   override readonly element: T
 
-  constructor(obj: {
-    node: LGraphNode
-    name: string
-    type: string
-    element: T
-    options: DOMWidgetOptions<V>
-  }) {
+  constructor(obj: DOMWidgetInit<T, V>) {
     super(obj)
     this.element = obj.element
   }
 
-  override createCopyForNode(node: LGraphNode): this {
-    // @ts-expect-error
-    const cloned: this = new (this.constructor as typeof this)({
-      node: node,
-      name: this.name,
-      type: this.type,
-      element: this.element, // Include the element!
-      options: this.options
-    })
-    cloned.value = this.value
-    // Preserve the Y position from the original widget to maintain proper positioning
-    // when widgets are promoted through subgraph nesting
-    cloned.y = this.y
-    return cloned
-  }
-
   /** Extract DOM widget size info */
-  override computeLayoutSize(node: LGraphNode) {
+  override computeLayoutSize() {
     if (this.type === 'hidden') {
       return {
         minHeight: 0,
         maxHeight: 0,
-        minWidth: 0
+        minWidth: 0,
       }
     }
 
@@ -256,38 +161,32 @@ export class DOMWidgetImpl<T extends HTMLElement, V extends object | string>
     let minHeight =
       this.options.getMinHeight?.() ??
       parseInt(styles.getPropertyValue('--comfy-widget-min-height'))
-    let maxHeight =
+    const maxHeight =
       this.options.getMaxHeight?.() ??
       parseInt(styles.getPropertyValue('--comfy-widget-max-height'))
 
-    let prefHeight: string | number =
+    const prefHeight: string | number =
       this.options.getHeight?.() ??
       styles.getPropertyValue('--comfy-widget-height')
 
-    if (typeof prefHeight === 'string' && prefHeight.endsWith?.('%')) {
-      prefHeight =
-        node.size[1] *
-        (parseFloat(prefHeight.substring(0, prefHeight.length - 1)) / 100)
-    } else {
-      prefHeight =
+    const isPercentageHeight =
+      typeof prefHeight === 'string' && prefHeight.endsWith('%')
+    if (!isPercentageHeight && isNaN(minHeight)) {
+      minHeight =
         typeof prefHeight === 'number' ? prefHeight : parseInt(prefHeight)
-
-      if (isNaN(minHeight)) {
-        minHeight = prefHeight
-      }
     }
 
     return {
       minHeight: isNaN(minHeight) ? 50 : minHeight,
       maxHeight: isNaN(maxHeight) ? undefined : maxHeight,
-      minWidth: 0
+      minWidth: 0,
     }
   }
 }
 
 export class ComponentWidgetImpl<
   V extends object | string,
-  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps
+  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps,
 >
   extends BaseDOMWidgetImpl<V>
   implements ComponentWidget<V, P>
@@ -296,18 +195,10 @@ export class ComponentWidgetImpl<
   readonly inputSpec: InputSpec
   readonly props?: P
 
-  constructor(obj: {
-    node: LGraphNode
-    name: string
-    component: Component
-    inputSpec: InputSpec
-    props?: P
-    options: DOMWidgetOptions<V>
-    type?: string
-  }) {
+  constructor(obj: ComponentWidgetInit<V, P>) {
     super({
       type: 'custom',
-      ...obj
+      ...obj,
     })
     this.component = obj.component
     this.inputSpec = obj.inputSpec
@@ -320,7 +211,7 @@ export class ComponentWidgetImpl<
     return {
       minHeight,
       maxHeight,
-      minWidth: 0
+      minWidth: 0,
     }
   }
 
@@ -329,22 +220,25 @@ export class ComponentWidgetImpl<
   }
 }
 
-export const addWidget = <W extends BaseDOMWidget<object | string>>(
-  node: LGraphNode,
-  widget: W
-) => {
+export const addWidget = (node: LGraphNode, widget: BaseDOMWidget) => {
   node.addCustomWidget(widget)
+
+  if (wasWidgetRefused(node, widget)) return
 
   if (node.graph) {
     useDomWidgetStore().registerWidget(widget)
   }
 
   node.onAdded = useChainCallback(node.onAdded, () => {
+    if (wasWidgetRefused(node, widget)) return
     useDomWidgetStore().registerWidget(widget)
   })
 
   node.onRemoved = useChainCallback(node.onRemoved, () => {
-    widget.onRemove?.()
+    const stillOwned =
+      node.widgets?.includes(widget) ||
+      useDomWidgetStore().widgetStates.has(widget.id)
+    if (stillOwned) widget.onRemove?.()
   })
 
   node.onResize = useChainCallback(node.onResize, () => {
@@ -355,35 +249,35 @@ export const addWidget = <W extends BaseDOMWidget<object | string>>(
 
 LGraphNode.prototype.addDOMWidget = function <
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 >(
   this: LGraphNode,
   name: string,
   type: string,
   element: T,
-  options: DOMWidgetOptions<V> = {}
+  options: DOMWidgetOptions<V> = {},
 ): DOMWidget<T, V> {
   const widget = new DOMWidgetImpl({
     node: this,
     name,
     type,
     element,
-    options: { hideOnZoom: true, ...options }
+    options: { hideOnZoom: true, ...options },
   })
   // Note: Before `LGraphNode.configure` is called, `this.id` is always `-1`.
-  addWidget(this, widget as unknown as BaseDOMWidget<object | string>)
+  addWidget(this, widget as unknown as BaseDOMWidget)
 
   // Workaround for https://github.com/Comfy-Org/ComfyUI_frontend/issues/2493
   // Some custom nodes are explicitly expecting getter and setter of `value`
   // property to be on instance instead of prototype.
   Object.defineProperty(widget, 'value', {
     get(this: DOMWidgetImpl<T, V>): V {
-      return this.options.getValue?.() ?? ('' as V)
+      return readDomWidgetValue(this.options)
     },
     set(this: DOMWidgetImpl<T, V>, v: V) {
-      this.options.setValue?.(v)
+      writeDomWidgetValue(this.options, v)
       this.callback?.(this.value)
-    }
+    },
   })
 
   return widget

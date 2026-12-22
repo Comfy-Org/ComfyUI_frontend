@@ -1,4 +1,5 @@
-/* eslint-disable testing-library/no-container, testing-library/no-node-access */
+import userEvent from '@testing-library/user-event'
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -11,7 +12,7 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({ downloadFile: vi.fn() }))
 const holder = vi.hoisted(() => ({ viewer: undefined as unknown }))
 vi.mock<unknown>(import('@/composables/useHdrViewer'), () => ({
   useHdrViewer: () => holder.viewer,
-  CHANNEL_MODES: ['rgb', 'r', 'g', 'b', 'a', 'luminance']
+  CHANNEL_MODES: ['rgb', 'r', 'g', 'b', 'a', 'luminance'],
 }))
 
 const i18n = createI18n({
@@ -31,11 +32,12 @@ const i18n = createI18n({
           g: 'G',
           b: 'B',
           a: 'Alpha',
-          luminance: 'Luminance'
+          luminance: 'Luminance',
         },
         sourceGamut: 'Source gamut',
         dither: 'Dither',
         clipWarnings: 'Clip warnings',
+        checkerboard: 'Show transparency',
         fitView: 'Fit',
         histogram: 'Histogram',
         resolution: 'Resolution',
@@ -44,10 +46,10 @@ const i18n = createI18n({
         mean: 'Mean',
         stdDev: 'Std dev',
         nan: 'NaN',
-        inf: 'Inf'
-      }
-    }
-  }
+        inf: 'Inf',
+      },
+    },
+  },
 })
 
 function makeViewer(overrides: Record<string, unknown> = {}) {
@@ -55,6 +57,7 @@ function makeViewer(overrides: Record<string, unknown> = {}) {
     exposureStops: ref(0),
     dither: ref(true),
     clipWarnings: ref(false),
+    checkerboard: ref(true),
     gamut: ref('sRGB'),
     channel: ref('r'),
     loading: ref(false),
@@ -66,7 +69,7 @@ function makeViewer(overrides: Record<string, unknown> = {}) {
       mean: 0.5,
       stdDev: 0.2,
       nanCount: 2,
-      infCount: 1
+      infCount: 1,
     }),
     histogram: ref(new Uint32Array([1, 2, 3, 4])),
     pixel: ref({ x: 1, y: 2, r: 0.1, g: 0.2, b: 0.3, a: 1 }),
@@ -74,14 +77,14 @@ function makeViewer(overrides: Record<string, unknown> = {}) {
     dispose: vi.fn(),
     fitView: vi.fn(),
     normalizeExposure: vi.fn(),
-    ...overrides
+    ...overrides,
   }
 }
 
 function renderViewer() {
   return render(HdrViewerContent, {
     props: { imageUrl: '/api/view?filename=out.exr' },
-    global: { plugins: [i18n], stubs: { Button: true } }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -99,7 +102,7 @@ describe('HdrViewerContent', () => {
       'Mean',
       'Std dev',
       'NaN',
-      'Inf'
+      'Inf',
     ]) {
       screen.getByText(label)
     }
@@ -120,7 +123,19 @@ describe('HdrViewerContent', () => {
   it('renders an option for each channel mode', () => {
     renderViewer()
     expect(
-      screen.getByRole('option', { name: 'Luminance' })
+      screen.getByRole('option', { name: 'Luminance' }),
     ).toBeInTheDocument()
+  })
+
+  it('toggles the transparency checkerboard from its checkbox', async () => {
+    const viewer = makeViewer()
+    holder.viewer = viewer
+    renderViewer()
+    const toggle = screen.getByRole('checkbox', { name: 'Show transparency' })
+    expect(toggle).toBeChecked()
+
+    await userEvent.click(toggle)
+
+    expect(viewer.checkerboard.value).toBe(false)
   })
 })

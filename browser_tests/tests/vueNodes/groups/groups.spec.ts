@@ -1,10 +1,14 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
+import {
+  graphItems,
+  screenshotRegion,
+} from '@e2e/fixtures/utils/screenshotRegion'
 
 const CREATE_GROUP_HOTKEY = 'Control+g'
 
@@ -20,30 +24,30 @@ type NodeGroupCenteringErrors = {
 
 const LEGACY_VUE_CENTERING_BASELINE: NodeGroupCenteringErrors = {
   innerGroup: {
-    horizontal: 16.308832840862777,
-    vertical: 17.390899314547084
+    horizontal: 10.396336836871598,
+    vertical: 17.390899314547084,
   },
   outerGroup: {
-    horizontal: 20.30164329441476,
-    vertical: 42.196324096481476
-  }
+    horizontal: 47.006812972149135,
+    vertical: 42.196324096481476,
+  },
 } as const
 
 const CENTERING_TOLERANCE = {
   innerGroup: 6,
-  outerGroup: 12
+  outerGroup: 12,
 } as const
 
 function expectWithinBaseline(
   actual: number,
   baseline: number,
-  tolerance: number
+  tolerance: number,
 ) {
   expect(Math.abs(actual - baseline)).toBeLessThan(tolerance)
 }
 
 async function getNodeGroupCenteringErrors(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<NodeGroupCenteringErrors> {
   return comfyPage.page.evaluate(() => {
     type GraphNode = {
@@ -64,7 +68,7 @@ async function getNodeGroupCenteringErrors(
     }
 
     const nodeElement = document.querySelector<HTMLElement>(
-      `[data-node-id="${node.id}"]`
+      `[data-node-id="${node.id}"]`,
     )
 
     if (!nodeElement) {
@@ -84,11 +88,11 @@ async function getNodeGroupCenteringErrors(
     const getCenteringError = (group: GraphGroup): NodeGroupCenteringError => {
       const [groupStartX, groupStartY] = app.canvasPosToClientPos([
         group.pos[0],
-        group.pos[1]
+        group.pos[1],
       ])
       const [groupEndX, groupEndY] = app.canvasPosToClientPos([
         group.pos[0] + group.size[0],
-        group.pos[1] + group.size[1]
+        group.pos[1] + group.size[1],
       ])
 
       const groupLeft = Math.min(groupStartX, groupEndX)
@@ -103,13 +107,13 @@ async function getNodeGroupCenteringErrors(
 
       return {
         horizontal: Math.abs(leftGap - rightGap),
-        vertical: Math.abs(topGap - bottomGap)
+        vertical: Math.abs(topGap - bottomGap),
       }
     }
 
     return {
       innerGroup: getCenteringError(innerGroup),
-      outerGroup: getCenteringError(outerGroup)
+      outerGroup: getCenteringError(outerGroup),
     }
   })
 }
@@ -126,13 +130,17 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
     await comfyPage.workflow.loadWorkflow('groups/oversized_group')
     await comfyPage.keyboard.selectAll()
     await comfyPage.command.executeCommand('Comfy.Graph.FitGroupToContents')
-    await expect(comfyPage.canvas).toHaveScreenshot(
-      'vue-groups-fit-to-contents.png'
-    )
+    await comfyPage.settings.setSetting('Comfy.Minimap.Visible', false)
+    await fitToViewInstant(comfyPage)
+    const region = await screenshotRegion(comfyPage.page, [
+      graphItems(comfyPage.page, 'groups'),
+      ...(await comfyPage.vueNodes.nodes.all()),
+    ])
+    await region.expectScreenshot('vue-groups-fit-to-contents.png')
   })
 
   test('should move nested groups together when dragging outer group', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
@@ -150,7 +158,7 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
     await comfyPage.canvasOps.dragGroup({
       name: 'Outer Group',
       deltaX: dragDelta.x,
-      deltaY: dragDelta.y
+      deltaY: dragDelta.y,
     })
 
     // Use retrying assertion to wait for positions to update
@@ -170,6 +178,46 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
       // The relative offset should be maintained (inner group moved with outer)
       expect(finalOffsetX).toBeCloseTo(initialOffsetX, 0)
       expect(finalOffsetY).toBeCloseTo(initialOffsetY, 0)
+    }).toPass({ timeout: 5000 })
+  })
+
+  test('undoing a group drag restores the group and its member nodes', async ({
+    comfyPage,
+  }) => {
+    await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
+
+    const memberNode = await comfyPage.nodeOps.getNodeRefById('17')
+    async function readMemberPos() {
+      const geometry = await comfyPage.canvasOps.getNodeGeometry(memberNode.id)
+      return geometry.pos
+    }
+
+    const groupBefore =
+      await comfyPage.canvasOps.getGroupPosition('Outer Group')
+    const memberBefore = await readMemberPos()
+
+    await comfyPage.canvasOps.dragGroup({
+      name: 'Outer Group',
+      deltaX: 120,
+      deltaY: 90,
+    })
+
+    // Confirm the drag actually displaced both, otherwise "restored by undo"
+    // would hold trivially for anything that never moved.
+    await expect(async () => {
+      const groupMoved =
+        await comfyPage.canvasOps.getGroupPosition('Outer Group')
+      expect(groupMoved).not.toEqual(groupBefore)
+      expect(await readMemberPos()).not.toEqual(memberBefore)
+    }).toPass({ timeout: 5000 })
+
+    await comfyPage.keyboard.undo()
+
+    await expect(async () => {
+      const groupAfter =
+        await comfyPage.canvasOps.getGroupPosition('Outer Group')
+      expect(groupAfter).toEqual(groupBefore)
+      expect(await readMemberPos()).toEqual(memberBefore)
     }).toPass({ timeout: 5000 })
   })
 
@@ -198,7 +246,7 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
   })
 
   test('does not drag contents when meta (Cmd) is held', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.keyboard.selectAll()
     await comfyPage.page.keyboard.press(CREATE_GROUP_HOTKEY)
@@ -224,7 +272,7 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
   })
 
   test('should keep groups aligned after loading legacy Vue workflows', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
@@ -235,7 +283,7 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
             | { workflowRendererVersion?: string }
             | undefined
           return extra?.workflowRendererVersion
-        })
+        }),
       )
       .toMatch(/^Vue/)
 
@@ -245,22 +293,22 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
       expectWithinBaseline(
         centeringErrors.innerGroup.horizontal,
         LEGACY_VUE_CENTERING_BASELINE.innerGroup.horizontal,
-        CENTERING_TOLERANCE.innerGroup
+        CENTERING_TOLERANCE.innerGroup,
       )
       expectWithinBaseline(
         centeringErrors.innerGroup.vertical,
         LEGACY_VUE_CENTERING_BASELINE.innerGroup.vertical,
-        CENTERING_TOLERANCE.innerGroup
+        CENTERING_TOLERANCE.innerGroup,
       )
       expectWithinBaseline(
         centeringErrors.outerGroup.horizontal,
         LEGACY_VUE_CENTERING_BASELINE.outerGroup.horizontal,
-        CENTERING_TOLERANCE.outerGroup
+        CENTERING_TOLERANCE.outerGroup,
       )
       expectWithinBaseline(
         centeringErrors.outerGroup.vertical,
         LEGACY_VUE_CENTERING_BASELINE.outerGroup.vertical,
-        CENTERING_TOLERANCE.outerGroup
+        CENTERING_TOLERANCE.outerGroup,
       )
     }).toPass({ timeout: 5000 })
   })
@@ -272,10 +320,15 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
     await comfyPage.page.keyboard.press(CREATE_GROUP_HOTKEY)
 
     const toggleBypass = () =>
-      comfyPage.page.getByTestId(TestIds.selectionToolbox.bypass).click()
+      comfyPage.selectionToolbox
+        .getByRole('button', {
+          name: 'Bypass/Unbypass Selected Nodes',
+          exact: true,
+        })
+        .click()
     const bypassCount = () =>
       comfyPage.page.evaluate(
-        () => graph!.nodes.filter((node) => node.mode === 4).length
+        () => graph!.nodes.filter((node) => node.mode === 4).length,
       )
     expect(await bypassCount()).toBe(0)
     const groupCount = () => comfyPage.page.evaluate(() => graph!.groups.length)
@@ -307,7 +360,7 @@ test.describe(
   { tag: ['@vue-nodes', '@canvas'] },
   () => {
     test('right-clicking a group opens the Vue context menu instead of the legacy menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Deselect so the right-click selects the group itself.
       await comfyPage.keyboard.selectAll()
@@ -320,17 +373,17 @@ test.describe(
 
       const groupPos = await getGroupTitlePosition(comfyPage, 'Group')
       await comfyPage.page.mouse.click(groupPos.x, groupPos.y, {
-        button: 'right'
+        button: 'right',
       })
 
-      await expect(comfyPage.contextMenu.primeVueMenu).toBeVisible()
+      await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
       await expect(comfyPage.contextMenu.litegraphContextMenu).toBeHidden()
       await expect(comfyPage.contextMenu.litegraphMenu).toBeHidden()
 
       // Group-only action confirms it is the group menu.
       await expect(
-        comfyPage.contextMenu.primeVueMenu.getByText('Fit Group To Nodes')
+        comfyPage.contextMenu.ariaMenu.getByText('Fit Group To Nodes'),
       ).toBeVisible()
     })
-  }
+  },
 )

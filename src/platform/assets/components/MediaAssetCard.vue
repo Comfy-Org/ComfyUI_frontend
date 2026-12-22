@@ -9,8 +9,8 @@
         'flex cursor-pointer flex-col overflow-hidden rounded-lg p-2 transition-colors duration-200',
         'group gap-2 select-none',
         selected
-          ? 'ring-3 ring-modal-card-border-highlighted ring-inset'
-          : 'hover:bg-modal-card-background-hovered/20'
+          ? 'ring-3 ring-muted-foreground ring-inset'
+          : 'hover:bg-accent/20',
       )
     "
     :data-selected="selected"
@@ -22,15 +22,15 @@
   >
     <!-- Top Area: Media Preview -->
     <div
-      class="relative aspect-square overflow-hidden p-0"
+      class="relative aspect-square overflow-hidden"
       @click.stop="handlePreviewClick"
-      @dblclick.stop="fileKind === 'image' && handleZoomClick()"
+      @dblclick.stop="
+        (fileKind === 'image' || fileKind === 'video' || isHdr) &&
+        handleZoomClick()
+      "
     >
       <!-- Loading State -->
-      <div
-        v-if="loading"
-        class="size-full animate-pulse rounded-lg bg-modal-card-placeholder-background"
-      />
+      <div v-if="loading" class="size-full animate-pulse rounded-lg bg-muted" />
 
       <!-- Content based on asset type -->
       <component
@@ -60,13 +60,13 @@
             'group-hover:pointer-events-auto group-hover:opacity-100',
             'focus-visible:pointer-events-auto focus-visible:opacity-100',
             !selected &&
-              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20'
+              'bg-transparent text-white shadow-sm ring-2 ring-white ring-inset hover:bg-white/20',
           )
         "
         :aria-label="
           $t('assetBrowser.ariaLabel.assetCard', {
             name: getAssetDisplayName(asset),
-            type: fileKind
+            type: fileKind,
           })
         "
         :aria-pressed="selected ?? false"
@@ -74,9 +74,7 @@
       >
         <i
           aria-hidden="true"
-          :class="
-            cn('icon-[lucide--check] size-4 shrink-0', !selected && 'opacity-0')
-          "
+          :class="cn('icon-[lucide--check]', !selected && 'opacity-0')"
         />
       </Button>
 
@@ -88,8 +86,8 @@
             'absolute top-2 right-2 z-1 flex flex-wrap justify-end gap-2',
             'pointer-events-none opacity-0 transition-opacity',
             'group-hover:pointer-events-auto group-hover:opacity-100',
-            'group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100',
-            'touch:pointer-events-auto touch:opacity-100'
+            '[.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100',
+            'touch:pointer-events-auto touch:opacity-100',
           )
         "
       >
@@ -100,7 +98,7 @@
             :aria-label="$t('mediaAsset.actions.download')"
             @click.stop="handleDownload"
           >
-            <i class="icon-[lucide--download] size-4" />
+            <i class="icon-[lucide--download]" />
           </Button>
           <Button
             variant="overlay-white"
@@ -108,7 +106,7 @@
             :aria-label="$t('mediaAsset.actions.moreOptions')"
             @click.stop="handleContextMenu"
           >
-            <i class="icon-[lucide--ellipsis] size-4" />
+            <i class="icon-[lucide--ellipsis]" />
           </Button>
         </IconGroup>
       </div>
@@ -119,16 +117,10 @@
       <!-- Loading State -->
       <div v-if="loading" class="flex items-start justify-between">
         <div class="flex flex-col gap-1">
-          <div
-            class="h-4 w-24 animate-pulse rounded-sm bg-modal-card-background"
-          />
-          <div
-            class="h-3 w-20 animate-pulse rounded-sm bg-modal-card-background"
-          />
+          <div class="h-4 w-24 animate-pulse rounded-sm bg-secondary" />
+          <div class="h-3 w-20 animate-pulse rounded-sm bg-secondary" />
         </div>
-        <div
-          class="h-6 w-12 animate-pulse rounded-sm bg-modal-card-background"
-        />
+        <div class="h-6 w-12 animate-pulse rounded-sm bg-secondary" />
       </div>
 
       <!-- Content -->
@@ -146,14 +138,12 @@
         </div>
         <div v-if="showOutputCount" class="shrink-0">
           <Button
-            v-tooltip.top.pt:pointer-events-none="
-              $t('mediaAsset.actions.seeMoreOutputs')
-            "
+            :tooltip="$t('mediaAsset.actions.seeMoreOutputs')"
             :aria-label="$t('mediaAsset.actions.seeMoreOutputs')"
             variant="secondary"
             @click.stop="handleOutputCountClick"
           >
-            <i class="icon-[lucide--layers] size-4" />
+            <i class="icon-[lucide--layers]" />
             <span>{{ outputCount }}</span>
           </Button>
         </div>
@@ -163,35 +153,38 @@
 </template>
 
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import {
+  getAssetDisplayName,
+  resolveDisplayImageDimensions,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
+import Button from '@comfyorg/design-system/button/Button'
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
+import MediaTitle from '@comfyorg/design-system/media/MediaTitle'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, provide, ref, toRef } from 'vue'
 
-import IconGroup from '@/components/button/IconGroup.vue'
-import LoadingOverlay from '@/components/common/LoadingOverlay.vue'
-import Button from '@/components/ui/button/Button.vue'
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
+import {
+  getAssetInlineMediaUrl,
+  getAssetUrl,
+  resolveMediaSrc,
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   formatDuration,
   formatSize,
   getFilenameDetails,
   getMediaTypeFromFilename,
-  isPreviewableMediaType
+  isPreviewableMediaType,
 } from '@/utils/formatUtil'
-
-import { getAssetType } from '../composables/media/assetMappers'
-import { resolvePreviewUrl } from '../utils/assetPreviewUtil'
-import { getAssetUrl } from '../utils/assetUrlUtil'
-import { useMediaAssetActions } from '../composables/useMediaAssetActions'
-import type { AssetItem } from '../schemas/assetSchema'
-import {
-  getAssetDisplayName,
-  getAssetUrlFilename,
-  resolveDisplayImageDimensions
-} from '../utils/assetMetadataUtils'
-import type { MediaKind } from '../schemas/mediaAssetSchema'
-import { MediaAssetKey, MIME_ASSET_INFO } from '../schemas/mediaAssetSchema'
-import MediaTitle from './MediaTitle.vue'
 
 type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
 
@@ -202,8 +195,8 @@ const mediaComponents = {
     image: defineAsyncComponent(() => import('./MediaImageTop.vue')),
     '3D': defineAsyncComponent(() => import('./Media3DTop.vue')),
     text: defineAsyncComponent(() => import('./MediaTextTop.vue')),
-    other: defineAsyncComponent(() => import('./MediaOtherTop.vue'))
-  }
+    other: defineAsyncComponent(() => import('./MediaOtherTop.vue')),
+  },
 }
 
 function getTopComponent(kind: PreviewKind) {
@@ -216,7 +209,7 @@ const {
   selected,
   showOutputCount,
   outputCount,
-  showNativeVideoControls = true
+  showNativeVideoControls = true,
 } = defineProps<{
   asset?: AssetItem
   loading?: boolean
@@ -230,7 +223,7 @@ const assetsStore = useAssetsStore()
 
 // Get deletion state from store
 const isDeleting = computed(() =>
-  asset ? assetsStore.isAssetDeleting(asset.id) : false
+  asset ? assetsStore.isAssetDeleting(asset.id) : false,
 )
 
 const emit = defineEmits<{
@@ -244,7 +237,7 @@ const emit = defineEmits<{
 }>()
 
 // Store actual image dimensions
-const imageDimensions = ref<{ width: number; height: number } | undefined>()
+const imageDimensions = ref<Size2D | undefined>()
 
 const actions = useMediaAssetActions()
 
@@ -258,11 +251,16 @@ const fileKind = computed((): MediaKind => {
   return getMediaTypeFromFilename(asset?.name || '')
 })
 
+const isHdr = computed(() => isHdrImageFilename(asset?.name))
+
 const previewKind = computed((): PreviewKind => {
+  if (asset?.preview_url && isHdr.value) return 'image'
   return getMediaTypeFromFilename(asset?.name || '')
 })
 
-const canInspect = computed(() => isPreviewableMediaType(fileKind.value))
+const canInspect = computed(
+  () => isPreviewableMediaType(fileKind.value) || isHdr.value,
+)
 
 // Get filename without extension
 const fileName = computed(() => {
@@ -280,7 +278,10 @@ const adaptedAsset = computed(() => {
     src:
       fileKind.value === '3D'
         ? getAssetUrl(asset)
-        : asset.thumbnail_url || asset.preview_url || '',
+        : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+          (fileKind.value === 'video' || fileKind.value === 'audio'
+            ? getAssetInlineMediaUrl(asset)
+            : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,
     size: asset.size,
@@ -290,13 +291,13 @@ const adaptedAsset = computed(() => {
     duration: asset.user_metadata?.duration
       ? Number(asset.user_metadata.duration)
       : undefined,
-    dimensions: imageDimensions.value
+    dimensions: imageDimensions.value,
   }
 })
 
 provide(MediaAssetKey, {
   asset: toRef(() => adaptedAsset.value),
-  context: toRef(() => ({ type: assetType.value }))
+  context: toRef(() => ({ type: assetType.value })),
 })
 
 const formattedDuration = computed(() => {
@@ -313,7 +314,7 @@ const formattedDuration = computed(() => {
 })
 
 const displayImageDimensions = computed(() =>
-  resolveDisplayImageDimensions(asset, imageDimensions.value)
+  resolveDisplayImageDimensions(asset, imageDimensions.value),
 )
 
 const format = computed(() => {
@@ -328,7 +329,7 @@ const metaInfo = computed(() => {
 
   if (fileKind.value === 'image' && displayImageDimensions.value) {
     parts.push(
-      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`
+      `${displayImageDimensions.value.width}x${displayImageDimensions.value.height}`,
     )
   } else if (asset.size && ['video', 'audio', '3D'].includes(fileKind.value)) {
     parts.push(formatSize(asset.size))
@@ -368,39 +369,6 @@ function handleDownload() {
 }
 
 function dragStart(e: DragEvent) {
-  if (e.ctrlKey || e.metaKey) {
-    e.preventDefault()
-    return
-  }
-
-  if (!asset) return
-
-  const { dataTransfer } = e
-  if (!dataTransfer) return
-
-  const output = getOutputAssetMetadata(asset.user_metadata)?.allOutputs?.[0]
-  const url = URL.parse(resolvePreviewUrl(asset), location.href)
-  const assetInfo = {
-    ...(output?.filename
-      ? {
-          filename: output.filename,
-          subfolder: output.subfolder,
-          type: output.type,
-          display_name: output.display_name
-        }
-      : {
-          filename: asset.name,
-          type: assetType.value,
-          display_name: asset.display_name
-        }),
-    attachment_ref: getAssetUrlFilename(asset),
-    media_kind: fileKind.value,
-    preview_url: fileKind.value === 'image' ? url?.toString() : undefined
-  }
-  dataTransfer.items.add(JSON.stringify(assetInfo), MIME_ASSET_INFO)
-
-  if (!url) return
-
-  dataTransfer.items.add(url.toString(), 'text/uri-list')
+  startAssetDrag(e, asset)
 }
 </script>

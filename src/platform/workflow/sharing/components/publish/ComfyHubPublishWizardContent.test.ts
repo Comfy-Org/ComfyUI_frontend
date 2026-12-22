@@ -1,18 +1,20 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import ComfyHubPublishWizardContent from './ComfyHubPublishWizardContent.vue'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 
+import ComfyHubPublishWizardContent from './ComfyHubPublishWizardContent.vue'
+
 const mockCheckProfile = vi.hoisted(() => vi.fn())
-const mockToastErrorHandler = vi.hoisted(() => vi.fn())
 const mockHasProfile = ref<boolean | null>(true)
 const mockIsFetchingProfile = ref(false)
 const mockProfile = ref<{ username: string; name?: string } | null>({
   username: 'testuser',
-  name: 'Test User'
+  name: 'Test User',
 })
 
 vi.mock<unknown>(
@@ -22,27 +24,14 @@ vi.mock<unknown>(
       checkProfile: mockCheckProfile,
       hasProfile: mockHasProfile,
       isFetchingProfile: mockIsFetchingProfile,
-      profile: mockProfile
-    })
-  })
+      profile: mockProfile,
+    }),
+  }),
 )
 
-vi.mock<unknown>(import('@/composables/useErrorHandling'), () => ({
-  useErrorHandling: () => ({
-    toastErrorHandler: mockToastErrorHandler
-  })
-}))
+vi.mock(import('@/composables/useErrorHandling'))
 
-const mockFlags = vi.hoisted(() => ({
-  comfyHubProfileGateEnabled: true
-}))
-
-vi.mock<unknown>(import('@/composables/useFeatureFlags'), () => ({
-  useFeatureFlags: () => ({
-    flags: mockFlags
-  })
-}))
-
+vi.mock(import('@/composables/useFeatureFlags'))
 function createDefaultFormData(): ComfyHubPublishFormData {
   return {
     name: 'Test Workflow',
@@ -59,7 +48,7 @@ function createDefaultFormData(): ComfyHubPublishFormData {
     comparisonAfterUrl: null,
     exampleImages: [],
     tutorialUrl: '',
-    metadata: {}
+    metadata: {},
   }
 }
 
@@ -77,18 +66,18 @@ describe('ComfyHubPublishWizardContent', () => {
   const onGateClose = vi.fn()
 
   beforeEach(() => {
+    vi.mocked(useFeatureFlags().flags).comfyHubProfileGateEnabled = true
     onPublish.mockResolvedValue(undefined)
     mockCheckProfile.mockResolvedValue(true)
     mockHasProfile.value = true
     mockIsFetchingProfile.value = false
     mockProfile.value = { username: 'testuser', name: 'Test User' }
-    mockFlags.comfyHubProfileGateEnabled = true
   })
 
   function renderComponent(
     overrides: Partial<
       InstanceType<typeof ComfyHubPublishWizardContent>['$props']
-    > = {}
+    > = {},
   ) {
     return render(ComfyHubPublishWizardContent, {
       props: {
@@ -103,26 +92,23 @@ describe('ComfyHubPublishWizardContent', () => {
         onRequireProfile,
         onGateComplete,
         onGateClose,
-        ...overrides
+        ...overrides,
       },
       global: {
         mocks: {
-          $t: (key: string) => key
+          $t: (key: string) => key,
         },
         stubs: {
           ComfyHubCreateProfileForm: {
             template: '<div data-testid="publish-gate-flow" />',
-            props: ['onProfileCreated', 'onClose', 'showCloseButton']
+            props: ['onProfileCreated', 'onClose', 'showCloseButton'],
           },
           'comfy-hub-create-profile-form': {
             template: '<div data-testid="publish-gate-flow" />',
-            props: ['onProfileCreated', 'onClose', 'showCloseButton']
-          },
-          Skeleton: {
-            template: '<div class="skeleton" />'
+            props: ['onProfileCreated', 'onClose', 'showCloseButton'],
           },
           ComfyHubDescribeStep: {
-            template: '<div data-testid="describe-step" />'
+            template: '<div data-testid="describe-step" />',
           },
           ComfyHubFinishStep: {
             template: '<div data-testid="finish-step" />',
@@ -130,21 +116,21 @@ describe('ComfyHubPublishWizardContent', () => {
             emits: ['update:ready', 'update:acknowledged'],
             setup(
               _: unknown,
-              { emit }: { emit: (e: string, v: boolean) => void }
+              { emit }: { emit: (e: string, v: boolean) => void },
             ) {
               emit('update:ready', true)
-            }
+            },
           },
           ComfyHubExamplesStep: {
-            template: '<div data-testid="examples-step" />'
+            template: '<div data-testid="examples-step" />',
           },
           ComfyHubThumbnailStep: {
-            template: '<div data-testid="thumbnail-step" />'
+            template: '<div data-testid="thumbnail-step" />',
           },
           ComfyHubProfilePromptPanel: {
             template:
               '<div data-testid="profile-prompt"><button data-testid="request-profile" @click="$emit(\'request-profile\')" /></div>',
-            emits: ['request-profile']
+            emits: ['request-profile'],
           },
           ComfyHubPublishFooter: {
             template:
@@ -153,12 +139,12 @@ describe('ComfyHubPublishWizardContent', () => {
               'isFirstStep',
               'isLastStep',
               'isPublishDisabled',
-              'isPublishing'
+              'isPublishing',
             ],
-            emits: ['publish', 'next', 'back']
-          }
-        }
-      }
+            emits: ['publish', 'next', 'back'],
+          },
+        },
+      },
     })
   }
 
@@ -206,13 +192,13 @@ describe('ComfyHubPublishWizardContent', () => {
       await userEvent.click(screen.getByTestId('publish-btn'))
       await flushPromises()
 
-      expect(mockToastErrorHandler).toHaveBeenCalledWith(error)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
       expect(onPublish).not.toHaveBeenCalled()
       expect(onRequireProfile).not.toHaveBeenCalled()
     })
 
     it('calls onPublish directly when profile gate is disabled', async () => {
-      mockFlags.comfyHubProfileGateEnabled = false
+      vi.mocked(useFeatureFlags().flags).comfyHubProfileGateEnabled = false
 
       renderComponent()
       await userEvent.click(screen.getByTestId('publish-btn'))
@@ -250,7 +236,9 @@ describe('ComfyHubPublishWizardContent', () => {
       await flushPromises()
 
       expect(onPublish).toHaveBeenCalledOnce()
-      expect(mockToastErrorHandler).toHaveBeenCalledWith(publishError)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(
+        publishError,
+      )
       expect(onGateClose).not.toHaveBeenCalled()
     })
 
@@ -310,7 +298,7 @@ describe('ComfyHubPublishWizardContent', () => {
     })
 
     it('enables publish when gate is disabled regardless of profile', () => {
-      mockFlags.comfyHubProfileGateEnabled = false
+      vi.mocked(useFeatureFlags().flags).comfyHubProfileGateEnabled = false
       mockHasProfile.value = null
       renderComponent()
 

@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { app } from '@/scripts/app'
@@ -5,18 +6,11 @@ import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 import { setWorkflowDefaultView } from './builderViewOptions'
 
-const mockTrackDefaultViewSet = vi.hoisted(() => vi.fn())
+vi.mock(import('@/i18n'))
 
-vi.mock(import('@/i18n'), () => ({ t: (key: string) => key }))
+vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock<unknown>(import('@/platform/telemetry'), () => ({
-  useTelemetry: () => ({ trackDefaultViewSet: mockTrackDefaultViewSet })
-}))
-
-vi.mock<unknown>(import('@/scripts/app'), () => {
-  const rootGraph = { extra: {} }
-  return { app: { rootGraph, rootGraphOrUndefined: rootGraph } }
-})
+vi.mock(import('@/scripts/app'))
 
 describe('setWorkflowDefaultView', () => {
   beforeEach(() => {
@@ -53,13 +47,13 @@ describe('setWorkflowDefaultView', () => {
   it('tracks telemetry with correct default_view', () => {
     const workflow = createMockLoadedWorkflow()
     setWorkflowDefaultView(workflow, true)
-    expect(mockTrackDefaultViewSet).toHaveBeenCalledWith({
-      default_view: 'app'
+    expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
+      default_view: 'app',
     })
 
     setWorkflowDefaultView(workflow, false)
-    expect(mockTrackDefaultViewSet).toHaveBeenCalledWith({
-      default_view: 'graph'
+    expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
+      default_view: 'graph',
     })
   })
 })

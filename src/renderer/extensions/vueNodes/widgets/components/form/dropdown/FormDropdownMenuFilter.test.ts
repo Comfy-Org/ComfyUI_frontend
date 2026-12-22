@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/vue'
+import type { FilterOption } from '@comfyorg/assets-core/filtering'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
-import type { FilterOption } from '@/platform/assets/types/filterTypes'
 
 vi.mock<unknown>(
   import('@/platform/assets/composables/useModelUpload'),
@@ -17,10 +17,10 @@ vi.mock<unknown>(
     return {
       useModelUpload: () => ({
         isUploadButtonEnabled,
-        showUploadDialog
-      })
+        showUploadDialog,
+      }),
     }
-  }
+  },
 )
 
 import FormDropdownMenuFilter from './FormDropdownMenuFilter.vue'
@@ -30,25 +30,20 @@ function getUploadMock() {
   return {
     isUploadButtonEnabled:
       service.isUploadButtonEnabled as unknown as Ref<boolean>,
-    showUploadDialog: vi.mocked(service.showUploadDialog)
+    showUploadDialog: vi.mocked(service.showUploadDialog),
   }
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { import: 'Import', upload: 'Upload' } } }
+  messages: { en: { g: { import: 'Import', upload: 'Upload' } } },
 })
-
-const ButtonStub = {
-  inheritAttrs: false,
-  template: '<button v-bind="$attrs"><slot /></button>'
-}
 
 const options: FilterOption[] = [
   { value: 'all', name: 'All' },
   { value: 'mine', name: 'Mine' },
-  { value: 'shared', name: 'Shared' }
+  { value: 'shared', name: 'Shared' },
 ]
 
 const singleOption: FilterOption[] = [{ value: 'all', name: 'All' }]
@@ -56,7 +51,7 @@ const singleOption: FilterOption[] = [{ value: 'all', name: 'All' }]
 function renderMenu(
   filterOptions: FilterOption[] = options,
   modelValue: string | undefined = 'all',
-  extraProps: { uploadable?: boolean } = {}
+  extraProps: { uploadable?: boolean } = {},
 ) {
   const value = ref<string | undefined>(modelValue)
   const onShowPicker = vi.fn()
@@ -64,13 +59,12 @@ function renderMenu(
     components: { FormDropdownMenuFilter },
     setup: () => ({ value, filterOptions, extraProps, onShowPicker }),
     template:
-      '<FormDropdownMenuFilter v-model:filter-selected="value" :filter-options="filterOptions" :uploadable="extraProps.uploadable ?? false" @show-picker="onShowPicker" />'
+      '<FormDropdownMenuFilter v-model:filter-selected="value" :filter-options="filterOptions" :uploadable="extraProps.uploadable ?? false" @show-picker="onShowPicker" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
-      stubs: { Button: ButtonStub }
-    }
+    },
   })
   return { ...utils, value, onShowPicker }
 }
@@ -125,7 +119,7 @@ describe('FormDropdownMenuFilter', () => {
       getUploadMock().isUploadButtonEnabled.value = true
       renderMenu(singleOption)
       expect(
-        screen.getByRole('button', { name: /Import/i })
+        screen.getByRole('button', { name: /Import/i }),
       ).toBeInTheDocument()
     })
 
@@ -144,7 +138,7 @@ describe('FormDropdownMenuFilter', () => {
       getUploadMock().isUploadButtonEnabled.value = false
       renderMenu(singleOption, 'all', { uploadable: true })
       expect(
-        screen.getByRole('button', { name: /Upload/i })
+        screen.getByRole('button', { name: /Upload/i }),
       ).toBeInTheDocument()
     })
 
@@ -158,7 +152,7 @@ describe('FormDropdownMenuFilter', () => {
       getUploadMock().isUploadButtonEnabled.value = true
       renderMenu(singleOption, 'all', { uploadable: true })
       expect(
-        screen.getByRole('button', { name: /Import/i })
+        screen.getByRole('button', { name: /Import/i }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Upload/i })).toBeNull()
     })
@@ -166,7 +160,7 @@ describe('FormDropdownMenuFilter', () => {
     it('emits show-picker when the upload button is clicked', async () => {
       getUploadMock().isUploadButtonEnabled.value = false
       const { onShowPicker } = renderMenu(singleOption, 'all', {
-        uploadable: true
+        uploadable: true,
       })
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: /Upload/i }))

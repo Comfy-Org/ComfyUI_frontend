@@ -1,24 +1,18 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+
 import { useNodePreviewAndDrag } from './useNodePreviewAndDrag'
 
-const mockStartDrag = vi.fn()
-const mockHandleNativeDrop = vi.fn()
-
-vi.mock<unknown>(import('@/composables/node/useNodeDragToCanvas'), () => ({
-  useNodeDragToCanvas: () => ({
-    startDrag: mockStartDrag,
-    handleNativeDrop: mockHandleNativeDrop
-  })
-}))
+vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 
 describe('useNodePreviewAndDrag', () => {
   const mockNodeDef = {
     name: 'TestNode',
-    display_name: 'Test Node'
+    display_name: 'Test Node',
   } as ComfyNodeDefImpl
 
   describe('initial state', () => {
@@ -58,11 +52,11 @@ describe('useNodePreviewAndDrag', () => {
         height: 100,
         x: 50,
         y: 100,
-        toJSON: () => ({})
+        toJSON: () => ({}),
       })
 
       const mockEvent = fromPartial<MouseEvent>({
-        currentTarget: mockElement
+        currentTarget: mockElement,
       })
       result.handleMouseEnter(mockEvent)
 
@@ -75,7 +69,7 @@ describe('useNodePreviewAndDrag', () => {
 
       const mockElement = document.createElement('div')
       const mockEvent = fromPartial<MouseEvent>({
-        currentTarget: mockElement
+        currentTarget: mockElement,
       })
       result.handleMouseEnter(mockEvent)
 
@@ -103,23 +97,26 @@ describe('useNodePreviewAndDrag', () => {
       const mockDataTransfer = {
         effectAllowed: '',
         setData: vi.fn(),
-        setDragImage: vi.fn()
+        setDragImage: vi.fn(),
       }
       const mockEvent = fromAny<DragEvent, unknown>({
-        dataTransfer: mockDataTransfer
+        dataTransfer: mockDataTransfer,
       })
 
       result.handleDragStart(mockEvent)
 
       expect(result.isDragging.value).toBe(true)
       expect(result.isHovered.value).toBe(false)
-      expect(mockStartDrag).toHaveBeenCalledWith(mockNodeDef, {
-        mode: 'native'
-      })
+      expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(
+        mockNodeDef,
+        {
+          mode: 'native',
+        },
+      )
       expect(mockDataTransfer.effectAllowed).toBe('copy')
       expect(mockDataTransfer.setData).toHaveBeenCalledWith(
         'application/x-comfy-node',
-        'TestNode'
+        'TestNode',
       )
     })
 
@@ -131,7 +128,7 @@ describe('useNodePreviewAndDrag', () => {
       result.handleDragStart(mockEvent)
 
       expect(result.isDragging.value).toBe(false)
-      expect(mockStartDrag).not.toHaveBeenCalled()
+      expect(useNodeDragToCanvas().startDrag).not.toHaveBeenCalled()
     })
   })
 
@@ -144,13 +141,16 @@ describe('useNodePreviewAndDrag', () => {
 
       const mockEvent = fromPartial<DragEvent>({
         clientX: 100,
-        clientY: 200
+        clientY: 200,
       })
 
       result.handleDragEnd(mockEvent)
 
       expect(result.isDragging.value).toBe(false)
-      expect(mockHandleNativeDrop).toHaveBeenCalledWith(100, 200)
+      expect(useNodeDragToCanvas().handleNativeDrop).toHaveBeenCalledWith(
+        100,
+        200,
+      )
     })
 
     it('should always call handleNativeDrop regardless of dropEffect', () => {
@@ -162,13 +162,16 @@ describe('useNodePreviewAndDrag', () => {
       const mockEvent = fromPartial<DragEvent>({
         dataTransfer: { dropEffect: 'none' },
         clientX: 300,
-        clientY: 400
+        clientY: 400,
       })
 
       result.handleDragEnd(mockEvent)
 
       expect(result.isDragging.value).toBe(false)
-      expect(mockHandleNativeDrop).toHaveBeenCalledWith(300, 400)
+      expect(useNodeDragToCanvas().handleNativeDrop).toHaveBeenCalledWith(
+        300,
+        400,
+      )
     })
   })
 })

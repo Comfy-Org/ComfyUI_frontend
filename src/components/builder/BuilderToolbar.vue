@@ -1,10 +1,10 @@
 <template>
   <nav
-    class="fixed top-[calc(var(--workflow-tabs-height)+var(--spacing)*1.5)] left-1/2 z-1000 -translate-x-1/2"
+    class="fixed top-[calc(var(--workflow-tabs-height)+var(--spacing)*1.5)] left-1/2 -translate-x-1/2"
     :aria-label="t('builderToolbar.label')"
   >
     <div
-      class="inline-flex items-center gap-1 rounded-2xl border border-border-default bg-base-background p-2 shadow-interface"
+      class="inline-flex items-center gap-1 rounded-2xl border bg-background p-2 shadow-md"
     >
       <template v-for="(step, index) in steps" :key="step.id">
         <button
@@ -12,8 +12,8 @@
             cn(
               stepClasses,
               activeStep === step.id
-                ? 'bg-interface-builder-mode-background'
-                : 'bg-transparent hover:bg-secondary-background'
+                ? 'bg-ocean-600/40'
+                : 'bg-transparent hover:bg-secondary',
             )
           "
           :aria-current="activeStep === step.id ? 'step' : undefined"
@@ -25,7 +25,7 @@
 
         <div
           v-if="index < steps.length - 1"
-          class="mx-1 h-px w-4 bg-border-default"
+          class="mx-1 h-px w-4 bg-border"
           role="separator"
         />
       </template>
@@ -34,9 +34,8 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 import StepBadge from './StepBadge.vue'
 import StepLabel from './StepLabel.vue'
@@ -54,21 +53,21 @@ const selectInputsStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:inputs',
   title: t('builderToolbar.inputs'),
   subtitle: t('builderToolbar.inputsDescription'),
-  icon: 'icon-[lucide--mouse-pointer-click]'
+  icon: 'icon-[lucide--mouse-pointer-click]',
 }
 
 const selectOutputsStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:outputs',
   title: t('builderToolbar.outputs'),
   subtitle: t('builderToolbar.outputsDescription'),
-  icon: 'icon-[lucide--mouse-pointer-click]'
+  icon: 'icon-[lucide--mouse-pointer-click]',
 }
 
 const arrangeStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:arrange',
   title: t('builderToolbar.arrange'),
   subtitle: t('builderToolbar.arrangeDescription'),
-  icon: 'icon-[lucide--layout-panel-left]'
+  icon: 'icon-[lucide--layout-panel-left]',
 }
 
 const steps = [selectInputsStep, selectOutputsStep, arrangeStep]

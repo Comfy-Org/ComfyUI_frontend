@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -11,26 +12,21 @@ import { getFromPngFile } from './metadata/png'
 import {
   getAvifMetadata,
   getFlacMetadata,
-  getLatentMetadata,
   getPngMetadata,
   getWebpMetadata,
-  importA1111
+  importA1111,
 } from './pnginfo'
 
-vi.mock('./api', () => ({
-  api: {
-    getEmbeddings: vi.fn()
-  }
-}))
+vi.mock(import('./api'))
 
-vi.mock('./metadata/png', () => ({
-  getFromPngFile: vi.fn()
+vi.mock(import('./metadata/png'), () => ({
+  getFromPngFile: vi.fn(),
 }))
-vi.mock('./metadata/flac', () => ({
-  getFromFlacFile: vi.fn()
+vi.mock(import('./metadata/flac'), () => ({
+  getFromFlacFile: vi.fn(),
 }))
-vi.mock('./metadata/avif', () => ({
-  getFromAvifFile: vi.fn()
+vi.mock(import('./metadata/avif'), () => ({
+  getFromAvifFile: vi.fn(),
 }))
 
 const fixturesDir = path.resolve(__dirname, 'metadata/__fixtures__')
@@ -94,7 +90,7 @@ function wrapInWebp(chunks: WebpChunk[]): File {
 
 function exifChunk(
   entries: AsciiIfdEntry[],
-  options: { withExifPrefix?: boolean } = {}
+  options: { withExifPrefix?: boolean } = {},
 ): WebpChunk {
   const ifd = encodeAsciiIfd(entries)
   if (!options.withExifPrefix) {
@@ -107,8 +103,22 @@ function exifChunk(
 }
 
 describe('getWebpMetadata', () => {
+  it.for([
+    { part: 'RIFF header', length: 3 },
+    { part: 'chunk header', length: 16 },
+    { part: 'EXIF directory', length: 29 },
+  ])('returns empty for a truncated $part', async ({ length }) => {
+    const complete = wrapInWebp([
+      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }]),
+    ])
+    const file = new File([complete.slice(0, length)], 'truncated.webp', {
+      type: 'image/webp',
+    })
+
+    expect(await getWebpMetadata(file)).toEqual({})
+  })
+
   it('returns empty when the file is not a valid WEBP', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const file = new File([new Uint8Array(12)], 'fake.webp')
 
     const metadata = await getWebpMetadata(file)
@@ -119,7 +129,7 @@ describe('getWebpMetadata', () => {
 
   it('returns empty when a valid WEBP has no EXIF chunk', async () => {
     const file = wrapInWebp([
-      { type: 'VP8 ', payload: new Uint8Array([0, 0, 0, 0]) }
+      { type: 'VP8 ', payload: new Uint8Array([0, 0, 0, 0]) },
     ])
 
     const metadata = await getWebpMetadata(file)
@@ -136,13 +146,13 @@ describe('getWebpMetadata', () => {
     expect(metadata).toEqual({
       workflow:
         '{"nodes":[{"id":1,"type":"KSampler","pos":[100,100],"size":[200,200]}]}',
-      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}'
+      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}',
     })
   })
 
   it('extracts workflow and prompt from EXIF with Exif\\0\\0 prefix', async () => {
     const bytes = fs.readFileSync(
-      path.join(fixturesDir, 'with_metadata_exif_prefix.webp')
+      path.join(fixturesDir, 'with_metadata_exif_prefix.webp'),
     )
     const file = new File([bytes], 'test.webp', { type: 'image/webp' })
 
@@ -151,63 +161,19 @@ describe('getWebpMetadata', () => {
     expect(metadata).toEqual({
       workflow:
         '{"nodes":[{"id":1,"type":"KSampler","pos":[100,100],"size":[200,200]}]}',
-      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}'
+      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}',
     })
   })
 
   it('walks past odd-length preceding chunks (RIFF padding)', async () => {
     const file = wrapInWebp([
       { type: 'VP8 ', payload: new Uint8Array(3) },
-      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }])
+      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }]),
     ])
 
     const metadata = await getWebpMetadata(file)
 
     expect(metadata).toEqual({ workflow: '{"a":1}' })
-  })
-})
-
-describe('getLatentMetadata', () => {
-  function buildSafetensors(headerObj: object): File {
-    const headerBytes = new TextEncoder().encode(JSON.stringify(headerObj))
-    const buf = new Uint8Array(8 + headerBytes.length)
-    const dv = new DataView(buf.buffer)
-    dv.setUint32(0, headerBytes.length, true)
-    dv.setUint32(4, 0, true)
-    buf.set(headerBytes, 8)
-    return new File([buf], 'test.safetensors')
-  }
-
-  it('extracts __metadata__ from a safetensors header', async () => {
-    const workflow =
-      '{"nodes":[{"id":1,"type":"KSampler","pos":[100,100],"size":[200,200]}]}'
-    const prompt = '{"1":{"class_type":"KSampler","inputs":{}}}'
-    const file = buildSafetensors({
-      __metadata__: { workflow, prompt },
-      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] }
-    })
-
-    const metadata = await getLatentMetadata(file)
-
-    expect(metadata).toEqual({ workflow, prompt })
-  })
-
-  it('returns undefined when the safetensors header has no __metadata__', async () => {
-    const file = buildSafetensors({
-      'tensor.weight': { dtype: 'F32', shape: [1], data_offsets: [0, 4] }
-    })
-
-    const metadata = await getLatentMetadata(file)
-
-    expect(metadata).toBeUndefined()
-  })
-
-  it('returns undefined for a truncated or malformed file', async () => {
-    const file = new File([new Uint8Array(4)], 'bad.safetensors')
-
-    const metadata = await getLatentMetadata(file)
-
-    expect(metadata).toBeUndefined()
   })
 })
 
@@ -250,26 +216,32 @@ describe('importA1111', () => {
     'positive\nSteps: 20, Sampler: Euler, CFG scale: 7, Seed: 1, Size: 512x512, Model: model.safetensors'
 
   function mockAvailableCoreNodes(graph: LGraph) {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(graph, 'arrange').mockImplementation(() => {})
     vi.spyOn(LiteGraph, 'createNode').mockImplementation((type) => {
       const node = new LGraphNode(type, type)
       if (type === 'CLIPTextEncode') {
         node.addWidget('text', 'text', '', () => {})
       }
+      if (type === 'KSampler') {
+        node.addWidget('number', 'steps', 0, () => {})
+      }
+      if (type === 'ImageScale' || type === 'LatentUpscale') {
+        node.addWidget('number', 'width', 0, () => {})
+        node.addWidget('number', 'height', 0, () => {})
+      }
       vi.spyOn(node, 'connect').mockReturnValue(null)
       return node
     })
   }
 
-  it.each([
+  it.for([
     ['has no steps', 'positive'],
-    ['has no options', 'positive\nNegative prompt: negative\nSteps:']
-  ])('does not load embeddings when parameters %s', async (_case, input) => {
+    ['has no options', 'positive\nNegative prompt: negative\nSteps:'],
+  ])('does not load embeddings when parameters %s', async ([, input]) => {
     const graph = new LGraph()
     const beforeGraphClear = vi.fn()
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
 
     const imported = await importA1111(graph, input, beforeGraphClear)
@@ -284,7 +256,7 @@ describe('importA1111', () => {
     const clear = vi.spyOn(graph, 'clear')
     const beforeGraphClear = vi.fn()
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     vi.spyOn(LiteGraph, 'createNode').mockReturnValue(null)
 
@@ -300,9 +272,8 @@ describe('importA1111', () => {
     const graph = new LGraph()
     const clear = vi.spyOn(graph, 'clear')
     const beforeGraphClear = vi.fn()
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     mockAvailableCoreNodes(graph)
 
@@ -311,9 +282,9 @@ describe('importA1111', () => {
     expect(imported).toBe('imported-without-embeddings')
     expect(beforeGraphClear).toHaveBeenCalledOnce()
     expect(clear).toHaveBeenCalledOnce()
-    expect(consoleError).toHaveBeenCalledWith(
+    expect(console.error).toHaveBeenCalledWith(
       'Failed to load embeddings for A1111 import:',
-      expect.any(TypeError)
+      expect.any(TypeError),
     )
   })
 
@@ -327,7 +298,7 @@ describe('importA1111', () => {
       () =>
         new Promise<void>((resolve) => {
           release = resolve
-        })
+        }),
     )
 
     const imported = importA1111(graph, parameters, beforeGraphClear)
@@ -339,10 +310,10 @@ describe('importA1111', () => {
     expect(clear).toHaveBeenCalledOnce()
   })
 
-  it.each([
+  it.for([
     ['with a negative prompt', parameters, 'negative'],
-    ['without a negative prompt', parametersWithoutNegativePrompt, '']
-  ])('imports parameters %s', async (_case, input, expectedNegativePrompt) => {
+    ['without a negative prompt', parametersWithoutNegativePrompt, ''],
+  ])('imports parameters %s', async ([, input, expectedNegativePrompt]) => {
     const graph = new LGraph()
     const clear = vi.spyOn(graph, 'clear')
     const beforeGraphClear = vi.fn()
@@ -354,14 +325,14 @@ describe('importA1111', () => {
     expect(imported).toBe('imported')
     expect(beforeGraphClear).toHaveBeenCalledOnce()
     expect(beforeGraphClear.mock.invocationCallOrder[0]).toBeLessThan(
-      clear.mock.invocationCallOrder[0]
+      clear.mock.invocationCallOrder[0],
     )
     expect(
       vi
         .mocked(LiteGraph.createNode)
         .mock.results.map(({ value }) => value)
         .filter((node) => node?.type === 'CLIPTextEncode')
-        .map((node) => node?.widgets?.[0].value)
+        .map((node) => node?.widgets?.[0].value),
     ).toEqual(['positive', expectedNegativePrompt])
   })
 
@@ -372,7 +343,7 @@ describe('importA1111', () => {
 
     const imported = await importA1111(
       graph,
-      'masterpiece\nNegative prompt: EasyNegative, blurry\nSteps: 20'
+      'masterpiece\nNegative prompt: EasyNegative, blurry\nSteps: 20',
     )
 
     expect(imported).toBe('imported')
@@ -381,7 +352,70 @@ describe('importA1111', () => {
         .mocked(LiteGraph.createNode)
         .mock.results.map(({ value }) => value)
         .filter((node) => node?.type === 'CLIPTextEncode')
-        .map((node) => node?.widgets?.[0].value)
+        .map((node) => node?.widgets?.[0].value),
     ).toEqual(['masterpiece', 'embedding:EasyNegative, blurry'])
   })
+
+  it.for([
+    ['its own step count', 'Hires steps: 12, ', [20, 12]],
+    ['the base step count', '', [20, 20]],
+  ] as const)(
+    'adds a hires sampler that uses %s',
+    async ([, hiresSteps, expectedSteps]) => {
+      const graph = new LGraph()
+      vi.mocked(api.getEmbeddings).mockResolvedValue([])
+      mockAvailableCoreNodes(graph)
+
+      const imported = await importA1111(
+        graph,
+        `${parameters}, Hires upscale: 2, ${hiresSteps}Hires upscaler: Latent`,
+      )
+
+      expect(imported).toBe('imported')
+      expect(
+        vi
+          .mocked(LiteGraph.createNode)
+          .mock.results.map(({ value }) => value)
+          .filter((node) => node?.type === 'KSampler')
+          .map((node) => node?.widgets?.[0].value),
+      ).toEqual(expectedSteps)
+    },
+  )
+
+  it.for([
+    [
+      'a latent upscale scaled by the hires factor',
+      'Hires upscale: 1.5, Hires upscaler: Latent (nearest-exact)',
+      'LatentUpscale',
+      [768, 768],
+    ],
+    [
+      'a model upscale chain at the hires resize size',
+      'Hires resize: 1000x600, Hires upscaler: 4x-UltraSharp',
+      'ImageScale',
+      [1024, 640],
+    ],
+  ] as const)(
+    'sizes %s',
+    async ([, hiresOptions, upscaleType, expectedSize]) => {
+      const graph = new LGraph()
+      vi.mocked(api.getEmbeddings).mockResolvedValue([])
+      mockAvailableCoreNodes(graph)
+
+      const imported = await importA1111(
+        graph,
+        `${parameters}, ${hiresOptions}`,
+      )
+
+      expect(imported).toBe('imported')
+      const upscaleNode = vi
+        .mocked(LiteGraph.createNode)
+        .mock.results.map(({ value }) => value)
+        .find((node) => node?.type === upscaleType)
+      expect([
+        upscaleNode?.widgets?.[0].value,
+        upscaleNode?.widgets?.[1].value,
+      ]).toEqual(expectedSize)
+    },
+  )
 })

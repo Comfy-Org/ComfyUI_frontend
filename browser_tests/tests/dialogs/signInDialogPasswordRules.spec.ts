@@ -1,17 +1,16 @@
-import { expect } from '@playwright/test'
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
 
 /**
  * Sign-up submission stays blocked while a password rule is unmet, end to end
  * through the dialog. Per-rule marking as the person types lives in
- * `@comfyorg/account`'s `PasswordRules.test.ts` unit test; asserting the red
+ * `@comfyorg/account-core`'s `PasswordRules.test.ts` unit test; asserting the red
  * marking here would couple the spec to the host's `unmet-class`.
  */
 test.describe('Sign In dialog — password requirements checklist', () => {
   test('keeps the submit button disabled while a password rule is unmet', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const dialog = new SignInDialog(page)
@@ -24,7 +23,7 @@ test.describe('Sign In dialog — password requirements checklist', () => {
 
     await expect(
       dialog.signUpButton,
-      'a password missing an uppercase letter must not be submittable'
+      'a password missing an uppercase letter must not be submittable',
     ).toBeDisabled()
   })
 })

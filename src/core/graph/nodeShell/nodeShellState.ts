@@ -1,24 +1,22 @@
+import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { shallowReactive } from 'vue'
 
 import { assert } from '@/base/assert'
 import {
   canTransferLayoutAttachment,
-  transferLayoutAttachment
+  transferLayoutAttachment,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { UNASSIGNED_NODE_ID } from '@/types/nodeId'
-import { LGraphEventMode } from '@/lib/litegraph/src/types/globalEnums'
-import { zeroUuid } from '@/utils/uuid'
-
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@/lib/litegraph/src/interfaces'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { TitleMode } from '@/lib/litegraph/src/types/globalEnums'
-import type { NodeState } from '@/types/nodeState'
 
 /**
  * Wraps a node's `inputs` array with a rehydration view — e.g.
@@ -31,7 +29,7 @@ import type { NodeState } from '@/types/nodeState'
  */
 export type InputSlotViewFactory = (
   node: LGraphNode,
-  inputs: INodeInputSlot[]
+  inputs: INodeInputSlot[],
 ) => INodeInputSlot[]
 
 /**
@@ -49,7 +47,7 @@ export function createNodeShellState(
   createInputSlotView: InputSlotViewFactory,
   title: string,
   type: string | undefined,
-  titleMode: TitleMode | undefined
+  titleMode: TitleMode | undefined,
 ): NodeState {
   return {
     flags: {},
@@ -61,26 +59,30 @@ export function createNodeShellState(
     properties: {},
     title: title || 'Unnamed',
     type: type ?? '',
-    titleMode
+    titleMode,
   }
 }
 
-/** Writes a shell-state field, emitting `node:property:changed` on change. */
+/**
+ * Writes a shell-state field, emitting `node:property:changed` on change.
+ * Returns whether the value changed.
+ */
 export function setTrackedNodeState<K extends keyof NodeState>(
   node: LGraphNode,
   property: K,
-  value: NodeState[K]
-): void {
+  value: NodeState[K],
+): boolean {
   const oldValue = node._state[property]
-  if (oldValue === value) return
+  if (oldValue === value) return false
 
   node._state[property] = value
   node.graph?.trigger('node:property:changed', {
     nodeId: node.id,
     property,
     oldValue,
-    newValue: value
+    newValue: value,
   })
+  return true
 }
 
 /**
@@ -91,7 +93,7 @@ export function setTrackedNodeState<K extends keyof NodeState>(
  */
 export function registerNodeState(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
-  node: LGraphNode
+  node: LGraphNode,
 ): boolean {
   const graphScope = graphScopeOf(graph)
   const store = useNodeDataStore()
@@ -111,8 +113,8 @@ export function registerNodeState(
     {
       nodeId: node.id,
       previousRootGraphId: strandedScope?.rootGraphId,
-      nextRootGraphId: graphScope.rootGraphId
-    }
+      nextRootGraphId: graphScope.rootGraphId,
+    },
   )
 
   node._state.graphId = graph.id
@@ -136,13 +138,13 @@ export function unregisterNodeState(node: LGraphNode): void {
   assert(
     deleted,
     'unregisterNodeState: node state not found in bucket (identity drift)',
-    { nodeId: node.id, rootGraphId: graphScope.rootGraphId }
+    { nodeId: node.id, rootGraphId: graphScope.rootGraphId },
   )
 }
 
 function canTransferNodeState(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): boolean {
   return (
     node.id === replacement.id &&
@@ -165,7 +167,7 @@ function transferNodeState(node: LGraphNode, replacement: LGraphNode): void {
     shape: undefined,
     showAdvanced: undefined,
     titleMode: undefined,
-    ...replacementState
+    ...replacementState,
   } satisfies {
     [K in Exclude<keyof NodeState, 'graphId' | 'id'>]-?:
       | NodeState[K]
@@ -183,7 +185,7 @@ function transferNodeState(node: LGraphNode, replacement: LGraphNode): void {
  */
 export function canTransferReplacementOwnership(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): boolean {
   return (
     canTransferNodeState(node, replacement) &&
@@ -198,7 +200,7 @@ export function canTransferReplacementOwnership(
  */
 export function transferReplacementOwnership(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): boolean {
   if (!canTransferReplacementOwnership(node, replacement)) return false
   if (!transferLayoutAttachment(node, replacement)) return false

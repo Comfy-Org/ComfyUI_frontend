@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
+import { expect } from '@playwright/test'
 
 test.describe('Errors tab - common', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
@@ -12,41 +11,36 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
       await comfyPage.actionbar.propertiesButton.click()
 
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await expect(panel.errorsTabIcon).toBeVisible()
       // Missing resources alone are setup warnings, not blocking errors.
       await expect(panel.errorsTabIcon).toHaveAccessibleName('Setup required')
     })
 
     test('Should not show Errors tab when setting is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
       await comfyPage.settings.setSetting(
         'Comfy.RightSidePanel.ShowErrorsTab',
-        false
+        false,
       )
       await comfyPage.actionbar.propertiesButton.click()
 
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await expect(panel.errorsTabIcon).toBeHidden()
     })
   })
 
   test.describe('Search and filter', () => {
-    test.beforeEach(async ({ comfyPage }) => {
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-      await comfyPage.setup()
-    })
-
     test('Should keep execution errors matching the search query', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/execution_error')
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -55,7 +49,7 @@ test.describe('Errors tab - common', { tag: '@ui' }, () => {
       await expect(errorOverlay).toBeHidden()
 
       const runtimePanel = comfyPage.page.getByTestId(
-        TestIds.dialogs.runtimeErrorPanel
+        TestIds.dialogs.runtimeErrorPanel,
       )
       await expect(runtimePanel).toBeVisible()
 

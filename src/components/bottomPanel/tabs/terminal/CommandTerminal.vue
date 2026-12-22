@@ -14,7 +14,7 @@ import BaseTerminal from './BaseTerminal.vue'
 
 const terminalCreated = (
   { terminal, useAutoSize }: ReturnType<typeof useTerminal>,
-  root: Ref<HTMLElement | undefined>
+  root: Ref<HTMLElement | undefined>,
 ) => {
   const terminalApi = electronAPI().Terminal
 
@@ -30,7 +30,7 @@ const terminalCreated = (
       if (!terminal.element?.offsetParent) return
 
       await terminalApi.resize(terminal.cols, terminal.rows)
-    }
+    },
   })
 
   onMounted(async () => {
@@ -57,13 +57,3 @@ const terminalCreated = (
   })
 }
 </script>
-
-<style scoped>
-:deep(.p-terminal) .xterm {
-  overflow-x: auto;
-}
-
-:deep(.p-terminal) .xterm-screen {
-  overflow-y: hidden;
-}
-</style>

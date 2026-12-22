@@ -1,4 +1,8 @@
-import type { BoundingBox, BoundingBoxMetadata } from '@/types/boundingBoxes'
+import type {
+  BoundingBox,
+  BoundingBoxMetadata,
+} from '@comfyorg/graph-model/boundingBoxes'
+import type { CompactRect } from '@comfyorg/shared-frontend-utils/geometry'
 
 export type HitMode =
   | 'move'
@@ -12,23 +16,14 @@ export type HitMode =
   | 'resize-l'
   | 'resize-r'
 
-export interface Region extends BoundingBoxMetadata {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+export interface Region extends BoundingBoxMetadata, CompactRect {}
 
 interface BoxCandidate {
   index: number
   mode: HitMode
 }
 
-interface TagRect {
-  x: number
-  y: number
-  w: number
-  h: number
+interface TagRect extends CompactRect {
   tag: string
 }
 
@@ -59,7 +54,7 @@ function rectHitTest(
   x2: number,
   y2: number,
   rx: number,
-  ry: number
+  ry: number,
 ): HitMode | null {
   const h = (cx: number, cy: number) =>
     Math.abs(mx - cx) < rx && Math.abs(my - cy) < ry
@@ -79,7 +74,7 @@ export function applyDrag(
   mode: HitMode,
   start: Region,
   dx: number,
-  dy: number
+  dy: number,
 ): Region {
   let { x, y, w, h } = start
   switch (mode) {
@@ -137,7 +132,7 @@ export function boxesAt(
   handlePx: number,
   logW: number,
   logH: number,
-  activeIdx: number
+  activeIdx: number,
 ): BoxCandidate[] {
   const rx = handlePx / Math.max(1, logW)
   const ry = handlePx / Math.max(1, logH)
@@ -152,12 +147,22 @@ export function boxesAt(
   return res
 }
 
+const UNCOLORED_REGION = '#8c8c8c'
+
+export function regionColor(region: Pick<Region, 'palette'>): string {
+  return region.palette.find(Boolean) ?? UNCOLORED_REGION
+}
+
+export function regionTag(index: number): string {
+  return String(index + 1).padStart(2, '0')
+}
+
 export function tagRects(
   regions: readonly Region[],
   logW: number,
   logH: number,
   measureWidth: (s: string) => number,
-  height = 14
+  height = 14,
 ): TagRect[] {
   const placed: TagRect[] = []
   const rects: TagRect[] = []
@@ -169,14 +174,14 @@ export function tagRects(
     const y1 = b.y * logH
     const x2 = (b.x + b.w) * logW
     const y2 = (b.y + b.h) * logH
-    const tag = String(i + 1).padStart(2, '0')
+    const tag = regionTag(i)
     const w = measureWidth(tag) + 8
     let pick: [number, number] = [x1, y1]
     for (const [cx, cy] of [
       [x1, y1],
       [x2 - w, y1],
       [x2 - w, y2 - height],
-      [x1, y2 - height]
+      [x1, y2 - height],
     ] as const) {
       const candidate: TagRect = { x: cx, y: cy, w, h: height, tag }
       if (!placed.some((p) => hits(candidate, p))) {
@@ -233,11 +238,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
 }
 
+function isRegion(value: unknown): value is Region {
+  return (
+    isRecord(value) &&
+    typeof value.x === 'number' &&
+    typeof value.y === 'number' &&
+    typeof value.w === 'number' &&
+    typeof value.h === 'number' &&
+    (value.type === 'obj' || value.type === 'text') &&
+    typeof value.text === 'string' &&
+    typeof value.desc === 'string' &&
+    Array.isArray(value.palette) &&
+    value.palette.every((color) => typeof color === 'string')
+  )
+}
+
+export function isRegionList(value: unknown): value is Region[] {
+  return Array.isArray(value) && value.every(isRegion)
+}
+
 export function fromBoundingBoxes(
-  boxes: readonly unknown[],
+  boxes: unknown,
   width: number,
-  height: number
+  height: number,
 ): Region[] {
+  if (!Array.isArray(boxes)) return []
   const w = width || 1
   const h = height || 1
   return boxes.filter(isBoundingBox).map((box) => {
@@ -250,7 +275,7 @@ export function fromBoundingBoxes(
       type: meta.type === 'text' ? 'text' : 'obj',
       text: typeof meta.text === 'string' ? meta.text : '',
       desc: typeof meta.desc === 'string' ? meta.desc : '',
-      palette: normalizePalette(meta.palette)
+      palette: normalizePalette(meta.palette),
     }
   })
 }
@@ -258,7 +283,7 @@ export function fromBoundingBoxes(
 export function toBoundingBoxes(
   regions: readonly Region[],
   width: number,
-  height: number
+  height: number,
 ): BoundingBox[] {
   return regions.map((r) => ({
     x: Math.round(r.x * width),
@@ -269,7 +294,7 @@ export function toBoundingBoxes(
       type: r.type,
       text: r.text,
       desc: r.desc,
-      palette: r.palette.slice()
-    }
+      palette: r.palette.slice(),
+    },
   }))
 }

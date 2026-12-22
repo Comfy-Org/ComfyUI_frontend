@@ -9,14 +9,14 @@ const LOAD3D_RESULT_VIEWER_NODES = new Set([
   'PreviewPointCloud',
   'Save3DAdvanced',
   'SaveGaussianSplat',
-  'SavePointCloud'
+  'SavePointCloud',
 ])
 
 const LOAD3D_ALL_NODES = new Set([
   ...LOAD3D_RESULT_VIEWER_NODES,
   'Load3D',
   'Load3DAdvanced',
-  'SaveGLB'
+  'SaveGLB',
 ])
 
 export const isLoad3dResultViewerNode = (nodeType: string): boolean =>
@@ -25,5 +25,11 @@ export const isLoad3dResultViewerNode = (nodeType: string): boolean =>
 export const isLoad3dNode = (nodeType: string): boolean =>
   LOAD3D_ALL_NODES.has(nodeType)
 
+const THREEJS_TOOL_NODES = new Set([
+  'CreateCameraInfo',
+  'CameraAngle',
+  'CreateLightInfo',
+])
+
 export const isThreeJsNode = (nodeType: string): boolean =>
-  isLoad3dNode(nodeType) || nodeType === 'CreateCameraInfo'
+  isLoad3dNode(nodeType) || THREEJS_TOOL_NODES.has(nodeType)

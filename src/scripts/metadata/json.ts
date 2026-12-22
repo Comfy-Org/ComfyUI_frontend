@@ -3,7 +3,7 @@ import { isObject } from 'es-toolkit/compat'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 export function getDataFromJSON(
-  file: File
+  file: File,
 ): Promise<Record<string, object> | undefined> {
   return new Promise<Record<string, object> | undefined>((resolve) => {
     const reader = new FileReader()
@@ -14,10 +14,10 @@ export function getDataFromJSON(
           return
         }
         const jsonContent = parseJsonWithNonFinite<Record<string, unknown>>(
-          reader.result
+          reader.result,
         )
-        if (jsonContent?.templates) {
-          resolve({ templates: jsonContent.templates as object })
+        if (jsonContent.templates) {
+          resolve({ templates: jsonContent.templates })
           return
         }
         if (isApiJson(jsonContent)) {

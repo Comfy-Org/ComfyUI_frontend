@@ -1,15 +1,13 @@
-import {
-  type ComfyApiWorkflow,
-  type ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
-import {
-  ASCII,
-  type ComfyMetadata,
-  ComfyMetadataTags,
-  type GltfChunkHeader,
-  type GltfHeader,
-  type GltfJsonData,
-  GltfSizeBytes
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+
+import { ASCII, ComfyMetadataTags, GltfSizeBytes } from '@/types/metadataTypes'
+import type {
+  ComfyMetadata,
+  GltfChunkHeader,
+  GltfHeader,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
@@ -22,7 +20,7 @@ const isJsonChunk = (chunk: GltfChunkHeader | null): boolean =>
 const isValidChunkRange = (
   start: number,
   length: number,
-  bufferSize: number
+  bufferSize: number,
 ): boolean => start + length <= bufferSize
 
 const byteArrayToString = (bytes: Uint8Array): string =>
@@ -37,24 +35,24 @@ const parseGltfBinaryHeader = (dataView: DataView): GltfHeader | null => {
   return {
     magicNumber,
     gltfFormatVersion: dataView.getUint32(4, true),
-    totalLengthBytes: dataView.getUint32(8, true)
+    totalLengthBytes: dataView.getUint32(8, true),
   }
 }
 
 const parseChunkHeaderAtOffset = (
   dataView: DataView,
-  offset: number
+  offset: number,
 ): GltfChunkHeader | null => {
   if (offset + GltfSizeBytes.CHUNK_HEADER > dataView.byteLength) return null
 
   return {
     chunkLengthBytes: dataView.getUint32(offset, true),
-    chunkTypeIdentifier: dataView.getUint32(offset + 4, true)
+    chunkTypeIdentifier: dataView.getUint32(offset + 4, true),
   }
 }
 
 const extractJsonChunk = (
-  buffer: ArrayBuffer
+  buffer: ArrayBuffer,
 ): { start: number; length: number } | null => {
   const dataView = new DataView(buffer)
 
@@ -69,7 +67,7 @@ const extractJsonChunk = (
   const isValid = isValidChunkRange(
     jsonStart,
     firstChunk.chunkLengthBytes,
-    dataView.byteLength
+    dataView.byteLength,
   )
   if (!isValid) return null
 
@@ -83,34 +81,35 @@ const extractJsonChunkData = (buffer: ArrayBuffer): Uint8Array | null => {
   return new Uint8Array(buffer, chunkLocation.start, chunkLocation.length)
 }
 
-const parseJson = <T = unknown>(text: string): T | null => {
+const parseJson = (text: string): unknown => {
   try {
-    return parseJsonWithNonFinite<T>(text)
+    return parseJsonWithNonFinite(text)
   } catch {
     return null
   }
 }
 
-const parseJsonBytes = <T = unknown>(bytes: Uint8Array): T | null => {
-  const jsonString = byteArrayToString(bytes)
-  return parseJson<T>(jsonString)
-}
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
 
 const parseMetadataValue = (
-  value: string | object
+  value: unknown,
 ): ComfyWorkflowJSON | ComfyApiWorkflow | undefined => {
-  if (typeof value !== 'string')
-    return value as ComfyWorkflowJSON | ComfyApiWorkflow
-
-  return parseJson<ComfyWorkflowJSON | ComfyApiWorkflow>(value) ?? undefined
+  const parsed = typeof value === 'string' ? parseJson(value) : value
+  return isJsonObject(parsed)
+    ? (parsed as ComfyWorkflowJSON | ComfyApiWorkflow)
+    : undefined
 }
 
-const extractComfyMetadata = (jsonData: GltfJsonData): ComfyMetadata => {
+const extractComfyMetadata = (
+  jsonData: Record<string, unknown>,
+): ComfyMetadata => {
   const metadata: ComfyMetadata = {}
 
-  if (!jsonData?.asset?.extras) return metadata
+  const { asset } = jsonData
+  if (!isJsonObject(asset) || !isJsonObject(asset.extras)) return metadata
 
-  const { extras } = jsonData.asset
+  const { extras } = asset
 
   if (extras.workflow) {
     const parsedValue = parseMetadataValue(extras.workflow)
@@ -133,8 +132,8 @@ const processGltfFileBuffer = (buffer: ArrayBuffer): ComfyMetadata => {
   const jsonChunk = extractJsonChunkData(buffer)
   if (!jsonChunk) return {}
 
-  const parsedJson = parseJsonBytes<GltfJsonData>(jsonChunk)
-  if (!parsedJson) return {}
+  const parsedJson = parseJson(byteArrayToString(jsonChunk))
+  if (!isJsonObject(parsedJson)) return {}
 
   return extractComfyMetadata(parsedJson)
 }
@@ -143,7 +142,7 @@ const processGltfFileBuffer = (buffer: ArrayBuffer): ComfyMetadata => {
  * Extract ComfyUI metadata from a GLTF binary file (GLB)
  */
 export async function getGltfBinaryMetadata(
-  file: File
+  file: File,
 ): Promise<ComfyMetadata> {
   const buffer = await readFileAsArrayBuffer(file, MAX_READ_BYTES)
   if (!buffer) return {}

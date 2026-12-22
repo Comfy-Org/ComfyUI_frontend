@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export function parseFeatureFlagSpecs(
-  specs: string[]
+  specs: string[],
 ): Record<string, unknown> {
   return Object.fromEntries(
     specs.flatMap((spec) => {
@@ -22,7 +22,7 @@ export function parseFeatureFlagSpecs(
       } catch {
         return [[name, rawValue]]
       }
-    })
+    }),
   )
 }
 
@@ -30,7 +30,7 @@ export function buildFfQuery(flags: Record<string, unknown>): string {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(flags)) {
     const encodedValue =
-      value === true ? key : `${key}:${JSON.stringify(value) ?? String(value)}`
+      value === true ? key : `${key}:${JSON.stringify(value)}`
     params.append('ff', encodedValue)
   }
   const query = params.toString()
@@ -39,7 +39,7 @@ export function buildFfQuery(flags: Record<string, unknown>): string {
 
 export function extractEnumValues(source: string): string[] {
   const enumBody = source.match(
-    /export\s+enum\s+ServerFeatureFlag\s*\{([\s\S]*?)\}/
+    /export\s+enum\s+ServerFeatureFlag\s*\{([\s\S]*?)\}/,
   )?.[1]
   if (!enumBody) return []
 
@@ -49,8 +49,14 @@ export function extractEnumValues(source: string): string[] {
 export function discoverFlagKeys(projectRoot: string): string[] {
   try {
     const source = readFileSync(
-      join(projectRoot, 'src', 'composables', 'useFeatureFlags.ts'),
-      'utf-8'
+      join(
+        projectRoot,
+        'src',
+        'platform',
+        'remoteConfig',
+        'serverFeatureFlag.ts',
+      ),
+      'utf-8',
     )
     return extractEnumValues(source)
   } catch {
@@ -68,11 +74,12 @@ function formatString(value: string): string {
 
 function formatValue(value: unknown): string {
   if (typeof value === 'string') return formatString(value)
-  return JSON.stringify(value) ?? 'undefined'
+  if (value === undefined) return 'undefined'
+  return JSON.stringify(value)
 }
 
 export function formatInitialFeatureFlags(
-  flags: Record<string, unknown>
+  flags: Record<string, unknown>,
 ): string {
   const entries = Object.entries(flags)
   if (entries.length === 0) return ''

@@ -1,9 +1,8 @@
+import type { SettingOption } from '@comfyorg/settings-core/types'
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import PrimeVue from 'primevue/config'
 import { describe, expect, it } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
-
-import type { SettingOption } from '@/platform/settings/types'
 
 import FormRadioGroup from './FormRadioGroup.vue'
 
@@ -11,10 +10,7 @@ type FormRadioGroupProps = ComponentProps<typeof FormRadioGroup>
 
 describe('FormRadioGroup', () => {
   function renderComponent(props: FormRadioGroupProps) {
-    return render(FormRadioGroup, {
-      global: { plugins: [PrimeVue] },
-      props
-    })
+    return render(FormRadioGroup, { props })
   }
 
   describe('normalizedOptions computed property', () => {
@@ -22,7 +18,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: 'option1',
         options: ['option1', 'option2', 'option3'],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -43,9 +39,9 @@ describe('FormRadioGroup', () => {
         options: [
           { text: 'Small', value: 'sm' },
           { text: 'Medium', value: 'md' },
-          { text: 'Large', value: 'lg' }
+          { text: 'Large', value: 'lg' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -65,39 +61,14 @@ describe('FormRadioGroup', () => {
         modelValue: 'Option A',
         options: [
           { text: 'Option A', value: undefined },
-          { text: 'Option B' }
+          { text: 'Option B' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
       expect(radios[0]).toHaveAttribute('value', 'Option A')
       expect(radios[1]).toHaveAttribute('value', 'Option B')
-    })
-
-    it('handles custom object with optionLabel and optionValue', () => {
-      renderComponent({
-        modelValue: 2,
-        options: [
-          { name: 'First Option', id: '1' },
-          { name: 'Second Option', id: '2' },
-          { name: 'Third Option', id: '3' }
-        ],
-        optionLabel: 'name',
-        optionValue: 'id',
-        id: 'test-radio'
-      })
-
-      const radios = screen.getAllByRole('radio')
-      expect(radios).toHaveLength(3)
-
-      expect(radios[0]).toHaveAttribute('value', '1')
-      expect(radios[1]).toHaveAttribute('value', '2')
-      expect(radios[2]).toHaveAttribute('value', '3')
-
-      expect(screen.getByText('First Option')).toBeInTheDocument()
-      expect(screen.getByText('Second Option')).toBeInTheDocument()
-      expect(screen.getByText('Third Option')).toBeInTheDocument()
     })
 
     it('handles mixed array with strings and SettingOptions', () => {
@@ -106,9 +77,9 @@ describe('FormRadioGroup', () => {
         options: [
           'Simple String',
           { text: 'Complex Option', value: 'complex' },
-          'Another String'
+          'Another String',
         ] as (string | SettingOption)[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
@@ -127,7 +98,7 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: null,
         options: [],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       expect(screen.queryAllByRole('radio')).toHaveLength(0)
@@ -137,76 +108,87 @@ describe('FormRadioGroup', () => {
       renderComponent({
         modelValue: null,
         options: undefined,
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       expect(screen.queryAllByRole('radio')).toHaveLength(0)
     })
-
-    it('handles object with missing properties gracefully', () => {
-      renderComponent({
-        modelValue: 'opt1',
-        options: [{ label: 'Option 1', val: 'opt1' }],
-        id: 'test-radio'
-      })
-
-      expect(screen.getAllByRole('radio')).toHaveLength(1)
-      expect(screen.getByText('Unknown')).toBeInTheDocument()
-    })
   })
 
   describe('component functionality', () => {
-    it('sets correct id and name attributes on inputs', () => {
+    it('renders and updates the selected option', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent({
+        modelValue: 'A',
+        options: ['A', 'B'],
+        id: 'selection',
+      })
+
+      expect(screen.getByRole('radio', { name: 'A' })).toBeChecked()
+
+      await user.click(screen.getByRole('radio', { name: 'B' }))
+      expect(emitted()['update:modelValue']).toEqual([['B']])
+    })
+
+    it('keeps numeric option values numeric', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderComponent({
+        modelValue: 1,
+        options: [
+          { text: 'One', value: 1 },
+          { text: 'Two', value: 2 },
+        ] satisfies SettingOption[],
+        id: 'count',
+      })
+
+      expect(screen.getByRole('radio', { name: 'One' })).toBeChecked()
+
+      await user.click(screen.getByRole('radio', { name: 'Two' }))
+      expect(emitted()['update:modelValue']).toEqual([[2]])
+    })
+
+    it('sets ids on radio buttons', () => {
       renderComponent({
         modelValue: 'A',
         options: ['A', 'B'],
-        id: 'my-radio-group'
+        id: 'my-radio-group',
       })
 
       const radios = screen.getAllByRole('radio')
 
       expect(radios[0]).toHaveAttribute('id', 'my-radio-group-A')
-      expect(radios[0]).toHaveAttribute('name', 'my-radio-group')
       expect(radios[1]).toHaveAttribute('id', 'my-radio-group-B')
-      expect(radios[1]).toHaveAttribute('name', 'my-radio-group')
     })
 
     it('associates labels with radio buttons correctly', () => {
       renderComponent({
         modelValue: 'Yes',
         options: ['Yes', 'No'],
-        id: 'confirm-radio'
+        id: 'confirm-radio',
       })
 
       expect(screen.getByText('Yes')).toHaveAttribute(
         'for',
-        'confirm-radio-Yes'
+        'confirm-radio-Yes',
       )
       expect(screen.getByText('No')).toHaveAttribute('for', 'confirm-radio-No')
     })
 
-    it('sets aria-describedby attribute correctly', () => {
+    it('uses labels without redundant descriptions', () => {
       renderComponent({
         modelValue: 'opt1',
         options: [
           { text: 'Option 1', value: 'opt1' },
-          { text: 'Option 2', value: 'opt2' }
+          { text: 'Option 2', value: 'opt2' },
         ] satisfies SettingOption[],
-        id: 'test-radio'
+        id: 'test-radio',
       })
 
       const radios = screen.getAllByRole('radio')
-      // PrimeVue RadioButton places aria-describedby on its root <div>, not the <input>
-      // eslint-disable-next-line testing-library/no-node-access
-      expect(radios[0].closest('[aria-describedby]')).toHaveAttribute(
-        'aria-describedby',
-        'Option 1-label'
-      )
-      // eslint-disable-next-line testing-library/no-node-access
-      expect(radios[1].closest('[aria-describedby]')).toHaveAttribute(
-        'aria-describedby',
-        'Option 2-label'
-      )
+      expect(radios[0]).not.toHaveAttribute('aria-describedby')
+      expect(radios[1]).not.toHaveAttribute('aria-describedby')
+      expect(screen.getByText('Option 1')).not.toHaveAttribute('id')
+      expect(screen.getByText('Option 2')).not.toHaveAttribute('id')
     })
   })
 })

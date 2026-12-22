@@ -14,7 +14,7 @@ ComfyUI frontend uses a comprehensive settings system for user preferences with 
 ```typescript
 // From src/platform/settings/settingStore.ts
 function getDefaultValue<K extends keyof Settings>(
-  key: K
+  key: K,
 ): Settings[K] | undefined {
   const param = getSettingById(key)
 
@@ -22,12 +22,7 @@ function getDefaultValue<K extends keyof Settings>(
 
   const versionedDefault = getVersionedDefaultValue(key, param)
 
-  if (versionedDefault) {
-    return versionedDefault
-  }
-
-  const defaultValue = param.defaultValue
-  return resolveDefaultValue(defaultValue)
+  return versionedDefault ?? resolveDefaultValue(param.defaultValue)
 }
 ```
 
@@ -42,7 +37,7 @@ CORE_SETTINGS.forEach(settingStore.addSetting)
 
 await Promise.all([
   until(() => isI18nReady.value || !!i18nError.value).toBe(true),
-  useNewUserService().initializeIfNewUser()
+  useNewUserService().initializeIfNewUser(),
 ])
 ```
 
@@ -81,7 +76,7 @@ You can vary defaults by installed frontend version using `defaultsByInstallVers
 // `compare` and `valid` come from semver
 function getVersionedDefaultValue<
   K extends keyof Settings,
-  TValue = Settings[K]
+  TValue = Settings[K],
 >(key: K, param: SettingParams<TValue> | undefined): TValue | null {
   // skip 'Comfy.InstalledVersion' to prevent an infinite loop
   const defaultsByInstallVersion = param?.defaultsByInstallVersion
@@ -90,7 +85,7 @@ function getVersionedDefaultValue<
 
     if (installedVersion) {
       const sortedVersions = Object.keys(defaultsByInstallVersion).sort(
-        (a, b) => compare(b, a)
+        (a, b) => compare(b, a),
       )
 
       for (const version of sortedVersions) {
@@ -297,7 +292,7 @@ const newValue = tryMigrateDeprecatedValue(settingsById.value[key], clonedValue)
 if (settingValues.value[setting.id] !== undefined) {
   settingValues.value[setting.id] = tryMigrateDeprecatedValue(
     setting,
-    settingValues.value[setting.id]
+    settingValues.value[setting.id],
   )
 }
 ```
@@ -351,7 +346,7 @@ Settings are automatically grouped for UI based on their `category` or derived f
 ## Related Documentation
 
 - Feature flag system: `docs/FEATURE_FLAGS.md`
-- Settings schema for backend: `src/schemas/apiSchema.ts` (zSettings)
+- Frontend settings types: `packages/settings-core/src/types.ts` (`Settings`)
 - Server configuration (separate from user settings): `src/constants/serverConfig.ts`
 
 ## Summary

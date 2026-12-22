@@ -1,30 +1,15 @@
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   LinkRenderData,
-  Point,
-  RenderContext
+  RenderContext,
 } from '@/renderer/core/canvas/pathRenderer'
-import { CanvasPathRenderer } from '@/renderer/core/canvas/pathRenderer'
-
-class StubPath2D {
-  calls: Array<{ method: string; args: unknown[] }> = []
-  moveTo(...args: unknown[]) {
-    this.calls.push({ method: 'moveTo', args })
-  }
-  lineTo(...args: unknown[]) {
-    this.calls.push({ method: 'lineTo', args })
-  }
-  bezierCurveTo(...args: unknown[]) {
-    this.calls.push({ method: 'bezierCurveTo', args })
-  }
-  quadraticCurveTo(...args: unknown[]) {
-    this.calls.push({ method: 'quadraticCurveTo', args })
-  }
-  arc(...args: unknown[]) {
-    this.calls.push({ method: 'arc', args })
-  }
-}
+import {
+  CanvasPathRenderer,
+  dustWithChalk,
+} from '@/renderer/core/canvas/pathRenderer'
 
 function createMockCtx(): CanvasRenderingContext2D {
   return {
@@ -44,7 +29,7 @@ function createMockCtx(): CanvasRenderingContext2D {
     fillStyle: '',
     lineWidth: 0,
     lineJoin: 'round',
-    globalAlpha: 1
+    globalAlpha: 1,
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -55,7 +40,7 @@ function makeLink(overrides: Partial<LinkRenderData> = {}): LinkRenderData {
     endPoint: { x: 200, y: 100 },
     startDirection: 'right',
     endDirection: 'left',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -64,15 +49,15 @@ function makeContext(overrides: Partial<RenderContext> = {}): RenderContext {
     style: {
       mode: 'spline',
       connectionWidth: 3,
-      ...overrides.style
+      ...overrides.style,
     },
     colors: {
       default: '#ffffff',
       byType: {},
       highlighted: '#ffff00',
-      ...overrides.colors
+      ...overrides.colors,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -80,7 +65,6 @@ describe('CanvasPathRenderer', () => {
   let renderer: CanvasPathRenderer
 
   beforeEach(() => {
-    vi.stubGlobal('Path2D', StubPath2D)
     renderer = new CanvasPathRenderer()
   })
 
@@ -89,7 +73,7 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const link = makeLink()
       const context = makeContext({
-        highlightedIds: new Set(['link-1'])
+        highlightedIds: new Set(['link-1']),
       })
 
       renderer.drawLink(ctx, link, context)
@@ -114,8 +98,8 @@ describe('CanvasPathRenderer', () => {
         colors: {
           default: '#ffffff',
           byType: { IMAGE: '#00ff00' },
-          highlighted: '#ffff00'
-        }
+          highlighted: '#ffff00',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -139,7 +123,7 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const link = makeLink()
       const context = makeContext({
-        style: { mode: 'spline', connectionWidth: 3, borderWidth: 2 }
+        style: { mode: 'spline', connectionWidth: 3, borderWidth: 2 },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -156,8 +140,8 @@ describe('CanvasPathRenderer', () => {
           mode: 'spline',
           connectionWidth: 3,
           borderWidth: 2,
-          lowQuality: true
-        }
+          lowQuality: true,
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -173,14 +157,14 @@ describe('CanvasPathRenderer', () => {
       const disabledPattern = {} as CanvasPattern
       const link = makeLink({ disabled: true })
       const context = makeContext({
-        patterns: { disabled: disabledPattern }
+        patterns: { disabled: disabledPattern },
       })
 
       const strokeStyleValues: unknown[] = []
       Object.defineProperty(ctx, 'strokeStyle', {
         get: () => strokeStyleValues.at(-1) ?? '',
         set: (v: unknown) => strokeStyleValues.push(v),
-        configurable: true
+        configurable: true,
       })
 
       renderer.drawLink(ctx, link, context)
@@ -189,35 +173,69 @@ describe('CanvasPathRenderer', () => {
     })
   })
 
+  describe('polylineOf', () => {
+    it.for([
+      {
+        mode: 'linear' as const,
+        expected: [
+          { x: 0, y: 0 },
+          { x: 15, y: 0 },
+          { x: 185, y: 100 },
+          { x: 200, y: 100 },
+        ],
+      },
+      {
+        mode: 'straight' as const,
+        expected: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 100, y: 0 },
+          { x: 100, y: 100 },
+          { x: 190, y: 100 },
+          { x: 200, y: 100 },
+        ],
+      },
+    ])('returns the $mode vertices it draws', ({ mode, expected }) => {
+      const link = makeLink({ startDirection: 'right', endDirection: 'left' })
+
+      expect(renderer.polylineOf(link, mode)).toEqual(expected)
+    })
+
+    it('samples a spline along its curve', () => {
+      const link = makeLink({ startDirection: 'right', endDirection: 'left' })
+
+      const polyline = renderer.polylineOf(link, 'spline')
+
+      expect(polyline.at(0)).toEqual({ x: 0, y: 0 })
+      expect(polyline[1].y).toBeCloseTo(4600 / 4096, 3)
+      expect(polyline.at(-1)).toEqual({ x: 200, y: 100 })
+    })
+  })
+
   describe('linear path mode', () => {
     it('builds a 4-point path with directional offsets', () => {
       const ctx = createMockCtx()
       const link = makeLink({
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
-        style: { mode: 'linear', connectionWidth: 3 }
+        style: { mode: 'linear', connectionWidth: 3 },
       })
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
+      const path = renderer.drawLink(ctx, link, context)
 
-      const moveToCall = path.calls.find((c) => c.method === 'moveTo')
-      const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+      const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-      expect(moveToCall).toBeDefined()
+      expect(path.moveTo).toHaveBeenCalled()
       // Linear mode: start -> innerA -> innerB -> end = 3 lineTo calls
       expect(lineToCalls).toHaveLength(3)
       // innerA.x = start.x + 15 (right direction)
-      expect(lineToCalls[0].args).toEqual([15, 0])
+      expect(lineToCalls[0]).toEqual([15, 0])
       // innerB.x = end.x - 15 (left direction)
-      expect(lineToCalls[1].args).toEqual([185, 100])
+      expect(lineToCalls[1]).toEqual([185, 100])
       // end point
-      expect(lineToCalls[2].args).toEqual([200, 100])
+      expect(lineToCalls[2]).toEqual([200, 100])
     })
 
     it('handles up/down directions', () => {
@@ -226,44 +244,36 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 50, y: 50 },
         endPoint: { x: 50, y: 200 },
         startDirection: 'down',
-        endDirection: 'up'
+        endDirection: 'up',
       })
       const context = makeContext({
-        style: { mode: 'linear', connectionWidth: 3 }
+        style: { mode: 'linear', connectionWidth: 3 },
       })
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+      const path = renderer.drawLink(ctx, link, context)
+      const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       // innerA: y + 15 (down), innerB: y - 15 (up)
-      expect(lineToCalls[0].args).toEqual([50, 65])
-      expect(lineToCalls[1].args).toEqual([50, 185])
+      expect(lineToCalls[0]).toEqual([50, 65])
+      expect(lineToCalls[1]).toEqual([50, 185])
     })
 
     it('handles none direction (no offset)', () => {
       const ctx = createMockCtx()
       const link = makeLink({
         startDirection: 'none',
-        endDirection: 'none'
+        endDirection: 'none',
       })
       const context = makeContext({
-        style: { mode: 'linear', connectionWidth: 3 }
+        style: { mode: 'linear', connectionWidth: 3 },
       })
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+      const path = renderer.drawLink(ctx, link, context)
+      const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       // No offset — innerA == start, innerB == end
-      expect(lineToCalls[0].args).toEqual([0, 0])
-      expect(lineToCalls[1].args).toEqual([200, 100])
+      expect(lineToCalls[0]).toEqual([0, 0])
+      expect(lineToCalls[1]).toEqual([200, 100])
     })
   })
 
@@ -274,28 +284,24 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 200, y: 100 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
-        style: { mode: 'straight', connectionWidth: 3 }
+        style: { mode: 'straight', connectionWidth: 3 },
       })
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+      const path = renderer.drawLink(ctx, link, context)
+      const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       // straight: start -> innerA -> (midX, innerA.y) -> (midX, innerB.y) -> innerB -> end
       expect(lineToCalls).toHaveLength(5)
 
       // innerA = (10, 0), innerB = (190, 100), midX = 100
-      expect(lineToCalls[0].args).toEqual([10, 0]) // innerA
-      expect(lineToCalls[1].args).toEqual([100, 0]) // midX, innerA.y
-      expect(lineToCalls[2].args).toEqual([100, 100]) // midX, innerB.y
-      expect(lineToCalls[3].args).toEqual([190, 100]) // innerB
-      expect(lineToCalls[4].args).toEqual([200, 100]) // end
+      expect(lineToCalls[0]).toEqual([10, 0]) // innerA
+      expect(lineToCalls[1]).toEqual([100, 0]) // midX, innerA.y
+      expect(lineToCalls[2]).toEqual([100, 100]) // midX, innerB.y
+      expect(lineToCalls[3]).toEqual([190, 100]) // innerB
+      expect(lineToCalls[4]).toEqual([200, 100]) // end
     })
 
     it('handles up direction offset (l=10)', () => {
@@ -304,22 +310,18 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 100, y: 100 },
         endPoint: { x: 100, y: 300 },
         startDirection: 'up',
-        endDirection: 'down'
+        endDirection: 'down',
       })
       const context = makeContext({
-        style: { mode: 'straight', connectionWidth: 3 }
+        style: { mode: 'straight', connectionWidth: 3 },
       })
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+      const path = renderer.drawLink(ctx, link, context)
+      const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
       // innerA = (100, 90), innerB = (100, 310), midX = 100
-      expect(lineToCalls[0].args).toEqual([100, 90])
-      expect(lineToCalls[3].args).toEqual([100, 310])
+      expect(lineToCalls[0]).toEqual([100, 90])
+      expect(lineToCalls[3]).toEqual([100, 310])
     })
   })
 
@@ -328,20 +330,13 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const cp: Point[] = [
         { x: 50, y: 10 },
-        { x: 150, y: 90 }
+        { x: 150, y: 90 },
       ]
       const link = makeLink({ controlPoints: cp })
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const bezier = path.calls.find((c) => c.method === 'bezierCurveTo')
-
-      expect(bezier).toBeDefined()
-      expect(bezier!.args).toEqual([50, 10, 150, 90, 200, 100])
+      const path = renderer.drawLink(ctx, link, context)
+      expect(path.bezierCurveTo).toHaveBeenCalledWith(50, 10, 150, 90, 200, 100)
     })
 
     it('auto-calculates control points when none provided', () => {
@@ -349,14 +344,8 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink()
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const bezier = path.calls.find((c) => c.method === 'bezierCurveTo')
-
-      expect(bezier).toBeDefined()
+      const path = renderer.drawLink(ctx, link, context)
+      expect(path.bezierCurveTo).toHaveBeenCalled()
     })
 
     it('uses quadratic curve for single control point', () => {
@@ -364,15 +353,8 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({ controlPoints: [{ x: 100, y: 50 }] })
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const quad = path.calls.find((c) => c.method === 'quadraticCurveTo')
-
-      expect(quad).toBeDefined()
-      expect(quad!.args).toEqual([100, 50, 200, 100])
+      const path = renderer.drawLink(ctx, link, context)
+      expect(path.quadraticCurveTo).toHaveBeenCalledWith(100, 50, 200, 100)
     })
 
     it('falls back to lineTo when no control points', () => {
@@ -380,15 +362,8 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({ controlPoints: [] })
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const lineToCall = path.calls.find((c) => c.method === 'lineTo')
-
-      expect(lineToCall).toBeDefined()
-      expect(lineToCall!.args).toEqual([200, 100])
+      const path = renderer.drawLink(ctx, link, context)
+      expect(path.lineTo).toHaveBeenCalledWith(200, 100)
     })
   })
 
@@ -399,24 +374,20 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 400, y: 0 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const bezier = path.calls.find((c) => c.method === 'bezierCurveTo')!
+      const path = renderer.drawLink(ctx, link, context)
+      const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
       // dist=400, controlDist = max(30, 400*0.25) = 100
       // cp1 = (0+100, 0) = (100, 0)
       // cp2 = (400-100, 0) = (300, 0)
-      expect(bezier.args[0]).toBe(100) // cp1.x
-      expect(bezier.args[1]).toBe(0) // cp1.y
-      expect(bezier.args[2]).toBe(300) // cp2.x
-      expect(bezier.args[3]).toBe(0) // cp2.y
+      expect(bezier[0]).toBe(100) // cp1.x
+      expect(bezier[1]).toBe(0) // cp1.y
+      expect(bezier[2]).toBe(300) // cp2.x
+      expect(bezier[3]).toBe(0) // cp2.y
     })
 
     it('uses minimum controlDist of 30 for short links', () => {
@@ -425,20 +396,16 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 10, y: 0 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext()
 
-      const path = renderer.drawLink(
-        ctx,
-        link,
-        context
-      ) as unknown as StubPath2D
-      const bezier = path.calls.find((c) => c.method === 'bezierCurveTo')!
+      const path = renderer.drawLink(ctx, link, context)
+      const bezier = vi.mocked(path.bezierCurveTo).mock.calls[0]
 
       // dist=10, controlDist = max(30, 10*0.25) = 30
-      expect(bezier.args[0]).toBe(30) // cp1.x = 0 + 30
-      expect(bezier.args[2]).toBe(-20) // cp2.x = 10 - 30
+      expect(bezier[0]).toBe(30) // cp1.x = 0 + 30
+      expect(bezier[2]).toBe(-20) // cp2.x = 10 - 30
     })
   })
 
@@ -470,7 +437,7 @@ describe('CanvasPathRenderer', () => {
     it('returns midpoint between start and end', () => {
       const link = makeLink({
         startPoint: { x: 0, y: 0 },
-        endPoint: { x: 200, y: 100 }
+        endPoint: { x: 200, y: 100 },
       })
       expect(renderer.getLinkCenter(link)).toEqual({ x: 100, y: 50 })
     })
@@ -481,7 +448,7 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const cp: Point[] = [
         { x: 50, y: 0 },
-        { x: 150, y: 100 }
+        { x: 150, y: 100 },
       ]
       const link = makeLink({ controlPoints: cp })
       const context = makeContext()
@@ -497,15 +464,15 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const cp: Point[] = [
         { x: 50, y: 0 },
-        { x: 150, y: 100 }
+        { x: 150, y: 100 },
       ]
       const link = makeLink({ controlPoints: cp })
       const context = makeContext({
         style: {
           mode: 'spline',
           connectionWidth: 3,
-          centerMarkerShape: 'arrow'
-        }
+          centerMarkerShape: 'arrow',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -520,10 +487,10 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 200, y: 100 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
-        style: { mode: 'linear', connectionWidth: 3 }
+        style: { mode: 'linear', connectionWidth: 3 },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -538,10 +505,10 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 200, y: 100 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
-        style: { mode: 'straight', connectionWidth: 3 }
+        style: { mode: 'straight', connectionWidth: 3 },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -556,14 +523,14 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 50 },
         endPoint: { x: 200, y: 52 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
         style: {
           mode: 'straight',
           connectionWidth: 3,
-          centerMarkerShape: 'arrow'
-        }
+          centerMarkerShape: 'arrow',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -577,14 +544,14 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 200, y: 100 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
         style: {
           mode: 'straight',
           connectionWidth: 3,
-          centerMarkerShape: 'arrow'
-        }
+          centerMarkerShape: 'arrow',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -598,14 +565,14 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 100 },
         endPoint: { x: 200, y: 0 },
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
         style: {
           mode: 'straight',
           connectionWidth: 3,
-          centerMarkerShape: 'arrow'
-        }
+          centerMarkerShape: 'arrow',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -617,14 +584,14 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const link = makeLink({
         startDirection: 'right',
-        endDirection: 'left'
+        endDirection: 'left',
       })
       const context = makeContext({
         style: {
           mode: 'linear',
           connectionWidth: 3,
-          centerMarkerShape: 'arrow'
-        }
+          centerMarkerShape: 'arrow',
+        },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -638,7 +605,7 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const link = makeLink()
       const context = makeContext({
-        style: { mode: 'spline', connectionWidth: 3, showArrows: true }
+        style: { mode: 'spline', connectionWidth: 3, showArrows: true },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -667,17 +634,17 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({
         controlPoints: [
           { x: 50, y: 0 },
-          { x: 150, y: 100 }
-        ]
+          { x: 150, y: 100 },
+        ],
       })
       const context = makeContext({
         style: {
           mode: 'spline',
           connectionWidth: 3,
           showCenterMarker: true,
-          highQuality: true
+          highQuality: true,
         },
-        scale: 1.0
+        scale: 1.0,
       })
 
       renderer.drawLink(ctx, link, context)
@@ -691,8 +658,8 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({
         controlPoints: [
           { x: 50, y: 0 },
-          { x: 150, y: 100 }
-        ]
+          { x: 150, y: 100 },
+        ],
       })
       const context = makeContext({
         style: {
@@ -700,9 +667,9 @@ describe('CanvasPathRenderer', () => {
           connectionWidth: 3,
           showCenterMarker: true,
           centerMarkerShape: 'arrow',
-          highQuality: true
+          highQuality: true,
         },
-        scale: 1.0
+        scale: 1.0,
       })
 
       renderer.drawLink(ctx, link, context)
@@ -717,17 +684,17 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({
         controlPoints: [
           { x: 50, y: 0 },
-          { x: 150, y: 100 }
-        ]
+          { x: 150, y: 100 },
+        ],
       })
       const context = makeContext({
         style: {
           mode: 'spline',
           connectionWidth: 3,
           showCenterMarker: true,
-          highQuality: true
+          highQuality: true,
         },
-        scale: 0.3
+        scale: 0.3,
       })
 
       renderer.drawLink(ctx, link, context)
@@ -740,17 +707,17 @@ describe('CanvasPathRenderer', () => {
       const link = makeLink({
         controlPoints: [
           { x: 50, y: 0 },
-          { x: 150, y: 100 }
-        ]
+          { x: 150, y: 100 },
+        ],
       })
       const context = makeContext({
         style: {
           mode: 'spline',
           connectionWidth: 3,
           showCenterMarker: true,
-          highQuality: false
+          highQuality: false,
         },
-        scale: 1.0
+        scale: 1.0,
       })
 
       renderer.drawLink(ctx, link, context)
@@ -765,18 +732,18 @@ describe('CanvasPathRenderer', () => {
         disabled: true,
         controlPoints: [
           { x: 50, y: 0 },
-          { x: 150, y: 100 }
-        ]
+          { x: 150, y: 100 },
+        ],
       })
       const context = makeContext({
         style: {
           mode: 'spline',
           connectionWidth: 3,
           showCenterMarker: true,
-          highQuality: true
+          highQuality: true,
         },
         scale: 1.0,
-        patterns: { disabled: disabledPattern }
+        patterns: { disabled: disabledPattern },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -791,7 +758,7 @@ describe('CanvasPathRenderer', () => {
       const ctx = createMockCtx()
       const link = makeLink({ flow: true })
       const context = makeContext({
-        animation: { time: 0.5 }
+        animation: { time: 0.5 },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -833,9 +800,9 @@ describe('CanvasPathRenderer', () => {
         {
           fixedPoint: { x: 0, y: 0 },
           fixedDirection: 'right',
-          dragPoint: { x: 200, y: 100 }
+          dragPoint: { x: 200, y: 100 },
         },
-        context
+        context,
       )
 
       expect(path).toBeDefined()
@@ -845,7 +812,7 @@ describe('CanvasPathRenderer', () => {
     it('swaps points when dragging from input', () => {
       const ctx = createMockCtx()
       const context = makeContext({
-        style: { mode: 'linear', connectionWidth: 3 }
+        style: { mode: 'linear', connectionWidth: 3 },
       })
 
       const path = renderer.drawDraggingLink(
@@ -854,14 +821,13 @@ describe('CanvasPathRenderer', () => {
           fixedPoint: { x: 200, y: 100 },
           fixedDirection: 'left',
           dragPoint: { x: 0, y: 0 },
-          fromInput: true
+          fromInput: true,
         },
-        context
-      ) as unknown as StubPath2D
+        context,
+      )
 
       // When fromInput, dragPoint becomes start and fixedPoint becomes end
-      const moveToCall = path.calls.find((c) => c.method === 'moveTo')
-      expect(moveToCall!.args).toEqual([0, 0])
+      expect(path.moveTo).toHaveBeenCalledWith(0, 0)
     })
 
     it('uses custom dragDirection when provided', () => {
@@ -874,9 +840,9 @@ describe('CanvasPathRenderer', () => {
           fixedPoint: { x: 0, y: 0 },
           fixedDirection: 'right',
           dragPoint: { x: 200, y: 100 },
-          dragDirection: 'down'
+          dragDirection: 'down',
         },
-        context
+        context,
       )
 
       expect(ctx.stroke).toHaveBeenCalled()
@@ -888,8 +854,8 @@ describe('CanvasPathRenderer', () => {
         colors: {
           default: '#ffffff',
           byType: { MODEL: '#aabbcc' },
-          highlighted: '#ffff00'
-        }
+          highlighted: '#ffff00',
+        },
       })
 
       renderer.drawDraggingLink(
@@ -898,9 +864,9 @@ describe('CanvasPathRenderer', () => {
           fixedPoint: { x: 0, y: 0 },
           fixedDirection: 'right',
           dragPoint: { x: 200, y: 100 },
-          type: 'MODEL'
+          type: 'MODEL',
         },
-        context
+        context,
       )
 
       expect(ctx.strokeStyle).toBe('#aabbcc')
@@ -914,10 +880,10 @@ describe('CanvasPathRenderer', () => {
         startPoint: { x: 0, y: 0 },
         endPoint: { x: 100, y: 0 },
         startDirection: 'none',
-        endDirection: 'none'
+        endDirection: 'none',
       })
       const context = makeContext({
-        style: { mode: 'spline', connectionWidth: 3, showArrows: true }
+        style: { mode: 'spline', connectionWidth: 3, showArrows: true },
       })
 
       renderer.drawLink(ctx, link, context)
@@ -934,7 +900,7 @@ describe('CanvasPathRenderer', () => {
 
       const result = renderer.drawLink(ctx, link, context)
 
-      expect(result).toBeInstanceOf(StubPath2D)
+      expect(result).toBeInstanceOf(Path2D)
     })
   })
 
@@ -944,7 +910,7 @@ describe('CanvasPathRenderer', () => {
       { dir: 'right', expectedInnerA: [15, 0] },
       { dir: 'up', expectedInnerA: [0, -15] },
       { dir: 'down', expectedInnerA: [0, 15] },
-      { dir: 'none', expectedInnerA: [0, 0] }
+      { dir: 'none', expectedInnerA: [0, 0] },
     ] as const)(
       'linear mode applies correct offset for $dir direction',
       ({ dir, expectedInnerA }) => {
@@ -953,21 +919,99 @@ describe('CanvasPathRenderer', () => {
           startPoint: { x: 0, y: 0 },
           endPoint: { x: 200, y: 100 },
           startDirection: dir,
-          endDirection: 'none'
+          endDirection: 'none',
         })
         const context = makeContext({
-          style: { mode: 'linear', connectionWidth: 3 }
+          style: { mode: 'linear', connectionWidth: 3 },
         })
 
-        const path = renderer.drawLink(
-          ctx,
-          link,
-          context
-        ) as unknown as StubPath2D
-        const lineToCalls = path.calls.filter((c) => c.method === 'lineTo')
+        const path = renderer.drawLink(ctx, link, context)
+        const lineToCalls = vi.mocked(path.lineTo).mock.calls
 
-        expect(lineToCalls[0].args).toEqual(expectedInnerA)
-      }
+        expect(lineToCalls[0]).toEqual(expectedInnerA)
+      },
+    )
+  })
+
+  describe('chalk links', () => {
+    it.for([
+      {
+        state: 'a live link',
+        color: '#c0ffee',
+        link: {},
+        style: {},
+        strokes: ['grain'],
+      },
+      {
+        state: 'a low quality link',
+        color: '#c0ffef',
+        link: {},
+        style: { lowQuality: true },
+        strokes: ['#c0ffef'],
+      },
+      {
+        state: 'a disabled link',
+        color: '#c0fff0',
+        link: { disabled: true },
+        style: {},
+        strokes: ['rgba(0,0,0,0.5)', '#c0fff0'],
+      },
+    ])('strokes $state with $strokes', ({ color, link, style, strokes }) => {
+      const grain = fromPartial<CanvasPattern>({})
+      const tile = document.createElement('canvas')
+      Object.defineProperty(tile, 'getContext', {
+        value: () =>
+          fromPartial<CanvasRenderingContext2D>({
+            fillRect: vi.fn(),
+            getImageData: () => new ImageData(64, 64),
+            putImageData: vi.fn(),
+          }),
+      })
+      vi.spyOn(document, 'createElement').mockReturnValue(tile)
+      const ctx = createMockCtx()
+      ctx.createPattern = vi.fn(() => grain)
+      const stroked: Array<string | CanvasGradient | CanvasPattern> = []
+      vi.mocked(ctx.stroke).mockImplementation(() => {
+        stroked.push(ctx.strokeStyle)
+      })
+
+      renderer.drawLink(
+        ctx,
+        makeLink({ color, ...link }),
+        makeContext({
+          style: {
+            mode: 'spline',
+            connectionWidth: 3,
+            borderWidth: 2,
+            chalk: true,
+            ...style,
+          },
+        }),
+      )
+
+      expect(
+        stroked.map((strokeStyle) =>
+          strokeStyle === grain ? 'grain' : strokeStyle,
+        ),
+      ).toEqual(strokes)
+    })
+  })
+
+  describe('chalk grain', () => {
+    it.for([
+      { colour: 'transparent', alpha: 0, brightestGrain: 0 },
+      { colour: 'half-transparent', alpha: 128, brightestGrain: 128 },
+      { colour: 'opaque', alpha: 255, brightestGrain: 255 },
+    ])(
+      'keeps the grain within a $colour link colour',
+      ({ alpha, brightestGrain }) => {
+        const pixels = new Uint8ClampedArray(64 * 64 * 4).fill(alpha)
+
+        dustWithChalk(pixels)
+
+        const alphas = pixels.filter((_, index) => index % 4 === 3)
+        expect(Math.max(...alphas)).toBeCloseTo(brightestGrain, -1)
+      },
     )
   })
 })

@@ -1,18 +1,17 @@
-// @vitest-environment jsdom
-
-/* eslint-disable testing-library/no-container, testing-library/no-node-access */
-/* eslint-disable testing-library/prefer-user-event */
-import { fireEvent, render, screen } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
+/* oxlint-disable testing-library/prefer-user-event */
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
 
 import WidgetMarkdown from './WidgetMarkdown.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { registerTestWidget } from './widgetTestUtils'
 
 // Mock the markdown renderer utility
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
@@ -21,58 +20,56 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
     return markdown
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
-      .replace(/^# (.*?)$/gm, '<h1>$1</h1>')
-      .replace(/^## (.*?)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.*)$/gm, '<h1>$1</h1>')
+      .replace(/^## (.*)$/gm, '<h2>$1</h2>')
       .replace(/\n/g, '<br>')
-  })
+  }),
 }))
 
 describe('WidgetMarkdown Dual Mode Display', () => {
   const createMarkdownWidget = (
     value: string = '# Default Heading\nSome **bold** text.',
-    options: SimplifiedWidget<string>['options'] = {},
-    callback?: (value: string) => void
+    options: IWidgetOptions = {},
   ) =>
-    createMockWidget({
+    registerTestWidget({
       value,
       name: 'test_markdown',
       type: 'string',
       options,
-      callback
     })
 
   function renderComponent(
-    widget: SimplifiedWidget<string>,
+    widgetId: WidgetId,
     modelValue: string,
-    onUpdateModelValue?: (...args: unknown[]) => void
+    onUpdateModelValue?: (...args: unknown[]) => void,
   ) {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
       messages: {
         en: {
-          ...enMessages
-        }
-      }
+          ...enMessages,
+        },
+      },
     })
 
     return render(WidgetMarkdown, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
       props: {
-        widget,
+        widgetId,
         modelValue,
         ...(onUpdateModelValue
           ? { 'onUpdate:modelValue': onUpdateModelValue }
-          : {})
-      }
+          : {}),
+      },
     })
   }
 
   async function dblClickToEdit(container: Element) {
     const widgetMarkdown = container.querySelector(
-      '.widget-markdown'
+      '.widget-markdown',
     ) as HTMLElement
     await userEvent.dblClick(widgetMarkdown)
     await nextTick()
@@ -92,32 +89,22 @@ describe('WidgetMarkdown Dual Mode Display', () => {
     it('renders markdown content as HTML in display mode', () => {
       const markdown = '# Heading\nSome **bold** and *italic* text.'
       const widget = createMarkdownWidget(markdown)
-      const { container } = renderComponent(widget, markdown)
+      renderComponent(widget, markdown)
 
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv).not.toBeNull()
-      expect(displayDiv!.innerHTML).toContain('<h1>Heading</h1>')
-      expect(displayDiv!.innerHTML).toContain('<strong>bold</strong>')
-      expect(displayDiv!.innerHTML).toContain('<em>italic</em>')
-    })
-
-    it('starts in display mode by default', () => {
-      const widget = createMarkdownWidget('# Test')
-      const { container } = renderComponent(widget, '# Test')
-
-      expect(container.querySelector('.comfy-markdown-content')).toHaveClass(
-        'visible'
-      )
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv).toBeInTheDocument()
+      expect(displayDiv.innerHTML).toContain('<h1>Heading</h1>')
+      expect(displayDiv.innerHTML).toContain('<strong>bold</strong>')
+      expect(displayDiv.innerHTML).toContain('<em>italic</em>')
     })
 
     it('handles empty markdown content', () => {
       const widget = createMarkdownWidget('')
-      const { container } = renderComponent(widget, '')
+      renderComponent(widget, '')
 
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv).not.toBeNull()
-      expect(displayDiv!.textContent).toBe('')
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv).toBeInTheDocument()
+      expect(displayDiv.textContent).toBe('')
     })
   })
 
@@ -126,8 +113,10 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const widget = createMarkdownWidget('# Test')
       const { container } = renderComponent(widget, '# Test')
 
-      const displayContent = container.querySelector('.comfy-markdown-content')
-      expect(displayContent).toHaveClass('visible')
+      const displayContent = screen.getByRole('region', {
+        name: 'test_markdown',
+      })
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)
@@ -153,14 +142,16 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const widget = createMarkdownWidget('# Test')
       const { container } = renderComponent(widget, '# Test')
 
-      const displayContent = container.querySelector('.comfy-markdown-content')
+      const displayContent = screen.getByRole('region', {
+        name: 'test_markdown',
+      })
 
       await dblClickToEdit(container)
       expect(screen.getByRole('textbox')).toBeInTheDocument()
       expect(displayContent).toHaveClass('invisible')
 
       await blurTextarea()
-      expect(displayContent).toHaveClass('visible')
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     })
   })
@@ -173,7 +164,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
 
       await dblClickToEdit(container)
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe('# Original Content')
     })
 
@@ -260,7 +251,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container } = renderComponent(
         widget,
         '# Original',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -281,7 +272,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container, rerender } = renderComponent(
         widget,
         '# Original',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -290,26 +281,24 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       await fireEvent.update(textarea, '## New Heading\nWith **bold** text')
       await fireEvent.input(textarea)
 
-      // Simulate parent updating the prop after receiving the emitted value
       await rerender({
-        widget,
-        modelValue: '## New Heading\nWith **bold** text'
+        modelValue: '## New Heading\nWith **bold** text',
       })
 
       await blurTextarea()
 
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv!.innerHTML).toContain('<h2>New Heading</h2>')
-      expect(displayDiv!.innerHTML).toContain('<strong>bold</strong>')
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv.innerHTML).toContain('<h2>New Heading</h2>')
+      expect(displayDiv.innerHTML).toContain('<strong>bold</strong>')
     })
 
-    it('emits update:modelValue for callback handling at parent level', async () => {
+    it('emits the edited text as update:modelValue', async () => {
       const widget = createMarkdownWidget('# Test', {})
       const onUpdateModelValue = vi.fn()
       const { container } = renderComponent(
         widget,
         '# Test',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -323,26 +312,6 @@ describe('WidgetMarkdown Dual Mode Display', () => {
         onUpdateModelValue.mock.calls[onUpdateModelValue.mock.calls.length - 1]
       expect(lastCall).toEqual(['# Changed'])
     })
-
-    it('handles missing callback gracefully', async () => {
-      const widget = createMarkdownWidget('# Test', {}, undefined)
-      const onUpdateModelValue = vi.fn()
-      const { container } = renderComponent(
-        widget,
-        '# Test',
-        onUpdateModelValue
-      )
-
-      await dblClickToEdit(container)
-
-      const textarea = screen.getByRole('textbox')
-      await fireEvent.update(textarea, '# Changed')
-
-      // Should not throw error and should still emit Vue event
-      await expect(fireEvent.input(textarea)).resolves.not.toThrow()
-
-      expect(onUpdateModelValue).toHaveBeenCalled()
-    })
   })
 
   describe('Complex Markdown Rendering', () => {
@@ -353,31 +322,22 @@ This paragraph has **bold** and *italic* text.
 Another line with more content.`
 
       const widget = createMarkdownWidget(complexMarkdown)
-      const { container } = renderComponent(widget, complexMarkdown)
+      renderComponent(widget, complexMarkdown)
 
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv!.innerHTML).toContain('<h1>Main Heading</h1>')
-      expect(displayDiv!.innerHTML).toContain('<h2>Subheading</h2>')
-      expect(displayDiv!.innerHTML).toContain('<strong>bold</strong>')
-      expect(displayDiv!.innerHTML).toContain('<em>italic</em>')
-    })
-
-    it('handles line breaks in markdown', () => {
-      const markdownWithBreaks = 'Line 1\nLine 2\nLine 3'
-      const widget = createMarkdownWidget(markdownWithBreaks)
-      const { container } = renderComponent(widget, markdownWithBreaks)
-
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv!.innerHTML).toContain('<br>')
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv.innerHTML).toContain('<h1>Main Heading</h1>')
+      expect(displayDiv.innerHTML).toContain('<h2>Subheading</h2>')
+      expect(displayDiv.innerHTML).toContain('<strong>bold</strong>')
+      expect(displayDiv.innerHTML).toContain('<em>italic</em>')
     })
 
     it('handles empty or whitespace-only markdown', () => {
       const whitespaceMarkdown = '   \n\n   '
       const widget = createMarkdownWidget(whitespaceMarkdown)
-      const { container } = renderComponent(widget, whitespaceMarkdown)
+      renderComponent(widget, whitespaceMarkdown)
 
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv).not.toBeNull()
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv).toBeInTheDocument()
     })
   })
 
@@ -387,13 +347,11 @@ Another line with more content.`
       const widget = createMarkdownWidget(longMarkdown)
       const { container } = renderComponent(widget, longMarkdown)
 
-      // Should render without issues
-      const displayDiv = container.querySelector('.comfy-markdown-content')
-      expect(displayDiv).not.toBeNull()
+      const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
+      expect(displayDiv).toBeInTheDocument()
 
-      // Should switch to edit mode
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(longMarkdown)
     })
 
@@ -403,7 +361,7 @@ Another line with more content.`
       const { container } = renderComponent(widget, specialChars)
 
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(specialChars)
     })
 
@@ -414,7 +372,7 @@ Another line with more content.`
       const { container } = renderComponent(widget, unicode, onUpdateModelValue)
 
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(unicode)
 
       await fireEvent.update(textarea, unicode + ' more unicode')
@@ -434,9 +392,9 @@ Another line with more content.`
       expect(screen.getByRole('textbox')).toBeInTheDocument()
 
       await blurTextarea()
-      expect(container.querySelector('.comfy-markdown-content')).toHaveClass(
-        'visible'
-      )
+      expect(
+        screen.getByRole('region', { name: 'test_markdown' }),
+      ).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)

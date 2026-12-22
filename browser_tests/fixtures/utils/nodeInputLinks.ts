@@ -1,8 +1,8 @@
-import { toNodeId } from '@/types/nodeId'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
-interface ConnectedInput {
+/** A connected input slot, paired with the node its link originates from. */
+export interface ConnectedInput {
   name: string
   originNodeId: string
 }
@@ -11,7 +11,7 @@ interface ConnectedInput {
 export async function getInputNames(
   comfyPage: ComfyPage,
   nodeId: string,
-  namePrefix: string
+  namePrefix: string,
 ): Promise<string[]> {
   return comfyPage.page.evaluate(
     ({ nodeId, namePrefix }) => {
@@ -22,7 +22,7 @@ export async function getInputNames(
         .map((input) => input.name)
         .filter((name) => name.startsWith(namePrefix))
     },
-    { nodeId: toNodeId(nodeId), namePrefix }
+    { nodeId: toNodeId(nodeId), namePrefix },
   )
 }
 
@@ -37,7 +37,7 @@ export async function getInputNames(
 export async function getConnectedInputs(
   comfyPage: ComfyPage,
   nodeId: string,
-  namePrefix: string
+  namePrefix: string,
 ): Promise<ConnectedInput[]> {
   return comfyPage.page.evaluate(
     ({ nodeId, namePrefix }) => {
@@ -52,6 +52,45 @@ export async function getConnectedInputs(
         return [{ name: input.name, originNodeId: String(link.origin_id) }]
       })
     },
-    { nodeId: toNodeId(nodeId), namePrefix }
+    { nodeId: toNodeId(nodeId), namePrefix },
   )
+}
+
+export interface AutogrowInputGroup {
+  /** Slot names in the group, in order, including the empty trailing slot. */
+  slotNames: string[]
+  /** Connected slots, in order, with the node each link originates from. */
+  connections: ConnectedInput[]
+  /**
+   * Index of the empty trailing slot autogrow maintains, which is also the
+   * count of connected slots.
+   */
+  trailingSlotIndex: number
+}
+
+/**
+ * The current state of an autogrow input group, read from the graph.
+ *
+ * Exists so a test can describe what it is exercising - "fill the trailing
+ * slot, expect one more" - instead of hard-coding the workflow fixture's
+ * contents. A spec that restates those contents breaks the next time the
+ * fixture gains a link, and the failure looks like a product regression rather
+ * than a stale expectation. That is not hypothetical: it is how
+ * `autogrowInputPersistence.spec.ts` came to assert two links against a fixture
+ * that had grown to three.
+ */
+export async function readAutogrowInputGroup(
+  comfyPage: ComfyPage,
+  nodeId: string,
+  namePrefix: string,
+): Promise<AutogrowInputGroup> {
+  const [slotNames, connections] = await Promise.all([
+    getInputNames(comfyPage, nodeId, namePrefix),
+    getConnectedInputs(comfyPage, nodeId, namePrefix),
+  ])
+  return {
+    slotNames,
+    connections,
+    trailingSlotIndex: connections.length,
+  }
 }

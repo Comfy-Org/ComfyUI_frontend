@@ -1,45 +1,35 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import ChangeMemberRoleDialogContent from './ChangeMemberRoleDialogContent.vue'
-
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
-const { mockToastAdd } = vi.hoisted(() => ({ mockToastAdd: vi.fn() }))
-
-vi.mock<unknown>(
-  import('primevue/usetoast'), // eslint-disable-line primevue-removal/no-imports
-  () => ({
-    useToast: () => ({
-      add: mockToastAdd
-    })
-  })
-)
+import ChangeMemberRoleDialogContent from './ChangeMemberRoleDialogContent.vue'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderDialog(targetRole: WorkspaceRole) {
   const user = userEvent.setup()
   const result = render(ChangeMemberRoleDialogContent, {
     props: { memberId: 'mem-1', memberName: 'Jane', targetRole },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user }
 }
 
 beforeEach(() => {
   vi.mocked(useTeamWorkspaceStore().changeMemberRole).mockResolvedValue(
-    undefined
+    undefined,
   )
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
@@ -47,7 +37,7 @@ beforeEach(() => {
 describe('ChangeMemberRoleDialogContent', () => {
   beforeEach(() => {
     vi.mocked(useTeamWorkspaceStore().changeMemberRole).mockResolvedValue(
-      undefined
+      undefined,
     )
   })
 
@@ -55,71 +45,77 @@ describe('ChangeMemberRoleDialogContent', () => {
     const { user } = renderDialog('owner')
 
     expect(
-      screen.getByText('workspacePanel.changeRoleDialog.promoteTitle')
+      screen.getByText('workspacePanel.changeRoleDialog.promoteTitle'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('workspacePanel.changeRoleDialog.promoteIntro')
+      screen.getByText('workspacePanel.changeRoleDialog.promoteIntro'),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
 
     await user.click(
       screen.getByRole('button', {
-        name: 'workspacePanel.changeRoleDialog.promoteConfirm'
-      })
+        name: 'workspacePanel.changeRoleDialog.promoteConfirm',
+      }),
     )
 
     expect(useTeamWorkspaceStore().changeMemberRole).toHaveBeenCalledWith(
       'mem-1',
-      'owner'
+      'owner',
     )
     await waitFor(() =>
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-        key: 'change-member-role'
-      })
+        key: 'change-member-role',
+      }),
     )
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'success' })
-    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'success',
+        title: 'workspacePanel.changeRoleDialog.success',
+      }),
+    ])
   })
 
   it('shows demote copy and confirms with Demote to member', async () => {
     const { user } = renderDialog('member')
 
     expect(
-      screen.getByText('workspacePanel.changeRoleDialog.demoteTitle')
+      screen.getByText('workspacePanel.changeRoleDialog.demoteTitle'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('workspacePanel.changeRoleDialog.demoteMessage')
+      screen.getByText('workspacePanel.changeRoleDialog.demoteMessage'),
     ).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'workspacePanel.changeRoleDialog.demoteConfirm'
-      })
+        name: 'workspacePanel.changeRoleDialog.demoteConfirm',
+      }),
     )
 
     expect(useTeamWorkspaceStore().changeMemberRole).toHaveBeenCalledWith(
       'mem-1',
-      'member'
+      'member',
     )
   })
 
   it('keeps the dialog open and toasts on failure', async () => {
     vi.mocked(useTeamWorkspaceStore().changeMemberRole).mockRejectedValue(
-      new Error('boom')
+      new Error('boom'),
     )
     const { user } = renderDialog('owner')
 
     await user.click(
       screen.getByRole('button', {
-        name: 'workspacePanel.changeRoleDialog.promoteConfirm'
-      })
+        name: 'workspacePanel.changeRoleDialog.promoteConfirm',
+      }),
     )
 
     await waitFor(() =>
-      expect(mockToastAdd).toHaveBeenCalledWith(
-        expect.objectContaining({ severity: 'error' })
-      )
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'error',
+          title: 'workspacePanel.changeRoleDialog.error',
+        }),
+      ]),
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
@@ -130,7 +126,7 @@ describe('ChangeMemberRoleDialogContent', () => {
     await user.click(screen.getByRole('button', { name: 'g.cancel' }))
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'change-member-role'
+      key: 'change-member-role',
     })
     expect(useTeamWorkspaceStore().changeMemberRole).not.toHaveBeenCalled()
   })

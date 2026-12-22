@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test'
-
+import { apiKeyAuthFixture } from '@e2e/fixtures/apiKeyAuthFixture'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { ApiSignin } from '@e2e/fixtures/components/ApiSignin'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
 
 declare global {
   interface Window {
@@ -27,7 +27,7 @@ const PARTNER_NODE_DISPLAY_NAME = 'Flux 1.1 [pro] Ultra Image'
  */
 test.describe('Partner nodes run gate (local, signed out)', () => {
   test('replaces Run with "Sign in to run" and opens the partner sign-in dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -36,12 +36,12 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
     await comfyPage.workflow.loadWorkflow(PARTNER_WORKFLOW)
 
     const signInButton = page.getByTestId(
-      TestIds.partnerNodes.signInToRunButton
+      TestIds.partnerNodes.signInToRunButton,
     )
     await expect(signInButton).toBeVisible()
     await expect(page.getByTestId(TestIds.topbar.queueButton)).toHaveCount(0)
     await expect(
-      page.getByTestId(TestIds.partnerNodes.runGateCaption)
+      page.getByTestId(TestIds.partnerNodes.runGateCaption),
     ).toContainText('Partner nodes require an account')
 
     await signInButton.click()
@@ -59,7 +59,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
   })
 
   test('does not auto-queue a gated graph when Run (on change) is already active', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -70,7 +70,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
 
     await comfyPage.workflow.loadWorkflow(PARTNER_WORKFLOW)
     await expect(
-      page.getByTestId(TestIds.partnerNodes.signInToRunButton)
+      page.getByTestId(TestIds.partnerNodes.signInToRunButton),
     ).toBeVisible()
 
     // `promptQueueing` dispatches synchronously inside app.queuePrompt, right
@@ -86,7 +86,7 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
 
     const changed = await page.evaluate(() => {
       const node = window.app!.graph._nodes.find(
-        (n) => n.widgets && n.widgets.length > 0
+        (n) => n.widgets && n.widgets.length > 0,
       )
       const widget = node?.widgets?.[0]
       if (!widget) return false
@@ -103,4 +103,45 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
     const queueAttempts = await page.evaluate(() => window.__promptQueueings)
     expect(queueAttempts).toBe(0)
   })
+})
+
+apiKeyAuthFixture.describe('Partner nodes run gate (local, API key)', () => {
+  apiKeyAuthFixture(
+    'keeps Run while a stored API key is still validating',
+    async ({ comfyPage }) => {
+      const page = comfyPage.page
+      let releaseValidation = () => {}
+      const validation = new Promise<void>((resolve) => {
+        releaseValidation = resolve
+      })
+      await page.route('**/customers', async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        await validation
+        return route.fulfill({ status: 201, json: { id: 'api-key-user-e2e' } })
+      })
+
+      await comfyPage.goto()
+      await comfyPage.waitForAppReady()
+      await comfyPage.workflow.loadWorkflow(PARTNER_WORKFLOW)
+      await comfyPage.nextFrame()
+
+      const signInButton = page.getByTestId(
+        TestIds.partnerNodes.signInToRunButton,
+      )
+      await expect(page.getByTestId(TestIds.topbar.queueButton)).toBeVisible()
+      await expect(signInButton).toHaveCount(0)
+
+      const validationResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/customers') &&
+          response.status() === 201,
+      )
+      releaseValidation()
+      await validationResponse
+      await comfyPage.nextFrame()
+      await expect(page.getByTestId(TestIds.topbar.queueButton)).toBeVisible()
+      await expect(signInButton).toHaveCount(0)
+    },
+  )
 })

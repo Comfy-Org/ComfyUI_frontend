@@ -1,54 +1,53 @@
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const hoisted = vi.hoisted(() => {
-  const context: Record<string, unknown> = {}
-
-  return {
-    context,
-    fetch: vi.fn<typeof fetch>(),
-    getInitConfiguration: vi.fn(),
-    init: vi.fn(),
-    setGlobalContextProperty: vi.fn((key: string, value: unknown) => {
-      context[key] = value
-    })
-  }
-})
-
-vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
-  datadogRum: hoisted
-}))
+vi.mock(import('@datadog/browser-rum'))
 vi.mock(import('./manualRefreshTracker'), () => ({
-  trackUserManualRefresh: vi.fn()
+  trackUserManualRefresh: vi.fn(),
 }))
 
-import { rumBeforeSend } from './datadogRumBeforeSend'
-import { initDatadogRum } from './initDatadogRum'
-import { trackUserManualRefresh } from './manualRefreshTracker'
+async function loadTelemetry() {
+  vi.resetModules()
+  const { datadogRum } = await import('@datadog/browser-rum')
+  const { rumBeforeSend } = await import('./datadogRumBeforeSend')
+  const { initDatadogRum } = await import('./initDatadogRum')
+  const { trackUserManualRefresh } = await import('./manualRefreshTracker')
+  const { getDatadogRum } = await import('@comfyorg/telemetry/rumContext')
+  return {
+    datadogRum,
+    getDatadogRum,
+    initDatadogRum,
+    rumBeforeSend,
+    trackUserManualRefresh,
+  }
+}
 
 describe('initDatadogRum', () => {
   beforeEach(() => {
-    for (const key of Object.keys(hoisted.context)) {
-      delete hoisted.context[key]
-    }
-    hoisted.setGlobalContextProperty.mockImplementation((key, value) => {
-      hoisted.context[key] = value
-    })
-    hoisted.fetch.mockResolvedValue(new Response(null, { status: 503 }))
-    hoisted.getInitConfiguration.mockReturnValue(undefined)
-    vi.stubGlobal('fetch', hoisted.fetch)
+    respondToFetch(
+      { method: 'HEAD' },
+      () => new Response(null, { status: 503 }),
+    )
   })
 
   it.for([
     { hostname: 'cloud.comfy.org', env: 'prod-v2' },
     { hostname: 'stagingcloud.comfy.org', env: 'stg-v2' },
     { hostname: 'testcloud.comfy.org', env: 'test-v2' },
-    { hostname: 'fe-pr-13691.testenvs.comfy.org', env: 'test-v2' }
+    { hostname: 'fe-pr-13691.testenvs.comfy.org', env: 'test-v2' },
   ])(
     'initializes $hostname with the $env environment',
     async ({ hostname, env }) => {
+      const {
+        datadogRum,
+        initDatadogRum,
+        rumBeforeSend,
+        trackUserManualRefresh,
+      } = await loadTelemetry()
+
       await initDatadogRum(hostname)
 
-      expect(hoisted.init).toHaveBeenCalledWith({
+      expect(datadogRum.init).toHaveBeenCalledWith({
         clientToken: 'pub7704486e5b64eb4ff6f62891cda45559',
         applicationId: '041a9897-5516-4b1f-a245-1a9aa6895488',
         site: 'us5.datadoghq.com',
@@ -58,59 +57,70 @@ describe('initDatadogRum', () => {
         beforeSend: rumBeforeSend,
         sessionSampleRate: 100,
         sessionReplaySampleRate: 0,
+        sessionPersistence: ['cookie', 'local-storage', 'memory'],
         trackFeatureFlagsForEvents: [
           'action',
           'vital',
           'long_task',
-          'resource'
+          'resource',
         ],
-        allowedTracingUrls: [expect.any(RegExp)]
+        allowedTracingUrls: [expect.any(RegExp)],
       })
-    }
+      expect(trackUserManualRefresh).toHaveBeenCalledOnce()
+    },
   )
 
-  it('tags canary traffic with its bucket and frontend version', async () => {
+  it('hands the SDK to startup telemetry even on an untracked hostname', async () => {
+    const { datadogRum, getDatadogRum, initDatadogRum } = await loadTelemetry()
+
+    await initDatadogRum('localhost')
+
+    expect(datadogRum.init).not.toHaveBeenCalled()
+    expect(getDatadogRum()).toBe(datadogRum)
+  })
+
+  it('tags traffic with its frontend version and no bucket', async () => {
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
     let resolveProbe: (response: Response) => void
-    hoisted.fetch.mockReturnValue(
+    vi.mocked(fetch).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveProbe = resolve
-      })
+      }),
     )
-    hoisted.init.mockImplementation(() => {
-      expect(hoisted.context).toEqual({
-        bucket: 'canary',
+    vi.mocked(datadogRum.init).mockImplementation(() => {
+      expect(datadogRum.getGlobalContext()).toEqual({
         comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-        version: __COMFYUI_FRONTEND_COMMIT__
+        version: __COMFYUI_FRONTEND_COMMIT__,
       })
     })
 
     const initialization = initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.init).not.toHaveBeenCalled()
+    expect(datadogRum.init).not.toHaveBeenCalled()
     resolveProbe!(
       new Response(null, {
         headers: {
           'X-Frontend-Bucket': 'canary',
-          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__
-        }
-      })
+          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__,
+        },
+      }),
     )
     await initialization
 
-    expect(hoisted.context).toEqual({
-      bucket: 'canary',
+    expect(datadogRum.getGlobalContext()).toEqual({
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
+      version: __COMFYUI_FRONTEND_COMMIT__,
     })
-    expect(hoisted.init).toHaveBeenCalledOnce()
+    expect(datadogRum.init).toHaveBeenCalledOnce()
   })
 
-  it('serializes concurrent initialization', async () => {
+  it('initializes once across concurrent and repeated calls', async () => {
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
     let resolveProbe: (response: Response) => void
-    hoisted.fetch.mockReturnValue(
+    vi.mocked(fetch).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveProbe = resolve
-      })
+      }),
     )
 
     const firstInitialization = initDatadogRum('cloud.comfy.org')
@@ -118,140 +128,117 @@ describe('initDatadogRum', () => {
 
     resolveProbe!(
       new Response(null, {
-        headers: {
-          'X-Frontend-Bucket': 'canary',
-          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__
-        }
-      })
+        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ },
+      }),
     )
     await Promise.all([firstInitialization, secondInitialization])
-
-    expect(hoisted.fetch).toHaveBeenCalledOnce()
-    expect(hoisted.init).toHaveBeenCalledOnce()
-    expect(hoisted.context).toEqual({
-      bucket: 'canary',
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
-    })
-  })
-
-  it('defaults the bucket to stable and tracks its frontend version', async () => {
-    hoisted.fetch.mockResolvedValue(
-      new Response(null, {
-        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ }
-      })
-    )
-
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.context).toEqual({
-      bucket: 'stable',
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(datadogRum.init).toHaveBeenCalledOnce()
+    expect(datadogRum.getGlobalContext()).toEqual({
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
+      version: __COMFYUI_FRONTEND_COMMIT__,
     })
   })
 
   it('leaves traffic unclassified when the frontend version is absent', async () => {
-    hoisted.fetch.mockResolvedValue(
-      new Response(null, {
-        headers: { 'X-Frontend-Bucket': 'canary' }
-      })
-    )
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null))
 
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.context).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+    expect(datadogRum.getGlobalContext()).toEqual({
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
   })
 
   it('leaves traffic unclassified when the probe reaches another version', async () => {
-    hoisted.fetch.mockResolvedValue(
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
+    vi.mocked(fetch).mockResolvedValueOnce(
       new Response(null, {
-        headers: {
-          'X-Frontend-Bucket': 'stable',
-          'X-Frontend-Version': 'another-frontend-commit'
-        }
-      })
+        headers: { 'X-Frontend-Version': 'another-frontend-commit' },
+      }),
     )
 
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.context).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+    expect(datadogRum.getGlobalContext()).toEqual({
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
   })
 
   it('leaves traffic unclassified when the header probe fails', async () => {
-    hoisted.fetch.mockResolvedValue(new Response(null, { status: 503 }))
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
 
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.context).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+    expect(datadogRum.getGlobalContext()).toEqual({
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
-    expect(hoisted.init).toHaveBeenCalledOnce()
+    expect(datadogRum.init).toHaveBeenCalledOnce()
   })
 
   it('initializes RUM when the header probe rejects', async () => {
-    hoisted.fetch.mockRejectedValue(new Error('network error'))
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('network error'))
 
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.context).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+    expect(datadogRum.getGlobalContext()).toEqual({
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
-    expect(hoisted.init).toHaveBeenCalledOnce()
+    expect(datadogRum.init).toHaveBeenCalledOnce()
   })
 
   it('initializes RUM when the header probe times out', async () => {
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
     const abortController = new AbortController()
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(abortController.signal)
-    hoisted.fetch.mockImplementation(
+    vi.mocked(fetch).mockImplementation(
       (_input, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
             reject(new DOMException('Timed out', 'AbortError'))
           })
-        })
+        }),
     )
 
     const initialization = initDatadogRum('cloud.comfy.org')
     abortController.abort()
     await initialization
 
-    expect(hoisted.context).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+    expect(datadogRum.getGlobalContext()).toEqual({
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
-    expect(hoisted.init).toHaveBeenCalledOnce()
+    expect(datadogRum.init).toHaveBeenCalledOnce()
   })
 
   it.for([
     'localhost',
     'testenvs.comfy.org',
     'eviltestenvs.comfy.org',
-    'preview.testenvs.comfy.org.example.com'
+    'preview.testenvs.comfy.org.example.com',
   ])('does not initialize on unknown hostname %s', async (hostname) => {
+    const { datadogRum, initDatadogRum, trackUserManualRefresh } =
+      await loadTelemetry()
+
     await initDatadogRum(hostname)
 
-    expect(hoisted.init).not.toHaveBeenCalled()
+    expect(datadogRum.init).not.toHaveBeenCalled()
+    expect(trackUserManualRefresh).not.toHaveBeenCalled()
   })
 
-  it('does not initialize twice', async () => {
-    hoisted.getInitConfiguration.mockReturnValue({})
+  it('does not initialize an SDK that is already initialized', async () => {
+    const { datadogRum, initDatadogRum } = await loadTelemetry()
+    vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
+      applicationId: 'initialized',
+      clientToken: 'initialized',
+    })
 
     await initDatadogRum('cloud.comfy.org')
 
-    expect(hoisted.init).not.toHaveBeenCalled()
-  })
-
-  it('tracks manual refreshes only once RUM is initialized', async () => {
-    await initDatadogRum('localhost')
-
-    expect(vi.mocked(trackUserManualRefresh)).not.toHaveBeenCalled()
-
-    await initDatadogRum('cloud.comfy.org')
-
-    expect(vi.mocked(trackUserManualRefresh)).toHaveBeenCalledOnce()
+    expect(datadogRum.init).not.toHaveBeenCalled()
   })
 })

@@ -1,52 +1,65 @@
 <template>
-  <div v-if="renderError" class="node-error p-2 text-sm text-red-500">
+  <div v-if="renderError" class="node-error p-2 text-sm text-destructive">
     {{ st('nodeErrors.render', 'Node Render Error') }}
   </div>
   <div
     v-else
+    ref="nodeRef"
     tabindex="0"
     :data-node-id="nodeData.id"
     :data-collapsed="isCollapsed || undefined"
+    :data-emphasized="isEmphasized || undefined"
     :data-ghost="nodeData.flags?.ghost || undefined"
+    :data-node-type="nodeData.type"
+    :data-mode="stateAttributes.mode"
+    :data-translucent="nodeOpacity < 1 || undefined"
+    :data-executing="stateAttributes.executing"
+    :data-error="stateAttributes.error"
     :class="
       cn(
-        'group/node lg-node absolute isolate touch-none text-xs',
+        'group/node lg-node absolute isolate touch-none text-xs text-node-foreground',
         'flex flex-col contain-layout contain-style',
-        isLightTheme
-          ? 'drop-shadow-md drop-shadow-black/15'
-          : 'drop-shadow-xl drop-shadow-black/40',
+        isTransparentHeaderless ? 'drop-shadow-lg' : ['shadow-xl', shapeClass],
+        'outline-none',
         isRerouteNode
           ? 'h-(--node-height)'
-          : 'min-h-(--node-height) min-w-(--min-node-width)',
+          : compactHeader
+            ? 'w-max max-w-(--collapsed-node-max-width)'
+            : 'min-h-(--node-height) min-w-(--min-node-width)',
         cursorClass,
-        isSelected && 'outline-node-component-outline',
-        executing && 'outline-node-stroke-executing',
         shouldHandleNodePointerEvents &&
           !nodeData.flags?.ghost &&
           !isGhostPlacing
           ? 'pointer-events-auto'
-          : 'pointer-events-none'
+          : 'pointer-events-none',
       )
     "
     :style="{
       ...nodeSizeStyle,
-      '--min-node-width': `${MIN_NODE_WIDTH}px`,
-      transform: `translate(${position.x ?? 0}px, ${(position.y ?? 0) - LiteGraph.NODE_TITLE_HEIGHT}px)`,
+      '--min-node-width': `${minNodeWidth}px`,
+      '--collapsed-node-max-width': `${MIN_NODE_WIDTH}px`,
+      transform: nodeTransform,
       zIndex: zIndex,
-      opacity: nodeOpacity
+      opacity: Math.min(nodeOpacity, OPACITY_THAT_KEEPS_NODE_COMPOSITED),
     }"
     :inert="isGhostPlacing"
-    v-bind="remainingPointerHandlers"
-    @pointerdown="nodeOnPointerdown"
+    v-bind="pointerHandlers"
     @wheel="handleWheel"
     @contextmenu="handleContextMenu"
     @dragover.prevent="handleDragOver"
     @dragleave="handleDragLeave"
     @drop="handleDrop"
   >
+    <NodeBadges
+      v-if="!isRerouteNode && !isTransparentHeaderless"
+      v-bind="badges"
+      class="absolute right-0 bottom-full"
+      :style="badgesStyle"
+    />
     <AppOutput
       v-if="
-        lgraphNode?.constructor?.nodeData?.output_node &&
+        lgraphNode &&
+        nodeDefinition(lgraphNode)?.output_node &&
         isSelectOutputsMode &&
         nodeData.mode === LGraphEventMode.ALWAYS &&
         !hasAnyError
@@ -54,268 +67,336 @@
       :id="nodeId"
     />
     <div
-      v-if="isSelected || executing"
       data-testid="node-state-outline-overlay"
       :class="
         cn(
-          'pointer-events-none absolute z-0 border-3 outline-none',
+          'pointer-events-none absolute z-0 outline-offset-2 group-focus-visible/node:block group-focus-visible/node:[outline-style:auto]',
           selectionShapeClass,
           hasAnyError ? '-inset-1.75' : '-inset-0.75',
-          isSelected
-            ? 'border-node-component-outline'
-            : 'border-node-stroke-executing'
+          isEmphasized || executing ? 'block border-3' : 'hidden',
+          isEmphasized ? 'border-foreground' : executing && 'border-primary',
         )
       "
     />
     <div
-      data-testid="node-inner-wrapper"
       :class="
         cn(
-          'flex flex-1 flex-col bg-node-component-header-surface',
-          'w-(--node-width)',
-          !isRerouteNode && 'min-w-(--min-node-width)',
-          shapeClass,
-          hasAnyError && 'ring-4 ring-destructive-background',
-          bypassed && bypassOverlayClass,
-          muted && mutedOverlayClass,
-          isDraggingOver && 'bg-primary-500/10 ring-4 ring-primary-500'
+          'relative flex flex-1 flex-col',
+          !isCollapsed && 'transform-[translate(0)] [clip-path:inset(-16px)]',
         )
       "
-      :style="{
-        '--component-node-background': applyLightThemeColor(nodeData.bgcolor),
-        backgroundColor: applyLightThemeColor(nodeData?.color)
-      }"
     >
       <div
-        v-if="displayHeader"
-        class="relative flex flex-col items-center justify-center"
-      >
-        <template v-if="isCollapsed">
-          <SlotConnectionDot
-            v-if="hasInputs"
-            multi
-            class="absolute left-0 -translate-x-1/2"
-          />
-          <SlotConnectionDot
-            v-if="nodeData.outputs.length"
-            multi
-            class="absolute right-0 translate-x-1/2"
-          />
-          <NodeSlots :node-data unified />
-        </template>
-        <NodeHeader
-          :node-data
-          :collapsed="isCollapsed"
-          :price-badges="badges.pricing"
-          @collapse="handleCollapse"
-          @update:title="handleHeaderTitleUpdate"
-        />
-      </div>
-
-      <div
-        v-if="isCollapsed && executing && progress !== undefined"
+        data-testid="node-inner-wrapper"
+        data-part="node-frame"
         :class="
           cn(
-            'absolute inset-x-4 -bottom-px translate-y-1/2 rounded-full',
-            progressClasses
+            'flex flex-1 flex-col bg-node-header',
+            'w-(--node-width)',
+            !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
+            shapeClass,
+            hasAnyError && 'ring-4',
+            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
+              'ring-warning',
+            errorSeverity === 'error' && 'ring-destructive',
+            bypassed && bypassOverlayClass,
+            muted && mutedOverlayClass,
+            isDraggingOver && 'bg-primary/10 ring-4 ring-primary',
           )
         "
-        :style="{ width: `${Math.min(progress * 100, 100)}%` }"
-      />
-
-      <template v-if="!isCollapsed && isRerouteNode">
-        <NodeSlots :node-data />
-      </template>
-
-      <template v-else-if="!isCollapsed">
-        <div class="relative">
-          <div
-            v-if="executing && progress !== undefined"
-            :class="
-              cn(
-                'absolute inset-x-0 top-1/2 -translate-y-1/2',
-                !!(progress < 1) && 'rounded-r-full',
-                progressClasses
-              )
+        :style="{
+          '--node': themeStore.toNodeColor(nodeData.bgcolor),
+          '--component-node-background': 'var(--node)',
+          backgroundColor: themeStore.toNodeColor(nodeData?.color),
+        }"
+      >
+        <div
+          v-if="displayHeader"
+          class="relative flex flex-col items-center justify-center"
+        >
+          <template v-if="isCollapsed">
+            <SlotConnectionDot
+              v-if="hasInputs"
+              multi
+              class="absolute left-0 -translate-x-1/2"
+            />
+            <SlotConnectionDot
+              v-if="nodeData.outputs.length"
+              multi
+              class="absolute right-0 translate-x-1/2"
+            />
+            <NodeSlots :node-data unified />
+          </template>
+          <NodeHeader
+            :node-data
+            :collapsed="isCollapsed"
+            :show-missing-warning="
+              errorSeverity === 'missing' && !showErrorsTabEnabled
             "
-            :style="{ width: `${Math.min(progress * 100, 100)}%` }"
+            :title-buttons
+            @collapse="handleCollapse"
+            @resize="
+              (event, onDrag) =>
+                handleResizePointerDown(
+                  event,
+                  'NW',
+                  onDrag,
+                  CanvasPointer.maxClickDrift,
+                )
+            "
+            @update:title="handleHeaderTitleUpdate"
+            @title-button-click="handleTitleButtonClick"
           />
         </div>
 
-        <div
-          :class="
-            cn(
-              'flex flex-1 flex-col gap-1 bg-component-node-background pt-1 pb-3',
-              bodyRoundingClass
-            )
-          "
-          :data-testid="`node-body-${nodeData.id}`"
-        >
+        <NodeProgressBar
+          v-if="isCollapsed && executing && progress !== undefined"
+          :progress
+          collapsed
+        />
+
+        <template v-if="!isCollapsed && isRerouteNode">
           <NodeSlots :node-data />
+        </template>
 
-          <NodeWidgets
-            v-if="hasRenderableWidgets"
-            :node-data
-            :widget-ids="renderedWidgetIds"
-          />
+        <template v-else-if="!isCollapsed">
+          <div v-if="executing && progress !== undefined" class="relative">
+            <NodeProgressBar :progress />
+          </div>
 
-          <div v-if="hasCustomContent" class="flex min-h-0 flex-1 flex-col">
-            <NodeContent v-if="nodeMedia" :node-data :media="nodeMedia" />
-            <NodeContent
-              v-for="preview in promotedPreviews"
-              :key="`${preview.sourceNodeId}-${preview.sourceWidgetName}`"
+          <div
+            :class="cn('flex flex-1 flex-col bg-node', bodyRoundingClass)"
+            :style="{
+              rowGap: `${VUE_NODE_BODY.gap}px`,
+              paddingTop: `${VUE_NODE_BODY.paddingTop}px`,
+              paddingBottom: `${VUE_NODE_BODY.paddingBottom}px`,
+            }"
+            :data-testid="`node-body-${nodeData.id}`"
+            data-part="node-body"
+          >
+            <NodeSlots :node-data />
+
+            <NodeWidgets
+              v-if="hasRenderableWidgets"
               :node-data
-              :media="preview"
+              :processed-widget-model
+            />
+
+            <div
+              v-for="(region, index) in mediaRegions"
+              :key="region.name"
+              :data-media-region="region.name"
+              :data-media-fills-node="
+                mediaRegions.length === 1 && region.fills && !hasExpandingWidget
+                  ? ''
+                  : undefined
+              "
+              :class="
+                cn(
+                  'relative flex min-h-0 flex-col',
+                  region.height !== undefined
+                    ? 'grid shrink-0'
+                    : region.fills
+                      ? 'flex-1'
+                      : 'shrink-0',
+                  region.height === undefined &&
+                    region.growsIntoLeftover &&
+                    'grow',
+                )
+              "
+              :style="
+                region.height === undefined
+                  ? undefined
+                  : { gridTemplateRows: userHeightTrack(region.height) }
+              "
+            >
+              <div
+                v-if="region.media.type === 'preview'"
+                class="flex min-h-0 flex-1 flex-col"
+              >
+                <LivePreview :image-url="region.media.url" />
+              </div>
+              <NodeContent
+                v-else
+                :node-id
+                :media="region.media"
+                :full-resolution="nodeData.flags.fullResolutionPreview"
+                :sole-image="hasSoleImage"
+              />
+              <GrowableRegionHandle
+                :name="region.name"
+                :label="
+                  mediaRegions.length > 1
+                    ? t('g.resizeNumberedPreviewHeight', { index: index + 1 })
+                    : t('g.resizePreviewHeight')
+                "
+              />
+            </div>
+            <LivePreview
+              v-if="shouldShowPreviewImg && !lgraphNode?.isSubgraphNode()"
+              :image-url="latestPreviewUrl"
             />
           </div>
-          <LivePreview
-            v-if="shouldShowPreviewImg && !lgraphNode?.isSubgraphNode()"
-            :image-url="latestPreviewUrl"
-          />
-          <NodeBadges
-            v-if="!isTransparentHeaderless"
-            v-bind="badges"
-            :pricing="undefined"
-            class="mt-auto"
-          />
-        </div>
+        </template>
+      </div>
+      <NodeFooter
+        v-if="!isRerouteNode"
+        :is-subgraph="!!lgraphNode?.isSubgraphNode()"
+        :error-severity="errorSeverity"
+        :show-errors-tab-enabled="showErrorsTabEnabled"
+        :show-advanced-inputs-button="showAdvancedInputsButton"
+        :show-advanced-state="!!nodeData.showAdvanced"
+        :header-color="themeStore.toNodeColor(nodeData?.color)"
+        :shape="nodeData.shape"
+        @enter-subgraph="handleEnterSubgraph"
+        @open-errors="handleOpenErrors"
+        @toggle-advanced="handleToggleAdvanced"
+      />
+      <template
+        v-if="
+          !isCollapsed &&
+          !isRerouteNode &&
+          nodeData.resizable !== false &&
+          !isSelectMode
+        "
+      >
+        <NodeResizeHandle
+          v-for="handle in RESIZE_HANDLES"
+          :key="handle.corner"
+          :handle
+          @resize="handleResizePointerDown"
+          @fit="fitToContent({ widen: true })"
+        />
       </template>
     </div>
-    <NodeFooter
-      v-if="!isRerouteNode"
-      :is-subgraph="!!lgraphNode?.isSubgraphNode()"
-      :has-any-error="hasAnyError"
-      :show-errors-tab-enabled="showErrorsTabEnabled"
-      :show-advanced-inputs-button="showAdvancedInputsButton"
-      :show-advanced-state="!!nodeData.showAdvanced"
-      :header-color="applyLightThemeColor(nodeData?.color)"
-      :shape="nodeData.shape"
-      @enter-subgraph="handleEnterSubgraph"
-      @open-errors="handleOpenErrors"
-      @toggle-advanced="handleToggleAdvanced"
-    />
-    <template
-      v-if="
-        !isCollapsed &&
-        !isRerouteNode &&
-        nodeData.resizable !== false &&
-        !isSelectMode
-      "
-    >
-      <div
-        v-for="handle in RESIZE_HANDLES"
-        :key="handle.corner"
-        role="button"
-        :data-corner="handle.corner"
-        :aria-label="t(handle.i18nKey)"
-        :class="
-          cn(
-            baseResizeHandleClasses,
-            handle.positionClasses,
-            handle.cursorClass,
-            'group-hover/node:opacity-100'
-          )
-        "
-        @pointerdown.stop="handleResizePointerDown($event, handle.corner)"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 12 12"
-          :class="cn('absolute size-2/5', handle.svgPositionClasses)"
-          :style="
-            handle.svgTransform ? { transform: handle.svgTransform } : undefined
-          "
-        >
-          <path
-            d="M11 1L1 11M11 6L6 11"
-            stroke="var(--color-muted-foreground)"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </div>
-    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type {
+  CompassCorners,
+  Size2D,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
+import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onErrorCaptured, ref } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onErrorCaptured,
+  provide,
+  ref,
+  shallowReactive,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { NodeState } from '@/types/nodeState'
-import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
+import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import type { CompassCorners } from '@/lib/litegraph/src/interfaces'
-import {
-  LGraphCanvas,
-  LGraphEventMode,
-  LiteGraph
-} from '@/lib/litegraph/src/litegraph'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
+import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { TitleMode } from '@/lib/litegraph/src/types/globalEnums'
+import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@/platform/telemetry'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
-import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
-import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
+import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
+import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
+import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
 import { useNodePointerInteractions } from '@/renderer/extensions/vueNodes/composables/useNodePointerInteractions'
-import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables/usePartitionedBadges'
-import { useVueElementTracking } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
+import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
+import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeExecutionState } from '@/renderer/extensions/vueNodes/execution/useNodeExecutionState'
-import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
+import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
+import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
+import {
+  growableRegionsKey,
+  useGrowableRegions,
+  userHeightTrack,
+} from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
+import type {
+  BodyItem,
+  VueNodeBodyLayout,
+} from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import {
+  layoutVueNodeBody,
+  VUE_NODE_BODY,
+} from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import { useLiveInputImage } from '@/renderer/extensions/vueNodes/preview/useLiveInputImage'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
-  shouldHideLinkedCoreMediaInputPreview
+  shouldHideLinkedCoreMediaInputPreview,
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
-import { nonWidgetedInputs } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import { nodeHasError } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 import {
-  applyLightThemeColor,
-  shapeVariantClass
-} from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
-import { app } from '@/scripts/app'
+  isAdvancedSocketInput,
+  nonWidgetedInputs,
+} from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
+import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
+import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
+import { useApp } from '@/scripts/appInstance'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useColorPaletteStore } from '@/stores/workspace/colorPaletteStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
-import { isVideoOutput } from '@/utils/litegraphUtil'
+import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
 import {
   getNodeByLocatorId,
   locatorIdFromState,
-  subgraphIdFromState
 } from '@/utils/graphTraversalUtil'
-import { cn } from '@comfyorg/tailwind-utils'
-import { toNodeId } from '@/types/nodeId'
-import { isTransparent } from '@/utils/colorUtil'
+import { isVideoOutput } from '@/utils/litegraphUtil'
 
-import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
-
-import { RESIZE_HANDLES } from '../interactions/resize/resizeHandleConfig'
-import { useNodeResize } from '../interactions/resize/useNodeResize'
+import GrowableRegionHandle from './GrowableRegionHandle.vue'
+import {
+  IMAGE_PREVIEW_HEIGHT_RESERVE,
+  NODE_CONTENT_GAP,
+} from './imagePreviewLayout'
 import LivePreview from './LivePreview.vue'
 import NodeContent from './NodeContent.vue'
-import NodeHeader from './NodeHeader.vue'
 import NodeFooter from './NodeFooter.vue'
+import NodeHeader from './NodeHeader.vue'
+import NodeProgressBar from './NodeProgressBar.vue'
+import NodeResizeHandle from './NodeResizeHandle.vue'
 import NodeSlots from './NodeSlots.vue'
 import NodeWidgets from './NodeWidgets.vue'
 
@@ -327,47 +408,73 @@ const { t } = useI18n()
 
 const { isSelectMode, isSelectOutputsMode } = useAppMode()
 const settingStore = useSettingStore()
-const colorPaletteStore = useColorPaletteStore()
-const isLightTheme = computed(
-  () => !!colorPaletteStore.completedActivePalette.light_theme
-)
+const themeStore = useThemeStore()
 
 const { handleNodeCollapse, handleNodeTitleUpdate, handleNodeRightClick } =
   useNodeEventHandlers()
-const { bringNodeToFront } = useNodeZIndex()
 
 const nodeId = computed(() => nodeData.id)
 
-useVueElementTracking(nodeId.value, 'node')
-
 const canvasStore = useCanvasStore()
+const executionErrorStore = useExecutionErrorStore()
+const transformState = useTransformState()
 
-const { selectedNodeIds, isGhostPlacing } = storeToRefs(useCanvasStore())
-const isSelected = computed(() => {
-  return selectedNodeIds.value.has(nodeId.value)
+const { isGhostPlacing } = storeToRefs(useCanvasStore())
+const isEmphasized = computed(() => {
+  const graph = canvasStore.currentGraph
+  return isNodeEmphasized(graph ? graphScopeOf(graph) : undefined, nodeId.value)
 })
 
 const nodeLocatorId = computed(
-  () => locatorIdFromState(nodeData, canvasStore.rootGraphId) ?? undefined
+  () => locatorIdFromState(nodeData, canvasStore.rootGraphId) ?? undefined,
 )
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
-const hasAnyError = computed(() =>
-  nodeHasError(nodeData, canvasStore.rootGraphId, lgraphNode.value)
+const errorSeverity = computed(() =>
+  getNodeErrorSeverity(
+    nodeData,
+    executionErrorStore.viewedDiagnostics,
+    lgraphNode.value,
+  ),
 )
 
+const hasAnyError = computed(() => errorSeverity.value !== 'none')
+
 const showErrorsTabEnabled = computed(() =>
-  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
+  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),
 )
 
 const displayHeader = computed(() => nodeData.titleMode !== TitleMode.NO_TITLE)
+const themeTokens = computed(() => themeStore.activeTheme.cssTokens)
+const bodyTop = computed(
+  () =>
+    (displayHeader.value
+      ? themePx(themeTokens.value, 'node-header-height')
+      : 0) - LiteGraph.NODE_TITLE_HEIGHT,
+)
 
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
 
 const isCollapsed = computed(() => nodeData.flags?.collapsed ?? false)
+const compactHeader = computed(
+  () =>
+    isCollapsed.value &&
+    displayHeader.value &&
+    !isRerouteNode.value &&
+    !nodeData.showAdvanced &&
+    !(hasAnyError.value && showErrorsTabEnabled.value),
+)
 const bypassed = computed(
-  (): boolean => nodeData.mode === LGraphEventMode.BYPASS
+  (): boolean => nodeData.mode === LGraphEventMode.BYPASS,
 )
 const muted = computed((): boolean => nodeData.mode === LGraphEventMode.NEVER)
+
+const stateAttributes = computed(() => ({
+  mode: bypassed.value ? 'bypass' : muted.value ? 'muted' : undefined,
+  executing: executing.value ? '' : undefined,
+  error: hasAnyError.value ? errorSeverity.value : undefined,
+}))
+
+const OPACITY_THAT_KEEPS_NODE_COMPOSITED = 0.999
 
 const nodeOpacity = computed(() => {
   const globalOpacity = settingStore.get('Comfy.Node.Opacity') ?? 1
@@ -385,7 +492,8 @@ const nodeOpacity = computed(() => {
 const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
 
 // Use canvas interactions for proper wheel event handling and pointer event capture control
-const { handleWheel, shouldHandleNodePointerEvents } = useCanvasInteractions()
+const { handleWheel, forwardEventToCanvas, shouldHandleNodePointerEvents } =
+  useCanvasInteractions()
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)
@@ -399,37 +507,71 @@ onErrorCaptured((error) => {
 
 const { position, size, zIndex } = useNodeLayout(() => nodeData.id)
 
+const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
+useMountedNodeSize(
+  nodeRef,
+  () => nodeId.value,
+  () => nodeData.type,
+  (element) =>
+    canResizeNode.value
+      ? { minAt: minimumSizeAt(element), requestedSize }
+      : undefined,
+)
+const nodeTransform = computed(
+  () =>
+    `translate(${position.value.x ?? 0}px, ${(position.value.y ?? 0) - LiteGraph.NODE_TITLE_HEIGHT}px)`,
+)
+const { setTransform: setDraggedTransform, releaseTransform } =
+  useCompositedTransform(nodeRef)
+
+watch(nodeTransform, (transform) => {
+  if (layoutStore.isDraggingVueNodes.value) setDraggedTransform(transform)
+})
+watch(layoutStore.isDraggingVueNodes, (isDragging) => {
+  if (!isDragging) releaseTransform()
+})
+
+const growable = useGrowableRegions({
+  regionId: (name) => {
+    const graphId = canvasStore.rootGraphId
+    const bareNodeId = stripGraphPrefix(nodeData.id)
+    if (!graphId || !bareNodeId || name === soleGrowableWidget.value) return
+    const id = widgetId(graphId, bareNodeId, name)
+    return isWidgetId(id) ? id : undefined
+  },
+  resizeNode: resizeNodeTo,
+  onCommit: () =>
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState(),
+})
+const mediaUserHeight = computed(() =>
+  growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET),
+)
+
+const imageSharesNodeWithWidgets = computed(
+  () => nodeMedia.value?.type === 'image' && hasExpandingWidget.value,
+)
+
+const imagePreviewGrowth = computed(() => {
+  if (!imageSharesNodeWithWidgets.value) return 0
+  return mediaUserHeight.value === undefined
+    ? IMAGE_PREVIEW_HEIGHT_RESERVE
+    : mediaUserHeight.value + NODE_CONTENT_GAP
+})
+
 const nodeSizeStyle = computed(() =>
   isCollapsed.value
     ? {}
     : {
         '--node-width': `${size.value.width}px`,
-        '--node-height': `${size.value.height + LiteGraph.NODE_TITLE_HEIGHT}px`
-      }
+        '--node-height': `${size.value.height + LiteGraph.NODE_TITLE_HEIGHT + imagePreviewGrowth.value}px`,
+      },
 )
 
-const { pointerHandlers } = useNodePointerInteractions(() => nodeData)
-const { onPointerdown, ...remainingPointerHandlers } = pointerHandlers
-const { startDrag } = useNodeDrag()
+const { pointerHandlers, isDragging } = useNodePointerInteractions(
+  () => nodeData,
+)
+useNodeMouseCallbacks(() => nodeData.id, nodeRef)
 const badges = usePartitionedBadges(nodeData)
-
-async function nodeOnPointerdown(event: PointerEvent) {
-  const node = resolveLGraphNode()
-  if (event.altKey && node) {
-    const result = LGraphCanvas.cloneNodes([node])
-    if (result?.created.length) {
-      const [newNode] = result.created
-      const newNodeId =
-        typeof newNode.id === 'number' ? toNodeId(newNode.id) : newNode.id
-      startDrag(event, newNodeId)
-      layoutStore.isDraggingVueNodes.value = true
-      await nextTick()
-      bringNodeToFront(newNodeId)
-      return
-    }
-  }
-  onPointerdown(event)
-}
 
 // Handle right-click context menu
 const handleContextMenu = (event: MouseEvent) => {
@@ -437,100 +579,215 @@ const handleContextMenu = (event: MouseEvent) => {
   event.stopPropagation()
 
   // First handle the standard right-click behavior (selection)
-  handleNodeRightClick(event as PointerEvent, nodeData.id)
+  handleNodeRightClick(event, nodeData.id)
 
   // Show the node options menu at the cursor position
-  showNodeOptions(event)
+  showNodeOptions(event, { nodeId: nodeData.id })
 }
 
-const baseResizeHandleClasses =
-  'absolute h-5 w-5 opacity-0 pointer-events-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/40 touch-none'
+function requestedSize({ width, height }: Size2D): Size2D {
+  return {
+    width,
+    height: removeNodeTitleHeight(height) - imagePreviewGrowth.value,
+  }
+}
+
+function resizeNodeTo(
+  height: number,
+  width = size.value.width,
+  position?: { x: number; y: number },
+) {
+  const node = resolveLGraphNode()
+  if (!node) return
+  resizeNodeLayout(node, requestedSize({ width, height }), {
+    position,
+    source: LayoutSource.Vue,
+  })
+}
+
+const canResizeNode = computed(
+  () =>
+    !isCollapsed.value &&
+    !isRerouteNode.value &&
+    nodeData.resizable !== false &&
+    !nodeData.flags?.pinned &&
+    !isSelectMode.value &&
+    shouldHandleNodePointerEvents.value,
+)
+
+function minimumSizeAt(element: HTMLElement) {
+  return (width: number) =>
+    measureNodeMinimum(element, width, {
+      scale: transformState.camera.z,
+      rowSlack: bodyLayout.value?.slack ?? 0,
+    })
+}
+
+provide(growableRegionsKey, {
+  heightOf: growable.heightOf,
+  handle: computed(() => (canResizeNode.value ? growable.handle : undefined)),
+})
+
+function fitToContent(options: { widen: boolean }) {
+  const nodeElement = nodeRef.value
+  if (!nodeElement || !canResizeNode.value) return
+  const sole = soleGrowableWidget.value
+  if (sole)
+    return growable.resetWidget(
+      nodeElement,
+      sole,
+      growableMinHeight(sole),
+      options,
+    )
+  const expanding = expandingWidget.value
+  const textWidget =
+    expanding && growable.heightOf(expanding) === undefined
+      ? { name: expanding, minHeight: growableMinHeight(expanding) }
+      : undefined
+  if (mediaRegions.value.length)
+    return growable.fitNode(nodeElement, { ...options, textWidget })
+  if (
+    textWidget &&
+    growable.fitWidgetText(nodeElement, textWidget.name, textWidget.minHeight)
+  )
+    return
+  const layout = bodyLayout.value
+  if (layout && !fillsWithUnsizedRow()) {
+    resizeNodeTo(
+      layout.minBodyHeight +
+        bodyTop.value +
+        footerOverhang.value +
+        LiteGraph.NODE_TITLE_HEIGHT,
+    )
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  } else growable.fitNode(nodeElement, options)
+}
+onBeforeUnmount(
+  registerNodeHeightFit(nodeData.id, () => fitToContent({ widen: false })),
+)
+
+function fillsWithUnsizedRow() {
+  return (widgetItems.value?.() ?? []).some(
+    (item) =>
+      item.kind === 'control' &&
+      item.growable &&
+      !item.sizing &&
+      item.userHeight === undefined,
+  )
+}
 
 const { startResize } = useNodeResize((result) => {
   if (isCollapsed.value) return
-  const node = resolveLGraphNode()
-  if (!node) return
-
-  resizeNodeLayout(
-    node,
-    {
-      width: Math.max(result.size.width, MIN_NODE_WIDTH),
-      height: removeNodeTitleHeight(result.size.height)
-    },
-    {
-      position: result.position,
-      source: LayoutSource.Vue
-    }
+  resizeNodeTo(
+    result.size.height,
+    Math.max(result.size.width, minNodeWidth.value),
+    result.position,
   )
 })
 
 const handleResizePointerDown = (
   event: PointerEvent,
-  corner: CompassCorners
+  corner: CompassCorners,
+  onDrag?: () => void,
+  clickTolerance = 0,
 ) => {
-  if (event.button !== 0) return
-  if (!shouldHandleNodePointerEvents.value) return
-  if (nodeData.flags?.pinned) return
-  if (nodeData.resizable === false) return
-  startResize(event, corner)
+  if (event.button !== 0 || !canResizeNode.value) return
+  if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
+    forwardEventToCanvas(event)
+    return
+  }
+  const element = nodeRef.value
+  if (element)
+    startResize(event, corner, {
+      element,
+      position: position.value,
+      minAt: minimumSizeAt(element),
+      snapItem: resolveLGraphNode() ?? undefined,
+      onDrag,
+      clickTolerance,
+    })
 }
 
-// Check if node has custom content (like image/video outputs)
-const hasCustomContent = computed(() => {
-  if (promotedPreviews.value.length > 0) return true
-  return !!nodeMedia.value && nodeMedia.value.urls.length > 0
-})
+const displayedMedia = computed(() =>
+  nodeMedia.value?.items.length ? nodeMedia.value : liveInputImage.value,
+)
 
-// Computed classes and conditions for better reusability
-const progressClasses = 'h-2 bg-primary-500 transition-all duration-300'
+const mediaRegions = computed(() => [
+  ...(displayedMedia.value
+    ? [
+        {
+          name: CANVAS_IMAGE_PREVIEW_WIDGET,
+          media: displayedMedia.value,
+          height: mediaUserHeight.value,
+          fills: !imageSharesNodeWithWidgets.value,
+          growsIntoLeftover: !widgetTakesSpareHeight.value,
+        },
+      ]
+    : []),
+  ...promotedPreviews.value.map((media) => ({
+    name: media.name,
+    media,
+    height: growable.heightOf(media.name),
+    fills: true,
+    growsIntoLeftover: false,
+  })),
+])
+
+const hasSoleImage = computed(
+  () =>
+    mediaRegions.value.reduce(
+      (count, { media }) =>
+        count + (media.type === 'image' ? media.items.length : 0),
+      0,
+    ) === 1,
+)
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,
   {
-    isCollapsed
-  }
+    isCollapsed,
+  },
 )
 
 const cursorClass = computed(() => {
   if (nodeData.flags?.pinned) return 'cursor-default'
-  return layoutStore.isDraggingVueNodes.value
-    ? 'cursor-grabbing'
-    : 'cursor-grab'
+  return isDragging.value ? 'cursor-grabbing' : 'cursor-grab'
 })
 
 const bodyRoundingClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: '',
-    card: 'rounded-br-xl',
-    default: 'rounded-b-xl'
-  })
+    card: 'rounded-br-(--node-radius)',
+    default: 'rounded-b-(--node-radius)',
+  }),
 )
 
 const shapeClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: '',
-    card: 'rounded-tl-xl rounded-br-xl',
-    default: 'rounded-xl'
-  })
+    card: 'rounded-tl-(--node-radius) rounded-br-(--node-radius)',
+    default: 'rounded-(--node-radius)',
+  }),
 )
 
 const isTransparentHeaderless = computed(
   () =>
     !displayHeader.value &&
     !!nodeData.bgcolor &&
-    isTransparent(nodeData.bgcolor)
+    isTransparent(nodeData.bgcolor),
 )
 
 const selectionShapeClass = computed(() => {
   if (isTransparentHeaderless.value) return 'border-0'
 
-  const isExpanded = hasAnyError.value
   return shapeVariantClass(nodeData.shape, {
     box: '',
-    card: isExpanded
-      ? 'rounded-tl-[23px] rounded-br-[23px]'
-      : 'rounded-tl-[19px] rounded-br-[19px]',
-    default: isExpanded ? 'rounded-[19px]' : 'rounded-[15px]'
+    card: hasAnyError.value
+      ? 'rounded-tl-[calc(var(--node-radius)+11px)] rounded-br-[calc(var(--node-radius)+11px)]'
+      : 'rounded-tl-[calc(var(--node-radius)+7px)] rounded-br-[calc(var(--node-radius)+7px)]',
+    default: hasAnyError.value
+      ? 'rounded-[calc(var(--node-radius)+7px)]'
+      : 'rounded-[calc(var(--node-radius)+3px)]',
   })
 })
 
@@ -540,17 +797,17 @@ const BEFORE_OVERLAY_BASE =
 const bypassOverlayClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: `${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
-    card: `before:rounded-tl-xl before:rounded-br-xl ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
-    default: `before:rounded-xl ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`
-  })
+    card: `before:rounded-tl-(--node-radius) before:rounded-br-(--node-radius) ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
+    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
+  }),
 )
 
 const mutedOverlayClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: BEFORE_OVERLAY_BASE,
-    card: `before:rounded-tl-xl before:rounded-br-xl ${BEFORE_OVERLAY_BASE}`,
-    default: `before:rounded-xl ${BEFORE_OVERLAY_BASE}`
-  })
+    card: `before:rounded-tl-(--node-radius) before:rounded-br-(--node-radius) ${BEFORE_OVERLAY_BASE}`,
+    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE}`,
+  }),
 )
 
 // Event handlers
@@ -562,10 +819,10 @@ const handleHeaderTitleUpdate = (newTitle: string) => {
   handleNodeTitleUpdate(nodeData.id, newTitle)
 }
 
-const rightSidePanelStore = useRightSidePanelStore()
+const propertiesPanelStore = usePropertiesPanelStore()
 
 const handleOpenErrors = () => {
-  rightSidePanelStore.openPanel('errors')
+  propertiesPanelStore.openPanel('errors')
 }
 
 const handleToggleAdvanced = () => {
@@ -574,8 +831,8 @@ const handleToggleAdvanced = () => {
 
   // A subgraph node has no advanced section of its own; the side panel hosts it.
   if (node instanceof SubgraphNode) {
-    if (rightSidePanelStore.isOpen) rightSidePanelStore.closePanel()
-    else rightSidePanelStore.focusSection('advanced-inputs')
+    if (propertiesPanelStore.isOpen) propertiesPanelStore.closePanel()
+    else propertiesPanelStore.focusSection('advanced-inputs')
     return
   }
   node.showAdvanced = !node.showAdvanced
@@ -584,9 +841,9 @@ const handleToggleAdvanced = () => {
 const handleEnterSubgraph = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_node_open_subgraph_clicked',
-    element_group: 'graph_node'
+    element_group: 'graph_node',
   })
-  const graph = app.rootGraph
+  const graph = useApp().rootGraph
   if (!graph) {
     console.warn('LGraphNode: No graph available for subgraph navigation')
     return
@@ -602,7 +859,7 @@ const handleEnterSubgraph = () => {
     return
   }
 
-  const canvas = app.canvas
+  const canvas = useApp().canvas
   if (!canvas || typeof canvas.openSubgraph !== 'function') {
     console.warn('LGraphNode: Canvas or openSubgraph method not available')
     return
@@ -613,19 +870,36 @@ const handleEnterSubgraph = () => {
 
 const nodeOutputs = useNodeOutputStore()
 
-const nodeOutputLocatorId = computed(() => {
-  const subgraphId = subgraphIdFromState(nodeData, canvasStore.rootGraphId)
-  return subgraphId ? `${subgraphId}:${nodeData.id}` : nodeData.id
-})
-
 function resolveLGraphNode() {
   const locatorId = nodeLocatorId.value
-  if (!locatorId) return null
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!locatorId || !rootGraph) return null
 
-  return getNodeByLocatorId(app.rootGraph, locatorId)
+  return getNodeByLocatorId(rootGraph, locatorId)
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
+
+const titleButtons = computed(
+  () =>
+    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? [],
+)
+
+function handleTitleButtonClick(button: LGraphButton) {
+  const canvas = canvasStore.canvas
+  const node = lgraphNode.value
+  if (!canvas || !node || !allowsNodeInteraction(canvas, node)) return
+  try {
+    node.onTitleButtonClick(button, canvas)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_invoking_node_title_button_callback',
+      tags: { node_type: node.type, button: button.name ?? '' },
+    })
+  }
+}
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
@@ -653,7 +927,82 @@ const renderedWidgetIds = computed(() => {
   })
 })
 
-const hasRenderableWidgets = computed(() => renderedWidgetIds.value.length > 0)
+const { canSelectInputs, nodeType, processedWidgets } = useProcessedWidgets(
+  () => nodeData,
+  () => renderedWidgetIds.value,
+)
+const measuredLabelsKey = computed(() =>
+  [
+    nodeData.title,
+    ...nodeData.inputs.map(
+      (slot) => slot.label || slot.localized_name || slot.name,
+    ),
+    ...nodeData.outputs.map(
+      (slot) => slot.label || slot.localized_name || slot.name,
+    ),
+    ...processedWidgets.value
+      .filter(({ visible }) => visible)
+      .map(({ widgetId, name }) => `${widgetId}:${name}`),
+  ].join('\n'),
+)
+
+const minNodeWidth = ref(LiteGraph.NODE_WIDTH)
+watch(
+  [lgraphNode, measuredLabelsKey, isCollapsed],
+  ([node, , collapsed]) => {
+    if (node && !collapsed)
+      minNodeWidth.value = Math.ceil(node.computeSize()[0])
+  },
+  { immediate: true },
+)
+
+const hasRenderableWidgets = computed(() => processedWidgets.value.length > 0)
+const processedWidgetModel = computed(() => ({
+  processedWidgets: processedWidgets.value,
+  nodeType: nodeType.value,
+  canSelectInputs: canSelectInputs.value,
+}))
+const hasExpandingWidget = computed(() =>
+  processedWidgets.value.some(
+    (widget) => widget.visible && shouldExpand(widget.type, widget.sizing),
+  ),
+)
+
+const visibleWidgets = computed(() =>
+  processedWidgets.value.filter(({ visible }) => visible),
+)
+
+const expandingWidget = computed(() => {
+  const expanding = visibleWidgets.value.filter(({ type, sizing }) =>
+    shouldExpand(type, sizing),
+  )
+  return expanding.length === 1 ? expanding[0].name : undefined
+})
+
+const soleGrowableWidget = computed(() =>
+  visibleWidgets.value.length === 1 &&
+  !nodeMedia.value?.items.length &&
+  !promotedPreviews.value.length
+    ? expandingWidget.value
+    : undefined,
+)
+
+function growableMinHeight(name: string) {
+  const sizing = processedWidgets.value.find(
+    (widget) => widget.name === name,
+  )?.sizing
+  return sizing && minRowHeight(sizing)
+}
+
+const widgetTakesSpareHeight = computed(() =>
+  processedWidgets.value.some(
+    ({ visible, name, type, sizing }) =>
+      visible &&
+      shouldExpand(type, sizing) &&
+      (sizing?.kind !== 'growable' || sizing.maxHeight === undefined) &&
+      growable.heightOf(name) === undefined,
+  ),
+)
 
 const showAdvancedInputsButton = computed(() => {
   const node = lgraphNode.value
@@ -663,59 +1012,66 @@ const showAdvancedInputsButton = computed(() => {
     return hasUnpromotedWidgets(node)
   }
 
-  const hasAdvancedWidgets = widgetIds.value.some((id) => {
-    const visibility = widgetValueStore.getWidgetVisibility(id)
-    if (visibility) return visibility.surfaces.vueNode === 'advanced'
-    return widgetValueStore.getWidget(id)?.options?.advanced
-  })
+  const hasAdvancedWidgets =
+    widgetIds.value.some((id) => {
+      const visibility = widgetValueStore.getWidgetVisibility(id)
+      if (visibility) return visibility.surfaces.vueNode === 'advanced'
+      return widgetValueStore.getWidget(id)?.options?.advanced
+    }) || nodeData.inputs.some((input) => isAdvancedSocketInput(node, input))
   const alwaysShowAdvanced = settingStore.get(
-    'Comfy.Node.AlwaysShowAdvancedWidgets'
+    'Comfy.Node.AlwaysShowAdvancedWidgets',
   )
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
 
 const hasVideoInput = computed(() =>
-  nodeData.inputs.some((input) => input.type === 'VIDEO')
+  nodeData.inputs.some((input) => input.type === 'VIDEO'),
 )
 
-const hasVideoEditWidget = computed(() =>
-  widgetIds.value.some(
-    (id) => widgetValueStore.getWidget(id)?.type === 'videoedit'
-  )
+const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])
+
+const hasVideoPreviewWidget = computed(() =>
+  widgetIds.value.some((id) =>
+    VIDEO_PREVIEW_WIDGET_TYPES.has(widgetValueStore.getWidget(id)?.type ?? ''),
+  ),
 )
 
 const nodeMedia = computed(() => {
-  const newOutputs = nodeOutputs.nodeOutputs[nodeOutputLocatorId.value]
   const node = lgraphNode.value
-
-  if (
-    !node ||
-    !newOutputs?.images?.length ||
-    node.hideOutputImages ||
-    hideExecutedOutput.value
-  )
+  if (!node || node.hideOutputImages !== false || hideExecutedOutput.value)
     return undefined
-
   if (node instanceof SubgraphNode) return undefined
-  if (shouldHideLinkedCoreMediaInputPreview(node, newOutputs)) return undefined
 
-  const urls = nodeOutputs.getNodeImageUrls(node)
-  if (!urls?.length) return undefined
+  const outputs = nodeOutputs.getNodeOutputs(node)
+  if (!outputs?.images?.length) return undefined
+
+  if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return undefined
 
   const type =
-    isVideoOutput(newOutputs) ||
+    isVideoOutput(outputs) ||
     node.previewMediaType === 'video' ||
     (!node.previewMediaType && hasVideoInput.value)
       ? 'video'
       : 'image'
 
-  if (type === 'video' && hasVideoEditWidget.value) return undefined
+  if (type === 'video' && hasVideoPreviewWidget.value) return undefined
 
-  return { type, urls } as const
+  const items = nodeOutputs
+    .getNodeOutputItems(node, outputs)
+    .filter((item) =>
+      type === 'video' ? isVideoResult(item) : item.mediaType === 'images',
+    )
+  if (!items.length) return undefined
+
+  return { type, items } as const
 })
 
 // Drag and drop support
 const isDraggingOver = ref(false)
+
+const badgesStyle = computed(() => ({
+  marginBottom: `${4 + (hasAnyError.value || isDraggingOver.value ? 4 : 0) + (isEmphasized.value || executing.value ? 3 : 0)}px`,
+}))
 
 function handleDragOver(event: DragEvent) {
   const node = resolveLGraphNode()
@@ -733,8 +1089,100 @@ function handleDragLeave() {
   isDraggingOver.value = false
 }
 
-function handleDrop() {
+function handleDrop(event: DragEvent) {
   isDraggingOver.value = false
-  app.dragOverNode = resolveLGraphNode()
+  useApp().dragOverNode = event.defaultPrevented ? null : resolveLGraphNode()
 }
+
+const FOOTER_TAB_OVERHANG = 24
+const ERROR_FOOTER_OVERHANG = 20
+
+const footerOverhang = computed(() => {
+  if (isRerouteNode.value) return 0
+  if (hasAnyError.value && showErrorsTabEnabled.value)
+    return ERROR_FOOTER_OVERHANG
+  const hasTab =
+    !!lgraphNode.value?.isSubgraphNode() ||
+    showAdvancedInputsButton.value ||
+    !!nodeData.showAdvanced
+  if (!hasTab) return 0
+  return hasAnyError.value ? ERROR_FOOTER_OVERHANG : FOOTER_TAB_OVERHANG
+})
+
+const slotItems = shallowRef<(() => BodyItem[]) | undefined>()
+const widgetItems = shallowRef<(() => BodyItem[]) | undefined>()
+const contentHeights = shallowReactive(new Map<string, number>())
+
+const bodyWidth = computed(() => Math.max(size.value.width, minNodeWidth.value))
+const bodyHeight = computed(
+  () => size.value.height - bodyTop.value - footerOverhang.value,
+)
+
+const bodyLayout = computed<VueNodeBodyLayout | undefined>((previous) => {
+  if (isCollapsed.value || isRerouteNode.value) return undefined
+  const items = [
+    ...(slotItems.value?.() ?? []),
+    ...(widgetItems.value?.() ?? []),
+    ...mediaRegions.value
+      .filter((region) => region.fills)
+      .map((region): BodyItem => ({
+        kind: 'media',
+        key: region.name,
+        userHeight: region.height,
+      })),
+  ].map((item) =>
+    item.kind === 'control'
+      ? { ...item, contentHeight: contentHeights.get(item.key) }
+      : item,
+  )
+  const next = layoutVueNodeBody(
+    bodyWidth.value,
+    bodyHeight.value,
+    items,
+    themeTokens.value,
+  )
+  return previous && isEqual(previous, next) ? previous : next
+})
+
+function offsetFromBody(points: ReadonlyMap<number, { x: number; y: number }>) {
+  return new Map(
+    [...points].map(([index, { x, y }]) => [
+      index,
+      { x, y: y + bodyTop.value },
+    ]),
+  )
+}
+
+const slotAnchors = computed(() => {
+  const layout = bodyLayout.value
+  return (
+    layout && {
+      input: offsetFromBody(layout.inputs),
+      output: offsetFromBody(layout.outputs),
+    }
+  )
+})
+
+provide(vueNodeBodyKey, {
+  slotItems,
+  widgetItems,
+  rowOf: (key) => bodyLayout.value?.rows.get(key),
+  reportContentHeight: (key, height) => {
+    if (Math.abs((contentHeights.get(key) ?? 0) - height) > 0.5)
+      contentHeights.set(key, height)
+  },
+})
+
+watch(
+  [() => canvasStore.rootGraphId, () => nodeData.id, slotAnchors],
+  ([rootGraphId, id, anchors], _, onCleanup) => {
+    if (!rootGraphId) return
+    layoutStore.setDerivedSlotAnchors(rootGraphId, id, anchors)
+    onCleanup(() =>
+      layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined),
+    )
+  },
+  { immediate: true },
+)
+watch(bodyLayout, () => canvasStore.canvas?.setDirty(true, true))
 </script>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeHelpStore } from '@/stores/workspace/nodeHelpStore'
 
 describe('nodeHelpStore', () => {
@@ -10,7 +10,7 @@ describe('nodeHelpStore', () => {
     description: 'A test node',
     inputs: {},
     outputs: [],
-    python_module: 'comfy.test_node'
+    python_module: 'comfy.test_node',
   }
 
   it('should initialize with empty state', () => {
@@ -23,7 +23,7 @@ describe('nodeHelpStore', () => {
     const nodeHelpStore = useNodeHelpStore()
 
     nodeHelpStore.openHelp(
-      mockCoreNode as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
+      mockCoreNode as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
     )
 
     expect(nodeHelpStore.currentHelpNode).toStrictEqual(mockCoreNode)
@@ -34,7 +34,7 @@ describe('nodeHelpStore', () => {
     const nodeHelpStore = useNodeHelpStore()
 
     nodeHelpStore.openHelp(
-      mockCoreNode as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
+      mockCoreNode as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
     )
     expect(nodeHelpStore.isHelpOpen).toBe(true)
 

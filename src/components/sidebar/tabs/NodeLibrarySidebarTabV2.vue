@@ -1,84 +1,66 @@
 <template>
-  <SidebarTabTemplate hide-toolbar :title="$t('sideToolbar.nodes')">
+  <SidebarTabTemplate :title="$t('sideToolbar.nodes')">
+    <template #header>
+      <div class="overflow-x-auto px-4 pt-2 pb-px">
+        <TabList v-model="selectedTab">
+          <Tab v-for="{ value, label } in tabs" :key="value" :value>
+            {{ label }}
+          </Tab>
+        </TabList>
+      </div>
+      <SidebarTopArea>
+        <SearchInput
+          ref="searchBoxRef"
+          v-model="searchQuery"
+          :clear-label="$t('g.clear')"
+          :accessible-label="
+            $t('g.searchPlaceholder', { subject: $t('g.nodes') })
+          "
+          :placeholder="$t('g.searchPlaceholder', { subject: $t('g.nodes') })"
+          @search="handleSearch"
+        />
+        <template #actions>
+          <FilterDropdown
+            v-if="selectedTab === 'essentials'"
+            v-model="essentialsFilters"
+            :filter-labels="essentialsFilterLabels"
+          />
+          <FilterDropdown
+            v-else
+            v-model="nodeFilters"
+            :filter-labels="nodeFilterLabels"
+          />
+          <Menu
+            v-if="selectedTab === 'essentials'"
+            :items="jumpMenuEntries"
+            :label="$t('essentials.jumpTo')"
+          >
+            <template #trigger>
+              <Button
+                size="icon"
+                :aria-label="$t('essentials.jumpTo')"
+                icon="icon-[lucide--list-tree]"
+              />
+            </template>
+          </Menu>
+          <Menu v-else>
+            <template #trigger>
+              <Button
+                size="icon"
+                :aria-label="$t('g.sort')"
+                icon="icon-[lucide--settings-2]"
+              />
+            </template>
+            <MenuRadioGroup v-model="sortOrder" :options="sortingOptions" />
+          </Menu>
+        </template>
+      </SidebarTopArea>
+    </template>
     <template #body>
       <div class="flex h-full flex-col">
-        <div class="shrink-0 overflow-hidden bg-comfy-menu-bg">
-          <div
-            ref="titleTabsRef"
-            class="transition-[margin-top] duration-200 ease-out"
-            :style="{ marginTop: `${headerTop}px` }"
-          >
-            <div class="px-4 pt-4 pb-2 font-bold">
-              {{ $t('sideToolbar.nodes') }}
-            </div>
-            <div class="px-4 pt-2 pb-0">
-              <TabList v-model="selectedTab">
-                <Tab v-for="{ value, label } in tabs" :key="value" :value>
-                  {{ label }}
-                </Tab>
-              </TabList>
-            </div>
-          </div>
-          <div class="border-b border-border-default bg-comfy-menu-bg py-2">
-            <div class="flex items-center gap-2 px-4 py-2">
-              <div class="min-w-0 flex-1">
-                <SearchInput
-                  ref="searchBoxRef"
-                  v-model="searchQuery"
-                  :placeholder="$t('g.search') + '...'"
-                  @search="handleSearch"
-                />
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <FilterDropdown
-                  v-if="selectedTab === 'essentials'"
-                  v-model="essentialsFilters"
-                  :filter-labels="essentialsFilterLabels"
-                />
-                <FilterDropdown
-                  v-else
-                  v-model="nodeFilters"
-                  :filter-labels="nodeFilterLabels"
-                />
-                <DropdownMenu
-                  v-if="selectedTab === 'essentials'"
-                  :entries="jumpMenuEntries"
-                >
-                  <template #button>
-                    <Button size="icon" :aria-label="$t('essentials.jumpTo')">
-                      <i class="icon-[lucide--list-tree] size-4" />
-                    </Button>
-                  </template>
-                </DropdownMenu>
-                <DropdownMenu v-else>
-                  <template #button>
-                    <Button size="icon" :aria-label="$t('g.sort')">
-                      <i class="icon-[lucide--settings-2] size-4" />
-                    </Button>
-                  </template>
-                  <template #default="{ itemClass }">
-                    <DropdownMenuRadioGroup v-model="sortOrder">
-                      <DropdownMenuRadioItem
-                        v-for="option in sortingOptions"
-                        :key="option.id"
-                        :value="option.id"
-                        :class="itemClass"
-                      >
-                        <span class="flex-1">{{ $t(option.label) }}</span>
-                        <DropdownMenuItemIndicator class="size-4 shrink-0">
-                          <i class="icon-[lucide--check]" />
-                        </DropdownMenuItemIndicator>
-                      </DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </template>
-                </DropdownMenu>
-              </div>
-            </div>
-          </div>
-        </div>
         <div
           ref="scrollContainerRef"
-          class="min-h-0 flex-1 scrollbar-gutter-stable overflow-y-auto overscroll-none pb-2"
+          class="scrollbar-custom min-h-0 flex-1 scrollbar-gutter-stable overscroll-none pb-2"
         >
           <TabPanel
             v-if="flags.nodeLibraryEssentialsEnabled"
@@ -93,11 +75,15 @@
           <TabPanel :model-value="selectedTab" value="all">
             <div
               v-if="hasNoMatches"
-              class="flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground"
+              :class="
+                agentQuery
+                  ? 'px-4 pt-3 pb-1 text-xs text-muted-foreground'
+                  : 'flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground'
+              "
             >
               {{
                 $t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
-                  query: searchQuery
+                  query: searchQuery,
                 })
               }}
             </div>
@@ -109,6 +95,11 @@
               :sort-order="sortOrder"
               @node-click="handleNodeClick"
             />
+            <NodeLibraryAskAgentRow
+              v-if="agentQuery"
+              :divided="!hasNoMatches"
+              @click="askAgentAboutSearch"
+            />
           </TabPanel>
         </div>
       </div>
@@ -117,83 +108,71 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener, useLocalStorage } from '@vueuse/core'
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import Tab from '@comfyorg/design-system/tab/Tab'
+import TabList from '@comfyorg/design-system/tab/TabList'
+import TabPanel from '@comfyorg/design-system/tab/TabPanel'
 import { mapValues } from 'es-toolkit'
-import type { MenuItem } from 'primevue/menuitem'
-import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from 'reka-ui'
 import {
   computed,
   nextTick,
   onMounted,
   ref,
   useTemplateRef,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import DropdownMenu from '@/components/common/DropdownMenu.vue'
 import FilterDropdown from '@/components/common/FilterDropdown.vue'
-import Tab from '@/components/tab/Tab.vue'
-import TabList from '@/components/tab/TabList.vue'
-import TabPanel from '@/components/tab/TabPanel.vue'
-import SearchInput from '@/components/ui/search-input/SearchInput.vue'
-import Button from '@/components/ui/button/Button.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks,
+} from '@/components/searchbox/nodeSearchAgentContext'
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { usePerTabState } from '@/composables/usePerTabState'
 import { ESSENTIAL_SECTIONS } from '@/constants/essentialsNodes'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   DEFAULT_SORTING_ID,
   DEFAULT_TAB_ID,
-  nodeOrganizationService
+  nodeOrganizationService,
 } from '@/services/nodeOrganizationService'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
 import { buildNodeDefTree, useNodeDefStore } from '@/stores/nodeDefStore'
 import type {
   NodeCategoryId,
+  NodeLibrarySection,
   NodeSection,
   SortingStrategyId,
-  TabId
+  TabId,
 } from '@/types/nodeOrganizationTypes'
 import type {
-  NodeLibrarySection,
   RenderedTreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 import { getProviderIcon } from '@/utils/categoryUtil'
 import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
+import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
 import SidebarTabTemplate from './SidebarTabTemplate.vue'
 
 const { flags } = useFeatureFlags()
 
 const scrollContainerRef = useTemplateRef('scrollContainerRef')
-const titleTabsRef = useTemplateRef('titleTabsRef')
-const headerTop = ref(0)
-let lastScrollY = 0
 
-useEventListener(scrollContainerRef, 'scroll', () => {
-  const el = scrollContainerRef.value
-  if (!el) return
-  const y = el.scrollTop
-  const h = titleTabsRef.value?.offsetHeight ?? 0
-  const delta = y - lastScrollY
-  if (y <= 0) {
-    headerTop.value = 0
-  } else if (delta > 0) {
-    headerTop.value = Math.max(-h, headerTop.value - delta)
-  } else if (delta < 0) {
-    headerTop.value = Math.min(0, headerTop.value - delta)
-  }
-  lastScrollY = y
-})
-
-const selectedTab = useLocalStorage<TabId>(
+const selectedTab = useSafeLocalStorage<TabId>(
   'Comfy.NodeLibrary.Tab',
-  DEFAULT_TAB_ID
+  DEFAULT_TAB_ID,
 )
 
 watchEffect(() => {
@@ -206,28 +185,28 @@ watchEffect(() => {
   }
 })
 
-const sortOrderByTab = useLocalStorage<Record<TabId, SortingStrategyId>>(
+const sortOrderByTab = useSafeLocalStorage<Record<TabId, SortingStrategyId>>(
   'Comfy.NodeLibrary.SortByTab',
   {
     essentials: DEFAULT_SORTING_ID,
     all: DEFAULT_SORTING_ID,
-    blueprints: 'alphabetical'
-  }
+    blueprints: 'alphabetical',
+  },
 )
 const sortOrder = usePerTabState(selectedTab, sortOrderByTab)
 
 const sortingOptions = computed(() =>
   nodeOrganizationService.getSortingStrategies().map((strategy) => ({
-    id: strategy.id,
-    label: strategy.label
-  }))
+    value: strategy.id,
+    label: t(strategy.label),
+  })),
 )
 
 const nodeFilterLabels: Record<NodeCategoryId, string> = {
   blueprints: 'sideToolbar.nodeLibraryTab.filterOptions.blueprints',
   comfyNodes: 'sideToolbar.nodeLibraryTab.filterOptions.comfyNodes',
   partnerNodes: 'sideToolbar.nodeLibraryTab.filterOptions.partnerNodes',
-  extensions: 'sideToolbar.nodeLibraryTab.filterOptions.extensions'
+  extensions: 'sideToolbar.nodeLibraryTab.filterOptions.extensions',
 } as const
 const nodeFilters = ref(mapValues(nodeFilterLabels, () => true))
 const essentialsFilterLabels = {
@@ -235,7 +214,7 @@ const essentialsFilterLabels = {
   video: 'sideToolbar.mediaAssets.filterVideo',
   text: 'sideToolbar.mediaAssets.filterText',
   audio: 'sideToolbar.mediaAssets.filterAudio',
-  '3d': 'sideToolbar.mediaAssets.filter3D'
+  '3d': 'sideToolbar.mediaAssets.filter3D',
 } as const
 const essentialsFilters = ref(mapValues(essentialsFilterLabels, () => true))
 
@@ -246,7 +225,7 @@ const searchQuery = ref('')
 const expandedKeysByTab = ref<Record<TabId, string[]>>({
   essentials: [],
   all: [],
-  blueprints: []
+  blueprints: [],
 })
 const expandedKeys = usePerTabState(selectedTab, expandedKeysByTab)
 
@@ -261,27 +240,40 @@ const filteredNodeDefs = computed(() => {
     searchQuery.value,
     [],
     { limit: 64 },
-    { matchWildcards: false }
+    { matchWildcards: false },
   )
 })
 
 const activeNodes = computed(() =>
   searchQuery.value.length === 0
     ? nodeDefStore.visibleNodeDefs
-    : filteredNodeDefs.value
+    : filteredNodeDefs.value,
 )
 
 useSearchQueryTracking('node_sidebar', searchQuery, filteredNodeDefs)
 
 const hasNoMatches = computed(
-  () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0
+  () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0,
 )
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : '',
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(agentQuery.value, 'node library', {
+      canInstallPacks: canInstallPacks.value,
+    }),
+  )
+}
 
 const sections = computed(() => {
   return nodeOrganizationService.organizeNodesTab(activeNodes.value)
 })
 
-function getFolderIcon(node: TreeNode): string {
+function getFolderIcon(node: TreeNode<ComfyNodeDefImpl>): string {
   const firstLeaf = findFirstLeaf(node)
   if (
     firstLeaf?.data?.api_node &&
@@ -292,7 +284,9 @@ function getFolderIcon(node: TreeNode): string {
   return 'icon-[lucide--folder]'
 }
 
-function findFirstLeaf(node: TreeNode): TreeNode | undefined {
+function findFirstLeaf(
+  node: TreeNode<ComfyNodeDefImpl>,
+): TreeNode<ComfyNodeDefImpl> | undefined {
   if (node.leaf) return node
   for (const child of node.children ?? []) {
     const leaf = findFirstLeaf(child)
@@ -302,7 +296,7 @@ function findFirstLeaf(node: TreeNode): TreeNode | undefined {
 }
 
 function fillNodeInfo(
-  node: TreeNode
+  node: TreeNode<ComfyNodeDefImpl>,
 ): RenderedTreeExplorerNode<ComfyNodeDefImpl> {
   const children = node.children?.map(fillNodeInfo)
   const totalLeaves = node.leaf
@@ -311,17 +305,19 @@ function fillNodeInfo(
 
   return {
     key: node.key,
-    label: node.leaf ? node.data?.display_name : node.label,
+    label: node.leaf ? (node.data?.display_name ?? node.label) : node.label,
     leaf: node.leaf,
     data: node.data,
     icon: node.leaf ? 'icon-[comfy--node]' : getFolderIcon(node),
     type: node.leaf ? 'node' : 'folder',
     totalLeaves,
-    children
+    children,
   }
 }
 
-function applySorting(tree: TreeNode): TreeNode {
+function applySorting(
+  tree: TreeNode<ComfyNodeDefImpl>,
+): TreeNode<ComfyNodeDefImpl> {
   if (sortOrder.value === 'alphabetical') {
     return sortedTree(tree, { groupLeaf: true })
   }
@@ -330,13 +326,13 @@ function applySorting(tree: TreeNode): TreeNode {
 
 function renderSections(
   nodeSections: NodeSection[],
-  filter?: (section: NodeSection) => boolean
+  filter?: (section: NodeSection) => boolean,
 ): NodeLibrarySection<ComfyNodeDefImpl>[] {
   const filtered = filter ? nodeSections.filter(filter) : nodeSections
 
   if (sortOrder.value === 'alphabetical') {
     const allNodes = filtered.flatMap((section) =>
-      flattenTree<ComfyNodeDefImpl>(section.tree)
+      flattenTree<ComfyNodeDefImpl>(section.tree),
     )
     const mergedTree = unwrapTreeRoot(buildNodeDefTree(allNodes))
     return [{ root: fillNodeInfo(applySorting(mergedTree)) }]
@@ -345,18 +341,18 @@ function renderSections(
   return filtered.map((section) => ({
     category: section.category,
     title: section.title,
-    root: fillNodeInfo(applySorting(section.tree))
+    root: fillNodeInfo(applySorting(section.tree)),
   }))
 }
 
 const renderedSections = computed(() =>
   renderSections(
     sections.value,
-    (section) => !section.category || nodeFilters.value[section.category]
-  )
+    (section) => !section.category || nodeFilters.value[section.category],
+  ),
 )
 
-function collectFolderKeys(node: TreeNode): string[] {
+function collectFolderKeys(node: TreeNode<ComfyNodeDefImpl>): string[] {
   if (node.leaf) return []
   const keys = [node.key]
   for (const child of node.children ?? []) {
@@ -368,14 +364,6 @@ function collectFolderKeys(node: TreeNode): string[] {
 function handleNodeClick(node: RenderedTreeExplorerNode<ComfyNodeDefImpl>) {
   if (node.type === 'node' && node.data) {
     startDrag(node.data)
-  }
-  if (node.type === 'folder') {
-    const index = expandedKeys.value.indexOf(node.key)
-    if (index === -1) {
-      expandedKeys.value = [...expandedKeys.value, node.key]
-    } else {
-      expandedKeys.value = expandedKeys.value.filter((k) => k !== node.key)
-    }
   }
 }
 
@@ -399,7 +387,7 @@ async function handleSearch() {
 function smoothScrollTo(
   container: HTMLElement,
   target: number,
-  duration = 300
+  duration = 300,
 ) {
   const start = container.scrollTop
   const distance = target - start
@@ -436,42 +424,38 @@ async function jumpToSection(sectionKey: string) {
 async function jumpToSubgroup(subgroupKey: string) {
   await scrollToId(
     `essentials-subgroup-${subgroupKey}`,
-    STICKY_SECTION_HEADER_HEIGHT
+    STICKY_SECTION_HEADER_HEIGHT,
   )
 }
 
 const jumpMenuEntries = computed<MenuItem[]>(() => {
-  const entries = ESSENTIAL_SECTIONS.map((section) => {
+  return ESSENTIAL_SECTIONS.map((section) => {
     if (!section.subgroups)
       return {
         label: t(`essentials.${section.key}`),
         command: () => jumpToSection(section.key),
-        noIcon: true
       }
 
     const items = section.subgroups.map((subgroup) => ({
       label: t(`essentials.${subgroup.key}`),
       command: () => jumpToSubgroup(subgroup.key),
-      noIcon: true
     }))
     return { label: t(`essentials.${section.key}`), items }
   })
-  const label = t('essentials.jumpTo').toUpperCase()
-  return [{ label, noIcon: true }, ...entries]
 })
 
 const tabs = computed<Array<{ value: TabId; label: string }>>(() => {
   const allNodesTab = {
     value: 'all',
-    label: t('sideToolbar.nodeLibraryTab.allNodes')
+    label: t('sideToolbar.nodeLibraryTab.allNodes'),
   } as const
   if (!flags.nodeLibraryEssentialsEnabled) return [allNodesTab]
   return [
     {
       value: 'essentials',
-      label: t('sideToolbar.nodeLibraryTab.essentials')
+      label: t('sideToolbar.nodeLibraryTab.essentials'),
     },
-    allNodesTab
+    allNodesTab,
   ]
 })
 

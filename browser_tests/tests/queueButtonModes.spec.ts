@@ -1,8 +1,6 @@
-import { expect } from '@playwright/test'
-
-import type { PromptResponse } from '@/schemas/apiSchema'
-
+import type { PromptResponse } from '@comfyorg/api-client/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 const queueModeLabels = ['Run', 'Run (On Change)', 'Run (Instant)']
 const runOnChangeLabel = queueModeLabels[1]
@@ -30,7 +28,7 @@ test.describe('Queue button modes', { tag: '@ui' }, () => {
   })
 
   test('Selecting a non-default mode updates the Run button label', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const queueButton = comfyPage.actionbar.queueButton
     const options = await queueButton.openOptions()
@@ -46,13 +44,12 @@ test.describe('Queue button modes', { tag: '@ui' }, () => {
     const mockResponse: PromptResponse = {
       prompt_id: 'test-id',
       node_errors: {},
-      error: ''
     }
     await comfyPage.page.route('**/api/prompt', async (route) => {
       promptQueued = true
       await route.fulfill({
         status: 200,
-        body: JSON.stringify(mockResponse)
+        body: JSON.stringify(mockResponse),
       })
     })
 

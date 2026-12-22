@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Vue Nodes - Delete Key Interaction',
   { tag: '@vue-nodes' },
   () => {
     test('Can select all and delete Vue nodes with Delete key', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Get initial Vue node count
       await expect
@@ -19,8 +18,8 @@ test.describe(
       await comfyPage.keyboard.selectAll()
 
       // Verify all Vue nodes are selected
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(
-        initialNodeCount
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(
+        initialNodeCount,
       )
 
       // Delete with Delete key
@@ -31,7 +30,7 @@ test.describe(
     })
 
     test('Can select specific Vue node and delete it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Get initial Vue node count
       await expect
@@ -44,7 +43,7 @@ test.describe(
       await comfyPage.vueNodes.selectNode(nodeIds[0])
 
       // Verify selection
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
       // Delete with Delete key
       await comfyPage.vueNodes.deleteSelected()
@@ -56,7 +55,7 @@ test.describe(
     })
 
     test('Can select and delete Vue node with Backspace key', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.vueNodes.getNodeCount()
 
@@ -74,7 +73,7 @@ test.describe(
     })
 
     test('Delete key does not delete node when typing in Vue node widgets', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -91,17 +90,15 @@ test.describe(
       await textWidget.press('Delete')
 
       // Node count should remain the same
-      await expect
-        .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-        .toBe(initialNodeCount)
+      await comfyPage.expectNodeCount(initialNodeCount)
     })
 
     test('Delete key does not delete node when nothing is selected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Ensure no Vue nodes are selected
       await comfyPage.vueNodes.clearSelection()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(0)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
 
       // Press Delete key - should not crash and should handle gracefully
       await comfyPage.page.keyboard.press('Delete')
@@ -113,7 +110,7 @@ test.describe(
     })
 
     test('Can multi-select with Ctrl+click and delete multiple Vue nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialNodeCount = await comfyPage.vueNodes.getNodeCount()
 
@@ -123,8 +120,8 @@ test.describe(
       await comfyPage.vueNodes.selectNodes(nodesToSelect)
 
       // Verify expected nodes are selected
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(
-        nodesToSelect.length
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(
+        nodesToSelect.length,
       )
 
       // Delete selected Vue nodes
@@ -135,5 +132,5 @@ test.describe(
         .poll(() => comfyPage.vueNodes.getNodeCount())
         .toBe(initialNodeCount - nodesToSelect.length)
     })
-  }
+  },
 )

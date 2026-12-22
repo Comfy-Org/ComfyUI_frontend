@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { needsShell, quoteForCmd, runCommand } from './run'
 
 describe('needsShell', () => {
@@ -16,12 +17,19 @@ describe('runCommand', () => {
   it('runs a command and returns its output', () => {
     const result = runCommand('node', ['-e', 'process.stdout.write("hi")'])
     expect(result.status).toBe(0)
-    expect(result.stdout.toString()).toBe('hi')
+    expect(result.stdout?.toString()).toBe('hi')
+  })
+
+  it('returns no output when a command cannot start', () => {
+    const result = runCommand('__missing_comfy_test_command__', [])
+    expect(result.error).toBeDefined()
+    expect([null, undefined]).toContain(result.stdout)
+    expect([null, undefined]).toContain(result.stderr)
   })
 
   it('lets an explicit shell option override the platform default', () => {
     const result = runCommand('node', ['-e', 'process.exit(3)'], {
-      shell: false
+      shell: false,
     })
     expect(result.status).toBe(3)
   })
@@ -34,7 +42,7 @@ describe('quoteForCmd', () => {
 
   it('quotes a path containing spaces so it stays one argument', () => {
     expect(quoteForCmd(String.raw`C:\dev\my repo\a.ts`)).toBe(
-      String.raw`"C:\dev\my repo\a.ts"`
+      String.raw`"C:\dev\my repo\a.ts"`,
     )
   })
 

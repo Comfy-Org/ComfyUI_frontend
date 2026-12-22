@@ -7,7 +7,6 @@ const VITE_PAGE =
 
 describe('checkDevServer', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
     delete process.env.COMFY_TEST_DEV_PORT
     delete process.env.PLAYWRIGHT_TEST_URL
   })
@@ -18,13 +17,16 @@ describe('checkDevServer', () => {
   })
 
   function stubFetch(handler: (url: string) => Response | Promise<Response>) {
-    vi.stubGlobal('fetch', (input: string | URL) =>
-      Promise.resolve(handler(String(input)))
-    )
+    vi.mocked(fetch).mockImplementation((request: RequestInfo | URL) => {
+      const input = String(request)
+      return Promise.resolve(handler(input))
+    })
   }
 
   it('fails when nothing answers', async () => {
-    vi.stubGlobal('fetch', () => Promise.reject(new Error('ECONNREFUSED')))
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.reject(new Error('ECONNREFUSED')),
+    )
     const result = await checkDevServer()
     expect(result.ok).toBe(false)
     expect(result.installInstructions?.join(' ')).toContain('pnpm dev')
@@ -48,7 +50,7 @@ describe('checkDevServer', () => {
     stubFetch((url) =>
       url.includes('/@fs')
         ? new Response('forbidden', { status: 403 })
-        : new Response(VITE_PAGE)
+        : new Response(VITE_PAGE),
     )
     const result = await checkDevServer(undefined, '/repo/mine')
     expect(result.ok).toBe(false)
@@ -57,7 +59,7 @@ describe('checkDevServer', () => {
 
   it('passes when the server serves this checkout', async () => {
     stubFetch((url) =>
-      url.includes('/@fs') ? new Response('ok') : new Response(VITE_PAGE)
+      url.includes('/@fs') ? new Response('ok') : new Response(VITE_PAGE),
     )
     expect((await checkDevServer(undefined, '/repo/mine')).ok).toBe(true)
   })
@@ -66,7 +68,7 @@ describe('checkDevServer', () => {
     stubFetch((url) =>
       url.includes('/@fs')
         ? new Response('boom', { status: 500 })
-        : new Response(VITE_PAGE)
+        : new Response(VITE_PAGE),
     )
     expect((await checkDevServer(undefined, '/repo/mine')).ok).toBe(true)
   })
@@ -74,8 +76,10 @@ describe('checkDevServer', () => {
   it('probes the url the recorder will actually use', async () => {
     process.env.PLAYWRIGHT_TEST_URL = 'http://127.0.0.1:4321'
     const seen: string[] = []
-    vi.stubGlobal('fetch', (input: string | URL) => {
-      seen.push(String(input))
+    vi.mocked(fetch).mockImplementation((request: RequestInfo | URL) => {
+      const input = String(request)
+
+      seen.push(input)
       return Promise.resolve(new Response(VITE_PAGE))
     })
     await checkDevServer()

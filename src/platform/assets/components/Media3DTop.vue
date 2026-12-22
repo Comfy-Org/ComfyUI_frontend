@@ -4,14 +4,16 @@
       v-if="thumbnailSrc"
       :src="thumbnailSrc"
       :alt="asset?.name"
+      data-testid="media-3d-thumbnail"
       class="size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
+      :draggable="false"
     />
     <div
       v-else
-      class="flex size-full flex-col items-center justify-center gap-2 bg-modal-card-placeholder-background transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
+      class="flex size-full flex-col items-center justify-center gap-2 bg-muted transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
     >
       <i class="icon-[lucide--box] text-3xl text-muted-foreground" />
-      <span class="text-sm text-base-foreground">
+      <span class="text-sm text-foreground">
         {{ $t('assetBrowser.media.threeDModelPlaceholder') }}
       </span>
     </div>
@@ -19,14 +21,14 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { useIntersectionObserver } from '@vueuse/core'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import type { AssetMeta } from '../schemas/mediaAssetSchema'
 import {
   findServerPreviewUrl,
-  isAssetPreviewSupported
-} from '../utils/assetPreviewUtil'
+  isAssetPreviewSupported,
+} from '@/platform/assets/utils/assetPreviewUtil'
 
 const { asset } = defineProps<{ asset: AssetMeta }>()
 
@@ -71,7 +73,7 @@ watch(
       hasAttempted.value = false
       revokeThumbnail()
     }
-  }
+  },
 )
 
 watch(
@@ -86,7 +88,7 @@ watch(
       thumbnailSrc.value = newPreviewUrl
       hasAttempted.value = true
     }
-  }
+  },
 )
 
 onBeforeUnmount(revokeThumbnail)

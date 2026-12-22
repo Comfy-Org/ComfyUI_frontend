@@ -1,6 +1,6 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchVideoMetadata } from '@/utils/videoMetadataUtil'
 
@@ -8,11 +8,11 @@ import {
   DEFAULT_VIDEO_FPS,
   FILMSTRIP_THUMBNAIL_HEIGHT,
   FILMSTRIP_THUMBNAIL_MAX_WIDTH,
-  useVideoFilmstrip
+  useVideoFilmstrip,
 } from './useVideoFilmstrip'
 
 vi.mock(import('@/utils/videoMetadataUtil'), () => ({
-  fetchVideoMetadata: vi.fn(async () => undefined)
+  fetchVideoMetadata: vi.fn(async () => undefined),
 }))
 
 type VideoListener = (event: Event) => void
@@ -80,7 +80,7 @@ class MockVideoElement {
   }
 
   emit(type: string) {
-    for (const listener of [...this.getListeners(type)]) {
+    for (const listener of Array.from(this.getListeners(type))) {
       listener(new Event(type))
     }
   }
@@ -89,7 +89,7 @@ class MockVideoElement {
 class MockOffscreenCanvas {
   constructor(
     public width: number,
-    public height: number
+    public height: number,
   ) {}
   getContext() {
     return { drawImage: vi.fn() }
@@ -105,14 +105,14 @@ function createMockCanvas(context: unknown = { drawImage: vi.fn() }) {
     height: 0,
     getContext: () => context,
     toBlob: (callback: BlobCallback) =>
-      callback(new Blob(['thumb'], { type: 'image/jpeg' }))
+      callback(new Blob(['thumb'], { type: 'image/jpeg' })),
   } as unknown as HTMLCanvasElement
 }
 
 function installVideoMocks({
   onVideoCreated,
   onCanvasCreated,
-  canvasContext = { drawImage: vi.fn() }
+  canvasContext = { drawImage: vi.fn() },
 }: {
   onVideoCreated?: (video: MockVideoElement) => void
   onCanvasCreated?: (canvas: HTMLCanvasElement) => void
@@ -146,6 +146,11 @@ describe('useVideoFilmstrip', () => {
     return scope.run(fn)!
   }
 
+  beforeEach(() => {
+    vi.stubGlobal('createImageBitmap', undefined)
+    vi.stubGlobal('OffscreenCanvas', undefined)
+  })
+
   afterEach(() => {
     scope?.stop()
     scope = undefined
@@ -156,7 +161,7 @@ describe('useVideoFilmstrip', () => {
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { totalFrames, duration, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -170,7 +175,7 @@ describe('useVideoFilmstrip', () => {
 
     const videoUrl = ref<string | undefined>('https://example.com/video.mp4')
     const { thumbnail, totalFrames, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -190,12 +195,12 @@ describe('useVideoFilmstrip', () => {
       duration: 10,
       width: 512,
       height: 512,
-      size: 5 * 1024 * 1024
+      size: 5 * 1024 * 1024,
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { totalFrames, fps, fileSize, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -205,7 +210,7 @@ describe('useVideoFilmstrip', () => {
     expect(fileSize.value).toBe(5 * 1024 * 1024)
     expect(fetchVideoMetadata).toHaveBeenCalledWith(
       'https://example.com/video.mp4',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
   })
 
@@ -213,19 +218,19 @@ describe('useVideoFilmstrip', () => {
     installVideoMocks({
       onVideoCreated: (video) => {
         video.duration = Infinity
-      }
+      },
     })
     vi.mocked(fetchVideoMetadata).mockResolvedValueOnce({
       fps: 24,
       duration: 8,
       width: 640,
       height: 360,
-      size: 1024
+      size: 1024,
     })
 
     const videoUrl = ref('https://example.com/fragmented.mp4')
     const { duration, width, height, totalFrames, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -245,12 +250,12 @@ describe('useVideoFilmstrip', () => {
             video.duration = 12
           }
         })
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/recording.mp4')
     const { duration, totalFrames, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -268,12 +273,12 @@ describe('useVideoFilmstrip', () => {
           seekCount += 1
           seekTargets.push(video.currentTime)
         })
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { thumbnail, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -294,12 +299,12 @@ describe('useVideoFilmstrip', () => {
         video.addEventListener('seeked', () => {
           seekCount += 1
         })
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { thumbnail, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -312,7 +317,7 @@ describe('useVideoFilmstrip', () => {
     installVideoMocks({
       onVideoCreated: (video) => {
         video.shouldEmitSeeked = () => false
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
@@ -327,7 +332,7 @@ describe('useVideoFilmstrip', () => {
   it('captures the thumbnail via createImageBitmap when available', async () => {
     const bitmap = { width: 171, height: 96, close: vi.fn() }
     const createImageBitmapMock = vi.fn(
-      async (_source: unknown, _options?: ImageBitmapOptions) => bitmap
+      async (_source: unknown, _options?: ImageBitmapOptions) => bitmap,
     )
     vi.stubGlobal('createImageBitmap', createImageBitmapMock)
     vi.stubGlobal('OffscreenCanvas', MockOffscreenCanvas)
@@ -336,12 +341,12 @@ describe('useVideoFilmstrip', () => {
       onVideoCreated: (video) => {
         video.videoWidth = 1920
         video.videoHeight = 1080
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { thumbnail, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -351,7 +356,7 @@ describe('useVideoFilmstrip', () => {
     expect(createImageBitmapMock).toHaveBeenCalledWith(expect.anything(), {
       resizeWidth: Math.round(1920 * (FILMSTRIP_THUMBNAIL_HEIGHT / 1080)),
       resizeHeight: FILMSTRIP_THUMBNAIL_HEIGHT,
-      resizeQuality: 'high'
+      resizeQuality: 'high',
     })
     expect(bitmap.close).toHaveBeenCalledTimes(1)
   })
@@ -366,7 +371,7 @@ describe('useVideoFilmstrip', () => {
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { thumbnail, error, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.advanceTimersByTimeAsync(6000)
@@ -393,12 +398,12 @@ describe('useVideoFilmstrip', () => {
     installVideoMocks({
       onVideoCreated: (video) => {
         videos.push(video)
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/first.mp4')
     const { thumbnail, error, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
     await vi.advanceTimersByTimeAsync(500)
     const attemptsBeforeSwitch = createImageBitmapMock.mock.calls.length
@@ -428,7 +433,7 @@ describe('useVideoFilmstrip', () => {
 
     const videoUrl = ref('https://example.com/video.mp4')
     const { thumbnail, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
 
     await vi.advanceTimersByTimeAsync(3000)
@@ -447,7 +452,7 @@ describe('useVideoFilmstrip', () => {
       },
       onCanvasCreated: (created) => {
         canvas = created
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
@@ -457,7 +462,7 @@ describe('useVideoFilmstrip', () => {
 
     expect(canvas?.height).toBe(FILMSTRIP_THUMBNAIL_HEIGHT)
     expect(canvas?.width).toBe(
-      Math.round(1920 * (FILMSTRIP_THUMBNAIL_HEIGHT / 1080))
+      Math.round(1920 * (FILMSTRIP_THUMBNAIL_HEIGHT / 1080)),
     )
   })
 
@@ -470,7 +475,7 @@ describe('useVideoFilmstrip', () => {
       },
       onCanvasCreated: (created) => {
         canvas = created
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
@@ -491,7 +496,7 @@ describe('useVideoFilmstrip', () => {
       },
       onCanvasCreated: (created) => {
         canvas = created
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/strip.mp4')
@@ -501,34 +506,8 @@ describe('useVideoFilmstrip', () => {
 
     expect(canvas?.width).toBe(FILMSTRIP_THUMBNAIL_MAX_WIDTH)
     expect(canvas?.height).toBe(
-      Math.round(64 * (FILMSTRIP_THUMBNAIL_MAX_WIDTH / 1920))
+      Math.round(64 * (FILMSTRIP_THUMBNAIL_MAX_WIDTH / 1920)),
     )
-  })
-
-  it('reloads the current video when retry is called after a failure', async () => {
-    const videos: MockVideoElement[] = []
-    installVideoMocks({
-      onVideoCreated: (video) => {
-        video.autoEmitMetadata = videos.length > 0
-        if (videos.length === 0) {
-          queueMicrotask(() => video.emit('error'))
-        }
-        videos.push(video)
-      }
-    })
-
-    const videoUrl = ref('https://example.com/video.mp4')
-    const { thumbnail, error, loading, retry } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
-    )
-
-    await vi.waitFor(() => expect(error.value).toBe('load-failed'))
-
-    retry()
-    await vi.waitFor(() => expect(loading.value).toBe(false))
-
-    expect(error.value).toBeNull()
-    expect(thumbnail.value).not.toBe('')
   })
 
   it('aborts a superseded load so its video element is released immediately', async () => {
@@ -537,7 +516,7 @@ describe('useVideoFilmstrip', () => {
       onVideoCreated: (video) => {
         video.autoEmitMetadata = videos.length > 0
         videos.push(video)
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/first.mp4')
@@ -557,7 +536,7 @@ describe('useVideoFilmstrip', () => {
       onVideoCreated: (video) => {
         video.autoEmitMetadata = false
         videos.push(video)
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/video.mp4')
@@ -575,12 +554,12 @@ describe('useVideoFilmstrip', () => {
       onVideoCreated: (video) => {
         video.autoEmitMetadata = false
         queueMicrotask(() => video.emit('error'))
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/broken.mp4')
     const { error, duration, totalFrames, thumbnail, loading } = runWithScope(
-      () => useVideoFilmstrip(videoUrl)
+      () => useVideoFilmstrip(videoUrl),
     )
 
     await vi.waitFor(() => expect(loading.value).toBe(false))
@@ -609,12 +588,12 @@ describe('useVideoFilmstrip', () => {
         video.duration = videos.length === 0 ? 5 : 10
         video.autoEmitMetadata = videos.length > 0
         videos.push(video)
-      }
+      },
     })
 
     const videoUrl = ref('https://example.com/first.mp4')
     const { duration, loading } = runWithScope(() =>
-      useVideoFilmstrip(videoUrl)
+      useVideoFilmstrip(videoUrl),
     )
     await nextTick()
 

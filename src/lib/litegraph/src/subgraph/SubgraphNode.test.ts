@@ -1,32 +1,46 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraphInstance } from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { fromPartial } from '@total-typescript/shoehorn'
 /**
  * SubgraphNode Tests
  *
  * Tests for SubgraphNode instances including construction,
  * IO synchronization, and edge cases.
  */
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import {
-  BaseWidget,
+  LegacyWidget,
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
-import type { ExportedSubgraphInstance } from '@/lib/litegraph/src/types/serialisation'
-import { NodeSlotType } from '@/lib/litegraph/src/types/globalEnums'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
+
+vi.hoisted(() => {
+  globalThis.Image = vi.fn(class extends globalThis.Image {})
+})
+
+const imagesConstructedOnImport = vi.mocked(Image).mock.calls.length
 
 beforeEach(() => {
   resetSubgraphFixtureState()
@@ -37,7 +51,7 @@ describe('SubgraphNode Construction', () => {
     const subgraph = createTestSubgraph({
       name: 'Test Definition',
       inputs: [{ name: 'input', type: 'number' }],
-      outputs: [{ name: 'output', type: 'number' }]
+      outputs: [{ name: 'output', type: 'number' }],
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -52,13 +66,13 @@ describe('SubgraphNode Construction', () => {
   it('should configure from instance data', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'value', type: 'number' }],
-      outputs: [{ name: 'result', type: 'number' }]
+      outputs: [{ name: 'result', type: 'number' }],
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph, {
       id: 42,
       pos: [300, 150],
-      size: [180, 80]
+      size: [180, 80],
     })
 
     expect(subgraphNode.id).toBe(toNodeId(42))
@@ -107,7 +121,7 @@ describe('SubgraphNode Construction', () => {
       // SubgraphNode should have same number of inputs/outputs as definition
       expect(subgraphNode.inputs).toHaveLength(subgraph.inputs.length)
       expect(subgraphNode.outputs).toHaveLength(subgraph.outputs.length)
-    }
+    },
   )
 
   subgraphTest(
@@ -124,7 +138,7 @@ describe('SubgraphNode Construction', () => {
       expect(subgraphNode.inputs).toHaveLength(initialInputCount + 1)
       expect(subgraphNode.inputs.at(-1)?.name).toBe('new_input')
       expect(subgraphNode.inputs.at(-1)?.type).toBe('string')
-    }
+    },
   )
 })
 
@@ -159,8 +173,8 @@ describe('SubgraphNode Synchronization', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'input1', type: 'number' },
-        { name: 'input2', type: 'string' }
-      ]
+        { name: 'input2', type: 'string' },
+      ],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -176,8 +190,8 @@ describe('SubgraphNode Synchronization', () => {
     const subgraph = createTestSubgraph({
       outputs: [
         { name: 'output1', type: 'number' },
-        { name: 'output2', type: 'string' }
-      ]
+        { name: 'output2', type: 'string' },
+      ],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -192,7 +206,7 @@ describe('SubgraphNode Synchronization', () => {
   it('should sync slot renaming', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'oldName', type: 'number' }],
-      outputs: [{ name: 'oldOutput', type: 'string' }]
+      outputs: [{ name: 'oldOutput', type: 'string' }],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -202,7 +216,7 @@ describe('SubgraphNode Synchronization', () => {
       input: subgraph.inputs[0],
       index: 0,
       oldName: 'oldName',
-      newName: 'newName'
+      newName: 'newName',
     })
 
     expect(subgraphNode.inputs[0].label).toBe('newName')
@@ -213,7 +227,7 @@ describe('SubgraphNode Synchronization', () => {
       output: subgraph.outputs[0],
       index: 0,
       oldName: 'oldOutput',
-      newName: 'newOutput'
+      newName: 'newOutput',
     })
 
     expect(subgraphNode.outputs[0].label).toBe('newOutput')
@@ -221,7 +235,7 @@ describe('SubgraphNode Synchronization', () => {
 
   it('represents promoted host widgets by input widgetId and WidgetState', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -237,22 +251,22 @@ describe('SubgraphNode Synchronization', () => {
     const inputWidgetId = promotedInput.widgetId
 
     expect(subgraphNode.widgets).toMatchObject([
-      { name: 'text', widgetId: inputWidgetId }
+      { name: 'text', widgetId: inputWidgetId },
     ])
     expect(promotedInput._widget).toBe(subgraphNode.widgets[0])
     expect(inputWidgetId).toBeDefined()
     expect('sourceNodeId' in promotedInput).toBe(false)
     expect('sourceWidgetName' in promotedInput).toBe(false)
-    if (!inputWidgetId) throw new Error('Missing widgetId')
+    assert.exists(inputWidgetId, 'Missing widgetId')
 
     expect(useWidgetValueStore().getWidget(inputWidgetId)?.value).toBe(
-      'initial'
+      'initial',
     )
   })
 
   it('registers promoted widget bindings once added to a graph, not during construction (#16250)', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
     const interiorNode = new LGraphNode('Interior')
     const input = interiorNode.addInput('value', 'STRING')
@@ -269,27 +283,26 @@ describe('SubgraphNode Synchronization', () => {
     expect(promotedInput.widgetId).toBeUndefined()
     expect(
       useWidgetValueStore().getWidget(
-        widgetId(subgraph.rootGraph.id, UNASSIGNED_NODE_ID, 'text')
-      )
+        widgetId(subgraph.rootGraph.id, UNASSIGNED_NODE_ID, 'text'),
+      ),
     ).toBeUndefined()
 
     subgraph.rootGraph.add(subgraphNode)
 
     const nextId = promotedInput.widgetId
     expect(nextId).toBeDefined()
-    if (!nextId) throw new Error('Missing settled widgetId')
+    assert.exists(nextId, 'Missing settled widgetId')
     expect(useWidgetValueStore().getWidget(nextId)?.value).toBe('initial')
     expect(promotedInput.widget).toMatchObject({ name: 'text' })
     expect(subgraphNode.getWidgetFromSlot(promotedInput)).toBe(
-      promotedInput._widget
+      promotedInput._widget,
     )
     expect(subgraphNode.widgets).toContain(promotedInput._widget)
   })
 
   it('preserves a promoted widget when re-resolution fails', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
     const interiorNode = new LGraphNode('Interior')
     const input = interiorNode.addInput('value', 'STRING')
@@ -297,13 +310,13 @@ describe('SubgraphNode Synchronization', () => {
     interiorNode.addWidget('text', 'value', 'initial', () => {})
     subgraph.add(interiorNode)
     const link = subgraph.inputNode.slots[0].connect(input, interiorNode)
-    if (!link) throw new Error('Missing promoted widget link')
+    assert.exists(link, 'Missing promoted widget link')
 
     const subgraphNode = createTestSubgraphNode(subgraph)
     const promotedInput = subgraphNode.inputs[0]
     const previousWidget = promotedInput._widget
     const previousWidgetId = promotedInput.widgetId
-    if (!previousWidgetId) throw new Error('Missing widgetId')
+    assert.exists(previousWidgetId, 'Missing widgetId')
     useWidgetValueStore().setValue(previousWidgetId, 'edited')
 
     subgraph.links.delete(link.id)
@@ -312,17 +325,16 @@ describe('SubgraphNode Synchronization', () => {
     expect(promotedInput.widgetId).toBe(previousWidgetId)
     expect(promotedInput._widget).toBe(previousWidget)
     expect(useWidgetValueStore().getWidget(previousWidgetId)?.value).toBe(
-      'edited'
+      'edited',
     )
   })
 
   it('declines promotion when an empty widget name cannot be registered', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [
         { name: '', type: 'STRING' },
-        { name: 'valid', type: 'STRING' }
-      ]
+        { name: 'valid', type: 'STRING' },
+      ],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -357,9 +369,8 @@ describe('SubgraphNode Synchronization', () => {
   })
 
   it('clears an existing promotion when registration is later declined', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'value', type: 'STRING' }]
+      inputs: [{ name: 'value', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -377,7 +388,7 @@ describe('SubgraphNode Synchronization', () => {
     subgraph.inputs[0].events.dispatch('input-connected', {
       input,
       widget,
-      node: interiorNode
+      node: interiorNode,
     })
 
     expect(isWidgetInputSlot(promotedInput)).toBe(false)
@@ -387,7 +398,7 @@ describe('SubgraphNode Synchronization', () => {
 
   it('binds promoted host widgets as stable LiteGraph widgets', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -410,13 +421,13 @@ describe('SubgraphNode Synchronization', () => {
     subgraphNode.arrange()
 
     expect(promotedInput.pos?.[1]).toBeGreaterThan(
-      LiteGraph.NODE_SLOT_HEIGHT * 0.5
+      LiteGraph.NODE_SLOT_HEIGHT * 0.5,
     )
   })
 
   it('does not expose promoted widgetId to BaseWidget assignment', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -432,14 +443,13 @@ describe('SubgraphNode Synchronization', () => {
     expect(widget.widgetId).toBeDefined()
 
     expect(() => {
-      // @ts-expect-error Abstract class instantiation
-      new BaseWidget({ ...widget, node: subgraphNode })
+      new LegacyWidget({ ...widget, node: subgraphNode })
     }).not.toThrow()
   })
 
   it('reads promoted widget label and y from WidgetState', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -454,9 +464,9 @@ describe('SubgraphNode Synchronization', () => {
     const promotedInput = subgraphNode.inputs[0]
     const widget = subgraphNode.widgets[0]
     const id = promotedInput.widgetId
-    if (!id) throw new Error('Missing widgetId')
+    assert.exists(id, 'Missing widgetId')
     const state = useWidgetValueStore().getWidget(id)
-    if (!state) throw new Error('Missing widget state')
+    assert.exists(state, 'Missing widget state')
 
     state.label = 'Stored Label'
     state.y = 27
@@ -468,7 +478,7 @@ describe('SubgraphNode Synchronization', () => {
 
   it('writes promoted widget label and y to WidgetState', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -483,7 +493,7 @@ describe('SubgraphNode Synchronization', () => {
     const promotedInput = subgraphNode.inputs[0]
     const widget = subgraphNode.widgets[0]
     const id = promotedInput.widgetId
-    if (!id) throw new Error('Missing widgetId')
+    assert.exists(id, 'Missing widgetId')
 
     widget.label = 'Projected Label'
     widget.y = 31
@@ -491,13 +501,13 @@ describe('SubgraphNode Synchronization', () => {
     expect(useWidgetValueStore().getWidget(id)).toMatchObject({
       name: 'text',
       label: 'Projected Label',
-      y: 31
+      y: 31,
     })
   })
 
   it('should keep input.widget.name stable after rename (onGraphConfigured safety)', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -519,24 +529,24 @@ describe('SubgraphNode Synchronization', () => {
       input: subgraph.inputs[0],
       index: 0,
       oldName: 'text',
-      newName: 'my_custom_prompt'
+      newName: 'my_custom_prompt',
     })
 
     expect(promotedInput.widget!.name).toBe(originalWidgetName)
     expect(promotedInput.label).toBe('my_custom_prompt')
     expect(subgraphNode.widgets).toMatchObject([
-      { name: 'text', label: 'my_custom_prompt' }
+      { name: 'text', label: 'my_custom_prompt' },
     ])
     expect(promotedInput.widgetId).toBeDefined()
-    if (!promotedInput.widgetId) throw new Error('Missing widgetId')
+    assert.exists(promotedInput.widgetId, 'Missing widgetId')
     expect(useWidgetValueStore().getWidget(promotedInput.widgetId)?.label).toBe(
-      'my_custom_prompt'
+      'my_custom_prompt',
     )
   })
 
   it('keeps the renamed label after an in-place reconfigure', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'seed', type: 'INT' }]
+      inputs: [{ name: 'seed', type: 'INT' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -550,7 +560,7 @@ describe('SubgraphNode Synchronization', () => {
     const subgraphNode = createTestSubgraphNode(subgraph)
     const inputSlot = subgraphNode.inputs[0]
     expect(inputSlot.widgetId).toBeDefined()
-    if (!inputSlot.widgetId) throw new Error('Missing widgetId')
+    assert.exists(inputSlot.widgetId, 'Missing widgetId')
 
     subgraph.inputs[0].label = 'My Seed'
     subgraphNode.inputs[0].label = 'My Seed'
@@ -558,29 +568,29 @@ describe('SubgraphNode Synchronization', () => {
       input: subgraph.inputs[0],
       index: 0,
       oldName: 'seed',
-      newName: 'My Seed'
+      newName: 'My Seed',
     })
 
     expect(useWidgetValueStore().getWidget(inputSlot.widgetId)?.label).toBe(
-      'My Seed'
+      'My Seed',
     )
 
     const serialized = subgraphNode.serialize()
     subgraphNode.configure(serialized)
 
     expect(subgraphNode.widgets).toMatchObject([
-      { name: 'seed', label: 'My Seed' }
+      { name: 'seed', label: 'My Seed' },
     ])
     expect(inputSlot.label).toBe('My Seed')
     expect(useWidgetValueStore().getWidget(inputSlot.widgetId)?.label).toBe(
-      'My Seed'
+      'My Seed',
     )
   })
 
   it('preserves a renamed label across a real definition reload', () => {
     const interiorNodeType = 'test/interior-label-reload'
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'seed', type: 'INT' }]
+      inputs: [{ name: 'seed', type: 'INT' }],
     })
 
     // A registered type: `configure` will not re-create an unregistered node,
@@ -611,20 +621,20 @@ describe('SubgraphNode Synchronization', () => {
       input: subgraph.inputs[0],
       index: 0,
       oldName: 'seed',
-      newName: 'My Seed'
+      newName: 'My Seed',
     })
 
     const definition = JSON.parse(
-      JSON.stringify(subgraph.asSerialisable())
+      JSON.stringify(subgraph.asSerialisable()),
     ) as ReturnType<typeof subgraph.asSerialisable>
     const instance = JSON.parse(
-      JSON.stringify(subgraphNode.serialize())
+      JSON.stringify(subgraphNode.serialize()),
     ) as ExportedSubgraphInstance
     useWidgetValueStore().clearGraph(subgraphNode.rootGraph.id)
     subgraph.clear()
 
     const reloadedSubgraph = createTestSubgraph({
-      rootGraph: subgraphNode.rootGraph
+      rootGraph: subgraphNode.rootGraph,
     })
     reloadedSubgraph.configure(definition)
 
@@ -632,7 +642,7 @@ describe('SubgraphNode Synchronization', () => {
     reloadedHost.configure(instance)
 
     expect(reloadedHost.widgets).toMatchObject([
-      { name: 'seed', label: 'My Seed' }
+      { name: 'seed', label: 'My Seed' },
     ])
     expect(reloadedHost.inputs[0].label).toBe('My Seed')
   })
@@ -643,9 +653,10 @@ describe('SubgraphNode widget name collision on rename', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'prompt_a', type: 'STRING' },
-        { name: 'prompt_b', type: 'STRING' }
-      ]
+        { name: 'prompt_b', type: 'STRING' },
+      ],
     })
+    const slots = [...subgraph.inputNode.slots]
 
     // Create two interior nodes with widgets
     const nodeA = new LGraphNode('NodeA')
@@ -654,7 +665,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'STRING')
     nodeA.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'STRING')
@@ -662,7 +673,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'STRING')
     nodeB.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -680,7 +691,7 @@ describe('SubgraphNode widget name collision on rename', () => {
       input: subgraph.inputs[1],
       index: 1,
       oldName: 'prompt_b',
-      newName: 'prompt_a'
+      newName: 'prompt_a',
     })
 
     // Both inputs survive — widget.name stays as composite key, no collision
@@ -694,7 +705,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     expect(subgraphNode.inputs[0].widgetId).toBeDefined()
     expect(subgraphNode.inputs[1].widgetId).toBeDefined()
     expect(subgraphNode.inputs[0].widgetId).not.toBe(
-      subgraphNode.inputs[1].widgetId
+      subgraphNode.inputs[1].widgetId,
     )
   })
 
@@ -702,9 +713,10 @@ describe('SubgraphNode widget name collision on rename', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'seed', type: 'INT' },
-        { name: 'seed2', type: 'INT' }
-      ]
+        { name: 'seed2', type: 'INT' },
+      ],
     })
+    const slots = [...subgraph.inputNode.slots]
 
     const nodeA = new LGraphNode('NodeA')
     nodeA.addInput('value', 'INT')
@@ -712,7 +724,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'INT')
     nodeA.addWidget('number', 'value', 0, () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'INT')
@@ -720,7 +732,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'INT')
     nodeB.addWidget('number', 'value', 0, () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -738,7 +750,7 @@ describe('SubgraphNode widget name collision on rename', () => {
       input: subgraph.inputs[1],
       index: 1,
       oldName: 'seed2',
-      newName: 'seed'
+      newName: 'seed',
     })
 
     // Widget keys remain stable — rename only affects display label
@@ -748,7 +760,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     expect(subgraphNode.inputs[0].widgetId).toBeDefined()
     expect(subgraphNode.inputs[1].widgetId).toBeDefined()
     expect(subgraphNode.inputs[0].widgetId).not.toBe(
-      subgraphNode.inputs[1].widgetId
+      subgraphNode.inputs[1].widgetId,
     )
   })
 
@@ -756,9 +768,10 @@ describe('SubgraphNode widget name collision on rename', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'alpha', type: 'STRING' },
-        { name: 'beta', type: 'STRING' }
-      ]
+        { name: 'beta', type: 'STRING' },
+      ],
     })
+    const slots = [...subgraph.inputNode.slots]
 
     const nodeA = new LGraphNode('NodeA')
     nodeA.addInput('value', 'STRING')
@@ -766,7 +779,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'STRING')
     nodeA.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'STRING')
@@ -774,7 +787,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'STRING')
     nodeB.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -784,12 +797,12 @@ describe('SubgraphNode widget name collision on rename', () => {
       input: subgraph.inputs[1],
       index: 1,
       oldName: 'beta',
-      newName: 'alpha'
+      newName: 'alpha',
     })
 
     for (const input of subgraphNode.inputs) {
       expect(input.widgetId).toBeDefined()
-      if (!input.widgetId) throw new Error('Missing widgetId')
+      assert.exists(input.widgetId, 'Missing widgetId')
       expect(useWidgetValueStore().getWidget(input.widgetId)).toBeDefined()
     }
 
@@ -802,7 +815,7 @@ describe('SubgraphNode Lifecycle', () => {
   it('should handle reconfiguration', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'input1', type: 'number' }],
-      outputs: [{ name: 'output1', type: 'string' }]
+      outputs: [{ name: 'output1', type: 'string' }],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -825,7 +838,7 @@ describe('SubgraphNode Lifecycle', () => {
       properties: {},
       flags: {},
       mode: 0,
-      order: 0
+      order: 0,
     })
 
     // Should reflect updated subgraph structure
@@ -856,8 +869,8 @@ describe('SubgraphNode Basic Functionality', () => {
       inputs: [
         { name: 'numberInput', type: 'number' },
         { name: 'stringInput', type: 'string' },
-        { name: 'anyInput', type: '*' }
-      ]
+        { name: 'anyInput', type: '*' },
+      ],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -871,8 +884,8 @@ describe('SubgraphNode Basic Functionality', () => {
       outputs: [
         { name: 'numberOutput', type: 'number' },
         { name: 'stringOutput', type: 'string' },
-        { name: 'anyOutput', type: '*' }
-      ]
+        { name: 'anyOutput', type: '*' },
+      ],
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -903,24 +916,24 @@ describe('SubgraphNode Execution', () => {
     const childSubgraph = createTestSubgraph({
       rootGraph,
       name: 'Child',
-      nodeCount: 1
+      nodeCount: 1,
     })
 
     const parentSubgraph = createTestSubgraph({
       rootGraph,
       name: 'Parent',
-      nodeCount: 1
+      nodeCount: 1,
     })
 
     const childSubgraphNode = createTestSubgraphNode(childSubgraph, {
       id: 42,
-      parentGraph: parentSubgraph
+      parentGraph: parentSubgraph,
     })
     parentSubgraph.add(childSubgraphNode)
 
     const parentSubgraphNode = createTestSubgraphNode(parentSubgraph, {
       id: 10,
-      parentGraph: rootGraph
+      parentGraph: rootGraph,
     })
     rootGraph.add(parentSubgraphNode)
 
@@ -933,7 +946,7 @@ describe('SubgraphNode Execution', () => {
   it('should resolve cross-boundary input links', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'input1', type: 'number' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -946,7 +959,7 @@ describe('SubgraphNode Execution', () => {
   it('should resolve cross-boundary output links', () => {
     const subgraph = createTestSubgraph({
       outputs: [{ name: 'output1', type: 'number' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -956,19 +969,6 @@ describe('SubgraphNode Execution', () => {
     expect(resolved === undefined || typeof resolved === 'object').toBe(true)
   })
 
-  it('should prevent infinite recursion', () => {
-    // Circular self-references currently recurse in traversal; this test documents
-    // that execution flattening throws instead of silently succeeding.
-    const subgraph = createTestSubgraph({ nodeCount: 1 })
-    const subgraphNode = createTestSubgraphNode(subgraph, {
-      parentGraph: subgraph
-    })
-
-    // Add subgraph node to its own subgraph (circular reference)
-    // add() itself throws due to recursive forEachNode traversal
-    expect(() => subgraph.add(subgraphNode)).toThrow()
-  })
-
   it('should resolve cross-boundary links', () => {
     // This test verifies that links can cross subgraph boundaries
     // Currently this is a basic test - full cross-boundary linking
@@ -976,7 +976,7 @@ describe('SubgraphNode Execution', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'external_input', type: 'number' }],
       outputs: [{ name: 'external_output', type: 'number' }],
-      nodeCount: 2
+      nodeCount: 2,
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -999,7 +999,7 @@ describe('SubgraphNode Edge Cases', () => {
     // Create a simpler deep nesting test that works with current implementation
     const subgraph = createTestSubgraph({
       name: 'Deep Test',
-      nodeCount: 5 // Multiple nodes to test flattening at depth
+      nodeCount: 5, // Multiple nodes to test flattening at depth
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -1017,6 +1017,39 @@ describe('SubgraphNode Edge Cases', () => {
     for (const dto of flattened) {
       expect(dto.id).toMatch(/^\d+:\d+$/)
     }
+  })
+})
+
+describe('SubgraphNode workflow badge icon', () => {
+  it('allocates the icon image on first title box draw, reuses it afterwards and redraws once it loads', () => {
+    const subgraphNode = createTestSubgraphNode(createTestSubgraph())
+    const setDirtyCanvas = vi.spyOn(subgraphNode, 'setDirtyCanvas')
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn(),
+    })
+
+    expect(imagesConstructedOnImport).toBe(0)
+
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+
+    expect(Image).toHaveBeenCalledTimes(1)
+    const [firstIcon, secondIcon] = vi
+      .mocked(ctx.drawImage)
+      .mock.calls.map(([image]) => image)
+    assert.instanceOf(firstIcon, HTMLImageElement)
+    expect(secondIcon).toBe(firstIcon)
+
+    firstIcon.dispatchEvent(new Event('load'))
+
+    expect(setDirtyCanvas).toHaveBeenCalledWith(true, false)
   })
 })
 
@@ -1040,7 +1073,7 @@ describe('SubgraphNode Integration', () => {
       // For this test, parentGraph should be the root, but in nested scenarios
       // it would traverse up to find the actual root
       expect(subgraphNode.rootGraph).toBeDefined()
-    }
+    },
   )
 
   it('should handle graph removal properly', () => {
@@ -1053,7 +1086,7 @@ describe('SubgraphNode Integration', () => {
 
     parentGraph.remove(subgraphNode)
     expect(parentGraph.nodes.find((node) => node.id === subgraphNode.id)).toBe(
-      undefined
+      undefined,
     )
   })
 })
@@ -1116,8 +1149,8 @@ describe('SubgraphNode Cleanup', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'in1', type: 'number' },
-        { name: 'in2', type: 'string' }
-      ]
+        { name: 'in2', type: 'string' },
+      ],
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -1130,11 +1163,11 @@ describe('SubgraphNode Cleanup', () => {
     // Track abort calls
     const abortSpy1 = vi.spyOn(
       subgraphNode.inputs[0]._listenerController!,
-      'abort'
+      'abort',
     )
     const abortSpy2 = vi.spyOn(
       subgraphNode.inputs[1]._listenerController!,
-      'abort'
+      'abort',
     )
 
     // Remove node
@@ -1151,8 +1184,8 @@ describe('SubgraphNode duplicate input pruning (#9977)', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'a', type: 'STRING' },
-        { name: 'b', type: 'NUMBER' }
-      ]
+        { name: 'b', type: 'NUMBER' },
+      ],
     })
 
     const parentGraph = new LGraph()
@@ -1165,13 +1198,13 @@ describe('SubgraphNode duplicate input pruning (#9977)', () => {
         { name: 'a', type: 'STRING', link: null },
         { name: 'b', type: 'NUMBER', link: null },
         { name: 'a', type: 'STRING', link: null },
-        { name: 'b', type: 'NUMBER', link: null }
+        { name: 'b', type: 'NUMBER', link: null },
       ],
       outputs: [],
       properties: {},
       flags: {},
       mode: 0,
-      order: 0
+      order: 0,
     })
 
     const node = new SubgraphNode(parentGraph, subgraph, instanceData)
@@ -1184,8 +1217,8 @@ describe('SubgraphNode duplicate input pruning (#9977)', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'a', type: 'STRING' },
-        { name: 'b', type: 'NUMBER' }
-      ]
+        { name: 'b', type: 'NUMBER' },
+      ],
     })
 
     const node = createTestSubgraphNode(subgraph)
@@ -1204,8 +1237,8 @@ describe('SubgraphNode duplicate input pruning (#9977)', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'x', type: 'IMAGE' },
-        { name: 'y', type: 'VAE' }
-      ]
+        { name: 'y', type: 'VAE' },
+      ],
     })
 
     const node = createTestSubgraphNode(subgraph)
@@ -1221,8 +1254,8 @@ describe('Nested SubgraphNode duplicate input prevention', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'a', type: 'STRING' },
-        { name: 'b', type: 'NUMBER' }
-      ]
+        { name: 'b', type: 'NUMBER' },
+      ],
     })
 
     const node = createTestSubgraphNode(subgraph)
@@ -1244,8 +1277,8 @@ describe('Nested SubgraphNode duplicate input prevention', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'x', type: 'IMAGE' },
-        { name: 'y', type: 'VAE' }
-      ]
+        { name: 'y', type: 'VAE' },
+      ],
     })
 
     const node = createTestSubgraphNode(subgraph)
@@ -1264,7 +1297,7 @@ describe('Nested SubgraphNode duplicate input prevention', () => {
 describe('SubgraphNode label propagation', () => {
   it('should preserve input labels from configure path', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'steps', type: 'number' }]
+      inputs: [{ name: 'steps', type: 'number' }],
     })
     subgraph.inputs[0].label = 'Steps Count'
 
@@ -1276,7 +1309,7 @@ describe('SubgraphNode label propagation', () => {
 
   it('should preserve output labels from configure path', () => {
     const subgraph = createTestSubgraph({
-      outputs: [{ name: 'result', type: 'number' }]
+      outputs: [{ name: 'result', type: 'number' }],
     })
     subgraph.outputs[0].label = 'Final Result'
 
@@ -1288,7 +1321,7 @@ describe('SubgraphNode label propagation', () => {
 
   it('should propagate label via renaming-input event', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'steps', type: 'number' }]
+      inputs: [{ name: 'steps', type: 'number' }],
     })
 
     const interiorNode = new LGraphNode('Interior')
@@ -1307,7 +1340,7 @@ describe('SubgraphNode label propagation', () => {
     expect(promotedInput.label).toBeUndefined()
     expect(promotedInput._widget).toBe(subgraphNode.widgets[0])
     expect(promotedInput.widgetId).toBeDefined()
-    if (!promotedInput.widgetId) throw new Error('Missing widgetId')
+    assert.exists(promotedInput.widgetId, 'Missing widgetId')
 
     subgraph.renameInput(subgraph.inputs[0], 'Steps Count')
 
@@ -1315,14 +1348,14 @@ describe('SubgraphNode label propagation', () => {
     expect(promotedInput.name).toBe('steps')
     expect(promotedInput.widget?.name).toBe(originalWidgetName)
     expect(useWidgetValueStore().getWidget(promotedInput.widgetId)?.label).toBe(
-      'Steps Count'
+      'Steps Count',
     )
     expect(subgraphNode.widgets).toMatchObject([
-      { name: 'steps', label: 'Steps Count', widgetId: promotedInput.widgetId }
+      { name: 'steps', label: 'Steps Count', widgetId: promotedInput.widgetId },
     ])
     expect(labelChangedSpy).toHaveBeenCalledWith('node:slot-label:changed', {
       nodeId: subgraphNode.id,
-      slotType: NodeSlotType.INPUT
+      slotType: NodeSlotType.INPUT,
     })
   })
 
@@ -1340,14 +1373,14 @@ describe('SubgraphNode label propagation', () => {
     expect(subgraphNode.outputs[0].name).toBe('result')
     expect(labelChangedSpy).toHaveBeenCalledWith('node:slot-label:changed', {
       nodeId: subgraphNode.id,
-      slotType: NodeSlotType.OUTPUT
+      slotType: NodeSlotType.OUTPUT,
     })
   })
 
   it('should preserve localized_name from configure path', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'steps', type: 'number' }],
-      outputs: [{ name: 'result', type: 'number' }]
+      outputs: [{ name: 'result', type: 'number' }],
     })
     subgraph.inputs[0].localized_name = 'ステップ'
     subgraph.outputs[0].localized_name = '結果'

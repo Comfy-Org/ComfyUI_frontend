@@ -1,26 +1,29 @@
+import { getAssetFilename } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import type {
+  ComboInputSpec,
+  InputSpec,
+} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { ref, toValue } from 'vue'
 
 import MultiSelectWidget from '@/components/graph/widgets/MultiSelectWidget.vue'
+import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
+import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { getAssetFilename } from '@/platform/assets/utils/assetMetadataUtils'
-import { createAssetWidget } from '@/platform/assets/utils/createAssetWidget'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { isCloud } from '@/platform/distribution/types'
-import type {
-  ComboInputSpec,
-  InputSpec
-} from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { isComboInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { transformInputSpecV2ToV1 } from '@/schemas/nodeDef/migration'
+import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
-import type { BaseDOMWidget } from '@/scripts/domWidget'
-import type { ComfyWidgetConstructorV2 } from '@/scripts/widgets'
-import { addValueControlWidgets } from '@/scripts/widgets'
-import { useAssetsStore } from '@/stores/assetsStore'
+import type { BaseDOMWidget } from '@/types/domWidget'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 import { useRemoteWidget } from './useRemoteWidget'
@@ -38,19 +41,20 @@ const NODE_MEDIA_TYPE_MAP: Partial<
 > = {
   LoadImage: 'image',
   LoadVideo: 'video',
-  LoadAudio: 'audio'
+  LoadAudio: 'audio',
 }
 
 // Map node types to placeholder i18n keys
 const NODE_PLACEHOLDER_MAP: Record<string, string> = {
   LoadImage: 'widgets.uploadSelect.placeholderImage',
   LoadVideo: 'widgets.uploadSelect.placeholderVideo',
-  LoadAudio: 'widgets.uploadSelect.placeholderAudio'
+  LoadAudio: 'widgets.uploadSelect.placeholderAudio',
 }
 
 const bindDynamicValuesOption = (
   widget: IBaseWidget,
-  getValues: () => unknown
+  getValues: (assignedValues: unknown[]) => unknown,
+  onAssign?: () => void,
 ) => {
   const options = widget.options
   let fallbackValues = Array.isArray(options.values)
@@ -61,19 +65,116 @@ const bindDynamicValuesOption = (
     configurable: true,
     enumerable: true,
     get: () => {
-      const values = getValues()
+      const values = getValues(fallbackValues)
       if (values === undefined || values === null) return fallbackValues
       return values
     },
     set: (values: unknown[]) => {
       fallbackValues = Array.isArray(values) ? values : fallbackValues
-    }
+      onAssign?.()
+    },
   })
+}
+
+const rootGraphsToSync = new Set<LGraph>()
+
+function syncPromotedHostsOnce(rootGraph: LGraph) {
+  if (!rootGraphsToSync.size) {
+    queueMicrotask(() => {
+      const graphs = [...rootGraphsToSync]
+      rootGraphsToSync.clear()
+      for (const graph of graphs) syncPromotedComboHostOptions(graph)
+    })
+  }
+  rootGraphsToSync.add(rootGraph)
+}
+
+interface LibraryWatch {
+  folder: string
+  stop?: () => void
+}
+
+const libraryWatchesByNode = new WeakMap<LGraphNode, Set<LibraryWatch>>()
+
+function startLibraryWatch(node: LGraphNode, libraryWatch: LibraryWatch) {
+  libraryWatch.stop ??= useDeploymentLibraryModelsStore().watchFolder(
+    libraryWatch.folder,
+    () => {
+      if (node.graph) syncPromotedHostsOnce(node.graph.rootGraph)
+      else stopLibraryWatch(libraryWatch)
+    },
+  )
+}
+
+function stopLibraryWatch(libraryWatch: LibraryWatch) {
+  libraryWatch.stop?.()
+  libraryWatch.stop = undefined
+}
+
+function libraryWatchesOf(node: LGraphNode): Set<LibraryWatch> {
+  const existing = libraryWatchesByNode.get(node)
+  if (existing) return existing
+  const libraryWatches = new Set<LibraryWatch>()
+  libraryWatchesByNode.set(node, libraryWatches)
+  const { onAdded, onRemoved } = node
+  node.onAdded = function (graph) {
+    onAdded?.call(this, graph)
+    for (const libraryWatch of libraryWatches) {
+      startLibraryWatch(node, libraryWatch)
+    }
+  }
+  node.onRemoved = function () {
+    onRemoved?.call(this)
+    for (const libraryWatch of libraryWatches) stopLibraryWatch(libraryWatch)
+  }
+  return libraryWatches
+}
+
+function addLibraryModelOptions(
+  node: LGraphNode,
+  widget: IComboWidget,
+  folder: string,
+) {
+  const library = useDeploymentLibraryModelsStore()
+  const libraryWatch: LibraryWatch = { folder }
+  const libraryWatches = libraryWatchesOf(node)
+  libraryWatches.add(libraryWatch)
+  startLibraryWatch(node, libraryWatch)
+  const { onRemove } = widget
+  widget.onRemove = function () {
+    onRemove?.call(this)
+    libraryWatches.delete(libraryWatch)
+    stopLibraryWatch(libraryWatch)
+  }
+  registerComboWidgetInventory(widget, {
+    getStatus: () => library.statusOf(folder),
+    waitForSettled: () => library.waitForSettled(folder),
+  })
+  let joined:
+    | { release: unknown[]; names: readonly string[]; values: unknown[] }
+    | undefined
+  bindDynamicValuesOption(
+    widget,
+    (release) => {
+      const names = library.namesIn(folder)
+      if (!names.length) return release
+      if (joined?.release !== release || joined.names !== names) {
+        const listed = new Set(release)
+        joined = {
+          release,
+          names,
+          values: [...release, ...names.filter((name) => !listed.has(name))],
+        }
+      }
+      return joined.values
+    },
+    () => library.refresh(folder),
+  )
 }
 
 const addMultiSelectWidget = (
   node: LGraphNode,
-  inputSpec: ComboInputSpec
+  inputSpec: ComboInputSpec,
 ): IBaseWidget => {
   const widgetValue = ref<string[]>([])
   const widget = new ComponentWidgetImpl({
@@ -85,8 +186,8 @@ const addMultiSelectWidget = (
       getValue: () => widgetValue.value,
       setValue: (value: string[]) => {
         widgetValue.value = value
-      }
-    }
+      },
+    },
   })
   addWidget(node, widget as BaseDOMWidget)
   // TODO: Add remote support to multi-select widget
@@ -101,7 +202,7 @@ const addMultiSelectWidget = (
       widget,
       defaultType,
       undefined,
-      transformInputSpecV2ToV1(inputSpec)
+      transformInputSpecV2ToV1(inputSpec),
     )
   }
 
@@ -115,7 +216,7 @@ const addMultiSelectWidget = (
  */
 function resolveCloudDefault(
   nodeType: string,
-  specDefault: string | undefined
+  specDefault: string | undefined,
 ): string | undefined {
   const assets = useAssetsStore().getAssets(nodeType)
   if (specDefault != null) {
@@ -134,7 +235,7 @@ function getCloudInputAssets(nodeType: string | undefined): AssetItem[] {
   return toValue(useAssetsStore().inputAssets.items).filter(
     (asset) =>
       getCloudInputAssetValue(asset) &&
-      getMediaTypeFromFilename(asset.name) === mediaType
+      getMediaTypeFromFilename(asset.name) === mediaType,
   )
 }
 
@@ -150,7 +251,7 @@ function getCloudInputAssetValues(nodeType: string | undefined): string[] {
 
 function resolveCloudInputDefault(
   nodeType: string | undefined,
-  specDefault: string | undefined
+  specDefault: string | undefined,
 ): string | undefined {
   const assets = getCloudInputAssets(nodeType)
   if (specDefault != null) {
@@ -166,21 +267,21 @@ function resolveCloudInputDefault(
 function createAssetBrowserWidget(
   node: LGraphNode,
   inputSpec: ComboInputSpec,
-  defaultValue: string | undefined
+  defaultValue: string | undefined,
 ): IBaseWidget {
   return createAssetWidget({
     node,
     widgetName: inputSpec.name,
     nodeTypeForBrowser: node.comfyClass ?? '',
     inputNameForBrowser: inputSpec.name,
-    defaultValue
+    defaultValue,
   })
 }
 
 const createInputMappingWidget = (
   node: LGraphNode,
   inputSpec: ComboInputSpec,
-  defaultValue: string | undefined
+  defaultValue: string | undefined,
 ): IBaseWidget => {
   const assetsStore = useAssetsStore()
 
@@ -199,20 +300,20 @@ const createInputMappingWidget = (
           return t(placeholderKey)
         }
         return assetsStore.getInputName(value)
-      }
-    }
+      },
+    },
   )
 
   async function loadAll() {
     while (toValue(assetsStore.inputAssets.hasMore)) {
-      await assetsStore.inputAssets.loadMore()
+      if (!(await assetsStore.inputAssets.loadMore())) break
       node.setDirtyCanvas(true, false)
     }
   }
   void loadAll()
 
   bindDynamicValuesOption(widget, () =>
-    getCloudInputAssetValues(node.comfyClass)
+    getCloudInputAssetValues(node.comfyClass),
   )
 
   if (inputSpec.control_after_generate) {
@@ -228,7 +329,7 @@ const createInputMappingWidget = (
       widget,
       defaultType,
       undefined,
-      transformInputSpecV2ToV1(inputSpec)
+      transformInputSpecV2ToV1(inputSpec),
     )
   }
 
@@ -237,7 +338,7 @@ const createInputMappingWidget = (
 
 const addComboWidget = (
   node: LGraphNode,
-  inputSpec: ComboInputSpec
+  inputSpec: ComboInputSpec,
 ): IBaseWidget => {
   const defaultValue = getDefaultValue(inputSpec)
 
@@ -250,7 +351,7 @@ const addComboWidget = (
       // cloud asset library, leading to missing-model errors on undo/reload.
       const cloudDefault = resolveCloudDefault(
         node.comfyClass ?? '',
-        inputSpec.default
+        inputSpec.default,
       )
       return createAssetBrowserWidget(node, inputSpec, cloudDefault)
     }
@@ -259,10 +360,17 @@ const addComboWidget = (
       return createInputMappingWidget(
         node,
         inputSpec,
-        resolveCloudInputDefault(node.comfyClass, inputSpec.default)
+        resolveCloudInputDefault(node.comfyClass, inputSpec.default),
       )
     }
   }
+
+  const libraryFolder = isCloud
+    ? useDeploymentLibraryModelsStore().folderFor(
+        node.comfyClass ?? '',
+        inputSpec.name,
+      )
+    : undefined
 
   // Standard combo widget
   const widget = node.addWidget(
@@ -271,8 +379,8 @@ const addComboWidget = (
     defaultValue,
     () => {},
     {
-      values: inputSpec.options ?? []
-    }
+      values: inputSpec.options ?? [],
+    },
   )
 
   if (inputSpec.remote) {
@@ -284,11 +392,17 @@ const addComboWidget = (
       remoteConfig: inputSpec.remote,
       defaultValue,
       node,
-      widget
+      widget,
     })
     if (inputSpec.remote.refresh_button) remoteWidget.addRefreshButton()
 
+    registerComboWidgetInventory(widget, {
+      getStatus: remoteWidget.getInventoryStatus,
+      waitForSettled: remoteWidget.waitForInventory,
+    })
     bindDynamicValuesOption(widget, () => remoteWidget.getValue())
+  } else if (libraryFolder && isComboWidget(widget)) {
+    addLibraryModelOptions(node, widget, libraryFolder)
   }
 
   if (inputSpec.control_after_generate) {
@@ -305,7 +419,7 @@ const addComboWidget = (
       widget,
       defaultType,
       undefined,
-      transformInputSpecV2ToV1(inputSpec)
+      transformInputSpecV2ToV1(inputSpec),
     )
   }
 
@@ -315,7 +429,7 @@ const addComboWidget = (
 export const useComboWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     if (!isComboInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)

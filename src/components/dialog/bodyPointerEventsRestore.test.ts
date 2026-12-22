@@ -1,11 +1,10 @@
 import { render } from '@testing-library/vue'
-import PrimeVue from 'primevue/config'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuRoot,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
 } from 'reka-ui'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
@@ -18,15 +17,15 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } }
+    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const Body = defineComponent({
   name: 'Body',
-  setup: () => () => h('p', 'body content')
+  setup: () => () => h('p', 'body content'),
 })
 
 const menuOpen = ref(false)
@@ -38,36 +37,35 @@ const BodyWithMenu = defineComponent({
       DropdownMenuRoot,
       {
         open: menuOpen.value,
-        'onUpdate:open': (open: boolean) => (menuOpen.value = open)
+        'onUpdate:open': (open: boolean) => (menuOpen.value = open),
       },
       () => [
         h(DropdownMenuTrigger, null, () => 'open menu'),
         h(DropdownMenuPortal, null, () =>
           h(DropdownMenuContent, null, () =>
-            h(DropdownMenuItem, null, () => 'item')
-          )
-        )
-      ]
-    )
+            h(DropdownMenuItem, null, () => 'item'),
+          ),
+        ),
+      ],
+    ),
 })
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 function mountDialogHost() {
-  render(GlobalDialog, { global: { plugins: [PrimeVue, i18n] } })
+  render(GlobalDialog, { global: { plugins: [i18n] } })
   return useDialogStore()
 }
 
 function openModal(
   store: ReturnType<typeof useDialogStore>,
   key: string,
-  component = Body
+  component = Body,
 ) {
   store.showDialog({
     key,
     title: key,
     component,
-    dialogComponentProps: { renderer: 'reka', modal: true }
   })
 }
 

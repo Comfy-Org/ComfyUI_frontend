@@ -1,19 +1,18 @@
-import { useToastStore } from '@/platform/updates/common/toastStore'
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SecretMetadata } from '../types'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { SecretErrorCode, SecretMetadata } from '@/platform/secrets/types'
+
 import { useSecrets as useSecretsComposable } from './useSecrets'
-
-const mockAdd = vi.fn()
 
 const mockListSecrets = vi.fn()
 const mockListSecretProviders = vi.fn()
 const mockDeleteSecret = vi.fn()
 
-vi.mock<unknown>(import('../api/secretsApi'), () => ({
+vi.mock(import('@/platform/secrets/api/secretsApi'), () => ({
   listSecrets: () => mockListSecrets(),
   listSecretProviders: () => mockListSecretProviders(),
   deleteSecret: (id: string) => mockDeleteSecret(id),
@@ -21,19 +20,19 @@ vi.mock<unknown>(import('../api/secretsApi'), () => ({
     constructor(
       message: string,
       public readonly status?: number,
-      public readonly code?: string
+      public readonly code?: SecretErrorCode,
     ) {
       super(message)
       this.name = 'SecretsApiError'
     }
-  }
+  },
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function useSecrets(): ReturnType<typeof useSecretsComposable> {
@@ -42,14 +41,14 @@ function useSecrets(): ReturnType<typeof useSecretsComposable> {
     setup() {
       result = useSecretsComposable()
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return result
 }
 
 function createMockSecret(
-  overrides: Partial<SecretMetadata> = {}
+  overrides: Partial<SecretMetadata> = {},
 ): SecretMetadata {
   return {
     id: 'secret-1',
@@ -57,20 +56,16 @@ function createMockSecret(
     provider: 'huggingface',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
-
-beforeEach(() => {
-  vi.mocked(useToastStore().add).mockImplementation(mockAdd)
-})
 
 describe('useSecrets', () => {
   describe('fetchSecrets', () => {
     it('fetches and populates secrets list', async () => {
       const mockSecrets = [
         createMockSecret({ id: '1', name: 'Secret 1' }),
-        createMockSecret({ id: '2', name: 'Secret 2' })
+        createMockSecret({ id: '2', name: 'Secret 2' }),
       ]
       mockListSecrets.mockResolvedValue(mockSecrets)
 
@@ -87,9 +82,10 @@ describe('useSecrets', () => {
     })
 
     it('shows error toast on API failure', async () => {
-      const { SecretsApiError } = await import('../api/secretsApi')
+      const { SecretsApiError } =
+        await import('@/platform/secrets/api/secretsApi')
       mockListSecrets.mockRejectedValue(
-        new SecretsApiError('Network error', 500)
+        new SecretsApiError('Network error', 500),
       )
 
       const { secrets, fetchSecrets } = useSecrets()
@@ -97,11 +93,13 @@ describe('useSecrets', () => {
       await fetchSecrets()
 
       expect(secrets.value).toEqual([])
-      expect(mockAdd).toHaveBeenCalledWith({
-        severity: 'error',
-        summary: 'g.error',
-        detail: 'Network error'
-      })
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          description: 'Network error',
+          kind: 'error',
+          title: 'g.error',
+        }),
+      ])
     })
   })
 
@@ -130,11 +128,12 @@ describe('useSecrets', () => {
     })
 
     it('shows error toast on delete failure', async () => {
-      const { SecretsApiError } = await import('../api/secretsApi')
+      const { SecretsApiError } =
+        await import('@/platform/secrets/api/secretsApi')
       const secret = createMockSecret()
       mockListSecrets.mockResolvedValue([secret])
       mockDeleteSecret.mockRejectedValue(
-        new SecretsApiError('Delete failed', 500)
+        new SecretsApiError('Delete failed', 500),
       )
 
       const { secrets, fetchSecrets, deleteSecret } = useSecrets()
@@ -143,11 +142,13 @@ describe('useSecrets', () => {
       await deleteSecret(secret)
 
       expect(secrets.value).toHaveLength(1)
-      expect(mockAdd).toHaveBeenCalledWith({
-        severity: 'error',
-        summary: 'g.error',
-        detail: 'Delete failed'
-      })
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          description: 'Delete failed',
+          kind: 'error',
+          title: 'g.error',
+        }),
+      ])
     })
   })
 
@@ -155,7 +156,7 @@ describe('useSecrets', () => {
     it('populates availableProviders from the API', async () => {
       mockListSecretProviders.mockResolvedValue([
         { id: 'huggingface' },
-        { id: 'civitai' }
+        { id: 'civitai' },
       ])
 
       const { availableProviders, fetchProviders } = useSecrets()
@@ -166,7 +167,7 @@ describe('useSecrets', () => {
 
       expect(availableProviders.value).toEqual([
         { id: 'huggingface' },
-        { id: 'civitai' }
+        { id: 'civitai' },
       ])
     })
 
@@ -181,9 +182,10 @@ describe('useSecrets', () => {
     })
 
     it('leaves availableProviders null on API failure', async () => {
-      const { SecretsApiError } = await import('../api/secretsApi')
+      const { SecretsApiError } =
+        await import('@/platform/secrets/api/secretsApi')
       mockListSecretProviders.mockRejectedValue(
-        new SecretsApiError('unavailable', 503)
+        new SecretsApiError('unavailable', 503),
       )
 
       const { availableProviders, fetchProviders } = useSecrets()
@@ -191,7 +193,7 @@ describe('useSecrets', () => {
       await fetchProviders()
 
       expect(availableProviders.value).toBeNull()
-      expect(mockAdd).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([])
     })
   })
 
@@ -200,7 +202,7 @@ describe('useSecrets', () => {
       mockListSecrets.mockResolvedValue([
         createMockSecret({ id: '1', provider: 'huggingface' }),
         createMockSecret({ id: '2', provider: 'civitai' }),
-        createMockSecret({ id: '3', provider: undefined })
+        createMockSecret({ id: '3', provider: undefined }),
       ])
 
       const { existingProviders, fetchSecrets } = useSecrets()

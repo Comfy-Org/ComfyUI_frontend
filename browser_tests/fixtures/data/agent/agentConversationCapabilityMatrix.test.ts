@@ -1,25 +1,29 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock(import('@/scripts/api'))
 
 import { zSeedFixture } from '@e2e/../scripts/agentConversationAssemble'
 import type { AgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import {
   listRecordedConversations,
-  loadAgentConversation
+  loadAgentConversation,
 } from '@e2e/fixtures/data/agent/agentConversation'
 import { agentConversationCapabilityMatrix } from '@e2e/fixtures/data/agent/agentConversationCapabilityMatrix'
 
+import { classifyAssetUrl } from '@/workbench/extensions/agent/utils/replyAssets'
+
 const supported = agentConversationCapabilityMatrix.filter(
-  (row) => row.status === 'supported'
+  (row) => row.status === 'supported',
 )
 
 const events = (conversation: AgentConversation) =>
   conversation.turns.flatMap((turn) =>
     turn.response.flatMap((entry) =>
-      entry.kind === 'event' ? [entry.event] : []
-    )
+      entry.kind === 'event' ? [entry.event] : [],
+    ),
   )
 const hasEvent = (conversation: AgentConversation, type: string) =>
   events(conversation).some((event) => event.type === type)
@@ -27,8 +31,9 @@ const hasOp = (conversation: AgentConversation, op: string) =>
   conversation.turns.some((turn) =>
     turn.response.some(
       (entry) =>
-        entry.kind === 'graph_ops' && entry.ops.some((entry) => entry.op === op)
-    )
+        entry.kind === 'graph_ops' &&
+        entry.ops.some((entry) => entry.op === op),
+    ),
   )
 
 type Turn = AgentConversation['turns'][number]
@@ -40,7 +45,7 @@ const graphOps = (turn: Turn): Record<string, unknown>[] =>
   turn.response.flatMap((entry) =>
     entry.kind === 'graph_ops'
       ? entry.ops.map((op) => op as Record<string, unknown>)
-      : []
+      : [],
   )
 
 const addedNodeId = (op: Record<string, unknown>): string | undefined => {
@@ -53,12 +58,12 @@ const addedNodeId = (op: Record<string, unknown>): string | undefined => {
 
 const referencedNodeIds = (op: Record<string, unknown>): string[] =>
   ['node_id', 'from_node', 'to_node'].flatMap((key) =>
-    op[key] === undefined ? [] : [String(op[key])]
+    op[key] === undefined ? [] : [String(op[key])],
   )
 
 /** A later turn's ops reference a node that an earlier turn added. */
 const laterTurnReferencesEarlierAddedNode = (
-  conversation: AgentConversation
+  conversation: AgentConversation,
 ) => {
   const seen = new Set<string>()
   for (const turn of conversation.turns) {
@@ -75,30 +80,20 @@ const laterTurnReferencesEarlierAddedNode = (
 }
 
 const urlsIn = (text: string): string[] =>
-  text.match(/https?:\/\/[^\s)\]]+/g) ?? []
+  text.match(/(?:https?:\/\/|\/)[^\s)\]]+/g) ?? []
 
-const MEDIA_EXTENSION = /\.(png|jpe?g|gif|webp|mp4|webm|mp3|wav|ogg|glb|obj)$/i
+const isMediaAssetUrl = (url: string) =>
+  classifyAssetUrl(url, 'http://localhost') !== null
 
-/** Mirrors classifyAssetUrl: a media filename in the query or pathname. */
-const isMediaAssetUrl = (url: string) => {
-  try {
-    const parsed = new URL(url)
-    const candidate =
-      parsed.searchParams.get('filename') ??
-      parsed.pathname.split('/').pop() ??
-      ''
-    return MEDIA_EXTENSION.test(candidate)
-  } catch {
-    return false
-  }
-}
+const replyContainsMediaAsset = (text: string) =>
+  urlsIn(text).some(isMediaAssetUrl)
 
 describe('agentConversationCapabilityMatrix', () => {
   it('names at least one recording for every supported capability', () => {
     expect(
       supported
         .filter((row) => row.recordings.length === 0)
-        .map((row) => row.capability)
+        .map((row) => row.capability),
     ).toEqual([])
   })
 
@@ -133,7 +128,7 @@ describe('agentConversationCapabilityMatrix', () => {
     tool_error: (c) =>
       events(c).some(
         (event) =>
-          event.type === 'agent_tool_call' && event.data.status === 'error'
+          event.type === 'agent_tool_call' && event.data.status === 'error',
       ),
     // The agent answered the first prompt with text only and edited the graph
     // on a later turn once the user answered.
@@ -153,17 +148,25 @@ describe('agentConversationCapabilityMatrix', () => {
       events(c).some(
         (event) =>
           event.type === 'agent_message_delta' &&
-          urlsIn(event.data.delta).some(isMediaAssetUrl)
-      )
+          replyContainsMediaAsset(event.data.delta),
+      ),
   }
+
+  it('classifies relative reply assets against the capability base URL', () => {
+    expect(replyContainsMediaAsset('Preview: [/view?filename=clip.mp4]')).toBe(
+      true,
+    )
+    expect(replyContainsMediaAsset('Docs: [/docs/getting-started]')).toBe(false)
+    expect(replyContainsMediaAsset('Broken: [/view/%ZZ]')).toBe(false)
+  })
 
   it('lists under each capability exactly the recordings that show it', () => {
     const catalog = listRecordedConversations().map((caseId) => ({
       caseId,
-      conversation: loadAgentConversation(caseId)
+      conversation: loadAgentConversation(caseId),
     }))
     const listed = Object.fromEntries(
-      supported.map((row) => [row.capability, [...row.recordings].sort()])
+      supported.map((row) => [row.capability, [...row.recordings].sort()]),
     )
     const shown = Object.fromEntries(
       supported.map((row) => [
@@ -171,18 +174,18 @@ describe('agentConversationCapabilityMatrix', () => {
         catalog
           .filter(({ conversation }) => shows[row.capability]?.(conversation))
           .map(({ caseId }) => caseId)
-          .sort()
-      ])
+          .sort(),
+      ]),
     )
     expect(listed).toEqual(shown)
     expect(Object.keys(shows).sort()).toEqual(
-      supported.map((row) => row.capability).sort()
+      supported.map((row) => row.capability).sort(),
     )
   })
 
   it('lists each capability once', () => {
     const capabilities = agentConversationCapabilityMatrix.map(
-      (row) => row.capability
+      (row) => row.capability,
     )
     expect(new Set(capabilities).size).toBe(capabilities.length)
   })
@@ -190,22 +193,22 @@ describe('agentConversationCapabilityMatrix', () => {
   it('derives the empty workflow seed from the recorded clear workflow', () => {
     const seedFixtureUrl = new URL(
       './agent-seed-empty-workflow.json',
-      import.meta.url
+      import.meta.url,
     )
     const seedFixture = zSeedFixture.parse(
-      JSON.parse(readFileSync(seedFixtureUrl, 'utf-8')) as unknown
+      JSON.parse(readFileSync(seedFixtureUrl, 'utf-8')) as unknown,
     )
     const sourceWorkflow = loadAgentConversation(
-      'agent-rec-clear-workflow'
+      'agent-rec-clear-workflow',
     ).workflow
 
     expect(seedFixtureUrl.pathname).not.toContain('/conversations/')
     expect(seedFixture.workflow).toEqual({
       ...sourceWorkflow,
-      name: 'Empty workflow'
+      name: 'Empty workflow',
     })
     expect(seedFixture.workflow.catalog.types).toEqual(
-      sourceWorkflow.catalog.types
+      sourceWorkflow.catalog.types,
     )
     expect(seedFixture.workflow.seed).toEqual({ nodes: [], links: [] })
 

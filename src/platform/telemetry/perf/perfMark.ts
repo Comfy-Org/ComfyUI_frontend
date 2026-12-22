@@ -17,7 +17,7 @@ export interface PerfSpan {
 
 const NOOP_PERF_SPAN: PerfSpan = {
   startMs: 0,
-  stop: () => 0
+  stop: () => 0,
 }
 
 /**
@@ -55,7 +55,7 @@ export function perfMark(name: string): PerfSpan {
           durationMs = 0
           return 0
         }
-      }
+      },
     }
   } catch {
     return NOOP_PERF_SPAN
@@ -74,11 +74,25 @@ export function perfPoint(name: string): void {
   }
 }
 
+/**
+ * Measure from the navigation time origin to now and return the elapsed ms.
+ */
+export function perfMeasureSinceOrigin(name: string): number {
+  const durationMs = performance.now()
+  try {
+    performance.measure(name, { start: 0, end: durationMs })
+  } catch {
+    return durationMs
+  }
+  _emitToSentry(name, durationMs)
+  return durationMs
+}
+
 function _measure(
   name: string,
   startName: string,
   endName: string,
-  fallbackStart: number
+  fallbackStart: number,
 ): number {
   try {
     return performance.measure(name, startName, endName).duration
@@ -95,7 +109,7 @@ function _emitToSentry(name: string, durationMs: number): void {
       category: 'perf',
       message: name,
       level: 'info',
-      data: { duration_ms: durationMs }
+      data: { duration_ms: durationMs },
     })
   } catch {
     return

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -9,14 +9,7 @@ import BatchNavigation from './BatchNavigation.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { batch: { index: '{current} / {total}' } } }
-})
-
-const ButtonStub = defineComponent({
-  inheritAttrs: false,
-  props: { disabled: { type: Boolean, default: false } },
-  template:
-    '<button v-bind="$attrs" :disabled="disabled" type="button"><slot /></button>'
+  messages: { en: { batch: { index: '{current} / {total}' } } },
 })
 
 function renderBatch(count: number, initialIndex = 0) {
@@ -24,10 +17,10 @@ function renderBatch(count: number, initialIndex = 0) {
   const Harness = defineComponent({
     components: { BatchNavigation },
     setup: () => ({ index, count }),
-    template: '<BatchNavigation v-model="index" :count="count" />'
+    template: '<BatchNavigation v-model="index" :count="count" />',
   })
   const utils = render(Harness, {
-    global: { plugins: [i18n], stubs: { Button: ButtonStub } }
+    global: { plugins: [i18n] },
   })
   return { ...utils, index }
 }

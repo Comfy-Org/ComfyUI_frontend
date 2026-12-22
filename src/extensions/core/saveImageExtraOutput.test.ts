@@ -1,17 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type { ComfyApp } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 
-const { app } = vi.hoisted(() => ({
-  app: {
-    registerExtension: vi.fn(),
-    graph: undefined as unknown as LGraph
-  }
-}))
+import { saveImageExtraOutputExtension } from './saveImageExtraOutput'
 
-vi.mock('@/scripts/app', () => ({ app }))
+vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
 
 type BeforeRegisterNodeDef = NonNullable<
   ComfyExtension['beforeRegisterNodeDef']
@@ -23,33 +21,35 @@ interface FilenamePrefixWidget {
   serializeValue?: () => string
 }
 
-async function loadExtension(): Promise<ComfyExtension> {
-  vi.resetModules()
-  app.registerExtension.mockClear()
-  await import('./saveImageExtraOutput')
-  return app.registerExtension.mock.calls[0][0] as ComfyExtension
-}
-
 async function createNodeWithFilenamePrefix(
   nodeName: string,
-  prefix: string
+  prefix: string,
 ): Promise<FilenamePrefixWidget> {
-  const ext = await loadExtension()
+  const graph = new LGraph()
+  const sampler = new LGraphNode('Sampler')
+  sampler.properties['Node name for S&R'] = 'Sampler'
+  sampler.addWidget('number', 'seed', 12345, () => undefined, {})
+  graph.add(sampler)
+
+  vi.mocked(useApp).mockReturnValue(
+    fromPartial<ComfyApp>({ rootGraphOrUndefined: graph }),
+  )
+  const ext = saveImageExtraOutputExtension
 
   const nodeType = {
-    prototype: {}
+    prototype: {},
   } as unknown as Parameters<BeforeRegisterNodeDef>[0]
   const nodeData = { name: nodeName } as ComfyNodeDef
 
   await ext.beforeRegisterNodeDef!(
     nodeType,
     nodeData,
-    {} as Parameters<BeforeRegisterNodeDef>[2]
+    {} as Parameters<BeforeRegisterNodeDef>[2],
   )
 
   const widget: FilenamePrefixWidget = {
     name: 'filename_prefix',
-    value: prefix
+    value: prefix,
   }
   const node = { widgets: [widget] }
   const proto = nodeType.prototype as { onNodeCreated?: () => void }
@@ -59,16 +59,7 @@ async function createNodeWithFilenamePrefix(
 }
 
 describe('Comfy.SaveImageExtraOutput', () => {
-  beforeEach(() => {
-    const graph = new LGraph()
-    const sampler = new LGraphNode('Sampler')
-    sampler.properties['Node name for S&R'] = 'Sampler'
-    sampler.addWidget('number', 'seed', 12345, () => undefined, {})
-    graph.add(sampler)
-    app.graph = graph
-  })
-
-  it.each([
+  it.for([
     'SaveImage',
     'SaveImageAdvanced',
     'SaveSVGNode',
@@ -88,16 +79,24 @@ describe('Comfy.SaveImageExtraOutput', () => {
     'VAESave',
     'ModelSave',
     'LoraSave',
-    'SaveLatent'
+    'SaveLatent',
   ])(
     'resolves text replacements in the filename_prefix of %s on serialize',
     async (nodeName) => {
       const widget = await createNodeWithFilenamePrefix(
         nodeName,
-        'ComfyUI_%Sampler.seed%'
+        'ComfyUI_%Sampler.seed%',
       )
 
       expect(widget.serializeValue!()).toBe('ComfyUI_12345')
-    }
+    },
   )
+
+  it('serializes the current widget value, not the value at node creation', async () => {
+    const widget = await createNodeWithFilenamePrefix('SaveImage', 'initial')
+
+    widget.value = 'edited_%Sampler.seed%'
+
+    expect(widget.serializeValue!()).toBe('edited_12345')
+  })
 })

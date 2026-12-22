@@ -1,6 +1,16 @@
-import type { LGraph } from '../LGraph'
-import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
-import { toGroupId } from '@/types/groupId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ExportedSubgraph,
+  ExposedWidget,
+  ISerialisedNode,
+  SerialisableLLink,
+} from '@comfyorg/graph-model/serialisation'
+
 import {
   mintGroupId,
   mintLinkId,
@@ -9,32 +19,21 @@ import {
   observeGroupId,
   observeLinkId,
   observeNodeId,
-  observeRerouteId
-} from '../idAllocation'
-import type { LGraphState } from '../idAllocation'
+  observeRerouteId,
+} from '@/lib/litegraph/src/idAllocation'
+import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import {
+  normalizeConfiguredLink,
   normalizeConfiguredTopology,
-  remapLinkReferences
-} from '../linkDeduplication'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId, SerializedNodeId } from '@/types/nodeId'
-import { toLinkId } from '@/types/linkId'
-import { toRerouteId } from '@/types/rerouteId'
+  remapLinkReferences,
+} from '@/lib/litegraph/src/linkDeduplication'
+import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 import { createUuidv4 } from '@/utils/uuid'
-import type {
-  ExportedSubgraph,
-  ExposedWidget,
-  ISerialisedGroup,
-  ISerialisedNode,
-  SerialisableLLink
-} from '../types/serialisation'
-
-const MAX_ID = 100_000_000
 
 interface DeduplicationResult<
   Subgraph extends { id: string; nodes?: { type: string }[] } =
     ExportedSubgraph,
-  Node extends { type: string } = ISerialisedNode
+  Node extends { type: string } = ISerialisedNode,
 > {
   subgraphs: Subgraph[]
   rootNodes: Node[] | undefined
@@ -51,7 +50,7 @@ export function normalizeSubgraphDefinitions(
   subgraphs: ExportedSubgraph[],
   reservations: SubgraphNormalizationReservations,
   state: LGraphState,
-  rootNodes?: ISerialisedNode[]
+  rootNodes?: ISerialisedNode[],
 ): DeduplicationResult {
   const normalizedIds = normalizeSubgraphDefinitionIds(subgraphs, rootNodes)
   const clonedSubgraphs =
@@ -60,6 +59,7 @@ export function normalizeSubgraphDefinitions(
   const clonedRootNodes = normalizedIds.rootNodes
 
   for (const [index, subgraph] of clonedSubgraphs.entries()) {
+    subgraph.links = subgraph.links?.map(normalizeConfiguredLink)
     dropSameOwnerDuplicates(subgraph)
     clonedSubgraphs[index] = normalizeConfiguredTopology(subgraph)
   }
@@ -68,7 +68,7 @@ export function normalizeSubgraphDefinitions(
     clonedSubgraphs,
     reservations.nodeIds,
     state,
-    clonedRootNodes
+    clonedRootNodes,
   )
   deduplicateSubgraphGroupIds(clonedSubgraphs, reservations.groupIds, state)
   deduplicateSubgraphLinkIds(clonedSubgraphs, reservations.linkIds, state)
@@ -89,7 +89,7 @@ interface NestedSubgraphDefinitions<Subgraph> {
  * hoisted, since callers operate on the returned flat list.
  */
 function flattenSubgraphDefinitions<
-  Subgraph extends NestedSubgraphDefinitions<Subgraph>
+  Subgraph extends NestedSubgraphDefinitions<Subgraph>,
 >(subgraphs: Subgraph[]): Subgraph[] {
   const flattened: Subgraph[] = []
   for (const subgraph of subgraphs) {
@@ -108,10 +108,10 @@ export function normalizeSubgraphDefinitionIds<
     id: string
     nodes?: { type: string }[]
   },
-  Node extends { type: string }
+  Node extends { type: string },
 >(
   subgraphs: Subgraph[],
-  rootNodes?: Node[]
+  rootNodes?: Node[],
 ): DeduplicationResult<Subgraph, Node> {
   const clonedSubgraphs = flattenSubgraphDefinitions(structuredClone(subgraphs))
   const clonedRootNodes = rootNodes ? structuredClone(rootNodes) : undefined
@@ -127,7 +127,7 @@ export function normalizeSubgraphDefinitionIds<
       remapped.set(subgraph.id, id)
       ids.add(id)
       console.warn(
-        `LiteGraph: replaced legacy subgraph ID ${subgraph.id} with ${id}`
+        `LiteGraph: replaced legacy subgraph ID ${subgraph.id} with ${id}`,
       )
     }
     subgraph.id = id
@@ -135,7 +135,7 @@ export function normalizeSubgraphDefinitionIds<
 
   for (const node of [
     ...(clonedRootNodes ?? []),
-    ...clonedSubgraphs.flatMap(({ nodes }) => nodes ?? [])
+    ...clonedSubgraphs.flatMap(({ nodes }) => nodes ?? []),
   ]) {
     node.type = remapped.get(node.type) ?? node.type
   }
@@ -147,7 +147,7 @@ function dropSameOwnerDuplicates(subgraph: ExportedSubgraph): void {
   subgraph.nodes = firstById(
     subgraph.nodes,
     (node) => toNodeId(node.id),
-    'node'
+    'node',
   )
   subgraph.groups = firstById(subgraph.groups, (group) => group.id, 'group')
 
@@ -156,18 +156,18 @@ function dropSameOwnerDuplicates(subgraph: ExportedSubgraph): void {
     subgraph.links,
     (link) => link.id,
     'link',
-    seenLinkIds
+    seenLinkIds,
   )
   subgraph.floatingLinks = firstById(
     subgraph.floatingLinks,
     (link) => link.id,
     'link',
-    seenLinkIds
+    seenLinkIds,
   )
   subgraph.reroutes = firstById(
     subgraph.reroutes,
     (reroute) => reroute.id,
-    'reroute'
+    'reroute',
   )
 }
 
@@ -175,7 +175,7 @@ function firstById<T, Id>(
   items: T[] | undefined,
   idOf: (item: T) => Id,
   entity: 'subgraph' | 'node' | 'group' | 'link' | 'reroute',
-  seen = new Set<Id>()
+  seen = new Set<Id>(),
 ): T[] | undefined {
   if (!items) return undefined
   return items.filter((item) => {
@@ -185,7 +185,7 @@ function firstById<T, Id>(
       return true
     }
     console.warn(
-      `LiteGraph: duplicate ${entity} ID ${String(id)} in one subgraph; keeping first`
+      `LiteGraph: duplicate ${entity} ID ${String(id)} in one subgraph; keeping first`,
     )
     return false
   })
@@ -205,7 +205,7 @@ export function deduplicateSubgraphNodeIds(
   subgraphs: ExportedSubgraph[],
   reservedNodeIds: Set<number>,
   state: LGraphState,
-  rootNodes?: ISerialisedNode[]
+  rootNodes?: ISerialisedNode[],
 ): DeduplicationResult {
   const clonedSubgraphs = structuredClone(subgraphs)
   const clonedRootNodes = rootNodes ? structuredClone(rootNodes) : undefined
@@ -214,7 +214,7 @@ export function deduplicateSubgraphNodeIds(
     clonedSubgraphs,
     new Set([...reservedNodeIds].map(toNodeId)),
     state,
-    clonedRootNodes
+    clonedRootNodes,
   )
 
   return { subgraphs: clonedSubgraphs, rootNodes: clonedRootNodes }
@@ -224,42 +224,73 @@ function deduplicateClonedSubgraphNodeIds(
   clonedSubgraphs: ExportedSubgraph[],
   reservedNodeIdKeys: Set<NodeId>,
   state: LGraphState,
-  clonedRootNodes?: ISerialisedNode[]
+  clonedRootNodes?: ISerialisedNode[],
 ): void {
   const usedNodeIdKeys = new Set(reservedNodeIdKeys)
-  const usedNodeIds = new Set<number>()
-  for (const id of reservedNodeIdKeys) {
-    const numericId = numericSerializedNodeId(id)
-    if (numericId !== null) usedNodeIds.add(numericId)
+  const usedNodeIds = collectNumericNodeIds(reservedNodeIdKeys)
+  for (const subgraph of clonedSubgraphs) {
+    for (const node of subgraph.nodes ?? []) {
+      const numericId = numericSerializedNodeId(node.id)
+      if (numericId !== null) usedNodeIds.add(numericId)
+    }
   }
   const subgraphIdSet = new Set(clonedSubgraphs.map((sg) => sg.id))
   const remapBySubgraph = new Map<string, Map<NodeId, SerializedNodeId>>()
 
   for (const subgraph of clonedSubgraphs) {
-    const remappedIds = remapNodeIds(
-      subgraph.nodes ?? [],
+    const remappedIds = remapSubgraphNodeIds(
+      subgraph,
       usedNodeIdKeys,
       usedNodeIds,
-      state
+      state,
     )
-
     if (remappedIds.size === 0) continue
     remapBySubgraph.set(subgraph.id, remappedIds)
-
-    patchSerialisedLinks(
-      [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
-      remappedIds
-    )
-    patchPromotedWidgets(subgraph.widgets ?? [], remappedIds)
   }
 
   for (const subgraph of clonedSubgraphs) {
-    patchProxyWidgets(subgraph.nodes ?? [], subgraphIdSet, remapBySubgraph)
+    patchSubgraphNodeReferences(
+      subgraph.nodes ?? [],
+      subgraphIdSet,
+      remapBySubgraph,
+    )
   }
 
-  if (clonedRootNodes) {
-    patchProxyWidgets(clonedRootNodes, subgraphIdSet, remapBySubgraph)
+  patchSubgraphNodeReferences(
+    clonedRootNodes ?? [],
+    subgraphIdSet,
+    remapBySubgraph,
+  )
+}
+
+function collectNumericNodeIds(ids: ReadonlySet<NodeId>): Set<number> {
+  const numericIds = new Set<number>()
+  for (const id of ids) {
+    const numericId = numericSerializedNodeId(id)
+    if (numericId !== null) numericIds.add(numericId)
   }
+  return numericIds
+}
+
+function remapSubgraphNodeIds(
+  subgraph: ExportedSubgraph,
+  usedNodeIdKeys: Set<NodeId>,
+  usedNodeIds: Set<number>,
+  state: LGraphState,
+): Map<NodeId, SerializedNodeId> {
+  const remappedIds = remapNodeIds(
+    subgraph.nodes ?? [],
+    usedNodeIdKeys,
+    usedNodeIds,
+    state,
+  )
+  if (remappedIds.size === 0) return remappedIds
+  patchSerializedLinks(
+    [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
+    remappedIds,
+  )
+  patchPromotedWidgets(subgraph.widgets ?? [], remappedIds)
+  return remappedIds
 }
 
 /**
@@ -272,7 +303,7 @@ function remapNodeIds(
   nodes: ISerialisedNode[],
   usedNodeIdKeys: Set<NodeId>,
   usedNodeIds: Set<number>,
-  state: LGraphState
+  state: LGraphState,
 ): Map<NodeId, SerializedNodeId> {
   const remappedIds = new Map<NodeId, SerializedNodeId>()
 
@@ -282,20 +313,17 @@ function remapNodeIds(
     const numericId = numericSerializedNodeId(id)
 
     if (usedNodeIdKeys.has(key)) {
-      const newId = findNextAvailableId(usedNodeIds, () =>
-        Number(mintNodeId(state))
-      )
+      const newId = Number(mintNodeId(state, 'sequential', usedNodeIds))
       remappedIds.set(key, newId)
       node.id = newId
       usedNodeIds.add(newId)
       usedNodeIdKeys.add(toNodeId(newId))
       console.warn(
-        `LiteGraph: duplicate subgraph node ID ${id} remapped to ${newId}`
+        `LiteGraph: duplicate subgraph node ID ${id} remapped to ${newId}`,
       )
     } else {
       usedNodeIdKeys.add(key)
       if (numericId !== null) {
-        usedNodeIds.add(numericId)
         observeNodeId(state, toNodeId(numericId))
       }
     }
@@ -313,27 +341,10 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
     : null
 }
 
-/**
- * Finds the next unused ID by repeatedly calling `advance`.
- * Throws if the ID space is exhausted.
- */
-function findNextAvailableId(
-  usedIds: Set<number>,
-  advance: () => number
-): number {
-  for (;;) {
-    const nextId = advance()
-    if (nextId > MAX_ID) {
-      throw new Error('Node ID space exhausted')
-    }
-    if (!usedIds.has(nextId)) return nextId
-  }
-}
-
 /** Patches origin_id / target_id in serialized links. */
-function patchSerialisedLinks(
+function patchSerializedLinks(
   links: SerialisableLLink[],
-  remappedIds: Map<NodeId, SerializedNodeId>
+  remappedIds: Map<NodeId, SerializedNodeId>,
 ): void {
   for (const link of links) {
     const newOrigin = remappedIds.get(toNodeId(link.origin_id))
@@ -347,7 +358,7 @@ function patchSerialisedLinks(
 /** Patches promoted widget node references. */
 function patchPromotedWidgets(
   widgets: ExposedWidget[],
-  remappedIds: Map<NodeId, SerializedNodeId>
+  remappedIds: Map<NodeId, SerializedNodeId>,
 ): void {
   for (const widget of widgets) {
     const newId = remappedIds.get(toNodeId(widget.id))
@@ -355,35 +366,10 @@ function patchPromotedWidgets(
   }
 }
 
-export function collectReservedGroupIds(
-  graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups: ISerialisedGroup[] = []
-): Set<number> {
-  return new Set<number>([
-    ...serializedGroups.map((group) => group.id),
-    ...[graph, ...graph.subgraphs.values()].flatMap((g) =>
-      g.groups.map((group) => group.id)
-    )
-  ])
-}
-
-export function collectReservedLinkIds(
-  graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks: SerialisableLLink[] = []
-): Set<number> {
-  return new Set([
-    ...serializedFloatingLinks.map((link) => link.id),
-    ...[graph, ...graph.subgraphs.values()].flatMap((owner) => [
-      ...owner.links.keys(),
-      ...owner.floatingLinks.keys()
-    ])
-  ])
-}
-
 export function deduplicateSubgraphLinkIds(
   subgraphs: ExportedSubgraph[],
   reservedLinkIds: Set<number>,
-  state: LGraphState
+  state: LGraphState,
 ): void {
   const usedLinkIds = new Set(reservedLinkIds)
   for (const id of reservedLinkIds) observeLinkId(state, toLinkId(id))
@@ -392,9 +378,9 @@ export function deduplicateSubgraphLinkIds(
     const remapped = remapNumericIds(
       [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
       usedLinkIds,
-      () => mintLinkId(state),
+      () => mintLinkId(state, usedLinkIds),
       (id) => observeLinkId(state, toLinkId(id)),
-      'link'
+      'link',
     )
     if (remapped.size > 0) remapLinkReferences(subgraph, remapped)
   }
@@ -408,7 +394,7 @@ export function deduplicateSubgraphLinkIds(
 export function deduplicateSubgraphGroupIds(
   subgraphs: ExportedSubgraph[],
   reservedGroupIds: Set<number>,
-  state: LGraphState
+  state: LGraphState,
 ): void {
   const usedGroupIds = new Set(reservedGroupIds)
   for (const id of reservedGroupIds) observeGroupId(state, toGroupId(id))
@@ -417,21 +403,11 @@ export function deduplicateSubgraphGroupIds(
     remapNumericIds(
       subgraph.groups ?? [],
       usedGroupIds,
-      () => mintGroupId(state),
+      () => mintGroupId(state, usedGroupIds),
       (id) => observeGroupId(state, toGroupId(id)),
-      'group'
+      'group',
     )
   }
-}
-
-export function collectReservedRerouteIds(
-  graph: Pick<LGraph, 'reroutes' | 'subgraphs'>
-): Set<number> {
-  return new Set<number>(
-    [graph, ...graph.subgraphs.values()].flatMap((g) =>
-      [...g.reroutes.values()].map((reroute) => reroute.id)
-    )
-  )
 }
 
 /**
@@ -446,7 +422,7 @@ export function collectReservedRerouteIds(
 export function deduplicateSubgraphRerouteIds(
   subgraphs: ExportedSubgraph[],
   reservedRerouteIds: Set<number>,
-  state: LGraphState
+  state: LGraphState,
 ): void {
   const usedRerouteIds = new Set(reservedRerouteIds)
   for (const id of reservedRerouteIds) observeRerouteId(state, toRerouteId(id))
@@ -465,14 +441,14 @@ export function deduplicateSubgraphRerouteIds(
 function remapRerouteIds(
   subgraph: ExportedSubgraph,
   usedRerouteIds: Set<number>,
-  state: LGraphState
+  state: LGraphState,
 ): Map<number, number> {
   return remapNumericIds(
     subgraph.reroutes ?? [],
     usedRerouteIds,
-    () => mintRerouteId(state),
+    () => mintRerouteId(state, usedRerouteIds),
     (id) => observeRerouteId(state, toRerouteId(id)),
-    'reroute'
+    'reroute',
   )
 }
 
@@ -481,19 +457,19 @@ function remapNumericIds(
   usedIds: Set<number>,
   nextId: () => number,
   reserveId: (id: number) => void,
-  entity: 'group' | 'link' | 'reroute'
+  entity: 'group' | 'link' | 'reroute',
 ): Map<number, number> {
   const remapped = new Map<number, number>()
 
   for (const item of items) {
     const oldId = item.id
     if (usedIds.has(oldId)) {
-      const newId = findNextAvailableId(usedIds, nextId)
+      const newId = nextId()
       remapped.set(oldId, newId)
       item.id = newId
       usedIds.add(newId)
       console.warn(
-        `LiteGraph: duplicate subgraph ${entity} ID ${oldId} remapped to ${newId}`
+        `LiteGraph: duplicate subgraph ${entity} ID ${oldId} remapped to ${newId}`,
       )
     } else {
       usedIds.add(oldId)
@@ -507,7 +483,7 @@ function remapNumericIds(
 /** Patches every reference to a remapped reroute ID within a subgraph. */
 function patchRerouteReferences(
   subgraph: ExportedSubgraph,
-  remapped: Map<number, number>
+  remapped: Map<number, number>,
 ): void {
   for (const reroute of subgraph.reroutes ?? []) {
     if (reroute.parentId === undefined) continue
@@ -516,7 +492,7 @@ function patchRerouteReferences(
   }
   for (const link of [
     ...(subgraph.links ?? []),
-    ...(subgraph.floatingLinks ?? [])
+    ...(subgraph.floatingLinks ?? []),
   ]) {
     if (link.parentId === undefined) continue
     const newParentId = remapped.get(link.parentId)
@@ -534,13 +510,11 @@ function patchRerouteReferences(
  * dependency graph contains cycles.
  */
 export function topologicalSortSubgraphs(
-  subgraphs: ExportedSubgraph[]
+  subgraphs: ExportedSubgraph[],
 ): ExportedSubgraph[] {
   const subgraphIds = new Set(subgraphs.map((sg) => sg.id))
   const byId = new Map(subgraphs.map((sg) => [sg.id, sg]))
 
-  // Build adjacency: dependency → set of dependents (parents that use it).
-  // Edges go from leaf to parent so Kahn's emits leaves first.
   const dependents = new Map<string, Set<string>>()
   const inDegree = new Map<string, number>()
   for (const id of subgraphIds) {
@@ -550,15 +524,14 @@ export function topologicalSortSubgraphs(
 
   for (const sg of subgraphs) {
     for (const node of sg.nodes ?? []) {
-      if (subgraphIds.has(node.type)) {
-        // sg depends on node.type → edge from node.type to sg.id
-        dependents.get(node.type)!.add(sg.id)
+      const nodeDependents = dependents.get(node.type)
+      if (nodeDependents && !nodeDependents.has(sg.id)) {
+        nodeDependents.add(sg.id)
         inDegree.set(sg.id, (inDegree.get(sg.id) ?? 0) + 1)
       }
     }
   }
 
-  // Kahn's algorithm — leaves (in-degree 0) are emitted first.
   const queue: string[] = []
   for (const [id, degree] of inDegree) {
     if (degree === 0) queue.push(id)
@@ -575,31 +548,54 @@ export function topologicalSortSubgraphs(
     }
   }
 
-  // Cycle fallback: return original order
-  if (sorted.length !== subgraphs.length) return subgraphs
-
-  return sorted
+  const emitted = new Set(sorted)
+  return [...sorted, ...subgraphs.filter((sg) => !emitted.has(sg))]
 }
 
-/** Patches legacy proxyWidgets in root-level SubgraphNode instances. */
-function patchProxyWidgets(
+function patchSubgraphNodeReferences(
   rootNodes: ISerialisedNode[],
   subgraphIdSet: Set<string>,
-  remapBySubgraph: Map<string, Map<NodeId, SerializedNodeId>>
+  remapBySubgraph: Map<string, Map<NodeId, SerializedNodeId>>,
 ): void {
   for (const node of rootNodes) {
     if (!subgraphIdSet.has(node.type)) continue
     const remappedIds = remapBySubgraph.get(node.type)
     if (!remappedIds) continue
 
-    const proxyWidgets = node.properties?.proxyWidgets
-    if (!Array.isArray(proxyWidgets)) continue
+    patchProxyWidgetReferences(node.properties?.proxyWidgets, remappedIds)
+    patchPreviewExposureReferences(
+      node.properties?.previewExposures,
+      remappedIds,
+    )
+  }
+}
 
-    for (const entry of proxyWidgets) {
-      if (!Array.isArray(entry)) continue
-      const oldId = toNodeId(entry[0])
-      const newId = remappedIds.get(oldId)
-      if (newId !== undefined) entry[0] = String(newId)
-    }
+function patchProxyWidgetReferences(
+  property: NodeProperty | undefined,
+  remappedIds: Map<NodeId, SerializedNodeId>,
+): void {
+  if (!Array.isArray(property)) return
+  for (const entry of property) {
+    if (!Array.isArray(entry)) continue
+    const newId = remappedIds.get(toNodeId(entry[0]))
+    if (newId !== undefined) entry[0] = String(newId)
+  }
+}
+
+function patchPreviewExposureReferences(
+  property: NodeProperty | undefined,
+  remappedIds: Map<NodeId, SerializedNodeId>,
+): void {
+  if (!Array.isArray(property)) return
+  for (const entry of property) {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('sourceNodeId' in entry) ||
+      typeof entry.sourceNodeId !== 'string'
+    )
+      continue
+    const newId = remappedIds.get(toNodeId(entry.sourceNodeId))
+    if (newId !== undefined) entry.sourceNodeId = String(newId)
   }
 }

@@ -1,12 +1,15 @@
-import { getActivePinia } from 'pinia'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-
-import PrimeVue from 'primevue/config'
-import { ref } from 'vue'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
+import { pagedItems } from '@/utils/pagedList'
+import type { MaybePaged } from '@/utils/pagedList'
 
 import FormDropdown from './FormDropdown.vue'
 import { DROPDOWN_PANEL_CLASS } from './shared'
@@ -18,19 +21,11 @@ function createItem(id: string, name: string): FormDropdownItem {
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 
-const transformState = vi.hoisted(() => ({ camera: { x: 0, y: 0, z: 1 } }))
-
-vi.mock<unknown>(
-  import('@/renderer/core/layout/transform/useTransformState'),
-  async () => {
-    const { reactive } = await import('vue')
-    transformState.camera = reactive(transformState.camera)
-    return { useTransformState: () => ({ camera: transformState.camera }) }
-  }
-)
+vi.mock(import('@/renderer/core/layout/transform/useTransformState'))
 
 const MockFormDropdownMenu = {
   name: 'FormDropdownMenu',
+  setup: () => ({ pagedItems }),
   props: [
     'items',
     'isSelected',
@@ -43,11 +38,11 @@ const MockFormDropdownMenu = {
     'showBaseModelFilter',
     'baseModelOptions',
     'candidateIndex',
-    'candidateLabel'
+    'candidateLabel',
   ],
-  template: `<div class="mock-menu" data-testid="dropdown-menu" :data-candidate-index="candidateIndex" :data-candidate-label="candidateLabel ?? ''" :data-items="JSON.stringify(items)">
+  template: `<div class="mock-menu" data-testid="dropdown-menu" :data-candidate-index="candidateIndex" :data-candidate-label="candidateLabel ?? ''" :data-items="JSON.stringify(pagedItems(items))">
       <button
-        v-for="(item, index) in items"
+        v-for="(item, index) in pagedItems(items)"
         :key="item.id"
         type="button"
         @click="$emit('item-click', item, index)"
@@ -55,36 +50,31 @@ const MockFormDropdownMenu = {
         {{ item.label ?? item.name }}
       </button>
       <button type="button" @click="$emit('search-enter')">Search enter</button>
-    </div>`
+    </div>`,
 }
 
 const MockFormDropdownInput = {
   name: 'FormDropdownInput',
   setup(
     _: unknown,
-    { expose }: { expose: (exposed: { focus: () => void }) => void }
+    { expose }: { expose: (exposed: { focus: () => void }) => void },
   ) {
     const triggerButton = ref<HTMLButtonElement>()
     expose({
-      focus: () => triggerButton.value?.focus()
+      focus: () => triggerButton.value?.focus(),
     })
     return { triggerButton }
   },
   template:
-    '<button ref="triggerButton" class="mock-dropdown-trigger" @click="$emit(\'select-click\', $event)">Open</button>'
-}
-
-const MockPopover = {
-  name: 'Popover',
-  template: '<div><slot /></div>'
+    '<button ref="triggerButton" class="mock-dropdown-trigger" @click="$emit(\'select-click\', $event)">Open</button>',
 }
 
 interface MountDropdownOptions {
   searcher?: (
     query: string,
-    items: FormDropdownItem[],
-    onCleanup: (cleanupFn: () => void) => void
-  ) => Promise<FormDropdownItem[]>
+    items: readonly FormDropdownItem[],
+    onCleanup: (cleanupFn: () => void) => void,
+  ) => Promise<readonly FormDropdownItem[]>
   multiple?: boolean | number
   selected?: Set<string>
   searchQuery?: string
@@ -97,8 +87,8 @@ function flushPromises() {
 }
 
 function mountDropdown(
-  items: FormDropdownItem[],
-  options: MountDropdownOptions = {}
+  items: MaybePaged<FormDropdownItem>,
+  options: MountDropdownOptions = {},
 ) {
   const user = userEvent.setup()
   const result = render(FormDropdown, {
@@ -109,16 +99,15 @@ function mountDropdown(
       searcher: options.searcher,
       searchQuery: options.searchQuery,
       'onUpdate:selected': options.onUpdateSelected,
-      'onUpdate:isOpen': options.onUpdateIsOpen
+      'onUpdate:isOpen': options.onUpdateIsOpen,
     },
     global: {
-      plugins: [PrimeVue, i18n, getActivePinia()!],
+      plugins: [i18n, getActivePinia()!],
       stubs: {
         FormDropdownInput: MockFormDropdownInput,
-        Popover: MockPopover,
-        FormDropdownMenu: MockFormDropdownMenu
-      }
-    }
+        FormDropdownMenu: MockFormDropdownMenu,
+      },
+    },
   })
   return { ...result, user }
 }
@@ -140,35 +129,25 @@ function getCandidateLabel(): string {
 
 async function openDropdown(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Open' }))
-  await flushPromises()
+  await screen.findByTestId('dropdown-menu')
 }
 
-beforeEach(() => {
-  vi.mocked(useToastStore().addAlert).mockImplementation(() => undefined)
-})
-
 describe('FormDropdown', () => {
-  beforeEach(() => {
-    transformState.camera.x = 0
-    transformState.camera.y = 0
-    transformState.camera.z = 1
-  })
-
   describe('filteredItems updates when items prop changes', () => {
     it('updates displayed items when items prop changes', async () => {
-      const { rerender } = mountDropdown([
+      const { rerender, user } = mountDropdown([
         createItem('input-0', 'video1.mp4'),
-        createItem('input-1', 'video2.mp4')
+        createItem('input-1', 'video2.mp4'),
       ])
-      await flushPromises()
+      await openDropdown(user)
 
       expect(getMenuItems()).toHaveLength(2)
 
       await rerender({
         items: [
           createItem('output-0', 'rendered1.mp4'),
-          createItem('output-1', 'rendered2.mp4')
-        ]
+          createItem('output-1', 'rendered2.mp4'),
+        ],
       })
       await flushPromises()
 
@@ -178,8 +157,8 @@ describe('FormDropdown', () => {
     })
 
     it('updates when items change but IDs stay the same', async () => {
-      const { rerender } = mountDropdown([createItem('1', 'alpha')])
-      await flushPromises()
+      const { rerender, user } = mountDropdown([createItem('1', 'alpha')])
+      await openDropdown(user)
 
       await rerender({ items: [createItem('1', 'beta')] })
       await flushPromises()
@@ -188,8 +167,8 @@ describe('FormDropdown', () => {
     })
 
     it('updates when switching between empty and non-empty items', async () => {
-      const { rerender } = mountDropdown([])
-      await flushPromises()
+      const { rerender, user } = mountDropdown([])
+      await openDropdown(user)
 
       expect(getMenuItems()).toHaveLength(0)
 
@@ -208,13 +187,13 @@ describe('FormDropdown', () => {
 
   it('avoids filtering work while dropdown is closed', async () => {
     const searcher = vi.fn(
-      async (_query: string, sourceItems: FormDropdownItem[]) =>
-        sourceItems.filter((item) => item.name.includes('video'))
+      async (_query: string, sourceItems: readonly FormDropdownItem[]) =>
+        sourceItems.filter((item) => item.name.includes('video')),
     )
 
     const { rerender } = mountDropdown(
       [createItem('1', 'video-a.mp4'), createItem('2', 'video-b.mp4')],
-      { searcher }
+      { searcher },
     )
     await flushPromises()
 
@@ -223,28 +202,28 @@ describe('FormDropdown', () => {
     await rerender({
       items: [createItem('1', 'video-a.mp4'), createItem('2', 'video-b.mp4')],
       searcher,
-      searchQuery: 'video-a'
+      searchQuery: 'video-a',
     })
     await rerender({
       items: [createItem('3', 'video-c.mp4'), createItem('4', 'video-d.mp4')],
       searcher,
-      searchQuery: 'video-a'
+      searchQuery: 'video-a',
     })
     await flushPromises()
 
     expect(searcher).not.toHaveBeenCalled()
-    expect(getMenuItems().map((item) => item.id)).toEqual(['3', '4'])
+    expect(screen.queryByTestId('dropdown-menu')).not.toBeInTheDocument()
   })
 
   it('runs filtering when dropdown opens', async () => {
     const searcher = vi.fn(
-      async (_query: string, sourceItems: FormDropdownItem[]) =>
-        sourceItems.filter((item) => item.id === 'keep')
+      async (_query: string, sourceItems: readonly FormDropdownItem[]) =>
+        sourceItems.filter((item) => item.id === 'keep'),
     )
 
     const { user } = mountDropdown(
       [createItem('keep', 'alpha'), createItem('drop', 'beta')],
-      { searcher }
+      { searcher },
     )
     await flushPromises()
 
@@ -254,20 +233,36 @@ describe('FormDropdown', () => {
     expect(getMenuItems().map((item) => item.id)).toEqual(['keep'])
   })
 
-  it('selects the top matching item when Enter is pressed in search', async () => {
-    const onUpdateSelected = vi.fn()
-    const { user } = mountDropdown(
-      [createItem('beta', 'beta.ckpt'), createItem('alpha', 'alpha.ckpt')],
-      { searchQuery: 'alp', onUpdateSelected }
-    )
-    await openDropdown(user)
+  it.for([
+    {
+      source: 'array',
+      wrap: (items: FormDropdownItem[]) => items,
+    },
+    {
+      source: 'paged',
+      wrap: (items: FormDropdownItem[]) => mockPagedList({ items }),
+    },
+  ])(
+    'selects the top matching item from a $source source when Enter is pressed in search',
+    async ({ wrap }) => {
+      const items = wrap([
+        createItem('beta', 'beta.ckpt'),
+        createItem('alpha', 'alpha.ckpt'),
+      ])
+      const onUpdateSelected = vi.fn()
+      const { user } = mountDropdown(items, {
+        searchQuery: 'alp',
+        onUpdateSelected,
+      })
+      await openDropdown(user)
 
-    await user.click(screen.getByRole('button', { name: 'Search enter' }))
-    await flushPromises()
+      await user.click(screen.getByRole('button', { name: 'Search enter' }))
+      await flushPromises()
 
-    expect(onUpdateSelected).toHaveBeenCalledWith(new Set(['alpha']))
-    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
-  })
+      expect(onUpdateSelected).toHaveBeenCalledWith(new Set(['alpha']))
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
+    },
+  )
 
   it('keeps the selected item when it is clicked again in single-select mode', async () => {
     const onUpdateSelected = vi.fn()
@@ -276,7 +271,7 @@ describe('FormDropdown', () => {
     const { user } = mountDropdown([item], {
       selected: new Set([item.id]),
       onUpdateSelected,
-      onUpdateIsOpen
+      onUpdateIsOpen,
     })
     await openDropdown(user)
 
@@ -293,7 +288,7 @@ describe('FormDropdown', () => {
     const secondItem = createItem('second', 'second.png')
     const { user } = mountDropdown([firstItem, secondItem], {
       selected: new Set([firstItem.id]),
-      onUpdateSelected
+      onUpdateSelected,
     })
     await openDropdown(user)
 
@@ -307,7 +302,7 @@ describe('FormDropdown', () => {
     const onUpdateSelected = vi.fn()
     const { user } = mountDropdown(
       [createItem('beta', 'beta.ckpt'), createItem('alpha', 'alpha.ckpt')],
-      { onUpdateSelected }
+      { onUpdateSelected },
     )
     await openDropdown(user)
 
@@ -321,14 +316,13 @@ describe('FormDropdown', () => {
     const onUpdateSelected = vi.fn()
     const { user } = mountDropdown(
       [createItem('beta', 'beta.ckpt'), createItem('alpha', 'alpha.ckpt')],
-      { searchQuery: 'alp', onUpdateSelected }
+      { searchQuery: 'alp', onUpdateSelected },
     )
     await flushPromises()
 
-    expect(getCandidateIndex()).toBe(-1)
+    expect(screen.queryByTestId('dropdown-menu')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Search enter' }))
-    await flushPromises()
+    await user.keyboard('{Enter}')
 
     expect(onUpdateSelected).not.toHaveBeenCalled()
   })
@@ -336,19 +330,19 @@ describe('FormDropdown', () => {
   it('searches the latest query before selecting the top search result', async () => {
     const onUpdateSelected = vi.fn()
     const searcher = vi.fn(
-      async (query: string, sourceItems: FormDropdownItem[]) => {
+      async (query: string, sourceItems: readonly FormDropdownItem[]) => {
         if (query.trim() === '') return sourceItems
         return sourceItems.filter((item) => item.name.includes(query))
-      }
+      },
     )
 
     const items = [
       createItem('beta', 'beta.ckpt'),
-      createItem('alpha', 'alpha.ckpt')
+      createItem('alpha', 'alpha.ckpt'),
     ]
     const { rerender, user } = mountDropdown(items, {
       searcher,
-      onUpdateSelected
+      onUpdateSelected,
     })
     await openDropdown(user)
 
@@ -356,7 +350,7 @@ describe('FormDropdown', () => {
       items,
       searcher,
       searchQuery: 'alp',
-      'onUpdate:selected': onUpdateSelected
+      'onUpdate:selected': onUpdateSelected,
     })
 
     expect(getCandidateIndex()).toBe(-1)
@@ -371,7 +365,7 @@ describe('FormDropdown', () => {
   it('provides the candidate label for screen reader announcement', async () => {
     const { user } = mountDropdown(
       [createItem('beta', 'beta.ckpt'), createItem('alpha', 'alpha.ckpt')],
-      { searchQuery: 'alp' }
+      { searchQuery: 'alp' },
     )
     await openDropdown(user)
 
@@ -379,58 +373,99 @@ describe('FormDropdown', () => {
     expect(getCandidateLabel()).toBe('alpha.ckpt')
   })
 
-  it('does not select a stale result if the query changes before Enter search resolves', async () => {
-    const onUpdateSelected = vi.fn()
-    let resolveAlphaSearch: () => void = () => {}
-    const searcher = vi.fn((query: string, sourceItems: FormDropdownItem[]) => {
-      if (query === 'alp') {
-        return new Promise<FormDropdownItem[]>((resolve) => {
-          resolveAlphaSearch = () =>
-            resolve(sourceItems.filter((item) => item.name.includes(query)))
-        })
-      }
+  it.for([
+    {
+      change: 'query',
+      nextQuery: 'bet',
+      nextItems: (items: FormDropdownItem[]) => items,
+    },
+    {
+      change: 'source',
+      nextQuery: 'alp',
+      nextItems: () => [createItem('beta', 'beta.ckpt')],
+    },
+  ])(
+    'does not select a stale result if the $change changes before Enter search resolves',
+    async ({ nextQuery, nextItems }) => {
+      const onUpdateSelected = vi.fn()
+      let resolveAlphaSearch: () => void = () => {}
+      const searcher = vi.fn(
+        (query: string, sourceItems: readonly FormDropdownItem[]) => {
+          if (query === 'alp') {
+            return new Promise<FormDropdownItem[]>((resolve) => {
+              resolveAlphaSearch = () =>
+                resolve(sourceItems.filter((item) => item.name.includes(query)))
+            })
+          }
 
-      if (query.trim() === '') return Promise.resolve(sourceItems)
-      return Promise.resolve(
-        sourceItems.filter((item) => item.name.includes(query))
+          if (query.trim() === '') return Promise.resolve(sourceItems)
+          return Promise.resolve(
+            sourceItems.filter((item) => item.name.includes(query)),
+          )
+        },
       )
-    })
 
-    const items = [
-      createItem('beta', 'beta.ckpt'),
-      createItem('alpha', 'alpha.ckpt')
-    ]
-    const { rerender, user } = mountDropdown(items, {
-      searcher,
-      onUpdateSelected
-    })
+      const items = [
+        createItem('beta', 'beta.ckpt'),
+        createItem('alpha', 'alpha.ckpt'),
+      ]
+      const { rerender, user } = mountDropdown(items, {
+        searcher,
+        onUpdateSelected,
+      })
+      await openDropdown(user)
+
+      await rerender({
+        items,
+        searcher,
+        searchQuery: 'alp',
+        'onUpdate:selected': onUpdateSelected,
+      })
+      await user.click(screen.getByRole('button', { name: 'Search enter' }))
+      const resolveEnterSearch = resolveAlphaSearch
+
+      await rerender({
+        items: nextItems(items),
+        searcher,
+        searchQuery: nextQuery,
+        'onUpdate:selected': onUpdateSelected,
+      })
+      resolveEnterSearch()
+      resolveAlphaSearch()
+      await flushPromises()
+
+      expect(searcher).toHaveBeenCalledWith('alp', items, expect.any(Function))
+      expect(onUpdateSelected).not.toHaveBeenCalled()
+    },
+  )
+
+  it('restores trigger focus after Escape', async () => {
+    const { user } = mountDropdown([createItem('1', 'alpha')])
     await openDropdown(user)
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus(),
+    )
+    expect(screen.queryByTestId('dropdown-menu')).not.toBeInTheDocument()
+  })
 
-    await rerender({
-      items,
-      searcher,
-      searchQuery: 'alp',
-      'onUpdate:selected': onUpdateSelected
-    })
-    await user.click(screen.getByRole('button', { name: 'Search enter' }))
-
-    await rerender({
-      items,
-      searcher,
-      searchQuery: 'bet',
-      'onUpdate:selected': onUpdateSelected
-    })
-    resolveAlphaSearch()
-    await flushPromises()
-
-    expect(searcher).toHaveBeenCalledWith('alp', items, expect.any(Function))
-    expect(onUpdateSelected).not.toHaveBeenCalled()
+  it.for([
+    { type: 'resize', target: window },
+    { type: 'scroll', target: document },
+  ])('dismisses on viewport $type', async ({ type, target }) => {
+    const { user } = mountDropdown([createItem('1', 'alpha')])
+    await openDropdown(user)
+    await fireEvent(target, new Event(type))
+    expect(screen.queryByTestId('dropdown-menu')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus(),
+    )
   })
 
   it('closes on a pointerdown outside the menu and trigger', async () => {
     const onUpdateIsOpen = vi.fn()
     const { user } = mountDropdown([createItem('1', 'alpha')], {
-      onUpdateIsOpen
+      onUpdateIsOpen,
     })
     await openDropdown(user)
 
@@ -445,25 +480,27 @@ describe('FormDropdown', () => {
     outside.remove()
   })
 
-  it('closes when the canvas viewport moves', async () => {
+  it('keeps the menu open when the canvas viewport moves', async () => {
+    const camera = reactive({ x: 0, y: 0, z: 1 })
+    vi.mocked(useTransformState()).camera = camera
     const onUpdateIsOpen = vi.fn()
     const { user } = mountDropdown([createItem('1', 'alpha')], {
-      onUpdateIsOpen
+      onUpdateIsOpen,
     })
     await openDropdown(user)
 
     expect(onUpdateIsOpen).toHaveBeenLastCalledWith(true)
 
-    transformState.camera.x += 77
+    camera.x += 77
     await flushPromises()
 
-    expect(onUpdateIsOpen).toHaveBeenLastCalledWith(false)
+    expect(screen.getByTestId('dropdown-menu')).toBeVisible()
   })
 
   it('stays open on a pointerdown inside the menu', async () => {
     const onUpdateIsOpen = vi.fn()
     const { user } = mountDropdown([createItem('1', 'alpha')], {
-      onUpdateIsOpen
+      onUpdateIsOpen,
     })
     await openDropdown(user)
 
@@ -478,7 +515,7 @@ describe('FormDropdown', () => {
   it('stays open on a pointerdown inside a body-teleported sub-popover panel', async () => {
     const onUpdateIsOpen = vi.fn()
     const { user } = mountDropdown([createItem('1', 'alpha')], {
-      onUpdateIsOpen
+      onUpdateIsOpen,
     })
     await openDropdown(user)
 
@@ -495,11 +532,51 @@ describe('FormDropdown', () => {
     panel.remove()
   })
 
+  it('opens the next dropdown at the size the last one was resized to', async () => {
+    onTestFinished(() =>
+      safeSessionStorage.removeItem('Comfy.FormDropdown.PanelSize'),
+    )
+    const items = [createItem('input-0', 'video1.mp4')]
+    const first = mountDropdown(items)
+    await openDropdown(first.user)
+
+    screen
+      .getByRole('button', { name: 'widgets.uploadSelect.resizeLeftCorner' })
+      .focus()
+    await first.user.keyboard('{ArrowLeft}')
+    first.unmount()
+
+    const second = mountDropdown(items)
+    await openDropdown(second.user)
+
+    expect(screen.getByRole('dialog')).toHaveStyle({
+      width: '320px',
+      height: '320px',
+    })
+  })
+
+  it('raises a saved size below the minimum to the minimum', async () => {
+    safeSessionStorage.setItem(
+      'Comfy.FormDropdown.PanelSize',
+      JSON.stringify({ width: 288, height: 500 }),
+    )
+    onTestFinished(() =>
+      safeSessionStorage.removeItem('Comfy.FormDropdown.PanelSize'),
+    )
+    const { user } = mountDropdown([createItem('input-0', 'video1.mp4')])
+    await openDropdown(user)
+
+    expect(screen.getByRole('dialog')).toHaveStyle({
+      width: '320px',
+      height: '500px',
+    })
+  })
+
   it('does not select a search result from multi-select dropdowns', async () => {
     const onUpdateSelected = vi.fn()
     const { user } = mountDropdown(
       [createItem('beta', 'beta.ckpt'), createItem('alpha', 'alpha.ckpt')],
-      { multiple: true, searchQuery: 'alp', onUpdateSelected }
+      { multiple: true, searchQuery: 'alp', onUpdateSelected },
     )
     await openDropdown(user)
 

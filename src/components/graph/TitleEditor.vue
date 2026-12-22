@@ -1,37 +1,42 @@
 <template>
   <div
     v-if="showInput"
-    class="group-title-editor node-title-editor"
+    class="group-title-editor node-title-editor z-overlay p-1"
     :style="inputStyle"
   >
     <EditableText
       :is-editing="showInput"
       :model-value="editedTitle"
-      :input-attrs="{ 'data-testid': 'node-title-input' }"
+      class="size-full"
+      :input-attrs="{
+        'data-testid': 'node-title-input',
+        class: 'size-full text-[length:inherit]',
+      }"
       @edit="onEdit"
+      @cancel="closeEditor"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import EditableText from '@comfyorg/design-system/common/EditableText'
 import { useEventListener } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
-import EditableText from '@/components/common/EditableText.vue'
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import {
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   useCanvasStore,
-  useTitleEditorStore
+  useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 
 const settingStore = useSettingStore()
 
@@ -41,7 +46,7 @@ const { style: inputPositionStyle, updatePosition } = useAbsolutePosition()
 const inputFontStyle = ref<CSSProperties>({})
 const inputStyle = computed<CSSProperties>(() => ({
   ...inputPositionStyle.value,
-  ...inputFontStyle.value
+  ...inputFontStyle.value,
 }))
 
 const titleEditorStore = useTitleEditorStore()
@@ -59,8 +64,12 @@ const onEdit = (newValue: string) => {
       target.subgraph.name = trimmedTitle
     }
 
-    app.canvas.setDirty(true, true)
+    useApp().canvas.setDirty(true, true)
   }
+  closeEditor()
+}
+
+function closeEditor() {
   showInput.value = false
   titleEditorStore.titleEditorTarget = null
   canvasStore.canvas!.allow_dragcanvas = previousCanvasDraggable.value
@@ -83,21 +92,21 @@ watch(
       const group = target
       updatePosition({
         pos: group.pos,
-        size: [group.size[0], group.titleHeight]
+        size: [group.size[0], group.titleHeight],
       })
       inputFontStyle.value = {
-        fontSize: `${LiteGraph.GROUP_TEXT_SIZE * scale}px`
+        fontSize: `${LiteGraph.GROUP_TEXT_SIZE * scale}px`,
       }
     } else if (target instanceof LGraphNode) {
       const node = target
       const [x, y] = node.getBounding()
       updatePosition({
         pos: [x, y],
-        size: [node.width, LiteGraph.NODE_TITLE_HEIGHT]
+        size: [node.width, LiteGraph.NODE_TITLE_HEIGHT],
       })
       inputFontStyle.value = { fontSize: `${12 * scale}px` }
     }
-  }
+  },
 )
 
 const canvasEventHandler = (event: LiteGraphCanvasEvent) => {
@@ -134,22 +143,3 @@ const canvasEventHandler = (event: LiteGraphCanvasEvent) => {
 
 useEventListener(document, 'litegraph:canvas', canvasEventHandler)
 </script>
-
-<style scoped>
-.group-title-editor.node-title-editor {
-  z-index: 9999;
-  padding: 0.25rem;
-}
-
-:deep(.editable-text) {
-  width: 100%;
-  height: 100%;
-}
-
-:deep(.editable-text input) {
-  width: 100%;
-  height: 100%;
-  /* Override the default font size */
-  font-size: inherit;
-}
-</style>

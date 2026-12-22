@@ -1,5 +1,5 @@
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 export interface InProgressItem {
   id: string

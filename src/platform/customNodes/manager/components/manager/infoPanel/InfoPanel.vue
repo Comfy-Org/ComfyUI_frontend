@@ -1,0 +1,299 @@
+<template>
+  <template v-if="nodePack">
+    <div
+      ref="scrollContainer"
+      class="flex scrollbar-custom h-full flex-col overflow-y-auto"
+    >
+      <PropertiesAccordionItem v-if="!importFailed" variant="card">
+        <template #label>
+          {{ t('manager.actions') }}
+        </template>
+        <div class="flex flex-col gap-1 px-4">
+          <template v-if="canTryNightlyUpdate">
+            <PackTryUpdateButton :node-pack="nodePack" size="md" />
+            <PackUninstallButton :node-packs="[nodePack]" size="md" />
+          </template>
+          <template v-else-if="isAllInstalled && !isNightlyPack">
+            <PackUpdateButton :node-packs="[nodePack]" size="md" />
+            <PackUninstallButton :node-packs="[nodePack]" size="md" />
+          </template>
+          <template v-else-if="isAllInstalled">
+            <PackUninstallButton :node-packs="[nodePack]" size="md" />
+          </template>
+          <template v-else>
+            <PackInstallButton
+              :node-packs="[nodePack]"
+              size="md"
+              :has-conflict="hasCompatibilityIssues || hasConflictInfo"
+              :conflict-info="conflictInfo"
+            />
+          </template>
+        </div>
+      </PropertiesAccordionItem>
+
+      <PropertiesAccordionItem variant="card">
+        <template #label>
+          {{ t('manager.basicInfo') }}
+        </template>
+        <ModelInfoField :label="t('g.name')">
+          <span class="text-muted-foreground">{{ nodePack.name }}</span>
+        </ModelInfoField>
+        <ModelInfoField
+          v-if="!importFailed && isPackInstalled(nodePack.id)"
+          :label="t('manager.filter.enabled')"
+        >
+          <PackEnableToggle
+            :node-pack="nodePack"
+            :has-conflict="hasCompatibilityIssues"
+          />
+        </ModelInfoField>
+        <ModelInfoField
+          v-for="item in infoItems"
+          v-show="item.value !== undefined && item.value !== null"
+          :key="item.key"
+          :label="item.label"
+        >
+          <span class="text-muted-foreground">{{ item.value }}</span>
+        </ModelInfoField>
+        <ModelInfoField :label="t('g.status')">
+          <PackStatusMessage
+            :has-import-failed="importFailed"
+            :status-type="
+              nodePack.status as components['schemas']['NodeVersionStatus']
+            "
+            :has-compatibility-issues="hasCompatibilityIssues"
+            :is-version-verified="isShownVersionVerified"
+          />
+        </ModelInfoField>
+        <ModelInfoField :label="t('manager.version')">
+          <PackVersionBadge :node-pack="nodePack" :is-selected="true" />
+        </ModelInfoField>
+      </PropertiesAccordionItem>
+
+      <PropertiesAccordionItem variant="card">
+        <template #label>
+          {{ t('g.description') }}
+        </template>
+        <DescriptionTabPanel :node-pack="nodePack" />
+      </PropertiesAccordionItem>
+
+      <PropertiesAccordionItem v-if="hasCompatibilityIssues" variant="card">
+        <template #label>
+          ⚠️ {{ importFailed ? t('g.error') : t('g.warning') }}
+        </template>
+        <div class="px-4 py-2">
+          <WarningTabPanel :conflict-result="conflictResult" />
+        </div>
+      </PropertiesAccordionItem>
+
+      <PropertiesAccordionItem variant="card">
+        <template #label>
+          {{ t('g.nodes') }}
+        </template>
+        <div class="px-4 py-2">
+          <NodesTabPanel :node-pack="nodePack" :node-names="nodeNames" />
+        </div>
+      </PropertiesAccordionItem>
+    </div>
+  </template>
+  <template v-else>
+    <div class="flex-1 overflow-hidden px-8 pt-4 text-sm">
+      {{ $t('manager.infoPanelEmpty') }}
+    </div>
+  </template>
+</template>
+
+<script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
+import { computedAsync, whenever } from '@vueuse/core'
+import { computed, onMounted, provide, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import PackEnableToggle from '@/platform/customNodes/manager/components/manager/button/PackEnableToggle.vue'
+import PackInstallButton from '@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'
+import PackTryUpdateButton from '@/platform/customNodes/manager/components/manager/button/PackTryUpdateButton.vue'
+import PackUninstallButton from '@/platform/customNodes/manager/components/manager/button/PackUninstallButton.vue'
+import PackUpdateButton from '@/platform/customNodes/manager/components/manager/button/PackUpdateButton.vue'
+import DescriptionTabPanel from '@/platform/customNodes/manager/components/manager/infoPanel/tabs/DescriptionTabPanel.vue'
+import NodesTabPanel from '@/platform/customNodes/manager/components/manager/infoPanel/tabs/NodesTabPanel.vue'
+import WarningTabPanel from '@/platform/customNodes/manager/components/manager/infoPanel/tabs/WarningTabPanel.vue'
+import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
+import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
+import { usePackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/usePackUpdateStatus'
+import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
+import { useImportFailedDetection } from '@/platform/customNodes/manager/composables/useImportFailedDetection'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
+import {
+  IsInstallingKey,
+  isMergedNodePack,
+} from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import type {
+  ConflictDetail,
+  ConflictDetectionResult,
+} from '@/platform/customNodes/manager/types/conflictDetectionTypes'
+import { ImportFailedKey } from '@/platform/customNodes/manager/types/importFailedTypes'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
+import type { components } from '@/types/comfyRegistryTypes'
+
+interface InfoItem {
+  key: string
+  label: string
+  value: string | number | undefined
+}
+
+const { nodePack } = defineProps<{
+  nodePack: components['schemas']['Node']
+}>()
+
+const scrollContainer = ref<HTMLElement | null>(null)
+
+const managerStore = useComfyManagerStore()
+const { isPackInstalled } = managerStore
+const isInstalled = computed(() => isPackInstalled(nodePack.id))
+const isInstalling = ref(false)
+provide(IsInstallingKey, isInstalling)
+whenever(isInstalled, () => {
+  isInstalling.value = false
+})
+
+const { canTryNightlyUpdate, isNightlyPack, installedVersion } =
+  usePackUpdateStatus(() => nodePack)
+
+const isAllInstalled = computed(() => isPackInstalled(nodePack.id))
+
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
+
+onMounted(() => {
+  void collectSystemEnvironment()
+})
+
+const conflictInfo = computed<ConflictDetail[]>(() => {
+  const compatibility = checkNodeCompatibility(nodePack)
+  return compatibility.conflicts ?? []
+})
+
+const hasConflictInfo = computed(() => conflictInfo.value.length > 0)
+const { getConflictsForPackageByID } = useConflictDetectionStore()
+
+const { t, d, n } = useI18n()
+
+// Check compatibility once and pass to children
+const conflictResult = computed((): ConflictDetectionResult | null => {
+  // For installed packages, use stored conflict data
+  if (isInstalled.value && nodePack.id) {
+    return getConflictsForPackageByID(nodePack.id) || null
+  }
+
+  // For non-installed packages, perform compatibility check
+  const compatibility = checkNodeCompatibility(nodePack)
+
+  if (compatibility.hasConflict) {
+    return {
+      package_id: nodePack.id || '',
+      package_name: nodePack.name || '',
+      has_conflict: true,
+      conflicts: compatibility.conflicts,
+      is_compatible: false,
+    }
+  }
+
+  return null
+})
+
+const hasCompatibilityIssues = computed(() => {
+  return conflictResult.value?.has_conflict
+})
+
+const registryStore = useComfyRegistryStore()
+
+const shownVersionPath = computed(() => {
+  const nodeId = nodePack.id
+  const versionId = installedVersion.value ?? nodePack.latest_version?.version
+  if (
+    !nodeId ||
+    !versionId ||
+    nodePack.status !== 'NodeStatusActive' ||
+    isNightlyPack.value
+  ) {
+    return null
+  }
+  return { nodeId, versionId }
+})
+
+const fetchedShownVersion = computedAsync(async () => {
+  const path = shownVersionPath.value
+  if (!path) return null
+  const record = await registryStore.getPackByVersion.call(path)
+  if (!record) registryStore.getPackByVersion.evict(path)
+  return { path, record }
+}, null)
+
+const shownVersionRecord = computed(() => {
+  const fetched = fetchedShownVersion.value
+  const path = shownVersionPath.value
+  if (!fetched || !path) return null
+  const isCurrent =
+    fetched.path.nodeId === path.nodeId &&
+    fetched.path.versionId === path.versionId
+  return isCurrent ? fetched.record : null
+})
+
+const isShownVersionVerified = computed(() => {
+  const record = shownVersionRecord.value
+  if (!record || !systemEnvironment.value?.comfyui_version) return false
+  return isVerifiedVersion({
+    packStatus: nodePack.status,
+    versionStatus: record.status,
+    hasConflict: checkNodeCompatibility(record).hasConflict,
+  })
+})
+
+const packageId = computed(() => nodePack.id || '')
+const { importFailed, showImportFailedDialog } =
+  useImportFailedDetection(packageId)
+
+provide(ImportFailedKey, {
+  importFailed,
+  showImportFailedDialog,
+})
+
+const nodeNames = computed(() => {
+  return isMergedNodePack(nodePack) ? (nodePack.comfy_nodes ?? []) : []
+})
+
+const infoItems = computed<InfoItem[]>(() => [
+  {
+    key: 'publisher',
+    label: t('manager.createdBy'),
+    value: nodePack.publisher?.name ?? nodePack.publisher?.id,
+  },
+  {
+    key: 'downloads',
+    label: t('manager.downloads'),
+    value: nodePack.downloads ? n(nodePack.downloads) : undefined,
+  },
+  {
+    key: 'lastUpdated',
+    label: t('manager.lastUpdated'),
+    value: nodePack.latest_version?.createdAt
+      ? d(nodePack.latest_version.createdAt, {
+          dateStyle: 'medium',
+        })
+      : undefined,
+  },
+])
+
+whenever(
+  () => nodePack.id,
+  (nodePackId, oldNodePackId) => {
+    if (nodePackId !== oldNodePackId && scrollContainer.value) {
+      scrollContainer.value.scrollTop = 0
+    }
+  },
+  { immediate: true },
+)
+</script>

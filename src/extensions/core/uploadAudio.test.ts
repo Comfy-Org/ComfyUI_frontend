@@ -1,130 +1,109 @@
+import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import '@/scripts/domWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import type { ComfyExtension } from '@/types/comfy'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 const {
-  extensions,
-  mockApiURL,
-  mockFetchApi,
   mockMediaRecorderConstruct,
   mockMediaRecorderStart,
   mockMediaRecorderStop,
-  mockReportError,
-  mockStopAllTracks
-} = await vi.hoisted(async () => {
-  const { createExtensionCapture } =
-    await import('@/utils/__tests__/extensionTestUtils')
+  mockStopAllTracks,
+} = vi.hoisted(() => {
   return {
-    extensions: createExtensionCapture(),
-    mockApiURL: vi.fn((url: string) => `api:${url}`),
-    mockFetchApi: vi.fn(),
     mockMediaRecorderConstruct: vi.fn(),
     mockMediaRecorderStart: vi.fn(),
     mockMediaRecorderStop: vi.fn(),
-    mockReportError: vi.fn(),
-    mockStopAllTracks: vi.fn()
+    mockStopAllTracks: vi.fn(),
   }
 })
 
-let capturedDragDrop: ((files: File[]) => Promise<File[] | never[]>) | undefined
-let capturedFileSelect:
-  | ((files: File[]) => Promise<File[] | never[]>)
-  | undefined
-let capturedPaste: ((files: File[]) => Promise<File[] | never[]>) | undefined
+type FileHandler = (files: File[]) => Promise<unknown>
+let capturedDragDrop: FileHandler | undefined
+let capturedPaste: FileHandler | undefined
 
-vi.mock('extendable-media-recorder', () => ({
-  MediaRecorder: class MockMediaRecorder {
-    start = mockMediaRecorderStart
-    stop = mockMediaRecorderStop
+vi.mock(import('extendable-media-recorder'), () => ({
+  MediaRecorder: fromAny(
+    class MockMediaRecorder {
+      start = mockMediaRecorderStart
+      stop = mockMediaRecorderStop
 
-    constructor() {
-      mockMediaRecorderConstruct()
-    }
-  }
+      constructor() {
+        mockMediaRecorderConstruct()
+      }
+    },
+  ),
 }))
 
-vi.mock('@/platform/telemetry/reportError', () => ({
-  reportError: mockReportError
-}))
-
-vi.mock('@/composables/node/useNodeDragAndDrop', () => ({
-  useNodeDragAndDrop: (
-    _node: LGraphNode,
-    options: { onDrop: typeof capturedDragDrop }
-  ) => {
+vi.mock(import('@/composables/node/useNodeDragAndDrop'), () => ({
+  useNodeDragAndDrop: (_node, options) => {
     capturedDragDrop = options.onDrop
-  }
+  },
 }))
 
-vi.mock('@/composables/node/useNodeFileInput', () => ({
-  useNodeFileInput: (
-    _node: LGraphNode,
-    options: { onSelect: typeof capturedFileSelect }
-  ) => {
-    capturedFileSelect = options.onSelect
-    return { openFileSelection: vi.fn() }
-  }
+vi.mock(import('@/composables/node/useNodeFileInput'), () => ({
+  useNodeFileInput: () => ({ openFileSelection: vi.fn() }),
 }))
 
-vi.mock('@/composables/node/useNodePaste', () => ({
-  useNodePaste: (
-    _node: LGraphNode,
-    options: { onPaste: typeof capturedPaste }
-  ) => {
+vi.mock(import('@/composables/node/useNodePaste'), () => ({
+  useNodePaste: (_node, options) => {
     capturedPaste = options.onPaste
-  }
+  },
 }))
 
-vi.mock('@/i18n', () => ({
-  t: (key: string) => key
+vi.mock(import('@/i18n'))
+
+vi.mock(
+  import('@/renderer/extensions/vueNodes/widgets/utils/audioUtils'),
+  () => ({
+    getResourceURL: (subfolder, filename, type = 'input') =>
+      `/view?filename=${filename}&subfolder=${subfolder}&type=${type}`,
+    splitFilePath: (path) => ['', path],
+  }),
+)
+
+vi.mock(import('@/scripts/api'))
+
+vi.mock(import('@/scripts/app'))
+
+vi.mock(import('@/utils/graphTraversalUtil'))
+
+vi.mock(import('@/services/audioService'), () => ({
+  useAudioService: () => ({
+    stopAllTracks: mockStopAllTracks,
+    registerWavEncoder: vi.fn(),
+    convertBlobToFileAndSubmit: vi.fn(),
+  }),
 }))
 
-let mockAddAlert: ReturnType<typeof useToastStore>['addAlert']
-beforeEach(() => {
-  mockAddAlert = useToastStore().addAlert
-})
+const { audioWidgetExtension, recordAudioExtension, uploadAudioExtension } =
+  await import('./uploadAudio')
 
-vi.mock('@/renderer/extensions/vueNodes/widgets/utils/audioUtils', () => ({
-  getResourceURL: (subfolder = '', filename = '', type = 'input') =>
-    `/view?filename=${filename}&subfolder=${subfolder}&type=${type}`,
-  splitFilePath: (path: string) => ['', path, 'input']
-}))
-
-vi.mock('@/scripts/api', () => ({
-  api: {
-    apiURL: mockApiURL,
-    fetchApi: mockFetchApi
-  }
-}))
-
-vi.mock('@/scripts/app', () => ({
-  app: {
-    registerExtension: extensions.registerExtension,
-    rootGraph: { id: 'root' }
-  }
-}))
-
-vi.mock('@/utils/graphTraversalUtil', () => ({
-  getNodeByLocatorId: vi.fn()
-}))
-
-vi.mock('@/services/audioService', () => ({
-  useAudioService: () => ({ stopAllTracks: mockStopAllTracks })
-}))
-
-await import('./uploadAudio')
-
-async function getCustomWidget(extensionName: string, widgetName: string) {
-  const extension = extensions.getExtension(extensionName)
+async function getCustomWidget(extension: ComfyExtension, widgetName: string) {
   if (!extension.getCustomWidgets) {
-    throw new Error(`${extensionName} does not register custom widgets`)
+    throw new Error(`${extension.name} does not register custom widgets`)
   }
-  const widgets = await extension.getCustomWidgets(fromAny({}))
-  const widget = widgets[widgetName]
-  if (!widget) throw new Error(`${widgetName} widget was not registered`)
-  return widget
+  const widgets = await extension.getCustomWidgets(app)
+  return widgets[widgetName]
 }
 
 function createFile(name = 'clip.mp3'): File {
@@ -132,55 +111,73 @@ function createFile(name = 'clip.mp3'): File {
 }
 
 function successResponse(name: string, subfolder?: string) {
-  return {
-    status: 200,
-    json: () => Promise.resolve({ name, subfolder })
-  }
+  return new Response(JSON.stringify({ name, subfolder }), { status: 200 })
 }
 
 function failResponse(status = 500) {
-  return {
+  return new Response(null, {
     status,
-    statusText: 'Server Error'
-  }
+    statusText: 'Server Error',
+  })
 }
 
-function createAudioNode() {
-  const audioWidget = {
-    name: 'audio',
-    value: 'previous.mp3',
-    options: { values: ['previous.mp3'] },
-    callback: vi.fn()
-  }
-  const audioUIWidget = {
-    name: 'audioUI',
-    element: document.createElement('audio'),
-    value: '',
-    callback: vi.fn()
-  }
-  const uploadWidget = { label: '', serialize: true }
-  const node = fromAny<LGraphNode, unknown>({
-    widgets: [audioWidget, audioUIWidget],
-    isUploading: false,
-    graph: { setDirtyCanvas: vi.fn() },
-    addWidget: vi.fn(() => uploadWidget),
-    onWidgetChanged: vi.fn()
-  })
+let graph: LGraph
 
-  return { audioUIWidget, audioWidget, node, uploadWidget }
+beforeEach(() => {
+  const ownedGraph = new LGraph()
+  graph = ownedGraph
+  const domWidgets = useDomWidgetStore()
+  onTestFinished(() => {
+    expect(domWidgets.widgetStates.size).toBe(0)
+  })
+  return () => ownedGraph.clear()
+})
+
+function createAudioNode() {
+  const node = createTestNode(graph)
+  const audioWidget = node.addCustomWidget<IStringComboWidget>({
+    name: 'audio',
+    type: 'combo',
+    value: 'previous.mp3',
+    y: 0,
+    options: { values: ['previous.mp3'] },
+    callback: vi.fn(),
+  })
+  node.addDOMWidget('audioUI', 'audioUI', document.createElement('audio'))
+  node.isUploading = false
+  assert.exists(node.graph)
+  vi.spyOn(node.graph, 'setDirtyCanvas')
+  node.onWidgetChanged = vi.fn()
+
+  return { audioWidget, node }
 }
 
 async function loadAudioUploadWidget() {
-  const widget = await getCustomWidget('Comfy.UploadAudio', 'AUDIOUPLOAD')
+  const widget = await getCustomWidget(uploadAudioExtension, 'AUDIOUPLOAD')
   return (node: LGraphNode, inputName: string) =>
-    widget(node, inputName, fromAny({}), fromAny({}))
+    widget(node, inputName, ['AUDIOUPLOAD', {}], app)
 }
 
 describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
   beforeEach(() => {
     capturedDragDrop = undefined
-    capturedFileSelect = undefined
     capturedPaste = undefined
+  })
+
+  it('creates the upload button without an input socket', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { node } = createAudioNode()
+
+    AUDIOUPLOAD(node, 'upload')
+
+    const uploadWidget = node.widgets?.find((w) => w.name === 'upload')
+    expect(uploadWidget).toMatchObject({
+      type: 'button',
+      name: 'upload',
+      value: '',
+      callback: expect.any(Function),
+      options: { socketless: true },
+    })
   })
 
   it('does not preview an empty audio option', async () => {
@@ -191,18 +188,18 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
 
     AUDIOUPLOAD(node, 'upload')
 
-    expect(mockApiURL).not.toHaveBeenCalled()
+    expect(api.apiURL).not.toHaveBeenCalled()
 
     audioWidget.value = ''
     audioWidget.options.values = []
-    audioWidget.callback()
-    expect(mockApiURL).not.toHaveBeenCalled()
+    audioWidget.callback?.(audioWidget.value)
+    expect(api.apiURL).not.toHaveBeenCalled()
 
     audioWidget.value = 'none'
     audioWidget.options.values = ['none', 'other.mp3']
-    audioWidget.callback()
-    expect(mockApiURL).toHaveBeenCalledWith(
-      '/view?filename=none&subfolder=&type=input'
+    audioWidget.callback?.(audioWidget.value)
+    expect(api.apiURL).toHaveBeenCalledWith(
+      '/view?filename=none&subfolder=&type=input',
     )
   })
 
@@ -212,10 +209,10 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     AUDIOUPLOAD(node, 'upload')
 
     let resolveUpload: (response: ReturnType<typeof successResponse>) => void
-    mockFetchApi.mockReturnValueOnce(
+    vi.mocked(api.fetchApi).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveUpload = resolve
-      })
+      }),
     )
 
     const upload = capturedDragDrop!([createFile()])
@@ -233,7 +230,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
       'audio',
       'pasted/uploaded.mp3',
       'clip.mp3',
-      audioWidget
+      audioWidget,
     )
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
   })
@@ -247,21 +244,24 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     const result = await capturedDragDrop!([createFile()])
 
     expect(result).toEqual([])
-    expect(mockAddAlert).toHaveBeenCalledWith('g.uploadAlreadyInProgress')
-    expect(mockFetchApi).not.toHaveBeenCalled()
+    expect(useToast().warning).toHaveBeenCalledWith('g.uploadAlreadyInProgress')
+    expect(api.fetchApi).not.toHaveBeenCalled()
   })
 
   it('rolls back the widget value and clears isUploading when upload fails', async () => {
     const AUDIOUPLOAD = await loadAudioUploadWidget()
     const { audioWidget, node } = createAudioNode()
     AUDIOUPLOAD(node, 'upload')
-    mockFetchApi.mockResolvedValueOnce(failResponse())
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(failResponse())
 
     await capturedPaste!([createFile()])
 
     expect(node.isUploading).toBe(false)
     expect(audioWidget.value).toBe('previous.mp3')
-    expect(mockAddAlert).toHaveBeenCalledWith('500 - Server Error')
+    expect(useToast().warning).toHaveBeenCalledWith('g.uploadFailed')
+    expect(t).toHaveBeenCalledWith('g.uploadFailed', {
+      reason: '500 - Server Error',
+    })
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
   })
 
@@ -270,7 +270,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     const { audioWidget, node } = createAudioNode()
     AUDIOUPLOAD(node, 'upload')
     const error = new Error('Upload failed before request promise')
-    mockFetchApi.mockImplementationOnce(() => {
+    vi.mocked(api.fetchApi).mockImplementationOnce(() => {
       throw error
     })
 
@@ -278,8 +278,40 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
 
     expect(node.isUploading).toBe(false)
     expect(audioWidget.value).toBe('previous.mp3')
-    expect(mockAddAlert).toHaveBeenCalledWith(error)
+    expect(useToast().warning).toHaveBeenCalledWith('g.uploadFailed')
+    expect(t).toHaveBeenCalledWith('g.uploadFailed', { reason: error.message })
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
+  })
+
+  it('gives the upload a deadline that grows with the file size', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { node } = createAudioNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('clip.mp3'))
+    const file = createFile()
+
+    await capturedDragDrop!([file])
+
+    expect(api.fetchApi).toHaveBeenCalledWith(
+      '/upload/image',
+      expect.objectContaining({ timeoutMs: uploadTimeoutMs([file]) }),
+    )
+  })
+
+  it('says the upload timed out and clears isUploading when the deadline passes', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { audioWidget, node } = createAudioNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi).mockRejectedValueOnce(
+      new DOMException('Fetch timeout', 'TimeoutError'),
+    )
+
+    await capturedDragDrop!([createFile()])
+
+    expect(node.isUploading).toBe(false)
+    expect(audioWidget.value).toBe('previous.mp3')
+    expect(useToast().warning).toHaveBeenCalledWith('g.uploadTimedOut')
+    expect(useToast().warning).not.toHaveBeenCalledWith('g.uploadFailed')
   })
 
   it('returns early when no files are provided', async () => {
@@ -287,75 +319,74 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     const { node } = createAudioNode()
     AUDIOUPLOAD(node, 'upload')
 
-    const result = await capturedFileSelect!([])
+    const result = await capturedDragDrop!([])
 
     expect(result).toEqual([])
     expect(node.isUploading).toBe(false)
-    expect(mockFetchApi).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
   })
 })
 
 async function loadAudioUIWidget() {
-  const widget = await getCustomWidget('Comfy.AudioWidget', 'AUDIO_UI')
+  const widget = await getCustomWidget(audioWidgetExtension, 'AUDIO_UI')
   return (node: LGraphNode, inputName: string) =>
-    widget(node, inputName, fromAny({}), fromAny({}))
+    widget(node, inputName, ['AUDIO_UI', {}], app)
 }
 
 describe('Comfy.AudioWidget AUDIO_UI widget', () => {
   it('excludes the audio player from workflow and prompt serialization', async () => {
     const AUDIO_UI = await loadAudioUIWidget()
-    const domWidget = {
-      serialize: true,
-      options: { serialize: true }
+    const node = createTestNode(graph)
+    node.constructor.nodeData = {
+      name: 'LoadAudio',
+      display_name: 'Load Audio',
+      description: '',
+      category: 'audio',
+      python_module: 'nodes_audio',
+      inputs: {},
+      outputs: [],
+      output_node: false,
     }
-    const node = fromAny<LGraphNode, unknown>({
-      addDOMWidget: vi.fn(() => domWidget),
-      constructor: { nodeData: { output_node: false } }
-    })
 
     AUDIO_UI(node, 'audioUI')
+    const domWidget = node.widgets?.find(({ name }) => name === 'audioUI')
 
+    assert.exists(domWidget)
     expect(domWidget.serialize).toBe(false)
     expect(domWidget.options.serialize).toBe(false)
+    expect(
+      useDomWidgetStore().activeWidgetStates.map(({ widget }) => widget),
+    ).toEqual([domWidget])
   })
 })
 
 async function loadAudioRecordWidget() {
-  const widget = await getCustomWidget('Comfy.RecordAudio', 'AUDIO_RECORD')
+  const widget = await getCustomWidget(recordAudioExtension, 'AUDIO_RECORD')
   return (node: LGraphNode, inputName: string) =>
-    widget(node, inputName, fromAny({}), fromAny({}))
+    widget(node, inputName, ['AUDIO_RECORD', {}], app)
 }
 
 const RECORDER_FAILURE_REPORT = {
+  surface: 'assets',
   errorType: 'failure_starting_audio_recorder',
   tags: {
     failure_kind: 'caught_unexpected',
     feature_area: 'assets',
     operation: 'execute',
-    outcome: 'recovered'
+    outcome: 'recovered',
   },
-  level: 'error'
+  level: 'error',
 }
 
 async function pressRecord() {
   const AUDIO_RECORD = await loadAudioRecordWidget()
-  const audioUIWidget = {
-    element: document.createElement('audio'),
-    options: { canvasOnly: true }
-  }
-  const recordWidget = { label: '', type: '' }
-  let record: (() => Promise<void>) | undefined
-  const node = fromAny<LGraphNode, unknown>({
-    addDOMWidget: vi.fn(() => audioUIWidget),
-    addWidget: vi.fn((_type, _name, _value, callback: () => Promise<void>) => {
-      record = callback
-      return recordWidget
-    })
-  })
+  const node = createTestNode(graph)
   AUDIO_RECORD(node, 'record')
+  const recordWidget = node.widgets?.find(({ type }) => type === 'audiorecord')
 
-  if (!record) throw new Error('Record callback was not registered')
-  await record()
+  assert.exists(recordWidget)
+  assert.exists(recordWidget.callback)
+  await recordWidget.callback(recordWidget.value)
 
   return recordWidget
 }
@@ -363,7 +394,7 @@ async function pressRecord() {
 describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
   it('starts recording without reporting a failure', async () => {
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) },
     })
 
     const recordWidget = await pressRecord()
@@ -371,8 +402,8 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
     expect(mockMediaRecorderConstruct).toHaveBeenCalledTimes(1)
     expect(mockMediaRecorderStart).toHaveBeenCalledTimes(1)
     expect(recordWidget.label).toBe('g.stopRecording')
-    expect(mockReportError).not.toHaveBeenCalled()
-    expect(mockAddAlert).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+    expect(useToast().warning).not.toHaveBeenCalled()
   })
 
   it('reports a recorder start failure after the microphone was granted', async () => {
@@ -384,15 +415,15 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
       throw new Error('recorder stop failed')
     })
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) },
     })
 
     await pressRecord()
 
-    expect(mockReportError).toHaveBeenCalledTimes(1)
-    expect(mockReportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(
       accessError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
     expect(mockMediaRecorderStop).toHaveBeenCalledTimes(1)
   })
@@ -404,54 +435,54 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
     })
     const stream = { id: 'granted-stream' }
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
     })
 
     const recordWidget = await pressRecord()
 
-    expect(mockReportError).toHaveBeenCalledTimes(1)
-    expect(mockReportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(
       constructionError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
     expect(mockStopAllTracks).toHaveBeenCalledWith(stream)
-    expect(mockAddAlert).toHaveBeenCalledWith('g.recordingFailedToStart')
-    expect(mockAddAlert).not.toHaveBeenCalledWith('g.micPermissionDenied')
+    expect(useToast().warning).toHaveBeenCalledWith('g.recordingFailedToStart')
+    expect(useToast().warning).not.toHaveBeenCalledWith('g.micPermissionDenied')
     expect(recordWidget.label).toBe('g.startRecording')
   })
 
   it('treats a rejected getUserMedia as a permission denial rather than a fault', async () => {
     const permissionError = new DOMException(
       'Permission denied',
-      'NotAllowedError'
+      'NotAllowedError',
     )
     vi.stubGlobal('navigator', {
       mediaDevices: {
-        getUserMedia: vi.fn().mockRejectedValue(permissionError)
-      }
+        getUserMedia: vi.fn().mockRejectedValue(permissionError),
+      },
     })
 
     await pressRecord()
 
-    expect(mockAddAlert).toHaveBeenCalledWith('g.micPermissionDenied')
-    expect(mockReportError).not.toHaveBeenCalled()
+    expect(useToast().warning).toHaveBeenCalledWith('g.micPermissionDenied')
+    expect(reportError).not.toHaveBeenCalled()
     expect(mockMediaRecorderConstruct).not.toHaveBeenCalled()
   })
 
   it('reports a non-permission getUserMedia failure', async () => {
     const accessError = new DOMException('No microphone found', 'NotFoundError')
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(accessError) }
+      mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(accessError) },
     })
 
     await pressRecord()
 
-    expect(mockReportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledWith(
       accessError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
-    expect(mockAddAlert).toHaveBeenCalledWith('g.recordingFailedToStart')
-    expect(mockAddAlert).not.toHaveBeenCalledWith('g.micPermissionDenied')
+    expect(useToast().warning).toHaveBeenCalledWith('g.recordingFailedToStart')
+    expect(useToast().warning).not.toHaveBeenCalledWith('g.micPermissionDenied')
     expect(mockMediaRecorderConstruct).not.toHaveBeenCalled()
   })
 })

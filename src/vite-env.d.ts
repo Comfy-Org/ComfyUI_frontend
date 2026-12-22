@@ -19,11 +19,13 @@ declare global {
 
   interface ImportMetaEnv {
     VITE_APP_VERSION?: string
+    VITE_DEV_AGENT_PROXY_CREDENTIAL?: string
+    VITE_BILLING_WEB_URL?: string
     VITE_STAGING_API_BASE_URL?: string
     VITE_STAGING_CLOUD_BASE_URL?: string
     VITE_STAGING_PLATFORM_BASE_URL?: string
-    VITE_STRIPE_PAYMENT_METHOD_CONFIGURATION_ID?: string
-    VITE_STRIPE_PUBLISHABLE_KEY?: string
+    VITE_STAGING_WORKSPACE_ORIGIN?: string
+    VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF?: string
   }
 
   interface ImportMeta {

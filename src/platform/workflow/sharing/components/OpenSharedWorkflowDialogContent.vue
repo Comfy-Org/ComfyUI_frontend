@@ -1,60 +1,45 @@
 <template>
-  <div
+  <AppDialogPanel
+    unpadded
     data-testid="open-shared-workflow-dialog"
-    class="flex w-full flex-col"
+    class="w-176 max-w-full"
     :aria-busy="isOpening"
+    @close="onCancel"
   >
-    <header
-      class="flex h-12 items-center justify-between gap-2 border-b border-border-default px-4"
-    >
-      <h2
-        data-testid="open-shared-workflow-title"
-        class="text-sm text-base-foreground"
-      >
+    <template #title>
+      <span data-testid="open-shared-workflow-title">
         {{ $t('openSharedWorkflow.dialogTitle') }}
-      </h2>
-      <Button
-        data-testid="open-shared-workflow-close"
-        size="icon"
-        :aria-label="$t('g.close')"
-        @click="onCancel"
-      >
-        <i class="icon-[lucide--x] size-4" />
-      </Button>
-    </header>
+      </span>
+    </template>
 
     <template v-if="isLoading">
-      <main class="flex gap-8 px-8 pt-4 pb-6">
+      <main class="flex flex-col gap-8 px-8 pt-4 pb-6 md:flex-row">
         <div role="status" class="flex min-w-0 flex-1 flex-col gap-12 py-4">
           <Skeleton class="h-8 w-3/5" />
           <Skeleton class="h-4 w-4/5" />
         </div>
-        <div class="flex w-84 shrink-0 flex-col gap-2 py-4">
+        <div class="flex w-full flex-col gap-2 py-4 md:w-84 md:shrink-0">
           <Skeleton class="h-4 w-full" />
           <Skeleton class="h-20 w-full rounded-lg" />
         </div>
       </main>
-      <footer
-        class="flex items-center justify-end gap-2.5 border-t border-border-default px-8 py-4"
-      >
-        <Skeleton class="h-10 w-24 rounded-md" />
-        <Skeleton class="h-10 w-40 rounded-md" />
+      <footer class="flex items-center justify-end gap-2.5 border-t px-8 py-4">
+        <Skeleton class="h-10 w-24" />
+        <Skeleton class="h-10 w-40" />
       </footer>
     </template>
 
     <template v-else-if="error">
       <main class="flex flex-col items-center gap-4 p-8">
         <i
-          class="icon-[lucide--circle-alert] size-8 text-warning-background"
+          class="icon-[lucide--circle-alert] size-8 text-warning"
           aria-hidden="true"
         />
         <p class="m-0 text-center text-sm text-muted-foreground">
           {{ $t('openSharedWorkflow.loadError') }}
         </p>
       </main>
-      <footer
-        class="flex items-center justify-end gap-2.5 border-t border-border-default px-8 py-4"
-      >
+      <footer class="flex items-center justify-end gap-2.5 border-t px-8 py-4">
         <Button
           data-testid="open-shared-workflow-error-close"
           variant="secondary"
@@ -67,11 +52,16 @@
     </template>
 
     <template v-else-if="sharedWorkflow">
-      <main :class="cn('flex gap-8 px-8 pt-4 pb-6', !hasAssets && 'flex-col')">
+      <main
+        :class="
+          cn(
+            'flex min-h-0 flex-col gap-8 overflow-y-auto px-8 pt-4 pb-6',
+            hasAssets && 'md:flex-row',
+          )
+        "
+      >
         <div class="flex min-w-0 flex-1 flex-col gap-12 py-4">
-          <h2
-            class="m-0 text-2xl font-semibold wrap-anywhere text-base-foreground"
-          >
+          <h2 class="m-0 text-2xl font-semibold wrap-anywhere">
             {{ workflowName }}
           </h2>
           <p
@@ -81,7 +71,7 @@
           >
             <i
               v-if="isOpening"
-              class="icon-[lucide--loader-circle] size-4 motion-safe:animate-spin"
+              class="icon-[lucide--loader-circle] motion-safe:animate-spin"
               aria-hidden="true"
             />
             <span>
@@ -94,30 +84,32 @@
           </p>
         </div>
 
-        <div v-if="hasAssets" class="flex w-96 shrink-0 flex-col gap-2 py-4">
+        <div
+          v-if="hasAssets"
+          data-testid="open-shared-workflow-assets"
+          class="flex w-full flex-col gap-2 py-4 md:w-96 md:shrink-0"
+        >
           <CollapsibleRoot
             v-model:open="isWarningExpanded"
-            class="overflow-hidden rounded-lg bg-secondary-background"
+            class="overflow-hidden rounded-lg bg-secondary"
           >
             <CollapsibleTrigger as-child>
               <Button
                 variant="secondary"
-                class="w-full justify-between px-4 py-1 text-sm"
+                class="h-auto min-h-8 w-full justify-between px-4 py-1 text-sm whitespace-normal md:whitespace-nowrap"
               >
                 <i
-                  class="icon-[lucide--circle-alert] size-4 shrink-0 text-warning-background"
+                  class="icon-[lucide--circle-alert] text-warning"
                   aria-hidden="true"
                 />
-                <span
-                  class="m-0 flex-1 text-left text-sm text-muted-foreground"
-                >
+                <span class="flex-1 text-left text-sm text-muted-foreground">
                   {{ $t('openSharedWorkflow.nonPublicAssetsWarningLine1') }}
                 </span>
                 <i
                   :class="
                     cn(
-                      'icon-[lucide--chevron-right] size-4 shrink-0 text-muted-foreground transition-transform',
-                      isWarningExpanded && 'rotate-90'
+                      'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
+                      isWarningExpanded && 'rotate-90',
                     )
                   "
                 />
@@ -134,7 +126,7 @@
       </main>
 
       <footer
-        class="flex items-center justify-end gap-2.5 border-t border-border-default px-8 py-4"
+        class="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t px-8 py-4"
       >
         <Button
           data-testid="open-shared-workflow-cancel"
@@ -172,24 +164,25 @@
         </Button>
       </footer>
     </template>
-  </div>
+  </AppDialogPanel>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useAsyncState } from '@vueuse/core'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 
-import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import Button from '@/components/ui/button/Button.vue'
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
-import { cn } from '@comfyorg/tailwind-utils'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
 type OpeningAction = 'copy-and-open' | 'open-only'
 
@@ -198,7 +191,7 @@ const {
   openingAction = null,
   onConfirm,
   onOpenWithoutImporting,
-  onCancel
+  onCancel,
 } = defineProps<{
   shareId: string
   openingAction?: OpeningAction | null
@@ -213,11 +206,11 @@ const isWarningExpanded = ref(true)
 const {
   state: sharedWorkflow,
   isLoading,
-  error
+  error,
 } = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null)
 
 const nonOwnedAssets = computed(
-  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? []
+  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? [],
 )
 
 const hasAssets = computed(() => nonOwnedAssets.value.length > 0)

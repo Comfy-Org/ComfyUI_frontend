@@ -1,14 +1,9 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EffectScope, Ref } from 'vue'
 import { effectScope, ref } from 'vue'
 
-const hoisted = vi.hoisted(() => ({
-  trackSearchQuery: vi.fn()
-}))
-
-vi.mock<unknown>(import('@/platform/telemetry'), () => ({
-  useTelemetry: () => ({ trackSearchQuery: hoisted.trackSearchQuery })
-}))
+vi.mock(import('@comfyorg/telemetry'))
 
 import { useSearchQueryTracking } from './useSearchQueryTracking'
 
@@ -17,7 +12,7 @@ describe('useSearchQueryTracking', () => {
 
   function track(
     query: Ref<string>,
-    results: Ref<{ length: number }>
+    results: Ref<{ length: number }>,
   ): EffectScope {
     const scope = effectScope()
     scope.run(() => {
@@ -42,12 +37,12 @@ describe('useSearchQueryTracking', () => {
     track(query, results)
     query.value = '  hello  '
     await vi.advanceTimersByTimeAsync(500)
-    expect(hoisted.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+    expect(useTelemetry()?.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
       surface: 'node_sidebar',
       query: 'hello',
       query_length: 5,
       result_count: 3,
-      has_results: true
+      has_results: true,
     })
   })
 
@@ -57,13 +52,29 @@ describe('useSearchQueryTracking', () => {
     track(query, results)
     query.value = 'nothingmatches'
     await vi.advanceTimersByTimeAsync(500)
-    expect(hoisted.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+    expect(useTelemetry()?.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
       surface: 'node_sidebar',
       query: 'nothingmatches',
       query_length: 14,
       result_count: 0,
-      has_results: false
+      has_results: false,
     })
+  })
+
+  it('sends nothing when the caller turns it off at fire time', async () => {
+    const query = ref('')
+    let enabled = true
+    const scope = effectScope()
+    scope.run(() => {
+      useSearchQueryTracking('templates', query, ref(['a']), () => enabled)
+    })
+    scopes.push(scope)
+
+    query.value = 'flux'
+    enabled = false
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
   })
 
   it('skips empty queries', async () => {
@@ -72,7 +83,7 @@ describe('useSearchQueryTracking', () => {
     track(query, results)
     query.value = '   '
     await vi.advanceTimersByTimeAsync(500)
-    expect(hoisted.trackSearchQuery).not.toHaveBeenCalled()
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
   })
 
   it('cancels a pending debounced call when the scope is disposed', async () => {
@@ -82,7 +93,7 @@ describe('useSearchQueryTracking', () => {
     query.value = 'hello'
     scope.stop()
     await vi.advanceTimersByTimeAsync(500)
-    expect(hoisted.trackSearchQuery).not.toHaveBeenCalled()
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
   })
 
   it('truncates query to 100 chars while preserving original length', async () => {
@@ -92,12 +103,12 @@ describe('useSearchQueryTracking', () => {
     const long = 'x'.repeat(250)
     query.value = long
     await vi.advanceTimersByTimeAsync(500)
-    expect(hoisted.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+    expect(useTelemetry()?.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
       surface: 'node_sidebar',
       query: 'x'.repeat(100),
       query_length: 250,
       result_count: 1,
-      has_results: true
+      has_results: true,
     })
   })
 })

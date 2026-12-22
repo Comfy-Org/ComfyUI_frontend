@@ -1,37 +1,27 @@
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { useToastStore } from '@/platform/updates/common/toastStore'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
+import { uploadTempFile } from '@/services/uploadTempFile'
 
 class Load3dUtils {
   static async uploadTempImage(
     imageData: string,
     prefix: string,
-    fileType: string = 'png'
+    fileType: string = 'png',
   ) {
     const blob = await fetch(imageData).then((r) => r.blob())
     const name = `${prefix}_${Date.now()}.${fileType}`
     const file = new File([blob], name, {
-      type: fileType === 'mp4' ? 'video/mp4' : 'image/png'
+      type: fileType === 'mp4' ? 'video/mp4' : 'image/png',
     })
 
-    const body = new FormData()
-    body.append('image', file)
-    body.append('subfolder', 'threed')
-    body.append('type', 'temp')
-
-    const resp = await api.fetchApi('/upload/image', {
-      method: 'POST',
-      body
-    })
-
-    if (resp.status !== 200) {
-      const err = `Error uploading temp file: ${resp.status} - ${resp.statusText}`
-      useToastStore().addAlert(err)
-      throw new Error(err)
-    }
-
-    return await resp.json()
+    const upload = await uploadTempFile(file, 'threed')
+    if (!upload.ok)
+      throw new Error(`Error uploading temp file: ${upload.reason}`)
+    return upload.file
   }
 
   static readonly MAX_UPLOAD_SIZE_MB = 100
@@ -43,14 +33,14 @@ class Load3dUtils {
     if (fileSizeMB > this.MAX_UPLOAD_SIZE_MB) {
       const message = t('toastMessages.fileTooLarge', {
         size: fileSizeMB.toFixed(1),
-        maxSize: this.MAX_UPLOAD_SIZE_MB
+        maxSize: this.MAX_UPLOAD_SIZE_MB,
       })
       console.warn(
         '[Load3D] uploadFile: file too large',
         fileSizeMB.toFixed(2),
-        'MB'
+        'MB',
       )
-      useToastStore().addAlert(message)
+      useToast().warning(message)
       return undefined
     }
 
@@ -62,7 +52,7 @@ class Load3dUtils {
 
       const resp = await api.fetchApi('/upload/image', {
         method: 'POST',
-        body
+        body,
       })
 
       if (resp.status === 200) {
@@ -75,27 +65,22 @@ class Load3dUtils {
 
         uploadPath = path
       } else {
-        useToastStore().addAlert(resp.status + ' - ' + resp.statusText)
+        useToast().warning(
+          t('g.uploadFailed', {
+            reason: `${resp.status} - ${resp.statusText}`,
+          }),
+        )
       }
     } catch (error) {
       console.error('[Load3D] uploadFile: exception', error)
-      useToastStore().addAlert(
-        error instanceof Error
-          ? error.message
-          : t('toastMessages.fileUploadFailed')
+      useToast().warning(
+        t('g.uploadFailed', {
+          reason: getErrorMessage(error) ?? t('g.unknownError'),
+        }),
       )
     }
 
     return uploadPath
-  }
-
-  static getFilenameExtension(url: string): string | undefined {
-    const queryString = url.split('?')[1]
-    if (queryString) {
-      const filename = new URLSearchParams(queryString).get('filename')
-      if (filename) return filename.split('.').pop()?.toLowerCase()
-    }
-    return url.split('?')[0].split('.').pop()?.toLowerCase()
   }
 
   static splitFilePath(path: string): [string, string] {
@@ -105,28 +90,39 @@ class Load3dUtils {
     }
     return [
       path.substring(0, folder_separator),
-      path.substring(folder_separator + 1)
+      path.substring(folder_separator + 1),
     ]
   }
 
   static getResourceURL(
     subfolder: string,
     filename: string,
-    type: string = 'input'
+    type: string = 'input',
   ): string {
     const params = [
       'filename=' + encodeURIComponent(filename),
       'type=' + type,
       'subfolder=' + subfolder,
-      app.getRandParam().substring(1)
+      useApp().getRandParam().substring(1),
     ].join('&')
 
     return `/view?${params}`
   }
 
+  static isSameResourceURL(a: string | null, b: string): boolean {
+    if (!a) return false
+    const withoutRand = (url: string) => {
+      const parsed = new URL(url, window.location.origin)
+      parsed.searchParams.delete('rand')
+      parsed.searchParams.sort()
+      return parsed.toString()
+    }
+    return withoutRand(a) === withoutRand(b)
+  }
+
   static async uploadMultipleFiles(files: FileList, subfolder: string = '3d') {
     const uploadPromises = Array.from(files).map((file) =>
-      this.uploadFile(file, subfolder)
+      this.uploadFile(file, subfolder),
     )
 
     await Promise.all(uploadPromises)
@@ -135,7 +131,7 @@ class Load3dUtils {
   static mapSceneLightIntensityToHdri(
     sceneIntensity: number,
     sceneMin: number,
-    sceneMax: number
+    sceneMax: number,
   ): number {
     const span = sceneMax - sceneMin
     const t = span > 0 ? (sceneIntensity - sceneMin) / span : 0

@@ -1,3 +1,10 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { omit } from 'es-toolkit'
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest'
+
+import { duplicateSubgraphNodeIds } from '@/lib/litegraph/src/__fixtures__/duplicateSubgraphNodeIds'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 /**
  * SubgraphSerialization Tests
  *
@@ -6,27 +13,22 @@
  */
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest'
-
-import { duplicateSubgraphNodeIds } from '@/lib/litegraph/src/__fixtures__/duplicateSubgraphNodeIds'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   LGraph,
   LGraphNode,
   LLink,
   LiteGraph,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-
-import { toLinkId } from '@/types/linkId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@/types/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
+
 import {
   createTestSubgraph,
+  createTestSubgraphData,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 class DummyNode extends LGraphNode {}
@@ -71,7 +73,7 @@ describe('SubgraphSerialization - Basic Serialization', () => {
   it('should save and load simple subgraphs', () => {
     const original = createTestSubgraph({
       name: 'Simple Test',
-      nodeCount: 2
+      nodeCount: 2,
     })
     original.addInput('in1', 'number')
     original.addInput('in2', 'string')
@@ -115,12 +117,12 @@ describe('SubgraphSerialization - Basic Serialization', () => {
       nodeCount: 3,
       inputs: [
         { name: 'input1', type: 'number' },
-        { name: 'input2', type: 'string' }
+        { name: 'input2', type: 'string' },
       ],
       outputs: [
         { name: 'output1', type: 'boolean' },
-        { name: 'output2', type: 'array' }
-      ]
+        { name: 'output2', type: 'array' },
+      ],
     })
 
     const exported = original.asSerialisable()
@@ -182,14 +184,14 @@ describe('SubgraphSerialization - Complex Serialization', () => {
       name: 'Child',
       nodeCount: 2,
       inputs: [{ name: 'child_in', type: 'number' }],
-      outputs: [{ name: 'child_out', type: 'string' }]
+      outputs: [{ name: 'child_out', type: 'string' }],
     })
 
     const parentSubgraph = createTestSubgraph({
       name: 'Parent',
       nodeCount: 1,
       inputs: [{ name: 'parent_in', type: 'boolean' }],
-      outputs: [{ name: 'parent_out', type: 'array' }]
+      outputs: [{ name: 'parent_out', type: 'array' }],
     })
 
     // Add child to parent
@@ -218,7 +220,7 @@ describe('SubgraphSerialization - Complex Serialization', () => {
   it('should serialize subgraphs with many nodes and connections', () => {
     const largeSubgraph = createTestSubgraph({
       name: 'Large Subgraph',
-      nodeCount: 10 // Many nodes
+      nodeCount: 10, // Many nodes
     })
 
     // Add many I/O slots
@@ -246,7 +248,7 @@ describe('SubgraphSerialization - Complex Serialization', () => {
     const subgraph = createTestSubgraph({
       nodeCount: 2,
       inputs: [{ name: 'data_in', type: 'number' }],
-      outputs: [{ name: 'data_out', type: 'string' }]
+      outputs: [{ name: 'data_out', type: 'string' }],
     })
 
     const exported = subgraph.asSerialisable()
@@ -274,65 +276,45 @@ describe('SubgraphSerialization - Version Compatibility', () => {
   })
 
   it('should load version 1.0+ format', () => {
-    const modernFormat = {
-      version: 1, // Number as expected by current implementation
+    const modernFormat = createTestSubgraphData({
       id: 'test-modern-id',
       name: 'Modern Subgraph',
-      nodes: [],
-      links: {},
-      groups: [],
-      config: {},
-      definitions: { subgraphs: [] },
       inputs: [{ id: 'input-id', name: 'modern_input', type: 'number' }],
       outputs: [{ id: 'output-id', name: 'modern_output', type: 'string' }],
-      inputNode: {
-        id: LEGACY_SUBGRAPH_INPUT_ID,
-        bounding: [0, 0, 120, 60]
-      },
+      inputNode: { id: LEGACY_SUBGRAPH_INPUT_ID, bounding: [0, 0, 120, 60] },
       outputNode: {
         id: LEGACY_SUBGRAPH_OUTPUT_ID,
-        bounding: [300, 0, 120, 60]
+        bounding: [300, 0, 120, 60],
       },
-      widgets: []
-    }
+    })
 
     expect(() => {
-      // @ts-expect-error Type mismatch in ExportedSubgraph format
       const subgraph = new Subgraph(new LGraph(), modernFormat)
       expect(subgraph.name).toBe('Modern Subgraph')
-      expect(subgraph.inputs.length).toBe(1)
-      expect(subgraph.outputs.length).toBe(1)
+      expect(subgraph.inputs).toHaveLength(1)
+      expect(subgraph.outputs).toHaveLength(1)
       expect(subgraph.inputNode.id).toBe(SUBGRAPH_INPUT_ID)
       expect(subgraph.outputNode.id).toBe(SUBGRAPH_OUTPUT_ID)
     }).not.toThrow()
   })
 
   it('should handle missing fields gracefully', () => {
-    const incompleteFormat = {
-      version: 1,
-      id: 'incomplete-id',
-      name: 'Incomplete Subgraph',
-      nodes: [],
-      links: {},
-      groups: [],
-      config: {},
-      definitions: { subgraphs: [] },
-      inputNode: {
-        id: LEGACY_SUBGRAPH_INPUT_ID,
-        bounding: [0, 0, 120, 60]
-      },
-      outputNode: {
-        id: LEGACY_SUBGRAPH_OUTPUT_ID,
-        bounding: [300, 0, 120, 60]
-      }
-      // Missing optional: inputs, outputs, widgets
-    }
+    const incompleteFormat = omit(
+      createTestSubgraphData({
+        id: 'incomplete-id',
+        name: 'Incomplete Subgraph',
+        inputNode: { id: LEGACY_SUBGRAPH_INPUT_ID, bounding: [0, 0, 120, 60] },
+        outputNode: {
+          id: LEGACY_SUBGRAPH_OUTPUT_ID,
+          bounding: [300, 0, 120, 60],
+        },
+      }),
+      ['inputs', 'outputs', 'widgets'],
+    )
 
     expect(() => {
-      // @ts-expect-error Type mismatch in ExportedSubgraph format
       const subgraph = new Subgraph(new LGraph(), incompleteFormat)
       expect(subgraph.name).toBe('Incomplete Subgraph')
-      // Should have default empty arrays
       expect(Array.isArray(subgraph.inputs)).toBe(true)
       expect(Array.isArray(subgraph.outputs)).toBe(true)
       expect(subgraph.inputNode.id).toBe(SUBGRAPH_INPUT_ID)
@@ -342,31 +324,20 @@ describe('SubgraphSerialization - Version Compatibility', () => {
 
   it('should consider future-proofing', () => {
     const futureFormat = {
-      version: 2, // Future version (number)
-      id: 'future-id',
-      name: 'Future Subgraph',
-      nodes: [],
-      links: {},
-      groups: [],
-      config: {},
-      definitions: { subgraphs: [] },
-      inputs: [],
-      outputs: [],
-      inputNode: {
-        id: LEGACY_SUBGRAPH_INPUT_ID,
-        bounding: [0, 0, 120, 60]
-      },
-      outputNode: {
-        id: LEGACY_SUBGRAPH_OUTPUT_ID,
-        bounding: [300, 0, 120, 60]
-      },
-      widgets: [],
-      futureFeature: 'unknown_data' // Unknown future field
+      ...createTestSubgraphData({
+        id: 'future-id',
+        name: 'Future Subgraph',
+        inputNode: { id: LEGACY_SUBGRAPH_INPUT_ID, bounding: [0, 0, 120, 60] },
+        outputNode: {
+          id: LEGACY_SUBGRAPH_OUTPUT_ID,
+          bounding: [300, 0, 120, 60],
+        },
+      }),
+      version: 2 as 1,
+      futureFeature: 'unknown_data',
     }
 
-    // Should handle future format gracefully
     expect(() => {
-      // @ts-expect-error Type mismatch in ExportedSubgraph format
       const subgraph = new Subgraph(new LGraph(), futureFormat)
       expect(subgraph.name).toBe('Future Subgraph')
       expect(subgraph.inputNode.id).toBe(SUBGRAPH_INPUT_ID)
@@ -382,9 +353,9 @@ describe('SubgraphSerialization - Data Integrity', () => {
       nodeCount: 3,
       inputs: [
         { name: 'rt_input1', type: 'number' },
-        { name: 'rt_input2', type: 'string' }
+        { name: 'rt_input2', type: 'string' },
       ],
-      outputs: [{ name: 'rt_output1', type: 'boolean' }]
+      outputs: [{ name: 'rt_output1', type: 'boolean' }],
     })
 
     // First round trip
@@ -516,7 +487,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
         'origin_slot',
         'target_id',
         'target_slot',
-        'type'
+        'type',
       ])
     }
 
@@ -538,7 +509,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
       origin.id,
       0,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     const storedFloatingLink = subgraph.addFloatingLink(floatingLink)
     assert(storedFloatingLink)
@@ -557,14 +528,14 @@ describe('SubgraphSerialization - Data Integrity', () => {
     expect(restored.asSerialisable()).toMatchObject({
       links: exported.links,
       floatingLinks: exported.floatingLinks,
-      reroutes: exported.reroutes
+      reroutes: exported.reroutes,
     })
   })
 
   it('remaps rejected link aliases without mutating subgraph input', () => {
     const subgraph = createTestSubgraph({
       nodeCount: 0,
-      outputs: [{ name: 'value', type: 'number' }]
+      outputs: [{ name: 'value', type: 'number' }],
     })
     const origin = createTestNode(subgraph, [], ['number'], 'Origin')
     const link = subgraph.outputs[0].connect(origin.outputs[0], origin)
@@ -579,7 +550,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
 
     const restored = createTestSubgraph({
       rootGraph: subgraph.rootGraph,
-      nodeCount: 0
+      nodeCount: 0,
     })
     restored.configure(data)
 
@@ -613,13 +584,13 @@ describe('SubgraphSerialization - Data Integrity', () => {
     const subgraphAIds = new Set(
       graph.subgraphs
         .get(DUPLICATE_ID_SUBGRAPH_A)!
-        .nodes.map((node) => String(node.id))
+        .nodes.map((node) => String(node.id)),
     )
     const subgraphB = graph.subgraphs.get(DUPLICATE_ID_SUBGRAPH_B)!
     const subgraphBIds = new Set(subgraphB.nodes.map((node) => String(node.id)))
 
     const rootNodeA = graph.getNodeById(toNodeId(102))
-    if (!rootNodeA) throw new Error('Missing root node 102')
+    assert.exists(rootNodeA, 'Missing root node 102')
     const rootProxyWidgetsA = rootNodeA.properties.proxyWidgets
     expect(Array.isArray(rootProxyWidgetsA)).toBe(true)
     for (const entry of rootProxyWidgetsA as string[][]) {
@@ -627,7 +598,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
     }
 
     const rootNodeB = graph.getNodeById(toNodeId(103))
-    if (!rootNodeB) throw new Error('Missing root node 103')
+    assert.exists(rootNodeB, 'Missing root node 103')
     const rootProxyWidgetsB = rootNodeB.properties.proxyWidgets
     expect(Array.isArray(rootProxyWidgetsB)).toBe(true)
     for (const entry of rootProxyWidgetsB as string[][]) {

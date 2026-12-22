@@ -1,12 +1,31 @@
-import { toGroupId } from '@/types/groupId'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { NodeLifecycleEvent } from '@comfyorg/graph-model/LGraphEventMap'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import {
+  UNASSIGNED_NODE_ID,
+  compareNodeIds,
+  toNodeId,
+} from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph,
+  SerialisableGraph,
+  SerialisableLLink,
+  SerialisableReroute,
+} from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createGraphMutations } from '@/core/graph/graphMutations'
-import type { NodeLifecycleEvent } from '@/lib/litegraph/src/infrastructure/LGraphEventMap'
+import {
+  isRootGraphDocBound,
+  registerDocBoundRootGraphProbe,
+} from '@/lib/litegraph/src/docBoundGraphs'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { LayoutSource } from '@/renderer/core/layout/types'
 import {
   LGraph,
   LGraphGroup,
@@ -15,53 +34,42 @@ import {
   LLink,
   Reroute,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type {
-  ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableLLink,
-  SerialisableReroute
-} from '@/lib/litegraph/src/types/serialisation'
-import type { UUID } from '@/utils/uuid'
-import { createUuidv4, zeroUuid } from '@/utils/uuid'
+import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { LayoutSource } from '@/renderer/core/layout/types'
 import { useEntityIdStore } from '@/stores/entityIdStore'
-import { useLinkStore } from '@/stores/linkStore'
 import { useExecutionOrderStore } from '@/stores/executionOrderStore'
 import { useGraphMetadataStore } from '@/stores/graphMetadataStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { useLinkStore } from '@/stores/linkStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-import { toLinkId } from '@/types/linkId'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
-import { toRerouteId } from '@/types/rerouteId'
-import { UNASSIGNED_NODE_ID, compareNodeIds, toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
-import {
-  createNestedSubgraphs,
-  createTestSubgraph,
-  createTestSubgraphData,
-  createTestSubgraphNode
-} from './subgraph/__fixtures__/subgraphHelpers'
-import { subgraphTest } from './subgraph/__fixtures__/subgraphFixtures'
+import type { UUID } from '@/utils/uuid'
+import { createUuidv4 } from '@/utils/uuid'
 
 import {
   duplicateLinksRoot,
   duplicateLinksSlotShift,
-  duplicateLinksSubgraph
+  duplicateLinksSubgraph,
 } from './__fixtures__/duplicateLinks'
 import { duplicateSubgraphNodeIds } from './__fixtures__/duplicateSubgraphNodeIds'
 import { nestedSubgraphProxyWidgets } from './__fixtures__/nestedSubgraphProxyWidgets'
-import { nodeIdSpaceExhausted } from './__fixtures__/nodeIdSpaceExhausted'
-import { uniqueSubgraphNodeIds } from './__fixtures__/uniqueSubgraphNodeIds'
+import { nodeIdsFromReservedMintRange } from './__fixtures__/nodeIdsFromReservedMintRange'
 import { test } from './__fixtures__/testExtensions'
+import { uniqueSubgraphNodeIds } from './__fixtures__/uniqueSubgraphNodeIds'
+import { subgraphTest } from './subgraph/__fixtures__/subgraphFixtures'
+import {
+  createNestedSubgraphs,
+  createTestSubgraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+} from './subgraph/__fixtures__/subgraphHelpers'
 
 const mockReportError = vi.hoisted(() => vi.fn())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
-  reportError: mockReportError
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError,
 }))
 
 beforeEach(() => {
@@ -170,7 +178,7 @@ describe('LGraph', () => {
 
     const configured = new Subgraph(
       root,
-      structuredClone(incumbent.asSerialisable())
+      structuredClone(incumbent.asSerialisable()),
     )
 
     expect(configured.id).not.toBe(incumbent.id)
@@ -210,7 +218,7 @@ describe('LGraph', () => {
     }
 
     expect(
-      graph.serialize({ sortNodes: true }).nodes.map((node) => String(node.id))
+      graph.serialize({ sortNodes: true }).nodes.map((node) => String(node.id)),
     ).toEqual(['2', '10', 'alpha', 'beta'])
   })
 
@@ -289,24 +297,24 @@ describe('LGraph', () => {
         lastGroupId: 0,
         lastNodeId: 0,
         lastLinkId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       config: { links_ontop: true },
-      extra: { workflowRendererVersion: 'Vue' }
+      extra: { workflowRendererVersion: 'Vue' },
     })
 
     const metadata = useGraphMetadataStore().get(id)
     expect(metadata).toMatchObject({
       revision: 4,
       config: { links_ontop: true },
-      extra: { workflowRendererVersion: 'Vue' }
+      extra: { workflowRendererVersion: 'Vue' },
     })
 
     graph.config.links_ontop = false
     expect(graph.asSerialisable()).toMatchObject({
       revision: 4,
       config: { links_ontop: false },
-      extra: { workflowRendererVersion: 'Vue' }
+      extra: { workflowRendererVersion: 'Vue' },
     })
   })
   it('normalizes legacy numeric node ids when adding nodes', () => {
@@ -329,6 +337,13 @@ describe('LGraph', () => {
     expect(graph.last_node_id).toBe(7)
   })
 
+  it.for(['constructor', 'toString', '__proto__'])(
+    'does not return inherited property %s as a node',
+    (id) => {
+      expect(new LGraph().getNodeById(toNodeId(id))).toBeNull()
+    },
+  )
+
   describe('duplicate node-instance invariants', () => {
     function createGraphsSharingANodeId() {
       const ownerGraph = new LGraph()
@@ -344,10 +359,6 @@ describe('LGraph', () => {
       return { ownerGraph, node, otherGraph, impostor }
     }
 
-    beforeEach(() => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-    })
-
     describe('in DEV', () => {
       beforeEach(() => {
         vi.stubEnv('DEV', true)
@@ -359,7 +370,7 @@ describe('LGraph', () => {
         graph.add(node)
 
         expect(() => graph.add(node)).toThrow(
-          'LGraph.add: re-adding the same node instance (id collision with itself)'
+          'LGraph.add: re-adding the same node instance (id collision with itself)',
         )
         expect(graph.nodes).toHaveLength(1)
       })
@@ -369,7 +380,7 @@ describe('LGraph', () => {
           createGraphsSharingANodeId()
 
         expect(() => otherGraph.remove(node)).toThrow(
-          'LGraph.remove: node does not belong to this graph'
+          'LGraph.remove: node does not belong to this graph',
         )
         expect(otherGraph.nodes).toEqual([impostor])
         expect(ownerGraph.nodes).toEqual([node])
@@ -422,12 +433,11 @@ describe('LGraph', () => {
     })
   })
 
-  test('can be instantiated', ({ expect }) => {
-    // @ts-expect-error Intentional - extra holds any / all consumer data that should be serialised
-    const graph = new LGraph({ extra: 'TestGraph' })
+  test('can be instantiated', ({ expect, minimalSerializableGraph }) => {
+    const extra = { consumerData: 'TestGraph' }
+    const graph = new LGraph({ ...minimalSerializableGraph, extra })
     expect(graph).toBeInstanceOf(LGraph)
-    expect(graph.extra).toBe('TestGraph')
-    expect(graph.extra).toBe('TestGraph')
+    expect(graph.extra).toEqual(extra)
   })
 
   test('is exactly the same type', ({ expect }) => {
@@ -435,8 +445,8 @@ describe('LGraph', () => {
     expect(LiteGraph.LGraph).toBe(LGraph)
   })
 
-  test('populates optional values', ({ expect, minimalSerialisableGraph }) => {
-    const dGraph = new LGraph(minimalSerialisableGraph)
+  test('populates optional values', ({ expect, minimalSerializableGraph }) => {
+    const dGraph = new LGraph(minimalSerializableGraph)
     expect(dGraph.links).toBeInstanceOf(Map)
     expect(dGraph.nodes).toBeInstanceOf(Array)
     expect(dGraph.groups).toBeInstanceOf(Array)
@@ -484,6 +494,194 @@ describe('LGraph', () => {
   })
 })
 
+describe('node id minting for a graph that shares its id space', () => {
+  /** Stands in for the agent panel's probe (`docOpMinter.ts`). */
+  function bindRootGraph(rootGraphId: string): () => void {
+    return registerDocBoundRootGraphProbe(() => rootGraphId)
+  }
+
+  it('mints a plain sequential id when no collaborator shares the root graph', () => {
+    const graph = new LGraph()
+    const node = new DummyNode()
+
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(1))
+  })
+
+  it('mints a disjoint id, never advancing lastNodeId, while the root graph is doc-bound', () => {
+    const graph = new LGraph()
+    const unbind = bindRootGraph(graph.id)
+
+    const node = new DummyNode()
+    graph.add(node)
+    unbind()
+
+    const mintedId = BigInt(node.id)
+    expect((mintedId >> 40n) & 1n).toBe(0n)
+    expect((mintedId >> 41n) & 1n).toBe(1n)
+    expect(graph.state.lastNodeId).toBe(0)
+  })
+
+  it('mints a hand-drawn link id from the disjoint range while the root graph is doc-bound', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+    const unbind = bindRootGraph(graph.id)
+
+    const link = source.connect(0, target, 0)
+    unbind()
+
+    const mintedId = BigInt(link!.id)
+    expect((mintedId >> 40n) & 1n).toBe(0n)
+    expect((mintedId >> 41n) & 1n).toBe(1n)
+    expect(graph.state.lastLinkId).toBe(0)
+  })
+
+  it('keeps two tabs minting links on one document from colliding', () => {
+    const makeTab = () => {
+      const graph = new LGraph()
+      const source = new DummyNode()
+      const target = new DummyNode()
+      source.addOutput('value', 'number')
+      target.addInput('value', 'number')
+      graph.add(source)
+      graph.add(target)
+      const unbind = bindRootGraph(graph.id)
+      const link = source.connect(0, target, 0)
+      unbind()
+      return link!.id
+    }
+
+    expect(makeTab()).not.toBe(makeTab())
+  })
+
+  it('mints a sequential link id when no collaborator shares the root graph', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+
+    expect(source.connect(0, target, 0)!.id).toBe(1)
+  })
+
+  it.for([
+    {
+      name: 'a node id',
+      load: (graph: LGraph) => {
+        const node = new DummyNode()
+        node.id = toNodeId(9_000_000_000_000)
+        graph.add(node)
+      },
+    },
+    {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      },
+    },
+    {
+      name: 'a saved v1 counter',
+      load: (graph: LGraph) => {
+        const data = graph.asSerialisable()
+        data.state.lastNodeId = 9_000_000_000_000
+        graph.configure(data)
+      },
+    },
+    {
+      name: 'a saved v0.4 counter',
+      load: (graph: LGraph) => {
+        const data = graph.serialize()
+        data.last_node_id = 9_000_000_000_000
+        graph.configure(data)
+      },
+    },
+  ])(
+    'keeps sequential mints out of the reserved range after $name',
+    ({ load }) => {
+      const graph = new LGraph()
+      load(graph)
+
+      const node = new DummyNode()
+      graph.add(node)
+
+      expect(Number(node.id)).toBeLessThan(Number(AGENT_RESERVED_BIT))
+    },
+  )
+
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
+  })
+
+  it('returns to sequential mints once the graph is no longer doc-bound', () => {
+    const graph = new LGraph()
+    const unbind = bindRootGraph(graph.id)
+    graph.add(new DummyNode())
+    unbind()
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(1))
+  })
+
+  it('mints a subgraph-interior node from the disjoint range when its root graph is doc-bound', () => {
+    const subgraph = createTestSubgraph()
+    const unbind = bindRootGraph(subgraph.rootGraph.id)
+
+    const node = new DummyNode()
+    subgraph.add(node)
+    unbind()
+
+    const minted = BigInt(node.id)
+    expect((minted >> 40n) & 1n).toBe(0n)
+    expect((minted >> 41n) & 1n).toBe(1n)
+  })
+
+  it('leaves a subgraph-interior mint sequential when its root graph is not doc-bound', () => {
+    const subgraph = createTestSubgraph()
+
+    const node = new DummyNode()
+    subgraph.add(node)
+
+    expect(node.id).toBe(toNodeId(1))
+  })
+
+  it('tracks two probes independently: registering a second does not replace the first, and disposing one leaves the other answering', () => {
+    const graphA = new LGraph()
+    const graphB = new LGraph()
+    const unbindA = bindRootGraph(graphA.id)
+    const unbindB = bindRootGraph(graphB.id)
+
+    expect(isRootGraphDocBound(graphA.id)).toBe(true)
+    expect(isRootGraphDocBound(graphB.id)).toBe(true)
+
+    unbindA()
+
+    expect(isRootGraphDocBound(graphA.id)).toBe(false)
+    expect(isRootGraphDocBound(graphB.id)).toBe(true)
+
+    unbindB()
+
+    expect(isRootGraphDocBound(graphB.id)).toBe(false)
+  })
+})
+
 describe('Floating Links / Reroutes', () => {
   test('re-adding the same floating link is idempotent', () => {
     const graph = new LGraph()
@@ -493,7 +691,7 @@ describe('Floating Links / Reroutes', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
 
     const firstResult = graph.addFloatingLink(link)
@@ -515,10 +713,9 @@ describe('Floating Links / Reroutes', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     const collision = LLink.create(incumbent)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     graph.addFloatingLink(incumbent)
 
     const result = graph.addFloatingLink(collision)
@@ -527,7 +724,7 @@ describe('Floating Links / Reroutes', () => {
     expect(collision.id).toBe(toLinkId(7))
     expect(graph.floatingLinks.size).toBe(1)
     expect(graph.floatingLinks.get(toLinkId(7))).toBe(incumbent)
-    expect(consoleError).toHaveBeenCalledOnce()
+    expect(console.error).toHaveBeenCalledOnce()
   })
 
   test('removing a rejected floating link preserves the incumbent', () => {
@@ -538,10 +735,9 @@ describe('Floating Links / Reroutes', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     const collision = LLink.create(incumbent)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     graph.addFloatingLink(incumbent)
     graph.addFloatingLink(collision)
 
@@ -551,7 +747,7 @@ describe('Floating Links / Reroutes', () => {
   })
 
   test('remints persisted floating link id collisions during configure', ({
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const data = structuredClone(linkedNodesGraph)
     data.floatingLinks = [
@@ -561,8 +757,8 @@ describe('Floating Links / Reroutes', () => {
         origin_slot: 0,
         target_id: -1,
         target_slot: -1,
-        type: 'IMAGE'
-      }
+        type: 'IMAGE',
+      },
     ]
 
     const graph = new LGraph(data)
@@ -583,7 +779,7 @@ describe('Floating Links / Reroutes', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     const subgraphLink = LLink.create(rootLink)
 
@@ -596,7 +792,7 @@ describe('Floating Links / Reroutes', () => {
 
   test('Floating reroute should be removed when node and link are removed', ({
     expect,
-    floatingLinkGraph
+    floatingLinkGraph,
   }) => {
     const graph = new LGraph(floatingLinkGraph)
     expect(graph.nodes.length).toBe(1)
@@ -620,7 +816,7 @@ describe('Floating Links / Reroutes', () => {
 
   test('Create floating reroute when one side of node is removed', ({
     expect,
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const graph = new LGraph(linkedNodesGraph)
     graph.createReroute([0, 0], graph.links.values().next().value!)
@@ -632,9 +828,56 @@ describe('Floating Links / Reroutes', () => {
     expect(graph.reroutes.values().next().value!.floating).not.toBeUndefined()
   })
 
+  for (const { removedFirst, removedLast } of [
+    { removedFirst: 'target_id', removedLast: 'origin_id' },
+    { removedFirst: 'origin_id', removedLast: 'target_id' },
+  ] as const) {
+    test(`removes a rerouted floating chain after ${removedFirst} is removed first`, ({
+      expect,
+      linkedNodesGraph,
+    }) => {
+      const graph = new LGraph(linkedNodesGraph)
+      const connectedLink = graph.links.values().next().value
+      assert(connectedLink)
+      const reroute = graph.createReroute([0, 0], connectedLink)
+      assert(reroute)
+      const remainingId = connectedLink[removedLast]
+      const firstEndpoint = graph.getNodeById(connectedLink[removedFirst])
+      assert(firstEndpoint)
+      const expectedFloating = {
+        [removedFirst]: UNASSIGNED_NODE_ID,
+        [removedLast]: remainingId,
+        parentId: reroute.id,
+      }
+
+      graph.remove(firstEndpoint)
+
+      const [floatingLink] = graph.floatingLinks.values()
+      expect(floatingLink).toMatchObject(expectedFloating)
+      expect(graph.reroutes.get(reroute.id)?.floatingLinkIds).toEqual(
+        new Set([floatingLink.id]),
+      )
+
+      const restored = new LGraph(graph.asSerialisable())
+      const remainingEndpoint = restored.getNodeById(remainingId)
+      assert(remainingEndpoint)
+      expect(restored.floatingLinks.get(floatingLink.id)).toMatchObject(
+        expectedFloating,
+      )
+
+      restored.remove(remainingEndpoint)
+
+      expect(restored.floatingLinks.has(floatingLink.id)).toBe(false)
+      expect(restored.reroutes.has(reroute.id)).toBe(false)
+      const pruned = restored.asSerialisable()
+      expect(pruned.floatingLinks).toBeUndefined()
+      expect(pruned.reroutes).toBeUndefined()
+    })
+  }
+
   test('Create floating reroute when one side of link is removed', ({
     expect,
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const graph = new LGraph(linkedNodesGraph)
     graph.createReroute([0, 0], graph.links.values().next().value!)
@@ -648,7 +891,7 @@ describe('Floating Links / Reroutes', () => {
 
   test('Reroutes and branches should be retained when the input node is removed', ({
     expect,
-    floatingBranchGraph: graph
+    floatingBranchGraph: graph,
   }) => {
     expect(graph.nodes.length).toBe(3)
     graph.remove(graph.nodes[2])
@@ -665,7 +908,7 @@ describe('Floating Links / Reroutes', () => {
 
   test('slot floating links are derived from link endpoints', ({
     expect,
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const graph = new LGraph(linkedNodesGraph)
     graph.createReroute([0, 0], graph.links.values().next().value!)
@@ -684,7 +927,7 @@ describe('Floating Links / Reroutes', () => {
 
   test('Floating reroutes should be removed when neither input nor output is connected', ({
     expect,
-    floatingBranchGraph: graph
+    floatingBranchGraph: graph,
   }) => {
     // Remove output node
     graph.remove(graph.nodes[0])
@@ -706,14 +949,14 @@ describe('Floating Links / Reroutes', () => {
   })
 })
 
-describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', () => {
+describe('Link serialization goldens (ADR-ECS-entity-component-system topology-store migration)', () => {
   const LINK_KEYS = [
     'id',
     'origin_id',
     'origin_slot',
     'target_id',
     'target_slot',
-    'type'
+    'type',
   ]
 
   function expectContractKeyOrder(link: SerialisableLLink) {
@@ -724,7 +967,7 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
 
   test('plain links keep contract key order and round-trip byte-identically', ({
     expect,
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const graph = new LGraph(linkedNodesGraph)
     const first = graph.asSerialisable()
@@ -738,14 +981,14 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
 
   test('reroute-chain links keep contract key order and round-trip byte-identically', ({
     expect,
-    reroutesComplexGraph
+    reroutesComplexGraph,
   }) => {
     const first = reroutesComplexGraph.asSerialisable()
     reroutesComplexGraph.clear()
     const second = new LGraph(first).asSerialisable()
 
     const chainedLinks = (first.links ?? []).filter(
-      (link) => link.parentId !== undefined
+      (link) => link.parentId !== undefined,
     )
     expect(chainedLinks.length).toBeGreaterThan(0)
     for (const link of first.links ?? []) expectContractKeyOrder(link)
@@ -754,7 +997,7 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
 
   test('floating links keep contract key order and round-trip byte-identically', ({
     expect,
-    floatingLinkGraph
+    floatingLinkGraph,
   }) => {
     const graph = new LGraph(floatingLinkGraph)
     const first = graph.asSerialisable()
@@ -764,7 +1007,7 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
     expect(first.floatingLinks?.length).toBeGreaterThan(0)
     for (const link of first.floatingLinks ?? []) expectContractKeyOrder(link)
     expect(JSON.stringify(second.floatingLinks)).toBe(
-      JSON.stringify(first.floatingLinks)
+      JSON.stringify(first.floatingLinks),
     )
   })
 
@@ -772,17 +1015,17 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
 
   function expectRerouteContractKeyOrder(reroute: SerialisableReroute) {
     const serialized: Record<string, unknown> = JSON.parse(
-      JSON.stringify(reroute)
+      JSON.stringify(reroute),
     )
     const expectedKeys = REROUTE_KEYS.filter(
-      (key) => reroute[key] !== undefined
+      (key) => reroute[key] !== undefined,
     )
     expect(Object.keys(serialized)).toEqual(expectedKeys)
   }
 
   test('reroutes keep contract key order and round-trip byte-identically', ({
     expect,
-    reroutesComplexGraph
+    reroutesComplexGraph,
   }) => {
     const first = reroutesComplexGraph.asSerialisable()
     reroutesComplexGraph.clear()
@@ -802,12 +1045,12 @@ describe('Store-driven serialization parity', () => {
     expect,
     linkedNodesGraph,
     reroutesComplexGraph,
-    floatingLinkGraph
+    floatingLinkGraph,
   }) => {
     for (const graph of [
       new LGraph(linkedNodesGraph),
       reroutesComplexGraph,
-      new LGraph(floatingLinkGraph)
+      new LGraph(floatingLinkGraph),
     ]) {
       const stored = graph.asSerialisable({ sortNodes: true })
       const nodes = [...graph._nodes].sort((a, b) => compareNodeIds(a.id, b.id))
@@ -819,118 +1062,84 @@ describe('Store-driven serialization parity', () => {
           : undefined,
         floatingLinks: graph.floatingLinks.size
           ? [...graph.floatingLinks.values()].map((link) =>
-              link.asSerialisable()
+              link.asSerialisable(),
             )
           : undefined,
         reroutes: graph.reroutes.size
           ? [...graph.reroutes.values()].map((reroute) =>
-              reroute.asSerialisable()
+              reroute.asSerialisable(),
             )
-          : undefined
+          : undefined,
       }
       const normalizedStored = {
         nodes: stored.nodes,
         groups: stored.groups,
         links: stored.links,
         floatingLinks: stored.floatingLinks,
-        reroutes: stored.reroutes
+        reroutes: stored.reroutes,
       }
       expect(JSON.parse(JSON.stringify(normalizedStored))).toEqual(
-        JSON.parse(JSON.stringify(mutable))
+        JSON.parse(JSON.stringify(mutable)),
       )
     }
   })
 
   test('falls back safely when a stored node has no live adapter', ({
-    expect
+    expect,
   }) => {
-    const graph = createGraph(new DummyNode())
+    const stranded = new DummyNode()
+    const rootGraph = new LGraph()
+    const graph = createTestSubgraph({ rootGraph })
+    graph.add(stranded)
+    const strandedId = stranded.id
+    stranded._state.graphId = 'stored-state-graph-id'
     graph._nodes = []
+
+    expect(
+      new Set([graph.id, rootGraph.id, stranded._state.graphId]).size,
+    ).toBe(3)
 
     expect(graph.asSerialisable().nodes).toEqual([])
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Graph serialization state mismatch'
+        message: 'Graph serialization state mismatch',
       }),
       {
+        surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
+        sentryMode: 'once_per_page',
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_without_live_adapter',
+        },
         context: {
           graphId: graph.id,
-          mismatch: expect.stringMatching(/stored node .* has no live adapter/)
-        }
-      }
-    )
-  })
-
-  // Pins the desired outcome, not the current one. `agentNodeMaterializer.ts`
-  // closes this gap for anything routed through `useAgentCrdtFollower`, but a
-  // bare `LGraph` + `graphMutations.addNode()` (as below) never calls the
-  // materializer, so the `LGraph._nodes` gap this test documents is still
-  // real for any caller that skips the follower composable. `test.fails`
-  // keeps the assertions expressing the CORRECT behavior; convert to a plain
-  // `test` the day `LGraph.serialize()`/`addNode()` itself closes the gap.
-  test.fails('does NOT drop an agent-added node from serialize() when only the ECS store, not LGraph._nodes, has it', ({
-    expect
-  }) => {
-    // The CRDT follower's addNode path
-    // (`graphMutations.commit()` -> nodeStore/widgetStore/layout, see
-    // `src/core/graph/graphMutations.ts`) never constructs an LGraphNode and
-    // never calls `LGraph.add()`, so the node exists in the ECS node-data
-    // store (and renders on canvas via the store-driven Vue node path) but
-    // has no adapter in `LGraph._nodes`. `serialiseStoredNodes()` hits the
-    // adapter/state mismatch branch and silently serializes only the
-    // (empty) live-adapter set, so the node is dropped from every save.
-    const graph = new LGraph()
-    const scope = graphScopeOf(graph)
-    const createLayout = vi.fn()
-    const mutations = createGraphMutations({
-      getScope: () => scope,
-      layout: { createNode: createLayout, deleteNodes: vi.fn() }
-    })
-
-    mutations.addNode(
-      {
-        id: 1,
-        type: 'dummy',
-        pos: [0, 0],
-        size: [100, 80],
-        inputs: [],
-        outputs: []
+          rootGraphId: rootGraph.id,
+          mismatch: `stored node ${strandedId} has no live adapter`,
+          mismatchKind: 'stored_without_live_adapter',
+          nodeId: strandedId,
+          stateGraphId: 'stored-state-graph-id',
+        },
       },
-      { source: 'agent-remote', actor: 'agent:test', opId: 'op-1' }
     )
-
-    // The node is real in the ECS store...
-    expect(
-      useNodeDataStore().getGraphNodesFor(graph.rootGraph.id, graph.id)
-    ).toHaveLength(1)
-
-    const serialized = graph.serialize()
-
-    // Desired behavior: the store-only node survives serialize() and no
-    // mismatch is reported.
-    expect(serialized.nodes).toHaveLength(1)
-    expect(mockReportError).not.toHaveBeenCalled()
   })
 
   test('rejects additive configuration before mutating a populated graph', ({
-    expect
+    expect,
   }) => {
     const graph = createGraph(new DummyNode())
     const before = graph.asSerialisable()
 
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-
     expect(graph.configure(before, true)).toBe(false)
-    expect(error).toHaveBeenCalledWith(
-      'Cannot additively configure a populated graph'
+    expect(console.error).toHaveBeenCalledWith(
+      'Cannot additively configure a populated graph',
     )
     expect(graph.asSerialisable()).toEqual(before)
   })
 
   test('serializes a reroute from its detached position', ({
     expect,
-    linkedNodesGraph
+    linkedNodesGraph,
   }) => {
     const graph = new LGraph(linkedNodesGraph)
     const link = graph.links.values().next().value!
@@ -940,18 +1149,45 @@ describe('Store-driven serialization parity', () => {
       graphId: graph.id,
       rerouteId: reroute.id,
       source: LayoutSource.Canvas,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
 
     expect(graph.asSerialisable().reroutes).toContainEqual(
-      expect.objectContaining({ id: reroute.id, pos: [10, 20] })
+      expect.objectContaining({ id: reroute.id, pos: [10, 20] }),
     )
   })
 })
 
 describe('Graph Clearing and Callbacks', () => {
+  it('reports configured and keeps its nodes when a payload cannot be copied', () => {
+    const graph = new LGraph()
+    const existing = new LGraphNode('Existing')
+    graph.add(existing)
+    const configured = vi.fn()
+    graph.events.addEventListener('configured', configured)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const saved: ISerialisedGraph = {
+      id: createUuidv4(),
+      revision: 0,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { cyclic },
+      version: 0.4,
+    }
+
+    expect(() => graph.configure(saved)).toThrow(TypeError)
+    expect({ calls: configured.mock.calls.length, nodes: graph.nodes }).toEqual(
+      { calls: 1, nodes: [existing] },
+    )
+  })
+
   test('clear() calls both node.onRemoved() and graph.onNodeRemoved()', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
 
@@ -1012,7 +1248,7 @@ describe('Graph Clearing and Callbacks', () => {
     const previewExposureStore = usePreviewExposureStore()
     previewExposureStore.addExposure(graphId, `${graphId}:1`, {
       sourceNodeId: '10',
-      sourcePreviewName: '$$canvas-image-preview'
+      sourcePreviewName: '$$canvas-image-preview',
     })
 
     const widgetValueStore = useWidgetValueStore()
@@ -1023,22 +1259,62 @@ describe('Graph Clearing and Callbacks', () => {
       options: {},
       label: undefined,
       serialize: undefined,
-      disabled: undefined
+      disabled: undefined,
     })
 
     expect(widgetValueStore.getWidget(seedWidgetId)).toEqual(
-      expect.objectContaining({ value: 1 })
+      expect.objectContaining({ value: 1 }),
     )
     expect(
-      previewExposureStore.getExposures(graphId, `${graphId}:1`)
+      previewExposureStore.getExposures(graphId, `${graphId}:1`),
     ).toHaveLength(1)
 
     graph.clear()
 
     expect(widgetValueStore.getWidget(seedWidgetId)).toBeUndefined()
     expect(previewExposureStore.getExposures(graphId, `${graphId}:1`)).toEqual(
-      []
+      [],
     )
+  })
+
+  test('a node reusing a cleared node id does not inherit its widget value (#20648)', () => {
+    const samplers = ['euler', 'dpmpp_2m']
+    const samplerNodeType = (title: string) =>
+      class extends LGraphNode {
+        constructor() {
+          super(title)
+          this.addWidget('combo', 'sampler_name', 'euler', null, {
+            values: samplers,
+          })
+        }
+      }
+    LiteGraph.registerNodeType('test/Sampler', samplerNodeType('Sampler'))
+    LiteGraph.registerNodeType(
+      'test/SamplerSelect',
+      samplerNodeType('SamplerSelect'),
+    )
+    const addNode = (graph: LGraph, type: string) => {
+      const node = LiteGraph.createNode(type)
+      assert.exists(node)
+      graph.add(node)
+      const widget = node.widgets?.[0]
+      assert.exists(widget)
+      return { node, widget }
+    }
+
+    const graph = new LGraph()
+    const sampler = addNode(graph, 'test/Sampler')
+    sampler.widget.value = 'dpmpp_2m'
+    const staleKey = widgetId(graph.id, sampler.node.id, 'sampler_name')
+    const store = useWidgetValueStore()
+    expect(store.getWidget(staleKey)?.value).toBe('dpmpp_2m')
+
+    graph.clear()
+    expect(store.getWidget(staleKey)).toBeUndefined()
+
+    const select = addNode(graph, 'test/SamplerSelect')
+    expect(select.node.id).toBe(sampler.node.id)
+    expect(select.widget.value).toBe('euler')
   })
 
   test('configure clears state already stored under the incoming graph id', () => {
@@ -1051,11 +1327,11 @@ describe('Graph Clearing and Callbacks', () => {
     useWidgetValueStore().registerWidget(staleWidgetId, {
       type: 'number',
       value: 1,
-      options: {}
+      options: {},
     })
     usePreviewExposureStore().addExposure(incomingId, String(staleNodeId), {
       sourceNodeId: '10',
-      sourcePreviewName: '$$canvas-image-preview'
+      sourcePreviewName: '$$canvas-image-preview',
     })
     layoutStore.applyOperation({
       type: 'createNode',
@@ -1067,17 +1343,17 @@ describe('Graph Clearing and Callbacks', () => {
         size: { width: 100, height: 100 },
         zIndex: 1,
         visible: true,
-        bounds: { x: 0, y: 0, width: 100, height: 100 }
+        bounds: { x: 0, y: 0, width: 100, height: 100 },
       },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     incoming.configure(data)
 
     expect(useWidgetValueStore().getWidget(staleWidgetId)).toBeUndefined()
     expect(
-      usePreviewExposureStore().getExposures(incomingId, String(staleNodeId))
+      usePreviewExposureStore().getExposures(incomingId, String(staleNodeId)),
     ).toEqual([])
     expect(layoutStore.getNodeLayout(incomingId, staleNodeId)).toBeNull()
   })
@@ -1093,7 +1369,7 @@ describe('node:before-removed event', () => {
     graph.events.addEventListener('node:before-removed', (e) => {
       events.push({
         node: e.detail.node,
-        graphAtDispatch: e.detail.node.graph
+        graphAtDispatch: e.detail.node.graph,
       })
     })
 
@@ -1103,24 +1379,6 @@ describe('node:before-removed event', () => {
     expect(events[0].node).toBe(node)
     expect(events[0].graphAtDispatch).toBe(graph)
     expect(node.graph).toBeNull()
-  })
-
-  it('identifies the successor when preserving same-id canonical state', () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('test')
-    graph.add(node)
-    const successor = new LGraphNode('test')
-    successor.id = node.id
-    graph._nodes.push(successor)
-    graph._nodes_by_id[node.id] = successor
-
-    const beforeRemoved = vi.fn()
-    graph.events.addEventListener('node:before-removed', beforeRemoved)
-
-    graph.remove(node, { preserveCanonicalState: true })
-
-    expect(beforeRemoved).toHaveBeenCalledOnce()
-    expect(beforeRemoved.mock.calls[0][0].detail).toEqual({ node, successor })
   })
 
   it('does not fire node:before-removed for a node not in the graph', () => {
@@ -1171,7 +1429,7 @@ describe('node:before-removed event', () => {
     const order: string[] = []
     graph.events.addEventListener('node:before-removed', () => {
       order.push(
-        `before-removed(graph=${node.graph === graph ? 'set' : 'null'})`
+        `before-removed(graph=${node.graph === graph ? 'set' : 'null'})`,
       )
     })
     node.onRemoved = () => {
@@ -1186,7 +1444,7 @@ describe('node:before-removed event', () => {
     expect(order).toEqual([
       'before-removed(graph=set)',
       'onRemoved(graph=set)',
-      'onNodeRemoved(graph=null)'
+      'onNodeRemoved(graph=null)',
     ])
   })
 
@@ -1221,7 +1479,7 @@ describe('node:before-removed event', () => {
     }
     graph.onNodeRemoved = () => {
       order.push(
-        `onNodeRemoved(graph=${source.graph === null ? 'null' : 'set'})`
+        `onNodeRemoved(graph=${source.graph === null ? 'null' : 'set'})`,
       )
     }
     graph.events.addEventListener('node:removed', () => {
@@ -1236,7 +1494,7 @@ describe('node:before-removed event', () => {
       'source-connection-change',
       'onRemoved',
       'onNodeRemoved(graph=null)',
-      'removed(graph=null)'
+      'removed(graph=null)',
     ])
   })
 
@@ -1246,7 +1504,7 @@ describe('node:before-removed event', () => {
 
     const added = vi.fn((e: NodeLifecycleEvent) => ({
       graph: e.detail.node.graph,
-      byId: graph.getNodeById(e.detail.node.id)
+      byId: graph.getNodeById(e.detail.node.id),
     }))
     graph.events.addEventListener('node:added', added)
 
@@ -1263,7 +1521,7 @@ describe('node:before-removed event', () => {
 
     const removed = vi.fn((e: NodeLifecycleEvent) => ({
       graph: e.detail.node.graph,
-      byId: graph.getNodeById(node.id) ?? null
+      byId: graph.getNodeById(node.id) ?? null,
     }))
     graph.events.addEventListener('node:removed', removed)
 
@@ -1340,14 +1598,14 @@ describe('node:before-removed event', () => {
   it('runs nested node removal lifecycle exactly once', () => {
     const { rootGraph, subgraphs } = createNestedSubgraphs({
       depth: 2,
-      nodesPerLevel: 1
+      nodesPerLevel: 1,
     })
     for (const subgraph of subgraphs) {
       rootGraph.subgraphs.set(subgraph.id, subgraph)
     }
     const nodes = [
       ...rootGraph.nodes,
-      ...subgraphs.flatMap((subgraph) => subgraph.nodes)
+      ...subgraphs.flatMap((subgraph) => subgraph.nodes),
     ]
     const callbacks = nodes.map(() => vi.fn())
     nodes.forEach((node, index) => (node.onRemoved = callbacks[index]))
@@ -1396,7 +1654,7 @@ describe('node:before-removed event', () => {
     const laterCallback = vi.fn()
     const canvasClear = vi.fn()
     graph.list_of_graphcanvas = [
-      { clear: canvasClear, setDirty: vi.fn() } as unknown as LGraphCanvas
+      { clear: canvasClear, setDirty: vi.fn() } as unknown as LGraphCanvas,
     ]
     source.onRemoved = () => {
       throw failure
@@ -1413,7 +1671,7 @@ describe('node:before-removed event', () => {
       source._graphScope,
       subgraphNode._graphScope,
       link._graphScope,
-      reroute._graphScope
+      reroute._graphScope,
     ]).toEqual([undefined, undefined, undefined, undefined])
     expect(graph.nodes).toEqual([])
     expect(graph.links.size).toBe(0)
@@ -1489,18 +1747,18 @@ describe('Subgraph Definition Garbage Collection', () => {
     useWidgetValueStore().registerWidget(id, {
       type: 'number',
       value: 1,
-      options: {}
+      options: {},
     })
     usePreviewExposureStore().addExposure(rootGraph.id, String(node.id), {
       sourceNodeId: node.id,
-      sourcePreviewName: 'preview'
+      sourcePreviewName: 'preview',
     })
 
     rootGraph.remove(node)
 
     expect(useWidgetValueStore().getWidget(id)).toBeUndefined()
     expect(
-      usePreviewExposureStore().getExposures(rootGraph.id, String(node.id))
+      usePreviewExposureStore().getExposures(rootGraph.id, String(node.id)),
     ).toEqual([])
   })
 
@@ -1513,11 +1771,11 @@ describe('Subgraph Definition Garbage Collection', () => {
     useWidgetValueStore().registerWidget(id, {
       type: 'number',
       value: 1,
-      options: {}
+      options: {},
     })
     usePreviewExposureStore().addExposure(rootGraph.id, locator, {
       sourceNodeId: innerNode.id,
-      sourcePreviewName: 'preview'
+      sourcePreviewName: 'preview',
     })
     const host = createTestSubgraphNode(subgraph)
     rootGraph.add(host)
@@ -1526,7 +1784,7 @@ describe('Subgraph Definition Garbage Collection', () => {
 
     expect(useWidgetValueStore().getWidget(id)).toBeUndefined()
     expect(
-      usePreviewExposureStore().getExposures(rootGraph.id, locator)
+      usePreviewExposureStore().getExposures(rootGraph.id, locator),
     ).toEqual([])
   })
 
@@ -1553,7 +1811,7 @@ describe('Subgraph Definition Garbage Collection', () => {
     subgraph.events.addEventListener('node:before-removed', (e) => {
       dispatched.push({
         node: e.detail.node,
-        graphAtDispatch: e.detail.node.graph
+        graphAtDispatch: e.detail.node.graph,
       })
     })
 
@@ -1615,7 +1873,7 @@ describe('Subgraph Definition Garbage Collection', () => {
     }
 
     expect(() => rootGraph.releaseSubgraphs([subgraph])).toThrow(
-      'extension cleanup failed'
+      'extension cleanup failed',
     )
     expect(rootGraph.subgraphs.has(subgraph.id)).toBe(false)
   })
@@ -1635,7 +1893,7 @@ describe('Subgraph Definition Garbage Collection', () => {
 
     const parentDef = rootGraph.createSubgraph(createTestSubgraphData())
     parentDef.add(
-      createTestSubgraphNode(nestedDef, { parentGraph: parentDef, id: 30 })
+      createTestSubgraphNode(nestedDef, { parentGraph: parentDef, id: 30 }),
     )
 
     const parentInstance = createTestSubgraphNode(parentDef, { id: 10 })
@@ -1648,7 +1906,7 @@ describe('Subgraph Definition Garbage Collection', () => {
       producer,
       consumer,
       innerReroute,
-      parentInstance
+      parentInstance,
     }
   }
 
@@ -1659,12 +1917,12 @@ describe('Subgraph Definition Garbage Collection', () => {
       producer,
       consumer,
       innerReroute,
-      parentInstance
+      parentInstance,
     } = createNestedDefinitionFixture()
     const rootNestedInstance = createTestSubgraphNode(nestedDef, { id: 20 })
     rootGraph.add(rootNestedInstance)
     const removalSpies = [producer, consumer].map(
-      (node) => (node.onRemoved = vi.fn())
+      (node) => (node.onRemoved = vi.fn()),
     )
 
     rootGraph.remove(parentInstance)
@@ -1673,11 +1931,12 @@ describe('Subgraph Definition Garbage Collection', () => {
       useLinkStore().isInputSlotConnected(
         graphScopeOf(nestedDef),
         consumer.id,
-        0
-      )
+        0,
+      ),
     ).toBe(true)
     expect(
-      useRerouteStore().getReroute(graphScopeOf(nestedDef), innerReroute.id)?.id
+      useRerouteStore().getReroute(graphScopeOf(nestedDef), innerReroute.id)
+        ?.id,
     ).toBe(innerReroute.id)
     expect(rootGraph.subgraphs.has(nestedDef.id)).toBe(true)
     for (const spy of removalSpies) expect(spy).not.toHaveBeenCalled()
@@ -1693,11 +1952,11 @@ describe('Subgraph Definition Garbage Collection', () => {
       useLinkStore().isInputSlotConnected(
         graphScopeOf(nestedDef),
         consumer.id,
-        0
-      )
+        0,
+      ),
     ).toBe(false)
     expect(
-      useRerouteStore().getReroute(graphScopeOf(nestedDef), innerReroute.id)
+      useRerouteStore().getReroute(graphScopeOf(nestedDef), innerReroute.id),
     ).toBeUndefined()
     expect(rootGraph.subgraphs.has(nestedDef.id)).toBe(false)
   })
@@ -1734,7 +1993,7 @@ describe('beforeChange deprecated onBeforeChange shim', () => {
 
     expect(deprecationCallback).toHaveBeenCalledWith(
       expect.stringContaining('LGraph.onBeforeChange is deprecated'),
-      undefined
+      undefined,
     )
   })
 
@@ -1792,7 +2051,7 @@ describe('Shared LGraphState', () => {
       lastNodeId: 5,
       lastLinkId: 20,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     }
     rootGraph.createSubgraph(data)
 
@@ -1908,17 +2167,17 @@ describe('Subgraph Unpacking', () => {
     subgraph.add(subgraphGroup)
     secondRoot.add(secondGroup)
     expect(
-      layoutStore.getGroupLayout(firstRoot.id, SHARED_GROUP)
+      layoutStore.getGroupLayout(firstRoot.id, SHARED_GROUP),
     ).not.toBeNull()
     expect(
-      layoutStore.getGroupLayout(secondRoot.id, SHARED_GROUP)
+      layoutStore.getGroupLayout(secondRoot.id, SHARED_GROUP),
     ).not.toBeNull()
 
     firstRoot.clear()
 
     expect(layoutStore.getGroupLayout(firstRootId, SHARED_GROUP)).toBeNull()
     expect(
-      layoutStore.getGroupLayout(secondRoot.id, SHARED_GROUP)
+      layoutStore.getGroupLayout(secondRoot.id, SHARED_GROUP),
     ).not.toBeNull()
   })
 
@@ -1955,14 +2214,14 @@ describe('Subgraph Unpacking', () => {
 
     rootGraph.unpackSubgraph(subgraphNode)
 
-    // Unpacking centres the subgraph contents on the wrapper node, moving the
+    // Unpacking centers the subgraph contents on the wrapper node, moving the
     // group from [10, 20] to [100, 75].
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
-      layoutStore.getGroupLayout(rootGraph.id, unpacked.id)?.position
+      layoutStore.getGroupLayout(rootGraph.id, unpacked.id)?.position,
     ).toEqual({
       x: 100,
-      y: 75
+      y: 75,
     })
   })
 
@@ -1995,6 +2254,41 @@ describe('Subgraph Unpacking', () => {
       serialized.definitions?.subgraphs?.map((definition) => definition.id) ??
       []
     expect(definitionIds).toContain(subgraph.id)
+  })
+
+  it('mints unpacked nodes from the disjoint range when unpacking into a doc-bound root', () => {
+    const rootGraph = new LGraph()
+    const unbindRootGraph = registerDocBoundRootGraphProbe(() => rootGraph.id)
+    try {
+      const subgraph = createSubgraphOnGraph(rootGraph)
+      const interiorNode = new TestNode('interior')
+      subgraph.add(interiorNode)
+
+      const subgraphNode = createTestSubgraphNode(subgraph, {
+        pos: [100, 100],
+      })
+      rootGraph.add(subgraphNode)
+
+      const lastNodeIdBefore = rootGraph.state.lastNodeId
+      const didUnpack = rootGraph.unpackSubgraph(subgraphNode)
+      expect(didUnpack).toBe(true)
+
+      const unpacked = rootGraph.nodes.find(
+        (node) => node.title === 'interior',
+      )!
+      const mintedId = BigInt(unpacked.id)
+
+      // `unpackSubgraph` leaves the interior node's id unassigned and
+      // delegates minting to `graph.add`, which selects 'crdt-disjoint' mode
+      // for a doc-bound root — so the id it assigns must land in the
+      // disjoint range, not the agent's own reserved range.
+      expect((mintedId >> 40n) & 1n).toBe(0n)
+      expect((mintedId >> 41n) & 1n).toBe(1n)
+      // 'crdt-disjoint' mode never touches the plain sequential counter.
+      expect(rootGraph.state.lastNodeId).toBe(lastNodeIdBefore)
+    } finally {
+      unbindRootGraph()
+    }
   })
 })
 
@@ -2059,8 +2353,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
         UNASSIGNED_NODE_ID,
         -1,
         UNASSIGNED_NODE_ID,
-        -1
-      )
+        -1,
+      ),
     )
     graph.setReroute({ id: 1, pos: [0, 0], linkIds: [] })
     const definition = createTestSubgraphData({
@@ -2075,7 +2369,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
           mode: 0,
           inputs: [],
           outputs: [{ name: 'out', type: 'INT', links: [1] }],
-          properties: {}
+          properties: {},
         },
         {
           id: 'custom-id',
@@ -2087,8 +2381,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
           mode: 0,
           inputs: [{ name: 'in', type: 'INT', link: 1 }],
           outputs: [],
-          properties: {}
-        }
+          properties: {},
+        },
       ],
       links: [
         {
@@ -2098,15 +2392,15 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
           target_id: 'custom-id',
           target_slot: 0,
           type: 'INT',
-          parentId: toRerouteId(1)
-        }
+          parentId: toRerouteId(1),
+        },
       ],
-      reroutes: [{ id: 1, pos: [100, 0], linkIds: [1] }]
+      reroutes: [{ id: 1, pos: [100, 0], linkIds: [1] }],
     })
 
     const created = graph.createSubgraph({
       ...definition,
-      id: createUuidv4()
+      id: createUuidv4(),
     })
     expect(normalized).toBeDefined()
     if (!normalized) return
@@ -2122,17 +2416,73 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     expect(link.parentId).toBe(reroute.id)
     expect(reroute.linkIds).toContain(link.id)
     expect(created.nodes.map((node) => node.id)).toEqual(
-      normalized.nodes!.map((node) => toNodeId(node.id))
+      normalized.nodes!.map((node) => toNodeId(node.id)),
     )
     expect(created.links.get(toLinkId(link.id))?.origin_id).toBe(
-      toNodeId(link.origin_id)
+      toNodeId(link.origin_id),
     )
     expect(created.links.get(toLinkId(link.id))?.target_id).toBe(
-      toNodeId(link.target_id)
+      toNodeId(link.target_id),
     )
     expect(created.reroutes.get(toRerouteId(reroute.id))?.linkIds).toContain(
-      toLinkId(link.id)
+      toLinkId(link.id),
     )
+  })
+
+  it('keeps reserved ids out of a directly created definition', () => {
+    const graph = new LGraph()
+    const definition = createTestSubgraphData({
+      nodes: [
+        {
+          id: 1,
+          type: 'dummy',
+          pos: [0, 0],
+          size: [100, 100],
+          flags: {},
+          order: 0,
+          mode: 0,
+          inputs: [],
+          outputs: [{ name: 'out', type: 'INT', links: [1] }],
+          properties: {},
+        },
+        {
+          id: 2,
+          type: 'dummy',
+          pos: [200, 0],
+          size: [100, 100],
+          flags: {},
+          order: 1,
+          mode: 0,
+          inputs: [{ name: 'in', type: 'INT', link: 1 }],
+          outputs: [],
+          properties: {},
+        },
+      ],
+      links: [
+        {
+          id: toLinkId(1),
+          origin_id: 1,
+          origin_slot: 0,
+          target_id: 2,
+          target_slot: 0,
+          type: 'INT',
+        },
+      ],
+    })
+
+    const [created] = graph.createSubgraphs([definition], {
+      nodeIds: [toNodeId(2)],
+      linkIds: [1, 2],
+    })
+
+    expect(created.nodes.map((node) => node.id)).toContain(toNodeId(1))
+    expect(created.nodes.map((node) => node.id)).not.toContain(toNodeId(2))
+    expect([...created.links.keys()]).toHaveLength(1)
+    expect([...created.links.keys()]).not.toContain(toLinkId(1))
+    expect([...created.links.keys()]).not.toContain(toLinkId(2))
+    const [link] = created.links.values()
+    expect(link.origin_id).toBe(toNodeId(1))
+    expect(link.target_id).toBe(created.nodes[1].id)
   })
 
   it('keeps the first duplicate subgraph definition during creation', () => {
@@ -2140,7 +2490,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     const id = createUuidv4()
     const definitions = [
       createTestSubgraphData({ id, name: 'first' }),
-      createTestSubgraphData({ id, name: 'second' })
+      createTestSubgraphData({ id, name: 'second' }),
     ]
     const original = structuredClone(definitions)
     const createdEvents = vi.fn()
@@ -2159,7 +2509,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     const { graph } = configureFromFixture()
     const ids = [...graph.subgraphs.values()].flatMap((subgraph) => [
       ...subgraph.links.keys(),
-      ...subgraph.floatingLinks.keys()
+      ...subgraph.floatingLinks.keys(),
     ])
 
     expect(new Set(ids).size).toBe(ids.length)
@@ -2190,10 +2540,10 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     const { graph } = configureFromFixture()
 
     const idsA = new Set(
-      graph.subgraphs.get(SUBGRAPH_A)!.nodes.map((n) => String(n.id))
+      graph.subgraphs.get(SUBGRAPH_A)!.nodes.map((n) => String(n.id)),
     )
     const idsB = new Set(
-      graph.subgraphs.get(SUBGRAPH_B)!.nodes.map((n) => String(n.id))
+      graph.subgraphs.get(SUBGRAPH_B)!.nodes.map((n) => String(n.id)),
     )
 
     const pw102 = graph.getNodeById(toNodeId(102))?.properties.proxyWidgets
@@ -2216,7 +2566,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     graph.configure(structuredClone(nestedSubgraphProxyWidgets))
 
     const idsB = new Set(
-      graph.subgraphs.get(SUBGRAPH_B)!.nodes.map((n) => String(n.id))
+      graph.subgraphs.get(SUBGRAPH_B)!.nodes.map((n) => String(n.id)),
     )
 
     const innerNode = graph.subgraphs
@@ -2248,45 +2598,61 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
           constructor() {
             super(new LGraph(), subgraph, instanceData)
           }
-        }
+        },
       )
     })
 
     it('warns when configuring a host with legacy proxyWidgets and no migration hook is wired', () => {
       const previous = LGraph.proxyWidgetMigrationFlush
       LGraph.proxyWidgetMigrationFlush = undefined
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const graph = new LGraph()
         serialized.id = graph.id
         graph.configure(serialized)
 
-        const migrationCall = warn.mock.calls.find(
-          (call) =>
-            typeof call[0] === 'string' &&
-            call[0].includes('Legacy proxyWidgets were not migrated')
-        )
+        const migrationCall = vi
+          .mocked(console.warn)
+          .mock.calls.find(
+            (call) =>
+              typeof call[0] === 'string' &&
+              call[0].includes('Legacy proxyWidgets were not migrated'),
+          )
         expect(migrationCall).toBeDefined()
-        if (!migrationCall)
-          throw new Error('Expected proxy widget migration warning')
+        assert.exists(migrationCall, 'Expected proxy widget migration warning')
         expect(migrationCall[1]).toEqual(
           expect.objectContaining({
             hostNodeId: expect.any(String),
-            proxyWidgets: expect.anything()
-          })
+            proxyWidgets: expect.anything(),
+          }),
         )
       } finally {
         LGraph.proxyWidgetMigrationFlush = previous
-        warn.mockRestore()
+        vi.mocked(console.warn).mockRestore()
       }
     })
   })
 
-  it('throws when node ID space is exhausted', () => {
+  it('remaps duplicate subgraph IDs when a reserved-range mint is in the workflow', () => {
+    const graph = new LGraph()
+    const observedLinkId = toLinkId(7_729_209_487_955_825)
+
     expect(() => {
-      const graph = new LGraph()
-      graph.configure(structuredClone(nodeIdSpaceExhausted))
-    }).toThrow('Node ID space exhausted')
+      graph.configure(structuredClone(nodeIdsFromReservedMintRange))
+    }).not.toThrow()
+
+    expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
+      new Set([toNodeId(38), toNodeId(39), toNodeId(40)]),
+    )
+    expect(graph.state.lastNodeId).toBe(103)
+
+    expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
+      new Set([toNodeId(3), toNodeId(8), toNodeId(37)]),
+    )
+
+    const subgraphB = graph.subgraphs.get(SUBGRAPH_B)
+    assert.exists(subgraphB)
+    expect([...subgraphB.links.keys()]).toEqual([toLinkId(observedLinkId + 1)])
+    expect(graph.state.lastLinkId).toBe(toLinkId(observedLinkId + 1))
   })
 
   it('is a no-op when subgraph node IDs are already unique', () => {
@@ -2294,10 +2660,10 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     graph.configure(structuredClone(uniqueSubgraphNodeIds))
 
     expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
-      new Set([toNodeId(10), toNodeId(11), toNodeId(12)])
+      new Set([toNodeId(10), toNodeId(11), toNodeId(12)]),
     )
     expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
-      new Set([toNodeId(20), toNodeId(21), toNodeId(22)])
+      new Set([toNodeId(20), toNodeId(21), toNodeId(22)]),
     )
   })
 })
@@ -2330,17 +2696,26 @@ describe('Zero UUID handling in configure', () => {
     expect(graph.subgraphs.has(zeroUuid)).toBe(false)
   })
 
+  it('gives a root graph a new ID on clear()', () => {
+    const graph = new LGraph()
+    const { id } = graph
+
+    graph.clear()
+
+    expect(graph.id).not.toBe(id)
+    expect(graph.id).not.toBe(zeroUuid)
+  })
+
   it('creates a subgraph exposing IO without warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const graph = new LGraph()
 
     graph.createSubgraph(
       createTestSubgraphData({
-        inputs: [{ id: createUuidv4(), name: 'value', type: 'INT' }]
-      })
+        inputs: [{ id: createUuidv4(), name: 'value', type: 'INT' }],
+      }),
     )
 
-    expect(warn).not.toHaveBeenCalled()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 })
 
@@ -2356,16 +2731,16 @@ describe('node layout registration', () => {
     graph.add(node)
 
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position,
     ).toEqual({
       x: 120,
-      y: 340
+      y: 340,
     })
 
     graph.remove(node)
 
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toBeNull()
   })
 
@@ -2385,10 +2760,10 @@ describe('node layout registration', () => {
         size: { width: 220, height: 160 },
         zIndex: 1,
         visible: true,
-        bounds: { x: 300, y: 400, width: 220, height: 160 }
+        bounds: { x: 300, y: 400, width: 220, height: 160 },
       },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     graph.add(node)
@@ -2411,10 +2786,10 @@ describe('node layout registration', () => {
         size: { width: 100, height: 80 },
         zIndex: 1,
         visible: true,
-        bounds: { x: 0, y: 0, width: 100, height: 80 }
+        bounds: { x: 0, y: 0, width: 100, height: 80 },
       },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     graph.add(adopted)
@@ -2435,7 +2810,7 @@ describe('node layout registration', () => {
       position: { x: 300, y: 400 },
       size: { width: 220, height: 160 },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     graph.remove(group)
@@ -2480,7 +2855,7 @@ describe('node layout registration', () => {
 
     graph.events.addEventListener('node:added', () => {
       expect(
-        layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+        layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
       ).toBeNull()
     })
 
@@ -2488,7 +2863,7 @@ describe('node layout registration', () => {
 
     expect.assertions(2)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).not.toBeNull()
   })
 
@@ -2499,7 +2874,6 @@ describe('node layout registration', () => {
     graph.add(node)
     await Promise.resolve()
 
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     const stop = layoutStore.onGeometryChange(() => {
       node.pos = [500, 600]
       throw new Error('listener failure')
@@ -2543,14 +2917,14 @@ describe('graph teardown drops layout entries', () => {
     {
       root,
       group,
-      interior
-    }: ReturnType<typeof createGraphWithEveryLayoutEntryType>
+      interior,
+    }: ReturnType<typeof createGraphWithEveryLayoutEntryType>,
   ) {
     return [
       layoutStore.getNodeLayoutRef(rootGraphId, root.id).value,
       layoutStore.getNodeLayoutRef(rootGraphId, interior.id).value,
       layoutStore.getGroupLayout(rootGraphId, group.id),
-      layoutStore.getRerouteLayout(rootGraphId, REROUTE)
+      layoutStore.getRerouteLayout(rootGraphId, REROUTE),
     ].filter((entry) => entry !== null).length
   }
 
@@ -2563,8 +2937,8 @@ describe('graph teardown drops layout entries', () => {
         const data = replacement.serialize()
         replacement.clear()
         graph.configure(data)
-      }
-    ]
+      },
+    ],
   ] as const)('drops every entry on %s', ([, teardown]) => {
     const populated = createGraphWithEveryLayoutEntryType()
     const rootGraphId = populated.graph.rootGraph.id
@@ -2590,7 +2964,7 @@ describe('graph teardown drops layout entries', () => {
     nested._addReroute(new Reroute(rerouteId, nested, [10, 10]))
 
     expect(
-      layoutStore.getNodeLayoutRef(rootGraphId, node.id).value
+      layoutStore.getNodeLayoutRef(rootGraphId, node.id).value,
     ).not.toBeNull()
     expect(layoutStore.getGroupLayout(rootGraphId, group.id)).not.toBeNull()
     expect(layoutStore.getRerouteLayout(rootGraphId, rerouteId)).not.toBeNull()
@@ -2610,7 +2984,7 @@ describe('graph teardown drops layout entries', () => {
     graph.remove(subgraphNode)
 
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, interior.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, interior.id).value,
     ).toBeNull()
   })
 })
