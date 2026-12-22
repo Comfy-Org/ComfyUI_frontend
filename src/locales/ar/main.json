@@ -41,6 +41,7 @@
       "label": "تفعيل التعبئة التلقائية",
       "limit": "الحد الشهري",
       "limitHint": "أقصى قيمة يمكنك تعيينها هنا: {max} شهريًا.",
+      "limitIncludesTax": "يتضمن حدك الشهري الضريبة. تحصل على أرصدة مقابل السعر قبل الضريبة.",
       "limitOff": "حتى {max} شهريًا، وهو الحد الأقصى. فعِّل هذا لتعيين حد أقل.",
       "manage": "إدارة",
       "target": "التعبئة حتى",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "تمت إضافة أرصدتك. أعد إعداد الشحن التلقائي في الفوترة للمحاولة مرة أخرى.",
+      "consentChanged": "تمت إضافة أرصدتك. لم نُفعّل إعادة الشحن التلقائية لأن الإعدادات أو البطاقة أو حد الإنفاق قد تغيّر أثناء إتمام الدفع.",
       "title": "لم يتم تفعيل الشحن التلقائي"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "لم يتم تحصيل أي مبلغ. حاول مرة أخرى.",
+      "enrollment": "لم يتم تحصيل أي مبلغ. حاول مرة أخرى، أو أزل تحديد التعبئة التلقائية لشراء أرصدة فقط.",
       "title": "تعذر فتح صفحة إتمام الشراء"
     },
     "choosePlan": "اختر خطة",
@@ -109,12 +112,20 @@
       "amount": "المبلغ",
       "body": "تُضاف الأرصدة إلى مساحة العمل هذه فور إتمام دفعتك.",
       "credits": "الأرصدة",
+      "estimatedTax": "الضريبة التقديرية",
       "reopen": "إعادة فتح صفحة الدفع",
+      "subtotal": "المجموع الفرعي",
+      "taxNote": "تعتمد الضريبة على عنوان الفوترة الخاص بك. يعرض Stripe المبلغ الدقيق قبل الدفع.",
+      "taxShownOnStripe": "تظهر على Stripe",
       "title": "تم فتح صفحة الدفع في علامة تبويب جديدة",
-      "titleBrowser": "تم فتح صفحة الدفع في متصفحك"
+      "titleBrowser": "تم فتح صفحة الدفع في متصفحك",
+      "topUpCredits": "تعبئة الأرصدة",
+      "totalDue": "الإجمالي المستحق",
+      "totalPlusTax": "{amount} + الضريبة"
     },
     "opening": "جارٍ الفتح…",
     "paidAtCheckout": "{amount}، تُدفع عند إتمام الشراء",
+    "paymentUnverified": "تعذّر علينا تأكيد هذه الدفعة. تحقّق من الفوترة قبل الدفع مرة أخرى.",
     "planLine": {
       "ended": "شراء الأرصدة لا يعيد تشغيل خطتك.",
       "ended_sales_managed": "شراء الأرصدة لا يعيد تشغيل خطتك. تواصل مع المبيعات لتجديدها.",
@@ -128,11 +139,13 @@
       "no_plan": "تحتاج إلى خطة Cloud لتشغيل سير العمل على Cloud"
     },
     "plansOpenFailed": "تعذّر فتح الخطط. حاول مرة أخرى.",
+    "plusTaxAtCheckout": "{amount} بالإضافة إلى الضريبة عند إتمام الدفع",
     "processing": {
       "body": "لا حاجة إلى الدفع مرة أخرى.",
       "title": "لا تزال دفعة بقيمة {amount} قيد المعالجة",
       "titleNoAmount": "لا تزال هناك دفعة قيد المعالجة"
     },
+    "purchaseReplaced": "استبدلت عملية دفع أحدث هذه العملية. راجع التعبئة قبل المتابعة.",
     "purchasesPaused": {
       "body": "حاول مرة أخرى لاحقًا، أو {support}.",
       "title": "شراء الأرصدة غير متاح الآن"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} و{count} أخرى",
     "attachmentTooLarge": "حجم {name} أكبر من {limit}",
     "attachmentTypeNotAccepted": "{name} ليس نوع ملف يقبله الوكيل | {name} ليست أنواع ملفات يقبلها الوكيل",
+    "attachmentUnreadable": "تعذّرت قراءة {name}. احفظه على جهازك، ثم أرفقه مجددًا.",
     "attachmentUnsupportedType": "{name} ليس نوع ملف يقبله الوكيل. أزِله وجرّب ملفًا آخر.",
     "attachmentUploadFailed": "تعذر تحميل {name}",
     "attachmentsAlreadyAdded": "{name} موجود بالفعل في درج الأصول | تم تخطي {count} من الأصول المكررة",
@@ -879,6 +893,7 @@
     },
     "modelName": "اسم النموذج",
     "modelNamePlaceholder": "أدخل اسمًا لهذا النموذج",
+    "modelPrivateToProject": "أنت وحدك يمكنك استخدام هذا النموذج، وفقط في هذا المشروع",
     "modelTypeNotAddable": "لا يمكن إضافة هذا النوع من النماذج إلى اللوحة من مكتبة النماذج. أضف عقدة تحمّله، ثم اختر النموذج من هناك.",
     "modelTypeSelectorLabel": "ما نوع هذا النموذج؟",
     "modelTypeSelectorPlaceholder": "اختر نوع النموذج",
@@ -1011,6 +1026,7 @@
       "contactSupport": "لحذف حسابك، يرجى التواصل مع {email}",
       "deletedMessage": "سجلنا خروجك وبدأنا حذف بياناتك. لا يمكنك تسجيل الدخول إلى هذا الحساب مرة أخرى.",
       "deletedTitle": "يجري حذف حسابك",
+      "desktopApp": "لا يمكنك حذف حسابك من تطبيق سطح المكتب. افتح cloud.comfy.org في متصفح الويب لديك، وسجّل الدخول، ثم انتقل إلى الإعدادات، الحساب.",
       "emailMismatch": "هذا البريد الإلكتروني لا يطابق حسابك.",
       "failed": "تعذر علينا حذف حسابك",
       "irreversible": "لا يمكنك التراجع عن هذا الإجراء.",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "معرّف مهمة إعادة الاستهداف",
     "RIG_TASK_ID": "معرّف مهمة الهيكل",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "نسخ",
     "copyInstall": "نسخ الأمر",
     "description": "اسمح لوكيل ذكاء اصطناعي مثل Claude أو Cursor بتشغيل سير العمل على ComfyUI هذا عبر Comfy MCP. يعمل على جهازك.",
+    "desktopInstalled": "تم تثبيت Comfy MCP في هذا التطبيق. لا يوجد شيء آخر لتثبيته.",
+    "desktopInstalling": "جارٍ تثبيت Comfy MCP في هذا التطبيق…",
     "label": "الوكيل",
     "locations": {
       "claudeDesktop": "أضفه إلى claude_desktop_config.json ‏(الإعدادات > المطوّر > تعديل الإعدادات)، ثم أعد تشغيل Claude Desktop.",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "بحث",
     "selectVersion": "اختر الإصدار",
     "selected": "المحدد",
+    "someTasksFailed": "فشلت {count} مهمة | فشلت {count} مهام",
     "sort": {
       "created": "الأحدث",
       "downloads": "الأكثر شيوعاً",
@@ -4385,6 +4405,7 @@
     "Contact Support": "الاتصال بالدعم",
     "Convert Outputs of Selected Nodes to Named Links": "تحويل مخرجات العُقد المحددة إلى روابط مُسمّاة",
     "Convert Selection to Subgraph": "تحويل التحديد إلى رسم فرعي",
+    "Convert Set/Get Nodes to Named Links": "تحويل عُقَد التعيين/الجلب إلى روابط مُسمّاة",
     "Copy": "نسخ",
     "Custom Nodes (Legacy)": "العقد المخصصة (قديم)",
     "Custom Nodes Manager": "مدير العقد المخصصة",
@@ -4540,6 +4561,10 @@
       "findSimilar": "اطلب من الوكيل العثور على نموذج مشابه"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} رفضت المصدر الجديد، لذا تم فصل أداة الجلب الخاصة بها. | {nodes} رفضت المصدر الجديد، لذا تم فصل {count} من أدوات الجلب.",
+    "takeoverRefused": "يتعذر على عنصر جلب واحد أو أكثر الاتصال بهذا المصدر. تحقّق من إعدادات عنصر التحكم وقيود الاتصال، أو استخدم اسمًا مختلفًا."
+  },
   "newTabStart": {
     "addNodeHint": "انقر نقرًا مزدوجًا في أي مكان لإضافة عقدة",
     "askAgent": "اسأل الوكيل",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "بيانات وصفية",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "تعذر فتح هذا العنصر",
+    "assetsVisibilityNotice": "يمكن لجميع من لديهم حق الوصول إلى هذا المشروع رؤية الوسائط التي تم تحميلها أو إنشاؤها هنا.",
     "copy": {
       "copied": "تم النسخ إلى {project}",
       "copiedDescription": "{name} موجود الآن في {project}. لم يتغير الأصل.",
@@ -5286,6 +5313,7 @@
       "title": "نسخ إلى مشروع"
     },
     "create": {
+      "buildNotAdded": "تم إنشاء المشروع، لكن تعذّرت إضافة البنية المخصصة.",
       "created": "تم إنشاء المشروع",
       "submit": "إنشاء مشروع",
       "switchFailed": "مشروعك جاهز، لكن تعذر علينا التبديل إليه. اختره من قائمة المشاريع في الأعلى.",
@@ -5312,13 +5340,20 @@
       "unknown": "حدث خطأ ما. حاول مرة أخرى."
     },
     "form": {
+      "customBuild": "بنية مخصصة",
+      "customBuildAdd": "إضافة بنية مخصصة",
+      "customBuildCloudHint": "اختياري. يمكن لعمليات التشغيل استخدام Comfy Cloud أو بنية هذا المشروع.",
+      "customBuildOwnHint": "تستخدم عمليات التشغيل في هذا المشروع بُناه الخاصة فقط. أضف واحدة الآن، أو لاحقًا من Deploy.",
+      "customBuildPending": "ستتم إضافة بنية مخصصة بعد إنشاء المشروع.",
+      "customBuildRemove": "إزالة",
+      "customBuildRemoveLabel": "إزالة البنية المخصصة",
       "description": "الوصف",
       "descriptionPlaceholder": "ما الغرض من هذا المشروع؟",
       "members": "الأعضاء",
       "name": "الاسم",
       "namePlaceholder": "بلا عنوان",
       "runOn": "التشغيل على",
-      "runOnOwn": "الأجهزة الخاصة فقط",
+      "runOnOwn": "البنى المضافة إلى هذا المشروع فقط",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "بلا عنوان {number}",
       "workspace": "مساحة العمل"
@@ -5342,7 +5377,7 @@
       "invite": "دعوة",
       "noMatches": "لا توجد أعضاء مطابقة",
       "owner": "المالك",
-      "ownersSeeOutputs": "يمكن لمالكي مساحة العمل رؤية مخرجات الأعضاء.",
+      "ownersSeeOutputs": "يمكن لمالكي مساحة العمل رؤية أصول المشروع.",
       "remove": "إزالة {name}",
       "roleFor": "دور {name}",
       "roles": {
@@ -5484,7 +5519,7 @@
   },
   "rightSidePanel": {
     "addFavorite": "إضافة إلى المفضلة",
-    "addMissingItems": "إضافة العناصر المفقودة إلى البناء",
+    "addMissingItems": "أضف العناصر المفقودة إلى البنية",
     "addMissingModelsToBuild": "أضف النماذج المفقودة إلى البناء",
     "addModelsToBuild": "أضف هذه النماذج إلى {build}.",
     "addModelsToDeploymentBuild": "أضف هذه النماذج إلى بنية {deployment}.",
@@ -5882,6 +5917,9 @@
     "title": "جارٍ بدء ComfyUI",
     "troubleshoot": "استكشاف الأخطاء"
   },
+  "setGetConversion": {
+    "convertAll": "تحويل عقد Set/Get إلى روابط مُسمّاة"
+  },
   "settingsCategories": {
     "3D": "ثلاثي الأبعاد",
     "3DViewer": "عارض ثلاثي الأبعاد",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "مشاركة سير العمل",
     "mediaLabel": "{count} ملف وسائط | {count} ملفات وسائط",
     "modelsLabel": "{count} نموذج | {count} نماذج",
+    "noSavedVersion": "ليس لسير العمل هذا إصدار محفوظ. استخدم «حفظ باسم» لحفظه باسم جديد، ثم حاول مرة أخرى.",
     "privateAssetsDescription": "يحتوي سير العمل الخاص بك على نماذج و/أو ملفات وسائط خاصة",
     "publishToHubTab": "نشر",
     "publishedOn": "تم النشر في {date}",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "تم تعديل الملفات أدناه. هل تريد حفظها قبل الإغلاق؟",
       "dirtyCloseAnyway": "إغلاق على أي حال",
       "dirtyCloseHint": "اضغط Shift للإغلاق بدون تنبيه",
+      "dirtyCloseReadOnly": "ليست لديك صلاحية لحفظ التغييرات على الملفات أدناه. سيؤدي الإغلاق إلى تجاهل تغييراتك غير المحفوظة.",
+      "dirtyCloseReadOnlyTitle": "إغلاق دون حفظ؟",
       "dirtyCloseTitle": "حفظ التغييرات؟",
       "renamedButBookmarksNotUpdated": "تمت إعادة تسمية سير العمل، لكن تعذر تحديث إشاراتك المرجعية",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "تم رفض طريقة الدفع الخاصة بك 3 مرات متتالية. حدّث طريقة الدفع، ثم فعّل الشحن التلقائي للرصيد مرة أخرى.",
         "title": "تم إيقاف التعبئة التلقائية"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "تغيير الحد الشهري",
+        "noAddress": {
+          "body": "لا يمكننا حساب الضريبة من دون عنوان فوترة، لذا تخطّينا هذه التعبئة. لم يتم تحصيل أي مبلغ منك.",
+          "title": "تحتاج التعبئة التلقائية إلى عنوان الفوترة الخاص بك"
+        },
+        "overLimit": {
+          "body": "ستكلّف هذه التعبئة {attempted} شاملة الضريبة، وهو أكثر من {remaining} المتبقية من حدك الشهري. لم يتم تحصيل أي مبلغ منك.",
+          "title": "تم تخطي التعبئة التلقائية"
+        }
+      },
+      "billingAddress": {
+        "action": "تحديث عنوان الفوترة",
+        "body": "نحتاج إلى عنوان فوترة صالح لحساب الضريبة على فاتورتك التالية.",
+        "openFailed": "تعذّر فتح ملف الفوترة الخاص بك. حاول مرة أخرى.",
+        "title": "تحديث عنوان الفوترة",
+        "updated": "تم تحديث عنوان الفوترة الخاص بك."
+      },
       "ending": {
         "body": "لن يتم تحصيل رسوم منك مرة أخرى. يحتفظ الأعضاء بإمكانية الوصول الكاملة حتى ذلك الحين. استأنف خطتك للاحتفاظ بأرصدة فريقك المشتركة.",
         "contactSales": "التواصل مع المبيعات",
@@ -7474,6 +7533,8 @@
         "limit": "الحد الشهري: تم استخدام {spent} من {limit}",
         "limitTooltip": "يحتسب عمليات تحصيل الشحن التلقائي فقط. يُعاد تعيينه في {date}.",
         "limitTooltipNoDate": "يحتسب عمليات تحصيل الشحن التلقائي فقط.",
+        "limitTooltipWithTax": "يحتسب رسوم التعبئة التلقائية فقط، بما في ذلك الضريبة. يُعاد التعيين في {date}.",
+        "limitTooltipWithTaxNoDate": "يحتسب رسوم التعبئة التلقائية فقط، بما في ذلك الضريبة.",
         "maximumReached": "تم بلوغ الحد الأقصى الشهري. يُعاد تعيينه في {date}.",
         "maximumReachedNoDate": "تم بلوغ الحد الأقصى الشهري.",
         "member": "يمكن إعادة شحن الرصيد تلقائيًا عند انخفاضه. تواصل مع مالك مساحة العمل لإدارة ذلك.",
@@ -7597,6 +7658,49 @@
         "dismiss": "تجاهل",
         "title": "سيتوقف الأعضاء عن رؤية رصيد الأرصدة"
       },
+      "taxExemption": {
+        "approved": "لا ضريبة على المشتريات المشمولة من {from} إلى {to}.",
+        "contactSupport": "التواصل مع الدعم",
+        "declined": "لم نتمكن من قبول هذه الشهادة، لذلك لا تزال الضريبة سارية. تواصل مع الدعم إذا كانت لديك أسئلة.",
+        "dialog": {
+          "billingAccount": "حساب الفوترة",
+          "cancel": "إلغاء",
+          "chooseFile": "اختر ملفًا",
+          "description": "حمّل شهادة الإعفاء الضريبي الخاصة بك للمراجعة. ستظل معاملتك الضريبية الحالية سارية حتى نتحقق من الإعفاء ونطبّقه.",
+          "dropOr": "أفلت ملف PDF هنا أو",
+          "failed": "لم يكتمل التحميل. تحقّق من اتصالك وحاول مرة أخرى.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "تعذّرت قراءة ملف PDF هذا. قد يكون تالفًا أو محميًا بكلمة مرور. جرّب ملفًا آخر.",
+          "legalName": "الاسم القانوني",
+          "ready": "جاهز",
+          "send": "إرسال للمراجعة",
+          "title": "تحميل شهادة إعفاء ضريبي",
+          "tooLarge": "هذا الملف كبير جدًا. اختر ملف PDF بحجم أقل من 3 MB.",
+          "tryAgain": "حاول مرة أخرى",
+          "wrongType": "هذا الملف ليس PDF. اختر ملف PDF بدلًا منه."
+        },
+        "empty": "هل لديك شهادة إعفاء ضريبي؟ حمّلها وسيقوم فريقنا المالي بمراجعتها.",
+        "emptyReadOnly": "لا توجد شهادة إعفاء ضريبي بعد. اطلب من مالك مساحة العمل تحميل واحدة.",
+        "expired": "انتهت صلاحية هذه الشهادة في {date}، لذا أصبحت الضريبة سارية مجددًا.",
+        "expiredRenew": "انتهت صلاحية هذه الشهادة في {date}، لذا أصبحت الضريبة سارية مجددًا. حمّل شهادة جديدة لتجديدها.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} حمّل إصدارًا جديدًا للمتابعة.",
+        "received": "تلقينا شهادتك. سنراجعها ونحدّث حالتها هنا.",
+        "refusedAlreadyUnderReview": "هناك شهادة قيد المراجعة بالفعل. سنحدّث حالتها هنا.",
+        "refusedForbidden": "لا يمكن سوى لمالك مساحة العمل تحميل شهادة.",
+        "status": {
+          "approved": "تمت الموافقة",
+          "declined": "مرفوض",
+          "expired": "منتهي الصلاحية",
+          "needs_changes": "يتطلب تغييرات",
+          "under_review": "قيد المراجعة"
+        },
+        "title": "الإعفاءات الضريبية",
+        "underReview": "أُرسلت في {date}. ستظل ضريبتك الحالية سارية حتى نوافق عليها.",
+        "uploadCertificate": "تحميل الشهادة",
+        "uploadNewCertificate": "تحميل شهادة جديدة",
+        "uploadNewVersion": "تحميل إصدار جديد"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "تجري إضافة أرصدتك. لن يتم تحصيل الرسوم منك مرة أخرى.",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "دعوة عضو",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} عضو بالفعل أو لديه دعوة معلّقة. | {emails} أعضاء بالفعل أو لديهم دعوات معلّقة.",
       "failedCount": "تعذر إرسال {count} دعوة. حاول مرة أخرى. | تعذر إرسال {count} دعوات. حاول مرة أخرى.",
       "invalidEmailCount": "{count} عنوان بريد إلكتروني غير صالح | {count} عناوين بريد إلكتروني غير صالحة",
       "invitedMessage": "تم إرسال دعوة إلى {emails} | تم إرسال دعوات إلى {emails}",
