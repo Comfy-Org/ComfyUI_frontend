@@ -71,7 +71,9 @@
       {{ t('queueStatus.noResults') }}
     </p>
 
-    <div class="mt-1 flex h-9 items-center px-1">
+    <!-- Reaches the card's edges, like the line in the open card. -->
+    <div class="-mx-1.5 mt-1.5 border-t border-border/50" aria-hidden />
+    <div class="-mb-1.5 flex h-11 items-center px-1">
       <Button
         variant="muted-textonly"
         size="sm"

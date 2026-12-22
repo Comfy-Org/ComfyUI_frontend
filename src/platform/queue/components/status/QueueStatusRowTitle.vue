@@ -1,5 +1,5 @@
 <template>
-  <!-- Its hit area covers the row; the stop button stays on top. -->
+  <!-- Its hit area covers the row; the eye and the stop button stay on top. -->
   <Button
     v-if="canvas"
     variant="inherit"
@@ -10,8 +10,6 @@
         isOnCanvas && 'cursor-default',
       )
     "
-    :tooltip="isOnCanvas ? '' : t('queueStatus.showOnCanvasTooltip')"
-    tooltip-side="left"
     :aria-label="t('queueStatus.showOnCanvas', { title })"
     :aria-pressed="isOnCanvas"
     data-testid="queue-status-row-canvas"

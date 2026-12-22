@@ -38,14 +38,24 @@
       {{ t('queueStatus.details') }}
     </Button>
     <div v-else class="flex shrink-0 items-center">
-      <span
+      <!-- Keyboard and screen readers use the row's title button instead. -->
+      <TextTooltip
         v-if="run.canvas === 'available'"
-        class="pointer-events-none flex size-8 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-        data-testid="queue-status-row-canvas-arrow"
-        aria-hidden
+        :text="t('queueStatus.showOnCanvasTooltip')"
+        side="left"
       >
-        <i class="icon-[lucide--arrow-right]" />
-      </span>
+        <Button
+          variant="muted-textonly"
+          size="icon"
+          class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground pointer-coarse:opacity-100"
+          data-testid="queue-status-row-canvas-eye"
+          tabindex="-1"
+          aria-hidden="true"
+          @click="emit('showOnCanvas')"
+        >
+          <i class="icon-[lucide--eye]" />
+        </Button>
+      </TextTooltip>
       <TextTooltip v-if="canCancel" :text="actionTooltip" side="left">
         <Button
           variant="muted-textonly"

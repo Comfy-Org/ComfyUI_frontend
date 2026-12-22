@@ -92,20 +92,19 @@ describe('QueueStatusRow', () => {
       name: 'Show Seedance shot on canvas',
     })
     expect(show).toHaveAttribute('aria-pressed', 'false')
-    expect(
-      screen.getByTestId('queue-status-row-canvas-arrow'),
-    ).toBeInTheDocument()
     await userEvent.click(show)
     expect(emitted('showOnCanvas')).toHaveLength(1)
+    await userEvent.click(screen.getByTestId('queue-status-row-canvas-eye'))
+    expect(emitted('showOnCanvas')).toHaveLength(2)
     await userEvent.click(screen.getByTestId('queue-status-row-cancel'))
-    expect(emitted('showOnCanvas')).toHaveLength(1)
+    expect(emitted('showOnCanvas')).toHaveLength(2)
     expect(emitted('cancel')).toHaveLength(1)
   })
 
   it('marks the run that the canvas shows', () => {
     renderRow(run('running', { canvas: 'shown', subtitle: '8% · 0:04' }))
     expect(screen.getByText('8% · 0:04 · On canvas')).toBeInTheDocument()
-    expect(screen.queryByTestId('queue-status-row-canvas-arrow')).toBeNull()
+    expect(screen.queryByTestId('queue-status-row-canvas-eye')).toBeNull()
     expect(screen.getByTestId('queue-status-row-canvas')).toHaveAttribute(
       'aria-pressed',
       'true',
