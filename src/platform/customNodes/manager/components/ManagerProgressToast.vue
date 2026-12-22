@@ -22,6 +22,7 @@ const { isRestarting, isRestartCompleted, applyChanges } = useApplyChanges()
 const isExpanded = ref(false)
 const activeTab = ref('installation')
 const failedCountAtRestart = ref(0)
+let toastSession = 0
 
 const tabs = computed(() => [
   {
@@ -166,21 +167,22 @@ whenever(
 whenever(() => !isExpanded.value, resetUserScrolling)
 
 function closeToast() {
+  toastSession++
   comfyManagerStore.resetTaskState()
   isRestartCompleted.value = false
   isExpanded.value = false
   failedCountAtRestart.value = 0
 }
 
-function closeToastUnlessTasksFailed() {
-  if (failedCountAtRestart.value) return
-  closeToast()
-}
-
 async function handleRestart() {
   failedCountAtRestart.value = comfyManagerStore.failedTasksIds.length
+  const session = toastSession
+  const closeUnlessTasksFailed = () => {
+    if (session !== toastSession || failedCountAtRestart.value) return
+    closeToast()
+  }
   try {
-    await applyChanges(closeToastUnlessTasksFailed)
+    await applyChanges(closeUnlessTasksFailed)
   } catch (err) {
     console.error('[ManagerProgressToast] Restart failed:', err)
   }
@@ -355,7 +357,7 @@ onBeforeUnmount(() => {
               {{ t('manager.applyChanges') }}
             </Button>
             <Button
-              v-if="!isRestartCompleted"
+              v-if="!isRestartCompleted || failedCountAtRestart"
               variant="muted-textonly"
               size="sm"
               class="rounded-full font-bold"

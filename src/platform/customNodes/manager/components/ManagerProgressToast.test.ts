@@ -657,8 +657,28 @@ it('keeps reporting failed tasks after the restart instead of closing', async ()
   ).toBeInTheDocument()
   expect(store.taskLogs).toHaveLength(1)
 
+  expect(screen.getByRole('button', { name: 'Expand' })).toBeVisible()
+
   await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
   expect(store.taskLogs).toHaveLength(0)
+})
+
+it('does not close a later batch when the restart timer fires after a manual close', async () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  renderToast()
+
+  const finishRestart = await applyChangesAndRestart()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Close' }))
+  store.taskLogs = [
+    { taskId: 'later', taskName: 'Installing another pack', logs: [] },
+  ]
+  finishRestart()
+
+  expect(store.taskLogs).toHaveLength(1)
 })
 
 it('closes after the restart when every task succeeded', async () => {
