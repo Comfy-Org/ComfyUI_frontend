@@ -45,6 +45,7 @@ import type { AssetPaginationOptions } from '@/platform/assets/services/assetSer
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
+  isLoadVaeModel,
   LOAD_VAE_NODE,
   VAE_APPROX_FOLDER,
 } from '@/platform/assets/utils/loadVaeModels'
@@ -540,6 +541,7 @@ export const useAssetsStore = defineStore('assets', () => {
       category: string,
       fetcher: (options: AssetPaginationOptions) => Promise<AssetResponse>,
       { restart = false }: ModelRefreshOptions = {},
+      accepts: (asset: AssetItem) => boolean = () => true,
     ): Promise<void> {
       if (!restart && pendingPromiseByCategory.has(category)) {
         return pendingPromiseByCategory.get(category)!
@@ -600,6 +602,7 @@ export const useAssetsStore = defineStore('assets', () => {
             }
 
             for (const asset of newAssets) {
+              if (!accepts(asset)) continue
               seenIds.add(asset.id)
               state.assets.set(asset.id, asset)
             }
@@ -715,6 +718,7 @@ export const useAssetsStore = defineStore('assets', () => {
         category,
         (opts) => assetService.getAssetsPageForNodeType(nodeType, opts),
         options,
+        nodeType === LOAD_VAE_NODE ? isLoadVaeModel : undefined,
       )
     }
 

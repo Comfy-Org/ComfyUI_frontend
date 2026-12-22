@@ -1,3 +1,6 @@
+import { getAssetFilename } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
 export const LOAD_VAE_NODE = 'VAELoader'
 export const VAE_APPROX_FOLDER = 'vae_approx'
 
@@ -14,6 +17,9 @@ const VIDEO_TAES = new Set([
   'taeh3',
 ])
 
-export function isLoadVaeVideoTae(filename: string): boolean {
-  return VIDEO_TAES.has(filename.replace(/\.[^.]+$/, ''))
+export function isLoadVaeModel(asset: AssetItem): boolean {
+  return (
+    !asset.tags.includes(VAE_APPROX_FOLDER) ||
+    VIDEO_TAES.has(getAssetFilename(asset).replace(/\.[^.]+$/, ''))
+  )
 }

@@ -38,7 +38,6 @@ import { st } from '@/i18n'
 import { ASSETS_SEED_FAST_COMPLETE_EVENT } from '@/platform/assets/constants/assetEvents'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
 import {
-  isLoadVaeVideoTae,
   LOAD_VAE_NODE,
   VAE_APPROX_FOLDER,
 } from '@/platform/assets/utils/loadVaeModels'
@@ -643,7 +642,7 @@ function createAssetService() {
     }
 
     const listsVideoTaes = nodeType === LOAD_VAE_NODE
-    const page = await handleAssetRequest(
+    return await handleAssetRequest(
       {
         includeTags: listsVideoTaes ? [MODELS_TAG] : [MODELS_TAG, category],
         anyTags: listsVideoTaes ? [category, VAE_APPROX_FOLDER] : undefined,
@@ -655,15 +654,6 @@ function createAssetService() {
       },
       `assets for ${nodeType}`,
     )
-    if (!listsVideoTaes) return page
-    return {
-      ...page,
-      assets: page.assets.filter(
-        (asset) =>
-          asset.tags.includes(category) ||
-          isLoadVaeVideoTae(getAssetFilename(asset)),
-      ),
-    }
   }
 
   /**

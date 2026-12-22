@@ -1578,29 +1578,11 @@ describe(assetService.getAssetsPageForNodeType, () => {
     expect(params.has('offset')).toBe(false)
   })
 
-  it('lists for Load VAE the vae files and the vae_approx files the node accepts', async () => {
-    const inFolder = (folder: string, name: string) =>
-      validAsset({ id: name, name, tags: ['models', folder] })
-    vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      buildAssetListResponse(
-        [
-          inFolder('vae', 'ae.safetensors'),
-          inFolder('vae_approx', 'taeh3.safetensors'),
-          inFolder('vae_approx', 'lighttaew2_1.safetensors'),
-          inFolder('vae_approx', 'taew2_1.safetensors'),
-        ],
-        { hasMore: true, nextCursor: 'cursor-1' },
-      ),
-    )
+  it('asks for the vae and vae_approx folders for Load VAE', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(buildAssetListResponse([]))
 
-    const page = await assetService.getAssetsPageForNodeType('VAELoader')
+    await assetService.getAssetsPageForNodeType('VAELoader')
 
-    expect(page.assets.map((a) => a.name)).toEqual([
-      'ae.safetensors',
-      'taeh3.safetensors',
-      'lighttaew2_1.safetensors',
-    ])
-    expect(page.next_cursor).toBe('cursor-1')
     const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('models')

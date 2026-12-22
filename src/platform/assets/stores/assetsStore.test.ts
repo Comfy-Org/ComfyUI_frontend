@@ -569,9 +569,41 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       })
 
+    it('lists for Load VAE only the files it accepts, past a page with none', async () => {
+      const store = useAssetsStore()
+      const file = (folder: string, name: string) => ({
+        ...createMockAsset(name, ['models', folder]),
+        name,
+        loader_path: name,
+      })
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce({
+          ...makePage([file('vae_approx', 'taew2_1.safetensors')]),
+          has_more: true,
+          next_cursor: 'page-2',
+        })
+        .mockResolvedValueOnce(
+          makePage([
+            file('vae', 'ae.safetensors'),
+            file('vae_approx', 'taeh3.safetensors'),
+          ]),
+        )
+
+      await store.updateModelsForNodeType('VAELoader')
+
+      expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+        'ae.safetensors',
+        'taeh3.safetensors',
+      ])
+    })
+
     it('refreshes the Load VAE list when a vae_approx download completes', async () => {
       const store = useAssetsStore()
-      const taeh3 = createMockAsset('taeh3', ['models', 'vae_approx'])
+      const taeh3 = {
+        ...createMockAsset('taeh3', ['models', 'vae_approx']),
+        name: 'taeh3.safetensors',
+        loader_path: 'taeh3.safetensors',
+      }
       vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(makePage([]))
       vi.mocked(assetService.getAssetsPageForNodeType)
         .mockResolvedValueOnce(makePage([]))
