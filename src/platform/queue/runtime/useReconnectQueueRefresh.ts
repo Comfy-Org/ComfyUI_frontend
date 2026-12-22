@@ -279,8 +279,6 @@ export function useReconnectQueueRefresh() {
       followedIds.add(executionStore.activeJobId)
     }
     const followed = [...followedIds]
-    // Nothing to reconcile: on cloud, a reconnect wave after an ingest rollout
-    // would otherwise refetch the job list (and its COUNT query) per browser.
     if (isCloud && followed.length === 0) return
     await queueStore.updateFresh()
     const activeJobIds = new Set([
