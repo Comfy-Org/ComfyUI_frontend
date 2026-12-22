@@ -7,6 +7,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { OutsideClient } from './outsideAgentClients'
 import { isNodeInView } from './outsideAgentEditGeometry'
 import { useOutsideAgentEditStore } from './outsideAgentEditStore'
+import { useOutsideAgentTabActivity } from './useOutsideAgentTabActivity'
 
 /**
  * Applies an outside client's edit to the open graph and marks the node it
@@ -18,6 +19,7 @@ import { useOutsideAgentEditStore } from './outsideAgentEditStore'
 export function useOutsideAgentEditApplier() {
   const canvasStore = useCanvasStore()
   const editStore = useOutsideAgentEditStore()
+  const tabActivity = useOutsideAgentTabActivity()
 
   function openCanvas(): LGraphCanvas | null {
     const canvas = canvasStore.canvas
@@ -26,6 +28,7 @@ export function useOutsideAgentEditApplier() {
 
   function mark(canvas: LGraphCanvas, client: OutsideClient, nodeId: NodeId) {
     canvas.setDirty(true, true)
+    tabActivity.noteEditOnActiveTab(client)
     editStore.markEdit(
       { client, nodeId },
       { offscreen: !isNodeInView(canvas, nodeId) },

@@ -2,13 +2,16 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { shallowRef } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { blankGraph } from '@/scripts/defaultGraph'
 
 import type { OutsideClient } from './outsideAgentClients'
 import { resolveOutsideClient } from './outsideAgentClients'
 import { visibleScreenRect } from './outsideAgentEditGeometry'
 import { useOutsideAgentEditStore } from './outsideAgentEditStore'
 import { useOutsideAgentEditApplier } from './useOutsideAgentEditApplier'
+import { useOutsideAgentTabActivity } from './useOutsideAgentTabActivity'
 
 /** Prototype only: `?outsideAgentDemo` turns on the fake outside client. */
 export const isOutsideAgentDemoEnabled = () =>
@@ -34,14 +37,24 @@ export function demoClient(key = demoClientKey): OutsideClient {
 }
 const STEP_GAP_MS = 1800
 
-export type DemoStep = 'add' | 'move' | 'widget' | 'link' | 'offscreen'
+export type DemoStep =
+  | 'add'
+  | 'move'
+  | 'widget'
+  | 'link'
+  | 'offscreen'
+  | 'backgroundTab'
 export const DEMO_STEPS: DemoStep[] = [
   'add',
   'move',
   'widget',
   'link',
   'offscreen',
+  'backgroundTab',
 ]
+
+const BACKGROUND_TAB_NAME = 'Portrait upscale.json'
+const BACKGROUND_EDITS = 3
 
 interface Undo {
   added: NodeId[]
@@ -57,11 +70,14 @@ export function useOutsideAgentDemo() {
   const canvasStore = useCanvasStore()
   const editStore = useOutsideAgentEditStore()
   const applier = useOutsideAgentEditApplier()
+  const workflowStore = useWorkflowStore()
+  const tabActivity = useOutsideAgentTabActivity()
   const client = shallowRef(demoClient())
   const playing = shallowRef(false)
   const lastStep = shallowRef<DemoStep | null>(null)
   let undo: Undo = { added: [], moved: [], widgets: [] }
   let scaleNodeId: NodeId | null = null
+  let backgroundPath: string | null = null
 
   const graph = () => canvasStore.canvas?.graph
   const byType = (type: string): LGraphNode | undefined =>
@@ -73,6 +89,16 @@ export function useOutsideAgentDemo() {
     lastStep.value = step
     const decode = byType('VAEDecode')
     switch (step) {
+      case 'backgroundTab': {
+        // Prototype only: the client edits a workflow open in another tab.
+        // The tab shows it; the demo doesn't change that workflow's graph.
+        const path = ensureBackgroundTab()
+        for (let i = 0; i < BACKGROUND_EDITS; i++) {
+          tabActivity.noteEdit(path, client.value)
+          await new Promise((resolve) => setTimeout(resolve, 700))
+        }
+        return
+      }
       case 'add': {
         if (!decode) return
         const node = applier.addNode(client.value, 'ImageScaleBy', [
@@ -147,9 +173,25 @@ export function useOutsideAgentDemo() {
     }
   }
 
+  /** Opens a second workflow behind the current one, once. */
+  function ensureBackgroundTab(): string {
+    const existing = workflowStore.openWorkflows.find(
+      (w) => w.path === backgroundPath,
+    )
+    if (existing) return existing.path
+    const workflow = workflowStore.createNewTemporary(
+      BACKGROUND_TAB_NAME,
+      structuredClone(blankGraph),
+    )
+    workflowStore.openWorkflowsInBackground({ right: [workflow.path] })
+    backgroundPath = workflow.path
+    return workflow.path
+  }
+
   async function play() {
     if (playing.value) return
     reset()
+    ensureBackgroundTab()
     playing.value = true
     try {
       for (const step of DEMO_STEPS) {
@@ -190,5 +232,14 @@ export function useOutsideAgentDemo() {
     client.value = demoClient(key)
   }
 
-  return { play, reset, runStep, setClient, playing, lastStep, client }
+  return {
+    play,
+    reset,
+    runStep,
+    setClient,
+    ensureBackgroundTab,
+    playing,
+    lastStep,
+    client,
+  }
 }

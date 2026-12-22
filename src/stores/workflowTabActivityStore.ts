@@ -18,9 +18,20 @@ export const useWorkflowTabActivityStore = defineStore(
     const creatingTab = ref(false)
     const unseenModifiedPaths = ref<Set<string>>(new Set())
     const waitingEditPaths = shallowRef<ReadonlySet<string>>(new Set())
+    /** Paths an outside client (an MCP client) is editing right now. */
+    const outsideEditingPaths = shallowRef<ReadonlySet<string>>(new Set())
+    /**
+     * The outside client's name per path, so tab text can name it. Kept while
+     * the tab is busy or has unseen changes from that client.
+     */
+    const clientLabels = shallowRef<ReadonlyMap<string, string>>(new Map())
 
     const editingPaths = computed(
-      () => new Set(agentTurnTabs.value.map(({ path }) => path)),
+      () =>
+        new Set([
+          ...agentTurnTabs.value.map(({ path }) => path),
+          ...outsideEditingPaths.value,
+        ]),
     )
     const awaitingApprovalPaths = computed(
       () =>
@@ -39,6 +50,26 @@ export const useWorkflowTabActivityStore = defineStore(
       waitingEditPaths.value = new Set(paths)
     }
 
+    function setOutsideClientEditing(
+      path: string,
+      clientLabel: string,
+      editing: boolean,
+    ): void {
+      const paths = new Set(outsideEditingPaths.value)
+      if (editing) paths.add(path)
+      else paths.delete(path)
+      outsideEditingPaths.value = paths
+      clientLabels.value = new Map(clientLabels.value).set(path, clientLabel)
+    }
+
+    function forgetClientLabel(path: string): void {
+      if (!clientLabels.value.has(path) || outsideEditingPaths.value.has(path))
+        return
+      const labels = new Map(clientLabels.value)
+      labels.delete(path)
+      clientLabels.value = labels
+    }
+
     function setCreating(creating: boolean): void {
       creatingTab.value = creating
     }
@@ -49,12 +80,15 @@ export const useWorkflowTabActivityStore = defineStore(
 
     function markSeen(path: string): void {
       unseenModifiedPaths.value.delete(path)
+      forgetClientLabel(path)
     }
 
     function pruneClosed(openPaths: string[]): void {
       const open = new Set(openPaths)
       for (const path of unseenModifiedPaths.value)
         if (!open.has(path)) unseenModifiedPaths.value.delete(path)
+      for (const path of clientLabels.value.keys())
+        if (!open.has(path)) forgetClientLabel(path)
     }
 
     function clearAgentActivity(): void {
@@ -70,7 +104,9 @@ export const useWorkflowTabActivityStore = defineStore(
       creatingTab,
       unseenModifiedPaths,
       waitingEditPaths,
+      clientLabels,
       setAgentTurnTabs,
+      setOutsideClientEditing,
       setWaitingEditPaths,
       setCreating,
       markModified,

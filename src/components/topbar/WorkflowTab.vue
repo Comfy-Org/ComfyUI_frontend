@@ -92,6 +92,7 @@
     :thumbnail-url="thumbnailUrl"
     :is-active-tab="isActiveTab"
     :statuses="popoverStatuses"
+    :agent-name="statusSignals.agentName"
   />
 </template>
 
@@ -124,7 +125,7 @@ import type { WorkflowMenuItem } from '@/types/workflowMenuItem'
 
 import WorkflowTabPopover from './WorkflowTabPopover.vue'
 import {
-  TAB_POPOVER_STATUS_I18N_KEYS,
+  tabPopoverStatusText,
   resolvePrimaryTabStatus,
   resolveTabPopoverStatuses,
 } from './workflowTabStatus'
@@ -233,6 +234,7 @@ const statusSignals = computed(() => {
     editWaiting: tabActivity.waitingEditPaths.has(path),
     workflowStatus: workflowStatus.value,
     unsaved: shouldShowUnsavedIndicator.value,
+    agentName: tabActivity.clientLabels.get(path),
   }
 })
 
@@ -247,7 +249,9 @@ const popoverStatuses = computed(() =>
 const popoverStatusDescription = computed(() =>
   popoverStatuses.value.length > 0
     ? popoverStatuses.value
-        .map((status) => t(TAB_POPOVER_STATUS_I18N_KEYS[status]))
+        .map((status) =>
+          tabPopoverStatusText(t, status, statusSignals.value.agentName),
+        )
         .join(', ')
     : undefined,
 )

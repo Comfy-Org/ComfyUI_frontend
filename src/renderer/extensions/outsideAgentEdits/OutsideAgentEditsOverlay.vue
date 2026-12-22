@@ -63,11 +63,13 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { usePreferredReducedMotion, useRafFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 
 import type { OutsideClient } from './outsideAgentClients'
 import type { EdgeSide, ScreenRect } from './outsideAgentEditGeometry'
@@ -85,6 +87,17 @@ const settingStore = useSettingStore()
 const editStore = useOutsideAgentEditStore()
 const { marks, unseen } = storeToRefs(editStore)
 const motionPreference = usePreferredReducedMotion()
+
+// Opening a tab clears its unseen dot, as for Comfy Agent. Comfy Agent's own
+// tracker only runs while the agent is on; outside clients don't need it.
+const workflowStore = useWorkflowStore()
+const tabActivity = useWorkflowTabActivityStore()
+watch(
+  () => workflowStore.activeWorkflow?.path,
+  (path) => {
+    if (path !== undefined) tabActivity.markSeen(path)
+  },
+)
 
 const reduced = computed(
   () =>
