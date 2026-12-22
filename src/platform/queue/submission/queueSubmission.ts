@@ -38,6 +38,7 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import {
   currentProjectId,
   isAbortError,
@@ -619,6 +620,9 @@ export class QueueSubmission {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
                 promptId: submission?.promptId,
+                workflowPath: isCloud
+                  ? lineageWorkflowPath(queuedWorkflow)
+                  : undefined,
               },
             )
             const responseReceivedAt = performance.now()

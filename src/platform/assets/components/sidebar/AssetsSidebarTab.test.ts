@@ -174,6 +174,7 @@ function renderTab({
   realTemplate = false,
   realList = false,
   sortable = false,
+  searchable = false,
   realModal = false,
 } = {}) {
   return render(AssetsSidebarTab, {
@@ -195,7 +196,14 @@ function renderTab({
                 template:
                   "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>",
               }
-            : true,
+            : searchable
+              ? {
+                  props: ['searchQuery'],
+                  emits: ['update:searchQuery'],
+                  template:
+                    '<input aria-label="Search" :value="searchQuery" @input="$emit(\'update:searchQuery\', $event.target.value)" />',
+                }
+              : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -723,6 +731,200 @@ describe('AssetsSidebarTab asset details modal', () => {
     ).toEqual([['input', 'asc']])
   })
 
+  describe('searching', () => {
+    const searchBox = () => screen.getByRole('textbox', { name: 'Search' })
+
+    function mockServer() {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async () =>
+          Response.json({ assets: [], total: 0, has_more: false }),
+        )
+      const requests = () =>
+        fetchApi.mock.calls.map(([url]) => {
+          const { searchParams } = new URL(url, 'http://localhost')
+          return [
+            searchParams.get('tags_any'),
+            searchParams.get('name_contains'),
+          ]
+        })
+      return { fetchApi, requests }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+    })
+
+    it('sends one trimmed request once typing pauses, and lists the store again as soon as the search is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+
+      await fireEvent.update(searchBox(), 'c')
+      await vi.advanceTimersByTimeAsync(200)
+      await fireEvent.update(searchBox(), ' cat ')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(requests()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(150)
+      expect(requests()).toEqual([['output,temp', 'cat']])
+      expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+
+      await fireEvent.update(searchBox(), '')
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it('drops the selection when a search starts and when it is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer()
+      renderTab({ searchable: true })
+      const { clearSelection } = vi
+        .mocked(useAssetSelection)
+        .mock.results.at(-1)!.value
+      vi.mocked(clearSelection).mockClear()
+
+      await fireEvent.update(searchBox(), 'cat')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(clearSelection).toHaveBeenCalledTimes(1)
+
+      await fireEvent.update(searchBox(), '')
+      expect(clearSelection).toHaveBeenCalledTimes(2)
+    })
+
+    it('closes an open context menu when the search changes', async () => {
+      enableFlags('assets', 'asset_management')
+      const job_id = '11111111-1111-4111-8111-111111111111'
+      useAssetsStore().outputAssets.items = [{ ...folderAsset, id: job_id }]
+      mockServer().fetchApi.mockImplementation(async () =>
+        Response.json({
+          assets: [{ ...folderAsset, name: 'found.png', job_id }],
+          total: 1,
+          has_more: false,
+        }),
+      )
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      expect(await screen.findByRole('menu')).toBeVisible()
+
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(await screen.findByText('found.png')).toBeVisible()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+
+    it('sends nothing when a folder is opened before typing pauses', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), 'multi')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
+    it('sends nothing for a blank search', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), '   ')
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
+    it.for([
+      { state: 'applied', typedFor: 400 },
+      { state: 'still waiting for typing to pause', typedFor: 100 },
+    ])(
+      'opens the other tab without a search that is $state',
+      async ({ typedFor }) => {
+        enableFlags('assets', 'asset_management')
+        const { fetchApi, requests } = mockServer()
+        const { inputAssets } = useAssetsStore()
+        const reload = vi
+          .spyOn(inputAssets, 'invalidate')
+          .mockResolvedValue(undefined)
+        renderTab({ searchable: true, realTemplate: true })
+        await fireEvent.update(searchBox(), 'cat')
+        await vi.advanceTimersByTimeAsync(typedFor)
+        fetchApi.mockClear()
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(searchBox()).toHaveValue('')
+        expect(requests().map(([, search]) => search)).not.toContain('cat')
+        expect(reload).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('searches an open folder in the browser and drops the search when leaving it', async () => {
+      enableFlags('assets', 'asset_management')
+      const { fetchApi, requests } = mockServer()
+      fetchApi.mockImplementation(async () =>
+        Response.json({ assets: [folderAsset], total: 1, has_more: false }),
+      )
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'cat', name: 'cat.png' },
+        { ...folderAsset, id: 'dog', name: 'dog.png' },
+      ])
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toEqual([['output,temp', 'multi']])
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await fireEvent.update(searchBox(), 'dog')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(screen.getByText('dog.png')).toBeVisible()
+      expect(screen.queryByText('cat.png')).not.toBeInTheDocument()
+      expect(requests()).toHaveLength(1)
+
+      await fireEvent.update(searchBox(), '')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to all assets' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toHaveLength(1)
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it.for([['assets'], ['asset_management']])(
+      'searches the loaded assets in the browser with only %s on',
+      async ([flag]) => {
+        enableFlags(flag)
+        const { requests } = mockServer()
+        useAssetsStore().outputAssets.items = [
+          folderAsset,
+          { ...folderAsset, id: 'forest', name: 'forest.png' },
+        ]
+        renderTab({ searchable: true })
+
+        await fireEvent.update(searchBox(), 'forrest')
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(screen.getByText('forest.png')).toBeVisible()
+        expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+        expect(requests().map(([, search]) => search)).not.toContain('forrest')
+      },
+    )
+  })
+
   it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
     enableFlags('asset_management')
     const { outputAssets } = useAssetsStore()
@@ -911,13 +1113,52 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(deleteAssets).toHaveBeenCalledOnce()
   })
 
-  it('keeps the lightbox when asset management is off', async () => {
+  it('keeps the lightbox when asset management and lineage are off', async () => {
+    distribution.isCloud = true
     enableFlags('assets')
 
     await openFirstAsset('photo.png')
 
     expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  describe('with only lineage on', () => {
+    beforeEach(() => {
+      distribution.isCloud = true
+      enableFlags('assets', 'lineage_panel_enabled')
+    })
+
+    it.for([
+      'photo.png',
+      'clip.mp4',
+      'voice.flac',
+      'notes.txt',
+      'robot.glb',
+      'sky.exr',
+    ])('opens %s in the details modal', async (name) => {
+      await openFirstAsset(name)
+
+      expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(name)
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+      expect(openHdrViewer).not.toHaveBeenCalled()
+    })
+
+    it('opens nothing for a file no viewer shows', async () => {
+      await openFirstAsset('archive.zip')
+
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+    })
+
+    it('loads the next page of the list from the modal', async () => {
+      const { outputAssets } = useAssetsStore()
+      outputAssets.hasMore = true
+
+      await openFirstAsset('photo.png')
+
+      await vi.waitFor(() => expect(outputAssets.loadMore).toHaveBeenCalled())
+    })
   })
 
   it('opens an HDR image in the details modal, and its viewer from Controls', async () => {

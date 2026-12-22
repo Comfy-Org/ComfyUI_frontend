@@ -40,6 +40,7 @@ import {
 import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
 
 import ComposerSkillReference from './ComposerSkillReference.vue'
+import { focusPromptView } from './focusPromptView'
 import InlineAssetReference from './InlineAssetReference.vue'
 import InlineErrorReference from './InlineErrorReference.vue'
 import InlineNodeReference from './InlineNodeReference.vue'
@@ -304,7 +305,7 @@ function removeReference(
   const position = getPos()
   if (position === undefined) return
   editor.dispatch(deleteReference(editor.state, position, node))
-  editor.focus()
+  focusPromptView(editor)
 }
 
 function componentNodeView(dom: HTMLElement, vnode: VNode) {
@@ -431,7 +432,7 @@ function focusRequestedCaret(): void {
       .setSelection(TextSelection.create(view.state.doc, caret))
       .scrollIntoView(),
   )
-  view.focus()
+  focusPromptView(view)
   emit('caretRequestHandled')
 }
 
@@ -626,7 +627,7 @@ watch(
         ),
       )
       if (caret !== undefined) {
-        view.focus()
+        focusPromptView(view)
         emit('caretRequestHandled')
       }
       emit('selectionChange')
@@ -741,7 +742,7 @@ function captureInsertion(from?: number, to?: number) {
           .setSelection(TextSelection.create(transaction.doc, afterChip + 1))
           .scrollIntoView(),
       )
-      view.focus()
+      focusPromptView(view)
     },
     cancel: () => insertions.delete(insertion),
   }
@@ -777,7 +778,7 @@ function selectSkill(
   for (const offset of previous.reverse())
     transaction.delete(offset, offset + 1)
   view.dispatch(transaction.scrollIntoView())
-  view.focus()
+  focusPromptView(view)
   return true
 }
 
@@ -786,13 +787,15 @@ defineExpose({
     view
       ? promptInsertionPoint(view.state.doc, view.state.selection.head)
       : { textOffset: 0, referenceIndex: 0 },
-  focus: () => view?.focus(),
+  focus: () => {
+    if (view) focusPromptView(view)
+  },
   focusAtEnd: () => {
     if (!view) return
     view.dispatch(
       view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)),
     )
-    view.focus()
+    focusPromptView(view)
   },
   selection,
   insertText,

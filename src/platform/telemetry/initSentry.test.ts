@@ -425,3 +425,17 @@ it('reports a browser host and unknown platform when neither is exposed', () => 
     },
   })
 })
+
+it('tags cloud Sentry events with the RUM session, not local ones', () => {
+  const cloudEvent = initOptions(true).beforeSend!(
+    fromPartial({ exception: { values: [] } }),
+    {},
+  ) as Event
+  expect(cloudEvent.tags).toHaveProperty('rum_session_id')
+
+  const localEvent = initOptions(false).beforeSend!(
+    fromPartial({ exception: { values: [] } }),
+    {},
+  ) as Event | null
+  expect(localEvent?.tags?.rum_session_id).toBeUndefined()
+})

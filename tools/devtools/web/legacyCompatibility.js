@@ -52,10 +52,36 @@ function legacyWidget(node, inputName, _inputData) {
   return { widget }
 }
 
+function overdrawWidget(node, inputName, _inputData) {
+  if (!node.widgets) node.widgets = []
+  const widget = {
+    draw: function (ctx, _node, widget_width, y) {
+      ctx.fillStyle = '#ff00ff'
+      ctx.fillRect(-6, y - 6, 12, 12)
+      ctx.fillRect(widget_width - 6, y - 6, 12, 12)
+    },
+    mouse: function countPresses(event) {
+      if (event.type === 'pointerdown') this.value++
+      return true
+    },
+    computeSize: () => [200, 40],
+    name: inputName,
+    options: { overdraw: 8 },
+    type: 'DEVTOOLS.OVERDRAWWIDGET',
+    value: 0,
+    y: 0,
+  }
+  node.widgets.push(widget)
+  return { widget }
+}
+
 app.registerExtension({
   name: 'DevTools.LegacyCompatibility',
   async getCustomWidgets() {
-    return { DEVTOOLSLEGACYWIDGET: legacyWidget }
+    return {
+      DEVTOOLSLEGACYWIDGET: legacyWidget,
+      DEVTOOLSOVERDRAWWIDGET: overdrawWidget,
+    }
   },
   nodeCreated(node) {
     switch (node.comfyClass) {
