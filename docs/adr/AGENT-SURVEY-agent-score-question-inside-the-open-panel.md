@@ -37,7 +37,7 @@ the Agent, in place of a sampled Typeform pop-up.
 - Sampled Typeform pop-up. Rejected: an external form over the canvas is a
   bigger interruption, and the panel auto-open complaints were about exactly
   that kind of surprise.
-- Holding the pushed-message slot (ADR-MESSAGING-ARBITER-0176). Not used:
+- Holding the pushed-message slot (ADR-MESSAGING-ARBITER-floating-surveys-hold-the-pushed-slot). Not used:
   the card is not a floating push; it only renders inside a panel the person
   already has open, like the other composer notices.
 - Excluding everyone who ever closed the panel. Rejected: nearly every
