@@ -4271,6 +4271,7 @@
       "billingAddress": {
         "title": "Update your billing address",
         "body": "We need a valid billing address to calculate tax on your next invoice.",
+        "autoTopUpSkippedBody": "We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.",
         "action": "Update billing address",
         "updated": "Your billing address is updated.",
         "openFailed": "Couldn't open your billing profile. Try again."
