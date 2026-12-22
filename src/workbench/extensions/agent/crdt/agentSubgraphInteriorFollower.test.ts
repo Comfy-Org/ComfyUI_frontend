@@ -648,6 +648,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.instance.subgraph.nodes).toHaveLength(2)
   })
 
+  it('routes an edit after the echo of a local add to that same node, with no duplicate', () => {
+    const state = startFollower()
+    const original = interiorOf(state)
+    const added = LiteGraph.createNode('interior-node')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: 50,
+        widget: 'detail',
+        value: 99,
+        path: ['1', '50'],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
+    expect(added.widgets?.map((w) => w.value)).toEqual([55, 99])
+    expect(
+      Object.fromEntries(
+        (original.widgets ?? []).map((w) => [w.name, w.value]),
+      ),
+    ).toEqual({ value: 1, detail: 10 })
+  })
+
   it('does not bring back an interior node this tab removed on an unrelated definition change', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
