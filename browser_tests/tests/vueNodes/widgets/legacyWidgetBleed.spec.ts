@@ -6,16 +6,15 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
 import { screenPixelAt } from '@e2e/fixtures/utils/screenPixel'
 
-const magentaPixel = [
-  expect.closeTo(255, -1),
-  expect.closeTo(0, -1),
-  expect.closeTo(255, -1),
-  255,
-]
-
 test('@vue-nodes @widget a widget that asks for overdraw shows it past its row corners, and App Mode does not scroll sideways', async ({
   comfyPage,
 }) => {
+  const magentaPixel = [
+    expect.closeTo(255, -1),
+    expect.closeTo(0, -1),
+    expect.closeTo(255, -1),
+    255,
+  ]
   await comfyPage.nodeOps.clearGraph()
   const probe = await comfyPage.nodeOps.addNode(
     'DevToolsNodeWithOverdrawLegacyWidget',

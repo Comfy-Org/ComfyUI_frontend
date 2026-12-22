@@ -353,12 +353,14 @@ class NodeWithPreAttachLegacyWidgets:
 class NodeWithOverdrawLegacyWidget:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {}}
+        return {
+            "required": { "marker": ("INT", { "widgetType": "DEVTOOLSOVERDRAWWIDGET" }) }
+        }
 
     RETURN_TYPES = ()
     FUNCTION = "node_with_overdraw_legacy_widget"
     CATEGORY = "DevTools"
-    DESCRIPTION = "A node whose web extension adds a legacy widget that asks for overdraw"
+    DESCRIPTION = "A node with a legacy widget that asks for overdraw"
 
     def node_with_overdraw_legacy_widget(self):
         return ()
