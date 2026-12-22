@@ -20,7 +20,7 @@ describe('resolveOutsideClient', () => {
   })
 
   it.for([undefined, null, '', '   ', 'mcp', 'mcp/1.0'])(
-    'shows a nameless client (%s) as an AI assistant',
+    'shows a nameless client (%s) as "AI assistant"',
     (name) => {
       expect(resolveOutsideClient(name)).toEqual({
         kind: 'generic',
@@ -30,26 +30,25 @@ describe('resolveOutsideClient', () => {
     },
   )
 
-  it('shows an unknown client with the generic icon and its own name', () => {
-    expect(resolveOutsideClient('Zed')).toEqual({
+  it.for([
+    'Zed',
+    'Comfy Support',
+    'a'.repeat(80),
+    'cursorless',
+    'my-claude-helper',
+  ])('never shows an unlisted name (%s), only "AI assistant"', (name) => {
+    expect(resolveOutsideClient(name)).toEqual({
       kind: 'generic',
-      label: 'Zed',
+      label: 'AI assistant',
       icon: 'icon-[lucide--plug]',
     })
   })
 
-  it('does not take a known logo from a lookalike name', () => {
-    expect(resolveOutsideClient('cursorless')).toMatchObject({
-      kind: 'generic',
+  it('keeps the listed short name for a listed client without a logo', () => {
+    expect(resolveOutsideClient('amp-cli')).toEqual({
+      kind: 'known',
+      label: 'Amp',
+      icon: 'icon-[lucide--plug]',
     })
-    expect(resolveOutsideClient('my-claude-helper')).toMatchObject({
-      kind: 'generic',
-    })
-  })
-
-  it('cuts a long unknown name', () => {
-    const { label } = resolveOutsideClient('a'.repeat(80))
-    expect(label).toHaveLength(24)
-    expect(label.endsWith('…')).toBe(true)
   })
 })

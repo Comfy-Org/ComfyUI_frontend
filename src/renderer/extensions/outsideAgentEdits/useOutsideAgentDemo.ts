@@ -32,7 +32,7 @@ const demoClientKey =
 
 /**
  * `?outsideAgentDemo=none` plays a client that sends no name. Any other value
- * (e.g. `?outsideAgentDemo=Zed`) plays as an unknown client with that name.
+ * (e.g. `?outsideAgentDemo=Zed`) plays as an unlisted client sending that name.
  */
 export function demoClient(key = demoClientKey): OutsideClient {
   const lower = key.toLowerCase()

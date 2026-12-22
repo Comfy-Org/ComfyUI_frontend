@@ -5,8 +5,8 @@ import { t } from '@/i18n'
  *
  * `clientInfo.name` is self-reported, often missing and never verified, so
  * only names on Cloud MCP's normalized client list (the one used for
- * analytics, `normalizeClientFamily` in comfy-cloud-mcp-server) get a logo and
- * a short name. Every other client gets the generic badge.
+ * analytics, `normalizeClientFamily` in comfy-cloud-mcp-server) are shown,
+ * using the list's short name. Every other client gets the generic badge.
  */
 export interface OutsideClient {
   /** Known product, or `generic` for unknown and nameless clients. */
@@ -19,15 +19,12 @@ export interface OutsideClient {
 /** Same plug as the "Other" tile in MCP Settings. Not the sparkle: that is Comfy Agent's. */
 const GENERIC_ICON = 'icon-[lucide--plug]'
 
-/** The longest raw name an unknown client may show before it is cut. */
-const MAX_UNKNOWN_LABEL_LENGTH = 24
-
 /** Same cap Cloud MCP puts on a raw name before matching it. */
 const MAX_CLIENT_NAME_LENGTH = 256
 
 /**
  * Cloud MCP's client families, in the same order and with the same name rules.
- * Families without a mark in the icon set yet show the plug with their name.
+ * Families without a mark in the icon set yet show the plug with their listed name.
  * `ComfyUI Agent` (`local-agent-mode-*`) is left out: it is Comfy Agent, which
  * has its own UI, so it never reaches this badge as an outside client.
  */
@@ -125,35 +122,20 @@ function stripProxySuffix(raw: string): string {
   return (match ? match[1] : safe).trim()
 }
 
-/** A nameless client: no name, a blank one, or the bare `mcp` token. */
-function isNameless(base: string): boolean {
-  const lower = base.toLowerCase()
-  return lower === '' || lower === 'mcp' || /^mcp[/\s]/.test(lower)
-}
-
-function genericClient(label: string): OutsideClient {
-  return { kind: 'generic', label, icon: GENERIC_ICON }
-}
-
-/** Shortens an unknown client's own name so it can't stretch the badge. */
-function unknownLabel(base: string): string {
-  const clean = base.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()
-  return clean.length > MAX_UNKNOWN_LABEL_LENGTH
-    ? `${clean.slice(0, MAX_UNKNOWN_LABEL_LENGTH - 1).trimEnd()}…`
-    : clean
-}
-
-/** Maps an MCP client's `clientInfo.name` to the badge it gets on the canvas. */
+/**
+ * Maps an MCP client's `clientInfo.name` to the badge it gets on the canvas.
+ * Only names from Cloud MCP's list are ever shown: an unknown, blank or missing
+ * name gets the plug and "AI assistant", never the client's own text.
+ */
 export function resolveOutsideClient(
   name: string | null | undefined,
 ): OutsideClient {
-  const base = stripProxySuffix(name ?? '')
-  if (isNameless(base)) return genericClient(t('outsideAgentEdits.aiAssistant'))
-
-  const lower = base.toLowerCase()
+  const lower = stripProxySuffix(name ?? '').toLowerCase()
   const known = KNOWN_CLIENTS.find(({ matches }) => matches(lower))
   if (known) return { kind: 'known', label: known.label, icon: known.icon }
-
-  const label = unknownLabel(base)
-  return genericClient(label || t('outsideAgentEdits.aiAssistant'))
+  return {
+    kind: 'generic',
+    label: t('outsideAgentEdits.aiAssistant'),
+    icon: GENERIC_ICON,
+  }
 }
