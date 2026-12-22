@@ -228,11 +228,11 @@ test.describe(
       { change: 'removed', expected: null },
       {
         change: 'reordered',
-        expected: [-10, 7, 'seed', 'INT', 'INT', expect.any(String)],
+        expected: [-10, 7, 'seed', 'INT', 'INT'],
       },
       {
         change: 'duplicated',
-        expected: [-10, 7, 'seed', 'INT', 'INT', seedId],
+        expected: [-10, 7, 'seed', 'INT', 'INT'],
       },
       { change: 'retyped', expected: null },
     ])
@@ -265,20 +265,12 @@ test.describe(
                     g.inputs[link.origin_slot]?.name,
                     g.inputs[link.origin_slot]?.type,
                     input.type,
-                    g.inputs[link.origin_slot]?.id,
                   ]
                 : null
             }, seedIds)
           }
           try {
-            expect(await source(a)).toEqual([
-              -10,
-              6,
-              'seed',
-              'INT',
-              'INT',
-              seedId,
-            ])
+            expect(await source(a)).toEqual([-10, 6, 'seed', 'INT', 'INT'])
             a.socket.rejectHumanBatches(1, { held: true })
             const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
             await expect(a.nodes.getNodeLocator(id)).toBeVisible()
@@ -312,8 +304,14 @@ test.describe(
             await expectConverged(host, tabs)
             expect(await Promise.all(tabs.map(source))).toEqual([
               expected,
-              [-10, 6, 'seed', 'INT', 'INT', seedId],
+              [-10, 6, 'seed', 'INT', 'INT'],
             ])
+            // Both candidates finish at slot 7 when connected to the widget.
+            const connectedId = await a.page.evaluate(() => {
+              const graph = window.app!.canvas.graph!
+              return graph.rootGraph.subgraphs.get(graph.id)!.inputs[7]?.id
+            })
+            expect(connectedId === seedId).toBe(change === 'duplicated')
           } finally {
             await close()
           }

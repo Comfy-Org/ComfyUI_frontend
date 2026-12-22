@@ -858,15 +858,10 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
 }
 
-// A slot index is local to the document. Connecting a widget can reorder live inputs.
-export function resolveBoundaryInput<
-  T extends { id: string; name: string; type: unknown },
->(
+function boundaryDeclarations(
   doc: Y.Doc,
   definitionId: string,
-  index: number,
-  slots: readonly T[],
-): T | undefined {
+): unknown[] | undefined {
   const root = definitionsMap(doc)
   if (!root) return
   let inputs: unknown[] | undefined
@@ -877,29 +872,50 @@ export function resolveBoundaryInput<
       inputs = readList(readField(definition, 'inputs'))
     }
   }
+  return inputs
+}
+
+interface BoundarySlot {
+  id: string
+  name: string
+  type: unknown
+}
+
+function uniqueReplacement<T extends BoundarySlot>(
+  inputs: unknown[],
+  slots: readonly T[],
+  name: string,
+  type: string,
+): T | undefined {
+  // Recreated inputs have fresh IDs. Never substitute a surviving namesake.
+  if (inputs.filter((input) => readField(input, 'name') === name).length !== 1)
+    return
+  const matches = slots.filter((slot) => slot.name === name)
+  return matches.length === 1 && matches[0].type === type
+    ? matches[0]
+    : undefined
+}
+
+// A slot index is local to the document. Connecting a widget can reorder live inputs.
+export function resolveBoundaryInput<T extends BoundarySlot>(
+  doc: Y.Doc,
+  definitionId: string,
+  index: number,
+  slots: readonly T[] = [],
+): T | undefined {
+  const inputs = boundaryDeclarations(doc, definitionId)
   if (!inputs) return
   const declaration = inputs[index]
   const name = readField(declaration, 'name')
   const type = readField(declaration, 'type')
   const id = readField(declaration, 'id')
   if (typeof name !== 'string' || typeof type !== 'string') return
-  if (typeof id === 'string' && id.length > 0) {
-    if (
-      inputs.some(
-        (other) => other !== declaration && readField(other, 'id') === id,
-      )
-    )
-      return
-    const matches = slots.filter((slot) => slot.id === id)
-    if (matches.length)
-      return matches.length === 1 && matches[0].type === type
-        ? matches[0]
-        : undefined
-  }
-  // Recreated inputs have fresh IDs. Never substitute a surviving namesake.
-  if (inputs.filter((input) => readField(input, 'name') === name).length !== 1)
+  if (typeof id !== 'string' || id.length === 0)
+    return uniqueReplacement(inputs, slots, name, type)
+  if (inputs.filter((input) => readField(input, 'id') === id).length !== 1)
     return
-  const matches = slots.filter((slot) => slot.name === name)
+  const matches = slots.filter((slot) => slot.id === id)
+  if (!matches.length) return uniqueReplacement(inputs, slots, name, type)
   return matches.length === 1 && matches[0].type === type
     ? matches[0]
     : undefined
