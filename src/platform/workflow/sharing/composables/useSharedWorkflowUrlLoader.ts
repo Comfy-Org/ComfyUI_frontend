@@ -1,5 +1,4 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -26,6 +25,7 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
+import { reportSharedWorkflowLoadFailure } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
@@ -135,11 +135,11 @@ export function useSharedWorkflowUrlLoader() {
       if (isSignedOutPreview()) rememberGuestShareFiles(payload.assets)
       return { action, payload }
     } catch (error) {
-      reportError(error, {
-        surface: 'platform',
-        errorType: 'error_loading_signed_out_shared_workflow',
-        context: { shareId },
-      })
+      reportSharedWorkflowLoadFailure(
+        error,
+        'error_loading_signed_out_shared_workflow',
+        shareId,
+      )
       toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
       return { action: 'cancel' }
     }

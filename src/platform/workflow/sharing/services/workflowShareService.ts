@@ -11,6 +11,7 @@ import {
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
 import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type {
   PublishPrefill,
@@ -20,21 +21,6 @@ import type {
 } from '@/platform/workflow/sharing/types/shareTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-
-class SharedWorkflowLoadError extends Error {
-  readonly status: number | null
-
-  constructor(status: number | null, message?: string) {
-    super(message ?? `Failed to load shared workflow: ${status ?? 'unknown'}`)
-    this.name = 'SharedWorkflowLoadError'
-    this.status = status
-  }
-
-  get isRetryable(): boolean {
-    if (this.status === null) return true
-    return this.status >= 500 || this.status === 408 || this.status === 429
-  }
-}
 
 function mapApiThumbnailType(
   value: 'image' | 'video' | 'image_comparison' | null | undefined,

@@ -23,6 +23,7 @@ import {
   takeGuestReturn,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -782,6 +783,32 @@ describe('useSharedWorkflowUrlLoader', () => {
       expect(
         vi.mocked(rememberGuestShareFiles).mock.invocationCallOrder[0],
       ).toBeLessThan(mockLoadGraphData.mock.invocationCallOrder[0])
+    })
+
+    it('reports an incomplete workflow read as a RUM warning only', async () => {
+      const error = new SharedWorkflowLoadError(
+        null,
+        'Failed to load shared workflow: network error',
+      )
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockRejectedValue(
+        error,
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      const loaded = await loadSharedWorkflowFromUrl()
+
+      expect(loaded).toBe('cancelled')
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        error,
+        expect.objectContaining({
+          errorType: 'error_loading_signed_out_shared_workflow',
+          level: 'warning',
+          sentryMode: 'never',
+        }),
+      )
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Failed to load shared workflow',
+      })
     })
 
     it('reports a failed workflow read once', async () => {
