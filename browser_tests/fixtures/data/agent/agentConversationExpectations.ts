@@ -15,6 +15,14 @@ export interface ExpectedTurn {
 }
 
 export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
+  // https://github.com/Comfy-Org/cloud/issues/22005#issuecomment-7926385591
+  // https://github.com/Comfy-Org/cloud/pull/24003
+  'agent-rec-failed-job-timing': [
+    {
+      text: "The job failed after 0.9 seconds with an alpha channel mismatch: a node received a 4-channel RGBA image when it expects 3-channel RGB. Why it failed: An image with transparency (alpha channel) reached a node that only accepts opaque RGB. The error shows the shape (64, 64, 4) — the 4 is the alpha channel. How to fix it: Insert a Split Image with Alpha node right before the node that's rejecting the image, and connect its IMAGE output (the RGB part without alpha) to that failing node. This strips the alpha channel and passes only the color data. The trace of which image input caused this would be in the workflow itself — check whether any of your loaders (node, node, node, or node) is consuming an uploaded file with an alpha channel, or whether an intermediate node generated the alpha. Without opening the workflow, I can't pinpoint the exact source, but the fix is the same either way. Would you like me to inspect the current workflow and add the Split Image with Alpha node in the right place?",
+      groups: [[{ label: 'Wait for job', count: 1, failed: true }]],
+    },
+  ],
   'repro/agent-load-image-layout': [
     {
       text: 'Done. The five populated image rows are arranged with room for their previews.',
