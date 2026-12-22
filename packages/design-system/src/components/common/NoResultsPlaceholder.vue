@@ -21,10 +21,9 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 
 const props = defineProps<{
   class?: string

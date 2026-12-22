@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
@@ -14,11 +14,11 @@ function renderLayout(props: Record<string, unknown> = {}) {
         hideLeftPanel: 'Hide left panel',
         showRightPanel: 'Show right panel',
         hideRightPanel: 'Hide right panel',
-        close: 'Close dialog'
+        close: 'Close dialog',
       },
-      ...props
+      ...props,
     },
-    slots: { header: () => h('div', 'header') }
+    slots: { header: () => h('div', 'header') },
   })
 }
 

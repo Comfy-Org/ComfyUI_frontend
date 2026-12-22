@@ -350,6 +350,36 @@ class NodeWithPreAttachLegacyWidgets:
         return ()
 
 
+class NodeWithOverdrawLegacyWidget:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": { "marker": ("INT", { "widgetType": "DEVTOOLSOVERDRAWWIDGET" }) }
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_overdraw_legacy_widget"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node with a legacy widget that asks for overdraw"
+
+    def node_with_overdraw_legacy_widget(self):
+        return ()
+
+
+class NodeWithUnresolvedDuplicateWidgets:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}}
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_unresolved_duplicate_widgets"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node whose web extension adds widgets for a duplicate-name collision"
+
+    def node_with_unresolved_duplicate_widgets(self):
+        return ()
+
+
 class NodeWithComparerWidget:
     @classmethod
     def INPUT_TYPES(cls):
@@ -441,6 +471,27 @@ class PreviewBridge:
         return ()
 
 
+class PlagueKindSimulacrum:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image_slot": (["imaginary-cat.png"],),
+            "video_slot": (["stunt-potato.webm"],),
+            "caption": ("STRING", {
+                "multiline": True,
+                "default": "Test-only impersonator. No media was harmed (or loaded).",
+            }),
+        }}
+
+    RETURN_TYPES = ()
+    FUNCTION = "pretend"
+    CATEGORY = "DevTools/Definitely Fake"
+    DESCRIPTION = "Test-only PlagueKind-style DOM tabs. Zero plagues, zero media processing."
+
+    def pretend(self, image_slot, video_slot, caption):
+        return ()
+
+
 class NodeWithPriceBadge(IO.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -483,6 +534,28 @@ class NodeWithNumericCombo(IO.ComfyNode):
 
     @classmethod
     async def execute(cls, duration):
+        return IO.NodeOutput()
+
+
+class NodeWithAdvancedSocketInput(IO.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="DevToolsNodeWithAdvancedSocketInput",
+            display_name="Node With Advanced Socket Input",
+            category="DevTools",
+            description="A node with an advanced input that has no widget",
+            inputs=[
+                IO.Image.Input("image"),
+                IO.Mask.Input("mask", optional=True, advanced=True),
+                IO.Int.Input(
+                    "iteration_outer", optional=True, force_input=True, advanced=True
+                ),
+            ],
+        )
+
+    @classmethod
+    async def execute(cls, image, mask=None, iteration_outer=None):
         return IO.NodeOutput()
 
 
@@ -580,14 +653,18 @@ NODE_CLASS_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": NodeWithV2ComboInput,
     "DevToolsNodeWithLegacyWidget": NodeWithLegacyWidget,
     "DevToolsNodeWithPreAttachLegacyWidgets": NodeWithPreAttachLegacyWidgets,
+    "DevToolsNodeWithOverdrawLegacyWidget": NodeWithOverdrawLegacyWidget,
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": NodeWithUnresolvedDuplicateWidgets,
     "DevToolsNodeWithComparerWidget": NodeWithComparerWidget,
     "DevToolsNodeWithHiddenAriaDialog": NodeWithHiddenAriaDialog,
     "DevToolsWASPause": WASPause,
     "DevToolsRefModLoader": RefModLoader,
     "DevToolsPreviewBridge": PreviewBridge,
     "DevToolsFancyTimer": FancyTimer,
+    "DevToolsPlagueKindSimulacrum": PlagueKindSimulacrum,
     "DevToolsNodeWithPriceBadge": NodeWithPriceBadge,
     "DevToolsNodeWithNumericCombo": NodeWithNumericCombo,
+    "DevToolsNodeWithAdvancedSocketInput": NodeWithAdvancedSocketInput,
     "DevToolsNodeWithDynamicCombo": NodeWithDynamicCombo,
     "DevToolsBranchNode": TestBranchNode,
 }
@@ -613,14 +690,18 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": "Node With V2 Combo Input",
     "DevToolsNodeWithLegacyWidget": "Node With Legacy Widget",
     "DevToolsNodeWithPreAttachLegacyWidgets": "Node With Pre-Attach Legacy Widgets",
+    "DevToolsNodeWithOverdrawLegacyWidget": "Node With Overdraw Legacy Widget",
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": "Node With Unresolved Duplicate Widgets",
     "DevToolsNodeWithComparerWidget": "Node With Comparer Widget",
     "DevToolsNodeWithHiddenAriaDialog": "Node With Hidden ARIA Dialog",
     "DevToolsWASPause": "WAS Pause Compatibility",
     "DevToolsRefModLoader": "RefMod Loader Compatibility",
     "DevToolsPreviewBridge": "Preview Bridge Compatibility",
     "DevToolsFancyTimer": "Fancy Timer Compatibility",
+    "DevToolsPlagueKindSimulacrum": "PlagueKind-ish (TEST ONLY, zero plagues)",
     "DevToolsNodeWithPriceBadge": "Node With Price Badge",
     "DevToolsNodeWithNumericCombo": "Node With Numeric Combo",
+    "DevToolsNodeWithAdvancedSocketInput": "Node With Advanced Socket Input",
     "DevToolsNodeWithDynamicCombo": "Node With Dynamic Combo",
     "DevToolsBranchNode": "Test Branch Node",
 }

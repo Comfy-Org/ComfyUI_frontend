@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -15,7 +15,7 @@ function pausedPart(overrides: Partial<PausedPart> = {}): PausedPart {
     message: 'Paused until credits are added.',
     reason: 'no_funds',
     recheckAfterSeconds: 60,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -24,18 +24,18 @@ describe('AgentPausedCard', () => {
     {
       presentation: { kind: 'subscribed' as const, showUpgrade: false },
       action: 'Add credits',
-      emitted: 'addCredits'
+      emitted: 'addCredits',
     },
     {
       presentation: { kind: 'local' as const },
       action: 'Add credits',
-      emitted: 'addCredits'
+      emitted: 'addCredits',
     },
     {
       presentation: { kind: 'subscriptionRequired' as const },
       action: 'Subscribe',
-      emitted: 'subscribe'
-    }
+      emitted: 'subscribe',
+    },
   ])(
     'offers $action to a $presentation.kind viewer out of credits',
     async ({ presentation, action, emitted }) => {
@@ -44,25 +44,25 @@ describe('AgentPausedCard', () => {
       render(AgentPausedCard, {
         props: { part: pausedPart(), presentation },
         attrs: { onPaywallAction },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(
-        screen.getByText('The agent paused — out of credits')
+        screen.getByText('The agent paused — out of credits'),
       ).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: action }))
       expect(onPaywallAction.mock.calls).toEqual([[emitted]])
-    }
+    },
   )
 
   it.for([
     { kind: 'member' as const },
     { kind: 'salesManaged' as const },
-    { kind: 'unavailable' as const }
+    { kind: 'unavailable' as const },
   ])('leaves a $kind viewer no dead-end purchase action', (presentation) => {
     render(AgentPausedCard, {
       props: { part: pausedPart(), presentation },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const buttons = screen.getAllByRole('button')
@@ -75,16 +75,16 @@ describe('AgentPausedCard', () => {
       props: {
         part: pausedPart({
           reason: 'workspace_paused',
-          message: 'An administrator paused this workspace.'
+          message: 'An administrator paused this workspace.',
         }),
-        presentation: { kind: 'subscribed', showUpgrade: false }
+        presentation: { kind: 'subscribed', showUpgrade: false },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText('The agent is paused')).toBeInTheDocument()
     expect(
-      screen.getByText('An administrator paused this workspace.')
+      screen.getByText('An administrator paused this workspace.'),
     ).toBeInTheDocument()
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(1)
@@ -93,17 +93,17 @@ describe('AgentPausedCard', () => {
 
   it.for([
     { recheckAfterSeconds: 1, line: 'in about 1 second.' },
-    { recheckAfterSeconds: 60, line: 'in about 60 seconds.' }
+    { recheckAfterSeconds: 60, line: 'in about 60 seconds.' },
   ])(
     'agrees with $recheckAfterSeconds in the recheck line',
     ({ recheckAfterSeconds, line }) => {
       render(AgentPausedCard, {
         props: { part: pausedPart({ recheckAfterSeconds }) },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByRole('alert')).toHaveTextContent(line)
-    }
+    },
   )
 
   it('says credits do not start a Cloud plan on a no-funds pause without a plan', () => {
@@ -113,14 +113,14 @@ describe('AgentPausedCard', () => {
         presentation: {
           kind: 'subscribed',
           showUpgrade: false,
-          planCreditLine: 'planRequiredSubscribe'
-        }
+          planCreditLine: 'planRequiredSubscribe',
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByTestId('agent-paywall-plan-note')).toHaveTextContent(
-      "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
+      "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
     )
   })
 
@@ -131,10 +131,10 @@ describe('AgentPausedCard', () => {
         presentation: {
           kind: 'subscribed',
           showUpgrade: false,
-          planCreditLine: 'planRequiredSubscribe'
-        }
+          planCreditLine: 'planRequiredSubscribe',
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByTestId('agent-paywall-plan-note')).toBeNull()
@@ -143,7 +143,7 @@ describe('AgentPausedCard', () => {
   it('drops the recheck line when the server names no window', () => {
     render(AgentPausedCard, {
       props: { part: pausedPart({ recheckAfterSeconds: 0 }) },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByRole('alert')).not.toHaveTextContent('try again')
@@ -155,7 +155,7 @@ describe('AgentPausedCard', () => {
     render(AgentPausedCard, {
       props: { part: pausedPart() },
       attrs: { onAnswer },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(screen.getByRole('button', { name: 'Resume' }))

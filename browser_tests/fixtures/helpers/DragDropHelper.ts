@@ -1,12 +1,29 @@
 import { readFileSync, statSync } from 'fs'
 import { basename } from 'path'
 
-import type { Locator, Page } from '@playwright/test'
-
 import type { Position } from '@e2e/fixtures/types'
 import { getMimeType } from '@e2e/fixtures/utils/mimeTypeUtil'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Locator, Page } from '@playwright/test'
+
+type DragDropOptions = {
+  dropPosition?: Position
+  waitForUpload?: boolean
+  preserveNativePropagation?: boolean
+}
+
+function readDropFixture(resolvedPath: string): Buffer {
+  try {
+    return readFileSync(resolvedPath)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(
+      `Failed to read drag-and-drop fixture at "${resolvedPath}": ${reason}`,
+      { cause: error },
+    )
+  }
+}
 
 export class DragDropHelper {
   constructor(private readonly page: Page) {}
@@ -16,13 +33,13 @@ export class DragDropHelper {
       bytes: Array.from(readFileSync(filePath)),
       name: basename(filePath),
       type: getMimeType(basename(filePath)),
-      lastModified: statSync(filePath).mtimeMs
+      lastModified: statSync(filePath).mtimeMs,
     }))
     const transfer = await this.page.evaluateHandle((files) => {
       const transfer = new DataTransfer()
       for (const { bytes, name, type, lastModified } of files)
         transfer.items.add(
-          new File([new Uint8Array(bytes)], name, { type, lastModified })
+          new File([new Uint8Array(bytes)], name, { type, lastModified }),
         )
       return transfer
     }, files)
@@ -37,21 +54,21 @@ export class DragDropHelper {
     options: {
       fileName?: string
       filePath?: string
+      /** Overrides the MIME type inferred from the file name. */
+      fileType?: string
       generatedFile?: { name: string; type: string; byteLength: number }
       url?: string
-      dropPosition?: Position
-      waitForUpload?: boolean
-      preserveNativePropagation?: boolean
-    } = {}
+    } & DragDropOptions = {},
   ): Promise<void> {
     const {
       dropPosition = { x: 100, y: 100 },
       fileName,
       filePath,
+      fileType,
       generatedFile,
       url,
       waitForUpload = false,
-      preserveNativePropagation = false
+      preserveNativePropagation = false,
     } = options
 
     if (!fileName && !filePath && !url && !generatedFile)
@@ -76,19 +93,10 @@ export class DragDropHelper {
     if (fileName || filePath) {
       const resolvedPath = filePath ?? assetPath(fileName!)
       const displayName = fileName ?? basename(resolvedPath)
-      let buffer: Buffer
-      try {
-        buffer = readFileSync(resolvedPath)
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error)
-        throw new Error(
-          `Failed to read drag-and-drop fixture at "${resolvedPath}": ${reason}`,
-          { cause: error }
-        )
-      }
+      const buffer = readDropFixture(resolvedPath)
 
       evaluateParams.fileName = displayName
-      evaluateParams.fileType = getMimeType(displayName)
+      evaluateParams.fileType = fileType ?? getMimeType(displayName)
       evaluateParams.buffer = [...new Uint8Array(buffer)]
     }
 
@@ -97,7 +105,7 @@ export class DragDropHelper {
     const uploadResponsePromise = waitForUpload
       ? this.page.waitForResponse(
           (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-          { timeout: 10000 }
+          { timeout: 10000 },
         )
       : null
 
@@ -108,9 +116,9 @@ export class DragDropHelper {
         params.byteLength === undefined
           ? params.buffer && new Uint8Array(params.buffer)
           : new Uint8Array(params.byteLength)
-      if (bytes && params.fileName && params.fileType) {
+      if (bytes && params.fileName && params.fileType !== undefined) {
         const file = new File([bytes], params.fileName, {
-          type: params.fileType
+          type: params.fileType,
         })
         dataTransfer.items.add(file)
       }
@@ -122,13 +130,13 @@ export class DragDropHelper {
 
       const targetElement = document.elementFromPoint(
         params.dropPosition.x,
-        params.dropPosition.y
+        params.dropPosition.y,
       )
 
       if (!targetElement) {
         throw new Error(
           `No element found at drop position: (${params.dropPosition.x}, ${params.dropPosition.y}). ` +
-            `document.elementFromPoint returned null. Ensure the target is visible and not obscured.`
+            `document.elementFromPoint returned null. Ensure the target is visible and not obscured.`,
         )
       }
 
@@ -137,7 +145,7 @@ export class DragDropHelper {
         cancelable: true,
         dataTransfer,
         clientX: params.dropPosition.x,
-        clientY: params.dropPosition.y
+        clientY: params.dropPosition.y,
       }
 
       const dragOverEvent = new DragEvent('dragover', eventOptions)
@@ -149,19 +157,19 @@ export class DragDropHelper {
       // Vue node DOM overlay outside of the graph canvas element.
       if (graphCanvasElement && !graphCanvasElement.contains(targetElement)) {
         graphCanvasElement.dispatchEvent(
-          new DragEvent('dragover', eventOptions)
+          new DragEvent('dragover', eventOptions),
         )
       }
 
       if (!params.preserveNativePropagation) {
         Object.defineProperty(dropEvent, 'preventDefault', {
           value: () => {},
-          writable: false
+          writable: false,
         })
 
         Object.defineProperty(dropEvent, 'stopPropagation', {
           value: () => {},
-          writable: false
+          writable: false,
         })
       }
 
@@ -173,8 +181,8 @@ export class DragDropHelper {
         targetInfo: {
           tagName: targetElement.tagName,
           id: targetElement.id,
-          classList: Array.from(targetElement.classList)
-        }
+          classList: Array.from(targetElement.classList),
+        },
       }
     }, evaluateParams)
 
@@ -187,38 +195,28 @@ export class DragDropHelper {
 
   async dragAndDropFile(
     fileName: string,
-    options: {
-      dropPosition?: Position
-      waitForUpload?: boolean
-      preserveNativePropagation?: boolean
-    } = {}
+    options: DragDropOptions = {},
   ): Promise<void> {
     return this.dragAndDropExternalResource({ fileName, ...options })
   }
 
   async dragAndDropFilePath(
     filePath: string,
-    options: { dropPosition?: Position; waitForUpload?: boolean } = {}
+    options: DragDropOptions = {},
   ): Promise<void> {
     return this.dragAndDropExternalResource({ filePath, ...options })
   }
 
   async dragAndDropGeneratedFile(
     generatedFile: { name: string; type: string; byteLength: number },
-    options: {
-      dropPosition?: Position
-      preserveNativePropagation?: boolean
-    } = {}
+    options: DragDropOptions = {},
   ): Promise<void> {
     return this.dragAndDropExternalResource({ generatedFile, ...options })
   }
 
   async dragAndDropURL(
     url: string,
-    options: {
-      dropPosition?: Position
-      preserveNativePropagation?: boolean
-    } = {}
+    options: DragDropOptions = {},
   ): Promise<void> {
     return this.dragAndDropExternalResource({ url, ...options })
   }

@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import NodeSearchCategorySidebar from '@/components/searchbox/v2/NodeSearchCategorySidebar.vue'
 import { createMockNodeDef } from '@/components/searchbox/v2/__test__/testUtils'
-import { testI18n } from '@/utils/__tests__/testI18n'
+import NodeSearchCategorySidebar from '@/components/searchbox/v2/NodeSearchCategorySidebar.vue'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 type SidebarProps = Partial<{
   selectedCategory: string
@@ -20,22 +20,22 @@ describe('NodeSearchCategorySidebar', () => {
     const onUpdateSelectedCategory = vi.fn<(value: string) => void>()
     const initialProps: SidebarProps & { selectedCategory: string } = {
       selectedCategory: 'most-relevant',
-      ...props
+      ...props,
     }
 
     const result = render(NodeSearchCategorySidebar, {
       props: {
         ...initialProps,
-        'onUpdate:selectedCategory': onUpdateSelectedCategory
+        'onUpdate:selectedCategory': onUpdateSelectedCategory,
       },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     const rerender = (overrides: SidebarProps) =>
       result.rerender({
         ...initialProps,
         ...overrides,
-        'onUpdate:selectedCategory': onUpdateSelectedCategory
+        'onUpdate:selectedCategory': onUpdateSelectedCategory,
       })
 
     return { user, onUpdateSelectedCategory, rerender }
@@ -44,14 +44,14 @@ describe('NodeSearchCategorySidebar', () => {
   async function clickCategory(
     user: ReturnType<typeof userEvent.setup>,
     text: string,
-    exact = false
+    exact = false,
   ) {
     const candidates = [
       ...screen.queryAllByRole('button'),
-      ...screen.queryAllByRole('treeitem')
+      ...screen.queryAllByRole('treeitem'),
     ]
     const btn = candidates.find((b) =>
-      exact ? b.textContent.trim() === text : b.textContent.includes(text)
+      exact ? b.textContent.trim() === text : b.textContent.includes(text),
     )
     expect(btn, `Expected to find a button with text "${text}"`).toBeDefined()
     await user.click(btn!)
@@ -69,17 +69,17 @@ describe('NodeSearchCategorySidebar', () => {
 
       expect(screen.getByTestId('category-most-relevant')).toHaveAttribute(
         'aria-current',
-        'true'
+        'true',
       )
     })
 
     it('should emit update:selectedCategory when preset is clicked', async () => {
       const { user, onUpdateSelectedCategory } = createRender({
-        selectedCategory: 'most-relevant'
+        selectedCategory: 'most-relevant',
       })
 
       useNodeDefStore().updateNodeDefs([
-        createMockNodeDef({ name: 'Node1', category: 'sampling' })
+        createMockNodeDef({ name: 'Node1', category: 'sampling' }),
       ])
 
       await screen.findByText('sampling')
@@ -94,7 +94,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'loaders' }),
-        createMockNodeDef({ name: 'Node3', category: 'conditioning' })
+        createMockNodeDef({ name: 'Node3', category: 'conditioning' }),
       ])
 
       createRender()
@@ -106,7 +106,7 @@ describe('NodeSearchCategorySidebar', () => {
 
     it('should emit update:selectedCategory when category is clicked', async () => {
       useNodeDefStore().updateNodeDefs([
-        createMockNodeDef({ name: 'Node1', category: 'sampling' })
+        createMockNodeDef({ name: 'Node1', category: 'sampling' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender()
@@ -123,7 +123,7 @@ describe('NodeSearchCategorySidebar', () => {
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
         createMockNodeDef({ name: 'Node3', category: 'sampling/basic' }),
-        createMockNodeDef({ name: 'Node4', category: 'loaders' })
+        createMockNodeDef({ name: 'Node4', category: 'loaders' }),
       ])
 
       const { user } = createRender()
@@ -141,7 +141,7 @@ describe('NodeSearchCategorySidebar', () => {
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
         createMockNodeDef({ name: 'Node3', category: 'image' }),
-        createMockNodeDef({ name: 'Node4', category: 'image/upscale' })
+        createMockNodeDef({ name: 'Node4', category: 'image/upscale' }),
       ])
 
       const { user } = createRender()
@@ -163,7 +163,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender()
@@ -183,14 +183,14 @@ describe('NodeSearchCategorySidebar', () => {
   describe('category selection highlighting', () => {
     it('should mark selected top-level category as selected', () => {
       useNodeDefStore().updateNodeDefs([
-        createMockNodeDef({ name: 'Node1', category: 'sampling' })
+        createMockNodeDef({ name: 'Node1', category: 'sampling' }),
       ])
 
       createRender({ selectedCategory: 'sampling' })
 
       expect(screen.getByTestId('category-sampling')).toHaveAttribute(
         'aria-current',
-        'true'
+        'true',
       )
     })
 
@@ -198,11 +198,11 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender({
-        selectedCategory: 'most-relevant'
+        selectedCategory: 'most-relevant',
       })
 
       // Expand and click subcategory
@@ -227,12 +227,12 @@ describe('NodeSearchCategorySidebar', () => {
     it('should wrap multiple top-level categories under rootLabel key', async () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'N1', category: 'sampling' }),
-        createMockNodeDef({ name: 'N2', category: 'loaders' })
+        createMockNodeDef({ name: 'N2', category: 'loaders' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender({
         rootLabel: 'Extensions',
-        rootKey: 'custom'
+        rootKey: 'custom',
       })
 
       expect(screen.getByText('Extensions')).toBeInTheDocument()
@@ -257,11 +257,11 @@ describe('NodeSearchCategorySidebar', () => {
     it('should derive root key from rootLabel when rootKey is not provided', async () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'N1', category: 'sampling' }),
-        createMockNodeDef({ name: 'N2', category: 'loaders' })
+        createMockNodeDef({ name: 'N2', category: 'loaders' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender({
-        rootLabel: 'Custom'
+        rootLabel: 'Custom',
       })
 
       await user.click(screen.getByTestId('category-custom'))
@@ -277,11 +277,11 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { rerender } = createRender({
-        selectedCategory: 'most-relevant'
+        selectedCategory: 'most-relevant',
       })
 
       expect(screen.queryByText('advanced')).not.toBeInTheDocument()
@@ -295,16 +295,16 @@ describe('NodeSearchCategorySidebar', () => {
   it('should emit autoExpand when there is a single root category', () => {
     useNodeDefStore().updateNodeDefs([
       createMockNodeDef({ name: 'Node1', category: 'api' }),
-      createMockNodeDef({ name: 'Node2', category: 'api/image' })
+      createMockNodeDef({ name: 'Node2', category: 'api/image' }),
     ])
 
     const onAutoExpand = vi.fn()
     render(NodeSearchCategorySidebar, {
       props: {
         selectedCategory: 'most-relevant',
-        onAutoExpand: onAutoExpand
+        onAutoExpand: onAutoExpand,
       },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     expect(onAutoExpand).toHaveBeenCalledWith('api')
@@ -314,7 +314,7 @@ describe('NodeSearchCategorySidebar', () => {
     useNodeDefStore().updateNodeDefs([
       createMockNodeDef({ name: 'Node1', category: 'api' }),
       createMockNodeDef({ name: 'Node2', category: 'api/image' }),
-      createMockNodeDef({ name: 'Node3', category: 'api/image/BFL' })
+      createMockNodeDef({ name: 'Node3', category: 'api/image/BFL' }),
     ])
 
     const { user, onUpdateSelectedCategory } = createRender()
@@ -345,7 +345,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user, onUpdateSelectedCategory } = createRender()
@@ -364,7 +364,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user } = createRender()
@@ -387,7 +387,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user } = createRender()
@@ -407,7 +407,7 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       const { user } = createRender()
@@ -427,13 +427,13 @@ describe('NodeSearchCategorySidebar', () => {
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({
           name: 'Node2',
-          category: 'sampling/custom_sampling'
+          category: 'sampling/custom_sampling',
         }),
         createMockNodeDef({
           name: 'Node3',
-          category: 'sampling/custom_sampling/child'
+          category: 'sampling/custom_sampling/child',
         }),
-        createMockNodeDef({ name: 'Node4', category: 'loaders' })
+        createMockNodeDef({ name: 'Node4', category: 'loaders' }),
       ])
 
       const { user } = createRender()
@@ -465,7 +465,7 @@ describe('NodeSearchCategorySidebar', () => {
         createMockNodeDef({ name: 'N2', category: 'a/b' }),
         createMockNodeDef({ name: 'N3', category: 'a/b/c' }),
         createMockNodeDef({ name: 'N4', category: 'a/b/c/d' }),
-        createMockNodeDef({ name: 'N5', category: 'other' })
+        createMockNodeDef({ name: 'N5', category: 'other' }),
       ])
 
       const { user } = createRender()
@@ -499,19 +499,19 @@ describe('NodeSearchCategorySidebar', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'Node1', category: 'sampling' }),
         createMockNodeDef({ name: 'Node2', category: 'sampling/advanced' }),
-        createMockNodeDef({ name: 'Node3', category: 'loaders' })
+        createMockNodeDef({ name: 'Node3', category: 'loaders' }),
       ])
 
       createRender()
 
       expect(screen.getByTestId('category-sampling')).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
 
       // Leaf node should not have aria-expanded
       expect(screen.getByTestId('category-loaders')).not.toHaveAttribute(
-        'aria-expanded'
+        'aria-expanded',
       )
     })
   })

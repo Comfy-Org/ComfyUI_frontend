@@ -1,15 +1,16 @@
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { ProcessingTopupPayment } from '@/platform/billing/processingTopupPayment'
 import { processingTopupPayment } from '@/platform/billing/processingTopupPayment'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 interface ProcessingTopupRead {
   checkouts: HostedTopupCheckout[]
@@ -17,14 +18,14 @@ interface ProcessingTopupRead {
 }
 
 async function readProcessingTopupCheckouts(
-  lastKnown: ReadonlyMap<string, HostedTopupCheckout>
+  lastKnown: ReadonlyMap<string, HostedTopupCheckout>,
 ): Promise<
   { ok: true; read: ProcessingTopupRead } | { ok: false; cause: unknown }
 > {
   try {
     const { checkouts: listed } = await billingApi.listTopupCheckouts()
     const reads = await Promise.allSettled(
-      listed.map(({ session_id }) => billingApi.getTopupCheckout(session_id))
+      listed.map(({ session_id }) => billingApi.getTopupCheckout(session_id)),
     )
     const checkouts: HostedTopupCheckout[] = []
     const sessionFailures: unknown[] = []
@@ -48,7 +49,7 @@ function isBillingOwnerRequired(cause: unknown) {
 }
 
 export function useProcessingTopupPayment(
-  shown: MaybeRefOrGetter<boolean> = true
+  shown: MaybeRefOrGetter<boolean> = true,
 ) {
   const { flags } = useFeatureFlags()
   const workspaceStore = useWorkspaceIdentity()
@@ -65,7 +66,8 @@ export function useProcessingTopupPayment(
     failureReported = true
     reportError(cause, {
       errorType: 'failure_reading_topup_checkout',
-      surface: 'billing'
+      surface: 'billing',
+      ...transientReadReporting(cause),
     })
   }
 
@@ -99,7 +101,7 @@ export function useProcessingTopupPayment(
     const { checkouts, sessionFailures } = outcome.read
     for (const cause of sessionFailures) reportCheckoutReadFailure(cause)
     knownCheckouts = new Map(
-      checkouts.map((known) => [known.session_id, known])
+      checkouts.map((known) => [known.session_id, known]),
     )
     const servedPayment = processingTopupPayment(checkouts)
     payment.value =

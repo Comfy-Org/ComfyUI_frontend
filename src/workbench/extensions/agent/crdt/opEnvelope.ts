@@ -31,14 +31,14 @@ export function mintOpId(): string {
 
 function withEnvelope<T extends GraphOperation>(
   operation: T,
-  { actor, baseVersion }: MintContext
+  { actor, baseVersion }: MintContext,
 ): T & { op_id: string; actor: Actor; base_version: number; stamp: Stamp } {
   return {
     ...operation,
     op_id: mintOpId(),
     actor,
     base_version: baseVersion,
-    stamp: [baseVersion, actor]
+    stamp: [baseVersion, actor],
   }
 }
 
@@ -49,7 +49,7 @@ function withEnvelope<T extends GraphOperation>(
  */
 export function mintWireOps(
   operations: GraphOperation[],
-  context: MintContext
+  context: MintContext,
 ): Op[] {
   return operations.map((operation) => withEnvelope(operation, context))
 }
@@ -91,7 +91,7 @@ const WIRE_SCALAR_FIELDS = {
   op: 'string',
   op_id: 'string',
   actor: 'string',
-  base_version: 'number'
+  base_version: 'number',
 } as const
 
 function isStamp(value: unknown): value is Stamp {
@@ -110,7 +110,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isWireOp(value: unknown): value is WireOp {
   if (!isRecord(value)) return false
   const scalarsTyped = Object.entries(WIRE_SCALAR_FIELDS).every(
-    ([field, type]) => typeof value[field] === type
+    ([field, type]) => typeof value[field] === type,
   )
   return scalarsTyped && isStamp(value.stamp)
 }
@@ -120,7 +120,7 @@ function envelopeOf({
   op_id,
   actor,
   base_version,
-  stamp
+  stamp,
 }: Envelope): Envelope {
   return { op, op_id, actor, base_version, stamp: [stamp[0], stamp[1]] }
 }
@@ -182,7 +182,11 @@ export function measureWireOp(op: Op): WireMeasurement {
     return rejected(op, 'Operation changed its envelope while serializing')
   return {
     admitted: true,
-    sized: { op, wire, bytes: new TextEncoder().encode(serialized.json).length }
+    sized: {
+      op,
+      wire,
+      bytes: new TextEncoder().encode(serialized.json).length,
+    },
   }
 }
 

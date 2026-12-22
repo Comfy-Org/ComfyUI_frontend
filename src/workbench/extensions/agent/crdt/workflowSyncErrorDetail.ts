@@ -1,3 +1,4 @@
+import type { AgentWorkflowSyncErrorCode } from '@comfyorg/telemetry/types'
 import { truncate } from 'es-toolkit/compat'
 
 /** Cap on the doc-host's raw refusal message appended to the localized detail
@@ -9,7 +10,7 @@ const SYNC_ERROR_RAW_MESSAGE_MAX_LENGTH = 200
 export function formatWorkflowSyncErrorDetail(
   translate: (key: string) => string,
   message: string | undefined,
-  code?: string
+  code?: string,
 ): string {
   const detail = translate(detailKey(code))
   if (!message || code === 'catalog_mismatch') return detail
@@ -27,4 +28,27 @@ function detailKey(code: string | undefined): string {
     default:
       return 'agent.workflowSyncFailedDetail'
   }
+}
+
+const KNOWN_SYNC_ERROR_CODES: ReadonlySet<string> = new Set<
+  Exclude<AgentWorkflowSyncErrorCode, 'other'>
+>([
+  'schema_version_mismatch',
+  'catalog_mismatch',
+  'unsupported',
+  'stale_client_schema',
+  'stale_host_schema',
+])
+
+function isKnownSyncErrorCode(
+  code: string | undefined,
+): code is Exclude<AgentWorkflowSyncErrorCode, 'other'> {
+  return code !== undefined && KNOWN_SYNC_ERROR_CODES.has(code)
+}
+
+/** Maps a doc-host sync error code to its telemetry tag; unknown codes map to `other`. */
+export function workflowSyncErrorTelemetryCode(
+  code: string | undefined,
+): AgentWorkflowSyncErrorCode {
+  return isKnownSyncErrorCode(code) ? code : 'other'
 }

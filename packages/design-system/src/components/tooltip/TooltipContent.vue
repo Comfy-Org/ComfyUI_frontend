@@ -1,16 +1,15 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { TooltipContentEmits, TooltipContentProps } from 'reka-ui'
 import {
   TooltipArrow,
   TooltipContent,
   injectTooltipRootContext,
   useForwardPropsEmits,
-  TooltipPortal
+  TooltipPortal,
 } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { computed, onUpdated, ref, useTemplateRef, watch } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({ inheritAttrs: false })
 
@@ -36,7 +35,7 @@ function syncRepeatsTriggerName() {
     !!trigger &&
     text !== '' &&
     normalizedText(
-      trigger.getAttribute('aria-label') ?? trigger.textContent
+      trigger.getAttribute('aria-label') ?? trigger.textContent,
     ) === text
 }
 
@@ -45,7 +44,7 @@ onUpdated(syncRepeatsTriggerName)
 
 const forwarded = useForwardPropsEmits(
   computed(() => ({ sideOffset, collisionPadding, ...restProps })),
-  emits
+  emits,
 )
 </script>
 
@@ -61,8 +60,8 @@ const forwarded = useForwardPropsEmits(
         data-testid="tooltip-content"
         :class="
           cn(
-            'z-overlay max-w-96 rounded-md border bg-background px-3 py-2 text-xs/tight whitespace-pre-line text-foreground shadow-md',
-            className
+            'z-overlay max-w-[min(24rem,var(--reka-tooltip-content-available-width))] rounded-md border bg-background px-3 py-2 text-xs/tight wrap-break-word whitespace-pre-line text-foreground shadow-md',
+            className,
           )
         "
         @escape-key-down="rootContext.onClose()"

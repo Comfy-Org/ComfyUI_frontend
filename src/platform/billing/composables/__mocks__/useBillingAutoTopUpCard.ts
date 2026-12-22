@@ -1,13 +1,14 @@
-import { onTestFinished, vi } from 'vitest'
-import { computed, shallowRef } from 'vue'
-
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { vi } from 'vitest'
+import { computed } from 'vue'
+
 import type { useBillingAutoTopUpCard as realUseBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 
 type AutoTopUpCard = ReturnType<typeof realUseBillingAutoTopUpCard>
 type AutoTopUpCardState = AutoTopUpCard['state']['value']
 
 const offSettings: AutoReloadSettings = {
+  auto_top_up_conflict: false,
   card_expiry: null,
   configured: false,
   cycle_resets_at: null,
@@ -29,30 +30,28 @@ const offSettings: AutoReloadSettings = {
   spent_this_cycle_cents: 0,
   status: 'off',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 export function loadedAutoTopUp(
-  status: AutoReloadSettings['status']
+  status: AutoReloadSettings['status'],
+  served: Record<string, unknown> = {},
 ): AutoTopUpCardState {
-  return { kind: 'loaded', settings: { ...offSettings, status } }
+  return { kind: 'loaded', settings: { ...offSettings, ...served, status } }
 }
 
-export const autoTopUpCardState = shallowRef<AutoTopUpCardState>({
-  kind: 'loading'
-})
-
-const card: AutoTopUpCard = {
-  scope: computed(() => 'workspace-test'),
-  state: computed(() => autoTopUpCardState.value),
-  isReady: computed(() => autoTopUpCardState.value.kind !== 'loading'),
-  ensureRead: vi.fn(),
-  retry: vi.fn(async () => undefined)
+export function autoTopUpCard(
+  state: AutoTopUpCardState = { kind: 'loading' },
+): AutoTopUpCard {
+  return {
+    scope: computed(() => 'workspace-test'),
+    state: computed(() => state),
+    isReady: computed(() => state.kind !== 'loading'),
+    ensureRead: vi.fn(),
+    retry: vi.fn(async () => undefined),
+  }
 }
 
-export const useBillingAutoTopUpCard = vi.fn(() => {
-  onTestFinished(() => {
-    autoTopUpCardState.value = { kind: 'loading' }
-  })
-  return card
-})
+const card = autoTopUpCard()
+
+export const useBillingAutoTopUpCard = vi.fn(() => card)

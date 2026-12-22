@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute,
   SubgraphInputNode,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from './entityRegistry'
 import type { LinkId } from './linkId'
 import type { NodeId } from './nodeId'
@@ -33,13 +33,4 @@ export interface LinkNetwork extends ReadonlyLinkNetwork {
 
   _removeReroute(id: RerouteId): void
   removeFloatingLink(link: LLink): void
-}
-
-export interface ItemLocator {
-  getNodeOnPos(x: number, y: number, nodeList?: LGraphNode[]): LGraphNode | null
-  getRerouteOnPos(x: number, y: number): Reroute | undefined
-  getIoNodeOnPos?(
-    x: number,
-    y: number
-  ): SubgraphInputNode | SubgraphOutputNode | undefined
 }

@@ -1,9 +1,16 @@
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
-import type { PromptInfo } from '@comfyorg/ingest-types'
-import { z } from 'zod'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
-import type { TaskStatus } from './taskSchema'
+import type {
+  BillingStatusResponse,
+  ExecutionError,
+  PromptInfo,
+} from '@comfyorg/ingest-types'
+import { zPromptOutputsSkippedNodeError } from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
+
 import { resultItemType } from './resultItemTypeSchema'
+import type { TaskStatus } from './taskSchema'
 
 export type JobId = string
 
@@ -29,18 +36,18 @@ export const zResultItem = z.object({
   type: resultItemType.optional(),
   display_name: z.string().optional(),
   id: z.string().optional(),
-  preview_id: z.string().optional()
+  preview_id: z.string().optional(),
 })
 export type ResultItem = z.infer<typeof zResultItem>
 // Uses .passthrough() because custom nodes can output arbitrary keys.
-// See docs/adr/NODE-OUTPUTS-0007-output-passthrough-for-extensible-nodes.md
+// See docs/adr/NODE-OUTPUTS-output-passthrough-for-extensible-nodes.md
 const zOutputs = z
   .object({
     audio: z.array(zResultItem).optional(),
     images: z.array(zResultItem).optional(),
     video: z.array(zResultItem).optional(),
     animated: z.array(z.boolean()).optional(),
-    text: z.union([z.string(), z.array(z.string())]).optional()
+    text: z.union([z.string(), z.array(z.string())]).optional(),
   })
   .passthrough()
 
@@ -107,9 +114,44 @@ export interface ExecutionErrorWsMessage extends ExecutionWsMessageBase {
   executed: NodeId[]
   exception_message: string
   exception_type: string
-  traceback: string[]
+  /** Cloud can send `null` (or omit it) when no traceback was captured. */
+  traceback?: string[] | null
   current_inputs?: unknown
   current_outputs?: unknown
+  node_errors?: ExecutionError['node_errors']
+}
+const zRelayedValidationError =
+  zPromptOutputsSkippedNodeError.shape.errors.element
+
+const zRelayedValidationErrors = z
+  .array(z.unknown())
+  .catch([])
+  .transform((errors) =>
+    errors.flatMap((error) => {
+      const item = zRelayedValidationError.safeParse(error)
+      return item.success ? [item.data] : []
+    }),
+  )
+
+const zRelayedNodeError = z
+  .object({
+    class_type: zPromptOutputsSkippedNodeError.shape.class_type.catch(''),
+    dependent_outputs:
+      zPromptOutputsSkippedNodeError.shape.dependent_outputs.catch([]),
+    errors: zRelayedValidationErrors,
+  })
+  .catch({ class_type: '', dependent_outputs: [], errors: [] })
+
+/** Relayed `node_errors` with every node kept and each part outside the contract emptied. */
+export const zRelayedNodeErrors = z.record(
+  z.string(),
+  zRelayedNodeError,
+) satisfies z.ZodType<NonNullable<ExecutionError['node_errors']>>
+
+export interface ExecutionWarningWsMessage extends StampedWorkflowId {
+  node: NodeExecutionId
+  text: string
+  prompt_id: JobId
 }
 export interface ProgressTextWsMessage {
   nodeId: NodeId
@@ -141,6 +183,18 @@ export type FeatureFlagsWsMessage = Record<string, unknown>
 export interface AgentStatusWsMessage {
   state: 'starting' | 'ready' | 'failed'
   reason?: string | null
+}
+/**
+ * Cloud pushes this when shared or Agent-scoped funds change. It is a hint,
+ * not the system of record: clients reconcile by reading billing status.
+ */
+export interface BillingStatusWsMessage {
+  billing_status?: Partial<
+    Pick<
+      BillingStatusResponse,
+      'has_funds' | 'scoped_has_funds' | 'scoped_effective_has_funds'
+    >
+  >
 }
 export interface AssetDownloadWsMessage {
   task_id: string

@@ -1,24 +1,27 @@
-import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
-import { describe, expect, it, vi } from 'vitest'
+import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
+import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
 
 import { useAutoTopUpSetupOffer } from './useAutoTopUpSetupOffer'
 
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/billing/localBillingHandoff'))
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path: string, correlationId?: string) =>
-    `https://platform.test${path}&correlation_id=${correlationId}`
+    `https://platform.test${path}&correlation_id=${correlationId}`,
 }))
 
 type Served = {
@@ -32,7 +35,7 @@ const offered: Served = {
   enabled: true,
   canManage: true,
   setup: { state: 'ready' },
-  status: 'off'
+  status: 'off',
 }
 
 async function serve(served: Partial<Served> = {}) {
@@ -53,7 +56,7 @@ describe('useAutoTopUpSetupOffer', () => {
     const { setupUrl } = await serve()
 
     await expect(setupUrl()).resolves.toMatch(
-      /^https:\/\/platform\.test\/profile\/billing\?auto_top_up=setup&correlation_id=/
+      /^https:\/\/platform\.test\/profile\/billing\?auto_top_up=setup&correlation_id=/,
     )
   })
 
@@ -63,12 +66,12 @@ describe('useAutoTopUpSetupOffer', () => {
     { name: 'no served setup', served: { setup: null } },
     {
       name: 'an unavailable setup',
-      served: { setup: { state: 'unavailable' } }
+      served: { setup: { state: 'unavailable' } },
     },
     {
       name: 'a setup frozen for past due',
-      served: { setup: { state: 'frozen', reason: 'payment_past_due' } }
-    }
+      served: { setup: { state: 'frozen', reason: 'payment_past_due' } },
+    },
   ])(
     'offers nothing, without reading settings, for $name',
     async ({ served }) => {
@@ -76,8 +79,26 @@ describe('useAutoTopUpSetupOffer', () => {
 
       await expect(setupUrl()).resolves.toBeNull()
       expect(billingApi.getBillingAutoReload).not.toHaveBeenCalled()
-    }
+    },
   )
+
+  it('still offers setup where billing opens through a local handoff, and Set up opens Platform billing through one', async () => {
+    onTestFinished(() => setLocalBillingWebEnabled(false))
+    setLocalBillingWebEnabled(true)
+    const { setupUrl, open } = await serve()
+
+    await expect(setupUrl()).resolves.toEqual(expect.any(String))
+    open()
+
+    expect(openPlatformBillingHandoff).toHaveBeenCalledOnce()
+    expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'platform_handoff',
+        target: 'auto_top_up',
+        action: 'turn_on',
+      }),
+    )
+  })
 
   it('offers nothing once auto top-up is already on', async () => {
     const { setupUrl } = await serve({ status: 'on' })
@@ -88,7 +109,7 @@ describe('useAutoTopUpSetupOffer', () => {
   it('fails when the settings read fails, so the dialog closes as before', async () => {
     const { setupUrl } = await serve()
     vi.mocked(billingApi.getBillingAutoReload).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
 
     await expect(setupUrl()).rejects.toThrow('Failed to fetch')
@@ -101,7 +122,7 @@ describe('useAutoTopUpSetupOffer', () => {
     expect(billingEvents).toHaveBeenCalledExactlyOnceWith({
       operation: 'auto_top_up_offer',
       stage: 'viewed',
-      outcome: 'pending'
+      outcome: 'pending',
     })
 
     billingEvents.mockClear()
@@ -120,21 +141,22 @@ describe('useAutoTopUpSetupOffer', () => {
     expect(billingEvents).toHaveBeenCalledExactlyOnceWith({
       operation: 'auto_top_up_offer',
       stage: 'declined',
-      outcome: 'pending'
+      outcome: 'pending',
     })
   })
 
   it('reports the Set up click as a Turn on handoff', async () => {
-    const { track } = await serve()
+    const { open } = await serve()
 
-    track()
+    open()
 
+    expect(openPlatformBillingHandoff).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         operation: 'platform_handoff',
         target: 'auto_top_up',
-        action: 'turn_on'
-      })
+        action: 'turn_on',
+      }),
     )
   })
 })

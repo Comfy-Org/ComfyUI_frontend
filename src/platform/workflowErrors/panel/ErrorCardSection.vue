@@ -14,15 +14,16 @@
           :class="
             cn(
               'flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-2xs/none font-semibold tabular-nums',
-              severity === 'error'
-                ? 'bg-destructive/90 text-white'
-                : 'bg-warning text-warning-foreground'
+              severity === 'error' && 'bg-destructive/90 text-white',
+              (severity === 'missing' || severity === 'warning') &&
+                'bg-warning text-warning-foreground',
+              severity === 'notice' && 'bg-secondary text-foreground',
             )
           "
         >
           {{ count }}
         </span>
-        <span class="min-w-0 truncate text-sm">
+        <span class="min-w-0 truncate text-sm" :title="title">
           {{ title }}
         </span>
         <slot name="title-badge" />
@@ -43,7 +44,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-up] text-muted-foreground transition-transform group-hover:text-foreground',
-              collapse && '-rotate-180'
+              collapse && '-rotate-180',
             )
           "
         />
@@ -58,22 +59,22 @@
 </template>
 
 <script setup lang="ts">
+import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import type { ErrorGroupSeverity } from '@/platform/workflowErrors/panel/types'
 
 const {
   title,
   count,
   severity,
-  class: className
+  class: className,
 } = defineProps<{
   title: string
   count: number
-  severity: ErrorGroupSeverity
+  severity: ErrorGroupSeverity | 'notice'
   class?: string
 }>()
 

@@ -4,6 +4,7 @@
       v-if="thumbnailSrc"
       :src="thumbnailSrc"
       :alt="asset?.name"
+      data-testid="media-3d-thumbnail"
       class="size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
       :draggable="false"
     />
@@ -20,13 +21,13 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { useIntersectionObserver } from '@vueuse/core'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
 import {
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 const { asset } = defineProps<{ asset: AssetMeta }>()
@@ -72,7 +73,7 @@ watch(
       hasAttempted.value = false
       revokeThumbnail()
     }
-  }
+  },
 )
 
 watch(
@@ -87,7 +88,7 @@ watch(
       thumbnailSrc.value = newPreviewUrl
       hasAttempted.value = true
     }
-  }
+  },
 )
 
 onBeforeUnmount(revokeThumbnail)

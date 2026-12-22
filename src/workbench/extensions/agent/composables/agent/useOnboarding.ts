@@ -1,16 +1,16 @@
-import { useStorage } from '@vueuse/core'
-import { computed, reactive, ref, toValue } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentOnboardingCard,
-  AgentOnboardingNotShownMetadata
+  AgentOnboardingNotShownMetadata,
 } from '@comfyorg/telemetry/types'
+import { computed, reactive, ref, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 export interface CoachStep {
   card: AgentOnboardingCard
@@ -25,7 +25,7 @@ const SHARED_ONBOARDING_KEY = 'Comfy.AgentPanel.onboarded'
 
 export function scopedOnboardingKey(
   userId: string | undefined,
-  workspaceId: string | null | undefined
+  workspaceId: string | null | undefined,
 ): string | null {
   if (!userId || !workspaceId) return null
   return `${SHARED_ONBOARDING_KEY}.${userId}.${workspaceId}`
@@ -39,14 +39,13 @@ export function scopedOnboardingKey(
  * the shared one so later scopes start clean.
  */
 export function adoptSharedOnboardingFlag(scopedKey: string): void {
-  try {
-    if (localStorage.getItem(SHARED_ONBOARDING_KEY) !== 'true') return
-    if (localStorage.getItem(scopedKey) === null)
-      localStorage.setItem(scopedKey, 'true')
-    localStorage.removeItem(SHARED_ONBOARDING_KEY)
-  } catch {
-    // Storage is unavailable, so the coach marks run again.
-  }
+  if (safeLocalStorage.getItem(SHARED_ONBOARDING_KEY) !== 'true') return
+  if (
+    safeLocalStorage.getItem(scopedKey) === null &&
+    safeLocalStorage.setItem(scopedKey, 'true') !== 'ok'
+  )
+    return
+  safeLocalStorage.removeItem(SHARED_ONBOARDING_KEY)
 }
 
 const reportedMissingTargets = new Set<string>()
@@ -57,13 +56,13 @@ export function reportMissingCoachTarget(target: string, step: number): void {
   reportedMissingTargets.add(key)
   useTelemetry()?.trackAgentOnboardingNotShown({
     reason: 'target_missing',
-    step
+    step,
   })
   reportError(new Error('Agent coach target never mounted'), {
     surface: 'agent',
     errorType: 'failure_locating_agent_coach_target',
     level: 'warning',
-    context: { target, step }
+    context: { target, step },
   })
 }
 
@@ -74,7 +73,7 @@ function scopeList(value: unknown): string[] {
 
 function onboardedScopes(): readonly string[] {
   return scopeList(
-    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID]
+    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID],
   )
 }
 
@@ -96,7 +95,7 @@ function reportWriteFailure(failure: unknown): void {
   reportError(failure, {
     surface: 'agent',
     errorType: 'failure_persisting_agent_onboarding_completion',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -114,7 +113,7 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
     : scopes.filter((scope) => scope !== scopedKey)
   const outcome = await useSettingStore().setWithOutcome(
     AGENT_ONBOARDED_SCOPES_SETTING_ID,
-    next
+    next,
   )
   if (outcome.status === 'saved') {
     unsavedScopes.delete(scopedKey)
@@ -127,7 +126,7 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
   ) {
     unsavedScopes.set(scopedKey, seen)
     reportWriteFailure(
-      `Failed to store onboarded scopes (${outcome.statusCode})`
+      `Failed to store onboarded scopes (${outcome.statusCode})`,
     )
   }
 }
@@ -141,11 +140,7 @@ function persistSeenToSettings(scopedKey: string, seen: boolean): void {
 }
 
 function localStorageRecordsSeen(scopedKey: string): boolean {
-  try {
-    return localStorage.getItem(scopedKey) === 'true'
-  } catch {
-    return false
-  }
+  return safeLocalStorage.getItem(scopedKey) === 'true'
 }
 
 export function hasSeenCoach(scopedKey: string): boolean {
@@ -158,11 +153,7 @@ export function hasSeenCoach(scopedKey: string): boolean {
  */
 export function resetCoach(scopedKey: string): void {
   persistSeenToSettings(scopedKey, false)
-  try {
-    localStorage.removeItem(scopedKey)
-  } catch {
-    return
-  }
+  safeLocalStorage.removeItem(scopedKey)
 }
 
 const shownScopes = new Set<string>()
@@ -173,7 +164,7 @@ export function trackCoachDeferral(
   reason: Exclude<
     AgentOnboardingNotShownMetadata['reason'],
     'target_missing'
-  > | null
+  > | null,
 ): void {
   if (reason === null) {
     shownScopes.add(scope)
@@ -187,14 +178,14 @@ export function trackCoachDeferral(
 
 export function useOnboarding(
   steps: MaybeRefOrGetter<CoachStep[]>,
-  storageKey = SHARED_ONBOARDING_KEY
+  storageKey = SHARED_ONBOARDING_KEY,
 ) {
-  const seenLocally = useStorage(storageKey, false)
+  const seenLocally = useSafeLocalStorage(storageKey, false)
   if (seenLocally.value) persistSeenToSettings(storageKey, true)
   else if (unsavedScopes.get(storageKey) === false)
     persistSeenToSettings(storageKey, false)
   const seen = computed(
-    () => seenLocally.value || settingsRecordSeen(storageKey)
+    () => seenLocally.value || settingsRecordSeen(storageKey),
   )
   const index = ref(0)
   const step = computed(() => toValue(steps)[index.value])

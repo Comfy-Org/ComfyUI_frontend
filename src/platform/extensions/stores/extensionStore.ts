@@ -1,8 +1,10 @@
+import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyExtension } from '@/types/comfy'
 
 /**
@@ -22,8 +24,35 @@ const ALWAYS_DISABLED_EXTENSIONS: readonly string[] = [
   // Favicon status is implemented in ComfyUI core in v1.20.
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/3880
   'pysssss.FaviconStatus',
-  'KJNodes.browserstatus'
+  'KJNodes.browserstatus',
 ]
+
+function withReadOnlyExtensions(disabledNames: readonly string[]) {
+  const disabled = new Set(disabledNames)
+  for (const name of ALWAYS_DISABLED_EXTENSIONS) disabled.add(name)
+  for (const name of ALWAYS_ENABLED_EXTENSIONS) disabled.delete(name)
+  return disabled
+}
+
+function reportUnsavedSetting(
+  result: SettingWriteOutcome,
+  subject: string,
+  errorType: string,
+) {
+  switch (result.status) {
+    case 'refused':
+    case 'indeterminate':
+      reportError(
+        new Error(
+          `Failed to store ${subject}: ${result.statusCode} ${result.statusText || 'Request failed'}`,
+        ),
+        { errorType, surface: 'platform' },
+      )
+      break
+    case 'unconfirmed':
+      reportError(result.cause, { errorType, surface: 'platform' })
+  }
+}
 
 type Registration =
   | { mode: 'immediate' }
@@ -44,24 +73,16 @@ export const useExtensionStore = defineStore('extension', () => {
   const disabledExtensionNames = ref<Set<string>>(new Set())
   const extensionPathState = shallowRef<ExtensionPathState>({
     paths: [],
-    disabledAtBoot: new Set()
+    disabledAtBoot: new Set(),
   })
   const extensionPaths = computed(() => extensionPathState.value.paths)
   const isSavingExtensionPaths = ref(false)
 
-  // Disabled extension names that are currently not in the extension list.
-  // If a node pack is disabled in the backend, we shouldn't remove the configuration
-  // of the frontend extension disable list, in case the node pack is re-enabled.
-  const inactiveDisabledExtensionNames = computed(() => {
-    return Array.from(disabledExtensionNames.value).filter(
-      (name) => !(name in extensionByName.value)
-    )
-  })
   const isAgentCreatedExtension = (extension: ComfyExtension) =>
     extension.provenance?.createdBy === 'comfy-agent' ||
     /^agent\.[^.]+\./.test(extension.name)
   const agentExtensions = computed(() =>
-    extensions.value.filter(isAgentCreatedExtension)
+    extensions.value.filter(isAgentCreatedExtension),
   )
   const isExtensionInstalled = (name: string) => name in extensionByName.value
 
@@ -96,10 +117,10 @@ export const useExtensionStore = defineStore('extension', () => {
 
   const registration = shallowRef<Registration>({ mode: 'immediate' })
   const isHoldingCustomNodes = computed(
-    () => registration.value.mode === 'holding'
+    () => registration.value.mode === 'holding',
   )
   const areLateCustomNodesPending = computed(
-    () => registration.value.mode !== 'immediate'
+    () => registration.value.mode !== 'immediate',
   )
 
   /** From now on the extension service holds new extensions instead of registering them. */
@@ -113,7 +134,7 @@ export const useExtensionStore = defineStore('extension', () => {
     if (current.mode === 'holding')
       registration.value = {
         mode: 'holding',
-        held: [...current.held, extension]
+        held: [...current.held, extension],
       }
   }
 
@@ -122,7 +143,7 @@ export const useExtensionStore = defineStore('extension', () => {
     if (current.mode === 'holding')
       registration.value = {
         mode: 'holding',
-        held: current.held.filter((held) => held !== extension)
+        held: current.held.filter((held) => held !== extension),
       }
   }
 
@@ -170,19 +191,52 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   function loadDisabledExtensionNames(names: string[]) {
-    disabledExtensionNames.value = new Set(names)
-    for (const name of ALWAYS_DISABLED_EXTENSIONS) {
-      disabledExtensionNames.value.add(name)
-    }
-    for (const name of ALWAYS_ENABLED_EXTENSIONS) {
-      disabledExtensionNames.value.delete(name)
-    }
+    disabledExtensionNames.value = withReadOnlyExtensions(names)
+  }
+
+  const enabledByName = computed<Record<string, boolean>>(() => {
+    const disabled = withReadOnlyExtensions(
+      useSettingStore().get('Comfy.Extension.Disabled'),
+    )
+    return Object.fromEntries(
+      extensions.value.map((ext) => [ext.name, !disabled.has(ext.name)]),
+    )
+  })
+
+  const changedExtensions = computed(() =>
+    extensions.value.filter(
+      (ext) => enabledByName.value[ext.name] !== isExtensionEnabled(ext.name),
+    ),
+  )
+
+  async function setExtensionsEnabled(
+    names: readonly string[],
+    enabled: boolean,
+  ) {
+    const settingStore = useSettingStore()
+    const editable = new Set(names.filter((name) => !isExtensionReadOnly(name)))
+    const disabled = settingStore.get('Comfy.Extension.Disabled')
+    const nextDisabled = enabled
+      ? disabled.filter((name) => !editable.has(name))
+      : [...new Set([...disabled, ...editable])]
+    if (isEqual(nextDisabled, disabled)) return 'unchanged'
+
+    const result = await settingStore.setWithOutcome(
+      'Comfy.Extension.Disabled',
+      nextDisabled,
+    )
+    reportUnsavedSetting(
+      result,
+      'disabled extension names',
+      'failure_saving_extension_name_setting',
+    )
+    return result.status
   }
 
   function loadExtensionPaths(paths: string[], disabledAtBoot: string[]) {
     extensionPathState.value = {
       paths: [...new Set(paths)],
-      disabledAtBoot: new Set(disabledAtBoot)
+      disabledAtBoot: new Set(disabledAtBoot),
     }
   }
 
@@ -194,17 +248,30 @@ export const useExtensionStore = defineStore('extension', () => {
     return useSettingStore().get('Comfy.Extension.DisabledPacks')
   }
 
+  const enabledByPath = computed<Record<string, boolean>>(() => {
+    const disabled = new Set(getCurrentDisabledExtensionPaths())
+    return Object.fromEntries(
+      extensionPaths.value.map((path) => [path, !disabled.has(path)]),
+    )
+  })
+
+  const changedExtensionPaths = computed(() =>
+    extensionPaths.value.filter(
+      (path) =>
+        enabledByPath.value[path] !== isExtensionPathEnabledAtBoot(path),
+    ),
+  )
+
+  const hasPendingExtensionChanges = computed(
+    () =>
+      changedExtensions.value.length > 0 ||
+      changedExtensionPaths.value.length > 0,
+  )
+
   async function setExtensionPathEnabled(
     path: string,
-    enabled: boolean
-  ): Promise<
-    | 'saved'
-    | 'unchanged'
-    | 'refused'
-    | 'indeterminate'
-    | 'unconfirmed'
-    | undefined
-  > {
+    enabled: boolean,
+  ): Promise<SettingWriteOutcome['status'] | undefined> {
     if (isSavingExtensionPaths.value) return
 
     const previousDisabledPaths = getCurrentDisabledExtensionPaths()
@@ -216,25 +283,13 @@ export const useExtensionStore = defineStore('extension', () => {
     try {
       const result = await useSettingStore().setWithOutcome(
         'Comfy.Extension.DisabledPacks',
-        nextDisabledPaths
+        nextDisabledPaths,
       )
-      if (result.status === 'refused' || result.status === 'indeterminate') {
-        const reason = result.statusText || 'Request failed'
-        reportError(
-          new Error(
-            `Failed to store disabled extension paths: ${result.statusCode} ${reason}`
-          ),
-          {
-            errorType: 'failure_saving_extension_path_setting',
-            surface: 'platform'
-          }
-        )
-      } else if (result.status === 'unconfirmed') {
-        reportError(result.cause, {
-          errorType: 'failure_saving_extension_path_setting',
-          surface: 'platform'
-        })
-      }
+      reportUnsavedSetting(
+        result,
+        'disabled extension paths',
+        'failure_saving_extension_path_setting',
+      )
       return result.status
     } finally {
       isSavingExtensionPaths.value = false
@@ -265,9 +320,15 @@ export const useExtensionStore = defineStore('extension', () => {
     return isExtensionEnabled(name)
   }
 
-  const hasThirdPartyExtensions = computed(() => {
-    return extensions.value.some((ext) => !isCoreExtension(ext.name))
-  })
+  const thirdPartyExtensions = computed(() =>
+    extensions.value.filter((ext) => !isCoreExtension(ext.name)),
+  )
+  const hasThirdPartyExtensions = computed(
+    () => thirdPartyExtensions.value.length > 0,
+  )
+  const hasEditableAgentExtensions = computed(() =>
+    agentExtensions.value.some((ext) => !isExtensionReadOnly(ext.name)),
+  )
 
   return {
     extensions,
@@ -275,7 +336,6 @@ export const useExtensionStore = defineStore('extension', () => {
     enabledExtensions,
     extensionPaths,
     isSavingExtensionPaths,
-    inactiveDisabledExtensionNames,
     isExtensionInstalled,
     isAgentCreatedExtension,
     isExtensionEnabled,
@@ -294,14 +354,22 @@ export const useExtensionStore = defineStore('extension', () => {
     areNodeDefHooksOwed,
     takeOwedNodeDefHooks,
     loadDisabledExtensionNames,
+    enabledByName,
+    changedExtensions,
+    setExtensionsEnabled,
     loadExtensionPaths,
     isExtensionPathEnabledAtBoot,
     getCurrentDisabledExtensionPaths,
+    enabledByPath,
+    changedExtensionPaths,
+    hasPendingExtensionChanges,
     setExtensionPathEnabled,
     markCoreExtensions,
     captureCoreExtensions,
     contributes,
     isCoreExtension,
-    hasThirdPartyExtensions
+    thirdPartyExtensions,
+    hasThirdPartyExtensions,
+    hasEditableAgentExtensions,
   }
 })

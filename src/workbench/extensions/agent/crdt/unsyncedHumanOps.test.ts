@@ -33,7 +33,7 @@ describe('unsyncedHumanOps', () => {
     { stored: '"wf-a"', carriesWfA: false },
     { stored: '{ "0": "wf-a" }', carriesWfA: false },
     { stored: 'null', carriesWfA: false },
-    { stored: '["wf-a", 7, null, { "id": "wf-b" }]', carriesWfA: true }
+    { stored: '["wf-a", 7, null, { "id": "wf-b" }]', carriesWfA: true },
   ])(
     'reads a stored $stored as carrying wf-a: $carriesWfA, and never carries wf-b',
     async ({ stored, carriesWfA }) => {
@@ -42,7 +42,7 @@ describe('unsyncedHumanOps', () => {
       const page = await loadPage()
       expect(page.hasUnsyncedHumanOps('wf-a')).toBe(carriesWfA)
       expect(page.hasUnsyncedHumanOps('wf-b')).toBe(false)
-    }
+    },
   )
 
   it('keeps a carried workflow when this page records only its own edits', async () => {
@@ -77,5 +77,34 @@ describe('unsyncedHumanOps', () => {
     expect(page.hasUnsyncedHumanOps('wf-a')).toBe(true)
     page.forgetUnsyncedAtLoad('wf-a')
     expect(page.hasUnsyncedHumanOps('wf-a')).toBe(false)
+  })
+
+  it('treats live pending ops as non-blocking only for their own recorder until reload or disposal and persists once per update', async () => {
+    const page = await loadPage()
+    const setItem = vi.spyOn(sessionStorage, 'setItem')
+    page.recordUnsyncedHumanOps('tab-1', [], ['wf-a'])
+    expect(setItem).toHaveBeenCalledOnce()
+    setItem.mockRestore()
+
+    expect(page.hasUnsyncedHumanOps('wf-a')).toBe(true)
+    expect(page.hasBlockingUnsyncedHumanOps('wf-a', 'tab-1')).toBe(false)
+    expect(page.hasBlockingUnsyncedHumanOps('wf-a', 'tab-2')).toBe(true)
+    expect(page.hasBlockingUnsyncedHumanOps('wf-a')).toBe(true)
+
+    page.recordUnsyncedHumanOps('tab-1', ['wf-a'])
+    expect(page.hasBlockingUnsyncedHumanOps('wf-a', 'tab-1')).toBe(true)
+
+    page.recordUnsyncedHumanOps('tab-1', [])
+    expect(page.hasBlockingUnsyncedHumanOps('wf-a', 'tab-1')).toBe(false)
+
+    const reloaded = await loadPage()
+    expect(reloaded.hasUnsyncedHumanOps('wf-a')).toBe(true)
+    expect(reloaded.hasBlockingUnsyncedHumanOps('wf-a', 'tab-1')).toBe(true)
+    reloaded.forgetUnsyncedAtLoad('wf-a')
+    expect(reloaded.hasUnsyncedHumanOps('wf-a')).toBe(false)
+
+    reloaded.recordUnsyncedHumanOps('tab-1', [], ['wf-b'])
+    reloaded.releaseUnsyncedHumanOpsRecorder('tab-1')
+    expect(reloaded.hasBlockingUnsyncedHumanOps('wf-b', 'tab-1')).toBe(true)
   })
 })

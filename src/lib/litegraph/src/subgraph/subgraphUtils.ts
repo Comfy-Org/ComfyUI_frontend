@@ -5,40 +5,38 @@ import type {
   GraphOrSubgraph,
   Subgraph,
   SubgraphInput,
-  SubgraphNode
+  SubgraphNode,
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { isEqual } from 'es-toolkit'
-
-import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
-
-import {
-  captureInputLayout,
-  inputLinkId,
-  outputLinkIds,
-  replaceNodeInputs
-} from '@/lib/litegraph/src/node/slotLinks'
-import { Reroute } from '@/lib/litegraph/src/Reroute'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
-} from '@/lib/litegraph/src/constants'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
-import { createUuidv4 } from '@/utils/uuid'
-import { nextUniqueName } from '@/lib/litegraph/src/strings'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type {
   ISerialisedNode,
   SerialisableLLink,
-  SubgraphIO
+  SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
+import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
+import { isEqual, partition } from 'es-toolkit'
+
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import {
+  inputLinkId,
+  outputLinkIds,
+  updateLinkEndpoints,
+} from '@/lib/litegraph/src/node/slotLinks'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
+import { nextUniqueName } from '@/lib/litegraph/src/strings'
+import { createUuidv4 } from '@/utils/uuid'
 
 import { SubgraphInputNode } from './SubgraphInputNode'
-
 import { SubgraphOutputNode } from './SubgraphOutputNode'
 
 interface FilteredItems {
@@ -51,7 +49,7 @@ interface FilteredItems {
 }
 
 export function splitPositionables(
-  items: Iterable<Positionable>
+  items: Iterable<Positionable>,
 ): FilteredItems {
   const nodes = new Set<LGraphNode>()
   const reroutes = new Set<Reroute>()
@@ -90,7 +88,7 @@ export function splitPositionables(
     groups,
     subgraphInputNodes,
     subgraphOutputNodes,
-    unknown
+    unknown,
   }
 }
 
@@ -104,7 +102,7 @@ interface BoundaryLinks {
 
 export function getBoundaryLinks(
   graph: LGraph,
-  items: Set<Positionable>
+  items: Set<Positionable>,
 ): BoundaryLinks {
   const internalLinks: LLink[] = []
   const boundaryLinks: LLink[] = []
@@ -151,7 +149,7 @@ export function getBoundaryLinks(
       // Outputs
       for (const [outputIndex] of node.outputs.entries()) {
         addFloatingLinks(
-          slotFloatingLinks(graph, 'output', node.id, outputIndex)
+          slotFloatingLinks(graph, 'output', node.id, outputIndex),
         )
 
         const linkIds = outputLinkIds(graph, node.id, outputIndex)
@@ -181,7 +179,7 @@ export function getBoundaryLinks(
       for (const { link } of results) {
         const reroutes = LLink.getReroutes(graph, link)
         const reroutesOutside = reroutes.filter(
-          (reroute) => !items.has(reroute)
+          (reroute) => !items.has(reroute),
         )
 
         // for (const reroute of reroutes) {
@@ -206,7 +204,7 @@ export function getBoundaryLinks(
     boundaryFloatingLinks,
     internalLinks,
     boundaryInputLinks,
-    boundaryOutputLinks
+    boundaryOutputLinks,
   }
 
   /**
@@ -216,7 +214,7 @@ export function getBoundaryLinks(
   function addFloatingLinks(floatingLinks: LLink[]): void {
     for (const link of floatingLinks) {
       const crossesBoundary = LLink.getReroutes(graph, link).some(
-        (reroute) => !items.has(reroute)
+        (reroute) => !items.has(reroute),
       )
 
       if (crossesBoundary) boundaryFloatingLinks.push(link)
@@ -235,7 +233,7 @@ export function isSlotInRange(slot: number, slotCount: number): boolean {
 /** Whether either end of an inner link names a node or slot that does not exist. */
 export function isUnresolvableSubgraphLink(
   subgraph: Subgraph,
-  link: LLink
+  link: LLink,
 ): boolean {
   const originOk =
     link.origin_id === UNASSIGNED_NODE_ID ||
@@ -253,7 +251,7 @@ export function isUnresolvableSubgraphLink(
 }
 
 export function findUnresolvableSubgraphLink(
-  subgraphNode: SubgraphNode
+  subgraphNode: SubgraphNode,
 ): LLink | undefined {
   const { subgraph } = subgraphNode
 
@@ -268,7 +266,7 @@ export function findUnresolvableSubgraphLink(
  * @returns A map of grouped connections.
  */
 export function groupResolvedByOutput(
-  resolvedConnections: ResolvedConnection[]
+  resolvedConnections: ResolvedConnection[],
 ): Map<SubgraphIO | INodeOutputSlot | object, ResolvedConnection[]> {
   const groupedByOutput: ReturnType<typeof groupResolvedByOutput> = new Map()
 
@@ -287,7 +285,7 @@ export function groupResolvedByOutput(
 }
 function mapReroutes(
   link: SerialisableLLink,
-  reroutes: Map<RerouteId, Reroute>
+  reroutes: Map<RerouteId, Reroute>,
 ) {
   let child: SerialisableLLink | Reroute = link
   let nextReroute =
@@ -311,7 +309,7 @@ function mapReroutes(
 export function mapSubgraphInputsAndLinks(
   resolvedInputLinks: ResolvedConnection[],
   links: SerialisableLLink[],
-  reroutes: Map<RerouteId, Reroute>
+  reroutes: Map<RerouteId, Reroute>,
 ): SubgraphIO[] {
   // Group matching links
   const groupedByOutput = groupResolvedByOutput(resolvedInputLinks)
@@ -322,7 +320,7 @@ export function mapSubgraphInputsAndLinks(
   for (const [, connections] of groupedByOutput) {
     const inputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
+    // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, input } = resolved
       if (!input) continue
@@ -351,16 +349,16 @@ export function mapSubgraphInputsAndLinks(
       localized_name,
       name,
       shape,
-      type
+      type,
     } = input
     const uniqueName = nextUniqueName(
       name,
-      inputs.map((input) => input.name)
+      inputs.map((input) => input.name),
     )
     const uniqueLocalizedName = localized_name
       ? nextUniqueName(
           localized_name,
-          inputs.map((input) => input.localized_name ?? '')
+          inputs.map((input) => input.localized_name ?? ''),
         )
       : undefined
 
@@ -375,7 +373,7 @@ export function mapSubgraphInputsAndLinks(
       label,
       localized_name: uniqueLocalizedName,
       hasErrors,
-      shape
+      shape,
     }
 
     inputs.push(inputData)
@@ -393,7 +391,7 @@ export function mapSubgraphInputsAndLinks(
 export function mapSubgraphOutputsAndLinks(
   resolvedOutputLinks: ResolvedConnection[],
   links: SerialisableLLink[],
-  reroutes: Map<RerouteId, Reroute>
+  reroutes: Map<RerouteId, Reroute>,
 ): SubgraphIO[] {
   // Group matching links
   const groupedByOutput = groupResolvedByOutput(resolvedOutputLinks)
@@ -403,7 +401,7 @@ export function mapSubgraphOutputsAndLinks(
   for (const [, connections] of groupedByOutput) {
     const outputLinks: SerialisableLLink[] = []
 
-    // Create serialised links for all links (will be recreated in subgraph)
+    // Create serialized links for all links (will be recreated in subgraph)
     for (const resolved of connections) {
       const { link, output } = resolved
       if (!output) continue
@@ -431,16 +429,16 @@ export function mapSubgraphOutputsAndLinks(
       localized_name,
       name,
       shape,
-      type
+      type,
     } = output
     const uniqueName = nextUniqueName(
       name,
-      outputs.map((output) => output.name)
+      outputs.map((output) => output.name),
     )
     const uniqueLocalizedName = localized_name
       ? nextUniqueName(
           localized_name,
-          outputs.map((output) => output.localized_name ?? '')
+          outputs.map((output) => output.localized_name ?? ''),
         )
       : undefined
 
@@ -455,7 +453,7 @@ export function mapSubgraphOutputsAndLinks(
       label,
       localized_name: uniqueLocalizedName,
       hasErrors,
-      shape
+      shape,
     } satisfies SubgraphIO
 
     outputs.push(structuredClone(outputData))
@@ -488,7 +486,7 @@ export function getDirectSubgraphIds(graph: GraphOrSubgraph): Set<SubgraphId> {
  */
 export function findUsedSubgraphIds(
   rootGraph: GraphOrSubgraph,
-  subgraphRegistry: Map<SubgraphId, GraphOrSubgraph>
+  subgraphRegistry: Map<SubgraphId, GraphOrSubgraph>,
 ): Set<SubgraphId> {
   const usedSubgraphIds = new Set<SubgraphId>()
   const toVisit: GraphOrSubgraph[] = [rootGraph]
@@ -513,7 +511,7 @@ export function findUsedSubgraphIds(
 
 function findLiveSubgraphIds(
   rootGraph: LGraph,
-  removedNode: SubgraphNode
+  removedNode: SubgraphNode,
 ): Set<SubgraphId> {
   const liveIds = new Set<SubgraphId>()
   const toVisit: GraphOrSubgraph[] = [rootGraph]
@@ -534,7 +532,7 @@ function findLiveSubgraphIds(
 function collectSubgraphsPostOrder(
   subgraph: Subgraph,
   visitedIds: Set<SubgraphId>,
-  result: Subgraph[]
+  result: Subgraph[],
 ): void {
   if (visitedIds.has(subgraph.id)) return
   visitedIds.add(subgraph.id)
@@ -550,7 +548,7 @@ function collectSubgraphsPostOrder(
 
 export function findReleasableSubgraphs(
   rootGraph: LGraph,
-  removedNode: SubgraphNode
+  removedNode: SubgraphNode,
 ): Subgraph[] {
   const liveIds = findLiveSubgraphIds(rootGraph, removedNode)
   const removedSubtree: Subgraph[] = []
@@ -560,7 +558,7 @@ export function findReleasableSubgraphs(
 
 export function findOrphanedSubgraphs(
   rootGraph: LGraph,
-  removedNodes: Iterable<LGraphNode>
+  removedNodes: Iterable<LGraphNode>,
 ): Subgraph[] {
   const orphaned = new Map<SubgraphId, Subgraph>()
   for (const node of removedNodes) {
@@ -577,7 +575,7 @@ function reorderInPlace(arr: unknown[], indices: readonly number[]): void {
 
 function* indexedLinks<S>(
   slots: readonly S[],
-  resolve: (slot: S) => Iterable<LLink | undefined>
+  resolve: (slot: S) => Iterable<LLink | undefined>,
 ): Generator<readonly [number, LLink]> {
   for (const [index, slot] of slots.entries()) {
     for (const link of resolve(slot)) {
@@ -586,48 +584,47 @@ function* indexedLinks<S>(
   }
 }
 
+function isPermutation(indices: readonly number[], length: number): boolean {
+  return (
+    indices.length === length &&
+    new Set(indices).size === length &&
+    indices.every((i) => Number.isInteger(i) && i >= 0 && i < length)
+  )
+}
+
+function hasWidgets(input: SubgraphInput): boolean {
+  return input.getConnectedWidgets().length > 0
+}
+
+function widgetlessFirst(
+  subgraph: Subgraph,
+  indices: readonly number[],
+): number[] {
+  const [withWidgets, widgetless] = partition(indices, (index) =>
+    hasWidgets(subgraph.inputs[index]),
+  )
+  return [...widgetless, ...withWidgets]
+}
+
+/**
+ * Reorders the subgraph's inputs, keeping widgetless inputs before widget
+ * inputs; every instance follows on `inputs-reordered`.
+ */
 export function reorderSubgraphInputs(
-  subgraphNode: SubgraphNode,
-  orderedIndices: readonly number[]
-): void {
-  const subgraph = subgraphNode.subgraph
-
+  subgraph: Subgraph,
+  orderedIndices: readonly number[],
+): boolean {
   const n = subgraph.inputs.length
-  if (subgraphNode.inputs.length !== n) {
-    console.error('reorderSubgraphInputs: host and subgraph inputs differ', {
-      hostInputs: subgraphNode.inputs.length,
-      subgraphInputs: n
-    })
-    return
-  }
-
-  if (
-    orderedIndices.length !== n ||
-    new Set(orderedIndices).size !== orderedIndices.length ||
-    orderedIndices.some((i) => i < 0 || i >= n)
-  ) {
+  if (!isPermutation(orderedIndices, n)) {
     console.error(
       `reorderSubgraphInputs: orderedIndices must be a permutation of 0..${n - 1}`,
-      orderedIndices
+      orderedIndices,
     )
-    return
+    return false
   }
 
   const oldOrder = subgraph.inputs.map((i) => i.id)
-
-  const previousInputs = captureInputLayout(subgraphNode)
-  const orderedHostInputs = orderedIndices.map(
-    (index) => previousInputs.inputs[index]
-  )
-
-  const result = replaceNodeInputs(
-    subgraphNode,
-    previousInputs,
-    orderedHostInputs
-  )
-  if (!result.ok) return
-  reorderInPlace(subgraph.inputs, orderedIndices)
-  subgraphNode.invalidatePromotedViews()
+  reorderInPlace(subgraph.inputs, widgetlessFirst(subgraph, orderedIndices))
 
   function* innerLinks(input: SubgraphInput): Generator<LLink | undefined> {
     for (const id of input.linkIds) yield subgraph.getLink(id)
@@ -641,9 +638,85 @@ export function reorderSubgraphInputs(
     subgraph.events.dispatch('inputs-reordered', {
       subgraph,
       oldOrder,
-      newOrder
+      newOrder,
     })
   }
+  return true
+}
+
+/** Moves widgetless inputs before widget inputs, keeping each group's order. */
+export function sortWidgetlessInputsFirst(subgraph: Subgraph): void {
+  reorderSubgraphInputs(subgraph, [...subgraph.inputs.keys()])
+}
+
+/**
+ * Keeps the subgraph's inputs widgetless-first whenever `input` gains or loses
+ * a link; an input whose link gives it its first widget joins the end of the
+ * widget inputs.
+ */
+export function sortInputsWhenRelinked(input: SubgraphInput): void {
+  const { subgraph } = input.parent
+  const controller = new AbortController()
+  const { signal } = controller
+  const sort = () => sortWidgetlessInputsFirst(subgraph)
+  input.events.addEventListener(
+    'input-connected',
+    (event) => {
+      const widgets = input.getConnectedWidgets()
+      if (widgets.length !== 1 || widgets[0] !== event.detail.widget)
+        return sort()
+      const at = subgraph.inputs.indexOf(input)
+      reorderSubgraphInputs(subgraph, [
+        ...[...subgraph.inputs.keys()].filter((index) => index !== at),
+        at,
+      ])
+    },
+    { signal },
+  )
+  input.events.addEventListener('input-disconnected', sort, { signal })
+  subgraph.events.addEventListener(
+    'removing-input',
+    (event) => {
+      if (event.detail.input === input) controller.abort()
+    },
+    { signal },
+  )
+}
+
+/** Reorders the subgraph's outputs; every instance follows on `outputs-reordered`. */
+export function reorderSubgraphOutputs(
+  subgraph: Subgraph,
+  orderedIndices: readonly number[],
+): boolean {
+  const n = subgraph.outputs.length
+  if (!isPermutation(orderedIndices, n)) {
+    console.error(
+      `reorderSubgraphOutputs: orderedIndices must be a permutation of 0..${n - 1}`,
+      orderedIndices,
+    )
+    return false
+  }
+
+  function* innerLinks(output: SubgraphOutput): Generator<LLink | undefined> {
+    for (const id of output.linkIds) yield subgraph.getLink(id)
+  }
+  const ordered = orderedIndices.map((i) => subgraph.outputs[i])
+  const updates = [...indexedLinks(ordered, innerLinks)].map(
+    ([slot, link]) => ({ link, patch: { targetSlot: slot } }),
+  )
+  if (!updateLinkEndpoints(subgraph, updates)) return false
+
+  const oldOrder = subgraph.outputs.map((o) => o.id)
+  reorderInPlace(subgraph.outputs, orderedIndices)
+  const newOrder = subgraph.outputs.map((o) => o.id)
+  if (!isEqual(oldOrder, newOrder)) {
+    subgraph.events.dispatch('outputs-reordered', {
+      subgraph,
+      oldOrder,
+      newOrder,
+    })
+  }
+  return true
 }
 
 export { isSubgraphInput, isSubgraphOutput } from './subgraphTypeGuards'

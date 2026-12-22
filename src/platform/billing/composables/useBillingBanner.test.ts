@@ -1,17 +1,17 @@
+import type { BillingStatus } from '@comfyorg/billing-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   billingNoticeAudienceFact,
   endingNoticeStartsAtFact,
-  runDeniedPaymentPastDueFact
+  runDeniedPaymentPastDueFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { BillingStatus } from '@comfyorg/billing-core'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -19,7 +19,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -47,20 +47,22 @@ describe('useBillingBanner', () => {
       audience: ref<'none' | 'team' | 'personal' | null>('team'),
       endingNoticeStartsAt: ref<string | null>(null),
       billingStatus: ref<BillingStatus | null>('paid'),
+      isTeamPlan: ref(true),
       tier: ref<SubscriptionInfo['tier']>(null),
       subscription: ref<
         | (Pick<SubscriptionInfo, 'hasFunds'> &
             Partial<Pick<SubscriptionInfo, 'isCancelled' | 'endDate'>>)
         | null
       >({
-        hasFunds: true
-      })
+        hasFunds: true,
+      }),
     }
     const billingContext = useBillingContext()
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => billing.canAccessSubscriptionFeatures.value
+      () => billing.canAccessSubscriptionFeatures.value,
     )
     billingContext.billingStatus = computed(() => billing.billingStatus.value)
+    billingContext.isTeamPlan = computed(() => billing.isTeamPlan.value)
     billingContext.subscription = computed(() =>
       billing.subscription.value &&
       (billing.canAccessSubscriptionFeatures.value || billing.tier.value)
@@ -74,17 +76,17 @@ describe('useBillingBanner', () => {
             endDate: null,
             isCancelled: false,
             ...billing.subscription.value,
-            agentHasFunds: billing.subscription.value.hasFunds
+            agentHasFunds: billing.subscription.value.hasFunds,
           }
-        : null
+        : null,
     )
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     const capabilities = useBillingCapabilities()
     capabilities.billingNoticeAudience = billingNoticeAudienceFact(
-      billing.audience
+      billing.audience,
     )
     capabilities.endingNoticeStartsAt = endingNoticeStartsAtFact(
-      billing.endingNoticeStartsAt
+      billing.endingNoticeStartsAt,
     )
     return billing
   }
@@ -98,15 +100,38 @@ describe('useBillingBanner', () => {
       canManageSubscription: receiveServerFact('can_manage_subscription', true),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        true
-      )
+        true,
+      ),
     }))
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
+    vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
     scope = effectScope()
   })
 
   afterEach(() => scope.stop())
+
+  it.for([
+    { newUx: false, served: 'personal', audience: 'personal' },
+    { newUx: true, served: 'personal', audience: 'personal' },
+    { newUx: false, served: 'none', audience: null },
+  ] as const)(
+    'renders the served audience ($served) with the new UX $newUx, never the plan tier',
+    async ({ newUx, served, audience }) => {
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+      const billing = setupBilling()
+      billing.tier.value = 'TEAM'
+      billing.isTeamPlan.value = true
+      billing.audience.value = served
+      billing.subscription.value = { hasFunds: false }
+
+      const banner = useBillingBanner()
+      await nextTick()
+
+      expect(banner.audience.value).toBe(audience)
+      expect(banner.kind.value).toBe(audience ? 'outOfCredits' : null)
+    },
+  )
 
   it('suppresses the banner entirely when billing control is rolled back', async () => {
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
@@ -164,7 +189,7 @@ describe('useBillingBanner', () => {
     { status: 'paused', canAccess: false, kind: 'paused' },
     { status: 'paused', canAccess: true, kind: 'paused' },
     { status: 'payment_failed', canAccess: false, kind: null },
-    { status: 'payment_failed', canAccess: true, kind: null }
+    { status: 'payment_failed', canAccess: true, kind: null },
   ])(
     'reads the $status billing status with access $canAccess as $kind',
     async ({ status, canAccess, kind: expected }) => {
@@ -177,7 +202,7 @@ describe('useBillingBanner', () => {
       await nextTick()
 
       expect(kind.value).toBe(expected)
-    }
+    },
   )
 
   it('keeps the out-of-credits banner when run is denied for a past-due payment and access is locked', async () => {
@@ -197,7 +222,7 @@ describe('useBillingBanner', () => {
     { served: 'personal', audience: 'personal' },
     { served: 'team', audience: 'team' },
     { served: 'none', audience: null },
-    { served: null, audience: null }
+    { served: null, audience: null },
   ] as const)(
     'reads a served $served audience as $audience',
     async ({ served, audience }) => {
@@ -208,7 +233,7 @@ describe('useBillingBanner', () => {
       await nextTick()
 
       expect(banner.audience.value).toBe(audience)
-    }
+    },
   )
 
   describe('the Enterprise ending notice', () => {
@@ -219,10 +244,27 @@ describe('useBillingBanner', () => {
       vi.useFakeTimers({ now: NOW })
     })
 
+    it('ignores a canceled ENTERPRISE tier the server serves no notice start for, with the new UX off', async () => {
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
+      const billing = setupBilling()
+      billing.tier.value = 'ENTERPRISE'
+      billing.audience.value = 'none'
+      billing.subscription.value = {
+        hasFunds: true,
+        isCancelled: true,
+        endDate: new Date(NOW + 3 * DAY).toISOString(),
+      }
+
+      const { kind } = useBillingBanner()
+      await nextTick()
+
+      expect(kind.value).toBeNull()
+    })
+
     it.for([
       { startsInDays: 1, kind: null },
       { startsInDays: 0, kind: 'ending' },
-      { startsInDays: -4, kind: 'ending' }
+      { startsInDays: -4, kind: 'ending' },
     ])(
       'shows $kind when the served start is $startsInDays days out',
       async ({ startsInDays, kind: expected }) => {
@@ -231,17 +273,17 @@ describe('useBillingBanner', () => {
 
         billing.audience.value = 'none'
         billing.endingNoticeStartsAt.value = new Date(
-          NOW + startsInDays * DAY
+          NOW + startsInDays * DAY,
         ).toISOString()
         billing.subscription.value = {
           hasFunds: true,
           isCancelled: true,
-          endDate: new Date(NOW + 14 * DAY).toISOString()
+          endDate: new Date(NOW + 14 * DAY).toISOString(),
         }
         await nextTick()
 
         expect(kind.value).toBe(expected)
-      }
+      },
     )
   })
 })

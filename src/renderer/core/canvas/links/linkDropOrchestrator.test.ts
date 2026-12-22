@@ -1,3 +1,6 @@
+import type { SlotLayout } from '@comfyorg/graph-model/layout'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,21 +9,18 @@ import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConn
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import { createSlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotId } from '@comfyorg/graph-model/slotId'
 
 import {
   resolveNodeSurfaceSlotCandidate,
-  resolveSlotTargetCandidate
+  resolveSlotTargetCandidate,
 } from './linkDropOrchestrator'
 
 const NODE_ID = toNodeId('node-1')
 const getGraphSlotLayout = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/renderer/core/canvas/litegraph/slotCalculations'), () => ({
-  getGraphSlotLayout
+  getGraphSlotLayout,
 }))
 
 function createSlotLayout(): SlotLayout {
@@ -29,7 +29,7 @@ function createSlotLayout(): SlotLayout {
     index: 1,
     type: 'input',
     position: { x: 10, y: 20 },
-    bounds: { x: 5, y: 15, width: 10, height: 10 }
+    bounds: { x: 5, y: 15, width: 10, height: 10 },
   }
 }
 
@@ -52,7 +52,7 @@ function createAdapter() {
     renderLinks: [{ fromSlot: { type: 'number' } }],
     linkConnector: { state: { connectingTo: 'input' } },
     isInputValidDrop,
-    isOutputValidDrop
+    isOutputValidDrop,
   })
 
   return { adapter, isInputValidDrop, isOutputValidDrop }
@@ -75,7 +75,7 @@ describe('resolveSlotTargetCandidate', () => {
     const context = {
       adapter,
       graph: fromPartial<LGraph>({}),
-      session: createSlotLinkDragContext()
+      session: createSlotLinkDragContext(),
     }
 
     const firstCandidate = resolveSlotTargetCandidate(target, context)
@@ -87,12 +87,12 @@ describe('resolveSlotTargetCandidate', () => {
     expect(isInputValidDrop).toHaveBeenCalledWith(NODE_ID, 1)
   })
 
-  it('does not target an advanced widget input that was not rendered', () => {
+  it('targets a node-surface input only once the node layout anchors it', () => {
     const graph = new LGraph()
     const node = new LGraphNode('test')
     node.id = NODE_ID
     const widget = node.addWidget('number', 'advanced', 0, null, {
-      advanced: true
+      advanced: true,
     })
     const input = node.addInput('advanced', 'number')
     input.widget = { name: widget.name }
@@ -105,11 +105,47 @@ describe('resolveSlotTargetCandidate', () => {
     const candidate = resolveNodeSurfaceSlotCandidate(target, {
       adapter,
       graph,
-      session: createSlotLinkDragContext()
+      session: createSlotLinkDragContext(),
     })
 
     expect(candidate).toBeNull()
     expect(isInputValidDrop).not.toHaveBeenCalled()
     expect(getGraphSlotLayout).not.toHaveBeenCalled()
+
+    layoutStore.setDerivedSlotAnchors(graph.rootGraph.id, NODE_ID, {
+      input: new Map([[0, { x: 0, y: 40 }]]),
+      output: new Map(),
+    })
+    getGraphSlotLayout.mockReturnValue(createSlotLayout())
+
+    expect(
+      resolveNodeSurfaceSlotCandidate(target, {
+        adapter,
+        graph,
+        session: createSlotLinkDragContext(),
+      }),
+    ).toEqual({ layout: createSlotLayout(), compatible: true })
+  })
+
+  it('targets a Reroute body input without a derived anchor', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Reroute')
+    node.type = 'Reroute'
+    node.id = NODE_ID
+    node.addInput('', 'number')
+    graph.add(node)
+    getGraphSlotLayout.mockReturnValue(createSlotLayout())
+
+    const target = document.createElement('div')
+    target.dataset.nodeId = String(NODE_ID)
+    const { adapter } = createAdapter()
+
+    expect(
+      resolveNodeSurfaceSlotCandidate(target, {
+        adapter,
+        graph,
+        session: createSlotLinkDragContext(),
+      }),
+    ).toEqual({ layout: createSlotLayout(), compatible: true })
   })
 })

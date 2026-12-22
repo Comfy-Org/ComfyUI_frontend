@@ -1,18 +1,22 @@
-import { downloadBlob } from '@/base/common/downloadUtil'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { t } from '@/i18n'
-import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
-import {
-  cloudEditorUrl,
-  cloudOrigin,
-  localHandoffWorkflow,
-  zLocalHandoffReady
-} from '@/platform/openOnCloud/localHandoffProtocol'
-import { serializeRootGraph } from '@/platform/openOnCloud/serializeRootGraph'
-import { stageDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { isWorkspaceId } from '@comfyorg/account-core/workspaceLink'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { downloadBlob } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
+import { stageDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
+import {
+  cloudEditorUrl,
+  localHandoffWorkflow,
+  trustedCloudHandoffOrigin,
+  zLocalHandoffReady,
+} from '@/platform/openOnCloud/localHandoffProtocol'
+import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { serializeRootGraph } from '@/platform/openOnCloud/serializeRootGraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 const NONCE_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'
@@ -42,12 +46,12 @@ const browserTabs: CloudTabOpener = {
       },
       isSourceOf: (event) => event.source === tab,
       postMessage: (message, targetOrigin) =>
-        tab.postMessage(message, targetOrigin)
+        tab.postMessage(message, targetOrigin),
     }
   },
   openDisowned(url) {
     window.open(url, '_blank', 'noopener,noreferrer')
-  }
+  },
 }
 
 function handoffNonce(): string {
@@ -63,31 +67,32 @@ async function prepareWorkflow(): Promise<ComfyWorkflowJSON | null> {
 function showPrepareFailed() {
   useToast().error(t('openOnCloud.prepareFailed'), {
     description: t('openOnCloud.prepareFailedDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
 }
 
 function downloadWorkflow(filename: string, workflow: ComfyWorkflowJSON) {
   downloadBlob(
     `${filename}.json`,
-    new Blob([JSON.stringify(workflow, null, 2)], { type: 'application/json' })
+    new Blob([JSON.stringify(workflow, null, 2)], { type: 'application/json' }),
   )
 }
 
 function armHandoff(
   tab: CloudTab,
   nonce: string,
+  origin: string,
   filename: string,
-  prepared: Promise<ComfyWorkflowJSON | null>
+  prepared: Promise<ComfyWorkflowJSON | null>,
+  revalidate: () => Promise<boolean>,
 ): void {
-  const origin = cloudOrigin()
   function onMessage(event: MessageEvent) {
     if (!tab.isSourceOf(event) || event.origin !== origin) return
     const ready = zLocalHandoffReady.safeParse(event.data)
     if (!ready.success || ready.data.nonce !== nonce) return
     stop()
-    void prepared.then((workflow) => {
-      if (workflow)
+    void prepared.then(async (workflow) => {
+      if (workflow && (await revalidate()) && !tab.closed)
         tab.postMessage(localHandoffWorkflow(nonce, filename, workflow), origin)
     })
   }
@@ -108,35 +113,75 @@ function armHandoff(
 
 async function openFromDesktop(
   tabs: CloudTabOpener,
-  filename: string
+  filename: string,
+  isAuthorized: () => boolean,
+  revalidate: () => Promise<boolean>,
+  workspaceId?: string,
 ): Promise<void> {
   const workflow = await prepareWorkflow()
+  if (!isAuthorized()) return
   if (!workflow) return showPrepareFailed()
-  const relay = await stageDesktopWorkflowHandoff(filename, workflow).catch(
-    () => undefined
-  )
+  let checked: Promise<boolean> | undefined
+  const authorize = () => (checked ??= revalidate())
+  const relay = await stageDesktopWorkflowHandoff(
+    filename,
+    workflow,
+    authorize,
+    workspaceId,
+  ).catch(() => undefined)
+  if (!(await authorize()) || !isAuthorized()) return
   if (relay) return tabs.openDisowned(relay)
-  tabs.openDisowned(cloudEditorUrl())
+  tabs.openDisowned(cloudEditorUrl(undefined, workspaceId))
   downloadWorkflow(filename, workflow)
   useToast().info(t('openOnCloud.downloaded'), {
     description: t('openOnCloud.downloadedDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
 }
 
 export async function openWorkflowOnCloud(
-  tabs: CloudTabOpener = browserTabs
+  tabs: CloudTabOpener = browserTabs,
+  workspaceId?: string,
 ): Promise<void> {
+  if (workspaceId !== undefined && !isWorkspaceId(workspaceId))
+    return showPrepareFailed()
+  const { flags } = useFeatureFlags()
+  const origin = trustedCloudHandoffOrigin()
+  if (!origin) return
+  const grant = bindLocalOpenOnCloudGrant()
+  const isAuthorized = () =>
+    flags.openOnCloudEnabled &&
+    grant.isCurrent() &&
+    trustedCloudHandoffOrigin() === origin
+  const revalidate = async () => {
+    if (!isAuthorized()) return false
+    const verified = await grant.revalidate()
+    if (!verified && grant.isCurrent()) {
+      useToast().error(t('openOnCloud.verifyAccessFailed'), {
+        description: t('openOnCloud.verifyAccessFailedDetail'),
+        duration: NOTICE_MS,
+      })
+    }
+    return verified && isAuthorized()
+  }
+  if (!isAuthorized()) return
   const filename = useWorkflowStore().activeWorkflow?.filename ?? 'workflow'
-  if (handsPopupsToSystemBrowser()) return openFromDesktop(tabs, filename)
+  if (handsPopupsToSystemBrowser())
+    return openFromDesktop(
+      tabs,
+      filename,
+      isAuthorized,
+      revalidate,
+      workspaceId,
+    )
 
   const nonce = handoffNonce()
-  const tab = tabs.open(cloudEditorUrl(nonce))
+  const tab = tabs.open(cloudEditorUrl(nonce, workspaceId))
   if (!tab) {
     useToast().error(t('openOnCloud.popupBlocked'), { duration: NOTICE_MS })
     return
   }
   const prepared = prepareWorkflow()
-  armHandoff(tab, nonce, filename, prepared)
+  armHandoff(tab, nonce, origin, filename, prepared, revalidate)
   if (!(await prepared)) showPrepareFailed()
 }

@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   checkVersionCompatibility,
-  getFrontendVersion
+  getFrontendVersion,
 } from '@/platform/customNodes/manager/utils/versionUtil'
 
 const mockConfig = vi.hoisted((): { app_version: string | undefined } => ({
-  app_version: '1.24.0-1'
+  app_version: '1.24.0-1',
 }))
 
 vi.mock<unknown>(import('@/config'), () => ({
-  default: mockConfig
+  default: mockConfig,
 }))
 
 describe('versionUtil', () => {
@@ -19,7 +19,7 @@ describe('versionUtil', () => {
       const result = checkVersionCompatibility(
         'comfyui_version',
         undefined,
-        '>=1.0.0'
+        '>=1.0.0',
       )
       expect(result).toBeNull()
     })
@@ -28,7 +28,7 @@ describe('versionUtil', () => {
       const result = checkVersionCompatibility(
         'comfyui_version',
         null!,
-        '>=1.0.0'
+        '>=1.0.0',
       )
       expect(result).toBeNull()
     })
@@ -42,7 +42,7 @@ describe('versionUtil', () => {
       const result = checkVersionCompatibility(
         'comfyui_version',
         '1.0.0',
-        undefined
+        undefined,
       )
       expect(result).toBeNull()
     })
@@ -51,7 +51,7 @@ describe('versionUtil', () => {
       const result = checkVersionCompatibility(
         'comfyui_version',
         '1.0.0',
-        null!
+        null!,
       )
       expect(result).toBeNull()
     })
@@ -65,7 +65,7 @@ describe('versionUtil', () => {
       const result = checkVersionCompatibility(
         'comfyui_version',
         '1.0.0',
-        '   '
+        '   ',
       )
       expect(result).toBeNull()
     })
@@ -75,7 +75,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '2.0.0',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -84,7 +84,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0',
-          '1.0.0'
+          '1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -93,7 +93,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.2.3',
-          '^1.0.0'
+          '^1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -102,7 +102,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.5',
-          '~1.0.0'
+          '~1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -111,7 +111,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.5.0',
-          '1.0.0 - 2.0.0'
+          '1.0.0 - 2.0.0',
         )
         expect(result).toBeNull()
       })
@@ -120,12 +120,12 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '0.9.0',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result).toEqual({
           type: 'comfyui_version',
           current_value: '0.9.0',
-          required_value: '>=1.0.0'
+          required_value: '>=1.0.0',
         })
       })
 
@@ -133,12 +133,12 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '2.0.0',
-          '^1.0.0'
+          '^1.0.0',
         )
         expect(result).toEqual({
           type: 'comfyui_version',
           current_value: '2.0.0',
-          required_value: '^1.0.0'
+          required_value: '^1.0.0',
         })
       })
 
@@ -146,12 +146,12 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '3.0.0',
-          '1.0.0 - 2.0.0'
+          '1.0.0 - 2.0.0',
         )
         expect(result).toEqual({
           type: 'comfyui_version',
           current_value: '3.0.0',
-          required_value: '1.0.0 - 2.0.0'
+          required_value: '1.0.0 - 2.0.0',
         })
       })
     })
@@ -161,7 +161,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           'v1.0.0',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -172,7 +172,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0-alpha',
-          '>=1.0.0-alpha'
+          '>=1.0.0-alpha',
         )
         expect(result).toBeNull()
 
@@ -180,12 +180,12 @@ describe('versionUtil', () => {
         const result2 = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0-alpha',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result2).toEqual({
           type: 'comfyui_version',
           current_value: '1.0.0-alpha',
-          required_value: '>=1.0.0'
+          required_value: '>=1.0.0',
         })
       })
 
@@ -193,7 +193,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0+build123',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result).toBeNull()
       })
@@ -202,12 +202,12 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           'not-a-version',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result).toEqual({
           type: 'comfyui_version',
           current_value: 'not-a-version',
-          required_value: '>=1.0.0'
+          required_value: '>=1.0.0',
         })
       })
     })
@@ -217,7 +217,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '0.5.0',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result?.type).toBe('comfyui_version')
       })
@@ -226,7 +226,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'frontend_version',
           '0.5.0',
-          '>=1.0.0'
+          '>=1.0.0',
         )
         expect(result?.type).toBe('frontend_version')
       })
@@ -237,7 +237,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.5.0',
-          '>=1.0.0 <2.0.0 || >=3.0.0'
+          '>=1.0.0 <2.0.0 || >=3.0.0',
         )
         expect(result).toBeNull()
       })
@@ -246,7 +246,7 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.5.0',
-          '>=1.0.0 <2.0.0'
+          '>=1.0.0 <2.0.0',
         )
         expect(result).toBeNull()
       })
@@ -255,12 +255,12 @@ describe('versionUtil', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '2.5.0',
-          '>=1.0.0 <2.0.0 || >=3.0.0 <4.0.0'
+          '>=1.0.0 <2.0.0 || >=3.0.0 <4.0.0',
         )
         expect(result).toEqual({
           type: 'comfyui_version',
           current_value: '2.5.0',
-          required_value: '>=1.0.0 <2.0.0 || >=3.0.0 <4.0.0'
+          required_value: '>=1.0.0 <2.0.0 || >=3.0.0 <4.0.0',
         })
       })
     })

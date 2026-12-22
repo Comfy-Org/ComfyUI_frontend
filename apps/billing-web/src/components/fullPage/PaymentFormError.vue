@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 /**
  * `column` is the element down with no saved method to fall back on,
@@ -40,7 +39,7 @@ const { t } = useI18n()
       :class="
         cn(
           buttonVariants({ variant: 'inverted', size: 'lg' }),
-          'w-full font-semibold'
+          'w-full font-semibold',
         )
       "
       @click="emit('retry')"

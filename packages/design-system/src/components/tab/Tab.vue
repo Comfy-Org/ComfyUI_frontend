@@ -12,7 +12,7 @@
         'flex h-8 shrink-0 items-center justify-center',
         'px-2.5',
         tabStateVariants({ active: isActive }),
-        props.class
+        props.class,
       )
     "
     @click="handleClick"
@@ -23,11 +23,9 @@
 </template>
 
 <script setup lang="ts" generic="T extends string = string">
-import type { HTMLAttributes } from 'vue'
-
-import { computed, inject } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
+import { computed, inject } from 'vue'
 
 import { tabStateVariants } from './tab.variants'
 import { TAB_LIST_INJECTION_KEY } from './tabKeys'

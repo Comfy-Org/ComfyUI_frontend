@@ -2,63 +2,101 @@ import type {
   LinkConnector,
   Subgraph,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { toSelectableKey } from '@/core/selection/selectionState'
-import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import type {
+  Hoverable,
+  CanvasPointerEvent,
+} from '@comfyorg/graph-model/events'
+import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
   DefaultConnectionColors,
   Positionable,
-  CanvasColour
+  CanvasColour,
 } from '@comfyorg/graph-model/interfaces'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type {
-  Hoverable,
-  CanvasPointerEvent
-} from '@comfyorg/graph-model/events'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@comfyorg/graph-model/slots'
-import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { snapPoint } from '@/lib/litegraph/src/measure'
-import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
+import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraphIONode,
-  Serialisable
+  Serializable,
 } from '@comfyorg/graph-model/serialisation'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type {
+  Bounds,
+  PointTuple as Point,
+  Size2D,
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
+import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { snapPoint } from '@/lib/litegraph/src/measure'
+import {
+  attachIoNodeLayout,
+  nodeGeometryBuffer,
+  nodePositionView,
+  nodeSizeView,
+  refreshNodeGeometry,
+  setNodePosition,
+  setNodeSize,
+} from '@/renderer/core/layout/operations/graphLayoutAttachment'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 import type { EmptySubgraphInput } from './EmptySubgraphInput'
 import type { EmptySubgraphOutput } from './EmptySubgraphOutput'
 
 export abstract class SubgraphIONodeBase<
-  TSlot extends SubgraphInput | SubgraphOutput
+  TSlot extends SubgraphInput | SubgraphOutput,
 >
-  implements Positionable, Hoverable, Serialisable<ExportedSubgraphIONode>
+  implements Positionable, Hoverable, Serializable<ExportedSubgraphIONode>
 {
   static margin = 10
   static minWidth = 100
   static roundedRadius = 14 // Matches NODE_SLOT_HEIGHT * 0.7 for slot alignment
 
-  private readonly _boundingRect: Rectangle = new Rectangle()
-
   abstract readonly id: NodeId
+  abstract readonly slotDirection: SlotDirection
+
+  private fitted: Point | undefined
+
+  private get measuredSize(): Size2D | undefined {
+    return layoutStore.contentSizeOf(this.subgraph.id, this.id)
+  }
+
+  private get layoutRect(): Rectangle {
+    refreshNodeGeometry(this)
+    const [x, y, width, height] = nodeGeometryBuffer(this)
+    const [fittedWidth, fittedHeight] = this.fitted
+      ? this.fitSize(...this.fitted)
+      : [width, height]
+    return new Rectangle(x, y, fittedWidth, fittedHeight)
+  }
 
   get boundingRect(): Rectangle {
-    return this._boundingRect
+    const { measuredSize, layoutRect } = this
+    if (!measuredSize) return layoutRect
+    const [x, y, width] = layoutRect
+    const offsetX =
+      this.slotDirection === 'output' ? width - measuredSize.width : 0
+    return new Rectangle(
+      x + offsetX,
+      y,
+      measuredSize.width,
+      measuredSize.height,
+    )
   }
 
   get selected(): boolean {
     return isSelectedIn(
       graphScopeOf(this.subgraph),
-      toSelectableKey('io', this.id)
+      toSelectableKey('io', this.id),
     )
   }
 
@@ -66,7 +104,7 @@ export abstract class SubgraphIONodeBase<
     setSelectedIn(
       graphScopeOf(this.subgraph),
       toSelectableKey('io', this.id),
-      value
+      value,
     )
   }
 
@@ -78,19 +116,19 @@ export abstract class SubgraphIONodeBase<
   abstract readonly emptySlot: EmptySubgraphInput | EmptySubgraphOutput
 
   get pos() {
-    return this.boundingRect.pos
+    return nodePositionView(this)
   }
 
   set pos(value) {
-    this.boundingRect.pos = value
+    setNodePosition(this, value)
   }
 
   get size() {
-    return this.boundingRect.size
+    return nodeSizeView(this)
   }
 
   set size(value) {
-    this.boundingRect.size = value
+    setNodeSize(this, value)
   }
 
   protected get sideLineWidth(): number {
@@ -106,7 +144,7 @@ export abstract class SubgraphIONodeBase<
 
   constructor(
     /** The subgraph that this node belongs to. */
-    readonly subgraph: Subgraph
+    readonly subgraph: Subgraph,
   ) {}
 
   move(deltaX: number, deltaY: number): void {
@@ -125,22 +163,50 @@ export abstract class SubgraphIONodeBase<
     return true
   }
 
-  abstract onPointerDown(
+  protected abstract dragNewLink(
+    linkConnector: LinkConnector,
+    slot: TSlot,
+  ): void
+
+  // fallow-ignore-next-line unused-class-member
+  onPointerDown(
     e: CanvasPointerEvent,
     pointer: CanvasPointer,
-    linkConnector: LinkConnector
-  ): void
+    linkConnector: LinkConnector,
+  ): void {
+    const slot = this.getSlotInPosition(e.canvasX, e.canvasY)
+    if (!slot || e.button !== 0) return
+
+    if (isBreakLinkClick(e)) {
+      pointer.onClick = () => {
+        this.subgraph.beforeChange()
+        slot.disconnect()
+        this.subgraph.afterChange()
+      }
+      return
+    }
+    pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
+    pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
+    pointer.finally = () => linkConnector.reset(true)
+  }
 
   // #region Hoverable
 
   containsPoint(point: Point): boolean {
-    return this.boundingRect.containsPoint(point)
+    return (
+      this.boundingRect.containsPoint(point) ||
+      this.allSlots.some((slot) => slot.boundingRect.containsPoint(point))
+    )
   }
 
-  abstract get slotAnchorX(): number
+  get slotAnchorX(): number {
+    const [x, , width] = this.boundingRect
+    const inset = SubgraphIONodeBase.roundedRadius
+    return this.slotDirection === 'output' ? x + width - inset : x + inset
+  }
 
   onPointerMove(e: CanvasPointerEvent): CanvasItem {
-    const containsPoint = this.boundingRect.containsXy(e.canvasX, e.canvasY)
+    const containsPoint = this.containsPoint([e.canvasX, e.canvasY])
     let underPointer = containsPoint
       ? CanvasItem.SubgraphIoNode
       : CanvasItem.Nothing
@@ -199,140 +265,41 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  /**
-   * Handles double-click on an IO slot to rename it.
-   * @param slot The slot that was double-clicked.
-   * @param event The event that triggered the double-click.
-   */
-  protected handleSlotDoubleClick(
-    slot: TSlot,
-    event: CanvasPointerEvent
-  ): void {
-    // Only allow renaming non-empty slots
-    if (slot !== this.emptySlot) {
-      this._promptForSlotRename(slot, event)
-    }
-  }
-
-  /**
-   * Shows the context menu for an IO slot.
-   * @param slot The slot to show the context menu for.
-   * @param event The event that triggered the context menu.
-   */
-  protected showSlotContextMenu(slot: TSlot, event: CanvasPointerEvent): void {
-    const options: (IContextMenuValue | null)[] = this._getSlotMenuOptions(slot)
-    if (!(options.length > 0)) return
-
-    new LiteGraph.ContextMenu(options, {
-      event,
-      title: slot.name || 'Subgraph Output',
-      callback: (item: IContextMenuValue) => {
-        this._onSlotMenuAction(item, slot, event)
-      }
-    })
-  }
-
-  /**
-   * Gets the context menu options for an IO slot.
-   * @param slot The slot to get the context menu options for.
-   * @returns The context menu options.
-   */
-  private _getSlotMenuOptions(slot: TSlot): (IContextMenuValue | null)[] {
-    const options: (IContextMenuValue | null)[] = []
-
-    // Disconnect option if slot has connections
-    if (slot !== this.emptySlot && slot.linkIds.length > 0) {
-      options.push({ content: 'Disconnect Links', value: 'disconnect' })
-    }
-
-    // Rename slot option (except for the empty slot)
-    if (slot !== this.emptySlot) {
-      options.push({ content: 'Rename Slot', value: 'rename' })
-    }
-
-    if (slot !== this.emptySlot) {
-      options.push(null) // separator
-      options.push({
-        content: 'Remove Slot',
-        value: 'remove',
-        className: 'danger'
-      })
-    }
-
-    return options
-  }
-
-  /**
-   * Handles the action for an IO slot context menu.
-   * @param selectedItem The item that was selected from the context menu.
-   * @param slot The slot
-   * @param event The event that triggered the context menu.
-   */
-  private _onSlotMenuAction(
-    selectedItem: IContextMenuValue,
-    slot: TSlot,
-    event: CanvasPointerEvent
-  ): void {
-    switch (selectedItem.value) {
-      // Disconnect all links from this output
-      case 'disconnect':
-        slot.disconnect()
-        break
-
-      // Remove the slot
-      case 'remove':
-        if (slot !== this.emptySlot) {
-          this.removeSlot(slot)
-        }
-        break
-
-      // Rename the slot
-      case 'rename':
-        if (slot !== this.emptySlot) {
-          this._promptForSlotRename(slot, event)
-        }
-        break
-    }
-
-    this.subgraph.setDirtyCanvas(true, true)
-  }
-
-  /**
-   * Prompts the user to rename a slot.
-   * @param slot The slot to rename.
-   * @param event The event that triggered the rename.
-   */
-  private _promptForSlotRename(slot: TSlot, event: CanvasPointerEvent): void {
-    this.subgraph.canvasAction((c) =>
-      c.prompt(
-        'Slot name',
-        slot.displayName,
-        (newName: string) => {
-          if (newName) this.renameSlot(slot, newName)
-        },
-        event
-      )
-    )
-  }
-
-  /** Arrange the slots in this node. */
   arrange(): void {
     const { minWidth, roundedRadius } = SubgraphIONodeBase
-    const [, y] = this.boundingRect
-    const x = this.slotAnchorX
+    const [x, y] = this.boundingRect
+    const { measuredSize, slotDirection } = this
+    const anchorSide = slotDirection === 'output' ? 1 : -1
 
     let maxWidth = minWidth
+    let anchorX = this.slotAnchorX
     let currentY = y + roundedRadius
 
-    for (const slot of this.allSlots) {
+    for (const [index, slot] of this.allSlots.entries()) {
       const [slotWidth, slotHeight] = slot.measure()
-      slot.arrange([x, currentY, slotWidth, slotHeight])
+      const port = layoutStore.getSlotBounds(
+        this.subgraph.id,
+        this.id,
+        index,
+        slotDirection,
+      )
+      if (port) {
+        anchorX = x + port.x + (port.width + anchorSide * slotHeight) / 2
+        currentY = y + port.y + (port.height - slotHeight) / 2
+      }
+      slot.arrange([anchorX, currentY, slotWidth, slotHeight])
+      if (port) includePort(slot.boundingRect, x, y, port)
 
       currentY += slotHeight
       if (slotWidth > maxWidth) maxWidth = slotWidth
     }
 
-    this.size = [maxWidth + 2 * roundedRadius, currentY - y + roundedRadius]
+    if (!measuredSize)
+      this.fitted = [maxWidth + 2 * roundedRadius, currentY - y + roundedRadius]
+  }
+
+  protected fitSize(width: number, height: number): Point {
+    return [width, height]
   }
 
   draw(
@@ -343,8 +310,9 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
+    if (this.measuredSize) return
     const { lineWidth, strokeStyle, fillStyle, font, textBaseline } = ctx
     this.drawProtected(ctx, colorContext, fromSlot, editorAlpha)
     Object.assign(ctx, {
@@ -352,7 +320,7 @@ export abstract class SubgraphIONodeBase<
       strokeStyle,
       fillStyle,
       font,
-      textBaseline
+      textBaseline,
     })
   }
 
@@ -365,7 +333,7 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void
 
   /** @internal Leaves {@link ctx} dirty. */
@@ -377,7 +345,7 @@ export abstract class SubgraphIONodeBase<
       | INodeOutputSlot
       | SubgraphInput
       | SubgraphOutput,
-    editorAlpha?: number
+    editorAlpha?: number,
   ): void {
     ctx.fillStyle = '#AAA'
     ctx.font = '12px Inter, sans-serif'
@@ -389,17 +357,33 @@ export abstract class SubgraphIONodeBase<
   }
 
   configure(data: ExportedSubgraphIONode): void {
-    this._boundingRect.set(data.bounding)
+    nodeGeometryBuffer(this).set(data.bounding)
+    attachIoNodeLayout(this)
     this.pinned = data.pinned ?? false
   }
 
   asSerialisable(): ExportedSubgraphIONode {
     return {
       id: serializeNodeId(this.id),
-      bounding: this.boundingRect.export(),
-      pinned: this.pinned ? true : undefined
+      bounding: this.layoutRect.export(),
+      pinned: this.pinned ? true : undefined,
     }
   }
+}
+
+function includePort(
+  rect: Rectangle,
+  originX: number,
+  originY: number,
+  { x, y, width, height }: Bounds,
+): void {
+  const left = originX + x
+  const top = originY + y
+  rect.resizeTopLeft(Math.min(rect.left, left), Math.min(rect.top, top))
+  rect.resizeBottomRight(
+    Math.max(rect.right, left + width),
+    Math.max(rect.bottom, top + height),
+  )
 }
 
 type RegisteredSubgraphIONode = SubgraphIONodeBase<

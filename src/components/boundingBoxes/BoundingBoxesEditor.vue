@@ -22,9 +22,9 @@
             :aria-label="$t('boundingBoxes.grid')"
             :class="
               cn(
-                'shrink-0 gap-1.5 rounded-md px-2 py-1',
+                'shrink-0 gap-1.5 px-2 py-1',
                 narrowButtonClass,
-                grid && 'bg-muted'
+                grid && 'bg-muted',
               )
             "
             @click="grid = !grid"
@@ -44,7 +44,7 @@
               $t(
                 'boundingBoxes.boxCount',
                 { current: regions.length, max: maxBoxes },
-                maxBoxes
+                maxBoxes,
               )
             }}</span>
           </span>
@@ -145,20 +145,20 @@
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import BoundingBoxesRegionForm from '@/components/boundingBoxes/BoundingBoxesRegionForm.vue'
-import BoundingBoxesRegionList from '@/components/boundingBoxes/BoundingBoxesRegionList.vue'
-import { BOUNDING_BOXES_HEADER_ACTIONS_ID } from '@/components/boundingBoxes/boundingBoxesHeaderActionsId'
 import Button from '@comfyorg/design-system/button/Button'
-import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import { useBoundingBoxes } from '@/composables/boundingBoxes/useBoundingBoxes'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetBoundingBoxesOptions } from '@comfyorg/graph-model/widgets'
-import type { SimplifiedWidget, WidgetValue } from '@/types/simplifiedWidget'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTemplateRef } from 'vue'
+
+import { BOUNDING_BOXES_HEADER_ACTIONS_ID } from '@/components/boundingBoxes/boundingBoxesHeaderActionsId'
+import BoundingBoxesRegionForm from '@/components/boundingBoxes/BoundingBoxesRegionForm.vue'
+import BoundingBoxesRegionList from '@/components/boundingBoxes/BoundingBoxesRegionList.vue'
+import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
+import { useBoundingBoxes } from '@/composables/boundingBoxes/useBoundingBoxes'
+import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 const layouts = {
   inline: {
@@ -166,34 +166,36 @@ const layouts = {
     stage: '@container flex-col',
     toolbar:
       'min-h-9 flex-wrap rounded-t-sm border border-b-0 border-node-border bg-input px-2',
-    canvas: 'w-full rounded-b-sm border border-t-0 border-node-border'
+    canvas: 'w-full rounded-b-sm border border-t-0 border-node-border',
   },
   fullscreen: {
     root: 'min-h-0 flex-1',
     stage: '@container-size min-w-0 flex-1 items-center justify-center p-4',
     toolbar: '',
-    canvas: 'rounded-sm border border-node-border'
-  }
+    canvas: 'rounded-sm border border-node-border',
+  },
 }
 
 const narrowButtonClass = '@max-[20rem]:px-1.5'
 const narrowHiddenClass = '@max-[20rem]:hidden'
 
 const actionBtnClass =
-  'flex shrink-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 py-1 text-sm text-foreground outline-none transition-colors hover:bg-muted'
+  'flex shrink-0 gap-1.5 border-0 px-2 py-1 outline-none hover:bg-muted'
 
 const {
   nodeId,
-  widget,
-  fullscreen = false
+  widgetId,
+  fullscreen = false,
 } = defineProps<{
   nodeId: NodeId
-  widget: SimplifiedWidget<WidgetValue, IWidgetBoundingBoxesOptions>
+  widgetId: WidgetId
   fullscreen?: boolean
 }>()
 const modelValue = defineModel<BoundingBox[]>({ default: () => [] })
 const layout = fullscreen ? layouts.fullscreen : layouts.inline
-const maxBoxes = widget.options?.max_boxes
+const boundingBoxesOptions: IWidgetBoundingBoxesOptions =
+  widgetOptions(widgetId)
+const maxBoxes = boundingBoxesOptions.max_boxes
 
 const canvasEl = useTemplateRef<HTMLCanvasElement>('canvasEl')
 const inlineEditorEl = useTemplateRef<HTMLTextAreaElement>('inlineEditorEl')
@@ -225,13 +227,13 @@ const {
   canRedo,
   undo,
   redo,
-  grid
+  grid,
 } = useBoundingBoxes(nodeId, {
   canvasEl,
   inlineEditorEl,
   modelValue,
-  widget,
+  widgetId: () => widgetId,
   alwaysShowActive: fullscreen,
-  maxBoxes
+  maxBoxes,
 })
 </script>

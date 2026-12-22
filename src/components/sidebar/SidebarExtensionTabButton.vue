@@ -17,9 +17,9 @@
 </template>
 
 <script setup lang="ts">
+import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
 import { useI18n } from 'vue-i18n'
 
-import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
 import { useAgentSidebarTabs } from '@/composables/useAgentSidebarTabs'
 import type { AgentSidebarTab } from '@/composables/useAgentSidebarTabs'
 

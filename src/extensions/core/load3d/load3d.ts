@@ -1,5 +1,19 @@
+import type {
+  NodeExecutionOutput,
+  NodeOutputWith,
+} from '@comfyorg/api-client/executionTypes'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  CameraConfig,
+  CameraState,
+  LoadFolder,
+  Model3DInfo,
+} from '@comfyorg/viewport3d/load3d/interfaces'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { nextTick } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import Load3DViewerContent from '@/extensions/core/load3d/components/Load3dViewerContent.vue'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
 import {
@@ -8,34 +22,21 @@ import {
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
   nodeToLoad3dMap,
+  onLoad3dReady,
   setLoad3dOutputCache,
-  useLoad3d
+  waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { Load3dCachedOutput } from '@/extensions/core/load3d/composables/useLoad3d'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
-import type {
-  CameraConfig,
-  CameraState,
-  LoadFolder,
-  Model3DInfo
-} from '@comfyorg/viewport3d/load3d/interfaces'
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { findNumericWidget } from '@/extensions/core/load3d/findNumericWidget'
+import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { readModel3DOutput } from '@/extensions/core/load3d/model3dOutput'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type {
-  NodeExecutionOutput,
-  NodeOutputWith
-} from '@comfyorg/api-client/executionTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type Matrix = number[][]
@@ -46,12 +47,13 @@ const MAX_STALE_CAPTURE_RETRIES = 2
 type Load3dPreviewOutput = NodeOutputWith<{
   result?: [string?, CameraState?, string?, Matrix?, Matrix?]
 }>
-import { ComfyApp, app } from '@/scripts/app'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { ComfyApp } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComfyExtension } from '@/types/comfy'
 import { isLoad3dNode } from '@/utils/litegraphUtil'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
 export const load3dExtension: ComfyExtension = {
   name: 'Comfy.Load3D',
@@ -61,7 +63,7 @@ export const load3dExtension: ComfyExtension = {
       icon: 'icon-[lucide--pencil]',
       label: 'Open 3D Viewer (Beta) for Selected Node',
       function: () => {
-        const selectedNodes = selectedCanvasNodes(app.canvas)
+        const selectedNodes = selectedCanvasNodes(useApp().canvas)
         if (selectedNodes.length !== 1) return
 
         const [selectedNode] = selectedNodes
@@ -81,11 +83,11 @@ export const load3dExtension: ComfyExtension = {
             ...LOAD3D_VIEWER_DIALOG_PROPS,
             onClose: async () => {
               await useLoad3dService().handleViewerClose(props.node)
-            }
-          }
+            },
+          },
         })
-      }
-    }
+      },
+    },
   ],
   getNodeMenuItems(node: LGraphNode): (IContextMenuValue | null)[] {
     if (node.constructor.comfyClass !== 'Load3D') return []
@@ -102,7 +104,7 @@ export const load3dExtension: ComfyExtension = {
 
     await nextTick()
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = findNumericWidget(node.widgets, 'width')
       const height = findNumericWidget(node.widgets, 'height')
@@ -120,11 +122,11 @@ export const load3dExtension: ComfyExtension = {
         cameraState,
         width,
         height,
-        onSceneInvalidated: () => markLoad3dSceneDirty(node)
+        onSceneInvalidated: () => markLoad3dSceneDirty(node),
       })
     })
 
-    useLoad3d(node).waitForLoad3d(() => {
+    waitForLoad3d(node, () => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       const width = node.widgets?.find((w) => w.name === 'width')
       const height = node.widgets?.find((w) => w.name === 'height')
@@ -146,28 +148,26 @@ export const load3dExtension: ComfyExtension = {
 
             const sceneRevision = getLoad3dSceneRevision(node)
 
-            // A model swap (user or agent) may still be loading. Capture the
-            // scene the queue will actually run, not the one being replaced.
             await currentLoad3d.whenLoadIdle()
 
             const { camera_info, model_3d_info } = snapshotLoad3dState(
               node,
-              currentLoad3d
+              currentLoad3d,
             )
 
             const {
               scene: imageData,
               mask: maskData,
-              normal: normalData
+              normal: normalData,
             } = await currentLoad3d.captureScene(
               width.value as number,
-              height.value as number
+              height.value as number,
             )
 
             const [data, dataMask, dataNormal] = await Promise.all([
               Load3dUtils.uploadTempImage(imageData, 'scene'),
               Load3dUtils.uploadTempImage(maskData, 'scene_mask'),
-              Load3dUtils.uploadTempImage(normalData, 'scene_normal')
+              Load3dUtils.uploadTempImage(normalData, 'scene_normal'),
             ])
 
             currentLoad3d.handleResize()
@@ -178,7 +178,7 @@ export const load3dExtension: ComfyExtension = {
               normal: `threed/${dataNormal.name} [temp]`,
               camera_info,
               recording: '',
-              model_3d_info
+              model_3d_info,
             }
 
             const recordingData = currentLoad3d.getRecordingData()
@@ -187,7 +187,7 @@ export const load3dExtension: ComfyExtension = {
               const recording = await Load3dUtils.uploadTempImage(
                 recordingData,
                 'recording',
-                'mp4'
+                'mp4',
               )
               returnVal.recording = `threed/${recording.name} [temp]`
             }
@@ -201,8 +201,8 @@ export const load3dExtension: ComfyExtension = {
                 new Error('Load3D scene did not stabilize during capture'),
                 {
                   surface: 'assets',
-                  errorType: 'error_capturing_load3d_scene_unstable'
-                }
+                  errorType: 'error_capturing_load3d_scene_unstable',
+                },
               )
               return null
             }
@@ -210,12 +210,12 @@ export const load3dExtension: ComfyExtension = {
         }
       }
     })
-  }
+  },
 }
 
 function applyPreview3DOutput(
   node: LGraphNode,
-  result: NonNullable<Load3dPreviewOutput['result']>
+  result: NonNullable<Load3dPreviewOutput['result']>,
 ): void {
   const filePath = result[0]
   const cameraState = result[1]
@@ -229,21 +229,17 @@ function applyPreview3DOutput(
 
   const normalizedPath = filePath.replaceAll('\\', '/')
 
-  // Always re-apply, even when the file path matches: the same model file
-  // can arrive with a new camera state, background image, or matrices, and
-  // a path-only guard would silently drop those updates and diverge from
-  // the active `node.onExecuted` path which always reapplies.
   modelWidget.value = normalizedPath
   node.properties['Last Time Model File'] = normalizedPath
 
-  useLoad3d(node).waitForLoad3d((load3d) => {
+  waitForLoad3d(node, (load3d) => {
     const config = new Load3DConfiguration(load3d, node.properties)
     config.configure({
       loadFolder: 'output',
       modelWidget,
       cameraState,
       bgImagePath,
-      silentOnNotFound: true
+      silentOnNotFound: true,
     })
 
     if (bgImagePath) void load3d.setBackgroundImage(bgImagePath)
@@ -259,7 +255,7 @@ function applyPreview3DOutput(
         .catch((error) => {
           console.error(
             'Failed to apply camera matrices from Preview3D output:',
-            error
+            error,
           )
         })
     }
@@ -270,13 +266,15 @@ export const preview3DExtension: ComfyExtension = {
   name: 'Comfy.Preview3D',
 
   onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [locatorId, output] of Object.entries(nodeOutputs)) {
       const result = (output as Load3dPreviewOutput).result
       if (!result?.[0]) continue
 
-      const node = getNodeByLocatorId(app.rootGraph, locatorId)
+      const node = getNodeByLocatorId(rootGraph, locatorId)
       if (!node || node.constructor.comfyClass !== 'Preview3D') continue
 
       applyPreview3DOutput(node, result)
@@ -300,7 +298,7 @@ export const preview3DExtension: ComfyExtension = {
 
     const onExecuted = node.onExecuted
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
       if (!modelWidget) return
 
@@ -319,11 +317,11 @@ export const preview3DExtension: ComfyExtension = {
         loadFolder: 'output',
         modelWidget,
         cameraState,
-        silentOnNotFound: true
+        silentOnNotFound: true,
       })
     })
 
-    useLoad3d(node).waitForLoad3d((load3d) => {
+    waitForLoad3d(node, (load3d) => {
       const config = new Load3DConfiguration(load3d, node.properties)
 
       const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
@@ -356,7 +354,7 @@ export const preview3DExtension: ComfyExtension = {
             modelWidget: modelWidget,
             cameraState: cameraState,
             bgImagePath: bgImagePath,
-            silentOnNotFound: true
+            silentOnNotFound: true,
           }
 
           config.configure(settings)
@@ -364,11 +362,6 @@ export const preview3DExtension: ComfyExtension = {
           if (bgImagePath) void load3d.setBackgroundImage(bgImagePath)
 
           if (filePath && extrinsics && intrinsics) {
-            // configure(settings) above triggered loadModel for this
-            // execution; capture its generation so that if a newer
-            // execution queues another load before whenLoadIdle resolves,
-            // we don't apply this execution's matrices on top of that
-            // newer model.
             const targetGeneration = load3d.currentLoadGeneration
             void load3d
               .whenLoadIdle()
@@ -379,14 +372,14 @@ export const preview3DExtension: ComfyExtension = {
               .catch((error) => {
                 console.error(
                   'Failed to apply camera matrices from Preview3D output:',
-                  error
+                  error,
                 )
               })
           }
         }
       }
     })
-  }
+  },
 }
 
 function applyPreview3DAdvancedResult(
@@ -394,7 +387,7 @@ function applyPreview3DAdvancedResult(
   load3d: Load3d,
   reported: Model3DOutput,
   loadFolder: LoadFolder,
-  comfyClass: string
+  comfyClass: string,
 ): void {
   const normalizedPath = reported.filePath.replaceAll('\\', '/')
   const folder = reported.folder ?? loadFolder
@@ -403,7 +396,7 @@ function applyPreview3DAdvancedResult(
 
   const config = new Load3DConfiguration(load3d, node.properties)
   config.configureForSaveMesh(folder, normalizedPath, {
-    silentOnNotFound: true
+    silentOnNotFound: true,
   })
 
   const { cameraState, modelTransform } = reported
@@ -420,7 +413,7 @@ function applyPreview3DAdvancedResult(
     .catch((error) => {
       console.error(
         `Failed to apply input camera_info / model_3d_info from ${comfyClass}:`,
-        error
+        error,
       )
     })
 }
@@ -428,28 +421,30 @@ function applyPreview3DAdvancedResult(
 function createPreview3DAdvancedExtension(
   comfyClass: string,
   extensionName: string,
-  loadFolder: LoadFolder
+  loadFolder: LoadFolder,
 ): ComfyExtension {
   return {
     name: extensionName,
 
     onNodeOutputsUpdated(
-      nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+      nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
     ) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return
       for (const [locatorId, output] of Object.entries(nodeOutputs)) {
         const reported = readModel3DOutput(output)
         if (!reported) continue
 
-        const node = getNodeByLocatorId(app.rootGraph, locatorId)
+        const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
-        useLoad3d(node).waitForLoad3d((load3d) => {
+        waitForLoad3d(node, (load3d) => {
           applyPreview3DAdvancedResult(
             node,
             load3d,
             reported,
             loadFolder,
-            comfyClass
+            comfyClass,
           )
         })
       }
@@ -471,9 +466,30 @@ function createPreview3DAdvancedExtension(
       await nextTick()
 
       const onExecuted = node.onExecuted
-      const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
 
-      onLoad3dReady((load3d) => {
+      node.onExecuted = function (output: NodeExecutionOutput) {
+        onExecuted?.call(this, output)
+
+        const reported = readModel3DOutput(output)
+        if (!reported) {
+          const msg = t('toastMessages.unableToGetModelFilePath')
+          console.error(msg)
+          useToast().warning(msg)
+          return
+        }
+
+        waitForLoad3d(node, (load3d) => {
+          applyPreview3DAdvancedResult(
+            node,
+            nodeToLoad3dMap.get(node) ?? load3d,
+            reported,
+            loadFolder,
+            comfyClass,
+          )
+        })
+      }
+
+      onLoad3dReady(node, (load3d) => {
         const lastTimeModelFile = node.properties['Last Time Model File']
         if (!lastTimeModelFile) return
 
@@ -485,7 +501,7 @@ function createPreview3DAdvancedExtension(
 
         const config = new Load3DConfiguration(load3d, node.properties)
         config.configureForSaveMesh(folder, lastTimeModelFile as string, {
-          silentOnNotFound: true
+          silentOnNotFound: true,
         })
 
         const cameraConfig = node.properties['Camera Config'] as
@@ -505,14 +521,14 @@ function createPreview3DAdvancedExtension(
           .catch((error) => {
             console.error(
               `Failed to restore camera state for ${comfyClass}:`,
-              error
+              error,
             )
           })
       })
 
-      waitForLoad3d((load3d) => {
+      waitForLoad3d(node, (load3d) => {
         const sceneWidget = node.widgets?.find(
-          (w) => w.name === 'viewport_state'
+          (w) => w.name === 'viewport_state',
         )
         if (!sceneWidget) return
 
@@ -523,7 +539,7 @@ function createPreview3DAdvancedExtension(
         if (widthWidget && heightWidget) {
           load3d.setTargetSize(
             widthWidget.value as number,
-            heightWidget.value as number
+            heightWidget.value as number,
           )
           widthWidget.callback = (value: number) => {
             resolveLoad3d().setTargetSize(value, heightWidget.value as number)
@@ -544,7 +560,7 @@ function createPreview3DAdvancedExtension(
             'Camera Config'
           ] as CameraConfig | undefined) || {
             cameraType: currentLoad3d.getCurrentCameraType(),
-            fov: currentLoad3d.cameraManager.perspectiveCamera.fov
+            fov: currentLoad3d.cameraManager.perspectiveCamera.fov,
           }
           const cameraState = currentLoad3d.getCameraState()
           cameraConfig.state = cameraState
@@ -559,31 +575,11 @@ function createPreview3DAdvancedExtension(
             normal: '',
             camera_info: cameraState,
             recording: '',
-            model_3d_info
+            model_3d_info,
           }
-        }
-
-        node.onExecuted = function (output: NodeExecutionOutput) {
-          onExecuted?.call(this, output)
-
-          const reported = readModel3DOutput(output)
-          if (!reported) {
-            const msg = t('toastMessages.unableToGetModelFilePath')
-            console.error(msg)
-            useToast().warning(msg)
-            return
-          }
-
-          applyPreview3DAdvancedResult(
-            node,
-            resolveLoad3d(),
-            reported,
-            loadFolder,
-            comfyClass
-          )
         }
       })
-    }
+    },
   }
 }
 
@@ -591,12 +587,12 @@ export const preview3DAdvancedExtension: ComfyExtension =
   createPreview3DAdvancedExtension(
     'Preview3DAdvanced',
     'Comfy.Preview3DAdvanced',
-    'temp'
+    'temp',
   )
 
 export const save3DAdvancedExtension: ComfyExtension =
   createPreview3DAdvancedExtension(
     'Save3DAdvanced',
     'Comfy.Save3DAdvanced',
-    'output'
+    'output',
   )

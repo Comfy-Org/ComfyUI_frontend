@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   DesktopHostAuthBridge,
-  DesktopHostAuthState
+  DesktopHostAuthState,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   canDesktopHostSwitchWorkspace,
+  desktopHostPartnerNodeToken,
+  desktopHostTokenRecoveries,
   desktopHostUser,
   desktopHostWorkspaceToken,
   isDesktopHostSessionActive,
@@ -13,14 +15,14 @@ import {
   requestDesktopHostSignOut,
   requestDesktopHostWorkspaceSwitch,
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 
 const SIGNED_IN: DesktopHostAuthState = {
   status: 'signed_in',
   userId: 'user-1',
   email: 'a@example.com',
-  workspaceId: 'ws-1'
+  workspaceId: 'ws-1',
 }
 
 function fakeBridge(initial: DesktopHostAuthState) {
@@ -28,24 +30,24 @@ function fakeBridge(initial: DesktopHostAuthState) {
   const bridge = {
     getState: vi.fn(async () => initial),
     getWorkspaceToken: vi.fn(
-      async (_workspaceId: string): Promise<string | null> => 'host-token'
+      async (_workspaceId: string): Promise<string | null> => 'host-token',
     ),
     requestSignIn: vi.fn(async (): Promise<DesktopHostAuthState> => SIGNED_IN),
     signOut: vi.fn(async (): Promise<DesktopHostAuthState> => ({
-      status: 'signed_out'
+      status: 'signed_out',
     })),
     switchWorkspace: vi.fn(
       async (workspaceId: string): Promise<DesktopHostAuthState> => ({
         status: 'signed_in',
         userId: 'user-1',
         email: 'a@example.com',
-        workspaceId
-      })
+        workspaceId,
+      }),
     ),
     onChanged: vi.fn((callback: (state: DesktopHostAuthState) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
-    })
+    }),
   } satisfies DesktopHostAuthBridge
   const push = (state: DesktopHostAuthState) =>
     listeners.forEach((listener) => listener(state))
@@ -83,7 +85,7 @@ describe('desktopHostSession', () => {
     expect(desktopHostUser.value).toEqual({
       id: 'user-1',
       email: 'a@example.com',
-      workspaceId: 'ws-1'
+      workspaceId: 'ws-1',
     })
     await expect(desktopHostWorkspaceToken('ws-1')).resolves.toBe('host-token')
     expect(bridge.getWorkspaceToken).toHaveBeenCalledWith('ws-1')
@@ -118,8 +120,8 @@ describe('desktopHostSession', () => {
     {
       name: 'still signed out',
       result: { status: 'signed_out' } as const,
-      expected: false
-    }
+      expected: false,
+    },
   ])(
     'reports whether the Desktop sign-in ended $name',
     async ({ result, expected }) => {
@@ -128,8 +130,78 @@ describe('desktopHostSession', () => {
       await startDesktopHostSession(bridge)
 
       await expect(requestDesktopHostSignIn()).resolves.toBe(expected)
-    }
+    },
   )
+
+  it.for([
+    {
+      name: 'hands over the token Desktop minted',
+      getPartnerNodeToken: async () => 'partner-node-token',
+      expected: 'partner-node-token',
+    },
+    {
+      name: 'has none when Desktop has none',
+      getPartnerNodeToken: async () => null,
+      expected: undefined,
+    },
+    {
+      name: 'has none when the bridge call fails',
+      getPartnerNodeToken: async () => {
+        throw new Error('ipc failed')
+      },
+      expected: undefined,
+    },
+    {
+      name: 'has none on a Desktop build without the method',
+      getPartnerNodeToken: undefined,
+      expected: undefined,
+    },
+  ] satisfies {
+    name: string
+    getPartnerNodeToken: (() => Promise<string | null>) | undefined
+    expected: string | undefined
+  }[])(
+    'a partner-node token read $name',
+    async ({ getPartnerNodeToken, expected }) => {
+      const { bridge } = fakeBridge(SIGNED_IN)
+      await startDesktopHostSession({ ...bridge, getPartnerNodeToken })
+
+      await expect(desktopHostPartnerNodeToken('ws-1')).resolves.toBe(expected)
+    },
+  )
+
+  it.for([
+    { name: 'has none', getPartnerNodeToken: async () => null },
+    { name: 'lacks the method', getPartnerNodeToken: undefined },
+  ] satisfies {
+    name: string
+    getPartnerNodeToken: (() => Promise<string | null>) | undefined
+  }[])(
+    'does not count a workspace-token read as a recovery when Desktop $name for a partner-node token',
+    async ({ getPartnerNodeToken }) => {
+      const { bridge } = fakeBridge(SIGNED_IN)
+      await startDesktopHostSession({ ...bridge, getPartnerNodeToken })
+      const before = desktopHostTokenRecoveries.value
+
+      await desktopHostWorkspaceToken('ws-1')
+      await desktopHostPartnerNodeToken('ws-1')
+      await desktopHostWorkspaceToken('ws-1')
+
+      expect(desktopHostTokenRecoveries.value).toBe(before)
+    },
+  )
+
+  it('counts a workspace-token read that succeeds after a failed one', async () => {
+    const { bridge } = fakeBridge(SIGNED_IN)
+    bridge.getWorkspaceToken.mockResolvedValueOnce(null)
+    await startDesktopHostSession(bridge)
+    const before = desktopHostTokenRecoveries.value
+
+    await desktopHostWorkspaceToken('ws-1')
+    await desktopHostWorkspaceToken('ws-1')
+
+    expect(desktopHostTokenRecoveries.value).toBe(before + 1)
+  })
 
   describe('when Desktop changes state while a request is pending', () => {
     function deferred<T>() {
@@ -152,6 +224,21 @@ describe('desktopHostSession', () => {
       expect(desktopHostUser.value).toBeNull()
     })
 
+    it('drops a partner-node token fetched across a sign-out', async () => {
+      const { bridge, push } = fakeBridge(SIGNED_IN)
+      const token = deferred<string | null>()
+      await startDesktopHostSession({
+        ...bridge,
+        getPartnerNodeToken: () => token.promise,
+      })
+
+      const fetching = desktopHostPartnerNodeToken('ws-1')
+      push({ status: 'signed_out' })
+      token.resolve('stale-partner-node-token')
+
+      await expect(fetching).resolves.toBeUndefined()
+    })
+
     it('drops a token fetched across a sign-out', async () => {
       const { bridge, push } = fakeBridge(SIGNED_IN)
       await startDesktopHostSession(bridge)
@@ -169,23 +256,23 @@ describe('desktopHostSession', () => {
       {
         name: 'keeps it across the same session announced again',
         next: { ...SIGNED_IN },
-        expected: 'host-token'
+        expected: 'host-token',
       },
       {
         name: 'keeps it when a renewed token adds profile details',
         next: { ...SIGNED_IN, name: 'Ada', email: 'ada@example.com' },
-        expected: 'host-token'
+        expected: 'host-token',
       },
       {
         name: 'drops it when the session moves to another workspace',
         next: { ...SIGNED_IN, workspaceId: 'ws-2' },
-        expected: undefined
+        expected: undefined,
       },
       {
         name: 'drops it when another account signs in to the same workspace',
         next: { ...SIGNED_IN, userId: 'user-2' },
-        expected: undefined
-      }
+        expected: undefined,
+      },
     ] satisfies {
       name: string
       next: DesktopHostAuthState
@@ -222,9 +309,9 @@ describe('desktopHostSession', () => {
     {
       name: 'signs out',
       result: { status: 'signed_out' } as const,
-      expected: true
+      expected: true,
     },
-    { name: 'keeps its session', result: SIGNED_IN, expected: false }
+    { name: 'keeps its session', result: SIGNED_IN, expected: false },
   ])(
     'reports whether Desktop $name on sign-out',
     async ({ result, expected }) => {
@@ -234,7 +321,7 @@ describe('desktopHostSession', () => {
 
       await expect(requestDesktopHostSignOut()).resolves.toBe(expected)
       expect(desktopHostUser.value === null).toBe(expected)
-    }
+    },
   )
 
   describe('workspace switch', () => {
@@ -244,7 +331,7 @@ describe('desktopHostSession', () => {
 
       expect(canDesktopHostSwitchWorkspace()).toBe(true)
       await expect(requestDesktopHostWorkspaceSwitch('ws-2')).resolves.toBe(
-        true
+        true,
       )
       expect(bridge.switchWorkspace).toHaveBeenCalledWith('ws-2')
       expect(desktopHostUser.value?.workspaceId).toBe('ws-2')
@@ -252,7 +339,7 @@ describe('desktopHostSession', () => {
 
     it.for([
       { name: 'Desktop stays on its workspace', result: SIGNED_IN },
-      { name: 'the switch fails', result: undefined }
+      { name: 'the switch fails', result: undefined },
     ])('reports no switch when $name', async ({ result }) => {
       const { bridge } = fakeBridge(SIGNED_IN)
       if (result) bridge.switchWorkspace.mockResolvedValue(result)
@@ -260,7 +347,7 @@ describe('desktopHostSession', () => {
       await startDesktopHostSession(bridge)
 
       await expect(requestDesktopHostWorkspaceSwitch('ws-2')).resolves.toBe(
-        false
+        false,
       )
       expect(desktopHostUser.value?.workspaceId).toBe('ws-1')
     })
@@ -272,7 +359,7 @@ describe('desktopHostSession', () => {
 
       expect(canDesktopHostSwitchWorkspace()).toBe(false)
       await expect(requestDesktopHostWorkspaceSwitch('ws-2')).resolves.toBe(
-        false
+        false,
       )
     })
 
@@ -282,7 +369,7 @@ describe('desktopHostSession', () => {
 
       expect(canDesktopHostSwitchWorkspace()).toBe(false)
       await expect(requestDesktopHostWorkspaceSwitch('ws-2')).resolves.toBe(
-        false
+        false,
       )
       expect(bridge.switchWorkspace).not.toHaveBeenCalled()
     })

@@ -1,11 +1,61 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
+
+test.describe('Primitive Node renderers', { tag: ['@node'] }, () => {
+  for (const renderer of [
+    { name: 'LiteGraph', tag: '@ui' },
+    { name: 'Vue', tag: ['@ui', '@vue-nodes'] },
+  ]) {
+    test.describe(`${renderer.name} renderer`, { tag: renderer.tag }, () => {
+      test('widget and socket coexist through connect and disconnect with the connected value', async ({
+        comfyPage,
+      }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'primitive/primitive_node_unconnected',
+        )
+        const primitive = await comfyPage.nodeOps.getNodeRefById(1)
+        const ksampler = await comfyPage.nodeOps.getNodeRefById(2)
+        const seed = await ksampler.getWidgetByName('seed')
+
+        const output =
+          await test.step('Connect the primitive to the sampler seed', async () => {
+            const output = await primitive.connectWidget(0, ksampler, 0)
+            await output.expectLinkCount(1)
+            return output
+          })
+
+        await test.step('Edit the primitive and see the connected seed update', async () => {
+          const primitiveWidget = await primitive.getWidget(0)
+          await primitiveWidget.fillNumber(333)
+          await expect.poll(() => primitiveWidget.getValue()).toBe(333)
+          await expect.poll(() => seed.getValue()).toBe(333)
+        })
+
+        await test.step('Disconnect the seed and keep its last connected value', async () => {
+          await seed.disconnect()
+          await output.expectLinkCount(0)
+          if (comfyPage.isVueNodes) {
+            await expect(
+              comfyPage.vueNodes
+                .getNodeLocator(ksampler.id)
+                .getByRole('spinbutton', { name: 'seed', exact: true }),
+            ).toHaveValue('333')
+          } else {
+            const restoredSeed = await ksampler.getWidgetByName('seed')
+            await expect.poll(() => restoredSeed.getValue()).toBe(333)
+            await restoredSeed.fillNumber(444)
+            await expect.poll(() => restoredSeed.getValue()).toBe(444)
+          }
+        })
+      })
+    })
+  }
+})
 
 test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
   test('Can load with correct size', async ({ comfyPage }) => {
@@ -13,15 +63,15 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'primitive_node.png'
+      'primitive_node.png',
     )
   })
 
   test('Can connect to widget without restoring a stale value', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(
-      'primitive/primitive_node_unconnected'
+      'primitive/primitive_node_unconnected',
     )
     const primitiveNode: NodeReference =
       await comfyPage.nodeOps.getNodeRefById(1)
@@ -33,13 +83,13 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'primitive_node_connected.png'
+      'primitive_node_connected.png',
     )
   })
 
   test('Can connect to dom widget', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow(
-      'primitive/primitive_node_unconnected_dom_widget'
+      'primitive/primitive_node_unconnected_dom_widget',
     )
     const primitiveNode: NodeReference =
       await comfyPage.nodeOps.getNodeRefById(1)
@@ -50,13 +100,13 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'primitive_node_connected_dom_widget.png'
+      'primitive_node_connected_dom_widget.png',
     )
   })
 
   test('Can connect to static primitive node', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow(
-      'primitive/static_primitive_unconnected'
+      'primitive/static_primitive_unconnected',
     )
     const primitiveNode: NodeReference =
       await comfyPage.nodeOps.getNodeRefById(1)
@@ -66,17 +116,17 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'static_primitive_connected.png'
+      'static_primitive_connected.png',
     )
   })
 
   test('Preserves combo options with a stale slot locator after refreshing node definitions', async ({
-    comfyPage
+    comfyPage,
   }) => {
     async function getPrimitiveComboState() {
       return comfyPage.page.evaluate(() => {
         const primitive = window.app!.graph.nodes.find(
-          (node) => node.type === 'PrimitiveNode'
+          (node) => node.type === 'PrimitiveNode',
         )
         const widget = primitive?.widgets?.[0]
         const values = widget?.options.values
@@ -86,19 +136,19 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
           includesEuler: Array.isArray(values)
             ? values.includes('euler')
             : false,
-          value: widget?.value
+          value: widget?.value,
         }
       })
     }
 
     await comfyPage.workflow.loadWorkflow(
-      'primitive/primitive_combo_sampler_name'
+      'primitive/primitive_combo_sampler_name',
     )
 
     await expect.poll(getPrimitiveComboState).toMatchObject({
       isArray: true,
       includesEuler: true,
-      value: 'euler'
+      value: 'euler',
     })
     const before = await getPrimitiveComboState()
     expect(before.length).toBeGreaterThan(0)
@@ -109,7 +159,7 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     async function staleifyPrimitiveOutputWidget() {
       return comfyPage.page.evaluate(() => {
         const primitive = window.app!.graph.nodes.find(
-          (node) => node.type === 'PrimitiveNode'
+          (node) => node.type === 'PrimitiveNode',
         )
         const output = primitive?.outputs[0]
         if (!output?.widget) throw new Error('Expected primitive output widget')
@@ -125,7 +175,7 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     expect(after).toMatchObject({
       isArray: true,
       includesEuler: true,
-      value: 'euler'
+      value: 'euler',
     })
     expect(after.length).toBeGreaterThan(0)
   })
@@ -134,19 +184,59 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
     test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Top' } })
 
     test('Report missing nodes when connect to missing node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.RightSidePanel.ShowErrorsTab',
-        true
+        true,
       )
       await comfyPage.workflow.loadWorkflow(
-        'primitive/primitive_node_connect_missing_node'
+        'primitive/primitive_node_connect_missing_node',
       )
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
     })
   })
 })
+
+test.describe(
+  'Primitive Node image upload admission',
+  { tag: ['@canvas', '@node', '@widget'] },
+  () => {
+    test('Gives the image upload button no input socket', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
+      const [loadImageNode] =
+        await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+
+      await expect(loadImageNode.getInputByName('upload')).rejects.toThrow(
+        'Input "upload" not found',
+      )
+    })
+
+    test('Does not attach to an upload socket saved by an older version', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/load_image_widget_upload_socket',
+      )
+      const [loadImageNode] =
+        await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+      const uploadInput = await loadImageNode.getInputByName('upload')
+      const beforeNodeIds = (await comfyPage.nodeOps.getAllNodeRefs()).map(
+        ({ id }) => id,
+      )
+
+      const { x, y } = await uploadInput.getPosition()
+      await comfyPage.page.mouse.dblclick(x, y, { delay: 5 })
+      await comfyPage.nextFrame()
+
+      expect(
+        (await comfyPage.nodeOps.getAllNodeRefs()).map(({ id }) => id),
+      ).toEqual(beforeNodeIds)
+    })
+  },
+)

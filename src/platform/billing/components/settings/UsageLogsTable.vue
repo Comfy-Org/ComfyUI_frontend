@@ -13,6 +13,9 @@
             <TableHead>{{ $t('credits.eventType') }}</TableHead>
             <TableHead>{{ $t('credits.details') }}</TableHead>
             <TableHead>{{ $t('credits.time') }}</TableHead>
+            <TableHead v-if="showMemberColumn">{{
+              $t('credits.member')
+            }}</TableHead>
             <TableHead>{{ $t('credits.additionalInfo') }}</TableHead>
           </TableRow>
         </TableHeader>
@@ -60,6 +63,9 @@
             <TableCell>
               {{ customerEventService.formatDate(event.createdAt ?? '') }}
             </TableCell>
+            <TableCell v-if="showMemberColumn">
+              {{ memberLabel(event) }}
+            </TableCell>
             <TableCell>
               <Button
                 v-if="customerEventService.hasAdditionalInfo(event)"
@@ -87,35 +93,43 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
-import AppPagination from '@/components/common/AppPagination.vue'
-import AppSpinner from '@/components/common/AppSpinner.vue'
 import Table from '@comfyorg/design-system/table/Table'
 import TableBody from '@comfyorg/design-system/table/TableBody'
 import TableCell from '@comfyorg/design-system/table/TableCell'
 import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
-import { toFiniteNumber } from '@/services/customerEventParams'
-import type { AuditLog } from '@/services/customerEventsService'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import AppPagination from '@/components/common/AppPagination.vue'
+import AppSpinner from '@/components/common/AppSpinner.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { toFiniteNumber } from '@/platform/billing/api/customerEventParams'
+import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 import {
   EventType,
-  useCustomerEventsService
-} from '@/services/customerEventsService'
+  useCustomerEventsService,
+} from '@/platform/billing/api/customerEventsService'
+import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const { t } = useI18n()
+const { flags } = useFeatureFlags()
 
-const events = ref<AuditLog[]>([])
+type BillingEvent = NonNullable<
+  Awaited<ReturnType<typeof readWorkspaceBillingEvents>>
+>['events'][number]
+type ActivityEvent = AuditLog &
+  Pick<BillingEvent, 'member_display_name' | 'member_email' | 'member_former'>
+
+const events = ref<ActivityEvent[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -127,8 +141,20 @@ const routingPending = computed(() => !shouldUseWorkspaceBilling.value)
 const pagination = ref({
   page: 1,
   limit: 7,
-  total: 0
+  total: 0,
 })
+
+const showMemberColumn = computed(
+  () =>
+    flags.billingNewUxEnabled &&
+    events.value.some((e) => e.member_display_name || e.member_email),
+)
+
+function memberLabel(event: ActivityEvent) {
+  const name = event.member_display_name || event.member_email
+  if (!name) return '-'
+  return event.member_former ? t('credits.formerMember', { name }) : name
+}
 
 function eventAmount(event: AuditLog) {
   return toFiniteNumber(event.params?.amount)
@@ -154,14 +180,14 @@ const loadEvents = async () => {
   try {
     const params = {
       page: pagination.value.page,
-      limit: pagination.value.limit
+      limit: pagination.value.limit,
     }
     const response = await readWorkspaceBillingEvents(params)
 
     // Completion telemetry must run even when a mid-checkout route flip
     // supersedes this load.
     const completedTopup = usePendingTopup().consumeCompletedTopup(
-      response?.events
+      response?.events,
     )
     if (completedTopup) {
       const telemetry = useTelemetry()
@@ -170,7 +196,7 @@ const loadEvents = async () => {
         operation: 'topup',
         stage: 'succeeded',
         outcome: 'success',
-        duration_ms: Date.now() - completedTopup.startedAtMs
+        duration_ms: Date.now() - completedTopup.startedAtMs,
       })
     }
 
@@ -246,7 +272,7 @@ watch(
   [
     shouldUseWorkspaceBilling,
     () => workspaceStore.activeWorkspaceId,
-    workspaceInitSettled
+    workspaceInitSettled,
   ],
   ([, workspaceId], previous) => {
     if (previous !== undefined && previous[1] !== workspaceId) {
@@ -256,10 +282,10 @@ watch(
       console.error('Error loading events:', error)
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 defineExpose({
-  refresh
+  refresh,
 })
 </script>
