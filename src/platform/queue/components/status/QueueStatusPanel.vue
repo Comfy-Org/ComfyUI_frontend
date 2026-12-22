@@ -31,8 +31,7 @@
       v-if="capacity"
       :capacity
       note-only
-      flat
-      class="relative my-1.5 shrink-0 rounded-lg bg-secondary p-3 before:absolute before:-inset-x-1.5 before:-top-1.5 before:border-t before:border-border/50"
+      class="relative my-1.5 shrink-0 before:absolute before:-inset-x-1.5 before:-top-1.5 before:border-t before:border-border/50"
       @upgrade="emit('upgrade')"
     />
 

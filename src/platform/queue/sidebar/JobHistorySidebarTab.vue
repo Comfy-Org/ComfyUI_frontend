@@ -28,27 +28,33 @@
         :search-placeholder="t('g.searchPlaceholder', { subject: t('g.jobs') })"
       />
       <div
-        class="flex items-center justify-between px-4 pb-2 text-xs leading-none"
+        class="@container mx-4 flex items-center justify-between gap-2 pb-2 text-xs leading-none"
       >
         <RunCapacityMeter v-if="capacity" :capacity :queued="queuedCount" />
         <span v-else class="text-muted-foreground">{{
           activeQueueSummary
         }}</span>
-        <div v-if="canCancelQueue()" class="flex items-center gap-2">
-          <span>
+        <div v-if="canCancelQueue()" class="flex shrink-0 items-center gap-2">
+          <!-- The limit needs the room; the button keeps its tooltip. -->
+          <span :class="cn(capacity && '@max-xs:hidden')">
             {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
           </span>
-          <Button
-            variant="destructive"
-            size="icon"
-            :aria-label="
-              t('sideToolbar.queueProgressOverlay.clearQueueTooltip')
-            "
-            :disabled="queuedCount === 0"
-            @click="clearQueuedWorkflows"
+          <TextTooltip
+            :text="t('sideToolbar.queueProgressOverlay.clearQueueTooltip')"
+            side="bottom"
           >
-            <i class="icon-[lucide--list-x]" />
-          </Button>
+            <Button
+              variant="destructive"
+              size="icon"
+              :aria-label="
+                t('sideToolbar.queueProgressOverlay.clearQueueTooltip')
+              "
+              :disabled="queuedCount === 0"
+              @click="clearQueuedWorkflows"
+            >
+              <i class="icon-[lucide--list-x]" />
+            </Button>
+          </TextTooltip>
         </div>
       </div>
       <RunCapacitySection note-only class="px-4 pb-2" />
@@ -87,6 +93,8 @@ import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 

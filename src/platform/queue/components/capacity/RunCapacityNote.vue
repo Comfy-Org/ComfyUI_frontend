@@ -2,13 +2,13 @@
   <div
     v-if="state"
     role="status"
-    :class="cn('relative flex w-full gap-3', boxClass)"
+    class="relative flex w-full gap-3 rounded-lg bg-secondary p-3"
     :data-kind="state"
     data-testid="run-capacity-note"
   >
     <i
-      v-if="showIcon"
-      :class="cn('size-4 shrink-0', iconClass)"
+      v-if="state === 'upgraded'"
+      class="icon-[lucide--circle-check] text-success"
       aria-hidden="true"
     />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -30,7 +30,7 @@
     <Button
       variant="muted-textonly"
       size="icon-sm"
-      :class="cn('absolute', flat ? '-top-1 -right-1' : 'top-2 right-2')"
+      class="absolute top-2 right-2"
       :aria-label="t('g.close')"
       data-testid="run-capacity-note-dismiss"
       @click="emit('dismiss')"
@@ -42,22 +42,15 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from './runCapacity'
 import { capacityNoteKind, runsStartedByUpgrade } from './runCapacity'
 
-const {
-  capacity,
-  upgradedTo,
-  flat = false,
-} = defineProps<{
+const { capacity, upgradedTo } = defineProps<{
   capacity: RunCapacity
   upgradedTo?: number
-  /** Leaves out the box and its icon, for a card that already frames the note. */
-  flat?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -73,23 +66,6 @@ const kind = computed(() => capacityNoteKind(capacity))
 const state = computed(() =>
   upgradedTo === undefined ? kind.value : 'upgraded',
 )
-
-const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
-  upgraded: 'icon-[lucide--circle-check] text-success',
-  partnerInfo: 'icon-[lucide--plug-zap] text-muted-foreground',
-  upgrade: 'icon-[lucide--gauge] text-credit',
-  askOwner: 'icon-[lucide--gauge] text-muted-foreground',
-  contactSales: 'icon-[lucide--gauge] text-muted-foreground',
-}
-const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
-
-const showIcon = computed(() => !flat || state.value === 'upgraded')
-const boxClass = computed(() => {
-  if (flat) return ''
-  return action.value === 'upgrade'
-    ? 'rounded-lg border border-credit/40 bg-credit/10 p-3'
-    : 'rounded-lg border border-border/50 bg-secondary/50 p-3'
-})
 
 const limitTitle = computed(() => {
   if (capacity.scope === 'workspace')
@@ -148,7 +124,7 @@ const action = computed(() => {
 const actionVariant = computed(() => {
   if (action.value === 'upgrade') return 'subscribe'
   if (action.value === 'contactSales') return 'inverted'
-  return flat ? 'outline' : 'secondary'
+  return 'outline'
 })
 
 const actionLabel = computed(() => {
