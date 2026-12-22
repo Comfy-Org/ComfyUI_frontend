@@ -581,12 +581,6 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
-  /**
-   * Per job, running node ids in the order they started running. Updated as
-   * each `progress_state` event arrives (before frame coalescing can drop an
-   * intermediate snapshot). Not reactive: readers also depend on the pending
-   * or applied progress states, which are written after this changes.
-   */
   const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
     activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null,

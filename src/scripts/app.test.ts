@@ -8875,8 +8875,9 @@ describe('ComfyApp', () => {
           id: shownGraphId,
         }
         useWorkflowStore().activeWorkflow = workflow
-        useExecutionStore().bindExecutionEvents()
-        return () => useExecutionStore().unbindExecutionEvents()
+        const executionStore = useExecutionStore()
+        executionStore.bindExecutionEvents()
+        return () => executionStore.unbindExecutionEvents()
       })
 
       function progressState(
@@ -8884,10 +8885,13 @@ describe('ComfyApp', () => {
         states: Record<string, 'running' | 'finished'>,
         workflowId = shownGraphId,
       ) {
-        const nodes = Object.entries(states).map(([node_id, state]) => [
-          node_id,
-          { value: 0, max: 1, state, node_id, prompt_id: jobId },
-        ])
+        const nodes = Object.entries(states).map(
+          ([node_id, state]) =>
+            [
+              node_id,
+              { value: 0, max: 1, state, node_id, prompt_id: jobId },
+            ] as const,
+        )
         api.dispatchCustomEvent('progress_state', {
           prompt_id: jobId,
           workflow_id: workflowId,
@@ -8901,14 +8905,14 @@ describe('ComfyApp', () => {
       }
 
       it("names the active job's latest running node before its frame, applying nothing", () => {
-        progressState('job-1', { '3': 'running' })
-        progressState('job-1', { '3': 'running', '4': 'running' })
-        expect(app.runningNodeId).toBe('4')
+        progressState('job-1', { '12': 'running' })
+        progressState('job-1', { '12': 'running', '5': 'running' })
+        expect(app.runningNodeId).toBe('5')
         expect(useExecutionStore().executingNodeId).toBeNull()
 
         vi.advanceTimersToNextFrame()
         progressState('job-2', { '7': 'running' })
-        expect(app.runningNodeId).toBe('4')
+        expect(app.runningNodeId).toBe('5')
       })
 
       it('names no node for a job of another workflow', () => {
@@ -8918,7 +8922,7 @@ describe('ComfyApp', () => {
       })
 
       it('lets a watcher see a node that started and finished in one frame', async () => {
-        const seen: unknown[] = []
+        const seen: (typeof app.runningNodeId)[] = []
         const running = () => app.runningNodeId
         onTestFinished(watch(running, (id) => seen.push(id)))
         progressState('job-1', { '1': 'running' })
@@ -8937,6 +8941,7 @@ describe('ComfyApp', () => {
         duringNextApply(() => progressState('job-1', { '2': 'running' }))
         progressState('job-1', { '1': 'running' })
         vi.advanceTimersToNextFrame()
+        expect(useExecutionStore().executingNodeId).toBe('1')
         vi.advanceTimersToNextFrame()
 
         expect(useExecutionStore().executingNodeId).toBe('2')
