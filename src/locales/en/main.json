@@ -5694,6 +5694,7 @@
       "description": "Download this file's history as a ZIP to keep or share.",
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
+      "limited": "You've reached the hourly export limit.",
       "files": "File names and content hashes",
       "included": "What's included",
       "noPrompts": "Prompts aren't included.",
