@@ -1,31 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useModelLibrarySidebarTab } from '@/platform/assets/integration/useModelLibrarySidebarTab'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useModelLibrarySidebarTab } from '@/platform/assets/integration/useModelLibrarySidebarTab'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
   },
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock<unknown>(
   import('@/components/sidebar/tabs/ModelLibrarySidebarTab.vue'),
   () => ({
-    default: {}
-  })
+    default: {},
+  }),
 )
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(
   import('@/platform/assets/integration/openModelLibraryBrowser'),
   () => ({
-    openModelLibraryBrowser: vi.fn()
-  })
+    openModelLibraryBrowser: vi.fn(),
+  }),
 )
 
 describe('useModelLibrarySidebarTab', () => {
@@ -41,7 +41,7 @@ describe('useModelLibrarySidebarTab', () => {
       picked: true,
       cloud: true,
       handled: false,
-      browserOpens: 0
+      browserOpens: 0,
     },
     {
       name: 'preserves the asset browser outside Cloud',
@@ -50,29 +50,29 @@ describe('useModelLibrarySidebarTab', () => {
       picked: true,
       cloud: false,
       handled: true,
-      browserOpens: 1
+      browserOpens: 1,
     },
     {
       name: 'opens the asset browser when the asset view and the assets capability are both enabled',
       useAssetBrowser: true,
       assetsEnabled: true,
       handled: true,
-      browserOpens: 1
+      browserOpens: 1,
     },
     {
       name: 'toggles the sidebar tab when the asset view is disabled',
       useAssetBrowser: false,
       assetsEnabled: true,
       handled: false,
-      browserOpens: 0
+      browserOpens: 0,
     },
     {
       name: 'falls back to the sidebar tree when the assets capability is missing',
       useAssetBrowser: true,
       assetsEnabled: false,
       handled: false,
-      browserOpens: 0
-    }
+      browserOpens: 0,
+    },
   ])(
     '$name',
     async ({
@@ -81,7 +81,7 @@ describe('useModelLibrarySidebarTab', () => {
       handled,
       browserOpens,
       picked,
-      cloud
+      cloud,
     }) => {
       useSettingStore().settingValues['Comfy.ModelLibrary.UseAssetBrowser'] =
         useAssetBrowser
@@ -94,13 +94,13 @@ describe('useModelLibrarySidebarTab', () => {
           release_id: 'release-1',
           status: 'ready',
           can_start: false,
-          created_at: '2026-10-01T00:00:00Z'
+          created_at: '2026-10-01T00:00:00Z',
         }
 
       const tab = useModelLibrarySidebarTab()
 
       await expect(tab.onToggle?.()).resolves.toBe(handled)
       expect(openModelLibraryBrowser).toHaveBeenCalledTimes(browserOpens)
-    }
+    },
   )
 })

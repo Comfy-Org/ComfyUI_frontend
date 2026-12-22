@@ -11,7 +11,7 @@ import { QuadWireframeOverlay } from './quadWireframe/QuadWireframeManager'
 import type {
   BackgroundRenderModeType,
   EventManagerInterface,
-  SceneManagerInterface
+  SceneManagerInterface,
 } from './interfaces'
 
 const SPLAT_SORT_TIMEOUT_MS = 5_000
@@ -67,7 +67,7 @@ export class SceneManager implements SceneManagerInterface {
     view: RendererView,
     getActiveCamera: () => THREE.Camera,
     _getControls: () => OrbitControls,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.view = view
     this.renderer = view.renderer
@@ -94,7 +94,7 @@ export class SceneManager implements SceneManagerInterface {
         this.nextSparkDirtyResolve = null
         this.nextSparkDirtyPromise = null
         resolve?.()
-      }
+      },
     })
     this.scene.add(this.sparkRenderer)
 
@@ -117,12 +117,12 @@ export class SceneManager implements SceneManagerInterface {
       transparent: false,
       depthWrite: false,
       depthTest: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
 
     this.backgroundMesh = new THREE.Mesh(
       planeGeometry,
-      this.backgroundColorMaterial
+      this.backgroundColorMaterial,
     )
     this.backgroundMesh.position.set(0, 0, 0)
     this.backgroundScene.add(this.backgroundMesh)
@@ -152,6 +152,9 @@ export class SceneManager implements SceneManagerInterface {
     if (this.scene.background) {
       this.scene.background = null
     }
+
+    this.sparkRenderer.dispose()
+    this.gridHelper.dispose()
 
     this.backgroundScene.clear()
 
@@ -200,7 +203,7 @@ export class SceneManager implements SceneManagerInterface {
 
   async setBackgroundImage(
     uploadPath: string,
-    imageUrl: string
+    imageUrl: string,
   ): Promise<void> {
     if (uploadPath === '') {
       this.setBackgroundColor(this.currentBackgroundColor)
@@ -238,7 +241,7 @@ export class SceneManager implements SceneManagerInterface {
           transparent: true,
           depthWrite: false,
           depthTest: false,
-          side: THREE.DoubleSide
+          side: THREE.DoubleSide,
         })
 
         if (this.backgroundMesh) {
@@ -257,7 +260,7 @@ export class SceneManager implements SceneManagerInterface {
           this.backgroundTexture,
           this.backgroundMesh,
           this.view.canvas.clientWidth,
-          this.view.canvas.clientHeight
+          this.view.canvas.clientHeight,
         )
       }
 
@@ -308,7 +311,7 @@ export class SceneManager implements SceneManagerInterface {
     backgroundTexture: THREE.Texture | null,
     backgroundMesh: THREE.Mesh | null,
     targetWidth: number,
-    targetHeight: number
+    targetHeight: number,
   ): void {
     if (!backgroundTexture || !backgroundMesh) return
 
@@ -339,7 +342,7 @@ export class SceneManager implements SceneManagerInterface {
         this.backgroundTexture,
         this.backgroundMesh,
         width,
-        height
+        height,
       )
     }
   }
@@ -367,13 +370,13 @@ export class SceneManager implements SceneManagerInterface {
       value:
         this.currentBackgroundType === 'color'
           ? this.currentBackgroundColor
-          : ''
+          : '',
     }
   }
 
   async captureScene(
     width: number,
-    height: number
+    height: number,
   ): Promise<{ scene: string; mask: string; normal: string }> {
     this.view.beginRender()
 
@@ -393,7 +396,7 @@ export class SceneManager implements SceneManagerInterface {
             left: (activeCamera as THREE.OrthographicCamera).left,
             right: (activeCamera as THREE.OrthographicCamera).right,
             top: (activeCamera as THREE.OrthographicCamera).top,
-            bottom: (activeCamera as THREE.OrthographicCamera).bottom
+            bottom: (activeCamera as THREE.OrthographicCamera).bottom,
           }
 
     const originalMaterials = new Map<
@@ -445,7 +448,7 @@ export class SceneManager implements SceneManagerInterface {
           this.backgroundTexture,
           this.backgroundMesh,
           width,
-          height
+          height,
         )
       }
 
@@ -468,7 +471,7 @@ export class SceneManager implements SceneManagerInterface {
           const tempMaterial = new THREE.MeshNormalMaterial({
             flatShading: false,
             side: THREE.DoubleSide,
-            normalScale: new THREE.Vector2(1, 1)
+            normalScale: new THREE.Vector2(1, 1),
           })
           tempMaterials.push(tempMaterial)
           child.material = tempMaterial
@@ -524,7 +527,7 @@ export class SceneManager implements SceneManagerInterface {
       this.renderer.outputColorSpace = originalOutputColorSpace
       this.handleResize(
         this.view.canvas.clientWidth,
-        this.view.canvas.clientHeight
+        this.view.canvas.clientHeight,
       )
     }
   }

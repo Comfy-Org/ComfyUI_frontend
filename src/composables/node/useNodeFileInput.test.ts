@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+
 import { useNodeFileInput } from './useNodeFileInput'
 
 function createFile(name: string, type = 'image/png'): File {
@@ -9,7 +10,7 @@ function createFile(name: string, type = 'image/png'): File {
 
 function setInputFiles(input: HTMLInputElement, files: File[]) {
   const fileList: FileList = Object.assign(files, {
-    item: (index: number) => files[index] ?? null
+    item: (index: number) => files[index] ?? null,
   })
   vi.spyOn(input, 'files', 'get').mockReturnValue(fileList)
 }
@@ -18,7 +19,7 @@ function setInputValue(input: HTMLInputElement, value: string) {
   Object.defineProperty(input, 'value', {
     configurable: true,
     writable: true,
-    value
+    value,
   })
 }
 
@@ -46,7 +47,7 @@ describe('useNodeFileInput', () => {
     useNodeFileInput(node, {
       onSelect: vi.fn(),
       accept: 'image/*',
-      allow_batch: true
+      allow_batch: true,
     })
 
     expect(fileInput.accept).toBe('image/*')
@@ -64,7 +65,7 @@ describe('useNodeFileInput', () => {
 
     useNodeFileInput(node, {
       onSelect,
-      fileFilter: (file) => file.type === 'image/png'
+      fileFilter: (file) => file.type === 'image/png',
     })
 
     setInputFiles(fileInput, [keep, skip])
@@ -120,7 +121,7 @@ describe('useNodeFileInput', () => {
 
     useNodeFileInput(node, {
       onSelect,
-      fileFilter: () => false
+      fileFilter: () => false,
     })
 
     setInputFiles(fileInput, [createFile('ignored.png')])
@@ -138,7 +139,7 @@ describe('useNodeFileInput', () => {
     useNodeFileInput(new LGraphNode('test'), {
       onSelect: vi.fn(),
       fileFilter: () => false,
-      onReject
+      onReject,
     })
 
     setInputFiles(fileInput, [file])

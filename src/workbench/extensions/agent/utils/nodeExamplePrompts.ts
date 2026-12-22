@@ -19,38 +19,38 @@ export const NODE_EXAMPLE_PROMPTS: Record<
   single: [
     'agent.nodeAsk.examples.whatDoesNode',
     'agent.nodeAsk.examples.explainSettings',
-    'agent.nodeAsk.examples.suggestSettings'
+    'agent.nodeAsk.examples.suggestSettings',
   ],
   error: [
     'agent.nodeAsk.examples.whyFailing',
     'agent.nodeAsk.examples.fixError',
-    'agent.nodeAsk.examples.whatMissing'
+    'agent.nodeAsk.examples.whatMissing',
   ],
   media: [
     'agent.nodeAsk.examples.upscale',
     'agent.nodeAsk.examples.editImage',
-    'agent.nodeAsk.examples.animate'
+    'agent.nodeAsk.examples.animate',
   ],
   prompt: [
     'agent.nodeAsk.examples.improvePrompt',
     'agent.nodeAsk.examples.moreCinematic',
-    'agent.nodeAsk.examples.shorten'
+    'agent.nodeAsk.examples.shorten',
   ],
   model: [
     'agent.nodeAsk.examples.buildAround',
     'agent.nodeAsk.examples.whatCanIDo',
-    'agent.nodeAsk.examples.rightModel'
+    'agent.nodeAsk.examples.rightModel',
   ],
   output: [
     'agent.nodeAsk.examples.describeResult',
     'agent.nodeAsk.examples.makeSharper',
-    'agent.nodeAsk.examples.looksOff'
+    'agent.nodeAsk.examples.looksOff',
   ],
   multiple: [
     'agent.nodeAsk.examples.howConnect',
     'agent.nodeAsk.examples.combine',
-    'agent.nodeAsk.examples.explainGroup'
-  ]
+    'agent.nodeAsk.examples.explainGroup',
+  ],
 }
 
 /** Node attributes used to select example prompts. */
@@ -65,13 +65,13 @@ export function nodeTraits(node: LGraphNode): NodeTraits {
   return {
     type: node.type,
     hasError: !!node.has_errors,
-    isOutput: !!isOutputNode(node)
+    isOutput: !!isOutputNode(node),
   }
 }
 
 /** Classifies a selection into its example-prompt category. */
 export function nodeSelectionKind(
-  nodes: readonly NodeTraits[]
+  nodes: readonly NodeTraits[],
 ): NodeSelectionKind {
   if (nodes.length !== 1) return nodes.length ? 'multiple' : 'single'
   const [node] = nodes
@@ -85,7 +85,7 @@ export function nodeSelectionKind(
 
 /** Returns the example prompt i18n keys for a node selection. */
 export function nodeExamplePrompts(
-  nodes: readonly NodeTraits[]
+  nodes: readonly NodeTraits[],
 ): readonly string[] {
   return NODE_EXAMPLE_PROMPTS[nodeSelectionKind(nodes)]
 }

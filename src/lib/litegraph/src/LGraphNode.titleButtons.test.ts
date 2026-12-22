@@ -11,7 +11,7 @@ describe('LGraphNode Title Buttons', () => {
       const button = node.addTitleButton({
         name: 'test_button',
         text: 'X',
-        fgColor: '#FF0000'
+        fgColor: '#FF0000',
       })
 
       expect(button).toBeInstanceOf(LGraphButton)
@@ -54,7 +54,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const button = node.addTitleButton({
         name: 'close_button',
-        text: 'X'
+        text: 'X',
       })
 
       // Mock button methods
@@ -64,7 +64,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       // Mock the node's onTitleButtonClick method to verify it gets called
@@ -73,7 +73,7 @@ describe('LGraphNode Title Buttons', () => {
       // Calculate node-relative position for the click
       const clickPosRelativeToNode: [number, number] = [
         265 - node.pos[0], // 165
-        178 - node.pos[1] // -22
+        178 - node.pos[1], // -22
       ]
 
       // Test the title button logic that's now in the canvas
@@ -97,8 +97,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button
-        }
+          button: button,
+        },
       )
     })
 
@@ -109,7 +109,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const button = node.addTitleButton({
         name: 'test_button',
-        text: 'T'
+        text: 'T',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)
@@ -118,13 +118,13 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       // Calculate node-relative position
       const clickPosRelativeToNode: [number, number] = [
         150 - node.pos[0], // 50
-        180 - node.pos[1] // -20
+        180 - node.pos[1], // -20
       ]
 
       // Mock the node's onTitleButtonClick method to ensure it doesn't get called
@@ -159,12 +159,12 @@ describe('LGraphNode Title Buttons', () => {
 
       const button1 = node.addTitleButton({
         name: 'button1',
-        text: 'A'
+        text: 'A',
       })
 
       const button2 = node.addTitleButton({
         name: 'button2',
-        text: 'B'
+        text: 'B',
       })
 
       // Mock button methods
@@ -176,7 +176,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       // Mock the node's onTitleButtonClick method
@@ -187,7 +187,7 @@ describe('LGraphNode Title Buttons', () => {
       // Calculate node-relative position
       const clickPosRelativeToNode: [number, number] = [
         255 - node.pos[0], // 155
-        titleY - node.pos[1] // -22
+        titleY - node.pos[1], // -22
       ]
 
       // Test the title button logic that's now in the canvas
@@ -211,8 +211,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button2
-        }
+          button: button2,
+        },
       )
     })
 
@@ -223,12 +223,12 @@ describe('LGraphNode Title Buttons', () => {
 
       const button1 = node.addTitleButton({
         name: 'invisible_button',
-        text: '' // Empty text makes it invisible
+        text: '', // Empty text makes it invisible
       })
 
       const button2 = node.addTitleButton({
         name: 'visible_button',
-        text: 'V'
+        text: 'V',
       })
 
       button1.getWidth = vi.fn().mockReturnValue(20)
@@ -241,7 +241,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const canvas = {
         ctx: {} as CanvasRenderingContext2D,
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       // Mock the node's onTitleButtonClick method
@@ -252,7 +252,7 @@ describe('LGraphNode Title Buttons', () => {
       // Calculate node-relative position
       const clickPosRelativeToNode: [number, number] = [
         265 - node.pos[0], // 165
-        titleY - node.pos[1] // -22
+        titleY - node.pos[1], // -22
       ]
 
       // Test the title button logic that's now in the canvas
@@ -279,8 +279,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button2 // Should click visible button, not invisible
-        }
+          button: button2, // Should click visible button, not invisible
+        },
       )
     })
   })
@@ -291,7 +291,7 @@ describe('LGraphNode Title Buttons', () => {
       const button = new LGraphButton({ name: 'test_button', text: 'X' })
 
       const canvas = {
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       } as Partial<LGraphCanvas> as LGraphCanvas
 
       node.onTitleButtonClick(button, canvas)
@@ -300,8 +300,8 @@ describe('LGraphNode Title Buttons', () => {
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button
-        }
+          button: button,
+        },
       )
     })
   })

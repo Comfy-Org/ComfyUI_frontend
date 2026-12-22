@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, onScopeDispose } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import EndingCodeCard from '@/components/fullPage/EndingCodeCard.vue'
@@ -12,7 +11,7 @@ import type { HandoffEnding } from '@/handoff/handoffTab'
 import {
   followPaymentOutcome,
   handoffTab,
-  sessionTabStorage
+  sessionTabStorage,
 } from '@/handoff/handoffTab'
 import { readPaymentOutcome } from '@/session/billingWebClient'
 
@@ -35,7 +34,7 @@ const LINK: EndingView = {
   icon: ALERT,
   closeLine: CLOSE_TAB,
   step: true,
-  support: true
+  support: true,
 }
 
 const VIEW: Readonly<Record<HandoffEnding, EndingView>> = {
@@ -48,21 +47,21 @@ const VIEW: Readonly<Record<HandoffEnding, EndingView>> = {
     icon: CLOCK,
     closeLine: 'handoff.checking.closeLine',
     code: true,
-    support: true
+    support: true,
   },
   completed: {
     copy: 'checkout.fullPage.ending.completed',
     icon: DONE,
     closeLine: CLOSE_TAB,
-    code: true
+    code: true,
   },
   unconfirmed: {
     copy: 'handoff.unconfirmed',
     icon: CLOCK,
     closeLine: 'handoff.unconfirmed.closeLine',
     code: true,
-    support: true
-  }
+    support: true,
+  },
 }
 
 const { t } = useI18n()
@@ -70,19 +69,19 @@ const { t } = useI18n()
 onScopeDispose(
   followPaymentOutcome({
     storage: sessionTabStorage,
-    readOutcome: readPaymentOutcome
-  })
+    readOutcome: readPaymentOutcome,
+  }),
 )
 
 const ended = computed(() =>
-  handoffTab.value?.kind === 'ended' ? handoffTab.value : undefined
+  handoffTab.value?.kind === 'ended' ? handoffTab.value : undefined,
 )
 const view = computed(() => VIEW[ended.value?.ending ?? 'unconfirmed'])
 const workspace = computed(() =>
-  ended.value?.ending === 'completed' ? ended.value.workspace : undefined
+  ended.value?.ending === 'completed' ? ended.value.workspace : undefined,
 )
 const reference = computed(() =>
-  view.value.code ? ended.value?.reference : undefined
+  view.value.code ? ended.value?.reference : undefined,
 )
 const supportLink = computed(() => supportLinkWithCode(reference.value))
 </script>
@@ -119,7 +118,7 @@ const supportLink = computed(() => supportLinkWithCode(reference.value))
         :class="
           cn(
             buttonVariants({ variant: 'textonly', size: 'lg' }),
-            'w-full font-semibold no-underline'
+            'w-full font-semibold no-underline',
           )
         "
       >

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   isHostTelemetryEnabled,
-  isHostTelemetryOptedOut
+  isHostTelemetryOptedOut,
 } from '@/platform/telemetry/hostTelemetryEnabled'
 
 describe('host telemetry consent', () => {

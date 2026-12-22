@@ -20,7 +20,7 @@ describe('RollHandle', () => {
 
   it('attaches a single root group to the scene', () => {
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoRollHandle')
+      scene.children.find((c) => c.name === 'CameraInfoRollHandle'),
     ).toBeDefined()
   })
 
@@ -55,7 +55,7 @@ describe('RollHandle', () => {
     handle.update({
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'orbit',
-      target: { x: 1, y: 2, z: 3 }
+      target: { x: 1, y: 2, z: 3 },
     })
 
     const root = scene.children.find((c) => c.name === 'CameraInfoRollHandle')!
@@ -70,7 +70,7 @@ describe('RollHandle', () => {
       mode: 'look_at',
       target: { x: 0, y: 0, z: 0 },
       lookAt: { position: { x: 0, y: 0, z: 5 } },
-      roll: 90
+      roll: 90,
     })
 
     const world = new THREE.Vector3()
@@ -86,7 +86,7 @@ describe('RollHandle', () => {
       mode: 'look_at',
       target: { x: 0, y: 0, z: 0 },
       lookAt: { position: { x: 0, y: 0, z: 5 } },
-      roll: 0
+      roll: 0,
     })
 
     const world = new THREE.Vector3()
@@ -101,7 +101,7 @@ describe('RollHandle', () => {
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'look_at',
       target: { x: 0, y: 0, z: 0 },
-      lookAt: { position: { x: 0, y: 0, z: 5 } }
+      lookAt: { position: { x: 0, y: 0, z: 5 } },
     })
     expect(plane.normal.x).toBeCloseTo(0)
     expect(plane.normal.y).toBeCloseTo(0)

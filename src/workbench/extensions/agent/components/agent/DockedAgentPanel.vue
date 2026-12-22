@@ -10,7 +10,7 @@
           'docked-agent-panel pointer-events-auto shrink-0 overflow-hidden [anchor-name:--docked-agent-panel]',
           isOverlay
             ? 'fixed inset-y-0 right-0 z-panel max-w-full bg-background shadow-lg'
-            : 'relative h-full'
+            : 'relative h-full',
         )
       "
       :style="{ width: `${panelWidth}px` }"
@@ -28,7 +28,7 @@
         :class="
           cn(
             'size-full p-2',
-            hasOpaqueNeighbor && 'border-l border-border bg-background'
+            hasOpaqueNeighbor && 'border-l border-border bg-background',
           )
         "
       >
@@ -46,7 +46,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import type { PropType } from 'vue'
@@ -57,24 +59,22 @@ import {
   h,
   onBeforeUnmount,
   onErrorCaptured,
-  ref
+  ref,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useWorkspaceInsetRight } from '@/composables/useWorkspaceInset'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 
 const proactiveAssignment = useProactiveGreetingAssignment()
 
 const AgentPanelLoadError = defineComponent({
   name: 'AgentPanelLoadError',
   props: {
-    onRetry: { type: Function as PropType<() => void>, default: undefined }
+    onRetry: { type: Function as PropType<() => void>, default: undefined },
   },
   setup(props) {
     const { t } = useI18n()
@@ -83,7 +83,7 @@ const AgentPanelLoadError = defineComponent({
         h(
           'h2',
           { id: 'agent-panel-title', class: 'sr-only' },
-          t('agent.title')
+          t('agent.title'),
         ),
         h('p', { class: 'text-sm text-foreground' }, t('agent.loadFailed')),
         props.onRetry &&
@@ -93,12 +93,12 @@ const AgentPanelLoadError = defineComponent({
               class: 'mt-3',
               variant: 'secondary',
               size: 'sm',
-              onClick: props.onRetry
+              onClick: props.onRetry,
             },
-            () => t('g.retry')
-          )
+            () => t('g.retry'),
+          ),
       ])
-  }
+  },
 })
 
 const agentPanelRenderStore = useAgentPanelRenderStore()
@@ -115,10 +115,10 @@ const AgentPanelRoot = defineAsyncComponent({
   onError: (error, _retry, fail) => {
     reportError(error, {
       surface: 'agent',
-      errorType: 'agent_panel_load_failure'
+      errorType: 'agent_panel_load_failure',
     })
     fail()
-  }
+  },
 })
 
 const mountAttempt = ref(0)
@@ -128,7 +128,7 @@ onErrorCaptured((error) => {
   if (agentPanelRenderStore.progress !== 'root_resolved_not_mounted') return
   reportError(error, {
     surface: 'agent',
-    errorType: 'failure_mounting_agent_panel'
+    errorType: 'failure_mounting_agent_panel',
   })
   mountFailed.value = true
   return false
@@ -139,7 +139,7 @@ function retryMount(): void {
   mountAttempt.value++
 }
 
-/** Set by the parent that lays out both this panel and its left neighbour. */
+/** Set by the parent that lays out both this panel and its left neighbor. */
 const { hasOpaqueNeighbor = false } = defineProps<{
   hasOpaqueNeighbor?: boolean
 }>()
@@ -149,24 +149,24 @@ const {
   isVisible: docked,
   width,
   requestedWidth,
-  isOverlay
+  isOverlay,
 } = storeToRefs(agentPanelStore)
 const { width: viewportWidth } = useWindowSize()
 const panelWidth = computed(() =>
   Math.min(
     isOverlay.value ? requestedWidth.value : width.value,
-    viewportWidth.value
-  )
+    viewportWidth.value,
+  ),
 )
 useWorkspaceInsetRight(() =>
-  docked.value && !isOverlay.value ? width.value : 0
+  docked.value && !isOverlay.value ? width.value : 0,
 )
 const agentRunModeStore = useAgentRunModeStore()
 
 void agentRunModeStore.load().catch((error: unknown) => {
   reportError(error, {
     surface: 'agent',
-    errorType: 'agent_run_mode_load_failure'
+    errorType: 'agent_run_mode_load_failure',
   })
 })
 

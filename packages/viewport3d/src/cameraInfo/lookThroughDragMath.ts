@@ -6,7 +6,7 @@ import {
   MAX_DISTANCE,
   MAX_PITCH,
   MIN_DISTANCE,
-  MIN_PITCH
+  MIN_PITCH,
 } from './handles/orbitDragMath'
 import type { CameraInfoFieldName, CameraInfoState } from './types'
 
@@ -34,107 +34,107 @@ function directionToSpherical(dir: THREE.Vector3): {
 } {
   return {
     azimuth: Math.atan2(dir.x, dir.z),
-    elevation: Math.asin(clamp(dir.y, -1, 1))
+    elevation: Math.asin(clamp(dir.y, -1, 1)),
   }
 }
 
 function sphericalToDirection(
   azimuth: number,
-  elevation: number
+  elevation: number,
 ): THREE.Vector3 {
   const ce = Math.cos(elevation)
   return new THREE.Vector3(
     ce * Math.sin(azimuth),
     Math.sin(elevation),
-    ce * Math.cos(azimuth)
+    ce * Math.cos(azimuth),
   )
 }
 
 function rotateOrbit(
   state: CameraInfoState,
   yawDelta: number,
-  pitchDelta: number
+  pitchDelta: number,
 ): LookThroughResult {
   const yaw = state.orbit.yaw + yawDelta * RAD2DEG
   const pitch = clamp(
     state.orbit.pitch + pitchDelta * RAD2DEG,
     MIN_PITCH,
-    MAX_PITCH
+    MAX_PITCH,
   )
   return {
     nextState: { ...state, orbit: { ...state.orbit, yaw, pitch } },
     updates: [
       { fieldName: 'mode.yaw', value: yaw },
-      { fieldName: 'mode.pitch', value: pitch }
-    ]
+      { fieldName: 'mode.pitch', value: pitch },
+    ],
   }
 }
 
 function rotateLookAt(
   state: CameraInfoState,
   yawDelta: number,
-  pitchDelta: number
+  pitchDelta: number,
 ): LookThroughResult | null {
   const position = new THREE.Vector3(
     state.lookAt.position.x,
     state.lookAt.position.y,
-    state.lookAt.position.z
+    state.lookAt.position.z,
   )
   const target = new THREE.Vector3(
     state.target.x,
     state.target.y,
-    state.target.z
+    state.target.z,
   )
   const offset = target.clone().sub(position)
   const distance = offset.length()
   if (distance < 1e-6) return null
 
   const { azimuth, elevation } = directionToSpherical(
-    offset.clone().normalize()
+    offset.clone().normalize(),
   )
   const nextAzimuth = azimuth + yawDelta
   const nextElevation = clamp(
     elevation + pitchDelta,
     -ELEVATION_LIMIT,
-    ELEVATION_LIMIT
+    ELEVATION_LIMIT,
   )
   const dir = sphericalToDirection(nextAzimuth, nextElevation)
   const nextTarget: THREE.Vector3Like = {
     x: position.x + dir.x * distance,
     y: position.y + dir.y * distance,
-    z: position.z + dir.z * distance
+    z: position.z + dir.z * distance,
   }
   return {
     nextState: { ...state, target: nextTarget },
     updates: [
       { fieldName: 'target_x', value: nextTarget.x },
       { fieldName: 'target_y', value: nextTarget.y },
-      { fieldName: 'target_z', value: nextTarget.z }
-    ]
+      { fieldName: 'target_z', value: nextTarget.z },
+    ],
   }
 }
 
 function rotateQuaternion(
   state: CameraInfoState,
   yawDelta: number,
-  pitchDelta: number
+  pitchDelta: number,
 ): LookThroughResult {
   const q = normalizeQuaternion(
     new THREE.Quaternion(
       state.quaternion.quat.x,
       state.quaternion.quat.y,
       state.quaternion.quat.z,
-      state.quaternion.quat.w
-    )
+      state.quaternion.quat.w,
+    ),
   )
 
   const yawQ = new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(0, 1, 0),
-    yawDelta
+    yawDelta,
   )
   const pitchQ = new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(1, 0, 0),
-    pitchDelta
+    pitchDelta,
   )
   q.premultiply(yawQ).multiply(pitchQ).normalize()
 
@@ -145,15 +145,15 @@ function rotateQuaternion(
       { fieldName: 'mode.quat_x', value: quat.x },
       { fieldName: 'mode.quat_y', value: quat.y },
       { fieldName: 'mode.quat_z', value: quat.z },
-      { fieldName: 'mode.quat_w', value: quat.w }
-    ]
+      { fieldName: 'mode.quat_w', value: quat.w },
+    ],
   }
 }
 
 export function rotateSubjectByDrag(
   state: CameraInfoState,
   yawDelta: number,
-  pitchDelta: number
+  pitchDelta: number,
 ): LookThroughResult | null {
   switch (state.mode) {
     case 'orbit':
@@ -170,27 +170,27 @@ function dollyOrbit(state: CameraInfoState, deltaY: number): LookThroughResult {
   const distance = clamp(
     state.orbit.distance * factor,
     MIN_DISTANCE,
-    MAX_DISTANCE
+    MAX_DISTANCE,
   )
   return {
     nextState: { ...state, orbit: { ...state.orbit, distance } },
-    updates: [{ fieldName: 'mode.distance', value: distance }]
+    updates: [{ fieldName: 'mode.distance', value: distance }],
   }
 }
 
 function dollyLookAt(
   state: CameraInfoState,
-  deltaY: number
+  deltaY: number,
 ): LookThroughResult | null {
   const position = new THREE.Vector3(
     state.lookAt.position.x,
     state.lookAt.position.y,
-    state.lookAt.position.z
+    state.lookAt.position.z,
   )
   const target = new THREE.Vector3(
     state.target.x,
     state.target.y,
-    state.target.z
+    state.target.z,
   )
   const offset = position.clone().sub(target)
   const distance = offset.length()
@@ -207,22 +207,22 @@ function dollyLookAt(
     updates: [
       { fieldName: 'mode.position_x', value: nextPosition.x },
       { fieldName: 'mode.position_y', value: nextPosition.y },
-      { fieldName: 'mode.position_z', value: nextPosition.z }
-    ]
+      { fieldName: 'mode.position_z', value: nextPosition.z },
+    ],
   }
 }
 
 function dollyQuaternion(
   state: CameraInfoState,
-  deltaY: number
+  deltaY: number,
 ): LookThroughResult {
   const q = normalizeQuaternion(
     new THREE.Quaternion(
       state.quaternion.quat.x,
       state.quaternion.quat.y,
       state.quaternion.quat.z,
-      state.quaternion.quat.w
-    )
+      state.quaternion.quat.w,
+    ),
   )
 
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
@@ -231,18 +231,18 @@ function dollyQuaternion(
   const nextPosition: THREE.Vector3Like = {
     x: p.x + forward.x * step,
     y: p.y + forward.y * step,
-    z: p.z + forward.z * step
+    z: p.z + forward.z * step,
   }
   return {
     nextState: {
       ...state,
-      quaternion: { ...state.quaternion, position: nextPosition }
+      quaternion: { ...state.quaternion, position: nextPosition },
     },
     updates: [
       { fieldName: 'mode.position_x', value: nextPosition.x },
       { fieldName: 'mode.position_y', value: nextPosition.y },
-      { fieldName: 'mode.position_z', value: nextPosition.z }
-    ]
+      { fieldName: 'mode.position_z', value: nextPosition.z },
+    ],
   }
 }
 
@@ -251,13 +251,13 @@ function dollyZoom(state: CameraInfoState, deltaY: number): LookThroughResult {
   const zoom = clamp(state.zoom / factor, MIN_ZOOM, MAX_ZOOM)
   return {
     nextState: { ...state, zoom },
-    updates: [{ fieldName: 'zoom', value: zoom }]
+    updates: [{ fieldName: 'zoom', value: zoom }],
   }
 }
 
 export function dollySubjectByWheel(
   state: CameraInfoState,
-  deltaY: number
+  deltaY: number,
 ): LookThroughResult | null {
   if (state.cameraType === 'orthographic') return dollyZoom(state, deltaY)
   switch (state.mode) {

@@ -1,7 +1,8 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
+
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 
 const { cachePublishPrefill, getCachedPrefill, useComfyHubPublishWizard } =
   await import('./useComfyHubPublishWizard')
@@ -9,7 +10,7 @@ const { cachePublishPrefill, getCachedPrefill, useComfyHubPublishWizard } =
 describe('useComfyHubPublishWizard', () => {
   beforeEach(() => {
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      filename: 'my-workflow.json'
+      filename: 'my-workflow.json',
     })
   })
 
@@ -158,7 +159,7 @@ describe('useComfyHubPublishWizard', () => {
       const { applyPrefill, formData } = useComfyHubPublishWizard()
       applyPrefill({ thumbnailUrl: 'https://cdn.example.com/thumb.png' })
       expect(formData.value.thumbnailUrl).toBe(
-        'https://cdn.example.com/thumb.png'
+        'https://cdn.example.com/thumb.png',
       )
     })
 
@@ -167,13 +168,13 @@ describe('useComfyHubPublishWizard', () => {
       applyPrefill({
         thumbnailType: 'imageComparison',
         thumbnailUrl: 'https://cdn.example.com/before.png',
-        thumbnailComparisonUrl: 'https://cdn.example.com/after.png'
+        thumbnailComparisonUrl: 'https://cdn.example.com/after.png',
       })
       expect(formData.value.thumbnailUrl).toBe(
-        'https://cdn.example.com/before.png'
+        'https://cdn.example.com/before.png',
       )
       expect(formData.value.comparisonAfterUrl).toBe(
-        'https://cdn.example.com/after.png'
+        'https://cdn.example.com/after.png',
       )
       expect(formData.value.existingThumbnailType).toBe('imageComparison')
     })
@@ -195,16 +196,16 @@ describe('useComfyHubPublishWizard', () => {
         description: 'Restored description',
         tags: ['art'],
         thumbnailUrl: 'https://cdn.example.com/thumb.png',
-        sampleImageUrls: ['https://cdn.example.com/sample.png']
+        sampleImageUrls: ['https://cdn.example.com/sample.png'],
       })
       expect(formData.value.description).toBe('Restored description')
       expect(formData.value.tags).toEqual(['art'])
       expect(formData.value.thumbnailUrl).toBe(
-        'https://cdn.example.com/thumb.png'
+        'https://cdn.example.com/thumb.png',
       )
       expect(formData.value.exampleImages).toHaveLength(1)
       expect(formData.value.exampleImages[0].url).toBe(
-        'https://cdn.example.com/sample.png'
+        'https://cdn.example.com/sample.png',
       )
     })
 
@@ -214,7 +215,7 @@ describe('useComfyHubPublishWizard', () => {
         models: ['SDXL'],
         customNodes: ['Impact Pack'],
         tutorialUrl: 'https://youtube.com/abc',
-        metadata: { extra: 'value' }
+        metadata: { extra: 'value' },
       })
       expect(formData.value.models).toEqual(['SDXL'])
       expect(formData.value.customNodes).toEqual(['Impact Pack'])
@@ -233,7 +234,7 @@ describe('useComfyHubPublishWizard', () => {
         models: ['SDXL'],
         customNodes: ['Impact Pack'],
         tutorialUrl: 'https://youtube.com/abc',
-        metadata: { extra: 'value' }
+        metadata: { extra: 'value' },
       })
 
       expect(formData.value.models).toEqual(['User model'])
@@ -250,7 +251,7 @@ describe('useComfyHubPublishWizard', () => {
     cachePublishPrefill('workflows/cache-title.json', formData.value)
 
     expect(getCachedPrefill('workflows/cache-title.json')).toEqual(
-      expect.objectContaining({ name: 'Published title' })
+      expect.objectContaining({ name: 'Published title' }),
     )
   })
 })

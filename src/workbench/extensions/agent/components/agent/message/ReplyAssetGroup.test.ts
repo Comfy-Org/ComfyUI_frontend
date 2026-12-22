@@ -1,18 +1,18 @@
+import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelThumbnailResult } from '@/extensions/core/load3d/components/modelThumbnail'
 import { i18n } from '@/i18n'
 import { useDialogStore } from '@/stores/dialogStore'
-
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+
 import ReplyAssetGroup from './ReplyAssetGroup.vue'
 
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), { spy: true })
@@ -20,7 +20,7 @@ vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), { spy: true })
 import {
   findOutputAsset as findOutputAssetImplementation,
   findServerPreviewUrl as findServerPreviewUrlImplementation,
-  isAssetPreviewSupported as isAssetPreviewSupportedImplementation
+  isAssetPreviewSupported as isAssetPreviewSupportedImplementation,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 const findOutputAsset = vi.mocked(findOutputAssetImplementation)
@@ -32,33 +32,33 @@ const generateModelThumbnail = vi.hoisted(() =>
     async (
       _modelUrl: string,
       _assetName: string,
-      _callerSignal?: AbortSignal
-    ): Promise<ModelThumbnailResult> => ({ status: 'failed' })
-  )
+      _callerSignal?: AbortSignal,
+    ): Promise<ModelThumbnailResult> => ({ status: 'failed' }),
+  ),
 )
 vi.mock(import('@/extensions/core/load3d/components/modelThumbnail'), () => ({
-  generateModelThumbnail
+  generateModelThumbnail,
 }))
 
 const image = (n: number): ReplyAsset => ({
   url: `https://x/i${n}.png`,
   filename: `i${n}.png`,
-  kind: 'image'
+  kind: 'image',
 })
 const video: ReplyAsset = {
   url: 'https://x/clip.mp4',
   filename: 'clip.mp4',
-  kind: 'video'
+  kind: 'video',
 }
 const audio: ReplyAsset = {
   url: 'https://x/song.mp3',
   filename: 'song.mp3',
-  kind: 'audio'
+  kind: 'audio',
 }
 const model: ReplyAsset = {
   url: 'https://x/api/view?filename=mesh.glb',
   filename: 'mesh.glb',
-  kind: '3D'
+  kind: '3D',
 }
 
 function renderGroup(assets: ReplyAsset[]) {
@@ -70,15 +70,15 @@ function renderGroup(assets: ReplyAsset[]) {
         MediaLightbox: {
           props: ['allGalleryItems', 'activeIndex'],
           template:
-            '<div data-testid="lightbox" :data-active="activeIndex" :data-count="allGalleryItems.length" />'
+            '<div data-testid="lightbox" :data-active="activeIndex" :data-count="allGalleryItems.length" />',
         },
         ReplyAudioCard: {
           props: ['asset', 'title'],
           template:
-            '<div data-testid="audio-card" :data-title="title" :data-src="asset.url" />'
-        }
-      }
-    }
+            '<div data-testid="audio-card" :data-title="title" :data-src="asset.url" />',
+        },
+      },
+    },
   })
 }
 
@@ -105,7 +105,7 @@ function deferred<T>(): {
     resolve: (value) => {
       if (!settle) throw new Error('Deferred promise was not initialized')
       settle(value)
-    }
+    },
   }
 }
 
@@ -130,22 +130,22 @@ describe('ReplyAssetGroup', () => {
     expect(screen.getAllByTestId('reply-video-affordance')).toHaveLength(1)
     expect(
       within(
-        screen.getByRole('button', { name: 'Open video: clip.mp4' })
-      ).getByTestId('reply-video-affordance')
+        screen.getByRole('button', { name: 'Open video: clip.mp4' }),
+      ).getByTestId('reply-video-affordance'),
     ).toBeInTheDocument()
   })
 
   it('PM-1895 announces a video name containing markup characters literally', () => {
     renderGroup([
       { ...video, url: 'https://x/a&b.mp4', filename: "a&b <Tom's>.mp4" },
-      { ...image(1), url: 'https://x/a&b.png', filename: "a&b <Tom's>.png" }
+      { ...image(1), url: 'https://x/a&b.png', filename: "a&b <Tom's>.png" },
     ])
 
     expect(
-      screen.getByRole('button', { name: "Open video: a&b <Tom's>.mp4" })
+      screen.getByRole('button', { name: "Open video: a&b <Tom's>.mp4" }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: "a&b <Tom's>.png" })
+      screen.getByRole('button', { name: "a&b <Tom's>.png" }),
     ).toBeInTheDocument()
   })
 
@@ -153,7 +153,7 @@ describe('ReplyAssetGroup', () => {
     renderGroup([image(1), video])
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open video: clip.mp4' })
+      screen.getByRole('button', { name: 'Open video: clip.mp4' }),
     )
 
     const lightbox = screen.getByTestId('lightbox')
@@ -189,13 +189,13 @@ describe('ReplyAssetGroup', () => {
     renderGroup([image(1), video])
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open video: clip.mp4' })
+      screen.getByRole('button', { name: 'Open video: clip.mp4' }),
     )
     await fireEvent.error(screen.getByTestId('reply-video-preview'))
 
     expect(screen.queryByTestId('lightbox')).toBeNull()
     await waitFor(() =>
-      expect(screen.getByTestId('reply-asset-group')).toHaveFocus()
+      expect(screen.getByTestId('reply-asset-group')).toHaveFocus(),
     )
   })
 
@@ -209,7 +209,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(toggle())
 
     expect(
-      screen.getByRole('button', { name: "Couldn't load i13.png" })
+      screen.getByRole('button', { name: "Couldn't load i13.png" }),
     ).toBeDisabled()
   })
 
@@ -228,55 +228,55 @@ describe('ReplyAssetGroup', () => {
     const second: ReplyAsset = {
       url: 'https://x/clip2.mp4',
       filename: 'clip2.mp4',
-      kind: 'video'
+      kind: 'video',
     }
     renderGroup([video, second])
     const [first, other] = screen.getAllByTestId('reply-video-preview')
     const playingTile = screen.getByRole('button', {
-      name: 'Open video: clip.mp4'
+      name: 'Open video: clip.mp4',
     })
 
     await fireEvent(first, new Event('playing'))
     expect(
-      within(playingTile).queryByTestId('reply-video-affordance')
+      within(playingTile).queryByTestId('reply-video-affordance'),
     ).toBeNull()
 
     await fireEvent(other, new Event('pause'))
     expect(
-      within(playingTile).queryByTestId('reply-video-affordance')
+      within(playingTile).queryByTestId('reply-video-affordance'),
     ).toBeNull()
 
     await fireEvent(other, new Event('waiting'))
     expect(
-      within(playingTile).queryByTestId('reply-video-affordance')
+      within(playingTile).queryByTestId('reply-video-affordance'),
     ).toBeNull()
 
     Object.defineProperty(first, 'seeking', { value: true, configurable: true })
     await fireEvent(first, new Event('waiting'))
     expect(
-      within(playingTile).queryByTestId('reply-video-affordance')
+      within(playingTile).queryByTestId('reply-video-affordance'),
     ).toBeNull()
 
     Object.defineProperty(first, 'seeking', { value: false })
     await fireEvent(first, new Event('waiting'))
     expect(
-      within(playingTile).getByTestId('reply-video-affordance')
+      within(playingTile).getByTestId('reply-video-affordance'),
     ).toBeInTheDocument()
 
     await fireEvent(first, new Event('playing'))
     expect(
-      within(playingTile).queryByTestId('reply-video-affordance')
+      within(playingTile).queryByTestId('reply-video-affordance'),
     ).toBeNull()
 
     await fireEvent(first, new Event('pause'))
     expect(
-      within(playingTile).getByTestId('reply-video-affordance')
+      within(playingTile).getByTestId('reply-video-affordance'),
     ).toBeInTheDocument()
   })
 
   it('PM-1895 keeps the play badge when the browser refuses the preview', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(
-      new Error('NotAllowedError')
+      new Error('NotAllowedError'),
     )
     renderGroup([video])
 
@@ -296,13 +296,13 @@ describe('ReplyAssetGroup', () => {
   it('uses the presentation label for audio and 3D titles', async () => {
     renderGroup([
       { ...audio, filename: 'upload_song.mp3', label: 'song.mp3' },
-      { ...model, filename: 'asset-hash', label: 'model.glb' }
+      { ...model, filename: 'asset-hash', label: 'model.glb' },
     ])
 
     expect(screen.getByTestId('audio-card').dataset.title).toBe('song.mp3')
     await userEvent.click(screen.getByRole('button', { name: 'model.glb' }))
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'model.glb' })
+      expect.objectContaining({ title: 'model.glb' }),
     )
   })
 
@@ -311,8 +311,8 @@ describe('ReplyAssetGroup', () => {
       Array.from({ length: 6 }, (_, n) => ({
         ...audio,
         url: `https://x/song${n}.mp3`,
-        filename: `song${n}.mp3`
-      }))
+        filename: `song${n}.mp3`,
+      })),
     )
 
     expect(screen.getAllByTestId('audio-card')).toHaveLength(5)
@@ -330,8 +330,8 @@ describe('ReplyAssetGroup', () => {
       expect.objectContaining({
         key: 'asset-3d-viewer',
         title: 'mesh.glb',
-        props: { modelUrl: 'https://x/api/view?filename=mesh.glb' }
-      })
+        props: { modelUrl: 'https://x/api/view?filename=mesh.glb' },
+      }),
     )
     expect(screen.queryByTestId('lightbox')).not.toBeInTheDocument()
   })
@@ -351,7 +351,7 @@ describe('ReplyAssetGroup', () => {
     renderGroup([model])
 
     await waitFor(() =>
-      expect(findServerPreviewUrl).toHaveBeenCalledWith('mesh.glb')
+      expect(findServerPreviewUrl).toHaveBeenCalledWith('mesh.glb'),
     )
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'mesh.glb' })).toBeInTheDocument()
@@ -368,14 +368,14 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     findOutputAsset.mockResolvedValue({
       id: 'audio',
-      name: 'qa_audio_opus_00001'
+      name: 'qa_audio_opus_00001',
     })
     renderGroup([audio])
 
     await waitFor(() =>
       expect(screen.getByTestId('audio-card').dataset.title).toBe(
-        'qa_audio_opus_00001'
-      )
+        'qa_audio_opus_00001',
+      ),
     )
     expect(findOutputAsset).toHaveBeenCalledWith('song.mp3')
   })
@@ -384,7 +384,7 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     generateModelThumbnail.mockResolvedValue({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,gen'
+      dataUrl: 'data:image/png;base64,gen',
     })
     renderGroup([model])
 
@@ -393,7 +393,7 @@ describe('ReplyAssetGroup', () => {
     expect(generateModelThumbnail).toHaveBeenCalledWith(
       'https://x/api/view?filename=mesh.glb',
       'mesh.glb',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
   })
 
@@ -403,7 +403,7 @@ describe('ReplyAssetGroup', () => {
       .mockResolvedValueOnce({ status: 'busy' })
       .mockResolvedValueOnce({
         status: 'rendered',
-        dataUrl: 'data:image/png;base64,retried'
+        dataUrl: 'data:image/png;base64,retried',
       })
     renderGroup([model])
 
@@ -446,7 +446,7 @@ describe('ReplyAssetGroup', () => {
     const pathStyleModel: ReplyAsset = {
       url: 'https://x/models/scene.glb',
       filename: 'scene.glb',
-      kind: '3D'
+      kind: '3D',
     }
     renderGroup([pathStyleModel, model])
 
@@ -454,7 +454,7 @@ describe('ReplyAssetGroup', () => {
     expect(generateModelThumbnail).toHaveBeenCalledWith(
       'https://x/api/view?filename=mesh.glb',
       'mesh.glb',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
   })
 
@@ -484,7 +484,7 @@ describe('ReplyAssetGroup', () => {
     expect(findServerPreviewUrl).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('img', { name: 'mesh.glb' })).toHaveAttribute(
       'src',
-      'https://x/mesh_preview.png'
+      'https://x/mesh_preview.png',
     )
   })
 
@@ -492,7 +492,7 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
 
@@ -500,7 +500,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await vi.advanceTimersByTimeAsync(0)
 
@@ -509,7 +509,7 @@ describe('ReplyAssetGroup', () => {
     expect(generateModelThumbnail).toHaveBeenCalledOnce()
     expect(screen.getByRole('img', { name: 'mesh.glb' })).toHaveAttribute(
       'src',
-      'https://x/mesh_preview.png'
+      'https://x/mesh_preview.png',
     )
   })
 
@@ -519,11 +519,11 @@ describe('ReplyAssetGroup', () => {
       .mockResolvedValueOnce({ status: 'busy' })
       .mockResolvedValueOnce({
         status: 'rendered',
-        dataUrl: 'data:image/png;base64,retried'
+        dataUrl: 'data:image/png;base64,retried',
       })
     renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
 
     await vi.advanceTimersByTimeAsync(2_000)
@@ -531,7 +531,7 @@ describe('ReplyAssetGroup', () => {
     expect(generateModelThumbnail).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('img', { name: 'mesh.glb' })).toHaveAttribute(
       'src',
-      'data:image/png;base64,retried'
+      'data:image/png;base64,retried',
     )
   })
 
@@ -561,7 +561,7 @@ describe('ReplyAssetGroup', () => {
     generateModelThumbnail.mockResolvedValue({ status: 'busy' })
     const { rerender } = renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
     await rerender({ assets: [audio] })
@@ -570,7 +570,7 @@ describe('ReplyAssetGroup', () => {
 
     await rerender({ assets: [model] })
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledTimes(2)
+      expect(generateModelThumbnail).toHaveBeenCalledTimes(2),
     )
     expect(findServerPreviewUrl).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(991_000)
@@ -583,7 +583,7 @@ describe('ReplyAssetGroup', () => {
     generateModelThumbnail.mockResolvedValue({ status: 'busy' })
     const { unmount } = renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
     unmount()
@@ -596,7 +596,7 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
 
     await vi.advanceTimersByTimeAsync(2_000)
@@ -610,11 +610,25 @@ describe('ReplyAssetGroup', () => {
     expect(screen.queryByRole('img', { name: 'mesh.glb' })).toBeNull()
   })
 
+  it('stops at the first attempt when the model file is missing', async () => {
+    isAssetPreviewSupported.mockReturnValue(true)
+    generateModelThumbnail.mockResolvedValue({ status: 'missing' })
+    renderGroup([model])
+    await vi.waitFor(() =>
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
+    )
+
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(generateModelThumbnail).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'mesh.glb' })).toBeInTheDocument()
+  })
+
   it('cancels a pending retry timer when the asset is hidden', async () => {
     isAssetPreviewSupported.mockReturnValue(true)
     const { rerender } = renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
 
@@ -629,14 +643,14 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     const { rerender } = renderGroup([model])
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+      expect(generateModelThumbnail).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
 
     await rerender({ assets: [audio] })
     await rerender({ assets: [model] })
     await vi.waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledTimes(2)
+      expect(generateModelThumbnail).toHaveBeenCalledTimes(2),
     )
     await vi.advanceTimersByTimeAsync(2_000)
 
@@ -662,7 +676,7 @@ describe('ReplyAssetGroup', () => {
     expect(signal?.aborted).toBe(true)
     generation.resolve({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,x'
+      dataUrl: 'data:image/png;base64,x',
     })
   })
 
@@ -674,7 +688,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await vi.advanceTimersByTimeAsync(0)
     const callsBeforeUnmount = findServerPreviewUrl.mock.calls.length
@@ -696,7 +710,7 @@ describe('ReplyAssetGroup', () => {
     findServerPreviewUrl.mockResolvedValue('https://x/mesh_preview.png')
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
 
     const thumb = await screen.findByRole('img', { name: 'mesh.glb' })
@@ -714,7 +728,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
 
     expect(initialSignal?.aborted).toBe(true)
@@ -732,7 +746,7 @@ describe('ReplyAssetGroup', () => {
     findServerPreviewUrl.mockReturnValueOnce(refresh.promise)
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await rerender({ assets: [audio] })
 
@@ -747,17 +761,17 @@ describe('ReplyAssetGroup', () => {
     isAssetPreviewSupported.mockReturnValue(true)
     findOutputAsset.mockResolvedValue({
       id: 'model',
-      name: '3d/ComfyUI_00001_.glb'
+      name: '3d/ComfyUI_00001_.glb',
     })
     renderGroup([model])
 
     await waitFor(() =>
-      expect(findOutputAsset).toHaveBeenCalledWith('mesh.glb')
+      expect(findOutputAsset).toHaveBeenCalledWith('mesh.glb'),
     )
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
 
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ title: '3d/ComfyUI_00001_.glb' })
+      expect.objectContaining({ title: '3d/ComfyUI_00001_.glb' }),
     )
   })
 
@@ -781,17 +795,17 @@ describe('ReplyAssetGroup', () => {
     const models = Array.from({ length: 13 }, (_, n) => ({
       ...model,
       url: `https://x/api/view?filename=mesh-${n}.glb`,
-      filename: `mesh-${n}.glb`
+      filename: `mesh-${n}.glb`,
     }))
     renderGroup(models)
     await waitFor(() => expect(findServerPreviewUrl).toHaveBeenCalledTimes(12))
     await waitFor(() =>
-      expect(generateModelThumbnail).toHaveBeenCalledTimes(12)
+      expect(generateModelThumbnail).toHaveBeenCalledTimes(12),
     )
     expect(generateModelThumbnail).not.toHaveBeenCalledWith(
       'https://x/api/view?filename=mesh-12.glb',
       'mesh-12.glb',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
 
     await userEvent.click(toggle())
@@ -799,8 +813,8 @@ describe('ReplyAssetGroup', () => {
       expect(generateModelThumbnail).toHaveBeenCalledWith(
         'https://x/api/view?filename=mesh-12.glb',
         'mesh-12.glb',
-        expect.any(AbortSignal)
-      )
+        expect.any(AbortSignal),
+      ),
     )
     expect(generateModelThumbnail).toHaveBeenCalledTimes(13)
   })
@@ -821,24 +835,24 @@ describe('ReplyAssetGroup', () => {
 
     generation.resolve({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,x'
+      dataUrl: 'data:image/png;base64,x',
     })
     await Promise.resolve()
 
     generateModelThumbnail.mockResolvedValueOnce({
       status: 'rendered',
-      dataUrl: 'data:image/png;base64,restarted'
+      dataUrl: 'data:image/png;base64,restarted',
     })
     await rerender({ assets: [model] })
     await waitFor(() =>
       expect(generateModelThumbnail).toHaveBeenCalledWith(
         model.url,
         model.filename,
-        expect.any(AbortSignal)
-      )
+        expect.any(AbortSignal),
+      ),
     )
     const restartedCall = generateModelThumbnail.mock.calls.find(
-      (call) => call[0] === model.url && call[2] !== firstSignal
+      (call) => call[0] === model.url && call[2] !== firstSignal,
     )
     expect(restartedCall).toBeDefined()
   })

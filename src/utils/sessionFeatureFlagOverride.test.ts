@@ -9,7 +9,7 @@ import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 
 const mockDistribution = vi.hoisted(() => ({
   isCloud: true,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
@@ -22,7 +22,7 @@ vi.mock(import('firebase/auth'))
 const resolvedAuth = fromPartial<Auth>({
   get currentUser() {
     return mockCurrentUser.value
-  }
+  },
 })
 
 const COMFY_EMPLOYEE = { email: 'dev@comfy.org', emailVerified: true }
@@ -182,13 +182,13 @@ describe('getSessionOverride', () => {
     const blockedIdentities: [label: string, currentUser: MockUser | null][] = [
       [
         'a lookalike domain',
-        { email: 'dev@notcomfy.org', emailVerified: true }
+        { email: 'dev@notcomfy.org', emailVerified: true },
       ],
       [
         'an unverified address',
-        { email: 'dev@comfy.org', emailVerified: false }
+        { email: 'dev@comfy.org', emailVerified: false },
       ],
-      ['a signed-out session', null]
+      ['a signed-out session', null],
     ]
 
     it.for(blockedIdentities)(
@@ -198,7 +198,7 @@ describe('getSessionOverride', () => {
         visit('/?ff=onboarding_tour_enabled')
 
         expect(getSessionOverride('onboarding_tour_enabled')).toBeUndefined()
-      }
+      },
     )
 
     it('withholds a stored override before Auth has resolved and does not initialize Firebase', async () => {
@@ -206,7 +206,7 @@ describe('getSessionOverride', () => {
       const [{ getSessionOverride: readFresh }, { getApps, initializeApp }] =
         await Promise.all([
           import('@/utils/sessionFeatureFlagOverride'),
-          import('firebase/app')
+          import('firebase/app'),
         ])
       vi.mocked(initializeApp).mockClear()
       vi.mocked(getApps).mockReturnValue([])
@@ -228,7 +228,7 @@ describe('getSessionOverride', () => {
     it.for([
       { email: 'dev@comfy.org', emailVerified: true, applies: true },
       { email: 'dev@comfy.org', emailVerified: false, applies: false },
-      { email: 'dev@notcomfy.org', emailVerified: true, applies: false }
+      { email: 'dev@notcomfy.org', emailVerified: true, applies: false },
     ])(
       'reads the web session user when Firebase has none: $email verified=$emailVerified',
       ({ email, emailVerified, applies }) => {
@@ -237,9 +237,9 @@ describe('getSessionOverride', () => {
         visit('/?ff=onboarding_tour_enabled')
 
         expect(getSessionOverride('onboarding_tour_enabled')).toBe(
-          applies ? true : undefined
+          applies ? true : undefined,
         )
-      }
+      },
     )
 
     it('accepts a verified address regardless of case', () => {

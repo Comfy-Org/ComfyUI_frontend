@@ -11,29 +11,29 @@ import EditorCanvas from './EditorCanvas.vue'
 
 const mockKeyboard = vi.hoisted(() => ({
   addListeners: vi.fn(),
-  removeListeners: vi.fn()
+  removeListeners: vi.fn(),
 }))
 const mockPanZoom = vi.hoisted(() => ({
   initializeCanvasPanZoom: vi.fn(async (): Promise<void> => undefined),
-  invalidatePanZoom: vi.fn(async () => undefined)
+  invalidatePanZoom: vi.fn(async () => undefined),
 }))
 const mockBrushDrawing = vi.hoisted(() => ({
   initGPUResources: vi.fn(async (): Promise<void> => undefined),
-  initPreviewCanvas: vi.fn<(canvas: HTMLCanvasElement) => void>()
+  initPreviewCanvas: vi.fn<(canvas: HTMLCanvasElement) => void>(),
 }))
 
 vi.mock(import('#/useKeyboard'), () => ({
-  useKeyboard: () => fromPartial<ReturnType<typeof useKeyboard>>(mockKeyboard)
+  useKeyboard: () => fromPartial<ReturnType<typeof useKeyboard>>(mockKeyboard),
 }))
 vi.mock(import('#/usePanAndZoom'), () => ({
   usePanAndZoom: () =>
-    fromPartial<ReturnType<typeof usePanAndZoom>>(mockPanZoom)
+    fromPartial<ReturnType<typeof usePanAndZoom>>(mockPanZoom),
 }))
 vi.mock(import('#/useToolManager'), () => ({
   useToolManager: () =>
     fromPartial<ReturnType<typeof useToolManager>>({
-      brushDrawing: mockBrushDrawing
-    })
+      brushDrawing: mockBrushDrawing,
+    }),
 }))
 
 const observeSpy = vi.fn()
@@ -41,14 +41,14 @@ const disconnectSpy = vi.fn()
 const resizeObserver: ResizeObserver = {
   observe: observeSpy,
   disconnect: disconnectSpy,
-  unobserve: vi.fn()
+  unobserve: vi.fn(),
 }
 let resizeCallback: ResizeObserverCallback
 
 function getCanvasContext(this: HTMLCanvasElement, contextId: 'webgpu'): null
 function getCanvasContext(
   this: HTMLCanvasElement,
-  contextId: string
+  contextId: string,
 ): CanvasRenderingContext2D | null
 function getCanvasContext(this: HTMLCanvasElement, contextId: string) {
   if (contextId !== '2d') return null
@@ -60,9 +60,9 @@ function getCanvasContext(this: HTMLCanvasElement, contextId: string) {
       fromPartial<ImageData>({
         data: new Uint8ClampedArray(this.width * this.height * 4),
         width: this.width,
-        height: this.height
+        height: this.height,
       }),
-    putImageData: vi.fn()
+    putImageData: vi.fn(),
   })
 }
 
@@ -75,9 +75,9 @@ function renderCanvas(baseImage = new Image(3, 2)) {
         PointerZone: { template: '<div data-testid="pointer-zone-stub" />' },
         SidePanel: { template: '<div data-testid="side-panel-stub" />' },
         BrushCursor: { template: '<div data-testid="brush-cursor-stub" />' },
-        LoadingOverlay: true
-      }
-    }
+        LoadingOverlay: true,
+      },
+    },
   })
 }
 
@@ -86,11 +86,11 @@ describe('EditorCanvas', () => {
     const store = useMaskEditorStore()
     vi.mocked(store.resetState).mockImplementation(() => {})
     vi.spyOn(store.canvasHistory, 'saveInitialState').mockImplementation(
-      () => {}
+      () => {},
     )
     vi.spyOn(store.canvasHistory, 'clearStates').mockImplementation(() => {})
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      getCanvasContext
+      getCanvasContext,
     )
     vi.stubGlobal(
       'ResizeObserver',
@@ -102,7 +102,7 @@ describe('EditorCanvas', () => {
           resizeCallback = callback
           return resizeObserver
         }
-      }
+      },
     )
   })
 
@@ -111,7 +111,7 @@ describe('EditorCanvas', () => {
 
     expect(mockKeyboard.addListeners).toHaveBeenCalledTimes(1)
     expect(observeSpy).toHaveBeenCalledWith(
-      screen.getByTestId('mask-editor-root')
+      screen.getByTestId('mask-editor-root'),
     )
     await screen.findByTestId('tool-panel-stub')
   })
@@ -121,7 +121,7 @@ describe('EditorCanvas', () => {
     resizeCallback([], resizeObserver)
 
     await waitFor(() =>
-      expect(mockPanZoom.invalidatePanZoom).toHaveBeenCalledTimes(1)
+      expect(mockPanZoom.invalidatePanZoom).toHaveBeenCalledTimes(1),
     )
     await screen.findByTestId('tool-panel-stub')
   })
@@ -138,17 +138,17 @@ describe('EditorCanvas', () => {
     expect(
       [store.imgCanvas, store.maskCanvas, store.rgbCanvas].map((canvas) => [
         canvas?.width,
-        canvas?.height
-      ])
+        canvas?.height,
+      ]),
     ).toEqual([
       [3, 2],
       [3, 2],
-      [3, 2]
+      [3, 2],
     ])
     expect([store.imgCtx, store.maskCtx, store.rgbCtx]).toEqual([
       expect.objectContaining({ canvas: store.imgCanvas }),
       expect.objectContaining({ canvas: store.maskCanvas }),
-      expect.objectContaining({ canvas: store.rgbCanvas })
+      expect.objectContaining({ canvas: store.rgbCanvas }),
     ])
   })
 
@@ -161,7 +161,7 @@ describe('EditorCanvas', () => {
     const { emitted } = renderCanvas()
 
     await waitFor(() =>
-      expect(mockBrushDrawing.initGPUResources).toHaveBeenCalledTimes(1)
+      expect(mockBrushDrawing.initGPUResources).toHaveBeenCalledTimes(1),
     )
     expect(screen.queryByTestId('tool-panel-stub')).not.toBeInTheDocument()
     expect(screen.queryByTestId('pointer-zone-stub')).not.toBeInTheDocument()
@@ -176,7 +176,7 @@ describe('EditorCanvas', () => {
     expect(screen.getByTestId('brush-cursor-stub')).toBeInTheDocument()
     expect(emitted('ready')).toEqual([[]])
     expect(
-      useMaskEditorStore().canvasHistory.saveInitialState
+      useMaskEditorStore().canvasHistory.saveInitialState,
     ).toHaveBeenCalledTimes(1)
   })
 
@@ -195,7 +195,7 @@ describe('EditorCanvas', () => {
     renderCanvas()
 
     await waitFor(() =>
-      expect(mockBrushDrawing.initPreviewCanvas).toHaveBeenCalledTimes(1)
+      expect(mockBrushDrawing.initPreviewCanvas).toHaveBeenCalledTimes(1),
     )
     const [previewCanvas] = mockBrushDrawing.initPreviewCanvas.mock.calls[0]
     expect([previewCanvas.width, previewCanvas.height]).toEqual([999, 777])
@@ -207,8 +207,8 @@ describe('EditorCanvas', () => {
 
     await waitFor(() =>
       expect(emitted('error')).toEqual([
-        [new Error('Canvas elements or contexts not available')]
-      ])
+        [new Error('Canvas elements or contexts not available')],
+      ]),
     )
     expect(emitted('ready')).toBeUndefined()
     expect(screen.queryByTestId('tool-panel-stub')).not.toBeInTheDocument()
@@ -216,7 +216,7 @@ describe('EditorCanvas', () => {
 
   it.for([
     { stage: 'pan zoom', initialize: mockPanZoom.initializeCanvasPanZoom },
-    { stage: 'GPU', initialize: mockBrushDrawing.initGPUResources }
+    { stage: 'GPU', initialize: mockBrushDrawing.initGPUResources },
   ])(
     'emits an error without revealing controls when $stage initialization fails',
     async ({ stage, initialize }) => {
@@ -227,19 +227,19 @@ describe('EditorCanvas', () => {
       await waitFor(() => expect(emitted('error')).toEqual([[error]]))
       expect(emitted('ready')).toBeUndefined()
       expect(screen.queryByTestId('tool-panel-stub')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { ctrlKey: true, prevented: true },
-    { ctrlKey: false, prevented: false }
+    { ctrlKey: false, prevented: false },
   ])(
     'drag with Ctrl=$ctrlKey is prevented=$prevented',
     async ({ ctrlKey, prevented }) => {
       renderCanvas()
       const event = new DragEvent('dragstart', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       Object.defineProperty(event, 'ctrlKey', { value: ctrlKey })
 
@@ -247,7 +247,7 @@ describe('EditorCanvas', () => {
 
       expect(event.defaultPrevented).toBe(prevented)
       await screen.findByTestId('tool-panel-stub')
-    }
+    },
   )
 
   it('leaves the current image unchanged when unmounted before contexts attach', async () => {
@@ -267,14 +267,14 @@ describe('EditorCanvas', () => {
     mockPanZoom.initializeCanvasPanZoom.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         finishPanZoom = resolve
-      })
+      }),
     )
     const store = useMaskEditorStore()
     vi.mocked(store.canvasHistory.saveInitialState).mockRestore()
     vi.mocked(store.canvasHistory.clearStates).mockRestore()
     const { unmount } = renderCanvas()
     await waitFor(() =>
-      expect(mockPanZoom.initializeCanvasPanZoom).toHaveBeenCalledTimes(1)
+      expect(mockPanZoom.initializeCanvasPanZoom).toHaveBeenCalledTimes(1),
     )
 
     unmount()

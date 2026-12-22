@@ -1,9 +1,8 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 async function graphNodeCount(page: Page): Promise<number> {
   return page.evaluate(() => window.app!.graph.nodes.length)
@@ -15,7 +14,7 @@ async function restoredNodeCount(page: Page): Promise<number | undefined> {
   return page.evaluate(
     () =>
       (window.app!.extensionManager as WorkspaceStore).workflow.activeWorkflow
-        ?.changeTracker.activeState.nodes.length
+        ?.changeTracker.activeState.nodes.length,
   )
 }
 
@@ -57,7 +56,7 @@ test.describe('Agent edit undo/redo', { tag: ['@cloud', '@vue-nodes'] }, () => {
   })
 
   test('redo survives a canvas click that follows the undo', async ({
-    page
+    page,
   }) => {
     const afterAgentEdit = await graphNodeCount(page)
 

@@ -1,22 +1,22 @@
-import { isPlainObject } from 'es-toolkit'
-import { defineStore } from 'pinia'
-import { shallowReactive } from 'vue'
-import type { z } from 'zod'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import {
   isWidgetId,
   isWidgetNameUnreadable,
   parseWidgetId,
-  widgetId
+  widgetId,
 } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isPlainObject } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { shallowReactive } from 'vue'
+import type { z } from 'zod'
+
 import type { UUID } from '@/utils/uuid'
 
 export function defineWidgetComponentStore<
   const Id extends string,
-  T extends object
+  T extends object,
 >(definition: {
   id: Id
   wireKey: string
@@ -25,7 +25,7 @@ export function defineWidgetComponentStore<
 }) {
   return defineStore(definition.id, () => {
     const components = shallowReactive(
-      new Map<UUID, Map<string, Map<WidgetId, T>>>()
+      new Map<UUID, Map<string, Map<WidgetId, T>>>(),
     )
 
     function get(id: WidgetId): Readonly<T> | undefined {
@@ -70,6 +70,10 @@ export function defineWidgetComponentStore<
       set(next, component)
     }
 
+    function hasNode(graphId: UUID, nodeId: NodeId): boolean {
+      return !!components.get(graphId)?.get(String(nodeId))?.size
+    }
+
     function clearNode(graphId: UUID, nodeId: NodeId): void {
       const nodes = components.get(graphId)
       nodes?.delete(String(nodeId))
@@ -83,12 +87,12 @@ export function defineWidgetComponentStore<
     function writeNode(
       graphId: UUID,
       nodeId: NodeId,
-      properties: Record<string, NodeProperty | undefined>
+      properties: Record<string, NodeProperty | undefined>,
     ): void {
       const widgets = components.get(graphId)?.get(String(nodeId))
       const entries = [...(widgets ?? [])].map(([id, component]) => [
         parseWidgetId(id).name,
-        definition.encode(component)
+        definition.encode(component),
       ])
       if (entries.length)
         properties[definition.wireKey] = Object.fromEntries(entries)
@@ -98,7 +102,7 @@ export function defineWidgetComponentStore<
     function adoptNode(
       graphId: UUID,
       nodeId: NodeId,
-      properties: Record<string, NodeProperty | undefined>
+      properties: Record<string, NodeProperty | undefined>,
     ): void {
       const saved = properties[definition.wireKey]
       delete properties[definition.wireKey]
@@ -118,10 +122,11 @@ export function defineWidgetComponentStore<
       set,
       keep,
       move,
+      hasNode,
       clearNode,
       clearGraph,
       writeNode,
-      adoptNode
+      adoptNode,
     }
   })
 }
