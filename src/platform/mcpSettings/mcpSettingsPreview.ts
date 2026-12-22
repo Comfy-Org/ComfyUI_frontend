@@ -1,42 +1,38 @@
 import { isCloud } from '@/platform/distribution/types'
 
-export type McpLocalStatus = 'connected' | 'notSetUp' | 'unreachable'
-
 export interface McpSettingsView {
   /** Cloud web shows only the hosted server; Desktop and local add this computer. */
   readonly showLocal: boolean
-  /** Status from the dev preview flag; undefined means use the real signal. */
-  readonly previewStatus?: McpLocalStatus
   /** Set when the dev preview flag picked this view. */
   readonly isPreview?: boolean
+  /** Mocked "last used" time from the dev preview flag; null means not used yet. */
+  readonly previewLastUsedAt?: number | null
 }
 
-const PREVIEWS: Record<string, McpSettingsView> = {
-  cloud: { showLocal: false, isPreview: true },
-  'desktop-setup': {
-    showLocal: true,
-    previewStatus: 'notSetUp',
-    isPreview: true,
-  },
-  'desktop-connected': {
-    showLocal: true,
-    previewStatus: 'connected',
-    isPreview: true,
-  },
-  'desktop-unreachable': {
-    showLocal: true,
-    previewStatus: 'unreachable',
-    isPreview: true,
-  },
+const HOUR = 60 * 60 * 1000
+
+function previewFor(name: string): McpSettingsView | undefined {
+  switch (name) {
+    case 'cloud':
+      return { showLocal: false, isPreview: true }
+    case 'desktop-setup':
+      return { showLocal: true, isPreview: true, previewLastUsedAt: null }
+    case 'desktop-used':
+      return {
+        showLocal: true,
+        isPreview: true,
+        previewLastUsedAt: Date.now() - 2 * HOUR,
+      }
+  }
 }
 
 const preview = import.meta.env.DEV
-  ? PREVIEWS[
-      new URLSearchParams(window.location.search).get('mcpPreview') ?? ''
-    ]
+  ? previewFor(
+      new URLSearchParams(window.location.search).get('mcpPreview') ?? '',
+    )
   : undefined
 
-/** In dev, `?mcpPreview=cloud|desktop-setup|desktop-connected|desktop-unreachable` forces a state. */
+/** In dev, `?mcpPreview=cloud|desktop-setup|desktop-used` forces a state. */
 export function getMcpSettingsView(): McpSettingsView {
   return preview ?? { showLocal: !isCloud }
 }

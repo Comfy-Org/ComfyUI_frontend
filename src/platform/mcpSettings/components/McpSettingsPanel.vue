@@ -15,37 +15,48 @@
       <h3 class="m-0 text-lg font-semibold">
         {{ $t('mcpSettings.permissionsHeading') }}
       </h3>
-      <template v-if="view.showLocal">
-        <div class="flex flex-col gap-1">
-          <FieldSwitch
-            id="mcp-local-enabled"
-            v-model="localEnabled"
-            :label="$t('mcpSettings.local.toggle')"
-          />
-          <p class="m-0 text-xs text-muted-foreground">
-            {{ $t('mcpSettings.local.toggleHint') }}
-          </p>
-        </div>
-        <LayoutField singleline :label="$t('mcpSettings.local.statusLabel')">
-          <span
-            role="status"
-            class="flex min-w-0 items-center gap-2 text-sm"
-            :data-testid="`mcp-local-status-${status}`"
-          >
-            <i
-              :class="cn(STATUS_ICONS[status], 'size-4 shrink-0')"
-              aria-hidden="true"
-            />
-            <span class="truncate">
-              {{ $t(`mcpSettings.local.status.${status}`) }}
-            </span>
-          </span>
+      <div class="flex flex-col gap-1" data-testid="mcp-paid-partner-models">
+        <LayoutField singleline :label="$t('mcpSettings.paidPartnerModels')">
+          <span class="text-sm">{{ $t('mcpSettings.needsApproval') }}</span>
         </LayoutField>
-        <div class="flex items-center justify-between gap-2">
-          <span class="truncate text-sm text-muted-foreground">
+        <Button
+          v-if="canOpenPartnerAccess"
+          variant="link"
+          size="unset"
+          class="self-start text-xs font-normal text-foreground underline underline-offset-2"
+          data-testid="mcp-partner-access-link"
+          @click="openPartnerAccess"
+        >
+          {{ $t('mcpSettings.partnerAccessLink') }}
+        </Button>
+      </div>
+    </section>
+
+    <div class="my-4 border-t" role="separator" />
+
+    <McpAssistantPicker
+      :targets="pickerTargets"
+      :address
+      :tools="tools ?? undefined"
+      :needs-install="needsInstall"
+    >
+      <template v-if="view.showLocal && lastUsedLabel" #status>
+        <TextTooltip :text="lastUsedExact">
+          <span
+            class="text-xs text-muted-foreground"
+            :tabindex="lastUsedExact ? 0 : undefined"
+            data-testid="mcp-last-used"
+          >
+            {{ lastUsedLabel }}
+          </span>
+        </TextTooltip>
+      </template>
+      <template v-if="view.showLocal" #controls>
+        <div class="flex items-center gap-3">
+          <span class="text-sm text-muted-foreground">
             {{ $t('mcpSettings.local.targetsLabel') }}
           </span>
-          <Select v-model="targets" :disabled="!localEnabled">
+          <Select v-model="targets">
             <SelectTrigger
               size="md"
               class="w-auto min-w-64 gap-3"
@@ -55,7 +66,7 @@
                 {{ $t(`mcpSettings.local.targets.${targets}`) }}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent align="end" class="w-96">
+            <SelectContent align="start" class="w-96">
               <SelectItem
                 v-for="option in MCP_TARGETS"
                 :key="option"
@@ -74,53 +85,23 @@
           </Select>
         </div>
       </template>
-      <div class="flex flex-col gap-1" data-testid="mcp-ask-partner-nodes">
-        <LayoutField
-          singleline
-          :label="$t('mcpSettings.askBeforePartnerNodes')"
-        >
-          <span class="text-sm">{{ $t('mcpSettings.askAlwaysOn') }}</span>
-        </LayoutField>
-        <p class="m-0 text-xs text-muted-foreground">
-          {{ $t('mcpSettings.askHint') }}
-          <Button
-            v-if="canOpenPartnerAccess"
-            variant="link"
-            size="unset"
-            class="text-xs font-normal text-foreground underline underline-offset-2"
-            data-testid="mcp-partner-access-link"
-            @click="openPartnerAccess"
-          >
-            {{ $t('mcpSettings.partnerAccessLink') }}
-          </Button>
-        </p>
-      </div>
-    </section>
-
-    <div class="my-4 border-t" role="separator" />
-
-    <McpAssistantPicker
-      :targets="pickerTargets"
-      :address
-      :tools="tools ?? undefined"
-      :needs-install="needsInstall"
-    />
+    </McpAssistantPicker>
   </div>
 </template>
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
-import { cn } from '@comfyorg/tailwind-utils'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
@@ -129,25 +110,18 @@ import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import McpAssistantPicker from '@/platform/mcpSettings/components/McpAssistantPicker.vue'
 import { getMcpSettingsView } from '@/platform/mcpSettings/mcpSettingsPreview'
-import type { McpLocalStatus } from '@/platform/mcpSettings/mcpSettingsPreview'
 import { MCP_TARGETS } from '@/platform/mcpSettings/mcpSetupPlans'
 import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 
-type LocalStatusView = McpLocalStatus | 'off'
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
 
-const STATUS_ICONS: Record<LocalStatusView, string> = {
-  connected: 'icon-[lucide--circle-check] text-success',
-  notSetUp: 'icon-[lucide--circle-dashed] text-muted-foreground',
-  unreachable: 'icon-[lucide--circle-alert] text-warning',
-  off: 'icon-[lucide--circle-off] text-muted-foreground',
-}
-
+const { t, locale } = useI18n()
 const view = getMcpSettingsView()
-const localMcpStore = useLocalMcpStore()
-const localEnabled = useSafeLocalStorage('Comfy.Mcp.LocalEnabled', true)
 const { flags } = useFeatureFlags()
 const { workspaceRole } = useWorkspaceUI()
 const canOpenPartnerAccess = computed(
@@ -166,21 +140,46 @@ function openPartnerAccess() {
   })
   useSettingsDialog().show('workspace-allowlist')
 }
+
 const targets = useSafeLocalStorage<McpTargets>('Comfy.Mcp.Targets', 'both')
 const address = getLocalMcpAddress(window.location)
 const tools = ref<LocalMcpTools | null>(null)
 
 const pickerTargets = computed<McpTargets>(() =>
-  view.showLocal && localEnabled.value ? targets.value : 'cloud',
+  view.showLocal ? targets.value : 'cloud',
 )
 const needsInstall = computed(
-  () => !isDesktop && !view.previewStatus && tools.value === null,
+  () => !isDesktop && !view.isPreview && tools.value === null,
 )
 
-const status = computed<LocalStatusView>(() => {
-  if (!localEnabled.value) return 'off'
-  if (view.previewStatus) return view.previewStatus
-  return localMcpStore.connected ? 'connected' : 'notSetUp'
+const localMcpStore = useLocalMcpStore()
+const lastUsedAt = computed<number | null | undefined>(() => {
+  if (view.previewLastUsedAt !== undefined) return view.previewLastUsedAt
+  return localMcpStore.connected ? undefined : null
+})
+
+function relativeTime(timestamp: number): string {
+  const elapsed = Date.now() - timestamp
+  const format = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' })
+  if (elapsed < HOUR)
+    return format.format(-Math.floor(elapsed / MINUTE), 'minute')
+  if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), 'hour')
+  return format.format(-Math.floor(elapsed / DAY), 'day')
+}
+
+const lastUsedLabel = computed(() => {
+  const at = lastUsedAt.value
+  if (at === undefined) return ''
+  if (at === null) return t('mcpSettings.local.notUsedYet')
+  return t('mcpSettings.local.lastUsed', { time: relativeTime(at) })
+})
+const lastUsedExact = computed(() => {
+  const at = lastUsedAt.value
+  if (at === undefined || at === null) return ''
+  return new Intl.DateTimeFormat(locale.value, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(at)
 })
 
 onMounted(async () => {

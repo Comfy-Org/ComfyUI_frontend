@@ -8022,16 +8022,9 @@
     "title": "AI assistants (MCP)",
     "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows. Comfy Cloud runs and partner models use your credits.",
     "local": {
-      "toggle": "Let AI assistants use this ComfyUI",
-      "toggleHint": "They can run workflows and use your models and nodes.",
-      "statusLabel": "Status",
-      "status": {
-        "connected": "Connected",
-        "notSetUp": "Not set up yet",
-        "unreachable": "ComfyUI isn't reachable",
-        "off": "Off"
-      },
-      "targetsLabel": "Assistants can use",
+      "notUsedYet": "Not used yet",
+      "lastUsed": "Last used {time}",
+      "targetsLabel": "Set up for",
       "targets": {
         "both": "Local (this computer) and Comfy Cloud",
         "local": "Local (this computer) only",
@@ -8047,13 +8040,11 @@
         "installFirst": "First, install Comfy MCP for Local (this computer):",
         "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
         "claudeRestart": "Restart Claude.",
-        "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy. No API key needed.",
-        "connectCloud": "Connect Comfy Cloud in Claude",
+        "claudeCloud": "For Comfy Cloud, go to Customize > Connectors > Add custom connector in Claude, and paste the address above.",
         "terminalRun": "Run the command in your terminal.",
         "cursorPaste": "Paste it into ~/.cursor/mcp.json.",
         "otherPaste": "Add these servers in your assistant's MCP settings.",
         "restart": "Restart your assistant.",
-        "signIn": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
         "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not Local (this computer).",
         "chatgptNoLocal": "ChatGPT can't use Local (this computer). Choose Comfy Cloud above, or another assistant.",
         "copyCommand": "Copy command",
@@ -8062,7 +8053,9 @@
         "pluginRun": "In Claude Code, run the plugin commands, then /mcp and choose comfy-cloud.",
         "desktopInstalled": "Desktop installs Comfy MCP for you.",
         "cursorKey": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
-        "createKey": "Create an API key"
+        "createKey": "Create an API key",
+        "cloudAddressLabel": "Comfy Cloud server address",
+        "signIn": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks."
       }
     },
     "cloud": {
@@ -8074,28 +8067,21 @@
     "assistants": {
       "claude": {
         "name": "Claude",
-        "action": "Connect in Claude",
-        "step1": "Claude opens the Comfy connector.",
-        "step2": "Click Connect.",
-        "step3": "Sign in with your Comfy account. No API key needed.",
-        "askName": "Claude",
-        "fallback": "Not listed in your Claude yet? Customize > Connectors > Add custom connector, then paste:"
+        "step1": "In Claude, go to Customize > Connectors > Add custom connector, and paste it.",
+        "step2": "Sign in with your Comfy account. No API key needed.",
+        "askName": "Claude"
       },
       "chatgpt": {
         "name": "ChatGPT",
-        "action": "Open ChatGPT settings",
-        "step1": "In Apps, add a new app.",
-        "step2": "Paste the server address.",
-        "step3": "Sign in with your Comfy account. No API key needed.",
-        "askName": "ChatGPT",
-        "fallback": "Didn't open? Add a custom connector in ChatGPT's settings, then paste:"
+        "step1": "In ChatGPT's settings, add a custom connector and paste it.",
+        "step2": "Sign in with your Comfy account. No API key needed.",
+        "askName": "ChatGPT"
       },
       "cursor": {
         "name": "Cursor",
-        "action": "Add to Cursor",
-        "step1": "Cursor opens and asks to add Comfy Cloud.",
-        "step2": "Click Install.",
-        "step3": "Cursor needs a Comfy Cloud API key. Create one and set COMFY_API_KEY in Cursor's environment.",
+        "step1": "Paste it into ~/.cursor/mcp.json.",
+        "step2": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
+        "step3": "Restart Cursor.",
         "askName": "Cursor"
       },
       "claudeCode": {
@@ -8109,7 +8095,7 @@
       "other": {
         "name": "Other",
         "step1": "Open your assistant's connector or MCP settings.",
-        "step2": "Add a server and paste the address below.",
+        "step2": "Add a server and paste the address.",
         "step3": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
         "askName": "your assistant"
       }
@@ -8120,10 +8106,9 @@
       "local": "Is my local ComfyUI running?",
       "both": "Check my local ComfyUI and Comfy Cloud."
     },
-    "askBeforePartnerNodes": "Ask before an assistant runs paid partner models",
     "permissionsHeading": "Permissions",
-    "askAlwaysOn": "Always on",
-    "askHint": "MCP asks before every paid run.",
+    "paidPartnerModels": "Paid partner models",
+    "needsApproval": "Needs your approval",
     "partnerAccessLink": "Managed in Partner Models settings"
   }
 }

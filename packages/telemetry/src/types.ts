@@ -804,8 +804,6 @@ export type McpSettingsAssistant =
   | 'other'
 
 export type McpSettingsAction =
-  | 'open_assistant'
-  | 'connect_cloud'
   | 'copy_config'
   | 'copy_commands'
   | 'copy_address'

@@ -28,15 +28,10 @@ export const MCP_ASSISTANTS: readonly McpAssistant[] = [
   { id: 'other', icon: 'icon-[lucide--plug]' },
 ]
 
-/** Cursor has no MCP sign-in, so its Cloud entry reads an API key from the environment. */
+/** Cursor has no MCP sign-in, so its Cloud entry reads an API key from the environment. Never a real key. */
 export const CURSOR_CLOUD_SERVER = {
   url: CLOUD_MCP_URL,
   headers: { 'X-API-Key': '${env:COMFY_API_KEY}' },
-}
-
-export function cursorInstallLink(): string {
-  const config = btoa(JSON.stringify(CURSOR_CLOUD_SERVER))
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=comfy-cloud&config=${encodeURIComponent(config)}`
 }
 
 export const CLAUDE_CODE_PLUGIN_COMMANDS = [

@@ -1,8 +1,13 @@
 <template>
   <section class="flex flex-col gap-4" data-testid="mcp-assistant-picker">
-    <h3 id="mcp-assistant-label" class="m-0 text-lg font-semibold">
-      {{ $t('mcpSettings.cloud.chooseAssistant') }}
-    </h3>
+    <div class="flex items-baseline justify-between gap-3">
+      <h3 id="mcp-assistant-label" class="m-0 text-lg font-semibold">
+        {{ $t('mcpSettings.cloud.chooseAssistant') }}
+      </h3>
+      <slot name="status" />
+    </div>
+
+    <slot name="controls" />
 
     <div class="@container">
       <ToggleGroup
@@ -57,21 +62,7 @@
           </p>
         </div>
         <Button
-          v-if="plan.action?.kind === 'link'"
-          as="a"
-          variant="primary"
-          class="-my-1.5 shrink-0"
-          :href="plan.action.href"
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="mcp-assistant-action"
-          @click="track(plan.action.event)"
-        >
-          {{ $t(plan.action.labelKey) }}
-          <i class="icon-[lucide--external-link]" aria-hidden="true" />
-        </Button>
-        <Button
-          v-else-if="plan.action?.kind === 'copy'"
+          v-if="plan.action"
           variant="primary"
           class="-my-1.5 shrink-0"
           data-testid="mcp-assistant-action"
@@ -121,6 +112,36 @@
           >{{ block.code }}</pre>
       </div>
 
+      <div v-if="plan.address" class="flex flex-col gap-2">
+        <p
+          v-if="plan.address.labelKey"
+          class="m-0 text-xs text-muted-foreground"
+        >
+          {{ $t(plan.address.labelKey) }}
+        </p>
+        <div
+          class="flex min-h-8 min-w-0 items-center gap-2 rounded-md border border-border/60 py-1 pr-1 pl-3"
+          data-testid="mcp-cloud-address"
+        >
+          <code
+            class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+          >
+            {{ CLOUD_MCP_URL }}
+          </code>
+          <Button
+            v-if="plan.action?.event !== 'copy_address'"
+            variant="muted-textonly"
+            size="icon-sm"
+            :tooltip="$t('mcpSettings.cloud.copyAddress')"
+            :aria-label="$t('mcpSettings.cloud.copyAddress')"
+            data-testid="mcp-copy-address"
+            @click="copy(CLOUD_MCP_URL, 'copy_address')"
+          >
+            <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+
       <ol
         v-if="plan.steps.length"
         class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
@@ -141,8 +162,9 @@
       <Button
         v-if="plan.link"
         as="a"
-        variant="secondary"
-        class="self-start"
+        variant="link"
+        size="unset"
+        class="self-start font-normal underline underline-offset-2"
         :href="plan.link.href"
         target="_blank"
         rel="noopener noreferrer"
@@ -152,35 +174,6 @@
         {{ $t(plan.link.labelKey) }}
         <i class="icon-[lucide--external-link]" aria-hidden="true" />
       </Button>
-
-      <div v-if="plan.address" class="flex flex-col gap-2">
-        <p
-          v-if="plan.address.labelKey"
-          class="m-0 text-xs text-muted-foreground"
-        >
-          {{ $t(plan.address.labelKey) }}
-        </p>
-        <div
-          class="flex min-w-0 items-center gap-2 rounded-md border border-border/60 py-1 pr-1 pl-3"
-          data-testid="mcp-cloud-address"
-        >
-          <code
-            class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-          >
-            {{ CLOUD_MCP_URL }}
-          </code>
-          <Button
-            variant="muted-textonly"
-            size="icon-sm"
-            :tooltip="$t('mcpSettings.cloud.copyAddress')"
-            :aria-label="$t('mcpSettings.cloud.copyAddress')"
-            data-testid="mcp-copy-address"
-            @click="copy(CLOUD_MCP_URL, 'copy_address')"
-          >
-            <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
     </Card>
   </section>
 </template>
