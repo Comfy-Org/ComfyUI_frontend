@@ -3427,6 +3427,8 @@
     "model": "Model",
     "api": "API",
     "added": "Added",
+    "coveredEarlierUsage": "${amount} covered earlier usage",
+    "becameAvailable": "${amount} became available",
     "accountInitialized": "Account initialized",
     "loadEventsError": "Failed to load activity. Please try again.",
     "loadEventsUnknownError": "Something went wrong while loading activity. Please refresh and try again.",
@@ -4799,6 +4801,7 @@
     "billingSettings": "Billing settings",
     "planCredits": "Plan credits",
     "topUpCredits": "Top-up credits",
+    "uncoveredUsage": "Uncovered usage",
     "paymentProcessing": "Payment processing…",
     "purchasesStopped": "Buying credits isn't available right now",
     "planStatus": {
