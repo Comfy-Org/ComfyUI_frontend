@@ -4307,7 +4307,8 @@
       "autoTopUpSkipped": {
         "overLimit": {
           "title": "Auto top-up skipped",
-          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
+          "body": "This top-up would cost {attempted}, which is more than the {remaining} left in your monthly limit. You weren’t charged.",
+          "bodyWithTax": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
         },
         "noAddress": {
           "title": "Auto top-up needs your billing address",

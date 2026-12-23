@@ -7423,7 +7423,8 @@
           "title": "A recarga automática precisa do seu endereço de cobrança"
         },
         "overLimit": {
-          "body": "Esta recarga custaria {attempted} com imposto, o que é mais do que os {remaining} restantes no seu limite mensal. Você não foi cobrado.",
+          "body": "Esta recarga custaria {attempted}, o que é mais do que os {remaining} restantes no seu limite mensal. Você não foi cobrado.",
+          "bodyWithTax": "Esta recarga custaria {attempted} com imposto, o que é mais do que os {remaining} restantes no seu limite mensal. Você não foi cobrado.",
           "title": "Recarga automática ignorada"
         }
       },

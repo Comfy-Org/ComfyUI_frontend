@@ -189,7 +189,7 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       )
       await expect(
         banner.getByRole('link', { name: 'Change monthly limit' }),
-      ).toHaveAttribute('href', /\/profile\/billing/)
+      ).toHaveAttribute('href', /\/profile\/billing\?auto_top_up=manage&/)
       await expect(
         content.getByTestId('billing-banner-billingAddress'),
       ).toContainText(
