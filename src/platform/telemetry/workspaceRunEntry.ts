@@ -90,7 +90,7 @@ function isCloudLanding(url: URL): boolean {
   )
 }
 
-function readWorkspaceLaunch(url: URL): WorkspaceLaunch | undefined {
+function readWorkspaceLaunch(url: URL): WorkspaceLaunch | null | undefined {
   if (!isCloudLanding(url)) return
   const params = url.searchParams
   const matched = workspaceLaunchTags.every(([key, value]) => {
@@ -103,7 +103,7 @@ function readWorkspaceLaunch(url: URL): WorkspaceLaunch | undefined {
       (key) => params.getAll(key).length > 1,
     )
   )
-    return
+    return null
   return {
     template: params.get('template'),
     workspace: params.get('workspace'),
@@ -207,6 +207,8 @@ export function createWorkspaceRunEntry() {
     const launch = readWorkspaceLaunch(url)
     entry.value = { kind: 'closed' }
     const state = readHistoryState(history)
+    if (launch === null && history)
+      writeHistoryState(history, { [consumedKey]: true })
     if (!launch) return
     const versions = url.searchParams.getAll(WORKSPACE_SHELL_VERSION_PARAM)
     const targets = resolveWorkspaceLaunch(launch, state, versions)
@@ -382,9 +384,22 @@ export function markWorkspaceRunEntryConsumed(history: History): void {
 export function getWorkspaceRunEntryNavigationState(
   history: Pick<History, 'state'>,
 ) {
-  return readHistoryState(history)[consumedKey] === true
-    ? { [consumedKey]: true }
-    : {}
+  const state = readHistoryState(history)
+  const targets =
+    templateKey in state
+      ? {
+          [templateKey]: recordedTarget(state, templateKey),
+          [workspaceKey]: recordedTarget(state, workspaceKey),
+          [deploymentKey]: recordedTarget(state, deploymentKey),
+          [productVersionKey]: readProductVersion(state[productVersionKey]),
+        }
+      : {}
+  return {
+    ...targets,
+    get [consumedKey]() {
+      return readHistoryState(history)[consumedKey] === true
+    },
+  }
 }
 
 export const workspaceRunEntry = createWorkspaceRunEntry()

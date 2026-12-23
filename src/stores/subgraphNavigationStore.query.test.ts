@@ -22,6 +22,11 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 vi.mock(import('@/scripts/app'))
 
 async function setupNavigation(query: string, history = createMemoryHistory()) {
+  const originalUrl = window.location.href
+  const originalState = window.history.state
+  onTestFinished(() =>
+    window.history.replaceState(originalState, '', originalUrl),
+  )
   const router = createRouter({
     history,
     routes: [{ path: '/', component: {} }],
@@ -42,6 +47,113 @@ async function setupNavigation(query: string, history = createMemoryHistory()) {
 
 describe('graph navigation queries', () => {
   it.for([
+    {
+      activeWorkspaceId: 'team',
+      activeDeploymentId: 'linked',
+      loadedTemplateId: 'image',
+      expected: { workspace_target: 'workspace_web', product_version: '1.2.3' },
+    },
+    {
+      activeWorkspaceId: 'other',
+      activeDeploymentId: 'linked',
+      loadedTemplateId: 'image',
+      expected: undefined,
+    },
+    {
+      activeWorkspaceId: 'team',
+      activeDeploymentId: 'other',
+      loadedTemplateId: 'image',
+      expected: undefined,
+    },
+    {
+      activeWorkspaceId: 'team',
+      activeDeploymentId: 'linked',
+      loadedTemplateId: 'other',
+      expected: undefined,
+    },
+  ])(
+    'preserves pending launch constraints across graph navigation: $activeWorkspaceId/$activeDeploymentId/$loadedTemplateId',
+    async ({ expected, ...context }) => {
+      const { router, navigation, subgraph } = await setupNavigation(
+        'utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&workspace=team&deployment=linked&template=image&workspace_shell_ui_version=1.2.3',
+        createWebHistory(),
+      )
+      createWorkspaceRunEntry().capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+      )
+      await expect(navigation.navigateToGraph(subgraph)).resolves.toBe(true)
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+      )
+      reloaded.bind({
+        workflowId: 'workflow',
+        graph: app.rootGraph,
+        graphGeneration: 0,
+        deploymentConfirmed: true,
+        ...context,
+      })
+      expect(reloaded.forRun('workflow', app.rootGraph)).toEqual(expected)
+    },
+  )
+
+  it.for(['workspace', 'deployment', 'template'])(
+    'keeps a rejected repeated %s launch rejected after graph navigation',
+    async (target) => {
+      const { router, navigation, subgraph } = await setupNavigation(
+        `utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&${target}=one&${target}=two`,
+        createWebHistory(),
+      )
+      createWorkspaceRunEntry().capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+      )
+      await expect(navigation.navigateToGraph(subgraph)).resolves.toBe(true)
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+      )
+      expect(reloaded.isPending).toBe(false)
+    },
+  )
+
+  it('keeps consumption that occurs while graph navigation awaits a guard', async () => {
+    const { router, navigation, subgraph } = await setupNavigation(
+      'utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
+      createWebHistory(),
+    )
+    let resumeGuard: (() => void) | undefined
+    let guardStarted: (() => void) | undefined
+    const guarded = new Promise<void>((resolve) => {
+      guardStarted = resolve
+    })
+    const resumed = new Promise<void>((resolve) => {
+      resumeGuard = resolve
+    })
+    router.beforeEach(async () => {
+      guardStarted?.()
+      await resumed
+    })
+    const navigationResult = navigation.navigateToGraph(subgraph)
+    await guarded
+    try {
+      markWorkspaceRunEntryConsumed(window.history)
+    } finally {
+      resumeGuard?.()
+    }
+    await expect(navigationResult).resolves.toBe(true)
+    const reloaded = createWorkspaceRunEntry()
+    reloaded.capture(
+      new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+      window.history,
+    )
+    expect(reloaded.isPending).toBe(false)
+  })
+
+  it.for([
     { name: 'pending', consume: () => {}, expectedPending: true },
     {
       name: 'settled',
@@ -51,11 +163,6 @@ describe('graph navigation queries', () => {
   ])(
     'keeps a $name Workspace launch after a graph switch and reload',
     async ({ consume, expectedPending }) => {
-      const originalUrl = window.location.href
-      const originalState = window.history.state
-      onTestFinished(() =>
-        window.history.replaceState(originalState, '', originalUrl),
-      )
       const { router, navigation, subgraph } = await setupNavigation(
         'utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
         createWebHistory(),
