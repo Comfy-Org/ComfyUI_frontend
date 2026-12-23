@@ -326,32 +326,29 @@ function webpWithExif(tiff: Buffer) {
   })
 }
 
-it('restores a WebP workflow after overlapping TIFF strings', async () => {
-  const tiff = exifWithSharedText(100).subarray(12)
-  expect(await getWorkflowDataFromFile(webpWithExif(tiff))).toMatchObject({
-    workflow: '{"nodes":[]}',
-  })
-})
-
-function excessiveOverlap() {
+function overlappingWebpExif(count: number) {
   const tiff = Buffer.alloc(512)
   tiff.write('II')
   tiff.writeUInt16LE(42, 2)
   tiff.writeUInt32LE(8, 4)
-  tiff.writeUInt16LE(4, 8)
-  for (let i = 0; i < 4; i++) {
+  tiff.writeUInt16LE(count + 1, 8)
+  for (let i = 0; i <= count; i++) {
     const at = 10 + 12 * i
     tiff.writeUInt16LE(270 + i, at)
     tiff.writeUInt16LE(2, at + 2)
-    tiff.writeUInt32LE(400 - i, at + 4)
-    tiff.writeUInt32LE(64, at + 8)
+    tiff.writeUInt32LE(i === count ? 22 : 400 - i, at + 4)
+    tiff.writeUInt32LE(i === count ? 480 : 80, at + 8)
   }
+  tiff.write('workflow:{"nodes":[]}', 480)
   return tiff
 }
 
-it('distinguishes excessive WebP overlap from absent metadata', async () => {
-  const tiff = excessiveOverlap()
-  expect(await getWorkflowDataFromFile(webpWithExif(tiff))).toEqual(
-    new IncompleteMetadataScan('limit'),
-  )
-})
+it.for([2, 4])(
+  'restores a WebP workflow after %i overlapping TIFF strings',
+  async (count) => {
+    const file = webpWithExif(overlappingWebpExif(count))
+    expect(await getWorkflowDataFromFile(file)).toMatchObject({
+      workflow: '{"nodes":[]}',
+    })
+  },
+)

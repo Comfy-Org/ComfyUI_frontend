@@ -1,6 +1,6 @@
 import { getFromAvifFile } from '@/scripts/metadata/avif'
 import { getFromWebmFile } from '@/scripts/metadata/ebml'
-import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import type { IncompleteMetadataScan } from '@/scripts/metadata/exif'
 import { getFromFlacFile } from '@/scripts/metadata/flac'
 import { getGltfBinaryMetadata } from '@/scripts/metadata/gltf'
 import { getFromIsobmffFile } from '@/scripts/metadata/isobmff'
@@ -12,7 +12,7 @@ import { getMp3Metadata } from '@/scripts/metadata/mp3'
 import { getOggMetadata } from '@/scripts/metadata/ogg'
 import { getFromPngFile } from '@/scripts/metadata/png'
 import { getSvgMetadata } from '@/scripts/metadata/svg'
-import { scanWebpExif } from '@/scripts/metadata/webp'
+import { getFromWebpFile } from '@/scripts/metadata/webp'
 import type { ComfyMetadata } from '@/types/metadataTypes'
 import { isJxlFile } from '@/utils/mediaUploadUtil'
 
@@ -35,8 +35,7 @@ export async function getWorkflowDataFromFile(
     return await getFromJxlFile(file)
   }
   if (file.type === 'image/webp') {
-    const { fields, incomplete } = await scanWebpExif(file)
-    if (incomplete) return new IncompleteMetadataScan('limit')
+    const fields = await getFromWebpFile(file)
     const workflow = fields.workflow || fields.Workflow
     const prompt = fields.prompt || fields.Prompt
     return { workflow, prompt }

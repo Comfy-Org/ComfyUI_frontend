@@ -48,10 +48,7 @@ function decodeField(
     : null
 }
 
-export function readExifText(
-  data: Uint8Array,
-  maxDecodedBytes = data.byteLength,
-): {
+export function readExifText(data: Uint8Array): {
   fields: Record<string, string>
   incomplete: boolean
 } {
@@ -73,7 +70,7 @@ export function readExifText(
     let field = decoded.get(range)
     if (field === undefined) {
       decodedBytes += length
-      if (decodedBytes > maxDecodedBytes)
+      if (decodedBytes > data.byteLength)
         return { fields: Object.fromEntries(fields), incomplete: true }
 
       field = decodeField(
