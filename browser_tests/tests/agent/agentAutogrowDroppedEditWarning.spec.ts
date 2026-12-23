@@ -11,6 +11,7 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 
 async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
   await ctx.page.evaluate(
@@ -53,6 +54,9 @@ test.describe('Dropped grown-slot edit warning', () => {
           ),
         )
         .toBe(true)
+      // A false warning only appears once the waiting-edit threshold passes.
+      await ctx.page.clock.install()
+      await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
       await expect(
         tabStatus(ctx).and(
           ctx.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }),
