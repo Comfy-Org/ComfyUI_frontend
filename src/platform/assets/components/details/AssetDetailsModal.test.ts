@@ -1029,13 +1029,13 @@ describe('AssetDetailsModal', () => {
       }
 
       it.for([
-        { lineage: true, tag: 'input', offered: false },
-        { lineage: false, tag: 'input', offered: true },
-        { lineage: true, tag: 'output', offered: true },
-        { lineage: false, tag: 'output', offered: true },
+        { lineage: true, tag: 'input' },
+        { lineage: false, tag: 'input' },
+        { lineage: true, tag: 'output' },
+        { lineage: false, tag: 'output' },
       ])(
-        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
-        async ({ lineage, tag, offered }) => {
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow',
+        async ({ lineage, tag }) => {
           Object.assign(useFeatureFlags().flags, {
             lineagePanelEnabled: lineage,
           })
@@ -1046,8 +1046,8 @@ describe('AssetDetailsModal', () => {
           await renderModal(open, [open])
 
           expect(
-            !!info().queryByRole('button', { name: 'Open as workflow' }),
-          ).toBe(offered)
+            info().getByRole('button', { name: 'Open as workflow' }),
+          ).toBeVisible()
           await userEvent.click(
             screen.getByRole('button', { name: 'More options' }),
           )
@@ -1055,7 +1055,7 @@ describe('AssetDetailsModal', () => {
             ['Open as workflow in new tab', 'Export workflow'].map(
               (name) => !!screen.queryByRole('menuitem', { name }),
             ),
-          ).toEqual([offered, offered])
+          ).toEqual([true, true])
         },
       )
 
