@@ -21,6 +21,8 @@ function probeSocketUpgrade(
   origin: string,
 ): Promise<number | null> {
   return new Promise((resolve) => {
+    // Only plain-HTTP backends are probed; request() throws on any other scheme.
+    if (new URL(apiUrl).protocol !== 'http:') return resolve(null)
     const upgrade = request(`${apiUrl}/ws`, {
       headers: {
         Connection: 'Upgrade',
@@ -62,10 +64,21 @@ async function warnIfSocketOriginRefused(
   const apiUrl = resolveLocalSetupApiUrl(env)
   const testUrl = env.PLAYWRIGHT_TEST_URL
   if (!apiUrl || !testUrl) return
-  const origin = new URL(testUrl).origin
+  let origin: string
+  try {
+    origin = new URL(testUrl).origin
+  } catch {
+    return
+  }
   if (origin === new URL(apiUrl).origin) return
 
-  if ((await probe(apiUrl, origin)) !== 403) return
+  let status: number | null
+  try {
+    status = await probe(apiUrl, origin)
+  } catch {
+    return
+  }
+  if (status !== 403) return
 
   warn(
     [

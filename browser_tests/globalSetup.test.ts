@@ -1,5 +1,15 @@
-import { runGlobalSetup } from '@e2e/globalSetup'
+import { runGlobalSetup as runSetup } from '@e2e/globalSetup'
 import { describe, expect, it, vi } from 'vitest'
+
+/** Never reaches the network: a test opts in to a socket probe explicitly. */
+function runGlobalSetup(
+  dependencies: Parameters<typeof runSetup>[0],
+): ReturnType<typeof runSetup> {
+  return runSetup({
+    probeSocket: () => Promise.resolve(null),
+    ...dependencies,
+  })
+}
 
 function response(status: number): Response {
   return new Response(null, { status })
@@ -238,6 +248,35 @@ describe('browser test global setup', () => {
       })
 
       expect(probeSocket).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { name: 'malformed browser URL', url: 'not a url' },
+      { name: 'unreachable backend', url: 'http://localhost:5173' },
+    ])('keeps a $name from aborting setup', async ({ url }) => {
+      const probeSocket = vi.fn(() => Promise.reject(new Error('probe broke')))
+
+      await expect(
+        run({ env: { ...env, PLAYWRIGHT_TEST_URL: url }, probeSocket }),
+      ).resolves.toBeUndefined()
+    })
+
+    it('leaves an https local backend to the real probe without aborting', async () => {
+      const warn = vi.fn()
+
+      await expect(
+        runSetup({
+          env: {
+            CI: '1',
+            PLAYWRIGHT_SETUP_API_URL: 'https://localhost:8188',
+            PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
+          },
+          fetch: vi.fn<typeof fetch>(() => Promise.resolve(response(200))),
+          backup: vi.fn(),
+          warn,
+        }),
+      ).resolves.toBeUndefined()
+      expect(warn).not.toHaveBeenCalled()
     })
 
     it('does not probe a remote backend', async () => {
