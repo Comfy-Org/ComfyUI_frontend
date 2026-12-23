@@ -49,6 +49,9 @@ test.describe('Open an uploaded asset as a workflow', { tag: '@cloud' }, () => {
 
     await test.step('verify the embedded workflow opened in its own tab', async () => {
       await expect
+        .poll(() => comfyPage.menu.topbar.getTabNames())
+        .toEqual(['Unsaved Workflow', 'reference_photo'])
+      await expect
         .poll(() => comfyPage.menu.topbar.getActiveTabName())
         .toBe('reference_photo')
       await expect
