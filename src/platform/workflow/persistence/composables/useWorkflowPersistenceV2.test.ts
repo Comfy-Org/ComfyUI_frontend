@@ -627,6 +627,72 @@ describe('useWorkflowPersistenceV2', () => {
     })
   })
 
+  describe('latest saved workflow fallback (BE-30101)', () => {
+    function attachSaved(name: string, modified: number) {
+      const workflow = new ComfyWorkflow({
+        path: `workflows/${name}`,
+        modified,
+        size: 1,
+      })
+      useWorkflowStore().attachWorkflow(workflow)
+      return workflow
+    }
+
+    it('opens the most recently saved workflow on Cloud when nothing is stored locally', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Older.json', 1_000)
+      const latest = attachSaved('Latest.json', 3_000)
+      attachSaved('Middle.json', 2_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const outcome = await initializeWorkflow()
+
+      expect(openWorkflowMock).toHaveBeenCalledTimes(1)
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        isCurrent: expect.any(Function),
+      })
+      expect(outcome).toBe('restored')
+    })
+
+    it('keeps a local draft ahead of the latest saved workflow', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      vi.spyOn(
+        useWorkflowDraftStoreV2(),
+        'loadPersistedWorkflow',
+      ).mockResolvedValue(true)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('leaves a link that opens its own workflow alone', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      routeMocks.query = { template: 'default' }
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('does not change startup outside Cloud', async () => {
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+  })
+
   describe('restoreWorkflowTabsState', () => {
     it('waits for cloud authentication before restoring tabs', async () => {
       distributionMocks.isCloud = true

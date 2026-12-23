@@ -359,7 +359,27 @@ export function useWorkflowPersistenceV2() {
       })
   })
 
-  const loadPreviousWorkflowFromStorage = async (isCurrent: () => boolean) => {
+  /**
+   * On Cloud, a visit with nothing to restore in this browser (another device,
+   * cleared storage) opens the most recently saved workflow of the active
+   * project instead of the default graph, so work saved elsewhere (another
+   * browser, an MCP agent's save) is where the user lands (BE-30101).
+   */
+  const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
+    if (!isCloud) return false
+    let latest: ComfyWorkflow | undefined
+    for (const workflow of workflowStore.persistedWorkflows) {
+      if (!latest || workflow.lastModified > latest.lastModified)
+        latest = workflow
+    }
+    if (!latest || !isCurrent()) return false
+    return await useWorkflowService().openWorkflow(latest, { isCurrent })
+  }
+
+  const loadPreviousWorkflowFromStorage = async (
+    isCurrent: () => boolean,
+    { allowLatestSaved = false }: { allowLatestSaved?: boolean } = {},
+  ) => {
     const sessionPath = tabState.getActivePath()
 
     if (
@@ -381,10 +401,16 @@ export function useWorkflowPersistenceV2() {
         return true
     }
 
-    return await draftStore.loadPersistedWorkflow({
-      fallbackToLatestDraft: true,
-      isCurrent,
-    })
+    if (
+      await draftStore.loadPersistedWorkflow({
+        fallbackToLatestDraft: true,
+        isCurrent,
+      })
+    )
+      return true
+
+    if (!allowLatestSaved || !isCurrent()) return false
+    return await openLatestSavedWorkflow(isCurrent)
   }
 
   /**
@@ -420,6 +446,17 @@ export function useWorkflowPersistenceV2() {
   const hasLocalHandoffIntent = () =>
     flags.openOnCloudEnabled &&
     hasPreservedIntent(LOCAL_HANDOFF_NAMESPACE, LOCAL_HANDOFF_PARAM)
+
+  const hasAssetWorkflowIntent = () =>
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.ASSET, 'asset')
+
+  /** A link that opens its own workflow: the latest-saved fallback stays out. */
+  const hasWorkflowOpeningIntent = (workflowLinkPending: boolean) =>
+    workflowLinkPending ||
+    hasSharedWorkflowIntent() ||
+    hasTemplateUrlIntent() ||
+    hasLocalHandoffIntent() ||
+    hasAssetWorkflowIntent()
 
   const resolveStartupOutcome = async (
     workflowLinkPending = false,
@@ -472,7 +509,9 @@ export function useWorkflowPersistenceV2() {
 
       await workflowStore.loadWorkflows()
       if (!isRestoreCurrent()) return 'restored'
-      const restored = await loadPreviousWorkflowFromStorage(isRestoreCurrent)
+      const restored = await loadPreviousWorkflowFromStorage(isRestoreCurrent, {
+        allowLatestSaved: !hasWorkflowOpeningIntent(workflowLinkPending),
+      })
       if (!isRestoreCurrent()) return 'restored'
       return restored
         ? 'restored'
