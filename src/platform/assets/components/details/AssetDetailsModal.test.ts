@@ -1029,13 +1029,13 @@ describe('AssetDetailsModal', () => {
       }
 
       it.for([
-        { lineage: true, tag: 'input', offered: false },
-        { lineage: false, tag: 'input', offered: true },
-        { lineage: true, tag: 'output', offered: true },
-        { lineage: false, tag: 'output', offered: true },
+        { lineage: true, tag: 'input' },
+        { lineage: false, tag: 'input' },
+        { lineage: true, tag: 'output' },
+        { lineage: false, tag: 'output' },
       ])(
-        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
-        async ({ lineage, tag, offered }) => {
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow',
+        async ({ lineage, tag }) => {
           Object.assign(useFeatureFlags().flags, {
             lineagePanelEnabled: lineage,
           })
@@ -1046,8 +1046,8 @@ describe('AssetDetailsModal', () => {
           await renderModal(open, [open])
 
           expect(
-            !!info().queryByRole('button', { name: 'Open as workflow' }),
-          ).toBe(offered)
+            info().getByRole('button', { name: 'Open as workflow' }),
+          ).toBeVisible()
           await userEvent.click(
             screen.getByRole('button', { name: 'More options' }),
           )
@@ -1055,7 +1055,7 @@ describe('AssetDetailsModal', () => {
             ['Open as workflow in new tab', 'Export workflow'].map(
               (name) => !!screen.queryByRole('menuitem', { name }),
             ),
-          ).toEqual([offered, offered])
+          ).toEqual([true, true])
         },
       )
 
@@ -1158,15 +1158,13 @@ describe('AssetDetailsModal', () => {
         const copies = lineageInput({
           state: 'ambiguous',
           slot: 'mask',
-          groups: [
-            {
-              asset_ids: [copyId, photoId],
-              count: 2,
-              edit: null,
-              sources: [],
-              sources_truncated: false,
-            },
-          ],
+          groups: [copyId, photoId].map((copy) => ({
+            asset_ids: [copy],
+            count: 1,
+            edit: null,
+            sources: [],
+            sources_truncated: false,
+          })),
         })
         const night = asset('night.png', { id, hash })
         const viewer = () => screen.getByTestId('asset-details-image')
@@ -1270,6 +1268,52 @@ describe('AssetDetailsModal', () => {
           await nextTick()
 
           expect(opens()).toEqual([{ is_upload: false }])
+        })
+
+        it('counts the file again only once it is back on screen after its copies', async () => {
+          const { user } = await openNight()
+          const sentNames = () =>
+            vi
+              .mocked(useTelemetry()!.trackLineageEvent)
+              .mock.calls.map(([{ name }]) => name)
+          const fileShown = ['lineage:panel_opened', 'lineage:inputs_viewed']
+          const openList = () =>
+            user.click(
+              info().getByRole('button', { name: /Same content as 2 files/ }),
+            )
+          const openCopy = async () => {
+            await user.click(
+              await info().findByRole('button', { name: /^copy/ }),
+            )
+            await info().findByText('Made without any files')
+          }
+          const goBack = () =>
+            user.click(info().getByRole('button', { name: 'Back' }))
+          const hiddenSourcesLoaded = () =>
+            info().findByRole('region', { name: 'Sources', hidden: true })
+
+          await openList()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          expect(sentNames()).toEqual([
+            ...fileShown,
+            ...fileShown,
+            ...fileShown,
+          ])
+
+          await goBack()
+          await vi.waitFor(() =>
+            expect(sentNames()).toEqual([
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+            ]),
+          )
         })
 
         it('starts over when the dialog moves to another file', async () => {
