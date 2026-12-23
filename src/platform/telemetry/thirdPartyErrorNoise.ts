@@ -186,11 +186,6 @@ function locatedFrameOrigin(
   return origin
 }
 
-/**
- * A frame from code run through `eval` or `new Function`: it has a line
- * number but no script file, either `<anonymous>` or (for a top-level `eval`
- * frame) no path at all. The app bundle never evaluates code this way.
- */
 function isEvaluatedCodeFrame(frame: StackFrame): boolean {
   if (frame.lineno === undefined) return false
   const path = framePath(frame)
