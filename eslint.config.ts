@@ -3,7 +3,7 @@ import path from 'node:path'
 import pluginJs from '@eslint/js'
 import pluginI18n from '@intlify/eslint-plugin-vue-i18n'
 import type { ESLint } from 'eslint'
-import eslintConfigPrettier from 'eslint-config-prettier'
+import disableRulesThatConflictWithOxfmt from 'eslint-config-prettier'
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/api/defaults'
@@ -414,7 +414,7 @@ export default defineConfig([
           'template-classes/prefer-design-system-button': 'error',
         },
       },
-      eslintConfigPrettier,
+      disableRulesThatConflictWithOxfmt,
       importX.flatConfigs.recommended,
       importX.flatConfigs.typescript,
       {

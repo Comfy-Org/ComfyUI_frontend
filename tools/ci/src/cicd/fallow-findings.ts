@@ -41,7 +41,7 @@ export interface FallowReport {
   }
 }
 
-function cell(value: string | number): string {
+function escapeInlineMarkdown(value: string | number): string {
   return String(value)
     .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
@@ -67,7 +67,8 @@ export function renderCloneGroups(report: FallowReport): string[] {
     if (instances.length < 2) return []
     const sites = instances
       .map(
-        (i) => `\`${cell(i.file)}:${cell(i.start_line)}-${cell(i.end_line)}\``,
+        (i) =>
+          `\`${escapeInlineMarkdown(i.file)}:${escapeInlineMarkdown(i.start_line)}-${escapeInlineMarkdown(i.end_line)}\``,
       )
       .join('<br>')
     return [
@@ -80,7 +81,7 @@ export function renderComplexity(report: FallowReport): string[] {
   const findings = introducedOnly(report.complexity?.findings)
   return findings.map(
     (f) =>
-      `| Complexity | \`${cell(f.name)}()\` — cyclomatic ${cell(f.cyclomatic)}, CRAP ${cell(f.crap)} | \`${cell(f.path)}:${cell(f.line)}\` | Extract a branch, or raise branch coverage — CRAP is \`CC² × (1−cov)³ + CC\`, so either moves it. |`,
+      `| Complexity | \`${escapeInlineMarkdown(f.name)}()\` — cyclomatic ${escapeInlineMarkdown(f.cyclomatic)}, CRAP ${escapeInlineMarkdown(f.crap)} | \`${escapeInlineMarkdown(f.path)}:${escapeInlineMarkdown(f.line)}\` | Extract a branch, or raise branch coverage — CRAP is \`CC² × (1−cov)³ + CC\`, so either moves it. |`,
   )
 }
 
@@ -90,14 +91,14 @@ export function renderDeadCode(report: FallowReport): string[] {
   for (const file of introducedOnly(dc?.unused_files)) {
     if (file.path) {
       rows.push(
-        `| Dead code | unused file | \`${cell(file.path)}\` | Delete it, or declare it an entry point in \`.fallowrc.jsonc\`. |`,
+        `| Dead code | unused file | \`${escapeInlineMarkdown(file.path)}\` | Delete it, or declare it an entry point in \`.fallowrc.jsonc\`. |`,
       )
     }
   }
   for (const exp of introducedOnly(dc?.unused_exports)) {
     if (exp.path && exp.export_name) {
       rows.push(
-        `| Dead code | unused export \`${cell(exp.export_name)}\` | \`${cell(exp.path)}${exp.line ? `:${cell(exp.line)}` : ''}\` | Remove the export, or declare it in \`.fallowrc.jsonc\` if it is public API. |`,
+        `| Dead code | unused export \`${escapeInlineMarkdown(exp.export_name)}\` | \`${escapeInlineMarkdown(exp.path)}${exp.line ? `:${escapeInlineMarkdown(exp.line)}` : ''}\` | Remove the export, or declare it in \`.fallowrc.jsonc\` if it is public API. |`,
       )
     }
   }
@@ -110,7 +111,7 @@ export function renderReport(report: FallowReport): string {
       'Fallow did not complete, so this PR was never actually audited — the',
       'red check is the tool failing, not a finding against your change.',
       '',
-      `> ${cell(report.message ?? 'no message reported')}`,
+      `> ${escapeInlineMarkdown(report.message ?? 'no message reported')}`,
       '',
       'That is a CI problem rather than yours. Re-run the job; if it persists,',
       'the audit step in `.github/workflows/ci-fallow.yaml` needs a look.',

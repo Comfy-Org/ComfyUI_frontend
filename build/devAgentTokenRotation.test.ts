@@ -180,6 +180,10 @@ async function rejectCrossOriginUpgrade(server: ViteDevServer): Promise<void> {
     req.on('error', done)
     req.end()
   })
+  await drainForwardedRejections(server)
+}
+
+async function drainForwardedRejections(server: ViteDevServer): Promise<void> {
   await upgradeThroughProxy(server)
 }
 

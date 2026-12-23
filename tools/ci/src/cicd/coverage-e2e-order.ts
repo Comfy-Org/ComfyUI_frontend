@@ -75,7 +75,8 @@ export async function orderE2eCoverage(
     )
   }
 
-  if (baseline === current) return ordered()
+  const rereadsTheSteadyStateMeasurement = baseline === current
+  if (rereadsTheSteadyStateMeasurement) return ordered()
 
   const toCurrent = await compare(baseline, current)
   if (toCurrent === 'unknown') {

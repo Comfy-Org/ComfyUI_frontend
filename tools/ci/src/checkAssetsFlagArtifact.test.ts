@@ -93,7 +93,7 @@ describe('assertWidgetAssetPickerGate', () => {
     ).toThrow('Built widget asset-picker gate is invalid for localhost')
   })
 
-  it('rejects a Cloud build whose gate folded to a static false', () => {
+  it('rejects a Cloud build whose gate folded to a static false, so the weak cloud leg is not vacuous', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         ['function isWidgetAssetPickerEnabled() {\n  return false;\n}'],
@@ -137,13 +137,15 @@ describe('assertWidgetAssetPickerGate', () => {
   })
 
   it('does not desync the brace counter on a brace inside a string literal', () => {
-    expect(() =>
-      assertWidgetAssetPickerGate(
-        [
-          'function isWidgetAssetPickerEnabled() {\n  const label = "{unbalanced"\n  return false\n}',
-        ],
-        'localhost',
-      ),
+    expect(
+      () =>
+        assertWidgetAssetPickerGate(
+          [
+            'function isWidgetAssetPickerEnabled() {\n  const label = "{unbalanced"\n  return false\n}',
+          ],
+          'localhost',
+        ),
+      'the one real gate is found and rejected for its extra statement, not reported as found 0',
     ).toThrow('Built widget asset-picker gate is invalid for localhost')
   })
 })

@@ -18,7 +18,7 @@ interface Workflow {
   jobs?: Record<string, WorkflowJob>
 }
 
-const ORG_SCOPED_FLAGS = [
+const PR_EDIT_FLAGS_NEEDING_READ_ORG = [
   '--add-assignee',
   '--remove-assignee',
   '--add-label',
@@ -122,13 +122,18 @@ describe('backport workflow token scopes', () => {
     )
   })
 
-  it.for(ORG_SCOPED_FLAGS)('never reaches for `gh pr edit %s`', (flag) => {
-    const offenders = runScripts(readWorkflow(WORKFLOW))
-      .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
-      .map(({ name }) => name)
+  it.for(PR_EDIT_FLAGS_NEEDING_READ_ORG)(
+    'never reaches for `gh pr edit %s`',
+    (flag) => {
+      const offenders = runScripts(readWorkflow(WORKFLOW))
+        .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
+        .map(({ name }) => name)
 
-    expect(offenders).toEqual([])
-  })
+      expect(offenders, 'use gh api against the REST endpoint instead').toEqual(
+        [],
+      )
+    },
+  )
 
   it('assigns the backport PR through the REST assignees endpoint', () => {
     const step = runScripts(readWorkflow(WORKFLOW)).find(({ run }) =>

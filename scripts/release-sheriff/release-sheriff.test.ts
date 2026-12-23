@@ -62,7 +62,7 @@ describe('assigneeAccepted', () => {
     ).toBe(true)
   })
 
-  it('rejects a response that silently dropped the login', () => {
+  it('rejects a response whose assignees omit the login', () => {
     expect(assigneeAccepted(issue(), 'thedatalife')).toBe(false)
     expect(assigneeAccepted(issue('someone-else'), 'thedatalife')).toBe(false)
   })
@@ -132,7 +132,10 @@ describe('runAssignment', () => {
     expect(exitCode).toBe(1)
     expect(degraded).toContain('#42 is not confirmed assigned to `thedatalife`')
     expect(degraded).toMatch(/Cause not established/)
-    expect(degraded.match(/^degraded<<__EOF__$/gm)).toHaveLength(1)
+    expect(
+      degraded.match(/^degraded<<__EOF__$/gm),
+      'a second degraded record would replace the consolidated failure',
+    ).toHaveLength(1)
   })
 
   it('fails the run when GitHub rejects the review request', () => {
