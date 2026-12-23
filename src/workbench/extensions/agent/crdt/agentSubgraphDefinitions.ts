@@ -858,21 +858,59 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
 }
 
-function boundaryDeclarations(
-  doc: Y.Doc,
-  definitionId: string,
-): unknown[] | undefined {
-  const root = definitionsMap(doc)
-  if (!root) return
-  let inputs: unknown[] | undefined
-  for (const value of root.values()) {
-    for (const definition of walkDefinitions(value)) {
-      if (readField(definition, 'id') !== definitionId) continue
-      if (inputs) return
-      inputs = readList(readField(definition, 'inputs'))
-    }
+interface BoundaryDeclaration {
+  id?: string
+  name?: string
+  type?: unknown
+}
+
+/** Boundary input declarations by definition ID; `null` when copies disagree. */
+export type BoundaryDeclarations = ReadonlyMap<
+  string,
+  readonly BoundaryDeclaration[] | null
+>
+
+function boundaryDeclaration(input: unknown): BoundaryDeclaration {
+  const id = plain(readField(input, 'id'))
+  const name = plain(readField(input, 'name'))
+  return {
+    id: typeof id === 'string' && id.length > 0 ? id : undefined,
+    name: typeof name === 'string' ? name : undefined,
+    type: plain(readField(input, 'type')),
   }
-  return inputs
+}
+
+function sameDeclarations(
+  a: readonly BoundaryDeclaration[],
+  b: readonly BoundaryDeclaration[],
+): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * Reads every definition's boundary declarations once per frame. A nested
+ * definition carried twice resolves only when both copies agree.
+ */
+export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+  const index = new Map<string, BoundaryDeclaration[] | null>()
+  const root = definitionsMap(doc)
+  if (!root) return index
+  root.forEach((value) => {
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id !== 'string') continue
+      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+        boundaryDeclaration,
+      )
+      if (!index.has(id)) index.set(id, inputs)
+      else {
+        const prior = index.get(id)
+        if (prior && !sameDeclarations(prior, inputs)) index.set(id, null)
+      }
+    }
+  })
+  return index
 }
 
 interface BoundarySlot {
@@ -882,41 +920,44 @@ interface BoundarySlot {
 }
 
 function uniqueReplacement<T extends BoundarySlot>(
-  inputs: unknown[],
+  inputs: readonly BoundaryDeclaration[],
   slots: readonly T[],
-  name: string,
-  type: string,
+  { name, type }: BoundaryDeclaration,
 ): T | undefined {
-  // Recreated inputs have fresh IDs. Never substitute a surviving namesake.
-  if (inputs.filter((input) => readField(input, 'name') === name).length !== 1)
-    return
-  const matches = slots.filter((slot) => slot.name === name)
-  return matches.length === 1 && matches[0].type === type
+  // Recreated inputs have fresh IDs. Never substitute a surviving namesake,
+  // and never take a slot whose ID another declaration still owns.
+  if (inputs.filter((input) => input.name === name).length !== 1) return
+  const owned = new Set(inputs.map((input) => input.id))
+  const matches = slots.filter(
+    (slot) => slot.name === name && !owned.has(slot.id),
+  )
+  return matches.length === 1 && fitsType(matches[0], type)
     ? matches[0]
     : undefined
 }
 
+/** A sparse declaration omits `type`; the live sink still validates it. */
+function fitsType(slot: BoundarySlot, type: unknown): boolean {
+  return type === undefined || slot.type === type
+}
+
 // A slot index is local to the document. Connecting a widget can reorder live inputs.
 export function resolveBoundaryInput<T extends BoundarySlot>(
-  doc: Y.Doc,
+  declarations: BoundaryDeclarations,
   definitionId: string,
   index: number,
   slots: readonly T[] = [],
 ): T | undefined {
-  const inputs = boundaryDeclarations(doc, definitionId)
-  if (!inputs) return
-  const declaration = inputs[index]
-  const name = readField(declaration, 'name')
-  const type = readField(declaration, 'type')
-  const id = readField(declaration, 'id')
-  if (typeof name !== 'string' || typeof type !== 'string') return
-  if (typeof id !== 'string' || id.length === 0)
-    return uniqueReplacement(inputs, slots, name, type)
-  if (inputs.filter((input) => readField(input, 'id') === id).length !== 1)
-    return
+  const inputs = declarations.get(definitionId)
+  const declaration = inputs?.[index]
+  if (!inputs || declaration?.name === undefined) return
+  const { id, type } = declaration
+  if (type !== undefined && typeof type !== 'string') return
+  if (id === undefined) return uniqueReplacement(inputs, slots, declaration)
+  if (inputs.filter((input) => input.id === id).length !== 1) return
   const matches = slots.filter((slot) => slot.id === id)
-  if (!matches.length) return uniqueReplacement(inputs, slots, name, type)
-  return matches.length === 1 && matches[0].type === type
+  if (!matches.length) return uniqueReplacement(inputs, slots, declaration)
+  return matches.length === 1 && fitsType(matches[0], type)
     ? matches[0]
     : undefined
 }

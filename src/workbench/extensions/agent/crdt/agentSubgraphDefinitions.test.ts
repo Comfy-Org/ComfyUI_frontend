@@ -24,6 +24,7 @@ import {
   readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
+  readBoundaryDeclarations,
   readSubgraphInteriorTypes,
   resolveBoundaryInput,
 } from './agentSubgraphDefinitions'
@@ -1146,8 +1147,20 @@ describe('interior node reads', () => {
 describe('resolveBoundaryInput', () => {
   const first = { id: 'a', name: 'value', type: 'INT' }
   const second = { ...first, id: 'b' }
+  const resolve = (
+    doc: Y.Doc,
+    definitionId: string,
+    index: number,
+    slots: readonly { id: string; name: string; type: unknown }[],
+  ) =>
+    resolveBoundaryInput(
+      readBoundaryDeclarations(doc),
+      definitionId,
+      index,
+      slots,
+    )
 
-  it('finds the second nested input after reorder and refuses its surviving sibling', () => {
+  function nestedInputs(inputs: unknown[]) {
     const inner = createTestSubgraphData()
     const outer = createTestSubgraphData({
       definitions: { subgraphs: [inner] },
@@ -1159,14 +1172,16 @@ describe('resolveBoundaryInput', () => {
     assert.instanceOf(subgraphs, Y.Map)
     const nested = subgraphs.get(inner.id)
     assert.instanceOf(nested, Y.Map)
-    nested.set('inputs', [first, second])
-    expect(resolveBoundaryInput(doc, inner.id, 1, [second, first])).toBe(second)
-    expect(resolveBoundaryInput(doc, inner.id, 1, [first])).toBeUndefined()
+    nested.set('inputs', inputs)
+    return { doc, inner, outer, nested }
+  }
+
+  it('finds the second nested input after reorder and refuses its surviving sibling', () => {
+    const { doc, inner } = nestedInputs([first, second])
+    expect(resolve(doc, inner.id, 1, [second, first])).toBe(second)
+    expect(resolve(doc, inner.id, 1, [first])).toBeUndefined()
     expect(
-      resolveBoundaryInput(doc, inner.id, 1, [
-        { ...second, type: 'STRING' },
-        first,
-      ]),
+      resolve(doc, inner.id, 1, [{ ...second, type: 'STRING' }, first]),
     ).toBeUndefined()
   })
 
@@ -1175,14 +1190,105 @@ describe('resolveBoundaryInput', () => {
     const doc = seed(definition)
     const empty = { ...first, name: '' }
     storedDefinition(doc, definition.id).set('inputs', [{}, empty, second])
-    expect(resolveBoundaryInput(doc, definition.id, 0, [empty])).toBeUndefined()
-    expect(resolveBoundaryInput(doc, definition.id, 1, [empty])).toBe(empty)
-    expect(resolveBoundaryInput(doc, definition.id, 3, [empty])).toBeUndefined()
-    expect(
-      resolveBoundaryInput(doc, definition.id, 2, [
-        first,
-        { ...first, id: 'c' },
-      ]),
-    ).toBeUndefined()
+    expect(resolve(doc, definition.id, 0, [empty])).toBeUndefined()
+    expect(resolve(doc, definition.id, 1, [empty])).toBe(empty)
+    expect(resolve(doc, definition.id, 3, [empty])).toBeUndefined()
+    const fresh = [
+      { ...first, id: 'c' },
+      { ...first, id: 'd' },
+    ]
+    expect(resolve(doc, definition.id, 2, fresh)).toBeUndefined()
+    // Slot a belongs to the empty-name declaration, so only c is a candidate.
+    expect(resolve(doc, definition.id, 2, [first, fresh[0]])).toBe(fresh[0])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819153
+  it('never lets a live input owned by another declaration take a name fallback', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const x = { id: 'a', name: 'x', type: 'INT' }
+    const y = { id: 'b', name: 'y', type: 'INT' }
+    storedDefinition(doc, definition.id).set('inputs', [x, y])
+    const renamed = { ...x, name: 'y' }
+    expect(resolve(doc, definition.id, 0, [renamed])).toBe(renamed)
+    expect(resolve(doc, definition.id, 1, [renamed])).toBeUndefined()
+    const recreated = { id: 'c', name: 'y', type: 'INT' }
+    expect(resolve(doc, definition.id, 1, [renamed, recreated])).toBe(recreated)
+  })
+
+  it('restores an old workflow whose declarations carry no IDs by unique name', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [
+      { name: 'x', type: 'INT' },
+      { name: 'y', type: 'INT' },
+    ])
+    const live = { id: 'z', name: 'y', type: 'INT' }
+    expect(resolve(doc, definition.id, 1, [live])).toBe(live)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819147
+  it('reads definition and declaration fields stored as shared types', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const stored = storedDefinition(doc, definition.id)
+    const declaration = new Y.Map<unknown>()
+    const inputs = new Y.Array<unknown>()
+    doc.transact(() => {
+      stored.set('id', new Y.Text(definition.id))
+      inputs.push([declaration])
+      stored.set('inputs', inputs)
+      declaration.set('id', new Y.Text('a'))
+      declaration.set('name', new Y.Text('value'))
+      declaration.set('type', new Y.Text('INT'))
+    })
+    expect(resolve(doc, definition.id, 0, [first])).toBe(first)
+    const renamed = { ...first, id: 'c' }
+    expect(resolve(doc, definition.id, 0, [renamed])).toBe(renamed)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819160
+  it('accepts any live type for a sparse declaration without one', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [
+      { id: 'a', name: 'value' },
+    ])
+    const live = { ...first, type: 'STRING' }
+    expect(resolve(doc, definition.id, 0, [live])).toBe(live)
+    expect(resolve(doc, definition.id, 0, [{ ...live, id: 'c' }])).toEqual({
+      ...live,
+      id: 'c',
+    })
+    storedDefinition(doc, definition.id).set('inputs', [
+      { id: 'a', name: 'value', type: 7 },
+    ])
+    expect(resolve(doc, definition.id, 0, [live])).toBeUndefined()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819165
+  it('resolves a nested definition carried twice only while both copies agree', () => {
+    const { doc, inner } = nestedInputs([first, second])
+    doc.getMap<unknown>('definitions').set('not-a-definition', 'opaque')
+    const topLevel = new Y.Map<unknown>()
+    doc.transact(() => {
+      doc.getMap<unknown>('definitions').set(`${inner.id}-copy`, topLevel)
+      topLevel.set('id', inner.id)
+      topLevel.set('inputs', [first, second])
+    })
+    expect(resolve(doc, inner.id, 1, [second])).toBe(second)
+    topLevel.set('inputs', [second, first])
+    expect(resolve(doc, inner.id, 1, [second])).toBeUndefined()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819169
+  it('resolves every boundary link of a frame from one declaration read', () => {
+    const { doc, inner } = nestedInputs([first, second])
+    const declarations = readBoundaryDeclarations(doc)
+    doc.getMap<unknown>('definitions').clear()
+    expect(resolveBoundaryInput(declarations, inner.id, 0, [first])).toBe(first)
+    expect(resolveBoundaryInput(declarations, inner.id, 1, [second])).toBe(
+      second,
+    )
   })
 })

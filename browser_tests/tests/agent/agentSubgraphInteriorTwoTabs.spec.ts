@@ -475,5 +475,68 @@ test.describe(
         await close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819153
+    test('FRONT-5428 does not let an input carrying another declaration name capture its link after refusal', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      const declared = subgraphWorkflow.definitions.subgraphs[0].inputs
+      const positiveId = declared.find((i) => i.name === 'positive')!.id
+      function feeds({ page, seedIds }: Tab) {
+        return page.evaluate((seedIds) => {
+          const graph = window.app!.canvas.graph!
+          const g = graph.rootGraph.subgraphs.get(graph.id)!
+          const sink = g.nodes.find(
+            (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+          )!
+          return ['positive', 'negative'].map((name) => {
+            const input = sink.inputs.find((i) => i.name === name)!
+            const link =
+              input.link == null ? undefined : g.links.get(input.link)
+            return link ? (g.inputs[link.origin_slot]?.id ?? null) : null
+          })
+        }, seedIds)
+      }
+      try {
+        const negativeId = declared.find((i) => i.name === 'negative')!.id
+        expect(await feeds(a)).toEqual([positiveId, negativeId])
+        a.socket.rejectHumanBatches(1, { held: true })
+        const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
+        await expect(a.nodes.getNodeLocator(id)).toBeVisible()
+        await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
+        await a.page.evaluate(() => {
+          const graph = window.app!.canvas.graph!
+          const g = graph.rootGraph.subgraphs.get(graph.id)!
+          g.removeInput(g.inputs.find((i) => i.name === 'negative')!)
+          // The canvas rename only relabels. A live definition that diverged
+          // from the document can still carry another declaration's name.
+          g.inputs.find((i) => i.name === 'positive')!.name = 'negative'
+        })
+        expect(await feeds(a)).toEqual([positiveId, null])
+        const p = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
+        const s = await humanAdd(b.page, 'KSampler', [500, 900])
+        await humanConnect(b.page, p, s, 1)
+        await expect
+          .poll(async () => {
+            drain(b)
+            return (await canvasShape(a.page, a.seedIds)).links
+          })
+          .toHaveLength(1)
+        a.socket.releaseRejections()
+        await expect(a.nodes.getNodeLocator(id)).toHaveCount(0)
+        await expectConverged(host, tabs)
+        expect(await Promise.all(tabs.map(feeds))).toEqual([
+          [positiveId, null],
+          [positiveId, negativeId],
+        ])
+      } finally {
+        await close()
+      }
+    })
   },
 )
