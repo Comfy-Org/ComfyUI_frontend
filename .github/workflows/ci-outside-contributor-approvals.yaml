@@ -1,4 +1,4 @@
-# Description: Outside contributor PRs need two Comfy-Org approvals on the latest commit; decided in the merge queue, previewed on the PR
+# Description: Outside contributor PRs need two Comfy-Org approvals on the latest commit; decided in the merge queue, and on the PR when it changes .github/
 name: 'CI: Outside Contributor Approvals'
 
 on:
@@ -33,7 +33,6 @@ jobs:
           package-manager-cache: false
 
       - name: Count approvals
-        continue-on-error: ${{ github.event_name == 'pull_request_target' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/outside-contributor-approvals.ts
