@@ -26,7 +26,7 @@ const { class: customClass = '' } = defineProps<{
     <path
       class="opacity-75"
       fill="currentColor"
-      d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"
+      d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4Z"
     />
   </svg>
 </template>

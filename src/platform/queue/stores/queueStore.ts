@@ -242,6 +242,7 @@ export const useQueueStore = defineStore('queue', () => {
     for (const jobId of result?.cancelled ?? []) {
       runImageOutput.observeFailure(jobId, 'cancelled')
     }
+    return result
   }
 
   const deleteTask = async (task: TaskItemImpl) => {

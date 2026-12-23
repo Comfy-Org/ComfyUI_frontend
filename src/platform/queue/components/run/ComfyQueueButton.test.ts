@@ -11,6 +11,7 @@ import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import {
@@ -51,6 +52,18 @@ vi.mock(
   },
 )
 
+const runCapacity = vi.hoisted(() => ({ value: null as RunCapacity | null }))
+vi.mock(
+  import('@/platform/queue/components/capacity/useRunCapacity'),
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      useWaitReasons: () => computed(() => new Map()),
+      useRunCapacity: () => computed(() => runCapacity.value),
+    }
+  },
+)
+
 const BatchCountEditStub = {
   template: '<div data-testid="batch-count-edit" />',
 }
@@ -73,6 +86,13 @@ const i18n = createI18n({
         runWorkflow: 'Run workflow',
         runWorkflowFront: 'Run workflow front',
         runWorkflowMissingResources: 'Workflow contains missing resources',
+      },
+      queue: {
+        capacity: {
+          runAddsRun:
+            'Adds one, {running} of {limit} | Adds {count}, {running} of {limit}',
+          runWillWait: 'One waits | {count} wait',
+        },
       },
       deploymentSwitcher: {
         runBlocked: {
@@ -358,6 +378,33 @@ describe('ComfyQueueButton', () => {
       'Update payment to restore this subscription',
     )
   })
+
+  it.for([
+    { running: 2, batch: 1, tooltip: 'Adds one, 2 of 3' },
+    { running: 2, batch: 4, tooltip: 'Adds 4, 2 of 3' },
+    { running: 3, batch: 1, tooltip: 'One waits' },
+    { running: 0, batch: 1, tooltip: 'Run workflow' },
+  ])(
+    'hints "$tooltip" with $running of 3 running and a batch of $batch',
+    async ({ running, batch, tooltip }) => {
+      onTestFinished(() => {
+        runCapacity.value = null
+      })
+      runCapacity.value = {
+        limit: 3,
+        running,
+        waiting: 0,
+        scope: 'plan',
+        offer: { kind: 'none' },
+      }
+      useQueueSettingsStore().batchCount = batch
+      const { user } = renderQueueButton()
+
+      await user.hover(screen.getByTestId('queue-button'))
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(tooltip)
+    },
+  )
 
   it('keeps Run enabled with the missing-resource warning and tooltip', async () => {
     const { user } = renderQueueButton()

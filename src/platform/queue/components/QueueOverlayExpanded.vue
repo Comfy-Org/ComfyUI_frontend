@@ -21,6 +21,8 @@
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
     />
 
+    <RunCapacitySection class="px-3" />
+
     <HeldJobsCard
       v-if="
         flags.workspaceBudgetsHardCapsEnabled &&
@@ -69,6 +71,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import RunCapacitySection from '@/platform/queue/components/capacity/RunCapacitySection.vue'
 import {
   heldJobsReason,
   trackHeldJobsEvent,

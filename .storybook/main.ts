@@ -105,6 +105,31 @@ const config: StorybookConfig = {
               process.cwd() + '/src/platform/queue/testing/useJobList.ts',
           },
           {
+            find: '@/platform/queue/components/capacity/useRunCapacity',
+            replacement:
+              process.cwd() + '/src/platform/queue/testing/useRunCapacity.ts',
+          },
+          {
+            find: '@/stores/workspaceStore',
+            replacement:
+              process.cwd() + '/src/storybook/mocks/workspaceStore.ts',
+          },
+          {
+            find: '@/platform/auth/stores/authStore',
+            replacement: process.cwd() + '/src/storybook/mocks/authStore.ts',
+          },
+          {
+            find: '@/platform/billing/composables/usePaymentRecoveryDialog',
+            replacement:
+              process.cwd() +
+              '/src/storybook/mocks/usePaymentRecoveryDialog.ts',
+          },
+          {
+            find: '@/platform/billing/composables/useSubscriptionPaywall',
+            replacement:
+              process.cwd() + '/src/storybook/mocks/useSubscriptionPaywall.ts',
+          },
+          {
             find: '@/platform/billing/composables/useBillingContext',
             replacement:
               process.cwd() + '/src/storybook/mocks/useBillingContext.ts',

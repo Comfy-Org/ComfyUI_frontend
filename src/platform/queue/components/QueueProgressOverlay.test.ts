@@ -202,7 +202,7 @@ describe('QueueProgressOverlay', () => {
     expect(unconfirmedEvents).toHaveBeenCalledTimes(1)
   })
 
-  it('shows expanded header with running and queued labels', () => {
+  it('shows expanded header with running and waiting labels', () => {
     renderComponent(
       [
         createTask('running-1', 'in_progress'),
@@ -212,7 +212,7 @@ describe('QueueProgressOverlay', () => {
     )
 
     expect(screen.getByTestId('expanded-title')).toHaveTextContent(
-      '2 running, 1 queued',
+      '2 running, 1 waiting',
     )
   })
 

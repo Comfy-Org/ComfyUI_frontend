@@ -7,6 +7,7 @@ type Subscription = BillingContext['subscription']['value']
 /** The billing state a story wants the stub to report. */
 export interface BillingContextMockState {
   subscription: Subscription
+  plans: BillingContext['plans']['value']
   canAccessSubscriptionFeatures: boolean
   isTeamPlan: boolean
   billingStatus: BillingContext['billingStatus']['value']
@@ -19,6 +20,7 @@ export interface BillingContextMockState {
 
 const defaultState: BillingContextMockState = {
   subscription: null,
+  plans: [],
   canAccessSubscriptionFeatures: false,
   isTeamPlan: false,
   billingStatus: null,
@@ -55,7 +57,7 @@ export function useBillingContext(): BillingContext {
     isInitialized: ref(true),
     subscription: computed(() => state.value.subscription),
     balance: computed(() => null),
-    plans: computed(() => []),
+    plans: computed(() => state.value.plans),
     currentPlanSlug: computed(() => null),
     teamCreditStops: computed(() => null),
     subscriptionPaymentRecovery: computed(() => null),

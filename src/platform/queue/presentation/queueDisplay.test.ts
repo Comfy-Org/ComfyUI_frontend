@@ -145,6 +145,19 @@ describe('buildJobDisplay', () => {
     })
   })
 
+  it('names what a held run waits for', () => {
+    expect(
+      buildJobDisplay(
+        createTask(),
+        'pending',
+        createCtx({ waitReason: 'provider' }),
+      ),
+    ).toMatchObject({
+      iconName: 'icon-[lucide--hourglass]',
+      primary: 'queue.capacity.waitingProvider',
+    })
+  })
+
   it('shows queued time for pending and initializing jobs', () => {
     expect(buildJobDisplay(createTask(), 'pending', createCtx())).toMatchObject(
       {

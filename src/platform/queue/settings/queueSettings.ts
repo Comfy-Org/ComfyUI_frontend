@@ -44,6 +44,16 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     versionAdded: '1.36.0',
   },
   {
+    id: 'Comfy.Queue.StatusToast',
+    category: ['Comfy', 'Queue', 'Layout'],
+    name: 'Active generations under the Run button',
+    type: 'boolean',
+    tooltip:
+      'Shows running and waiting runs in a chip under the Run button. Turn off to return to the previous queue panel.',
+    defaultValue: isNightly,
+    experimental: true,
+  },
+  {
     id: 'Comfy.Queue.QPOV2',
     category: ['Comfy', 'Queue', 'Layout'],
     name: 'Docked job history/queue panel',

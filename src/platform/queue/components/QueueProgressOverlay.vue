@@ -61,6 +61,7 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useRunCapacity } from '@/platform/queue/components/capacity/useRunCapacity'
 import QueueOverlayActive from '@/platform/queue/components/QueueOverlayActive.vue'
 import QueueOverlayExpanded from '@/platform/queue/components/QueueOverlayExpanded.vue'
 import { useJobList } from '@/platform/queue/composables/useJobList'
@@ -164,8 +165,9 @@ const queuedJobsLabel = computed(() =>
     count: n(queuedCount.value),
   }),
 )
+const capacity = useRunCapacity()
 const headerTitle = computed(() => {
-  if (!hasActiveJob.value) {
+  if (!hasActiveJob.value || capacity.value) {
     return t('sideToolbar.queueProgressOverlay.jobQueue')
   }
 

@@ -3,6 +3,8 @@ import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { zJobDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
+import type { WaitReason } from '@/platform/queue/components/capacity/runCapacity'
+import { waitReasonKey } from '@/platform/queue/components/capacity/runCapacity'
 import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadStore'
 import { formatDuration, formatSize } from '@/utils/formatUtil'
 import { clampPercentInt, formatPercent0 } from '@/utils/numberUtil'
@@ -17,6 +19,7 @@ export type BuildJobDisplayCtx = {
   currentNodeName?: string
   showAddedHint?: boolean
   isCloud?: boolean
+  waitReason?: WaitReason
   modelDownload?: Omit<JobModelDownload, 'progress'>
 }
 type JobDisplay = {
@@ -180,6 +183,14 @@ export const buildJobDisplay = (
         showClear: true,
       }
     }
+    if (ctx.waitReason) {
+      return {
+        iconName: 'icon-[lucide--hourglass]',
+        primary: ctx.t(waitReasonKey(ctx.waitReason)),
+        secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
+        showClear: true,
+      }
+    }
     return {
       iconName: iconForJobState(state),
       primary: ctx.t('queue.inQueue'),
@@ -263,6 +274,8 @@ export type JobListItem = {
   progressCurrentPercent?: number
   runningNodeName?: string
   isFocused?: boolean
+  /** The canvas shows the progress of this run now. */
+  isOnCanvas?: boolean
   canFocus?: boolean
   executionTimeMs?: number
   computeHours?: number

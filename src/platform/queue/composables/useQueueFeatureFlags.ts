@@ -5,6 +5,9 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 export function useQueueFeatureFlags() {
   const settingStore = useSettingStore()
 
+  const isQueueStatusEnabled = computed(() =>
+    settingStore.get('Comfy.Queue.StatusToast'),
+  )
   const isQueuePanelV2Enabled = computed(() =>
     settingStore.get('Comfy.Queue.QPOV2'),
   )
@@ -13,6 +16,7 @@ export function useQueueFeatureFlags() {
   )
 
   return {
+    isQueueStatusEnabled,
     isQueuePanelV2Enabled,
     isRunProgressBarEnabled,
   }
