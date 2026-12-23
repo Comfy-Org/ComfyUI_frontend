@@ -6,7 +6,6 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 
 import WhatsNewPopup from './WhatsNewPopup.vue'
 
-// Mock release data with realistic CMS content
 const mockReleases: ReleaseNote[] = [
   {
     id: 1,
@@ -87,14 +86,11 @@ const meta: Meta<StoryArgs> = {
   },
   decorators: [
     (_story, context) => {
-      // Set up the store with mock data for this story
       const releaseStore = useReleaseStore()
       safeLocalStorage.removeItem('Comfy.Messaging.DailyBudget')
 
-      // Override store data with story args
       releaseStore.releases = [context.args.releaseData]
 
-      // Force the computed properties to return the values we want
       Object.defineProperty(releaseStore, 'recentRelease', {
         value: context.args.releaseData,
         writable: true,
@@ -104,10 +100,7 @@ const meta: Meta<StoryArgs> = {
         writable: true,
       })
 
-      // Mock the store methods to prevent errors
-      releaseStore.handleWhatsNewSeen = async () => {
-        // Mock implementation for Storybook
-      }
+      releaseStore.handleWhatsNewSeen = async () => {}
 
       return {
         template: `

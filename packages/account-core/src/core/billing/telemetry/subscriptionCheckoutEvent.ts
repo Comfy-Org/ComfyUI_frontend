@@ -18,7 +18,6 @@ import type {
   SubscriptionCheckoutType,
 } from './vocabulary'
 
-/** The two checkouts billing web serves; the cloud app's events name neither. */
 export type SubscriptionCheckoutUi = 'embedded' | 'full_page'
 
 export type SubscriptionCheckoutBillingEvent = {
@@ -30,10 +29,6 @@ export type SubscriptionCheckoutBillingEvent = {
   checkout_type?: SubscriptionCheckoutType
   checkout_ui?: SubscriptionCheckoutUi
   payment_intent_source?: PaymentIntentSource
-  /**
-   * Client-observed end-to-end wall time from this attempt's canonical
-   * `started` event through to this terminal event.
-   */
   duration_ms?: number
 } & (
   | BillingIntent

@@ -22,11 +22,6 @@ const test = base.extend<{ fullPage: void }>({
 const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
 const EYEBROW = 'Subscribe to Pro Plan · Personal'
 
-/**
- * Prices LAUNCH20 at 20% off the $50 plan and refuses any other code the way
- * billing does, with a 400 carrying `PROMOTION_CODE_INVALID`. As on the real
- * quote, today's cost is net of the code and the subtotal is the plan before it.
- */
 function quoteCodes(cloud: MockCloud, valid: () => boolean = () => true) {
   cloud.reply('POST', '/billing/preview-subscribe', ({ body }) => {
     const code =

@@ -339,13 +339,11 @@ export function checkNoHardcodedEndpoint(
   return runAstCheck(file, source, noHardcodedEndpoint)
 }
 
-/** The agent extension tree, wider than the follower seam. */
 export const AGENT_SURFACE_PATTERNS = [
   'src/workbench/extensions/agent/**/*.ts',
   'src/workbench/extensions/agent/**/*.vue',
 ] as const
 
-/** The one module allowed to construct the page's agent transport. */
 export const PAGE_SESSION_OWNER =
   'src/workbench/extensions/agent/agentPageSession.ts'
 
@@ -801,11 +799,9 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
 
 export { opProducersOutliveThePanel as checkOpProducersOutliveThePanel }
 
-/** The one module allowed to own a follower session's lifetime. */
 export const FOLLOWER_SESSION_OWNER =
   'src/workbench/extensions/agent/crdt/useAgentCrdtFollower.ts'
 
-/** The one module allowed to mint and replace a document's semantic replica. */
 export const FOLLOWER_REPLICA_OWNER =
   'src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts'
 
@@ -911,7 +907,6 @@ export function checkFollowerFiles(
   return violations
 }
 
-/** Run the agent-surface rules, whose scope is wider than the follower seam. */
 export function checkAgentSurfaceFiles(
   repositoryRoot: string,
   files?: readonly string[],

@@ -150,7 +150,6 @@ function addWideDiagnosticWidgets(node: LGraphNode): void {
     node.addWidget('number', `wide_${index}`, index, () => {})
 }
 
-/** Restores its name-keyed widget record in `onConfigure`, as VHS `useKVState` does. */
 class TestRecordRestore extends LGraphNode {
   videopreview: unknown
 
@@ -172,7 +171,6 @@ class TestRecordRestore extends LGraphNode {
   }
 }
 
-/** Mounts a sub-widget from its own setter, the way `dynamicComboWidget` does. */
 class TestGrowingWidgets extends LGraphNode {
   constructor() {
     super('Test Growing Widgets')
@@ -220,7 +218,6 @@ class TestPromptOnlyGrowingWidgets extends LGraphNode {
   }
 }
 
-/** Mounts TWO sub-widgets from its own setter, as an option group expands. */
 class TestTwoGrowing extends LGraphNode {
   constructor() {
     super('Test Two Growing')
@@ -328,7 +325,6 @@ class TestSelectionComboNestedGroup extends LGraphNode {
   }
 }
 
-/** Grows and shrinks its rows from the row-count controller's own setter. */
 class TestPlainDynamicGroup extends LGraphNode {
   constructor() {
     super('Test Plain Dynamic Group')
@@ -368,7 +364,6 @@ class TestPlainDynamicGroup extends LGraphNode {
   }
 }
 
-/** A live widget whose own name is alias-shaped, at a position that is not its index. */
 class TestAliasNamedWidget extends LGraphNode {
   constructor() {
     super('Test Alias Named Widget')
@@ -379,7 +374,6 @@ class TestAliasNamedWidget extends LGraphNode {
   }
 }
 
-/** A live widget named after an `Object.prototype` member. */
 class TestPrototypeNamedWidget extends LGraphNode {
   constructor() {
     super('Test Prototype Named Widget')
@@ -389,12 +383,6 @@ class TestPrototypeNamedWidget extends LGraphNode {
   }
 }
 
-/**
- * Two serializable widgets under ONE name, the second pinned so it cannot be
- * renamed apart. A plain frozen object handed to `addWidget` does not
- * reproduce it — the widget class's own writable accessor wins — so `name` is
- * redefined on the already-concrete widget.
- */
 class TestRepeatedWidgetName extends LGraphNode {
   constructor() {
     super('Test Repeated Widget Name')
@@ -414,7 +402,6 @@ class TestRepeatedWidgetName extends LGraphNode {
   }
 }
 
-/** Keeps the definition's output names through `configure`, as `ComfyNode` does. */
 class TestDefinedSource extends LGraphNode {
   constructor() {
     super('Test Defined Source')
@@ -456,8 +443,6 @@ const CATALOG: WidgetCatalog = {
     TestPromptOnlyGrowingWidgets: {
       widget_order: ['mode', 'mode.detail'],
     },
-    // The catalog names `mode.a` but not `mode.b`, so the host stores the last
-    // value under the positional alias `_extra_2`.
     TestTwoGrowing: { widget_order: ['mode', 'mode.a'] },
     TestNestedGrowing: { widget_order: ['mode', 'mode.inner', 'mode.inner.x'] },
     TestSelectionCombo: { widget_order: ['model', 'model.size_preset'] },
@@ -465,9 +450,6 @@ const CATALOG: WidgetCatalog = {
     TestPlainDynamicGroup: { widget_order: ['before', 'rows'] },
     TestAliasNamedWidget: { widget_order: ['first', 'second', '_extra_1'] },
     TestPrototypeNamedWidget: { widget_order: ['known'] },
-    // The catalog names one widget TWICE, which schema v5 stores as one
-    // register per OCCURRENCE. The frontend cannot hold two widgets under one
-    // name, so the second register has no widget to address (FE-3036).
     TestRepeatedWidgetName: { widget_order: ['dup', 'dup'] },
     TestRangedWidgets: { widget_order: ['cfg', 'sampler'] },
     TestSink: { widget_order: [] },
@@ -517,7 +499,6 @@ function setup(
   const graph = new LGraph()
   const { doc, collector } = followedDoc(workflow, CATALOG)
   const applier = new LiveGraphApplier({ ...deps, getGraph: () => graph })
-  /** Applies the catch-up frame the follower received, or anything since. */
   const applyCollected = (context = CONTEXT) =>
     applier.applyChanges(doc, collector.take(), context)
   const applyEdit = (edit: () => void) => {
@@ -1662,14 +1643,6 @@ describe('LiveGraphApplier', () => {
     expect(options?.context?.serializableWidgetNames).not.toContain('')
   })
 
-  /**
-   * The pin bump's own regression, at the level that can see it cheaply. The
-   * browser case (`agentDuplicateWidgetOccurrenceFollower.spec.ts`) proves the
-   * same repair through the rendered canvas; this one runs the real applier,
-   * the real `LGraph` and the pinned package, so a pin rollback or an applier
-   * change that decodes an occurrence key back to the bare name goes red here
-   * instead of only on the cloud browser shard.
-   */
   it('keeps the occurrence it can address on a repeated-name class and reports the one it cannot', () => {
     const { graph, doc, collector, applier, applyCollected } = setup({
       nodes: [
@@ -1686,14 +1659,10 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
 
-    // One widget survives registration, holding occurrence 0's value — not
-    // occurrence 1's, which is what schema v4's single register carried.
     const node = graph.getNodeById(toNodeId(1))
     expect(node?.widgets?.map((widget) => [widget.name, widget.value])).toEqual(
       [['dup', 'first occurrence']],
     )
-    // And it is one because the duplicate was REFUSED at registration, not
-    // because the class only ever had one widget.
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -1701,9 +1670,6 @@ describe('LiveGraphApplier', () => {
       }),
     )
 
-    // A write aimed at the register the frontend cannot address is applied by
-    // the document and then skipped on the canvas, with a report — never
-    // misaddressed onto the widget the frontend kept.
     const write: Op = {
       op_id: 'occurrence-write'.padEnd(32, '0'),
       actor: 'agent:test',
@@ -2060,16 +2026,13 @@ describe('LiveGraphApplier', () => {
         .getNodeById(toNodeId(1))
         ?.widgets?.find((widget) => widget.name === 'overflow')?.value
 
-    // Initial configure resolves the collision in favor of the named entry.
     expect(overflowWidget()).toBe(7)
 
-    // A later frame carrying only the alias must not overturn that.
     applyEdit(() => {
       setDocWidget('_extra_1', 99)
     })
     expect(overflowWidget()).toBe(7)
 
-    // The named entry still applies normally.
     applyEdit(() => {
       setDocWidget('overflow', 8)
     })
@@ -2093,9 +2056,6 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
 
-    // A freshly constructed node has only `mode`, so sizing the restoration
-    // array by the live widget list would drop `_extra_1` and leave the
-    // sub-widget `mode`'s setter mounts on its default.
     expect(
       graph
         .getNodeById(toNodeId(1))
@@ -2183,8 +2143,6 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
 
-    // Both `mode.b` and its `_extra_2` alias are deferred past `configure`, so
-    // precedence now has to hold inside that deferred set too.
     expect(
       graph
         .getNodeById(toNodeId(1))
@@ -2218,8 +2176,6 @@ describe('LiveGraphApplier', () => {
 
     applyCollected()
 
-    // The silence matches base; making every unmatched creation-path key
-    // report is FE-3036 territory, not this seam.
     expect(
       graph
         .getNodeById(toNodeId(1))
@@ -2358,8 +2314,6 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
 
-    // `mode` already holds its key's position in the document map, so the
-    // alias is replayed after the setter that mounts the widget it addresses.
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       if (!(widgets instanceof Y.Map)) throw new Error('named storage')
@@ -2431,9 +2385,6 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
 
-    // `mode.a` is catalogued, so the host stores 91 under that name — but the
-    // widget does not exist until `mode`'s setter mounts it. Its key precedes
-    // the selector's here, which is the only thing this pins.
     applyEdit(() => {
       const node = nodesMap(doc).get('1')
       if (!(node instanceof Y.Map)) throw new Error('node storage')
@@ -2587,7 +2538,6 @@ describe('LiveGraphApplier', () => {
         links: [],
       },
       {
-        // `LocalWidgetWrites` keys the hold by the name the local op carried.
         holdsLocalWrite: (_, widget) => widget === 'overflow',
       },
     )
@@ -2626,7 +2576,6 @@ describe('LiveGraphApplier', () => {
     assert.exists(widget, 'overflow widget')
     widget.value = 99
 
-    // The op names the live widget; the document stores it as `_extra_1`.
     applier.applyChanges(
       doc,
       changesForRejectedOps(doc, [
@@ -2710,7 +2659,6 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
 
-    // `_extra_1` is this node's widget at index 2, not an alias for index 1.
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       if (!(widgets instanceof Y.Map)) throw new Error('named storage')
@@ -2738,8 +2686,6 @@ describe('LiveGraphApplier', () => {
     })
     applyCollected()
 
-    // `'constructor' in document` is true for every plain object; only an own
-    // key means the document really addresses the widget by name.
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       if (!(widgets instanceof Y.Map)) throw new Error('named storage')
@@ -3816,8 +3762,6 @@ describe('LiveGraphApplier', () => {
       originalCallback?.(value, undefined, host)
       hostWidget.value = 30
       queueMicrotask(() => {
-        // Callback work that outlives the graph call is a separate local edit:
-        // provenance is scoped to the synchronous remote graph operation.
         hostWidget.value = 36
       })
     })
@@ -5042,11 +4986,6 @@ describe('LiveGraphApplier widget writes through BaseWidget.setValue', () => {
   })
 })
 
-/**
- * A canvas that only records the undo bracket: `emitBeforeChange` /
- * `emitAfterChange` are what the change tracker listens for; the rest are the
- * calls a frame's node and link writes make on the way through.
- */
 function recordingCanvas() {
   const events: Array<'before' | 'after'> = []
   const canvas = fromPartial<LGraphCanvas>({

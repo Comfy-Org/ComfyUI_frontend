@@ -7,6 +7,5 @@ export type WebHandoffBillingEvent = {
   intent: HostedBillingIntent
   result: 'opened' | 'blocked'
   payment_intent_source?: PaymentIntentSource
-  /** The cloud journey id the entry link carries as `correlation_id`. */
   correlation_id: string
 }

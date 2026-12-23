@@ -54,7 +54,6 @@ export class DragDropHelper {
     options: {
       fileName?: string
       filePath?: string
-      /** Overrides the MIME type inferred from the file name. */
       fileType?: string
       generatedFile?: { name: string; type: string; byteLength: number }
       url?: string
@@ -153,8 +152,6 @@ export class DragDropHelper {
 
       const graphCanvasElement = document.querySelector('#graph-canvas')
 
-      // Keep Litegraph's drag-over node tracking in sync when the drop target is a
-      // Vue node DOM overlay outside of the graph canvas element.
       if (graphCanvasElement && !graphCanvasElement.contains(targetElement)) {
         graphCanvasElement.dispatchEvent(
           new DragEvent('dragover', eventOptions),

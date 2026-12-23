@@ -104,10 +104,6 @@ function assetSearchFields(asset: AssetItem): string[] {
     .filter(isString)
 }
 
-/**
- * Asset Browser composable
- * Manages search, filtering, asset transformation and selection logic
- */
 export function useAssetBrowser(
   assetsSource: Ref<ModelBrowserAsset[] | undefined> = ref<
     ModelBrowserAsset[] | undefined

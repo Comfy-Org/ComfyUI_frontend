@@ -32,7 +32,6 @@ test.describe('Agent composer asset drop failures', { tag: '@cloud' }, () => {
     await bootAgentApp(page, agentFlagEnabled)
   })
 
-  // https://linear.app/comfyorg/issue/FRONT-5173
   test('shows the upload limit for an oversized library drop', async ({
     page,
     toast,

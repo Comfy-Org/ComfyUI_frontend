@@ -84,10 +84,6 @@ function persistUsageData(
   }
 }
 
-/**
- * Tracks feature usage for survey eligibility.
- * Persists to localStorage.
- */
 export function useFeatureUsageTracker(featureId: string) {
   const usageData = useSafeLocalStorage<FeatureUsageRecord>(STORAGE_KEY, {})
 

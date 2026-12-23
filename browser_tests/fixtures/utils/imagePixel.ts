@@ -2,7 +2,6 @@ import type { Locator } from '@playwright/test'
 
 export type Rgb = readonly [number, number, number]
 
-/** The color of an `<img>` at a point given as fractions of its natural size. */
 export function imagePixel(
   image: Locator,
   xPct: number,
@@ -29,14 +28,12 @@ export function imagePixel(
   )
 }
 
-/** Whether every channel of `actual` is within `tolerance` of `255 - original`. */
 export function isInverted(original: Rgb, actual: Rgb, tolerance = 4): boolean {
   return original.every(
     (channel, i) => Math.abs(255 - channel - actual[i]) <= tolerance,
   )
 }
 
-/** The share of pixels whose color differs between two same-sized `<img>`s. */
 export async function imageDifference(a: Locator, b: Locator): Promise<number> {
   const other = await b.elementHandle()
   return a.evaluate(async (first: HTMLImageElement, second) => {

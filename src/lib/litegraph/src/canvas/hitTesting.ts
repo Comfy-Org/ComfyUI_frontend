@@ -10,10 +10,6 @@ import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { getSlotLayoutAtPoint } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
-/**
- * Resolves the reroute under a canvas-space point, preferring the layout store
- * and falling back to a geometric hit test over the reroutes on screen.
- */
 export function findRerouteAtPoint(
   graph: LGraph,
   x: number,

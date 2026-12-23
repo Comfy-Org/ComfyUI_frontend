@@ -8,10 +8,6 @@ import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
-/**
- * Composable for managing Vue node tooltips
- * Provides tooltip text for node headers, slots, and widgets
- */
 export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
   const nodeDefStore = useNodeDefStore()
   const settingsStore = useSettingStore()

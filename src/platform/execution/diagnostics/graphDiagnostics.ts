@@ -30,7 +30,6 @@ import {
   getNodeByExecutionId,
 } from '@/utils/graphTraversalUtil'
 
-/** The run-error records a projection reads, by root graph. */
 export interface RunErrorReads {
   nodeErrorsFor(rootGraphId: RootGraphId): Record<string, NodeError> | null
   executionErrorFor(rootGraphId: RootGraphId): ExecutionErrorWsMessage | null
@@ -38,7 +37,6 @@ export interface RunErrorReads {
   nodeWarningsFor(rootGraphId: RootGraphId): Record<string, string[]> | null
 }
 
-/** Read-only diagnostics of one live root graph, resolved against its current topology. */
 export interface GraphDiagnostics {
   readonly rootGraph: LGraph
   readonly rootGraphId: RootGraphId
@@ -122,7 +120,6 @@ export function ancestorsOf(
   return ids
 }
 
-/** Projects `runErrors` and the missing-resource stores onto `rootGraph`'s current topology. */
 export function createGraphDiagnostics(
   rootGraph: LGraph,
   runErrors: RunErrorReads,

@@ -1,7 +1,7 @@
 import type { HDRIConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-/* oxlint-disable testing-library/no-container, testing-library/no-node-access -- hidden file input has no role/label, queried by selector */
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'

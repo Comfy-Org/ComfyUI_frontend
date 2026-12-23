@@ -3,9 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { i18n, t, te } from './i18n'
 import mainMessages from './locales/en/main.json' with { type: 'json' }
 
-// Deliberately unmocked, unlike i18n.test.ts: these assertions are only
-// meaningful against the real src/locales catalog.
-// te() consults the active locale only, and these keys ship in en alone.
 beforeEach(() => {
   i18n.global.locale.value = 'en'
 })
@@ -28,10 +25,6 @@ describe('locale keys referenced from source', () => {
   })
 })
 
-// buildLocale overwrites these namespaces with the generated catalogs, while
-// eslint.config.ts reads main.json and those catalogs as separate localeDir
-// entries and unions them. A key here would therefore pass lint and resolve to
-// nothing at runtime.
 describe('main.json', () => {
   it.for([['commands'], ['nodeDefs'], ['settings']])(
     'leaves %s to the generated catalog',

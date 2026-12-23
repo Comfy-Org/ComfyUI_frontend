@@ -225,7 +225,6 @@ const {
   placement,
 } = useCoachmarkTarget(() => step, cardRef)
 
-// Last step's "Done" already dismisses, so hide Skip there.
 const showSkip = computed(() => !isLast)
 
 const primaryButton =
@@ -288,10 +287,6 @@ const spotlightStyle = computed(() => {
 
 const hitRegion = computed(() => hitRegionPath(viewport(), scrimHole.value))
 
-/**
- * The card travels to a new target, then rides it — a transition lags a target
- * that moves every frame. Only a change arms travel; the first card makes none.
- */
 const glides = ref(false)
 watch([() => step, targetMoves], ([, moves], _previous, onCleanup) => {
   glides.value = true
@@ -300,7 +295,6 @@ watch([() => step, targetMoves], ([, moves], _previous, onCleanup) => {
   onCleanup(() => clearTimeout(timer))
 })
 
-/** Hidden until Floating UI has placed it, so it fades in already sited. */
 const cardVisible = computed(() => !hasTarget.value || isPositioned.value)
 
 const cardStyle = computed(() => {

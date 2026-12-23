@@ -13,10 +13,6 @@ const lazyComfyOrgHeader = () =>
 export function useAuthDialogs() {
   const dialogStore = useDialogStore()
 
-  /**
-   * Shows a dialog requiring sign in for API nodes
-   * @returns Promise that resolves to true if user clicks login, false if canceled
-   */
   async function showApiNodesSignInDialog(
     apiNodeNames: string[],
   ): Promise<boolean> {
@@ -70,9 +66,6 @@ export function useAuthDialogs() {
     })
   }
 
-  /**
-   * Shows a dialog for updating the current user's password.
-   */
   async function showUpdatePasswordDialog() {
     const [{ default: UpdatePasswordContent }, { default: ComfyOrgHeader }] =
       await Promise.all([lazyUpdatePasswordContent(), lazyComfyOrgHeader()])

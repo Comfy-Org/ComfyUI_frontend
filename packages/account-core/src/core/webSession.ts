@@ -1,8 +1,3 @@
-/**
- * Client for the shared web session on ingest (`/api/auth/session*`). It only
- * sends and classifies: retries, boot rules, and sign-out belong to callers.
- * Identity proof is an opaque string from the caller, so no provider leaks in.
- */
 import {
   zCreateSessionResponse,
   zDeleteSessionResponse,
@@ -36,11 +31,9 @@ export type {
 } from './sessionContracts'
 
 export interface WebSessionOptions {
-  /** Ingest API root, e.g. `https://cloud.comfy.org/api`. */
   readonly apiBaseUrl: string
   readonly fetchImpl: typeof fetch
   readonly signal?: AbortSignal
-  /** Caps each request, body included; a timeout is `SESSION_UNAVAILABLE`. Default: none. */
   readonly timeoutMs?: number
 }
 
@@ -72,7 +65,6 @@ function failure(
   }
 }
 
-/** Adds `has_personal_workspace` until ingest-types carries it. */
 const zSessionResponse = zGetSessionResponse.extend({
   user: zWebSessionUser.extend({
     has_personal_workspace: z.boolean().optional(),
@@ -87,7 +79,6 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** Classifies an ingest refusal the way every session call does. */
 export function classifyWebSessionFailure(
   status: number,
   body: unknown,
@@ -176,10 +167,6 @@ export async function readWebSession(
   }
 }
 
-/**
- * Creates the session, then reads it back for the user and CSRF token. A
- * failure to produce the proof is the provider's error and propagates.
- */
 export async function createWebSession(
   options: WebSessionOptions,
   getIdentityProof: () => Promise<string>,
@@ -199,7 +186,6 @@ export async function createWebSession(
   return readWebSession(options, { expectedUserId })
 }
 
-/** Sends no CSRF token: sign-out must work against a dead session. */
 export async function deleteWebSession(
   options: WebSessionOptions,
 ): Promise<WebSessionCommandResult> {
@@ -213,11 +199,6 @@ export async function deleteWebSession(
   return { status: 'ok' }
 }
 
-/**
- * Signs the user out of every device with the session cookie alone. Only a
- * body the contract recognizes is ok: the caller tells the user every device
- * is signed out on that answer.
- */
 export async function revokeAllWebSessions(
   options: WebSessionOptions,
   csrfToken: string,

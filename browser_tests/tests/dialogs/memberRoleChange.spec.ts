@@ -18,10 +18,6 @@ import { expect } from '@playwright/test'
 
 import type { Member } from '@/platform/workspace/api/workspaceApi'
 
-// Drives a raw `page` (not the `comfyPage` fixture) so the cloud app boots
-// against fully mocked endpoints; `comfyPage` would try to reach the OSS
-// devtools backend during setup.
-
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 test.describe('Members plan gating', { tag: '@cloud' }, () => {
@@ -226,8 +222,6 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
     await members.menuButton(janeRow).click()
     await members.openChangeRoleSubmenu()
 
-    // The current role is a checked radio item so assistive tech can announce
-    // which role is active.
     await expect(
       page.getByRole('menuitemradio', { name: 'Member', exact: true }),
     ).toHaveAttribute('aria-checked', 'true')
@@ -319,7 +313,6 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
       },
     ])
 
-    // The promoted owner keeps its row menu (still demotable).
     await expect(members.menuButton(janeRow)).toBeVisible()
   })
 
@@ -362,7 +355,6 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
     toast,
   }) => {
     await new CloudWorkspaceMockHelper(page).setup()
-    // Override the member route so PATCH fails after boot succeeds.
     await page.route('**/api/workspace/members/**', (route) =>
       route.request().method() === 'PATCH'
         ? route.fulfill({ status: 500, body: '{}' })
@@ -379,7 +371,6 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
       .click()
     await page.getByRole('button', { name: 'Make owner' }).click()
 
-    // US10 — error toast, dialog stays open, role unchanged.
     await expect(
       toast.toastErrors.filter({
         hasText: 'Failed to update role',

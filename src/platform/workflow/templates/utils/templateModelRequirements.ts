@@ -32,9 +32,6 @@ function getSelectedNodeModels(
 ): ModelFile[] {
   const nodeModels = getDeclaredModels(node.properties?.models)
 
-  // Selection keeps whatever a node declared, down to a bare name. A template
-  // download needs the url and directory, so narrow back to the strict shape
-  // here rather than widening what this module promises.
   const selected =
     getSelectedModelsMetadata({
       type: node.type,
@@ -111,10 +108,6 @@ function mergeModelRequirementDetails(
   }))
 }
 
-/**
- * Preserves declaration precedence and stable usage order while merging the
- * same model selected by multiple nodes.
- */
 export function extractTemplateModelRequirementDetails(
   workflow: FlattenableWorkflowGraph & { models?: unknown },
 ): readonly TemplateModelRequirementDetail[] {

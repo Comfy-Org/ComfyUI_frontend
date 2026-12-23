@@ -1,11 +1,6 @@
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import type { Locator, Page } from '@playwright/test'
 
-/**
- * The stepped cancellation dialog opened by Cancel plan: the reason survey,
- * the retention offer and its end states, then the confirmation. It opens on
- * top of Settings, so the root is scoped by its dialog key.
- */
 export class CancellationFlowDialog extends BaseDialog {
   readonly surveyHeading: Locator
   readonly continueCancellingButton: Locator

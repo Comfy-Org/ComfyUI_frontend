@@ -14,13 +14,6 @@ import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
-/**
- * Guards the writer/reader store contract behind the GLSL live preview: the
- * real customtext writer (useStringWidget), the real widgetValueStore, and the
- * real reader (useGLSLPreview) must agree on the widgetId. Regression for the
- * store-backed customtext write that #13851 fixed.
- */
-
 const SHADER = 'void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()

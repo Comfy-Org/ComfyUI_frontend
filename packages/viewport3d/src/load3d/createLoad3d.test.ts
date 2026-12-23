@@ -171,7 +171,6 @@ type FakeLoad3d = {
 
 function createContainer(): HTMLElement {
   const container = document.createElement('div')
-  // Stub appendChild — we only care that one was called, not what was attached.
   container.appendChild = vi.fn().mockReturnValue(container)
   return container
 }

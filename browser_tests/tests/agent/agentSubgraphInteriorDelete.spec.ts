@@ -220,7 +220,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25187#discussion_r4852996815
     test('a node another tab deletes inside the subgraph leaves this canvas', async ({
       page,
       agentFlagEnabled,
@@ -260,7 +259,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
     test('a node whose setup fails once is rebuilt once, set up and linked when the edit is retried', async ({
       page,
       agentFlagEnabled,

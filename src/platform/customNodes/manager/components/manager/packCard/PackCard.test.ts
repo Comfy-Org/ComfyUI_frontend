@@ -103,7 +103,7 @@ describe('PackCard', () => {
         isSelected: true,
       })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('.ring-3')).toBeInTheDocument()
     })
 
@@ -113,7 +113,7 @@ describe('PackCard', () => {
         isSelected: false,
       })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('.ring-3')).not.toBeInTheDocument()
     })
   })
@@ -122,9 +122,9 @@ describe('PackCard', () => {
     it('should render without errors', () => {
       const { container } = renderComponent({ nodePack: mockNodePack })
 
-      // oxlint-disable-next-line testing-library/no-node-access -- structural root element check
+      // oxlint-disable-next-line testing-library/no-node-access
       expect(container.firstElementChild).toBeInTheDocument()
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('.rounded-lg')).toBeInTheDocument()
     })
   })
@@ -157,7 +157,7 @@ describe('PackCard', () => {
         nodePack: packWithoutDescription,
       })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <p> has no implicit ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('p')).not.toBeInTheDocument()
     })
 
@@ -165,7 +165,7 @@ describe('PackCard', () => {
       const packWithoutAuthor = { ...mockNodePack, author: undefined }
       const { container } = renderComponent({ nodePack: packWithoutAuthor })
 
-      // oxlint-disable-next-line testing-library/no-node-access -- structural root element check
+      // oxlint-disable-next-line testing-library/no-node-access
       expect(container.firstElementChild).toBeInTheDocument()
     })
 
@@ -185,7 +185,7 @@ describe('PackCard', () => {
     it('should render PackBanner component', () => {
       const { container } = renderComponent({ nodePack: mockNodePack })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- stub component tag has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const banner = container.querySelector('pack-banner-stub')
       expect(banner).toBeInTheDocument()
     })
@@ -193,7 +193,7 @@ describe('PackCard', () => {
     it('should render PackVersionBadge component', () => {
       const { container } = renderComponent({ nodePack: mockNodePack })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- stub component tag has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const badge = container.querySelector('pack-version-badge-stub')
       expect(badge).toBeInTheDocument()
     })
@@ -201,7 +201,7 @@ describe('PackCard', () => {
     it('should render PackCardFooter component', () => {
       const { container } = renderComponent({ nodePack: mockNodePack })
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- stub component tag has no ARIA role
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const footer = container.querySelector('pack-card-footer-stub')
       expect(footer).toBeInTheDocument()
     })

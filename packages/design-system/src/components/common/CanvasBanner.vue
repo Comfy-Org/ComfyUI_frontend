@@ -2,7 +2,6 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { accent } = defineProps<{
-  /** Leading-edge color, e.g. `border-l-success`. */
   accent: string
 }>()
 </script>

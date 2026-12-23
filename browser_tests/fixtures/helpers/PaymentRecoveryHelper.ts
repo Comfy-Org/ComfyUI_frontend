@@ -44,7 +44,6 @@ export interface PaymentRecoveryScenario {
   billingNewUx: boolean
 }
 
-/** A workspace paused for a failed renewal, served from mocked billing routes. */
 export class PaymentRecoveryHelper {
   readonly portalRequests: PaymentPortalRequest[] = []
   readonly checkoutRequests: string[] = []
@@ -139,7 +138,6 @@ export class PaymentRecoveryHelper {
     await this.expectRunLocked()
   }
 
-  /** Waits until billing status and capabilities have both arrived, which lock the run button. */
   async expectRunLocked(): Promise<void> {
     await expect(
       this.page.getByTestId(TestIds.topbar.queueButtonIcon),
@@ -176,7 +174,6 @@ export class PaymentRecoveryHelper {
     })
   }
 
-  /** Asserts the click opened the portal home once and never the invoice's hosted page. */
   async expectOnlyPortalHomeOpened(): Promise<void> {
     await expect.poll(() => openedUrls(this.page)).toEqual([PAYMENT_PORTAL_URL])
     await expect(

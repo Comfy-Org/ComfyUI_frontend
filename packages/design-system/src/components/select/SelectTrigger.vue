@@ -12,9 +12,7 @@ const {
 } = defineProps<
   SelectTriggerProps & {
     class?: HTMLAttributes['class']
-    /** Trigger size: 'lg' (40px) or 'md' (32px) */
     size?: 'lg' | 'md'
-    /** Show invalid (destructive) border */
     invalid?: boolean
   }
 >()

@@ -12,7 +12,6 @@ test.describe('Workflows sidebar', () => {
   })
 
   test.beforeEach(async ({ comfyPage }) => {
-    // Open the sidebar
     const tab = comfyPage.menu.workflowsTab
     await tab.open()
   })
@@ -179,9 +178,7 @@ test.describe('Workflows sidebar', () => {
 
     const tab = comfyPage.menu.workflowsTab
     await tab.open()
-    // Switch to the parent folder
     await tab.getPersistedItem('foo').click()
-    // Switch to the nested workflow
     await tab.getPersistedItem('bar').click()
 
     const openedWorkflow = tab.getOpenedItem('foo/bar')
@@ -237,15 +234,12 @@ test.describe('Workflows sidebar', () => {
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
-    // Setup download listener before triggering the export
     const downloadPromise = comfyPage.page.waitForEvent('download')
     await comfyPage.menu.topbar.exportWorkflow('exported_default.json')
 
-    // Wait for the download and get the file content
     const download = await downloadPromise
     expect(download.suggestedFilename()).toBe('exported_default.json')
 
-    // Get the exported workflow content
     await expect
       .poll(() => comfyPage.workflow.getExportedWorkflow({ api: false }))
       .toBeDefined()
@@ -258,7 +252,6 @@ test.describe('Workflows sidebar', () => {
       comfyPage.page.getByRole('button', { name: '运行', exact: true }),
     ).toBeVisible()
 
-    // Compare the exported workflow with the original
     delete downloadedContent.id
     await expect
       .poll(async () => {
@@ -291,7 +284,6 @@ test.describe('Workflows sidebar', () => {
       .toBe(false)
 
     await comfyPage.menu.topbar.saveWorkflow('Unsaved Workflow')
-    // Should not trigger the overwrite dialog
     await expect
       .poll(() =>
         comfyPage.page.locator('.comfy-modal-content:visible').count(),
@@ -317,7 +309,6 @@ test.describe('Workflows sidebar', () => {
 
     await topbar.saveWorkflowAs('workflow1')
     await comfyPage.confirmDialog.click('overwrite')
-    // The old workflow1 should be deleted and the new one should be saved.
     await expect
       .poll(() => comfyPage.menu.workflowsTab.getOpenedWorkflowNames())
       .toEqual(['workflow2', 'workflow1'])
@@ -340,21 +331,16 @@ test.describe('Workflows sidebar', () => {
     )
     await expect(errorOverlay).toBeVisible()
 
-    // Dismiss the error overlay
     await errorOverlay.getByTestId(TestIds.dialogs.errorOverlayDismiss).click()
     await expect(errorOverlay).toBeHidden()
 
-    // Load blank workflow
     await comfyPage.menu.workflowsTab.open()
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
-    // Switch back to the missing_nodes workflow — overlay should NOT
-    // reappear (silent restore), but errors tab should have content
     await comfyPage.menu.workflowsTab.switchToWorkflow('missing_nodes')
 
     await expect(errorOverlay).toBeHidden()
 
-    // Errors tab should still show missing nodes after silent restore
     await openErrorsTab(comfyPage)
     await expect(
       comfyPage.page.getByTestId(TestIds.dialogs.missingNodePacksGroup),
@@ -470,19 +456,16 @@ test.describe('Workflows sidebar', () => {
 
     await comfyPage.menu.workflowsTab.open()
 
-    // Wait for workflow to appear in Browse section after sync
     const workflowItem =
       comfyPage.menu.workflowsTab.getPersistedItem('workflow1')
     await expect(workflowItem).toBeVisible()
 
     const nodeCount = await comfyPage.nodeOps.getGraphNodesCount()
 
-    // Get the bounding box of the canvas element
     const canvasBoundingBox = (await comfyPage.page
       .locator('#graph-canvas')
       .boundingBox())!
 
-    // Calculate the center position of the canvas
     const targetPosition = {
       x: canvasBoundingBox.x + canvasBoundingBox.width / 2,
       y: canvasBoundingBox.y + canvasBoundingBox.height / 2,
@@ -494,7 +477,6 @@ test.describe('Workflows sidebar', () => {
       { targetPosition },
     )
 
-    // Wait for nodes to be inserted after drag-drop with retryable assertion
     await comfyPage.expectNodeCount(nodeCount + defaultWorkflow.nodes.length)
   })
 

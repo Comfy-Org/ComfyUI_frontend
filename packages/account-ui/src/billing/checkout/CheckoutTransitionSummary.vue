@@ -39,11 +39,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The plan-change confirm's plan block: the plan switched to, when it takes
- * effect, and the credits it refills — with the "after that" heading a
- * scheduled change carries.
- */
 const {
   planName,
   heroPrice,

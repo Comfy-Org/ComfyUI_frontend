@@ -158,10 +158,6 @@ describe('useDowngradeToPersonal', () => {
     mockMembers.value = []
     vi.mocked(workspaceStore.removeMember).mockResolvedValue()
     vi.mocked(workspaceStore.fetchMembers).mockResolvedValue([])
-    // Once loaded (isInitialized true), subscription is never null in
-    // production — it's at least a FREE-tier record. Default to that
-    // loaded-and-active shape; tests that need "not loaded yet" set
-    // subscription back to null explicitly alongside isInitialized: false.
     mockSubscription.value = { isCancelled: false }
     mockIsInitialized.value = true
     mockPreviewSubscribe.mockResolvedValue({
@@ -358,9 +354,6 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('refuses to bill when the fresh preview cost no longer matches the confirmed charge', async () => {
-      // The user consented to $15.00; pricing moved to $20.00 before this
-      // fresh preview — billing on the new figure would charge an amount
-      // never actually shown to the user.
       mockSubscription.value = { isCancelled: true }
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
@@ -378,10 +371,6 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('refuses to remove members when a status refresh discovers a cancellation the cached read missed', async () => {
-      // Mirrors the previewDowngrade race: the subscription looked active at
-      // the time of the earlier preview, but was canceled before this
-      // confirm call. The pre-billing status refresh must catch it so
-      // members are never removed for a doomed request.
       mockSubscription.value = { isCancelled: false }
       vi.mocked(useBillingContext().fetchStatus).mockImplementation(() => {
         mockSubscription.value = { isCancelled: true }
@@ -432,8 +421,6 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('requires reactivation confirmation when subscription state has not loaded yet', async () => {
-      // isInitialized false means "canceled or not" is unknown; must not
-      // default to "not canceled" and skip disclosure.
       mockIsInitialized.value = false
       mockSubscription.value = null
       mockMembers.value = teamWithOwnerAnd('m1')
@@ -451,7 +438,6 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('does not require reactivation confirmation for a brand-new subscription even if cancelled', async () => {
-      // A `new_subscription` transition has nothing to reactivate.
       mockSubscription.value = { isCancelled: true }
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
@@ -474,9 +460,6 @@ describe('useDowngradeToPersonal', () => {
       )
     })
 
-    // Regression guard: isInitialized is aggregate (status + balance +
-    // plans). A balance/plans failure must not force reactivation onto an
-    // otherwise-valid, already-loaded, active subscription.
     it('removes members and subscribes without requiring reactivation when isInitialized is false but subscription status is loaded and active', async () => {
       mockIsInitialized.value = false
       mockSubscription.value = { isCancelled: false }
@@ -699,10 +682,6 @@ describe('useDowngradeToPersonal', () => {
       await downgradeToPersonal('founder-monthly')
 
       expect(windowOpen).not.toHaveBeenCalled()
-      // One poller, whichever rail the flag names: `subscribe` is already
-      // railed upstream in `useWorkspaceBilling`, and a rail subscribe settles
-      // before it returns, so a `pending_payment` here came off the legacy
-      // transport and this registration is its only one.
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-4',
@@ -1124,10 +1103,6 @@ describe('useDowngradeToPersonal', () => {
       expect(result.requiresReactivationConfirmation).toBe(false)
     })
 
-    // Regression guard: isInitialized only becomes true once status, balance,
-    // AND plans have all loaded — a balance/plans failure must not force
-    // reactivation onto an otherwise-valid, already-loaded, active
-    // subscription. Gate on status readiness (subscription !== null) instead.
     it('reports no reactivation requirement when isInitialized is false but subscription status is loaded and active', async () => {
       mockSubscription.value = { isCancelled: false }
       mockIsInitialized.value = false
@@ -1170,9 +1145,6 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('reports the cancellation discovered by refreshing status, not the stale cached read', async () => {
-      // The cached subscription (loaded earlier) still says "not canceled";
-      // the status refresh this call triggers is what discovers the
-      // cancellation, so the decision must reflect the refreshed value.
       mockSubscription.value = { isCancelled: false }
       vi.mocked(useBillingContext().fetchStatus).mockImplementation(() => {
         mockSubscription.value = { isCancelled: true }

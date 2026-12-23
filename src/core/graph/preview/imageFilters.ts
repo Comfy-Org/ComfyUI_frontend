@@ -1,4 +1,3 @@
-/** RGBA pixels in row order, as a canvas stores them. */
 export interface Pixels {
   readonly width: number
   readonly height: number
@@ -69,7 +68,6 @@ function transformFor(
 
 const approximateFilters = new Set(['quantize'])
 
-/** Whether the client renders this filter with these params exactly as the backend does. */
 export function rendersExactly(filter: string, params: Params): boolean {
   return (
     !approximateFilters.has(filter) &&
@@ -77,7 +75,6 @@ export function rendersExactly(filter: string, params: Params): boolean {
   )
 }
 
-/** The filter applied as the backend node applies it, or undefined when the client cannot render it with these params. */
 export function applyFilter(
   pixels: Pixels,
   filter: string,

@@ -10,11 +10,6 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import { useRootGraphCandidates } from '@/platform/workflowErrors/rootGraphCandidates'
 import { useApp } from '@/scripts/appInstance'
 
-/**
- * Missing model error state and interaction state.
- * Separated from executionErrorStore to keep domain boundaries clean.
- * The executionErrorStore composes from this store for aggregate error flags.
- */
 export const useMissingModelStore = defineStore('missingModel', () => {
   const candidates = useRootGraphCandidates<MissingModelCandidate>({
     onRemoved: clearInteractionStateOfUnlisted,
@@ -28,7 +23,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     )
   }
 
-  /** Candidates to display; `null` while the missing models warning is off. */
   function visibleMissingModelCandidatesFor(
     rootGraphId: RootGraphId,
   ): MissingModelCandidate[] | null {
@@ -45,7 +39,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     return visibleMissingModelCandidatesFor(rootGraphId)?.length ?? 0
   }
 
-  /** Execution ids carrying a visible missing model, including promoted sources. */
   function missingModelNodeIds(rootGraphId: RootGraphId): Set<string> {
     const ids = new Set<string>()
     for (const m of visibleMissingModelCandidatesFor(rootGraphId) ?? []) {

@@ -285,9 +285,6 @@ describe('useAgentWorkflowContext', () => {
     })
 
     it('withholds the draft of a document tab this page stopped following, whatever is bound now', () => {
-      // PM-2041: a chat switch left the tab unfollowed while the agent kept
-      // building; the next send carried the old canvas and the server seeded
-      // the document back to it.
       const tab = workflow('workflows/a.json', 'tab-a')
       markDocumentUnfollowed('cloud-a')
       const context = setup({

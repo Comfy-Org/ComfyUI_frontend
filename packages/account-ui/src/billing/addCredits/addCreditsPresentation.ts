@@ -88,7 +88,6 @@ export interface AddCreditsFooterCopy {
   readonly detail: string
 }
 
-/** A billing link's URL, or `true` when the host opens billing itself and the link is a button. */
 export type AddCreditsBillingLinkTarget = string | true
 
 export function primaryActionClass(ui: AddCreditsUi): string {
@@ -243,7 +242,6 @@ function notVerifiedFooter(
       }
 }
 
-/** True only when the served quote says Stripe adds tax at checkout. */
 export function taxAddedAtCheckout(
   quote: AddCreditsQuote | undefined,
 ): boolean {

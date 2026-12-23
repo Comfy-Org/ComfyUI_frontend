@@ -31,7 +31,6 @@ function installOpenRecorder() {
   }
 }
 
-/** Records each `window.open` destination on `<html data-opened-url>` instead of opening a tab. */
 export async function recordOpenedUrl(page: Page): Promise<void> {
   await page.addInitScript(installOpenRecorder)
 }
@@ -40,7 +39,6 @@ export async function allowPopups(page: Page): Promise<void> {
   await page.evaluate(installOpenRecorder)
 }
 
-/** Every `window.open` destination recorded since the page loaded, oldest first. */
 export async function openedUrls(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     JSON.parse(document.documentElement.dataset.openedUrls ?? '[]'),

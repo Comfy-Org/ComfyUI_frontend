@@ -86,7 +86,6 @@ function getLiftedErrorSourceTargets(
   )
 }
 
-/** The slot itself plus every interior source whose error was lifted onto it. */
 export function slotClearTargets(
   rootGraph: LGraph,
   surfaced: Record<string, NodeError> | null,
@@ -114,7 +113,6 @@ function getTargetRangeOptions(
   return fallback
 }
 
-/** Drops targets whose recorded range `value` still violates. */
 export function targetsBackInRange(
   nodeErrors: Record<string, NodeError>,
   targets: SlotNodeErrorClearTarget[],
@@ -145,7 +143,6 @@ function isTargetStillOutOfRange(
   return isValueStillOutOfRange(value, errors, options)
 }
 
-/** `nodeErrors` without the targets' errors when they are all simple; the same record when nothing clears. */
 export function withoutSimpleErrors(
   nodeErrors: Record<string, NodeError>,
   targets: { executionId: NodeExecutionId; slotName?: string }[],

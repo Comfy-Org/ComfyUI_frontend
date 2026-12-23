@@ -13,7 +13,6 @@ const KEY_STEPS: Partial<Record<string, number>> = {
   PageDown: -10,
 }
 
-/** Writes slider and key steps to `modelValue` snapped to the widget's round or step, and clamped to its range. */
 export function useSliderStepping(
   modelValue: Ref<number>,
   options: MaybeRefOrGetter<IWidgetOptions>,

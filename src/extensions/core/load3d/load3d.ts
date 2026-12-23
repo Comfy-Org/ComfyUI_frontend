@@ -41,7 +41,6 @@ import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type Matrix = number[][]
 
-/** Extra captures allowed when the scene changes mid-capture. */
 const MAX_STALE_CAPTURE_RETRIES = 2
 
 type Load3dPreviewOutput = NodeOutputWith<{

@@ -8,16 +8,6 @@ import {
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { api } from '@/scripts/api'
-/**
- * The drag half of the application-wide asset drag/drop contract.
- *
- * Every surface that lets a user drag an asset out of the assets panel writes
- * the same two flavors, so the drop side stays view-agnostic: the agent
- * composer accepts a drop by looking for {@link MIME_ASSET_INFO} in
- * `dataTransfer.types` alone, and the canvas loads the file from `text/uri-list`.
- * Keeping this in one place is what stops a view mode from silently shipping a
- * row that starts a drag carrying nothing.
- */
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import { parseUrl } from '@/utils/urlSafety'
 
@@ -54,16 +44,6 @@ function assetMediaSources(asset: AssetItem) {
   }
 }
 
-/**
- * Start a native drag carrying `asset`.
- *
- * Ctrl/Meta cancels the drag rather than carrying the asset: those modifiers
- * belong to panel selection (marquee, range select), and a native drag would
- * swallow the gesture.
- *
- * @param event The `dragstart` event from the dragged row or card
- * @param asset The asset that row or card renders, if it has one yet
- */
 export function startAssetDrag(
   event: DragEvent,
   asset: AssetItem | undefined,

@@ -153,7 +153,6 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
     await firstCategory.click()
     const firstContent = await dialog.contentArea.textContent()
 
-    // Find a different category to click
     const categoryCount = await dialog.categories.count()
     let switched = false
     for (let i = 1; i < categoryCount; i++) {
@@ -228,7 +227,6 @@ test.describe('Settings dialog', { tag: '@ui' }, () => {
 
       await select.click()
 
-      // Pick the option that is not the current value
       const targetValue = initialValue === 'Top' ? 'Disabled' : 'Top'
       const targetOption = comfyPage.page.getByRole('option', {
         name: targetValue,

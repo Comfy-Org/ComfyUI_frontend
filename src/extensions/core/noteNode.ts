@@ -49,7 +49,6 @@ export const noteNodeExtension: ComfyExtension = {
 
     NoteNode.category = 'utilities'
 
-    /** Markdown variant of NoteNode */
     class MarkdownNoteNode extends LGraphNode {
       static override title = 'Markdown Note'
 

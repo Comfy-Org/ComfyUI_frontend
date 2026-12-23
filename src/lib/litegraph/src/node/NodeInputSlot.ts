@@ -27,7 +27,7 @@ import { warnDeprecated } from '@/lib/litegraph/src/utils/feedback'
 export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
   alwaysVisible?: boolean
 
-  /** @deprecated Read-only compatibility view of the store-derived link id. */
+  /** @deprecated */
   get link(): LinkId | null {
     warnDeprecated(
       'input.link is deprecated. Read connectivity via node.isInputConnected(slot) / node.getInputLink(slot); mutate via node.connect() / node.disconnectInput().',
@@ -70,8 +70,6 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
     slot: OptionalProps<INodeInputSlot, 'boundingRect'>,
     node: LGraphNode,
   ) {
-    // Serialized inputs carry a legacy link mirror; strip it so the base
-    // ctor's Object.assign does not trip the deprecated setter above.
     const { link: _legacyLink, ...rest } = slot
     super(rest, node)
   }
@@ -121,11 +119,6 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
   }
 }
 
-/**
- * Module-local, not accessors: a getter-only property on the prototype would
- * collide with the base ctor's `Object.assign` for any serialized slot that
- * happens to carry the same key.
- */
 function indexOf(slot: NodeInputSlot): number {
   return slot.node.inputs.indexOf(slot)
 }

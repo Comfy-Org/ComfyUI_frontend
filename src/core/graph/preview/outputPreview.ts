@@ -66,5 +66,4 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
   return derived ?? executedPreview(output)
 }
 
-/** An output slot's preview: what its preview function derives from its inputs, else its executed result. */
 export const outputPreview = memoizeBySlot(derive)

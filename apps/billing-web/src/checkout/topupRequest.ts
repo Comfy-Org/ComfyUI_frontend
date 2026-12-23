@@ -18,7 +18,6 @@ import type { PayChoice } from '@/composables/useFullPageCheckout'
 
 const CARD_METHOD_TYPE = 'card'
 
-/** Where a hosted top-up checkout returns; billing-web's own neutral page. */
 export const TOPUP_RETURN_PATH = '/return/topup'
 
 interface AutoTopUpDefaultCard {
@@ -31,7 +30,6 @@ type AutoTopUpConsentCard =
   | { readonly kind: 'none' }
   | { readonly kind: 'unknown' }
 
-/** What a top-up link's auto top-up consent names: the rule, the monthly limit, and the card it charges. */
 export interface AutoTopUpConsent {
   readonly hostedCard?: 'save' | 'existing'
   readonly thresholdCredits: number
@@ -58,7 +56,6 @@ function consentCardOf(
     : { kind: 'unknown' }
 }
 
-/** `methods` is undefined until a saved-cards read succeeds. */
 export function autoTopUpConsentOf(
   choice: EntryAutoTopUp,
   ceilingCents: number | undefined,
@@ -73,7 +70,6 @@ export function autoTopUpConsentOf(
   }
 }
 
-/** The settings a hosted top-up sends; an absent limit stays absent, which the server stores as no limit. */
 export function topupAutoTopUpOf(
   choice: EntryAutoTopUp,
 ): TopupAutoTopUpSettings {
@@ -97,7 +93,6 @@ const STATUSLESS_ANSWERS: ReadonlySet<string> = new Set([
 const CONFLICT = 409
 const RATE_LIMITED = 429
 
-/** The top-up page's own link, so a bank check that leaves the page comes back to the same workspace, amount and purchase. */
 export function topupReturnUrl(
   arrival: BillingEntry,
   workspaceId: string | undefined,
@@ -123,7 +118,6 @@ export function topupReturnUrl(
   return built.status === 'ok' ? built.url.href : undefined
 }
 
-/** The one authority a pay-once top-up sends; a new method that is not a card has none. */
 export function interactivePaymentOf(
   choice: NonNullable<PayChoice>,
   returnUrl: string | undefined,
@@ -135,7 +129,6 @@ export function interactivePaymentOf(
   return { confirmationToken: choice.confirmationToken, returnUrl }
 }
 
-/** Whether a Pay names the held purchase: the same saved card, or the card form again with its card still typed in. */
 export function isSamePayment(
   held: InteractiveTopupPayment,
   next: InteractiveTopupPayment | undefined,
@@ -149,7 +142,6 @@ export function isSamePayment(
   return 'confirmationToken' in next && held.returnUrl === next.returnUrl
 }
 
-/** Whether the next Pay should use a new idempotency key. */
 export function settlesAttempt(result: TopupResult): boolean {
   if (result.status === 'ok' || result.status === 'declined') return true
   if (result.status === 'unsettled') return false
@@ -169,7 +161,6 @@ export function settlesAttempt(result: TopupResult): boolean {
   )
 }
 
-/** A pay-once Pay the server never answered for good is re-read under its held key, never shown a card. */
 export function interactiveVerdictOf(result: TopupResult): PayVerdict {
   if (result.status === 'unsettled') return rereads('unanswered')
   if (result.status !== 'error' || settlesAttempt(result))

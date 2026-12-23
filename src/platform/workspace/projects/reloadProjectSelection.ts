@@ -4,7 +4,6 @@ import type { ReloadProjectSelection } from '@/platform/workspace/deploymentSwit
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-/** Returns the active non-default project to restore across a deployment-switch reload, or null. */
 export function currentReloadProjectSelection(): ReloadProjectSelection | null {
   if (!getActivePinia()) return null
   const projectsStore = useProjectsStore()

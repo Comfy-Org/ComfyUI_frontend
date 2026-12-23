@@ -43,9 +43,6 @@ describe('useTurnstileGate', () => {
     expect(unavailable.value).toBe(false)
   })
 
-  // Regression coverage: the reset used to only run on the enabled->disabled
-  // transition, so state written while the widget was briefly disabled could
-  // survive into the next enabled widget instance.
   it('clears stale token/unavailable state when enabled turns back on', async () => {
     const enabled = ref(true)
     const { token, unavailable } = useTurnstileGate(enabled)

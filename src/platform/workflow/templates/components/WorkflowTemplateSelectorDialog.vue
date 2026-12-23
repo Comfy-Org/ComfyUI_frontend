@@ -159,7 +159,6 @@
       <div v-if="!isLoading && !activeDetail" class="px-6 pb-4 empty:hidden">
         <TemplateCatalogNotice />
       </div>
-      <!-- No Results State (only show when loaded and no results) -->
       <div
         v-if="
           !activeDetail &&
@@ -200,7 +199,6 @@
         </p>
       </div>
       <div v-else v-show="!activeDetail" class="px-6">
-        <!-- Title -->
         <span
           v-if="isLoading"
           class="inline-block h-8 w-48 animate-pulse rounded-sm bg-muted"
@@ -212,7 +210,6 @@
           :aria-label="$t('templateWorkflows.loading')"
         />
 
-        <!-- Template Cards Grid -->
         <div
           :key="templateListKey"
           :class="
@@ -224,7 +221,6 @@
           :aria-busy="serverView?.refreshing"
           data-testid="template-workflows-content"
         >
-          <!-- Loading Skeletons (show while loading initial data) -->
           <CardContainer
             v-for="n in isLoading ? 12 : 0"
             :key="`initial-skeleton-${n}`"
@@ -250,7 +246,6 @@
             </template>
           </CardContainer>
 
-          <!-- Actual Template Cards -->
           <CardContainer
             v-for="{ template, tags } in isLoading ? [] : displayTemplates"
             :key="template.name"
@@ -267,7 +262,6 @@
             <template #top>
               <CardTop ratio="square">
                 <template #default>
-                  <!-- Template Thumbnail -->
                   <TemplatePreview
                     :template="template"
                     :base-image-src="getBaseThumbnailSrc(template)"
@@ -395,7 +389,6 @@
             </template>
           </CardContainer>
 
-          <!-- Loading More Skeletons -->
           <CardContainer
             v-for="n in loadingMoreTemplates ? 6 : 0"
             :key="`skeleton-${n}`"
@@ -423,7 +416,6 @@
         </div>
       </div>
 
-      <!-- Load More Trigger -->
       <div
         v-if="!isLoading && canLoadMoreTemplates"
         v-show="!activeDetail"
@@ -435,7 +427,6 @@
         </div>
       </div>
 
-      <!-- Results Summary -->
       <div
         v-if="!isLoading"
         v-show="!activeDetail"
@@ -605,7 +596,6 @@ const {
   initialTemplate?: string
 }>()
 
-// Track session time for telemetry
 const sessionStartTime = ref<number>(0)
 const templateWasSelected = ref(false)
 const detailPreviewHovered = ref(false)
@@ -631,7 +621,6 @@ const handleClose = () => {
 
 const modalLayoutLabels = useModalLayoutLabels()
 
-// Workflow templates store and composable
 const workflowTemplatesStore = useWorkflowTemplatesStore()
 const {
   loadTemplates,
@@ -657,7 +646,6 @@ const getOverlayThumbnailSrc = (template: TemplateInfo) => {
   return getTemplateThumbnailUrl(template, sm, sm === 'default' ? '2' : '')
 }
 
-// Open tutorial in new tab
 const openTutorial = (template: TemplateInfo) => {
   if (template.tutorialUrl) {
     window.open(template.tutorialUrl, '_blank')
@@ -671,9 +659,7 @@ const sidebarItems = computed(
     serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates,
 )
 
-// Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
-  // Show skeleton navigation items while loading
   if (isLoading.value) {
     return [
       {
@@ -716,15 +702,12 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   return sidebarItems.value
 })
 
-// Get enhanced templates for better filtering
 const allTemplates = computed(() => {
   return workflowTemplatesStore.enhancedTemplates
 })
 
-// Navigation
 const selectedNavItem = ref<string | null>(initialCategory)
 
-// Filter templates based on selected navigation item
 const navigationFilteredTemplates = computed(() => {
   if (!selectedNavItem.value) {
     return allTemplates.value
@@ -779,11 +762,6 @@ const {
   telemetryMode: () => localTelemetryMode.value,
 })
 
-/**
- * Raw search input bound to the search box. The actual `searchQuery` consumed
- * by the filtering composable is only updated via `applySearchQuery` after the
- * debounce settles, keeping search/grid re-renders off the keystroke critical path.
- */
 const searchInput = ref(searchQuery.value)
 
 const serverBrowse = useServerTemplateBrowse(
@@ -810,10 +788,6 @@ const applySearchQuery = async (query: string) => {
   searchQuery.value = query
 }
 
-/**
- * Sync the visible search input when `searchQuery` is reset externally
- * (e.g. via the "Clear all filters" action).
- */
 watch(searchQuery, (value) => {
   if (value !== searchInput.value) searchInput.value = value
 })
@@ -850,11 +824,6 @@ function askAgentAboutSearch(): void {
     }),
   )
 }
-/**
- * Coordinates state between the selected navigation item and the sort order to
- * create deterministic, predictable behavior.
- * @param source The origin of the change ('nav' or 'sort').
- */
 const coordinateNavAndSort = (source: 'nav' | 'sort') => {
   const isPopularNav = selectedNavItem.value === 'popular'
 
@@ -869,19 +838,14 @@ const coordinateNavAndSort = (source: 'nav' | 'sort') => {
   }
 }
 
-// Watch for changes from the two sources ('nav' and 'sort') and trigger the coordinator.
 watch(selectedNavItem, () => coordinateNavAndSort('nav'), {
   immediate: selectedNavItem.value === 'popular',
 })
 watch(sortSelection, () => coordinateNavAndSort('sort'))
 
-// Convert between string array and object array for MultiSelect component
-// Only show selected items that exist in the current scope
 const toSelectOptions = (values: string[]): SelectOption[] =>
   values.map((value) => ({ name: value, value }))
 
-// active* hides out-of-scope model/use-case selections; availableRunsOn is
-// static so runs-on selections are always in scope and need no filtering.
 const selectedModelObjects = computed({
   get: () =>
     toSelectOptions(
@@ -924,14 +888,10 @@ const activeFilterCount = computed(
     selectedRunsOnObjects.value.length,
 )
 
-// Any filter chip or search query is set. Keyed off intent rather than the
-// result-count delta so the clear row still shows when a filter happens to
-// match every template (filteredCount === totalCount).
 const hasActiveFilters = computed(
   () => activeFilterCount.value > 0 || hasActiveQuery.value,
 )
 
-// UI state
 const mobileFiltersOpen = ref(false)
 const hoveredTemplate = ref<string | null>(null)
 const cardRefs = ref<HTMLElement[]>([])
@@ -982,13 +942,10 @@ let listScrollTop = 0
 const { resolveAvailability: resolveModelAvailability } =
   useTemplateModelAvailability()
 
-// Force re-render key for templates when sorting changes
 const templateListKey = ref(0)
 
-// Search text for model filter
 const modelSearchText = ref<string>('')
 
-// Filter options
 const modelOptions = computed(() =>
   (serverView.value?.models ?? availableModels.value).map((model) => ({
     name: model,
@@ -1010,7 +967,6 @@ const runsOnOptions = computed(() =>
   })),
 )
 
-// Filter labels
 const modelFilterLabel = computed(() => {
   if (selectedModelObjects.value.length === 0) {
     return t('templateWorkflows.modelFilter', 'Model Filter')
@@ -1108,7 +1064,6 @@ const filterControlBindings = computed(() => ({
   runsOnFilterLabel: runsOnFilterLabel.value,
 }))
 
-// Lazy pagination setup
 const loadTrigger = ref<HTMLElement | null>(null)
 const shouldUsePagination = computed(() => !searchQuery.value.trim())
 
@@ -1118,7 +1073,7 @@ const {
   hasMoreItems: hasMoreTemplates,
   loadNextPage,
   reset: resetPagination,
-} = useLazyPagination(filteredTemplates, { itemsPerPage: 24 }) // Load 24 items per page
+} = useLazyPagination(filteredTemplates, { itemsPerPage: 24 })
 
 const shownTemplates = computed(
   () => serverView.value?.templates ?? filteredTemplates.value,
@@ -1157,7 +1112,6 @@ useIntersectionObserver(loadTrigger, (entries) => {
   }
 })
 
-// Reset pagination when filters change
 watch(
   [
     filteredTemplates,
@@ -1177,7 +1131,6 @@ watch(
   },
 )
 
-// Methods
 function releasePreparedDetail() {
   const owned = preparedInFlight ?? activeDetail.value?.prepared ?? null
   preparedInFlight = null
@@ -1346,7 +1299,6 @@ const activeDetailGroups = computed<readonly TemplateDetailGroup[]>(() => {
   )
 })
 
-/** The rows this click would start. */
 const activeDetailModelDownloadCandidates = computed<
   readonly TemplateModelSetupRow[]
 >(() => {
@@ -1784,6 +1736,6 @@ onBeforeUnmount(() => {
   activeDetail.value?.modelSetup.rowDownloads.dispose()
   invalidateDetailWork()
   detailOrigin = null
-  cardRefs.value = [] // Release DOM refs
+  cardRefs.value = []
 })
 </script>

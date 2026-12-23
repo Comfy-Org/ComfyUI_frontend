@@ -165,12 +165,6 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   return cloned
 }
 
-/**
- * Removes serialized link ids from a node's slots, returning the id each input
- * referenced keyed by input name. Node `configure()` resolves those ids against
- * the destination graph's link map, which may hold unrelated links with the
- * same numeric ids.
- */
 export function detachSerializedLinks(
   nodeData: ISerialisedNode,
 ): Map<string, LinkId> {
@@ -263,7 +257,6 @@ interface RealignInputLinkSlotsOptions {
   reportRejected?: boolean
 }
 
-/** Realigns links by serialized input name and replays moved connections. */
 export function realignInputLinkSlots(
   graph: LGraph,
   nodesData: Iterable<

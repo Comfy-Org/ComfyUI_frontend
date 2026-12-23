@@ -1,17 +1,13 @@
-/** Hero carousel media on media.comfy.org (gs://comfy-org-videos/website/cloud/onboarding). */
 const HERO_MEDIA = 'https://media.comfy.org/website/cloud/onboarding'
 
-/** Resolves to an `icon-[comfy--*]` class, all safelisted in the design system. */
 type Provider = 'gemini' | 'openai' | 'kling' | 'bytedance'
 
 export interface HeroSlide {
   readonly id: string
-  /** Model name — a proper noun, deliberately not an i18n key. */
   readonly title: string
   readonly provider: Provider
   readonly src: string
   readonly poster: string
-  /** Must match the served file: a wrong type makes the browser skip the source. */
   readonly mimeType: string
 }
 

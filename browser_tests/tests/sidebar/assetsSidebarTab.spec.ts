@@ -109,8 +109,6 @@ const previewableCountJob = createRouteMockJob({
   previewable_outputs_count: 2,
 })
 
-// outputs_count (3) also counts the non-previewable "latents" file below;
-// previewable_outputs_count (2) counts only what the expanded view renders.
 const previewableCountJobDetail: JobDetail = {
   ...previewableCountJob,
   outputs: {
@@ -600,8 +598,6 @@ test.describe('FE-910 marquee selection and select all', () => {
     assert(header, 'panel header or asset card has no layout box')
     assert(beta, 'panel header or asset card has no layout box')
 
-    // Begin the rubber-band in the header (above the grid), then drag down
-    // across both cards.
     await page.mouse.move(header.x + 24, header.y + 20)
     await page.mouse.down()
     await page.mouse.move(beta.x + 8, beta.y + beta.height - 8, { steps: 14 })
@@ -622,7 +618,6 @@ test.describe('FE-910 marquee selection and select all', () => {
     const viewport = page.viewportSize()
     assert(viewport, 'viewport size is unavailable')
 
-    // Hover the canvas (not the panel); Ctrl/Cmd+A must yield to the canvas.
     await page.mouse.move(viewport.width - 100, viewport.height / 2)
     await page.keyboard.press('ControlOrMeta+a')
 
@@ -643,7 +638,6 @@ test.describe('FE-910 marquee selection and select all', () => {
     const beta = await tab.getAssetCardByName('beta').boundingBox()
     assert(beta, 'beta card has no layout box')
 
-    // Hold a modifier so the marquee is additive, then rubber-band over beta.
     await page.keyboard.down('Control')
     await page.mouse.move(beta.x + 12, beta.y + 12)
     await page.mouse.down()
@@ -671,7 +665,6 @@ test.describe('FE-910 marquee selection and select all', () => {
     const beta = await tab.getAssetCardByName('beta').boundingBox()
     assert(beta, 'beta card has no layout box')
 
-    // Ctrl+Shift makes the marquee subtractive: rubber-band over beta only.
     await page.keyboard.down('Control')
     await page.keyboard.down('Shift')
     await page.mouse.move(beta.x + 12, beta.y + 12)
@@ -704,7 +697,6 @@ test.describe('FE-910 marquee selection and select all', () => {
     assert(alpha, 'asset cards have no layout box')
     assert(beta, 'asset cards have no layout box')
 
-    // Ctrl bypasses card drag, so a press that begins on a card rubber-bands.
     await page.keyboard.down('Control')
     await page.mouse.move(alpha.x + alpha.width / 2, alpha.y + alpha.height / 2)
     await page.mouse.down()

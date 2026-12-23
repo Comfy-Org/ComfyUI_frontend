@@ -1,9 +1,6 @@
 import { userSelectPageFixture as test } from '@e2e/fixtures/UserSelectPage'
 import { expect } from '@playwright/test'
 
-/**
- * Expects ComfyUI backend to be launched with `--multi-user` flag.
- */
 test.describe('User Select View', { tag: '@settings' }, () => {
   test.beforeEach(async ({ userSelectPage, page }) => {
     await page.goto(userSelectPage.url)

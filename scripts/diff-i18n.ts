@@ -11,14 +11,12 @@ import { dirname, join } from 'path'
 import type { LocaleData } from './i18n-types'
 import { isNestedLocaleData } from './i18n-types'
 
-// Ensure directories exist
 function ensureDir(dir: string) {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true })
   }
 }
 
-// Read JSON file
 function readJsonFile(path: string) {
   try {
     return JSON.parse(readFileSync(path, 'utf-8'))
@@ -27,7 +25,6 @@ function readJsonFile(path: string) {
   }
 }
 
-// Get all JSON files recursively
 function getAllJsonFiles(dir: string): string[] {
   const files: string[] = []
   const items = readdirSync(dir, { withFileTypes: true })
@@ -43,7 +40,6 @@ function getAllJsonFiles(dir: string): string[] {
   return files
 }
 
-// Find additions in new object compared to base
 function findAdditions(base: LocaleData, updated: LocaleData): LocaleData {
   const additions: LocaleData = {}
 
@@ -66,7 +62,6 @@ function findAdditions(base: LocaleData, updated: LocaleData): LocaleData {
   return additions
 }
 
-// Capture command
 function capture(srcLocaleDir: string, tempBaseDir: string) {
   ensureDir(tempBaseDir)
   const files = getAllJsonFiles(srcLocaleDir)
@@ -80,7 +75,6 @@ function capture(srcLocaleDir: string, tempBaseDir: string) {
   console.warn('Captured current locale files to temp/base/')
 }
 
-// Diff command
 function diff(srcLocaleDir: string, tempBaseDir: string, tempDiffDir: string) {
   ensureDir(tempDiffDir)
   const files = getAllJsonFiles(srcLocaleDir)
@@ -102,7 +96,6 @@ function diff(srcLocaleDir: string, tempBaseDir: string, tempDiffDir: string) {
   }
 }
 
-// Command handling
 const command = process.argv[2]
 const SRC_LOCALE_DIR = 'src/locales'
 const TEMP_BASE_DIR = 'temp/base'
@@ -116,7 +109,6 @@ switch (command) {
     diff(SRC_LOCALE_DIR, TEMP_BASE_DIR, TEMP_DIFF_DIR)
     break
   case 'clean':
-    // Remove temp directory recursively
     if (existsSync('temp')) {
       rmSync('temp', { recursive: true, force: true })
       console.warn('Removed temp directory')

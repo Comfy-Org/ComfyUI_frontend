@@ -344,11 +344,9 @@ describe('subgraphUtils', () => {
       const subgraph1 = createTestSubgraph({ name: 'Level 1' })
       const subgraph2 = createTestSubgraph({ name: 'Level 2' })
 
-      // Add subgraph1 node to root
       const node1 = createTestSubgraphNode(subgraph1)
       rootGraph.add(node1)
 
-      // Add subgraph2 node inside subgraph1
       const node2 = createTestSubgraphNode(subgraph2)
       subgraph1.add(node2)
 
@@ -368,20 +366,18 @@ describe('subgraphUtils', () => {
       const subgraph1 = createTestSubgraph({ name: 'Subgraph 1' })
       const subgraph2 = createTestSubgraph({ name: 'Subgraph 2' })
 
-      // Add both subgraph nodes
       const node1 = createTestSubgraphNode(subgraph1)
       const node2 = createTestSubgraphNode(subgraph2)
 
       rootGraph.add(node1)
       rootGraph.add(node2)
 
-      // Only register subgraph1
       const registry = new Map<UUID, LGraph>([[subgraph1.id, subgraph1]])
 
       const result = findUsedSubgraphIds(rootGraph, registry)
       expect(result.size).toBe(2)
       expect(result.has(subgraph1.id)).toBe(true)
-      expect(result.has(subgraph2.id)).toBe(true) // Still found, just can't recurse into it
+      expect(result.has(subgraph2.id)).toBe(true)
     })
   })
 })

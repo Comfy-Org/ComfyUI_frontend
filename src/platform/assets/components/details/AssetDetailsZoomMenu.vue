@@ -42,7 +42,6 @@ import { MAX_IMAGE_ZOOM } from '@/platform/assets/composables/useImageZoom'
 const ZOOM_LEVELS = [0.5, 1, 2]
 
 const { scale, disabled = false } = defineProps<{
-  /** The zoom as a ratio of the image's own size; `null` while it fits the view. */
   scale: number | null
   disabled?: boolean
 }>()

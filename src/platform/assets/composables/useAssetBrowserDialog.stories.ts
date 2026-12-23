@@ -4,7 +4,6 @@ import { ref } from 'vue'
 import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vue'
 import { mockAssets } from '@/platform/assets/fixtures/ui-mock-assets'
 
-// Component that simulates the useAssetBrowserDialog functionality with working close
 const DialogDemoComponent = {
   components: { AssetBrowserModal },
   setup() {
@@ -30,7 +29,7 @@ const DialogDemoComponent = {
 
     const handleAssetSelected = (assetPath: string) => {
       alert(`Selected asset: ${assetPath}`)
-      isDialogOpen.value = false // Auto-close like the real composable
+      isDialogOpen.value = false
     }
 
     const handleOpenWithCurrentValue = () => {

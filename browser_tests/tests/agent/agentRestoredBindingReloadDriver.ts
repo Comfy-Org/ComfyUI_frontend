@@ -9,10 +9,6 @@ import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentAp
 
 const PANEL_MOUNT_TIMEOUT = 30_000
 
-/**
- * Drives the stored-transcript reload path this spec pins. It lives beside the spec rather than in
- * the shared conversation fixture because it has exactly one caller.
- */
 export class RestoredBindingReloadDriver {
   private restoredAssistantText = 'Done.'
 
@@ -21,7 +17,6 @@ export class RestoredBindingReloadDriver {
     private readonly agentConversation: AgentConversationHarness,
   ) {}
 
-  /** Serve this thread a stored transcript naming its bound workflow, as the service does once a turn has run. */
   async persistThreadTranscript(assistantText = 'Done.'): Promise<void> {
     this.restoredAssistantText = assistantText
     const { conversation } = this.agentConversation
@@ -30,7 +25,6 @@ export class RestoredBindingReloadDriver {
     await this.page.route('**/api/agent/threads/*/messages', (route) => {
       const request = route.request()
       if (request.method() !== 'GET') return route.fallback()
-      // The thread the panel asks for, so the transcript is stored against whatever id it restored.
       const threadId = /\/threads\/([^/]+)\/messages$/.exec(
         new URL(request.url()).pathname,
       )?.[1]
@@ -61,7 +55,6 @@ export class RestoredBindingReloadDriver {
     })
   }
 
-  /** Reload, then wait for the stored transcript to restore `workflowName` as the target. */
   async reloadIntoRestoredTarget(workflowName: string): Promise<void> {
     const { panel } = this.agentConversation
     await this.page.reload({ waitUntil: 'domcontentloaded' })
@@ -78,7 +71,6 @@ export class RestoredBindingReloadDriver {
     )
   }
 
-  /** The widget values `nodeId` carries in the draft of the next posted message. */
   async nextPostedDraftWidgetValues(nodeId: number): Promise<unknown[]> {
     const request = await this.page.waitForRequest(
       (candidate) =>

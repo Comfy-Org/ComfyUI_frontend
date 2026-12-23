@@ -32,7 +32,6 @@ export interface SlotLayout {
   bounds: Bounds
 }
 
-/** A slot's measured hit area relative to its owner, centered on the link anchor. */
 export interface SlotOffset {
   index: SlotIndex
   type: SlotDirection

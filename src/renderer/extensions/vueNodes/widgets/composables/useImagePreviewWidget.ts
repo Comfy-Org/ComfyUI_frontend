@@ -11,19 +11,6 @@ import { calculateImageGrid } from '@/scripts/ui/imagePreview'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { is_all_same_aspect_ratio } from '@/utils/imageUtil'
 
-/**
- * Workaround for Chrome GPU bug:
- * When Chrome is maximized with GPU acceleration and high DPR, calling
- * drawImage(canvas) + drawImage(img) in the same frame causes severe
- * performance degradation (FPS drops to 2-10, memory spikes ~18GB).
- *
- * Solution: Defer image rendering using queueMicrotask to separate
- * the two drawImage calls into different tasks.
- *
- * Note: As tested, requestAnimationFrame delays rendering to the next frame,
- * causing visible image flickering. queueMicrotask executes within the same
- * frame, avoiding flicker while still separating the drawImage calls.
- */
 let deferredImageRenders: Array<() => void> = []
 let deferredRenderScheduled = false
 
@@ -67,8 +54,6 @@ function renderUploadSpinner(
   ctx.stroke()
   ctx.restore()
 
-  // Schedule next frame to keep spinner animating continuously.
-  // Only runs while node.isUploading is true (checked by caller).
   node.graph?.setDirtyCanvas(true)
 }
 
@@ -103,7 +88,6 @@ const renderPreview = (
   let { imageIndex } = node
   const numImages = imgs.length
   if (numImages === 1 && !imageIndex) {
-    // This skips the thumbnail render section below
     node.imageIndex = imageIndex = 0
   }
 
@@ -114,7 +98,6 @@ const renderPreview = (
   const dh = computedHeight ? computedHeight - IMAGE_TEXT_SIZE_TEXT_HEIGHT : 0
 
   if (imageIndex == null) {
-    // No image selected; draw thumbnails of all
     let cellWidth: number
     let cellHeight: number
     let shiftX: number
@@ -123,9 +106,7 @@ const renderPreview = (
 
     const compact_mode = is_all_same_aspect_ratio(imgs)
     if (!compact_mode) {
-      // use rectangle cell style and border line
       cell_padding = 2
-      // Prevent infinite canvas2d scale-up
       const largestDimension = imgs.reduce(
         (acc, current) =>
           Math.max(acc, current.naturalWidth, current.naturalHeight),
@@ -192,7 +173,6 @@ const renderPreview = (
       const imgWidth = ratio * img.width
       const imgX = col * cellWidth + shiftX + (cellWidth - imgWidth) / 2
 
-      // Defer image rendering to work around Chrome GPU bug
       const transform = ctx.getTransform()
       const filter = ctx.filter
       const drawParams = {
@@ -220,7 +200,6 @@ const renderPreview = (
       scheduleDeferredImageRender()
 
       if (!compact_mode) {
-        // rectangle cell and border line style
         ctx.strokeStyle = '#8F8F8F'
         ctx.lineWidth = 1
         ctx.strokeRect(
@@ -241,7 +220,6 @@ const renderPreview = (
 
     return
   }
-  // Draw individual
   const img = imgs.at(imageIndex)
   if (!img) return
   let w = img.naturalWidth
@@ -257,7 +235,6 @@ const renderPreview = (
   const x = (dw - w) / 2
   const y = (dh - h) / 2 + shiftY
 
-  // Defer image rendering to work around Chrome GPU bug
   const transform = ctx.getTransform()
   deferredImageRenders.push(() => {
     if (!img.naturalWidth || !img.naturalHeight) return
@@ -268,7 +245,6 @@ const renderPreview = (
   })
   scheduleDeferredImageRender()
 
-  // Draw image size text below the image
   if (allowImageSizeDraw) {
     ctx.fillStyle = LiteGraph.NODE_TEXT_COLOR
     ctx.textAlign = 'center'
@@ -355,13 +331,11 @@ class ImagePreviewWidget extends BaseWidget {
       name,
       options,
       type: 'custom',
-      /** Dummy value to satisfy type requirements. */
       value: '',
       y: 0,
     }
     super(widget, node)
 
-    // Don't serialize the widget value
     this.serialize = false
   }
 
@@ -386,7 +360,6 @@ class ImagePreviewWidget extends BaseWidget {
       const { graph } = canvas
       canvas.emitBeforeChange()
       graph?.beforeChange()
-      // Ensure that dragging is properly cleaned up, on success or failure.
       pointer.finally = () => {
         canvas.isDragging = false
         graph?.afterChange()

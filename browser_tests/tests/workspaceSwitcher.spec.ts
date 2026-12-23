@@ -11,7 +11,6 @@ import { workspaceSwitcherTest as test } from '@e2e/fixtures/workspaceSwitcherFi
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-// text-sm rows render a single 20px line; a wrapped name is 40px+.
 const SINGLE_LINE_MAX_HEIGHT_PX = 28
 const FLYOUT_GAP_PX = 8
 const FLYOUT_WIDTH_PX = 256
@@ -530,7 +529,6 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
 
       await mockWorkspaceList(page, createManyWorkspacesResponse())
 
-      // Workspace list is fetched once on boot; reload to pick up the override.
       await comfyPage.workflow.reloadAndWaitForApp()
 
       await comfyPage.toast.closeToasts()
@@ -541,8 +539,6 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       await expect(list).toBeVisible()
       const offScreenRow = list.getByText(OFF_SCREEN_WORKSPACE_NAME)
 
-      // toBeInViewport() passes via window scroll too, so drive a real wheel
-      // scroll to assert the list itself scrolls.
       await expect(offScreenRow).not.toBeInViewport()
 
       await list.hover()

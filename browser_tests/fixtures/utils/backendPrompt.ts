@@ -4,7 +4,6 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 type BackendPromptStatus = 'pending' | 'running' | 'finished' | 'unknown'
 
-/** Queues the active workflow on the real backend and returns its prompt id. */
 export async function queueBackendPrompt(
   comfyPage: ComfyPage,
 ): Promise<string> {
@@ -22,7 +21,6 @@ export async function queueBackendPrompt(
   return prompt_id
 }
 
-/** Reads where one prompt is on the real backend, ignoring every other prompt. */
 export async function backendPromptStatus(
   comfyPage: ComfyPage,
   promptId: string,
@@ -42,7 +40,6 @@ export async function backendPromptStatus(
   return promptId in history ? 'finished' : 'unknown'
 }
 
-/** Lets the Emit Execution Warning node waiting for release in `promptId` continue. */
 export async function releaseExecutionWarning(
   comfyPage: ComfyPage,
   promptId: string,

@@ -59,7 +59,6 @@ function isRegisteredFor(node: LGraphNode, type: string): boolean {
   )
 }
 
-/** Scan the live graph for unregistered node types and build a full MissingNodeType list. */
 function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
   const missingNodeTypes: MissingNodeType[] = []
 
@@ -90,7 +89,6 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
   return missingNodeTypes
 }
 
-/** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
   const rootGraphId = toRootGraphId(rootGraph.id)
@@ -107,7 +105,6 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
     useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
 }
 
-/** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
 export function refreshMissingNodeReplacements(): void {
   useMissingNodesErrorStore().updateEveryMissingNodeType(withCurrentReplacement)
   for (const workflow of useWorkflowStore().openWorkflows) {

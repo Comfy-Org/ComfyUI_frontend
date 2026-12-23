@@ -34,7 +34,6 @@ import type { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 
 type WorkflowContext = ReturnType<typeof useAgentWorkflowContext>
 
-/** Renderer capabilities the composition root injects. */
 interface AgentDocumentSyncRendererPort {
   hasCanvas(): boolean
   withRemoteActor: NonNullable<LiveGraphApplierDeps['withRemoteActor']>
@@ -57,11 +56,6 @@ interface AgentDocumentSyncOptions {
   openWorkflowsHoldingNode: WorkflowContext['openWorkflowsHoldingNode']
 }
 
-/**
- * Installs the Agent panel as the live consumer of the workflow document's
- * follower session and gates canvas confirmation on its status. See
- * `docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md`.
- */
 export function useAgentDocumentSync({
   transport,
   renderer,

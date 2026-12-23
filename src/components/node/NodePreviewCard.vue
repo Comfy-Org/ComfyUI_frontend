@@ -14,14 +14,11 @@
       </div>
     </div>
 
-    <!-- Content Section -->
     <div class="flex flex-col gap-2 p-3 pt-1">
-      <!-- Title -->
       <h3 class="m-0 text-xs font-semibold text-foreground">
         {{ nodeDef.display_name }}
       </h3>
 
-      <!-- Category Path -->
       <p
         v-if="showCategoryPath && nodeDef.category"
         class="-mt-1 truncate text-xs text-muted-foreground"
@@ -29,13 +26,11 @@
         {{ categoryPath }}
       </p>
 
-      <!-- Badges -->
       <div class="flex flex-wrap gap-2 overflow-hidden empty:hidden">
         <NodePricingBadge class="max-w-full truncate" :node-def="nodeDef" />
         <NodeProviderBadge :node-def="nodeDef" />
       </div>
 
-      <!-- Description -->
       <p
         v-if="nodeDef.description"
         class="m-0 max-h-[30vh] overflow-y-auto text-2xs/normal font-normal text-muted-foreground"
@@ -43,13 +38,11 @@
         {{ nodeDef.description }}
       </p>
 
-      <!-- Divider -->
       <div
         v-if="(inputs.length > 0 || outputs.length > 0) && showInputsAndOutputs"
         class="border-t"
       />
 
-      <!-- Inputs Section -->
       <div
         v-if="inputs.length > 0 && showInputsAndOutputs"
         class="flex flex-col gap-1 text-2xs"
@@ -72,7 +65,6 @@
         </div>
       </div>
 
-      <!-- Outputs Section -->
       <div
         v-if="outputs.length > 0 && showInputsAndOutputs"
         class="flex flex-col gap-1 text-2xs"

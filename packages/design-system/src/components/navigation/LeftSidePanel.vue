@@ -57,7 +57,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | null]
 }>()
 
-// Track collapsed state for each group
 const collapsedGroups = ref<Record<string, boolean>>({})
 
 const getFirstItemId = () => {

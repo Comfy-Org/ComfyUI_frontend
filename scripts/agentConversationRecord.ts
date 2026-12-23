@@ -1,8 +1,5 @@
 #!/usr/bin/env tsx
 
-// The assembler reaches into src/ for the frame schemas, and that graph reads
-// Vite defines (__DISTRIBUTION__ via reportError). tsx is not Vite, so the shim
-// has to run before those modules evaluate.
 import './vite-define-shim'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -57,7 +54,6 @@ const zEnv = z.object({
 
 const zSeedAck = zAgentTurnAccepted.required({ workflow_id: true })
 
-// The socket carries frames without a data object; the replay union does not.
 const zSocketFrame = z
   .object({
     type: z.string(),
@@ -81,7 +77,6 @@ const sha256OfFile = (path: string): string => sha256(readFileSync(path))
 const writeJson = (path: string, value: unknown): void =>
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 
-// A draft plus every tool result can pass Node's 1 MiB default.
 const ROWS_MAX_BYTES = 64 * 1024 * 1024
 const ROWS_TIMEOUT_MS = 60_000
 
@@ -131,7 +126,6 @@ function openStream(
     raw.stream_closed = true
   })
   child.on('exit', () => (raw.stream_closed = true))
-  // redis-cli off a tty prints subscribe/message envelopes one line at a time.
   let buffered = ''
   let pending = 0
   child.stdout.on('data', (chunk: string) => {
@@ -188,7 +182,6 @@ async function recordTurns(
     return { status: response.status, body: body.data ?? null }
   }
 
-  // The panel's own stop button posts this and expects a 202.
   const postCancel = async (
     thread: string,
     messageId: string,
@@ -250,7 +243,6 @@ async function recordTurns(
     if (!raw.saw_stream)
       refuse(`frame source did not open: ${raw.frame_source}`)
 
-    // Turn A mints and seeds the workflow; it is thrown away, not recorded.
     const seedTurn = await postTurn('new', {
       content:
         'Hello. Please do nothing to the workflow yet; just acknowledge.',

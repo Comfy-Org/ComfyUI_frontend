@@ -13,7 +13,6 @@ export function findWorkflowOwningRootGraph(
   )
 }
 
-/** The app's root graph or an open workflow's graph whose ID is `rootGraphId`. */
 export function findLiveRootGraph(
   rootGraphId: RootGraphId,
 ): LGraph | undefined {

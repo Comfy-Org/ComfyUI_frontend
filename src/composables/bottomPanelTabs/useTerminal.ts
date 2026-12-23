@@ -19,13 +19,11 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
   terminal.loadAddon(fitAddon)
 
   terminal.attachCustomKeyEventHandler((event) => {
-    // Allow default browser copy/paste handling
     if (
       event.type === 'keydown' &&
       (event.ctrlKey || event.metaKey) &&
       ((event.key === 'c' && terminal.hasSelection()) || event.key === 'v')
     ) {
-      // TODO: Deselect text after copy/paste; use IPC.
       return false
     }
     return true
@@ -67,7 +65,6 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
 
       const ensureValidCols = (cols: number | undefined): number => {
         if (cols == null || isNaN(cols)) {
-          // Sometimes this is NaN if so, estimate.
           return (root.value?.clientWidth ?? 80) / 8
         }
         return cols
@@ -75,7 +72,6 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
 
       const resize = () => {
         const dims = fitAddon.proposeDimensions()
-        // Sometimes propose returns NaN, so we may need to estimate.
         terminal.resize(
           Math.max(
             autoCols ? ensureValidCols(dims?.cols) : terminal.cols,

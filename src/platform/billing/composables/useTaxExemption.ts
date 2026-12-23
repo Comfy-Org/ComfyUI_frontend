@@ -24,7 +24,6 @@ const LOST_RESPONSE: ReadonlySet<TaxExemptionUploadFailure> = new Set([
   'unexpected_response',
 ])
 
-/** The active workspace's tax exemption certificate as served, hidden when not eligible, and its upload. */
 export function useTaxExemption(port: TaxExemptionPort) {
   const { t } = useI18n()
   const toast = useToast()

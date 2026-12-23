@@ -2460,7 +2460,6 @@ describe('ChangeTracker', () => {
 
     it('reports once and returns false when a state has no nodes array', () => {
       const state = createState(1)
-      // Truncated JSON can arrive without a nodes array at runtime.
       const withoutNodes = Object.assign(structuredClone(state), {
         nodes: undefined as never,
       })

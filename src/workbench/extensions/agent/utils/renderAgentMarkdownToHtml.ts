@@ -19,7 +19,6 @@ class DoubleTildeTokenizer extends Tokenizer {
   }
 }
 
-/** Lexes agent reply markdown, where a single `~` means "about". */
 export function lexAgentMarkdown(markdown: string): TokensList {
   return marked.lexer(markdown, {
     ...marked.defaults,
@@ -27,7 +26,6 @@ export function lexAgentMarkdown(markdown: string): TokensList {
   })
 }
 
-/** Renders agent reply markdown, striking out only `~~text~~`. */
 export function renderAgentMarkdownToHtml(
   markdown: string,
   baseUrl?: string,

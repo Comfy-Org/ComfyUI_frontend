@@ -93,7 +93,6 @@ export function useTemplateWorkflows() {
   const dialogStore = useDialogStore()
   const { trackFeatureUsed } = useSurveyFeatureTracking('example-workflows')
 
-  // State
   const selectedTemplate = ref<WorkflowTemplates | null>(null)
   let ownedLoadController: AbortController | undefined
   const loadingTemplateId = computed(
@@ -103,15 +102,11 @@ export function useTemplateWorkflows() {
     workflowTemplatesStore.cancelTemplateLoad(ownedLoadController)
   })
 
-  // Computed
   const isTemplatesLoaded = computed(() => workflowTemplatesStore.isLoaded)
   const allTemplateGroups = computed<TemplateGroup[]>(
     () => workflowTemplatesStore.groupedTemplates,
   )
 
-  /**
-   * Loads all template workflows from the API
-   */
   const loadTemplates = async () => {
     if (!workflowTemplatesStore.isLoaded) {
       await workflowTemplatesStore.loadWorkflowTemplates()
@@ -119,9 +114,6 @@ export function useTemplateWorkflows() {
     return workflowTemplatesStore.isLoaded
   }
 
-  /**
-   * Selects the first template category as default
-   */
   const selectFirstTemplateCategory = () => {
     if (allTemplateGroups.value.length > 0) {
       const firstCategory = allTemplateGroups.value[0].modules[0]
@@ -129,9 +121,6 @@ export function useTemplateWorkflows() {
     }
   }
 
-  /**
-   * Selects a template category
-   */
   const selectTemplateCategory = (category: WorkflowTemplates | null) => {
     selectedTemplate.value = category
     return category !== null
@@ -156,9 +145,6 @@ export function useTemplateWorkflows() {
     return `${basePath}${indexSuffix}.${template.mediaSubtype}`
   }
 
-  /**
-   * Gets formatted template title
-   */
   const getTemplateTitle = (template: TemplateInfo, sourceModule: string) => {
     const fallback = template.title ?? template.name
     return sourceModule === 'default'
@@ -166,9 +152,6 @@ export function useTemplateWorkflows() {
       : fallback
   }
 
-  /**
-   * Gets formatted template description
-   */
   const getTemplateDescription = (template: TemplateInfo) => {
     return (template.localizedDescription || template.description)
       .replace(/[-_]/g, ' ')
@@ -587,15 +570,12 @@ export function useTemplateWorkflows() {
   }
 
   return {
-    // State
     selectedTemplate,
     loadingTemplateId,
 
-    // Computed
     isTemplatesLoaded,
     allTemplateGroups,
 
-    // Methods
     loadTemplates,
     selectFirstTemplateCategory,
     selectTemplateCategory,

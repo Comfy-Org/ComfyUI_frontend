@@ -75,7 +75,6 @@ test.describe('Queue overlay', () => {
     const toggle = comfyPage.page.getByTestId(TestIds.queue.overlayToggle)
     await toggle.click()
 
-    // Expanded overlay should show job items
     await expect(comfyPage.page.locator('[data-job-id]').first()).toBeVisible()
   })
 
@@ -195,8 +194,6 @@ test.describe('Queue overlay', () => {
 
   test.describe('View on a completed job', () => {
     test.beforeEach(async ({ jobsRoutes }) => {
-      // The overlay reads a 64-job page; the Assets sidebar reads the default
-      // page size, so serve the same history there too.
       await jobsRoutes.mockJobsHistory(MOCK_JOBS)
     })
 

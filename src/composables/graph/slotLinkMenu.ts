@@ -67,7 +67,6 @@ import type {
   SubMenuOption,
 } from '@/renderer/extensions/graphContextMenu/menuOption'
 
-/** Tells the user when taking over a name was refused or disconnected getters whose nodes refused the new source. */
 export function reportNameTakeover(takeover: NameTakeover): void {
   if (!takeover.ok) {
     useToast().error(t('g.error'), {
@@ -222,7 +221,6 @@ function picker(
 
 type SocketRef = { nodeId: NodeId; slot: number; direction: SlotDirection }
 
-/** How a slot's link section frames a node at the far end of the socket's links. */
 export interface SlotLinkOptionsHost {
   goTo: (socket: SocketRef, nodeId: NodeId) => void
 }
@@ -364,7 +362,6 @@ function linkOptions(
   ]
 }
 
-/** A slot's link section, shared by its action bar and context menus: go to the far ends, show or hide, disconnect, and connect by name. */
 export function getSlotLinkOptions(
   host: NameFieldHost,
   graph: LGraph,
@@ -473,7 +470,6 @@ function toCanvasMenu(
   })
 }
 
-/** The slot link section as classic canvas menu entries. */
 export function getSlotLinkCanvasMenu(
   canvas: NameFieldHost,
   graph: LGraph,

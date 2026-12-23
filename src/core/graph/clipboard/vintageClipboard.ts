@@ -83,7 +83,6 @@ export function deserializeIntoGraph(
   return createdNodes
 }
 
-/** Inserts legacy relative-index payloads, configuring nodes before graph attachment. */
 export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   if (!data) return
 

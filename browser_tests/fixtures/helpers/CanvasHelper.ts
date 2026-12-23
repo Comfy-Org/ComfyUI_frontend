@@ -146,22 +146,12 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
-  /**
-   * Convert a canvas-element-relative position to absolute page coordinates.
-   * Use with `page.mouse` APIs when Vue DOM overlays above the canvas would
-   * cause Playwright's actionability check to fail on the canvas locator.
-   */
   async toAbsolute(position: Position): Promise<Position> {
     const box = await this.canvas.boundingBox()
     if (!box) throw new Error('Canvas bounding box not available')
     return { x: box.x + position.x, y: box.y + position.y }
   }
 
-  /**
-   * Click at canvas-element-relative coordinates using `page.mouse.click()`.
-   * Bypasses Playwright's actionability checks on the canvas locator, which
-   * can fail when Vue-rendered DOM nodes overlay the `<canvas>` element.
-   */
   async mouseClickAt(
     position: Position,
     options?: {
@@ -182,9 +172,6 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
-  /**
-   * Double-click at canvas-element-relative coordinates using `page.mouse`.
-   */
   async mouseDblclickAt(position: Position): Promise<void> {
     const abs = await this.toAbsolute(position)
     await this.page.mouse.dblclick(abs.x, abs.y, { delay: 5 })
@@ -222,7 +209,6 @@ export class CanvasHelper {
     })
   }
 
-  /** The locator's rendered height in graph units, or a negative value while it has no box. */
   async graphHeightOf(locator: Locator): Promise<number> {
     return (await heightOf(locator)) / (await this.getScale())
   }
@@ -234,7 +220,6 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
-  /** Set the zoom and pan so the graph-space point sits at the canvas center. */
   async centerOn(scale: number, center: Position): Promise<void> {
     await this.page.evaluate(
       ([nextScale, { x, y }]) => {
@@ -471,10 +456,6 @@ export class CanvasHelper {
     return this.page.evaluate(() => window.LiteGraph!.NODE_TITLE_HEIGHT)
   }
 
-  /**
-   * Hold `Control+Shift` and drag from `from` to `to` using page-absolute
-   * coordinates.
-   */
   async ctrlShiftDrag(from: Position, to: Position): Promise<void> {
     await this.page.keyboard.down('Control')
     await this.page.keyboard.down('Shift')
@@ -483,7 +464,6 @@ export class CanvasHelper {
     await this.page.keyboard.up('Control')
   }
 
-  /** Hold `Shift` and drag from `from` to `to` using page-absolute coordinates. */
   async shiftDrag(from: Position, to: Position): Promise<void> {
     await this.page.keyboard.down('Shift')
     await this.dragAndDrop(from, to)
@@ -673,11 +653,6 @@ export class CanvasHelper {
     })
   }
 
-  /**
-   * Pan the canvas back and forth in a sweep pattern using middle-mouse drag.
-   * Each step advances one animation frame, giving per-frame measurement
-   * granularity for performance tests.
-   */
   async panSweep(options?: {
     steps?: number
     dx?: number
@@ -692,12 +667,10 @@ export class CanvasHelper {
     await this.page.mouse.move(centerX, centerY)
     await this.page.mouse.down({ button: 'middle' })
 
-    // Sweep forward
     for (let i = 0; i < steps; i++) {
       await this.page.mouse.move(centerX + i * dx, centerY + i * dy)
       await nextFrame(this.page)
     }
-    // Sweep back
     for (let i = steps; i > 0; i--) {
       await this.page.mouse.move(centerX + i * dx, centerY + i * dy)
       await nextFrame(this.page)

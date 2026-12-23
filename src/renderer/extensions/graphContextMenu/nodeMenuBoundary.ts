@@ -30,7 +30,6 @@ interface Presentation {
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
 const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
 
-/** Gives a legacy item a trailing icon in the Vue menu; the native menu ignores it. */
 export function setLegacyMenuTrailingIcon(
   item: IContextMenuValue,
   trailingIcon: string,
@@ -38,7 +37,6 @@ export function setLegacyMenuTrailingIcon(
   presentation.set(item, { trailingIcon })
 }
 
-/** Gives a legacy submenu a filter in the Vue menu; the native menu ignores it. */
 export function setLegacyMenuFilter(
   item: IContextMenuValue,
   filter: MenuItemFilter,
@@ -87,7 +85,6 @@ export function toLegacyNodeMenu(
   })
 }
 
-/** Projects a final legacy node menu into Vue items; callbacks run only when chosen. */
 export function projectNodeMenu(
   items: LegacyItems,
   node: LGraphNode | undefined,
@@ -95,7 +92,6 @@ export function projectNodeMenu(
   return projectLegacyMenu(items, { extra: node })
 }
 
-/** Projects any litegraph-built menu into Vue items; callbacks run only when chosen. */
 export function projectLegacyMenu(
   items: LegacyItems,
   menuOptions: IContextMenuOptions,

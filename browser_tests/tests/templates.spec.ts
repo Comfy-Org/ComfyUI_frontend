@@ -264,7 +264,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     const dialog = comfyPage.templatesDialog.filterByHeading('Modèles')
     await expect(dialog).toBeVisible()
 
-    // Validate that French-localized strings from the templates index are rendered
     await expect(
       dialog.getByRole('heading', { name: 'Modèles', exact: true }),
     ).toBeVisible()
@@ -272,7 +271,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       dialog.getByRole('button', { name: 'Tous les modèles', exact: true }),
     ).toBeVisible()
 
-    // Ensure the English fallback copy is not shown anywhere
     await expect(
       comfyPage.page.getByText('All Templates', { exact: true }),
     ).toHaveCount(0)
@@ -281,11 +279,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
   test('Falls back to English templates when locale file not found', async ({
     comfyPage,
   }) => {
-    // Pick a shipped LTR locale and simulate its template index returning 404.
-    // (Previously this test used 'de', but unsupported locales are now
-    // clamped to 'en' at boot so they never hit the template fallback path.
-    // 'fa' would also work but flips document.dir to rtl, which can leak
-    // into adjacent specs in the same worker.)
     const locale = 'tr'
 
     await comfyPage.page.route(
@@ -317,17 +310,12 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     expect(localeRequest.url()).toContain(`templates/index.${locale}.json`)
     expect(englishRequest.url()).toContain('templates/index.json')
 
-    // Assert on rendered content, not just the container — the container
-    // testid is present even when the dialog body is empty, which would let
-    // a regression where the fallback fetch succeeds but no cards render
-    // pass silently.
     await expect(comfyPage.templates.allTemplateCards.first()).toBeVisible()
   })
 
   test('template cards are dynamically sized and responsive', async ({
     comfyPage,
   }) => {
-    // Open templates dialog
     await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
     await comfyPage.templates.content.waitFor({ state: 'visible' })
 
@@ -340,20 +328,19 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
 
     await comfyPage.templates.expectMinimumCardCount(1)
     await expect(templateGrid).toBeVisible()
-    await expect(nav).toBeVisible() // Nav should be visible at desktop size
+    await expect(nav).toBeVisible()
 
     const mobileSize = { width: 640, height: 800 }
     await comfyPage.page.setViewportSize(mobileSize)
     await comfyPage.templates.expectMinimumCardCount(1)
     await expect(templateGrid).toBeVisible()
-    // Nav header is clipped by overflow-hidden parent at mobile size
     await expect(nav).not.toBeInViewport()
 
     const tabletSize = { width: 1024, height: 800 }
     await comfyPage.page.setViewportSize(tabletSize)
     await comfyPage.templates.expectMinimumCardCount(1)
     await expect(templateGrid).toBeVisible()
-    await expect(nav).toBeVisible() // Nav should be visible at tablet size
+    await expect(nav).toBeVisible()
   })
 
   test(
@@ -363,7 +350,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
       await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
       await expect(comfyPage.templates.content).toBeVisible()
 
-      // Selects collapse behind a toggle at narrow container widths
       await comfyPage.templatesDialog.openFilters()
 
       const sortBySelect = comfyPage.templatesDialog.getCombobox(/Sort/)
@@ -505,9 +491,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     const disclosure = tooltips.named('Upscale, Inpaint')
     const surface = tooltips.surface(disclosure)
 
-    // toBeVisible() misses occlusion; assert the bubble is the top element at
-    // its center so it can't regress behind the z-1702 dialog. Await the open
-    // state first so the hit-test doesn't race the enter animation.
     const expectOnTop = async () => {
       await expect(surface).toHaveAttribute('data-state', /-open$/)
       await expect
@@ -515,7 +498,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
           surface.evaluate((el) => {
             const r = el.getBoundingClientRect()
             if (r.width === 0 || r.height === 0) return false
-            // Tooltip content ignores the pointer; let the hit test see it.
             el.style.pointerEvents = 'auto'
             try {
               const top = document.elementFromPoint(
@@ -531,7 +513,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
         .toBe(true)
     }
 
-    // Hover reveals the hidden tags (and the bubble is not occluded).
     await overflow.hover()
     await expect(disclosure).toHaveText('Upscale, Inpaint')
     await expectOnTop()
@@ -544,7 +525,6 @@ test.describe('Templates', { tag: ['@slow', '@workflow'] }, () => {
     await comfyPage.page.keyboard.press('Escape')
     await expect(disclosure).toBeHidden()
 
-    // Tap/click reveals the hidden tags and must NOT load the workflow.
     await overflow.click()
     await expect(disclosure).toBeVisible()
     await expectOnTop()

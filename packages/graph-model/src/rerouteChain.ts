@@ -3,7 +3,6 @@ import type { RerouteId } from './rerouteId'
 
 /** The input or output slot that an incomplete reroute link is connected to. */
 export interface FloatingRerouteSlot {
-  /** Floating connection to an input or output */
   slotType: 'input' | 'output'
 }
 

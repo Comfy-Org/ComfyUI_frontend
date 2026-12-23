@@ -76,10 +76,8 @@ async function onCreate() {
   loading.value = true
   try {
     const name = workspaceName.value.trim()
-    // Call optional callback if provided
     await onConfirm?.(name)
     dialogStore.closeDialog({ key: 'create-workspace' })
-    // Create workspace and switch to it (triggers reload internally)
     await workspaceStore.createWorkspace(name)
   } catch (error) {
     console.error('[CreateWorkspaceDialog] Failed to create workspace:', error)

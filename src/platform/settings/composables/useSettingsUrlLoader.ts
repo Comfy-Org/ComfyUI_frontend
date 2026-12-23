@@ -19,14 +19,11 @@ const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
 
 const BILLING_PANEL: SettingPanelType = 'workspace'
 
-/** Opens the Settings panel a `?settings=` deep link names, keeping Plans &
- * Credits closed when the link's `?workspace=` was refused. */
 export function useSettingsUrlLoader() {
   const route = useRoute()
   const router = useRouter()
   const settingsDialog = useSettingsDialog()
 
-  /** Strips `?settings=` and resolves once the clean URL has landed. */
   async function loadSettingsFromUrl({ workspaceLinkRefused = false } = {}) {
     hydratePreservedQuery(NAMESPACE)
     const query =

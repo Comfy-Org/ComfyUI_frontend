@@ -6,14 +6,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type { reportError as reportErrorFn } from '@comfyorg/telemetry/reportError'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-/**
- * Composable-owned behavior only (plan 3.5's subscribe-robustness probes):
- * the bridge/client mechanics have their own suites
- * (followerSubscription.test.ts, docFrameClient.test.ts), so both are
- * module-mocked here and every assertion targets what the COMPOSABLE adds -
- * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
- * the frame-handler status surface, and total teardown.
- */
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
@@ -45,8 +37,6 @@ const bridgeState = (() => {
 
   class FakeBridge extends EventTarget {
     subscribe = vi.fn((workflowId: string) => {
-      // A bridge retargets its single subscription; concurrency is measured
-      // across bridge instances, not across its historical workflow ids.
       liveSubscriptions.set(this, new Set([workflowId]))
       maxLiveSubscriptions = Math.max(
         maxLiveSubscriptions,
@@ -486,7 +476,6 @@ describe('useAgentCrdtFollower', () => {
     vi.advanceTimersByTime(1)
     expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
 
-    // Six attempts is the budget: refusals beyond it schedule nothing.
     for (let attempt = 2; attempt < 6; attempt++) {
       dispatchFrame('doc_subscribed', { ok: false })
       vi.advanceTimersByTime(500 * 2 ** attempt)
@@ -504,8 +493,6 @@ describe('useAgentCrdtFollower', () => {
 
     dispatchFrame('doc_subscribed', { ok: false })
     dispatchFrame('doc_subscribed', { ok: true })
-    // Below the retry backoff's own delay: anything firing here would be
-    // FE-1901's refused-subscribe retry, not the PM-1405 catch-up probe.
     vi.advanceTimersByTime(499)
 
     expect(bridge().resubscribe).not.toHaveBeenCalled()
@@ -520,8 +507,6 @@ describe('useAgentCrdtFollower', () => {
     dispatchFrame('doc_subscribed', { ok: true })
     expect(status().connected).toBe(true)
 
-    // No catch-up doc_update ever arrives: the missing-catch-up probe should
-    // fire, not the full STALE_AFTER_MS heartbeat.
     vi.advanceTimersByTime(SUBSCRIBE_CATCHUP_GRACE_MS - 1)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
@@ -542,8 +527,6 @@ describe('useAgentCrdtFollower', () => {
       update: new Uint8Array(),
     })
 
-    // The catch-up landed just in time: the probe is disarmed and the
-    // channel now follows the full recency budget, not the short grace one.
     vi.advanceTimersByTime(STALE_AFTER_MS - 2)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
     vi.advanceTimersByTime(2)
@@ -987,8 +970,6 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('remembers a document it stopped following on a binding change until its catch-up applies', async () => {
-      // PM-2041: the binding moved to another chat while wf-1 was followed;
-      // the tab still shows wf-1's canvas, which can fall behind the document.
       const { unmount, workflowId } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
       dispatchFrame('doc_update', {
@@ -1066,8 +1047,6 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('does not remember a document a person wrote last', async () => {
-      // A cleared canvas whose deletes reached the document holds nothing
-      // the document lacks; its next draft must still be sent.
       const { unmount, workflowId } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 1 })
       dispatchFrame('doc_update', {
@@ -1615,10 +1594,6 @@ describe('useAgentCrdtFollower', () => {
   })
 
   it('FE-2158: one follower retargets across a tab switch and releases across remount', async () => {
-    // AgentPanelRoot.vue creates a SINGLE follower and drives it with the
-    // reactive boundWorkflowId / isBoundWorkflowActive. Exercising the switch
-    // as two mounted followers would leave a broken direct A-to-B retarget
-    // green, because no one follower would ever change workflow.
     const { unmount, workflowId, isTargetActive, status } =
       mountFollower('wf-a')
     expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a')
@@ -1631,15 +1606,11 @@ describe('useAgentCrdtFollower', () => {
     await nextTick()
     expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-b')
 
-    // A frame for the workflow this follower just left must be counted and
-    // dropped, never applied to the newly bound graph.
     dispatchFrame('doc_update', { workflowId: 'wf-a', seq: 99 })
     expect(status().outcomes.applied).toBe(0)
     expect(status().outcomes.skipped).toBeGreaterThan(0)
     expect(projectionState.applyFrame).not.toHaveBeenCalled()
 
-    // Control: the retarget really did bind B, so the filter above
-    // discriminated on workflow id rather than having gone silent.
     dispatchFrame('doc_update', { workflowId: 'wf-b', seq: 1 })
     expect(status().outcomes.applied).toBe(1)
     expect(projectionState.applyFrame).toHaveBeenCalledTimes(1)
@@ -1726,7 +1697,6 @@ describe('useAgentCrdtFollower', () => {
     dispatchFrame('doc_subscribed', { ok: true })
     setup.unmount()
     bridgeState.current = null
-    // Simulate sessionStorage cloned into a fresh tab: same docId, foreign nonce.
     writeRawRecord({ docId: 'wf-1', nonce: 'a-different-page-session' })
 
     const { unmount, status } = mountFollower(null)
@@ -1792,8 +1762,6 @@ describe('useAgentCrdtFollower', () => {
     vi.useFakeTimers()
     const setup = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true })
-    // The catch-up: clears the PM-1405 grace probe before it can fire, same
-    // as a healthy subscribe would in production.
     dispatchFrame('doc_update', {
       workflowId: 'wf-1',
       seq: 0,
@@ -1803,8 +1771,6 @@ describe('useAgentCrdtFollower', () => {
     const stampedAt = persistedRecord()?.expiresAt
     expect(stampedAt).toBeTypeOf('number')
 
-    // Six minutes of steady updates: past the 5-minute TTL, but the channel is
-    // healthy so the stale probe never fires and nothing resubscribes.
     for (let seq = 1; seq <= 18; seq++) {
       vi.advanceTimersByTime(20_000)
       dispatchFrame('doc_update', {
@@ -1957,9 +1923,6 @@ describe('useAgentCrdtFollower', () => {
     dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 44 })
     expect(status().updatesApplied).toBe(3)
 
-    // A workflow switch binds the new workflow before subscribe replaces the
-    // follower. The ensuing follower_replaced must rebind to that replacement
-    // and clear applied state without arming a lineage replacement.
     const replacementFollower = {
       updatesApplied: 7,
       doc: {
@@ -2747,8 +2710,6 @@ describe('useAgentCrdtFollower', () => {
       })
       vi.mocked(useTelemetry()!.trackAgentGraphProjection).mockClear()
 
-      // The graph arrives and the next frame lands in the same tick, so the
-      // frame flushes the collector before the readiness watcher can.
       graph.value = fakeGraph
       projectionState.applyFrame.mockReturnValueOnce(
         projectionState.applied([], { added: ['3'], removed: [] }, 2),
@@ -3071,10 +3032,6 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('applies the collected changes when the target is activated after the graph became ready', async () => {
-      // The other readiness ordering: the graph arrives while inactive, so the
-      // `getGraph` watcher correctly skips it. Activation does not change the
-      // graph identity, so nothing re-triggers that watcher -- the apply has to
-      // happen where the active binding is established.
       const graph = shallowRef<LGraph | null>(null)
       const { unmount, isTargetActive } = mountFollower(
         'wf-1',
@@ -3198,13 +3155,6 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('PM-1874: does not attribute a prior turn’s late-materializing node to a later unrelated turn', () => {
-      // Turn A adds node 99, which does not resolve via graph.getNodeById
-      // while turn A is live, so it stays in the pending set. Turn B starts
-      // and adds its own 3 nodes. Node 99 only becomes resolvable once turn
-      // B's own frame lands (a plausible race: a deferred render, or node 99
-      // sharing a tick with turn B's materialization). The toast for turn B
-      // must report exactly its own 3 nodes, not node 99 plus 3 — node 99
-      // belongs to turn A and should have been flushed when turn A ended.
       const onMaterialized = vi.fn()
       const liveNodeIds = new Set<NodeId>()
       const graph = fromPartial<LGraph>({
@@ -3225,8 +3175,6 @@ describe('useAgentCrdtFollower', () => {
       })
       expect(onMaterialized).not.toHaveBeenCalled()
 
-      // Node 99 becomes resolvable late — at the same moment turn B's own
-      // nodes do, which is exactly the race that lets a stale id ride along.
       liveNodeIds.add(toNodeId(99))
       liveNodeIds.add(toNodeId(1))
       liveNodeIds.add(toNodeId(2))
@@ -3693,9 +3641,6 @@ describe('useAgentCrdtFollower', () => {
     await Promise.resolve()
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
 
-    // The real bridge clears its send reality on doc_subscribed{ok:false}
-    // (LayoutFollowerBridge.onDocSubscribed); FakeBridge does not, so mirror
-    // that effect by hand. The sender gates on this value alone.
     bridge().subscribedWorkflowId = null
     vi.advanceTimersByTime(10_000)
 
@@ -3866,13 +3811,9 @@ describe('useAgentCrdtFollower', () => {
     await Promise.resolve()
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
 
-    // Mirror the real bridge's onDocSubscribed: it clears send reality
-    // BEFORE dispatching the event (layoutFollowerBridge.ts), so the
-    // composable's onSubscribed handler observes the clear synchronously.
     bridge().subscribedWorkflowId = null
     dispatchFrame('doc_subscribed', { ok: false, workflowId: 'wf-1' })
 
-    // No timer advance: the refusal itself is the abort signal.
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
     const settledStates = vi
       .mocked(recordDevEvent)
@@ -3920,8 +3861,6 @@ describe('useAgentCrdtFollower', () => {
     expect(settleCallIndex).toBeGreaterThanOrEqual(0)
     const settleOrder =
       vi.mocked(recordDevEvent).mock.invocationCallOrder[settleCallIndex]
-    // onDocReset's precedent: cleanup that could strand held/in-flight ops
-    // runs before notifying consumer code (the toast store) that could throw.
     expect(settleOrder).toBeLessThan(onSyncError.mock.invocationCallOrder[0])
     unmount()
   })
@@ -3943,8 +3882,6 @@ describe('useAgentCrdtFollower', () => {
       },
     })
     const { unmount } = render(host)
-    // Mirror the real bridge's reconcile(): a changed desired doc clears send
-    // reality synchronously inside subscribe()/unsubscribe().
     bridge().subscribe.mockImplementation((next: string) => {
       bridge().subscribedWorkflowId = next === 'wf-1' ? 'wf-1' : null
     })
@@ -4125,8 +4062,6 @@ describe('useAgentCrdtFollower', () => {
         },
       })
       const { unmount } = render(host)
-      // Mirror the real bridge: reconcile() sets send reality synchronously
-      // when a subscribe leaves the transport and clears it on unsubscribe.
       bridge().subscribe.mockImplementation((next: string) => {
         bridge().subscribedWorkflowId = next
       })
@@ -4600,8 +4535,6 @@ describe('useAgentCrdtFollower', () => {
     vi.useFakeTimers()
     const { unmount } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true })
-    // The catch-up: past the PM-1405 grace window, this suite is about the
-    // full-budget cadence on an already-current channel that then goes quiet.
     dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
 
     vi.advanceTimersByTime(STALE_AFTER_MS - 1)
@@ -4618,8 +4551,6 @@ describe('useAgentCrdtFollower', () => {
     vi.useFakeTimers()
     const { unmount } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true })
-    // The catch-up: clears the PM-1405 grace probe so what follows exercises
-    // the full-budget sliding window, not the shorter grace one.
     dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
 
     vi.advanceTimersByTime(STALE_AFTER_MS - 1000)
@@ -4636,11 +4567,9 @@ describe('useAgentCrdtFollower', () => {
     vi.useFakeTimers()
     const { unmount, workflowId } = mountFollower('wf-1')
 
-    // Never confirmed: no probe however long the silence.
     vi.advanceTimersByTime(STALE_AFTER_MS * 3)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
 
-    // Confirmed then switched: the switch cancels the armed probe.
     dispatchFrame('doc_subscribed', { ok: true })
     workflowId.value = 'wf-2'
     await Promise.resolve()
@@ -4648,8 +4577,6 @@ describe('useAgentCrdtFollower', () => {
     vi.advanceTimersByTime(STALE_AFTER_MS * 2)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
 
-    // Confirmed then reconnected: the reconnect's own resubscribe path owns
-    // recovery; the heartbeat stays disarmed until the next confirm.
     dispatchFrame('doc_subscribed', { ok: true })
     bridge().resubscribe.mockClear()
     agentSocket.open()

@@ -14,7 +14,6 @@ const zTaxFacts = z
   })
   .catch({ monthly_limit_includes_tax: false, last_skipped_reload: null })
 
-/** The current workspace's tax-inclusive limit and last skipped reload, read from its auto top-up settings while `auto_top_up_tax_notice_enabled` is on. */
 export function useAutoTopUpTaxFacts() {
   const { flags } = useFeatureFlags()
   const { state } = useBillingAutoTopUpCard()

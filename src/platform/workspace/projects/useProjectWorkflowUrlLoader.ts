@@ -133,7 +133,6 @@ function clearOwnedStashes(
   }
 }
 
-/** Switches to the project named by `?project=` and opens `?workflowId=` from that project's list. */
 export function useProjectWorkflowUrlLoader() {
   const router = useRouter()
   const projectsStore = useProjectsStore()

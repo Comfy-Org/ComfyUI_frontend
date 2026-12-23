@@ -64,7 +64,6 @@ export type Member = GeneratedMember & {
   monthly_credit_limit?: number | null
 }
 
-/** Deployments whose cached listing row ingest should check against comfy-deploy before answering. */
 export interface DeploymentListingRechecks {
   startedDeploymentIds: readonly string[]
   refusedDeploymentIds: readonly string[]
@@ -130,7 +129,6 @@ function isModelsSwitchOff(err: unknown): boolean {
   )
 }
 
-/** For callers that already retry on their own schedule. */
 interface ReadOptions {
   skipStatusRetry?: boolean
 }

@@ -393,11 +393,6 @@ describe('LiveGraphApplier malformed node report', () => {
     applyCollected()
     onlyReport()
 
-    /**
-     * Slot changes alone are not observed — `inputs` is not a synced node
-     * field — so each edit rides with a title change, which is what makes the
-     * frame reach `readDocNode` at all.
-     */
     function reslot(slot: Record<string, unknown>, title: string) {
       doc.transact(() => {
         const node = nodesMap(doc).get('149')

@@ -71,7 +71,6 @@ test.describe('App mode welcome states', { tag: '@ui' }, () => {
     await expect(appMode.emptyWorkflowBackButton).toBeVisible()
     await expect(appMode.emptyWorkflowLoadTemplateButton).toBeVisible()
 
-    // Back to workflow dismisses the dialog and returns to graph mode
     await appMode.emptyWorkflowBackButton.click()
     await expect(appMode.emptyWorkflowDialog).toBeHidden()
     await expect(comfyPage.canvas).toBeVisible()

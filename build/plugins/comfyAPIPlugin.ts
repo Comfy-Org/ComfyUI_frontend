@@ -9,7 +9,6 @@ interface ShimResult {
 
 const SKIP_WARNING_FILES = new Set(['scripts/app', 'scripts/api'])
 
-/** Files that will be removed in v1.34 */
 const DEPRECATED_FILES = [
   'scripts/ui',
   'extensions/core/groupNode',
@@ -56,14 +55,12 @@ function transformExports(code: string, id: string): ShimResult {
   const exports: string[] = []
   let newCode = code
 
-  // Regex to match different types of exports
   const regex =
     /export\s+(const|let|var|function|class|async function)\s+([a-zA-Z$_][a-zA-Z\d$_]*)(\s|\()/g
   let match
 
   while ((match = regex.exec(code)) !== null) {
     const name = match[2]
-    // All exports should be bind to the window object as new API endpoint.
     if (exports.length == 0) {
       newCode += `\nwindow.comfyAPI = window.comfyAPI || {};`
       newCode += `\nwindow.comfyAPI.${moduleName} = window.comfyAPI.${moduleName} || {};`
@@ -81,10 +78,9 @@ function transformExports(code: string, id: string): ShimResult {
 }
 
 function getModuleName(id: string): string {
-  // Simple example to derive a module name from the file path
   const parts = id.replace(/\\/g, '/').split('/')
   const fileName = parts[parts.length - 1]
-  return fileName.replace(/\.\w+$/, '') // Remove file extension
+  return fileName.replace(/\.\w+$/, '')
 }
 
 export function comfyAPIPlugin(isDev: boolean) {
@@ -107,7 +103,6 @@ export function comfyAPIPlugin(isDev: boolean) {
           const warningMessage = getWarningMessage(fileKey, shimFileName)
 
           if (warningMessage) {
-            // It will only display once because it is at the root of the file.
             shimContent += `console.warn('${warningMessage}');\n`
           }
 
@@ -122,7 +117,7 @@ export function comfyAPIPlugin(isDev: boolean) {
 
         return {
           code: result.code,
-          map: null, // If you're not modifying the source map, return null
+          map: null,
         }
       }
     },

@@ -55,14 +55,12 @@ const {
   revealIndex = -1,
 } = defineProps<{
   items: readonly (T & HasKeyOrId)[]
-  /** Lays out the grid; its `gridTemplateColumns` decides how many items share a row. */
   gridStyle: CSSProperties
   bufferRows?: number
   resizeDebounce?: number
   defaultItemHeight?: number
   onLoadMore?: () => unknown
   canLoadMore?: boolean
-  /** Index of the item scrolled into view once the grid is measured and whenever it names another item; -1 for none. */
   revealIndex?: number
 }>()
 

@@ -31,7 +31,6 @@ export function preserveLoggedOutShareAuthAttribution(
   )
 }
 
-/** The share id preserved before sign-in, for the auth event; consumed on read. */
 export function takeShareAuthAttribution(): { share_id?: string } {
   const shareId = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.SHARE_AUTH,

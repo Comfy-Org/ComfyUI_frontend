@@ -64,10 +64,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The cloud app's binding of the shared success step, plus the team invite
- * that follows a multi-seat upgrade (ADR BILLING-WEB-checkout-only-hosts-own-plan-selection).
- */
 import { CheckoutSuccess } from '@comfyorg/account-ui/billing/checkout'
 import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
 import Button from '@comfyorg/design-system/button/Button'
@@ -93,8 +89,6 @@ const {
   previewData?: PreviewSubscribeResponse | null
   teamPlan?: TeamPlanSelection | null
   billingCycle?: BillingCycle
-  /** Applied promotion feedback (Figma 5379-30077 S3). Display-ready strings;
-   *  the backend does not supply this yet — see the promo validation ask. */
   promoApplied?: {
     code: string
     renewalAmount: string

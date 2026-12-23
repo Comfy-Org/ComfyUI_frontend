@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 
-// Golden corpus: real Desktop run-error messages (paths shortened), the most
-// common per id by people affected over two weeks.
 const LOCAL_CORPUS: {
   expected: string
   exceptionMessage: string

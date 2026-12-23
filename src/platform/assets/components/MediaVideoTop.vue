@@ -52,7 +52,6 @@ const { src, status, onError } = useRetryableMediaSrc(
   () => asset.src || undefined,
 )
 
-// Show native controls only while actively playing and hovered.
 const shouldShowControls = computed(
   () => showNativeControls && isPlaying.value && isHovered.value,
 )

@@ -13,7 +13,6 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 type NodeClass = (typeof LiteGraph.registered_node_types)[string]
 type AddNodeEntry = IContextMenuValue<string> | null
 
-/** What an Add Node item lists and how it adds a node, for renderers that extend the item. */
 interface AddNodeMenuContext {
   types: NodeClass[]
   addNode(type: string): void

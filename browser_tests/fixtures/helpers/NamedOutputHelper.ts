@@ -67,7 +67,6 @@ export class NamedOutputHelper {
     await expect(this.links.nameField).toBeHidden()
   }
 
-  /** Shows an output's hidden links through the slot action bar in Nodes 2.0, else each listed badge row's menu, and returns the undo steps taken. */
   async showOutputLinks(
     nodeId: NodeId,
     slotName: string,

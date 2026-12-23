@@ -52,7 +52,6 @@ export async function switchToDeployment(
   })
 }
 
-/** What every deployment switch goes through before the page reloads. */
 export function useDeploymentSwitchGuard() {
   const store = useDeploymentPickStore()
   const { deployments, isSwitching } = storeToRefs(store)

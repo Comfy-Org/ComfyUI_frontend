@@ -171,7 +171,6 @@ type Answer =
   | BillingResult<BillingHttpResponse>
   | Promise<BillingResult<BillingHttpResponse>>
 
-/** Answers per `METHOD route`, consumed in order; the last one repeats. */
 function fakeTransport(script: Partial<Record<string, Answer[]>>) {
   const calls: BillingRequest[] = []
   const served = new Map<string, number>()
@@ -938,8 +937,6 @@ describe('createBillingCommands', () => {
       'duration_in_months',
     ] as const satisfies readonly (keyof PreviewDiscount)[]
 
-    // Compile-time pins: an amount a regen adds fails the package typecheck
-    // until it reaches a row below.
     expectTypeOf<(typeof QUOTE_CENT_FIELDS)[number]>().toEqualTypeOf<
       Extract<keyof SubscriptionPreview, `${string}_cents`>
     >()
@@ -1560,8 +1557,6 @@ describe('createBillingCommands', () => {
   })
 
   describe('through the lifecycle', () => {
-    // The pending operation carries no plan, so joining it would settle a plan
-    // the caller never asked for and report it as this subscribe's success.
     it.for([
       ['offering a hosted action', 'https://checkout.example/pay'],
       ['offering none yet', undefined],

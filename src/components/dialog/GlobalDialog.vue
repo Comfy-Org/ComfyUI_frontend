@@ -1,4 +1,3 @@
-<!-- The main global dialog to show various things -->
 <template>
   <template v-for="item in dialogStore.dialogStack" :key="item.key">
     <Dialog

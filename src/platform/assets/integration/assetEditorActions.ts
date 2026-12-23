@@ -80,7 +80,6 @@ export function useAssetEditorActions() {
     return { kind: 'success', nodeType } as const
   }
 
-  /** Whether the canvas accepts edits: not read-only and not in select-only mode. */
   function canEditCanvas() {
     const { canvas } = useApp()
     return !canvas.read_only && !isSelectOnly(canvas)
@@ -94,7 +93,6 @@ export function useAssetEditorActions() {
     return !isLinked && !!node.widgets?.some((w) => w.name === widgetName)
   }
 
-  /** The selected node that loads this asset's file type, when the canvas can be edited, exactly one is selected and its file is not set by a link. */
   function findSelectedLoader(asset: AssetItem): LGraphNode | undefined {
     const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
     if (!nodeType || !widgetName) return undefined

@@ -1,12 +1,8 @@
 import type { AgentWorkflowSyncErrorCode } from '@comfyorg/telemetry/types'
 import { truncate } from 'es-toolkit/compat'
 
-/** Cap on the doc-host's raw refusal message appended to the localized detail
- * below — the host's `message` is developer text of unbounded length, not
- * meant to replace the reassurance the localized copy gives the person. */
 const SYNC_ERROR_RAW_MESSAGE_MAX_LENGTH = 200
 
-/** Returns localized sync guidance with safe raw context when applicable. */
 export function formatWorkflowSyncErrorDetail(
   translate: (key: string) => string,
   message: string | undefined,
@@ -46,7 +42,6 @@ function isKnownSyncErrorCode(
   return code !== undefined && KNOWN_SYNC_ERROR_CODES.has(code)
 }
 
-/** Maps a doc-host sync error code to its telemetry tag; unknown codes map to `other`. */
 export function workflowSyncErrorTelemetryCode(
   code: string | undefined,
 ): AgentWorkflowSyncErrorCode {

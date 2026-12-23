@@ -38,7 +38,6 @@ function createSortedList(
   )
 }
 
-/** The tab's assets in the server's order, or undefined where the assets store lists them. */
 export function useServerSortedAssets(
   tab: MaybeRefOrGetter<'input' | 'output'>,
   sortBy: MaybeRefOrGetter<MediaAssetSortOption>,

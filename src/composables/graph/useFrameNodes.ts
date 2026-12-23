@@ -6,9 +6,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTitleEditorStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 
-/**
- * Composable encapsulating logic for framing currently selected nodes into a group.
- */
 export function useFrameNodes() {
   const settingStore = useSettingStore()
   const titleEditorStore = useTitleEditorStore()

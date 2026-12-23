@@ -46,7 +46,6 @@ function cloudBillingSettingsUrl(workspaceId: string): string {
   return url.href
 }
 
-/** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   const billing = useBillingContext()
   const { flags } = useFeatureFlags()

@@ -13,7 +13,6 @@ function widgetSearchFields(widget: IBaseWidget): string[] {
   ]
 }
 
-/** Returns the entries whose widget name, label, type, or value matches the query, in input order. */
 export function searchWidgets<T extends { widget: IBaseWidget }>(
   list: T[],
   query: string,
@@ -23,7 +22,6 @@ export function searchWidgets<T extends { widget: IBaseWidget }>(
   return list.filter((item) => matches(widgetSearchFields(item.widget)))
 }
 
-/** Returns whole nodes whose title matches the query, and other nodes trimmed to their matching widgets, in input order. */
 export function searchWidgetsAndNodes(
   list: NodeWidgetsListList,
   query: string,

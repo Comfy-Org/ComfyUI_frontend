@@ -76,8 +76,6 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
 
     const movedPos =
       await test.step('Unpinned node moves with the same drag', async () => {
-        // Control: the same gesture must move the node once it is unpinned.
-        // Without this, "did not move" could simply mean the drag never landed.
         await comfyPage.command.executeCommand(
           'Comfy.Canvas.ToggleSelectedNodes.Pin',
         )
@@ -409,8 +407,6 @@ test.describe('Node Interaction', () => {
           .toMatchObject(targetEndpoints)
       }
 
-      // End disconnected so the reload assertion cannot pass by restoring a
-      // pristine default instead of the edited draft.
       await comfyPage.canvasOps.disconnectEdge()
       await comfyPage.canvasOps.moveMouseToEmptyArea()
       await clipOutput.expectLinkCount(initial - 1)
@@ -563,8 +559,6 @@ test.describe('Node Interaction', () => {
         'Comfy.Pointer.DoubleClickTime',
         DOUBLE_CLICK_TIME,
       )
-      // Find the node whose collapse toggler matches the hardcoded position.
-      // getNodeRefsByType order is non-deterministic, so identify by proximity.
       const nodes = await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
       const togglerPos = DefaultGraphPositions.textEncodeNodeToggler
       let targetNode = nodes[0]
@@ -622,8 +616,6 @@ test.describe('Node Interaction', () => {
     })
     const legacyPrompt = comfyPage.page.locator('.graphdialog')
     await expect(legacyPrompt).toBeVisible()
-    // LiteGraph's graphdialog has a 256ms dismiss guard (Date.now() - clickTime > 256).
-    // Retry the canvas click until the dialog actually closes.
     await expect(async () => {
       await comfyPage.canvas.click({
         position: {
@@ -648,8 +640,6 @@ test.describe('Node Interaction', () => {
     })
     const legacyPrompt = comfyPage.page.locator('.graphdialog')
     await expect(legacyPrompt).toBeVisible()
-    // LiteGraph's graphdialog has a 256ms dismiss guard (Date.now() - clickTime > 256).
-    // Retry the canvas click until the dialog actually closes.
     await expect(async () => {
       await comfyPage.canvas.click({
         position: {
@@ -952,7 +942,6 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await expect.poll(() => getCursorStyle()).toBe('default')
     await comfyPage.page.mouse.down()
     await expect.poll(() => getCursorStyle()).toBe('grabbing')
-    // Move mouse should not alter cursor style.
     await comfyPage.page.mouse.move(10, 20)
     await expect.poll(() => getCursorStyle()).toBe('grabbing')
     await comfyPage.page.mouse.up()
@@ -968,7 +957,6 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await expect.poll(() => getCursorStyle()).toBe('default')
   })
 
-  // https://github.com/Comfy-Org/litegraph.js/pull/424
   test('Properly resets dragging state after pan mode sequence', async ({
     comfyPage,
   }) => {
@@ -980,27 +968,21 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
       })
     }
 
-    // Initial state check
     await comfyPage.page.mouse.move(10, 10)
     await expect.poll(() => getCursorStyle()).toBe('default')
 
-    // Click and hold
     await comfyPage.page.mouse.down()
     await expect.poll(() => getCursorStyle()).toBe('grabbing')
 
-    // Press space while holding click
     await comfyPage.page.keyboard.down('Space')
     await expect.poll(() => getCursorStyle()).toBe('grabbing')
 
-    // Release click while space is still down
     await comfyPage.page.mouse.up()
     await expect.poll(() => getCursorStyle()).toBe('grab')
 
-    // Release space
     await comfyPage.page.keyboard.up('Space')
     await expect.poll(() => getCursorStyle()).toBe('default')
 
-    // Move mouse - cursor should remain default
     await comfyPage.page.mouse.move(20, 20)
     await expect.poll(() => getCursorStyle()).toBe('default')
   })
@@ -1155,7 +1137,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
       graphItems(comfyPage.page, 'all'),
     ])
     await region.expectScreenshot('single_ksampler.png')
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
+    // oxlint-disable-next-line comfy/no-comfy-page-setup-call
     await comfyPage.setup({ clearStorage: false })
     await region.expectScreenshot('single_ksampler.png')
   })
@@ -1173,7 +1155,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
     await comfyPage.canvasOps.clickEmptySpace()
     await region.expectScreenshot('single_ksampler_modified.png')
     await comfyPage.workflow.waitForDraftIndexUpdatedSince(draftSaveStartedAt)
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
+    // oxlint-disable-next-line comfy/no-comfy-page-setup-call
     await comfyPage.setup({ clearStorage: false })
     await region.expectScreenshot('single_ksampler_modified.png')
   })
@@ -1195,8 +1177,6 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
       await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
       await comfyPage.menu.topbar.saveWorkflow(workflowB)
 
-      // Wait for sessionStorage to persist the workflow paths before reloading
-      // V2 persistence uses sessionStorage with client-scoped keys
       await comfyPage.page.waitForFunction(() => {
         for (let i = 0; i < window.sessionStorage.length; i++) {
           const key = window.sessionStorage.key(i)
@@ -1206,7 +1186,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         }
         return false
       })
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
+      // oxlint-disable-next-line comfy/no-comfy-page-setup-call
       await comfyPage.setup({ clearStorage: false })
     })
 
@@ -1272,7 +1252,6 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
       await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
       await comfyPage.menu.topbar.saveWorkflow(workflowB)
 
-      // Wait for localStorage fallback pointers to be written
       await comfyPage.page.waitForFunction(() => {
         for (let i = 0; i < window.localStorage.length; i++) {
           const key = window.localStorage.key(i)
@@ -1283,12 +1262,10 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         return false
       })
 
-      // Simulate browser restart: clear sessionStorage (lost on close)
-      // but keep localStorage (survives browser restart)
       await comfyPage.page.evaluate(() => {
         sessionStorage.clear()
       })
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
+      // oxlint-disable-next-line comfy/no-comfy-page-setup-call
       await comfyPage.setup({ clearStorage: false })
     })
 
@@ -1299,7 +1276,6 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         'Comfy.Workflow.WorkflowTabsPosition',
         'Topbar',
       )
-      // Wait for both restored tabs to render (localStorage fallback is async)
       await expect(
         comfyPage.page.locator('.workflow-tabs .workflow-label', {
           hasText: workflowA,

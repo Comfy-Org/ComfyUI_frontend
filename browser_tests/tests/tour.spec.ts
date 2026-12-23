@@ -9,10 +9,8 @@ import {
 
 const test = mergeTests(comfyPageFixture, onboardingFixture)
 
-// Relies on the test server's default workflow (locally: pnpm dev:test).
 test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
   test.describe('app-mode tour', () => {
-    // With no tour pre-seeded as seen, entering the app auto-opens it.
     test.use({
       initialSettings: { [TOUR_SEEN_SETTING]: [] },
     })
@@ -70,7 +68,6 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
     }) => {
       const coach = onboarding
       await comfyPage.appMode.enterAppModeWithInputs([])
-      // The assets panel only mounts once the assets sidebar tab is open.
       for (const id of Object.values(COACH_IDS).filter(
         (id) => id !== COACH_IDS.assetsPanel,
       )) {
@@ -96,12 +93,8 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
 
       const step1 = coach.cardForStep(1)
       await expect(step1).toBeVisible()
-      // FocusScope's mount-auto-focus is suppressed so focus lands on the
-      // primary action rather than the first focusable (Skip).
       await expect(coach.cardNextButton).toBeFocused()
 
-      // Tab more times than the card has controls; the looped trap must keep
-      // focus inside the card, never escaping to the app behind the overlay.
       for (let i = 0; i < 4; i++) {
         await comfyPage.page.keyboard.press('Tab')
         await expect(step1.locator(':focus')).toBeVisible()
@@ -109,7 +102,6 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
       await comfyPage.page.keyboard.press('Shift+Tab')
       await expect(step1.locator(':focus')).toBeVisible()
 
-      // Advancing to the next step moves focus onto its primary action.
       await coach.cardNextButton.click()
       await expect(coach.cardForStep(2)).toBeVisible()
       await expect(coach.cardNextButton).toBeFocused()
@@ -149,7 +141,6 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
       onboarding,
     }) => {
       const coach = onboarding
-      // Read settled placements, not a transient mid-animation frame.
       await comfyPage.page.emulateMedia({ reducedMotion: 'reduce' })
       await comfyPage.appMode.enterAppModeWithInputs([])
 
@@ -164,7 +155,6 @@ test.describe('Onboarding coachmarks', { tag: '@ui' }, () => {
         await coach.cardNextButton.click()
       }
 
-      // The final assets step auto-opens the assets panel — no target click.
       await expect(coach.cardForStep(4)).toBeInViewport({ ratio: 1 })
 
       await coach.cardDoneButton.click()

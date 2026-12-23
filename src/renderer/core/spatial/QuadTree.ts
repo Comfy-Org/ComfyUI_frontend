@@ -1,7 +1,3 @@
-/**
- * QuadTree implementation for spatial indexing of nodes
- * Optimized for viewport culling in large node graphs
- */
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 import type {
@@ -43,23 +39,19 @@ class QuadNode<T> {
   }
 
   insert(item: QuadTreeItem<T>): boolean {
-    // Check if item is within bounds
     if (!this.contains(item.bounds)) {
       return false
     }
 
-    // If we have space and haven't divided, add to this node
     if (this.items.length < this.maxItems && !this.divided) {
       this.items.push(item)
       return true
     }
 
-    // If we haven't reached max depth, subdivide
     if (!this.divided && this.depth < this.maxDepth) {
       this.subdivide()
     }
 
-    // If divided, insert into children
     if (this.divided && this.children) {
       for (const child of this.children) {
         if (child.insert(item)) {
@@ -68,7 +60,6 @@ class QuadNode<T> {
       }
     }
 
-    // If we can't subdivide further, add to this node anyway
     this.items.push(item)
     return true
   }
@@ -95,19 +86,16 @@ class QuadNode<T> {
     searchBounds: Bounds,
     found: QuadTreeItem<T>[] = [],
   ): QuadTreeItem<T>[] {
-    // Check if search area intersects with this node
     if (!this.intersects(searchBounds)) {
       return found
     }
 
-    // Add items in this node that intersect with search bounds
     for (const item of this.items) {
       if (this.boundsIntersect(item.bounds, searchBounds)) {
         found.push(item)
       }
     }
 
-    // Recursively search children
     if (this.divided && this.children) {
       for (const child of this.children) {
         child.query(searchBounds, found)
@@ -123,28 +111,24 @@ class QuadNode<T> {
     const halfHeight = height / 2
 
     this.children = [
-      // Top-left
       new QuadNode<T>(
         { x, y, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
         this.maxItems,
       ),
-      // Top-right
       new QuadNode<T>(
         { x: x + halfWidth, y, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
         this.maxItems,
       ),
-      // Bottom-left
       new QuadNode<T>(
         { x, y: y + halfHeight, width: halfWidth, height: halfHeight },
         this.depth + 1,
         this.maxDepth,
         this.maxItems,
       ),
-      // Bottom-right
       new QuadNode<T>(
         {
           x: x + halfWidth,
@@ -160,7 +144,6 @@ class QuadNode<T> {
 
     this.divided = true
 
-    // Redistribute existing items to children
     const itemsToRedistribute = [...this.items]
     this.items = []
 
@@ -172,7 +155,6 @@ class QuadNode<T> {
           break
         }
       }
-      // Keep in parent if it doesn't fit in any child
       if (!inserted) {
         this.items.push(item)
       }
@@ -201,7 +183,6 @@ class QuadNode<T> {
     )
   }
 
-  // Debug helper to get tree structure
   getDebugInfo(): QuadNodeDebugInfo {
     return {
       bounds: this.bounds,
@@ -236,7 +217,6 @@ export class QuadTree<T> {
   insert(id: string, bounds: Bounds, data: T): boolean {
     const item: QuadTreeItem<T> = { id, bounds, data }
 
-    // Remove old item if it exists
     if (this.itemMap.has(id)) {
       this.remove(id)
     }
@@ -263,7 +243,6 @@ export class QuadTree<T> {
     const item = this.itemMap.get(id)
     if (!item) return false
 
-    // Remove and re-insert with new bounds
     const data = item.data
     this.remove(id)
     return this.insert(id, newBounds, data)

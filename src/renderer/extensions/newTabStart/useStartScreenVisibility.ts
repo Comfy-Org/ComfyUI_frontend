@@ -10,7 +10,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-/** True once the tab's own graph, not one still shown from a previous tab, has nodes. */
 export function isTabInUse({
   tabGraph,
   canvasGraph,
@@ -25,7 +24,6 @@ export function isTabInUse({
   )
 }
 
-/** Whether the agent panel shows the tab's own new chat: no other workflow targeted, no past conversation open. */
 export function isTabsOwnNewChat({
   tab,
   target,
@@ -46,7 +44,6 @@ export function isTabsOwnNewChat({
   )
 }
 
-/** Hides the start screen on the active tab once its own new chat gains a user message. */
 export function useDismissOnSend<Tab extends object>({
   userMessageCount,
   activeTab,
@@ -113,7 +110,6 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   return isEmpty
 }
 
-/** Whether the start screen shows on the active tab: offered, still empty, and in the normal graph view. */
 export function useStartScreenVisibility() {
   const workflowStore = useWorkflowStore()
   const startStore = useNewTabStartStore()

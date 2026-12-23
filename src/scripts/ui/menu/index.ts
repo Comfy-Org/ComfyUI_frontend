@@ -3,7 +3,6 @@ import { $el } from '@/scripts/ui/utils'
 
 import './menu.css'
 
-// Export to make sure following components are shimmed and exported by vite
 export { ComfyButton } from '@/scripts/ui/components/button'
 export { ComfySplitButton } from '@/scripts/ui/components/splitButton'
 export { ComfyPopup } from '@/scripts/ui/components/popup'
@@ -18,8 +17,6 @@ export class ComfyAppMenu {
   element: HTMLElement
 
   constructor() {
-    // Keep the group as there are custom scripts attaching extra
-    // elements to it.
     this.actionsGroup = new ComfyButtonGroup()
     this.settingsGroup = new ComfyButtonGroup()
     this.viewGroup = new ComfyButtonGroup()

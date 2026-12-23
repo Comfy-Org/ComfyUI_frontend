@@ -28,18 +28,14 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     error,
     isReady: isInitialized,
     execute: refetchSystemStats,
-  } = useAsyncState<SystemStats | null>(
-    fetchSystemStatsData,
-    null, // initial value
-    {
-      immediate: true,
-      onError: (err) => {
-        if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
-          globalThis.reportError(err)
-        }
-      },
+  } = useAsyncState<SystemStats | null>(fetchSystemStatsData, null, {
+    immediate: true,
+    onError: (err) => {
+      if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
+        globalThis.reportError(err)
+      }
     },
-  )
+  })
 
   function getFormFactor(): string {
     if (isCloud) {
@@ -60,7 +56,6 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
         return 'desktop-mac'
       }
     } else {
-      // Git/source installation
       if (os.includes('windows')) {
         return 'git-windows'
       }

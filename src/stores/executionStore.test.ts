@@ -48,7 +48,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
-// Remove any previous global types
 declare global {
   interface Window {}
 }
@@ -59,11 +58,10 @@ beforeEach(() => {
   api.clientId = 'test-client'
 })
 
-// Mock the app import with proper implementation
 vi.mock<unknown>(import('@/scripts/app'), () => {
   const rootGraph = {
     getNodeById: vi.fn(),
-    nodes: [], // Add nodes array for workflowStore iteration
+    nodes: [],
   }
   return {
     app: {
@@ -123,14 +121,11 @@ describe('useExecutionStore - NodeLocatorId conversions', () => {
   let store: ReturnType<typeof useExecutionStore>
 
   beforeEach(() => {
-    // Reset mock implementations
-
     store = useExecutionStore()
   })
 
   describe('executionIdToNodeLocatorId', () => {
     it('should convert execution ID to NodeLocatorId', () => {
-      // Mock subgraph structure
       const mockSubgraph = createTestSubgraph(456)
 
       const mockNode = createMockLGraphNode({
@@ -138,7 +133,6 @@ describe('useExecutionStore - NodeLocatorId conversions', () => {
         isSubgraphNode: () => true,
         subgraph: mockSubgraph,
       })
-      // Mock app.rootGraph.getNodeById to return the mock node
       vi.mocked(app.rootGraph.getNodeById).mockReturnValue(mockNode)
 
       const result = executionIdToNodeLocatorId(app.rootGraph, '123:456')
@@ -149,14 +143,12 @@ describe('useExecutionStore - NodeLocatorId conversions', () => {
     it('should convert simple node ID to NodeLocatorId', () => {
       const result = executionIdToNodeLocatorId(app.rootGraph, '123')
 
-      // For simple node IDs, it should return the ID as-is
       expect(result).toBe('123')
     })
 
     it('should handle numeric node IDs', () => {
       const result = executionIdToNodeLocatorId(app.rootGraph, 123)
 
-      // For numeric IDs, it should convert to string and return as-is
       expect(result).toBe('123')
     })
 
@@ -166,7 +158,6 @@ describe('useExecutionStore - NodeLocatorId conversions', () => {
     })
 
     it('should return undefined when conversion fails', () => {
-      // Mock app.rootGraph.getNodeById to return null (node not found)
       vi.mocked(app.rootGraph.getNodeById).mockReturnValue(null)
 
       expect(executionIdToNodeLocatorId(app.rootGraph, '999:456')).toBe(
@@ -273,7 +264,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
       },
     }
 
-    // First evaluation triggers graph traversal
     expect(
       store.nodeLocationProgressStates[
         createNodeLocatorId(null, toNodeId(123))
@@ -282,7 +272,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
     const callCountAfterFirst = vi.mocked(app.rootGraph.getNodeById).mock.calls
       .length
 
-    // Second update with same execution IDs but different progress
     store.nodeProgressStates = {
       node1: {
         display_node_id: '123:456',
@@ -300,7 +289,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
       ],
     ).toBeDefined()
 
-    // getNodeById should NOT be called again for the same execution ID
     expect(vi.mocked(app.rootGraph.getNodeById).mock.calls.length).toBe(
       callCountAfterFirst,
     )
@@ -315,7 +303,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
     })
     vi.mocked(app.rootGraph.getNodeById).mockReturnValue(mockNode)
 
-    // Two sibling nodes in the same subgraph
     store.nodeProgressStates = {
       node1: {
         display_node_id: '123:456',
@@ -337,7 +324,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
 
     const result = store.nodeLocationProgressStates
 
-    // Both sibling nodes should be resolved with the correct subgraph UUID
     expect(
       result[
         createNodeLocatorId(
@@ -355,7 +341,6 @@ describe('useExecutionStore - nodeLocationProgressStates caching', () => {
       ],
     ).toBeDefined()
 
-    // The shared parent "123" should also have a merged state
     expect(result[createNodeLocatorId(null, toNodeId(123))]).toBeDefined()
     expect(result[createNodeLocatorId(null, toNodeId(123))].state).toBe(
       'running',
@@ -410,7 +395,6 @@ describe('useExecutionStore - nodeProgressStatesByJob eviction', () => {
 
     const keys = Object.keys(store.nodeProgressStatesByJob)
     expect(keys).toHaveLength(MAX_PROGRESS_JOBS)
-    // Oldest jobs (0-9) should be evicted; newest should remain
     expect(keys).not.toContain('job-0')
     expect(keys).not.toContain('job-9')
     expect(keys).toContain(`job-${MAX_PROGRESS_JOBS + 9}`)
@@ -434,7 +418,6 @@ describe('useExecutionStore - nodeProgressStatesByJob eviction', () => {
       MAX_PROGRESS_JOBS,
     )
 
-    // Update an existing job — should not trigger eviction
     fireProgressState('job-0', makeProgressNodes('0', 'job-0'))
     expect(Object.keys(store.nodeProgressStatesByJob)).toHaveLength(
       MAX_PROGRESS_JOBS,
@@ -839,8 +822,6 @@ describe('useExecutionStore - workflowStatus', () => {
   })
 
   it('evicts the oldest pending status once the buffer cap is exceeded', () => {
-    // Each start with no matching storeJob buffers a 'running' status. One
-    // past the cap evicts the oldest so the buffer can't grow unbounded.
     for (let i = 0; i <= MAX_PROGRESS_JOBS; i++) fireExecutionStart(`job-${i}`)
 
     callStoreJob('job-0', workflowA)
@@ -856,7 +837,6 @@ describe('useExecutionStore - workflowStatus', () => {
     fireExecutionSuccess('job-1')
     expect(store.getWorkflowStatus(workflowA)).toBe('completed')
 
-    // Re-queue the same workflow under a fresh jobId.
     callStoreJob('job-2', workflowA)
     fireExecutionStart('job-2')
     expect(store.getWorkflowStatus(workflowA)).toBe('running')
@@ -886,12 +866,10 @@ describe('useExecutionStore - workflowStatus', () => {
     fireExecutionStart('job-a')
     expect(store.getWorkflowStatus(workflowA)).toBe('running')
 
-    // Close the tab while the job is still running.
     Object.assign(useWorkflowStore(), { openWorkflows: [workflowB] })
     await nextTick()
     expect(store.getWorkflowStatus(workflowA)).toBeUndefined()
 
-    // A late success must not resurrect an entry for the closed workflow.
     fireExecutionSuccess('job-a')
     expect(store.getWorkflowStatus(workflowA)).toBeUndefined()
   })
@@ -2122,8 +2100,6 @@ describe('useExecutionStore - primary running node', () => {
   })
 
   it('names the node that started last while a lazy switch waits on it', () => {
-    // The switch (lower id) starts, asks for its lazy input and stays running
-    // on backends that do not move it back to pending.
     fireProgressState({ '5': runningNode('5', 0, 1) })
     fireProgressState({
       '5': runningNode('5', 0, 1),
@@ -2955,7 +2931,6 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       const payload = { value: 3, max: 10, prompt_id: 'job-1', node: 'n1' }
 
       fire('progress', payload)
-      // RAF-batched: not applied synchronously
       expect(store._executingNodeProgress).toBeNull()
 
       vi.advanceTimersToNextFrame()

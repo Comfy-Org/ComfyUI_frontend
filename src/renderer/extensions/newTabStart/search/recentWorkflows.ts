@@ -9,7 +9,6 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const WEEK = 7 * DAY
 
-/** One of the user's workflows, saved or open in another tab. */
 export interface RecentWorkflowRow<W = unknown> {
   key: string
   name: string
@@ -22,14 +21,12 @@ export interface RecentWorkflowRow<W = unknown> {
 
 export type RecentRow = RecentWorkflowRow<ComfyWorkflow>
 
-/** Most recently edited first. */
 export function byLastEdit<T extends { editedAt: number }>(
   rows: readonly T[],
 ): T[] {
   return [...rows].sort((a, b) => b.editedAt - a.editedAt)
 }
 
-/** Rows whose path contains every word of the query, newest edit first. */
 export function matchRecentWorkflows<
   T extends { path: string; editedAt: number },
 >(rows: readonly T[], query: string, limit: number): T[] {
@@ -43,7 +40,6 @@ export function matchRecentWorkflows<
   ).slice(0, limit)
 }
 
-/** The folder a workflow lives in, such as "client/acme", or undefined at the top level. */
 export function workflowFolder(path: string): string | undefined {
   const parts = path.replace(/^workflows\//, '').split('/')
   return parts.length > 1 ? parts.slice(0, -1).join('/') : undefined
@@ -56,7 +52,6 @@ interface EditedAgoOptions {
   timeZone?: string
 }
 
-/** "12m ago", "yesterday", or a short date after a week. */
 export function formatEditedAgo(
   timestamp: number,
   { now, justNow, locale = 'en', timeZone }: EditedAgoOptions,
@@ -80,7 +75,6 @@ export function formatEditedAgo(
   return relative.format(-Math.floor(elapsed / DAY), 'day')
 }
 
-/** "Edited 12m ago", "Open · Edited 12m ago", or "Open" for an unsaved open tab. */
 export function recentLabel(row: RecentWorkflowRow): string {
   const edited = () =>
     t('newTabStart.editedAgo', {
@@ -95,7 +89,6 @@ export function recentLabel(row: RecentWorkflowRow): string {
   return `${t('newTabStart.openInTab')} · ${edited()}`
 }
 
-/** Saved workflows and unsaved open tabs, newest edit first, without the active tab. */
 export function useRecentWorkflows() {
   const workflowStore = useWorkflowStore()
 

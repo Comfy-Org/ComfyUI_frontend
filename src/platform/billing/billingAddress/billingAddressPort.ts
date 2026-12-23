@@ -22,7 +22,6 @@ export type ProfileSession =
   | { kind: 'opened'; url: string }
   | { kind: 'refused'; reason: BillingAddressSessionFailure }
 
-/** How the banner reaches the address status read and the Stripe Edit billing profile session. */
 export interface BillingAddressPort {
   readStatus(workspaceId: string): Promise<BillingAddressStatus>
   createProfileSession(
@@ -31,7 +30,6 @@ export interface BillingAddressPort {
   ): Promise<ProfileSession>
 }
 
-/** Reads an address status body for `workspaceId`; anything malformed, unconfirmed or about another workspace is `unavailable`. */
 export function parseBillingAddressStatus(
   body: unknown,
   workspaceId: string,
@@ -48,7 +46,6 @@ function refused(reason: BillingAddressSessionFailure): ProfileSession {
   return { kind: 'refused', reason }
 }
 
-/** Reads a profile session response by its HTTP status and body. */
 export function parseBillingProfileSession(
   status: number,
   body: unknown,
@@ -81,7 +78,6 @@ async function readJson(response: Response): Promise<unknown> {
   return response.json().catch(() => null)
 }
 
-/** The port backed by `GET /api/billing/address-status` and `POST /api/billing/billing-profile-session`. */
 export const httpBillingAddressPort: BillingAddressPort = {
   async readStatus(workspaceId) {
     try {

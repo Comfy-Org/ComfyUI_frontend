@@ -4,8 +4,6 @@ import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyExtension } from '@/types/comfy'
 
-// Adds an upload button to the nodes
-
 const createUploadInput = (
   imageInputName: string,
   imageInputOptions: InputSpec,
@@ -28,7 +26,6 @@ export const uploadImageExtension: ComfyExtension = {
       isMediaUploadComboInput(input),
     )
 
-    // If media combo input found, attach upload input
     if (found) {
       const [inputName, inputSpec] = found
       required.upload = createUploadInput(inputName, inputSpec)

@@ -35,10 +35,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The payment form with the checkout's pay button: the card entry both the
- * cloud app and billing-web show when no saved method stands in for it.
- */
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 
 import StripePaymentForm from '#/billing/stripe/StripePaymentForm.vue'
@@ -77,10 +73,8 @@ const {
   currency: string
   copy: StripePaymentCopy
   submitLabel: string
-  /** Governs which methods Elements offers (served per environment). */
   paymentMethodConfigurationId?: string
   isLoading?: boolean
-  /** A 3DS verification is pending: the pay button steps back. */
   verificationPending?: boolean
   canSubmit?: boolean
   themeKey?: string

@@ -15,7 +15,6 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     return !templateInputDownloadStore.blockingFilenames.has(name)
   }
 
-  /** Candidates to display; `null` while the missing media warning is off. */
   function visibleMissingMediaCandidatesFor(
     rootGraphId: RootGraphId,
   ): MissingMediaCandidate[] | null {

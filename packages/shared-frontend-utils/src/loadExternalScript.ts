@@ -1,11 +1,5 @@
 const POLL_INTERVAL_MS = 50
 
-/**
- * Returns a singleton loader for an external script. `getReady` should return
- * the resolved value when the script's global is available, or `null` when not.
- * The returned function caches the in-flight Promise so concurrent callers share
- * one load, and resets on failure so a later caller can retry.
- */
 export function createScriptLoader<T>(
   src: string,
   getReady: () => T | null,
@@ -49,7 +43,6 @@ export function createScriptLoader<T>(
       }
 
       if (existing) {
-        // load/error may have already fired on the pre-existing tag; poll for readiness
         const timeoutId = window.setTimeout(() => {
           cancelPoll?.()
           trySettle(() => {
@@ -81,7 +74,6 @@ export function createScriptLoader<T>(
             window.clearTimeout(timeoutId)
             trySettle(() => resolve(value))
           } else {
-            // global may arrive asynchronously after load; poll under the shared timeout
             cancelPoll = startPoll(() => window.clearTimeout(timeoutId))
           }
         },

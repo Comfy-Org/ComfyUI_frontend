@@ -22,20 +22,16 @@ describe('useSystemStatsStore', () => {
 
   beforeEach(() => {
     vi.stubGlobal('reportError', reportError)
-    // Mock API to prevent automatic fetch on store creation
     vi.mocked(api.getSystemStats).mockResolvedValue(null!)
     store = useSystemStatsStore()
   })
 
   it('should initialize and start fetching immediately', async () => {
-    // useAsyncState with immediate: true starts loading right away
-    // In test environment, the mock resolves immediately so loading might be false already
-    expect(store.systemStats).toBeNull() // Initial value is null
+    expect(store.systemStats).toBeNull()
     expect(store.error).toBeUndefined()
 
-    // Wait for initial fetch to complete
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(store.isInitialized).toBe(true) // Should be initialized after fetch
+    expect(store.isInitialized).toBe(true)
   })
 
   describe('refetchSystemStats', () => {
@@ -61,7 +57,7 @@ describe('useSystemStatsStore', () => {
 
       expect(store.systemStats).toEqual(mockStats)
       expect(store.isLoading).toBe(false)
-      expect(store.error).toBeUndefined() // useAsyncState uses undefined for no error
+      expect(store.error).toBeUndefined()
       expect(store.isInitialized).toBe(true)
       expect(api.getSystemStats).toHaveBeenCalled()
     })
@@ -72,9 +68,9 @@ describe('useSystemStatsStore', () => {
 
       await store.refetchSystemStats()
 
-      expect(store.systemStats).toBeNull() // Initial value stays null on error
+      expect(store.systemStats).toBeNull()
       expect(store.isLoading).toBe(false)
-      expect(store.error).toEqual(error) // useAsyncState stores the actual error object
+      expect(store.error).toEqual(error)
     })
 
     it('should not report a fetch timeout as an unhandled error', async () => {
@@ -102,7 +98,7 @@ describe('useSystemStatsStore', () => {
 
       await store.refetchSystemStats()
 
-      expect(store.error).toBe('String error') // useAsyncState stores the actual error
+      expect(store.error).toBe('String error')
     })
 
     it('should set loading state correctly', async () => {
@@ -151,7 +147,6 @@ describe('useSystemStatsStore', () => {
 
   describe('getFormFactor', () => {
     beforeEach(() => {
-      // Reset systemStats for each test
       store.systemStats = null
     })
 

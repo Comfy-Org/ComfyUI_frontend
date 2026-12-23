@@ -3,7 +3,6 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-// Mock useKeyModifier before importing the composable
 const mockShiftKey = ref(false)
 const mockCtrlKey = ref(false)
 const mockMetaKey = ref(false)
@@ -168,10 +167,8 @@ describe('useAssetSelection', () => {
         useAssetSelection()
       const assets = createMockAssets(5)
 
-      // Click first item (sets anchor)
       handleAssetClick(assets[0], 0, assets)
 
-      // Shift+click third item
       mockShiftKey.value = true
       handleAssetClick(assets[2], 2, assets)
 
@@ -186,15 +183,12 @@ describe('useAssetSelection', () => {
         useAssetSelection()
       const assets = createMockAssets(5)
 
-      // Click first item
       handleAssetClick(assets[0], 0, assets)
 
-      // Shift+click third item -> selects 0,1,2
       mockShiftKey.value = true
       handleAssetClick(assets[2], 2, assets)
       expect(selectedCount.value).toBe(3)
 
-      // Shift+click first item again -> should select only 0 (not 0,1,2)
       handleAssetClick(assets[0], 0, assets)
       expect(isSelected('asset-0')).toBe(true)
       expect(isSelected('asset-1')).toBe(false)
@@ -207,10 +201,8 @@ describe('useAssetSelection', () => {
         useAssetSelection()
       const assets = createMockAssets(5)
 
-      // Click third item (sets anchor)
       handleAssetClick(assets[2], 2, assets)
 
-      // Shift+click first item
       mockShiftKey.value = true
       handleAssetClick(assets[0], 0, assets)
 

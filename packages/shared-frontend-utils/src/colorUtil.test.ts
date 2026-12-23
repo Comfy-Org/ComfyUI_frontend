@@ -92,7 +92,6 @@ describe('colorUtil conversions', () => {
       expect(rgbToHex({ r: 255, g: 0, b: 0 })).toBe('#ff0000')
       expect(rgbToHex({ r: 0, g: 255, b: 0 })).toBe('#00ff00')
       expect(rgbToHex({ r: 0, g: 0, b: 255 })).toBe('#0000ff')
-      // out-of-range should clamp
       expect(rgbToHex({ r: -10, g: 300, b: 16 })).toBe('#00ff10')
     })
 
@@ -260,7 +259,6 @@ describe('colorUtil conversions', () => {
     )
 
     it('parses 4-digit hex with alpha and ignores the alpha channel in RGB output', () => {
-      // #f008 == #ff0000 with 53% alpha; parseToRgb returns RGB only.
       expect(parseToRgb('#f008')).toEqual({ r: 255, g: 0, b: 0 })
     })
 

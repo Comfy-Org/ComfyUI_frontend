@@ -464,7 +464,6 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect
         .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width))
-        // default 512 + slider step 64 = 576
         .toBe(576)
     })
 
@@ -1057,8 +1056,6 @@ test.describe(
         })
         .toBe(nw)
 
-      // Use dispatchEvent to bypass the LiteGraph canvas z-index overlay that
-      // intercepts coordinate-based hit testing from page.mouse
       const box = await canvas.boundingBox()
       assert(box, 'Canvas bounding box not found')
       const startX = box.x + box.width * 0.3

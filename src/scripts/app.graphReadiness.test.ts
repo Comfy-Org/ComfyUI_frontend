@@ -15,8 +15,6 @@ const setGraph = (graph: LGraph | undefined) => {
 describe('ComfyApp graph-readiness reactivity', () => {
   beforeEach(() => setGraph(undefined))
 
-  // Every other test mocks `@/scripts/app`, so this is the only place the real
-  // `shallowRef` seam is asserted.
   it('a watcher over app.isGraphReady sees the setup() transition', async () => {
     const scope = effectScope()
     const seen: boolean[] = []

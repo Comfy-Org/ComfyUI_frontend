@@ -41,17 +41,6 @@ const { isTransforming: isInteracting } = useTransformSettling(canvasElement, {
 
 const transformPaneRef = useTemplateRef('transformPaneRef')
 
-/**
- * Apply transform style and will-change class via direct DOM mutation
- * instead of reactive template bindings (:style / :class).
- *
- * These values change every animation frame during zoom or pan.
- * If they were bound in the template, Vue would diff the entire
- * TransformPane vnode—including all child node slots—on every frame,
- * causing expensive vdom patch work across the full node list.
- * Mutating the DOM directly limits the update to a single element.
- */
-
 const { setTransform: setPaneTransform } =
   useCompositedTransform(transformPaneRef)
 

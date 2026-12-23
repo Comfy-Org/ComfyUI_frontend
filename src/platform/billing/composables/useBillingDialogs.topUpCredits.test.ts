@@ -1,9 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-/**
- * showTopUpCreditsDialog routes the paired server capabilities to purchase,
- * subscription, or read-only contact-admin UI.
- */
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
@@ -100,8 +96,6 @@ describe('showTopUpCreditsDialog', () => {
 
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.key).toBe('insufficient-credits-member')
-    // The member notice draws its own header + close button, so it must open
-    // headless or Reka wraps it in duplicate chrome.
     expect(args.dialogComponentProps?.headless).toBe(true)
 
     const props = args.props

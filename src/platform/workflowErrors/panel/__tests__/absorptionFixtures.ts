@@ -6,11 +6,6 @@ import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/s
 import { scanAllModelCandidates } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
-/**
- * A checkpoint loader whose node id cannot be normalized to an execution id,
- * run through the real scan and lift pipeline. Callers that module-mock
- * graphTraversalUtil must stub getExecutionIdByNode themselves.
- */
 export function createUnnormalisableModelErrorFixture() {
   const rootGraph = createTestRootGraph()
   const node = new LGraphNode('CheckpointLoaderSimple')

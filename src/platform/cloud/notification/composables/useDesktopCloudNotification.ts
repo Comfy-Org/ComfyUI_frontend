@@ -6,7 +6,6 @@ import { isDesktop } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { electronAPI } from '@/utils/envUtil'
 
-/** Shows the one-time macOS desktop cloud notification after the host component mounts. */
 export function useDesktopCloudNotification(): void {
   const settingStore = useSettingStore()
   const { showCloudNotification } = useCloudNotificationDialog()

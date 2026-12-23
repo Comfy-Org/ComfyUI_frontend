@@ -728,9 +728,6 @@ describe('refreshToken', () => {
     expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
   })
 
-  // Permanent refresh failures ended the session with nothing but a
-  // console.error, so the most actionable auth failure there is produced no
-  // telemetry at all. The transient path reports; these did not.
   it('reports a permanent refresh failure with the code that caused it', async () => {
     const { rail, deps } = createRail()
     await rail.switchLegacyWorkspace('workspace-123')
@@ -746,9 +743,6 @@ describe('refreshToken', () => {
     )
   })
 
-  // The error here is not a transient one, so it skips the retry chain and
-  // settles terminally on the first attempt. That is a different route into the
-  // same reporting branch than exhausting the retries, and both need covering.
   it('reports a non-transient refresh error that settles without retrying', async () => {
     const { rail, deps } = createRail()
     await rail.switchLegacyWorkspace('workspace-123')
@@ -767,9 +761,6 @@ describe('refreshToken', () => {
     expect(deps.endWorkspaceSession).toHaveBeenCalled()
   })
 
-  // The case the stage is named for: transient failures all the way through the
-  // retry chain, with nothing left to keep at the end. A held token that is
-  // still valid takes the preserve branch instead and must not report.
   it('reports retries exhausted with no token left to keep', async () => {
     const { rail, deps } = createRail()
     await rail.switchLegacyWorkspace('workspace-123')

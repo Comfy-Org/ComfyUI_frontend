@@ -5,13 +5,6 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-/**
- * Firebase error codes beyond the generic `invalid-credential` case
- * `signInDialogAuth.spec.ts` already covers: a nonexistent account, a
- * disabled one, rate limiting, a duplicate email on sign-up, and a dropped
- * connection. Each is a distinct REST response the app's copy map treats
- * differently, per `firebaseAuthError.ts`.
- */
 test.describe('Sign In dialog — auth error codes', () => {
   test('shows the same neutral copy for a nonexistent account as a wrong password', async ({
     comfyPage,

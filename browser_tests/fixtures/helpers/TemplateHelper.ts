@@ -46,11 +46,6 @@ export function withTemplates(templates: TemplateInfo[]): TemplateOperator {
   return (config) => addTemplates(config, templates)
 }
 
-/**
- * Serves this index instead of the default-module one `mockTemplateIndex`
- * builds. The module a template is served under decides whether it counts as
- * first-party, so a test about that distinction has to choose it.
- */
 export function withIndex(index: WorkflowTemplates[]): TemplateOperator {
   return (config) => ({ ...config, index })
 }
@@ -131,7 +126,6 @@ export class TemplateHelper {
     await this.page.route(ROUTE_PATTERN_TEMPLATE_THUMBNAILS, thumbnailHandler)
   }
 
-  /** Serves `workflowPath` as the named template's graph. */
   async mockWorkflow(name: string, workflowPath: string): Promise<void> {
     await this.page.route(`**/templates/${name}.json`, (route) =>
       route.fulfill({
@@ -145,7 +139,6 @@ export class TemplateHelper {
     )
   }
 
-  /** Serves in-memory workflow data as the named template's graph. */
   async mockWorkflowData(name: string, workflow: unknown): Promise<void> {
     await this.page.route(`**/templates/${name}.json`, (route) =>
       route.fulfill({
@@ -159,7 +152,6 @@ export class TemplateHelper {
     )
   }
 
-  /** Opens the template browser and loads the named template. */
   async load(name: string): Promise<void> {
     await this.page.evaluate(() => {
       window.app!.extensionManager.command.execute('Comfy.BrowseTemplates')
@@ -189,10 +181,6 @@ export function createTemplateHelper(
   return new TemplateHelper(page, config)
 }
 
-/**
- * Registers a single paid (partner-node) template whose workflow actually
- * contains a partner node, so tests can exercise the paid-template surfaces.
- */
 export async function mockPaidTemplate(
   page: Page,
   name: string,

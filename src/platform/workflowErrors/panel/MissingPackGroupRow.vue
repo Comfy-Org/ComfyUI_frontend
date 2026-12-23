@@ -274,7 +274,6 @@ import { selectionEmphasisClass } from './selectionEmphasis'
 const { group, showInfoButton, highlighted } = defineProps<{
   group: MissingPackGroup
   showInfoButton: boolean
-  /** Emphasize the header row (pack containing the canvas selection). */
   highlighted?: boolean
 }>()
 

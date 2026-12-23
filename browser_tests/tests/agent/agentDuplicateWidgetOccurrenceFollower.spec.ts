@@ -13,14 +13,6 @@ import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGr
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { expect } from '@playwright/test'
 
-/**
- * A node whose CLASS carries a repeated widget name, driven through the real
- * follower: the document holds one register per occurrence, the frontend can
- * hold only one widget under a name, and the follower must address the
- * register belonging to the widget it kept and refuse the other rather than
- * misaddress it. FE-3036.
- */
-
 const NODE_TYPE = 'TestRepeatedWidgetNameNode'
 const NODE_ID = 701
 const WIDGET_NAME = 'dup'
@@ -78,10 +70,6 @@ const catalog: WidgetCatalog = {
   },
 }
 
-/**
- * Rides a batch behind a write the canvas must not show. Frames arrive in
- * order, so once it renders the write ahead of it has been applied.
- */
 function deliveryBarrierAdd(nodeId: number): RecordedGraphOperation {
   return {
     op: 'add_node',
@@ -132,12 +120,6 @@ const seed: WorkflowJSON = {
   version: 0.4,
 }
 
-/**
- * Redefines `name` on the concrete widget so it cannot be renamed. A frozen
- * object passed to `addWidget` does not work: the widget class's own writable
- * accessor wins. Patched on the TYPE, because the node under test is built by
- * the follower from the document rather than by the test.
- */
 async function pinASecondWidgetUnderTheSameName(
   page: Parameters<typeof bootAgentApp>[0],
 ): Promise<void> {
@@ -186,8 +168,6 @@ test.describe(
         page,
         WORKFLOW_ID,
         host,
-        // The human's own edit must reach the document through the real
-        // applier, not be held: the last step asserts what the document kept.
         'apply',
       )
       await hostSocket.install()
@@ -205,13 +185,8 @@ test.describe(
         },
       })
 
-      // Patch before the follower builds the node from the document.
       await pinASecondWidgetUnderTheSameName(page)
 
-      // The refusal's own diagnostic, matched as a LITERAL at a word boundary:
-      // `reportError` writes the `errorType` to the console in every
-      // environment, so this is the product-owned signal that the node really
-      // did arrive ambiguous.
       const refusalReports: string[] = []
       page.on('console', (message) => {
         if (
@@ -275,17 +250,12 @@ test.describe(
           .poll(() => hostSocket.humanOpOutcomes(), { timeout: 15_000 })
           .toEqual([expect.objectContaining({ outcome: 'applied' })])
 
-        // Lossless on both of the DOCUMENT's registers: the typed value claims
-        // occurrence 0 and the register the frontend cannot address is left
-        // intact rather than clobbered.
         await expect
           .poll(() => widgetsUnderTest(host))
           .toEqual([TYPED_VALUE, SECOND_OCCURRENCE_REWRITE])
       })
 
       await test.step('and a missed delta carrying the unaddressable occurrence does not clobber it on resubscribe', async () => {
-        // Applied on the host and not broadcast, so only the resubscribe
-        // catch-up can deliver it.
         host.apply([
           {
             op: 'set_widget',

@@ -1,9 +1,3 @@
-/**
- * SubgraphEdgeCases Tests
- *
- * Tests for edge cases, error handling, and boundary conditions in the subgraph system.
- * This covers unusual scenarios, invalid states, and stress testing.
- */
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
@@ -34,14 +28,11 @@ describe('SubgraphEdgeCases - Recursion Detection', () => {
   })
 
   it('should handle deep nesting scenarios', () => {
-    // Test with reasonable depth to avoid timeout
     const nested = createNestedSubgraphs({ depth: 10, nodesPerLevel: 1 })
 
-    // Should create nested structure without errors
     expect(nested.subgraphs).toHaveLength(10)
     expect(nested.subgraphNodes).toHaveLength(10)
 
-    // First level should exist and be accessible
     const firstLevel = nested.rootGraph.nodes[0]
     expect(firstLevel).toBeDefined()
     expect(firstLevel.isSubgraphNode()).toBe(true)
@@ -57,14 +48,10 @@ describe('SubgraphEdgeCases - Recursion Detection', () => {
   })
 
   it('should respect MAX_NESTED_SUBGRAPHS constant', () => {
-    // Verify the constant exists and is a reasonable positive number
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeDefined()
     expect(typeof Subgraph.MAX_NESTED_SUBGRAPHS).toBe('number')
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeGreaterThan(0)
-    expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeLessThanOrEqual(10_000) // Reasonable upper bound
-
-    // Note: Currently not enforced in implementation
-    // This test documents the intended behavior
+    expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeLessThanOrEqual(10_000)
   })
 })
 
@@ -138,15 +125,13 @@ describe('SubgraphEdgeCases - Invalid States', () => {
   it('should handle empty string names', () => {
     const subgraph = createTestSubgraph()
 
-    // Current implementation may allow empty strings
-    // Document the actual behavior
     expect(() => {
       subgraph.addInput('', 'number')
-    }).not.toThrow() // Current behavior: allows empty strings
+    }).not.toThrow()
 
     expect(() => {
       subgraph.addOutput('', 'number')
-    }).not.toThrow() // Current behavior: allows empty strings
+    }).not.toThrow()
   })
 
   it('should handle undefined types gracefully', () => {
@@ -154,7 +139,6 @@ describe('SubgraphEdgeCases - Invalid States', () => {
 
     const undefinedString: string = undefined!
 
-    // Undefined type should throw error
     expect(() => {
       subgraph.addInput('test', undefinedString)
     }).not.toThrow()
@@ -170,15 +154,12 @@ describe('SubgraphEdgeCases - Invalid States', () => {
   it('should handle duplicate slot names', () => {
     const subgraph = createTestSubgraph()
 
-    // Add first input
     subgraph.addInput('duplicate', 'number')
 
-    // Adding duplicate should not crash (current behavior allows it)
     expect(() => {
       subgraph.addInput('duplicate', 'string')
     }).not.toThrow()
 
-    // Should now have 2 inputs with same name
     expect(subgraph.inputs.length).toBe(2)
     expect(subgraph.inputs[0].name).toBe('duplicate')
     expect(subgraph.inputs[1].name).toBe('duplicate')
@@ -190,7 +171,6 @@ describe('SubgraphEdgeCases - Boundary Conditions', () => {
     const subgraph = createTestSubgraph({ nodeCount: 0 })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
-    // Should handle empty subgraph without errors
     const executableNodes = new Map()
     const flattened = subgraphNode.getInnerNodes(executableNodes)
 
@@ -217,12 +197,10 @@ describe('SubgraphEdgeCases - Boundary Conditions', () => {
   it('should handle subgraphs with many slots', () => {
     const subgraph = createTestSubgraph({ nodeCount: 1 })
 
-    // Add many inputs (test with 20 to keep test fast)
     for (let i = 0; i < 20; i++) {
       subgraph.addInput(`input_${i}`, 'number')
     }
 
-    // Add many outputs
     for (let i = 0; i < 20; i++) {
       subgraph.addOutput(`output_${i}`, 'number')
     }
@@ -234,10 +212,9 @@ describe('SubgraphEdgeCases - Boundary Conditions', () => {
     expect(subgraphNode.inputs).toHaveLength(20)
     expect(subgraphNode.outputs).toHaveLength(20)
 
-    // Should still flatten correctly
     const executableNodes = new Map()
     const flattened = subgraphNode.getInnerNodes(executableNodes)
-    expect(flattened).toHaveLength(1) // Original node count
+    expect(flattened).toHaveLength(1)
   })
 })
 
@@ -249,7 +226,6 @@ describe('SubgraphEdgeCases - Type Validation', () => {
     subgraph.addInput('num', 'number')
     subgraph.addOutput('str', 'string')
 
-    // Create a basic node manually since createNode is not available
     const numberNode = new LGraphNode('basic/const')
     numberNode.addOutput('value', 'number')
     rootGraph.add(numberNode)
@@ -257,7 +233,6 @@ describe('SubgraphEdgeCases - Type Validation', () => {
     const subgraphNode = createTestSubgraphNode(subgraph)
     rootGraph.add(subgraphNode)
 
-    // Currently allows mismatched connections (no type validation)
     expect(() => {
       numberNode.connect(0, subgraphNode, 0)
     }).not.toThrow()
@@ -281,7 +256,6 @@ describe('SubgraphEdgeCases - Type Validation', () => {
 
 describe('SubgraphEdgeCases - Performance and Scale', () => {
   it('should handle large numbers of nodes in subgraph', () => {
-    // Create subgraph with many nodes (keep reasonable for test speed)
     const subgraph = createTestSubgraph({ nodeCount: 50 })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -289,24 +263,19 @@ describe('SubgraphEdgeCases - Performance and Scale', () => {
     const flattened = subgraphNode.getInnerNodes(executableNodes)
 
     expect(flattened).toHaveLength(50)
-
-    // Performance is acceptable for 50 nodes (typically < 1ms)
   })
 
   it('should handle rapid IO changes', () => {
     const subgraph = createTestSubgraph()
 
-    // Rapidly add and remove inputs/outputs
     for (let i = 0; i < 10; i++) {
       const input = subgraph.addInput(`rapid_${i}`, 'number')
       const output = subgraph.addOutput(`rapid_${i}`, 'number')
 
-      // Remove them immediately
       subgraph.removeInput(input)
       subgraph.removeOutput(output)
     }
 
-    // Should end up with no inputs/outputs
     expect(subgraph.inputs).toHaveLength(0)
     expect(subgraph.outputs).toHaveLength(0)
   })

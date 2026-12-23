@@ -93,7 +93,6 @@ function insertAfter(
   return [...values.slice(0, index + 1), value, ...values.slice(index + 1)]
 }
 
-/** Gives each Add Node item of a litegraph menu a node filter in the Vue menu, and puts Advanced Node Search under Add Group when the added node stands alone. */
 export function withAddNodeSearch(
   values: MenuValues,
   event: MouseEvent,

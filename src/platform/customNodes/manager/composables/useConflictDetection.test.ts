@@ -18,7 +18,6 @@ import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import type { components } from '@/types/comfyRegistryTypes'
 
-// Mock dependencies
 vi.mock(
   import('@/platform/customNodes/manager/services/comfyManagerService'),
 
@@ -93,7 +92,6 @@ describe('useConflictDetection', () => {
     typeof useComfyRegistryService
   >
 
-  // Create a ref that can be modified in tests
   const mockInstalledPacksWithVersions = ref<{ id: string; version: string }[]>(
     [],
   )
@@ -117,7 +115,7 @@ describe('useConflictDetection', () => {
     ReturnType<typeof useSystemStatsStore>['systemStats']
   > = {
     system: {
-      os: 'darwin', // sys.platform returns 'darwin' for macOS
+      os: 'darwin',
       ram_total: 17179869184,
       ram_free: 8589934592,
       comfyui_version: '0.3.41',
@@ -200,7 +198,6 @@ describe('useConflictDetection', () => {
       const { collectSystemEnvironment } = useConflictDetection()
       const environment = await collectSystemEnvironment()
 
-      // When systemStats is null, empty strings are used as fallback
       expect(environment).toEqual({
         comfyui_version: '',
         frontend_version: '1.24.0',
@@ -212,7 +209,6 @@ describe('useConflictDetection', () => {
 
   describe('conflict detection', () => {
     it('should detect version conflicts', async () => {
-      // Setup installed packages
       mockInstalledPacks.isReady.value = true
       mockInstalledPacks.installedPacks.value = [
         {
@@ -229,7 +225,6 @@ describe('useConflictDetection', () => {
         },
       ]
 
-      // Mock registry response with version requirements
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
         node_versions: [
           {
@@ -250,7 +245,6 @@ describe('useConflictDetection', () => {
         ],
       })
 
-      // Mock version checks to return conflicts
       vi.mocked(checkVersionCompatibility).mockImplementation(
         (type, current, required) => {
           if (type === 'comfyui_version' && required === '>=0.4.0') {
@@ -461,7 +455,6 @@ describe('useConflictDetection', () => {
 
       useConflictDetection()
 
-      // The hasConflicts computed should be true since we have a conflict
       expect(store.conflictedPackages).toHaveLength(1)
       expect(store.conflictedPackages[0].has_conflict).toBe(true)
     })
@@ -469,18 +462,15 @@ describe('useConflictDetection', () => {
 
   describe('initialization', () => {
     it('should initialize without errors', async () => {
-      // Mock that installed packs are ready
       mockInstalledPacks.isReady.value = true
       mockInstalledPacksWithVersions.value = []
 
-      // Ensure startFetchInstalled resolves
       vi.mocked(mockInstalledPacks.startFetchInstalled).mockResolvedValue(
         undefined,
       )
 
       const { initializeConflictDetection } = useConflictDetection()
 
-      // Set a timeout to prevent hanging
       await expect(
         Promise.race([
           initializeConflictDetection(),

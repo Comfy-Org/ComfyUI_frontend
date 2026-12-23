@@ -112,7 +112,6 @@ function skipReason(
   return typesMatch ? undefined : 'typeMismatch'
 }
 
-/** Splits Reroute nodes into those that can become link reroutes and those left as nodes, with the reason. */
 export function planRerouteNodeConversion(
   graph: LGraph,
   nodes: Iterable<LGraphNode>,
@@ -231,7 +230,6 @@ function convertRerouteNode(graph: LGraph, node: LGraphNode): boolean {
   return true
 }
 
-/** Replaces each still-eligible Reroute node with a link reroute at its center; returns how many were converted. */
 export function convertRerouteNodes(
   graph: LGraph,
   nodes: readonly LGraphNode[],

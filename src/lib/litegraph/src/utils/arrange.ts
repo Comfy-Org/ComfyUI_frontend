@@ -44,7 +44,6 @@ export function nodeBox(node: LGraphNode): VisualBox {
   return { x, y, width, height, titleHeight }
 }
 
-/** The visual bounds of any canvas item; only nodes and groups have a title band. */
 export function positionableBox(item: Positionable): VisualBox {
   if (item instanceof LGraphNode) return nodeBox(item)
   const [x, y, width, height] = item.boundingRect
@@ -58,7 +57,6 @@ export function positionableBox(item: Positionable): VisualBox {
   }
 }
 
-/** The union of the items' visual bounds, with the title band of the topmost item. */
 export function unionBox(items: Positionable[]): VisualBox | undefined {
   const bounds = computeUnionBounds(items.map((item) => item.boundingRect))
   if (!bounds) return
@@ -68,7 +66,6 @@ export function unionBox(items: Positionable[]): VisualBox | undefined {
   return { ...bounds, titleHeight: positionableBox(top).titleHeight }
 }
 
-/** Each node's current placement, by id. */
 export function placementsOf(nodes: LGraphNode[]): Map<NodeId, Placement> {
   return new Map(
     nodes.map((node) => [
@@ -96,10 +93,6 @@ function arrangeNodes(
   })
 }
 
-/**
- * Finds the nodes that are farthest in all four directions, representing the boundary of the nodes.
- * @returns `null` if no nodes were supplied.
- */
 export function getBoundaryNodes(nodes: LGraphNode[]): IBoundaryNodes | null {
   if (nodes.length === 0) return null
   const valid = nodes[0]
@@ -122,7 +115,6 @@ export function getBoundaryNodes(nodes: LGraphNode[]): IBoundaryNodes | null {
   return { top, right, bottom, left }
 }
 
-/** Positions that space the nodes' visual boxes evenly along `axis` between the outermost ones; none when any node is pinned. */
 export function distributeNodes(
   nodes: LGraphNode[],
   axis: Axis,
@@ -131,7 +123,6 @@ export function distributeNodes(
   return arrangeNodes(nodes, axis === 'x' ? 'distributeX' : 'distributeY')
 }
 
-/** Positions that line the unpinned nodes up on one edge of the selection, or of `align_to` when given. */
 export function alignNodes(
   nodes: LGraphNode[],
   direction: Direction,

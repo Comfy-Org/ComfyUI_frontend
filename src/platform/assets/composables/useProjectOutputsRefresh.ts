@@ -21,13 +21,6 @@ const NEWEST_OUTPUT_QUERY = encodeParams({
   tags_none: ['missing'],
 })
 
-/**
- * Picks up outputs other project members add, while `active` holds and the
- * page is visible: execution events reach only the person who ran the job.
- * Each tick asks for the newest few outputs and touches `outputs` only when
- * the newest one the list would show is not listed yet, so a quiet project
- * costs one small request.
- */
 export function useProjectOutputsRefresh(
   active: MaybeRefOrGetter<boolean>,
   outputs: () => PagedList<AssetItem>,

@@ -23,7 +23,6 @@ export interface ResolvedRoles {
   mediaKind: TourMediaKind
 }
 
-/** The root-graph node a role is spotlit through: itself, or the subgraph node holding it. */
 function rootHost(
   node: LGraphNode | null | undefined,
   root: LGraph,
@@ -34,14 +33,12 @@ function rootHost(
   return executionId ? (getRootParentNode(root, executionId)?.id ?? null) : null
 }
 
-/** The pinned type is the guard: an id alone matches any graph that has it. */
 function resolvePin(pin: RolePin | undefined, root: LGraph): NodeId | null {
   if (!pin) return null
   const node = resolveNode(pin.id, root)
   return node?.type === pin.type ? rootHost(node, root) : null
 }
 
-/** Read off the graph itself, then host-mapped the same way pins are. */
 function resolveFromGraph(graph: LGraph): ResolvedRoles | null {
   const roles = heuristicRoles(graph)
   if (!roles) return null
@@ -54,12 +51,6 @@ function resolveFromGraph(graph: LGraph): ResolvedRoles | null {
   }
 }
 
-/**
- * Validates a template's pins against the live graph, falling back to reading
- * the roles off the graph for anything unpinned — a shared workflow, or a
- * template URL nobody curated. A pin the graph no longer contains degrades to
- * null so its step is omitted rather than spotlighting a node that is gone.
- */
 export function resolveTourRoles(
   graph: LGraph,
   templateId?: string,

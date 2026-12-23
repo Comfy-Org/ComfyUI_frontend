@@ -59,7 +59,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       await openContextMenu(comfyPage, 'Load Checkpoint')
       await comfyPage.contextMenu.clickMenuItemExact('Copy')
 
-      // Internal clipboard paste (menu Copy uses canvas clipboard, not OS)
       await comfyPage.page.evaluate(() => {
         window.app!.canvas.pasteFromClipboard({ connectInputs: false })
       })
@@ -83,7 +82,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       const nodeTitle = 'Load Checkpoint'
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)
 
-      // Pin via context menu
       await openContextMenu(comfyPage, nodeTitle)
       await comfyPage.contextMenu.clickMenuItemExact('Pin')
 
@@ -91,7 +89,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       await expect(fixture.pinIndicator).toBeVisible()
       await expect.poll(() => nodeRef.isPinned()).toBe(true)
 
-      // Verify drag blocked
       const header = fixture.header
       const posBeforeDrag = await header.boundingBox()
       assert(posBeforeDrag, 'Header not found')
@@ -103,7 +100,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
         .poll(async () => await header.boundingBox())
         .toEqual(posBeforeDrag)
 
-      // Unpin via context menu
       await openContextMenu(comfyPage, nodeTitle)
       await comfyPage.contextMenu.clickMenuItemExact('Unpin')
 
@@ -215,7 +211,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       await openContextMenu(comfyPage, 'Load Image')
       await comfyPage.contextMenu.clickMenuItemExact('Copy Image')
 
-      // Verify the clipboard contains an image
       await expect
         .poll(async () => {
           return comfyPage.page.evaluate(async () => {
@@ -231,13 +226,11 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     test('should paste image to LoadImage node via context menu', async ({
       comfyPage,
     }) => {
-      // Capture the original image src from the node's preview
       const imagePreview = comfyPage.vueNodes
         .getNodeByTitle('Load Image')
         .getByTestId(TestIds.node.mainImage)
       const originalSrc = await imagePreview.getAttribute('src')
 
-      // Write a test image into the browser clipboard
       await comfyPage.page.evaluate(async () => {
         const resp = await fetch('/api/view?filename=example.png&type=input')
         const blob = await resp.blob()
@@ -246,11 +239,9 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
         ])
       })
 
-      // Right-click and select Paste Image
       await openContextMenu(comfyPage, 'Load Image')
       await comfyPage.contextMenu.clickMenuItemExact('Paste Image')
 
-      // Verify the image preview src changed
       await expect(imagePreview).not.toHaveAttribute('src', originalSrc!)
     })
 
@@ -285,7 +276,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     test('should convert to subgraph and unpack back', async ({
       comfyPage,
     }) => {
-      // Convert KSampler to subgraph
       await openContextMenu(comfyPage, 'KSampler')
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
 
@@ -293,7 +283,6 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       await expect(subgraphNode).toBeVisible()
       await expect(comfyPage.vueNodes.getNodeByTitle('KSampler')).toBeHidden()
 
-      // Unpack the subgraph
       await openContextMenu(comfyPage, 'New Subgraph')
       await comfyPage.contextMenu.clickMenuItemExact('Unpack Subgraph')
 
@@ -306,14 +295,12 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     test('should open properties panel via Edit Subgraph Widgets', async ({
       comfyPage,
     }) => {
-      // Convert to subgraph first
       await openContextMenu(comfyPage, 'Empty Latent Image')
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
       await expect(
         comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
       ).toBeVisible()
 
-      // Right-click subgraph and edit widgets
       await openContextMenu(comfyPage, 'New Subgraph')
       await comfyPage.contextMenu.clickMenuItemExact('Edit Subgraph Widgets')
 
@@ -331,24 +318,20 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       )
 
       try {
-        // Convert to subgraph first
         await openContextMenu(comfyPage, 'KSampler')
         await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
         await expect(
           comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
         ).toBeVisible()
 
-        // Add to library
         await openContextMenu(comfyPage, 'New Subgraph')
         await comfyPage.contextMenu.clickMenuItemExact(
           'Add Subgraph to Library',
         )
 
-        // Fill the blueprint name
         await comfyPage.nodeOps.promptDialogInput.waitFor({ state: 'visible' })
         await comfyPage.nodeOps.fillPromptDialog(blueprintName)
 
-        // Open node library sidebar and search for the blueprint
         await comfyPage.menu.nodeLibraryTab.tabButton.click()
         const searchBox = comfyPage.page.getByRole('combobox', {
           name: 'Search',

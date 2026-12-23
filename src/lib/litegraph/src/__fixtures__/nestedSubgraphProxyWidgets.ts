@@ -5,18 +5,6 @@ import {
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 
-/**
- * Workflow where SubgraphA contains a nested SubgraphNode referencing
- * SubgraphB. Both subgraph definitions share internal node IDs [3, 8, 37].
- *
- * The nested SubgraphNode (id 50, inside SubgraphA) has proxyWidgets
- * pointing at SubgraphB's node 8. After deduplication remaps SubgraphB's
- * nodes, the nested proxyWidgets must also be patched.
- *
- * SubgraphA (node 102): widgets reference node 3, link 3→8,
- *   contains nested SubgraphNode(50) → SubgraphB with proxyWidget ['8']
- * SubgraphB (node 103): widgets reference node 8, link 3→37
- */
 export const nestedSubgraphProxyWidgets = {
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   version: 1,

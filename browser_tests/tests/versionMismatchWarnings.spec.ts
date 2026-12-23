@@ -61,7 +61,6 @@ comfyPageFixture.describe('Version Mismatch Warnings', { tag: '@slow' }, () => {
   test('should show version mismatch warnings when installed version lower than required', async ({
     comfyPage,
   }) => {
-    // Expect a warning toast to be shown
     await expect(
       comfyPage.toast.withText('Version Compatibility Warning'),
     ).toBeVisible()
@@ -70,7 +69,6 @@ comfyPageFixture.describe('Version Mismatch Warnings', { tag: '@slow' }, () => {
   newerFrontendTest(
     'should not show version mismatch warnings when installed version is ahead of required',
     async ({ comfyPage }) => {
-      // Expect no warning toast to be shown
       await expect(
         comfyPage.toast.withText('Version Compatibility Warning'),
       ).toBeHidden()
@@ -82,20 +80,16 @@ comfyPageFixture.describe('Version Mismatch Warnings', { tag: '@slow' }, () => {
   }) => {
     test.setTimeout(30_000)
 
-    // Locate the warning toast and dismiss it
     const warningToast = comfyPage.toast.withText('Version Compatibility')
     await expect(warningToast).toBeVisible()
     await comfyPage.toast.dismiss(warningToast)
 
-    // Wait for the dismissed state to be persisted
     await comfyPage.page.waitForFunction(
       () => !!localStorage.getItem('comfy.versionMismatch.dismissals'),
     )
 
-    // Reload the page, keeping local storage
     await comfyPage.workflow.reloadAndWaitForApp()
 
-    // The same warning from same versions should not be shown to the user again
     await expect(
       comfyPage.toast.withText('Version Compatibility Warning'),
     ).toBeHidden()

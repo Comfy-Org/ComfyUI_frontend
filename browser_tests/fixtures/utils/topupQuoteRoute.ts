@@ -4,7 +4,6 @@ import type {
 } from '@comfyorg/ingest-types'
 import type { Page } from '@playwright/test'
 
-/** Quotes any top-up amount at a fixed credit rate. */
 export async function mockTopupQuote(page: Page): Promise<void> {
   await page.route('**/api/billing/topup/quote', (route) => {
     const { amount_cents } = route

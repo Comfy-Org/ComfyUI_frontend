@@ -35,7 +35,6 @@ export function hasPendingInteractiveSignIn(): boolean {
   return readFreshMarker() !== undefined
 }
 
-/** Checks a fresh marker for this Firebase user. Recovery can keep it until confirmation. */
 export function takeInteractiveSignIn(
   uid: string,
   { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {},

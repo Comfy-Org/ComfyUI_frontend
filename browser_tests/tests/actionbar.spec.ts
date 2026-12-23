@@ -11,9 +11,6 @@ webSocketTest.describe(
   'Actionbar auto-queue single-flight',
   { tag: '@ui' },
   () => {
-    /**
-     * This test ensures that the autoqueue change mode can only queue one change at a time
-     */
     webSocketTest(
       'Does not auto-queue multiple changes at a time',
       async ({ comfyPage, getWebSocket }) => {
@@ -34,7 +31,6 @@ webSocketTest.describe(
 
         const ws = await getWebSocket()
 
-        // Enable change auto-queue mode
         const queueOpts = await comfyPage.actionbar.queueButton.toggleOptions()
         await expect.poll(() => queueOpts.getMode()).toBe('disabled')
         await queueOpts.setMode('change')
@@ -42,7 +38,6 @@ webSocketTest.describe(
         await expect.poll(() => queueOpts.getMode()).toBe('change')
         await comfyPage.actionbar.queueButton.toggleOptions()
 
-        // Intercept the prompt queue endpoint
         let promptNumber = 0
         await comfyPage.page.route('**/api/prompt', async (route) => {
           await new Promise((r) => setTimeout(r, 100))
@@ -58,7 +53,6 @@ webSocketTest.describe(
           })
         })
 
-        // Find and set the width on the latent node
         const triggerChange = async (value: number) => {
           return await comfyPage.page.evaluate((value) => {
             const node = window.app!.graph._nodes.find(
@@ -72,7 +66,6 @@ webSocketTest.describe(
           }, value)
         }
 
-        // Trigger a status websocket message
         const triggerStatus = (queueSize: number) => {
           ws.send(
             JSON.stringify({
@@ -92,7 +85,6 @@ webSocketTest.describe(
           return request.postDataJSON().prompt['5'].inputs.width
         }
 
-        // Trigger a bunch of changes
         const START = 32
         const END = 64
         const initialPromptRequests =
@@ -121,7 +113,6 @@ webSocketTest.describe(
           1,
         )
 
-        // Trigger a status update so auto-queue re-runs
         const deferredPromptRequests =
           await comfyPage.actionbar.collectPromptRequestsDuring(
             async () => {
@@ -135,7 +126,6 @@ webSocketTest.describe(
             },
           )
 
-        // Ensure the queued width is the last queued value
         expect(
           deferredPromptRequests,
           'the deferred changes should coalesce into one prompt',

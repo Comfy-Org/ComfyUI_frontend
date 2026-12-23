@@ -1,11 +1,3 @@
-/**
- * Extended link-materialization coverage for `insert_workflow`, targeting
- * the PM-1562 bug class (order-independent numeric link-id derivation) with
- * topologies `agentInsertWorkflowLinks.regression.test.ts` does not cover:
- * fan-out, several independent chains landing in one batch, links crossing a
- * freshly-inserted subgraph's boundary (both directions), a fully-interior
- * subgraph link, and node-id collisions that must not cross-wire links.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
@@ -58,7 +50,6 @@ class TestSink extends LGraphNode {
   }
 }
 
-/** Two image inputs feeding one output, for fan-in topologies. */
 class TestCombine extends LGraphNode {
   static override title = 'Test Combine'
   constructor() {
@@ -227,9 +218,6 @@ describe('insert_workflow materializes varied link topologies', () => {
     expect(sinks).toHaveLength(3)
     const sources = findAllByType(graph, 'TestSource')
     expect(sources).toHaveLength(3)
-    // Every sink's origin must be exactly one of the three sources, and no
-    // two sinks may share the same origin (which would mean a chain crossed
-    // into another).
     const origins = sinks.map((sink) => readInputOrigins(sink)[0]?.origin)
     expect(new Set(origins).size).toBe(3)
     for (const origin of origins) {
@@ -294,10 +282,6 @@ describe('insert_workflow materializes varied link topologies', () => {
     const graph = new LGraph()
     onTestFinished(enableSubgraphNodeCreation(graph))
 
-    // Build the blueprint from a real litegraph graph (as the paste path
-    // does), so its serialized shape is exactly what insert_workflow's
-    // applier remaps: a subgraph definition whose interior link has no
-    // promoted host slot at all.
     const blueprintGraph = new LGraph()
     const subgraph = createTestSubgraph({ rootGraph: blueprintGraph })
     blueprintGraph.subgraphs.set(subgraph.id, subgraph)
@@ -350,10 +334,6 @@ describe('insert_workflow materializes varied link topologies', () => {
     const host = mint({ nodes: [], links: [] }, CATALOG)
     onTestFinished(() => host.destroy())
 
-    // Both inserts number their source and sink identically (1, 2); only the
-    // op_id disambiguates the derived live ids. If link resolution ever
-    // collapsed ids down to their trailing numeric segment, node 1's output
-    // in op A could end up wired to node 2's input in op B.
     const workflow = {
       nodes: [
         {
@@ -388,8 +368,6 @@ describe('insert_workflow materializes varied link topologies', () => {
 
     for (const sink of sinks) {
       const origin = readInputOrigins(sink)[0]?.origin
-      // Each sink's origin must be A source that exists, and every sink's
-      // origin is unique to that sink's own op (no shared origin).
       expect(sources.map((s) => s.id)).toContainEqual(origin)
     }
     const origins = sinks.map((sink) => readInputOrigins(sink)[0]?.origin)

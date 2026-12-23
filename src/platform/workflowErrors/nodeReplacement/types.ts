@@ -28,7 +28,6 @@ export type NodeReplacementResponse = Record<string, NodeReplacement[]>
 
 export type MissingNodeType =
   | string
-  // Primarily used by group nodes.
   | {
       type: string
       nodeId?: string | number

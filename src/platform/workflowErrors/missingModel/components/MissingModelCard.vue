@@ -112,9 +112,7 @@ const {
   onDeployment = false,
 } = defineProps<{
   missingModelGroups: MissingModelGroup[]
-  /** Execution node ids to emphasize (current canvas selection). */
   highlightedNodeIds?: Set<string>
-  /** Lists every model in one list, with no Comfy Cloud import. */
   onDeployment?: boolean
 }>()
 

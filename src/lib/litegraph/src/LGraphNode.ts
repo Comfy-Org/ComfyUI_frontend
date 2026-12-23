@@ -216,8 +216,6 @@ import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
 import type { WidgetTypeMap } from './widgets/widgetMap'
 
-// #region Types
-
 export type { NodeProperty } from '@comfyorg/graph-model/nodeState'
 
 interface INodePropertyInfo {
@@ -431,20 +429,15 @@ export function createWidgetRestorationState(
 }
 
 interface ConnectByTypeOptions {
-  /** @deprecated Events */
+  /** @deprecated */
   createEventInCase?: boolean
-  /** Allow our wildcard slot to connect to typed slots on remote node. Default: true */
   wildcardToTyped?: boolean
-  /** Allow our typed slot to connect to wildcard slots on remote node. Default: true */
   typedToWildcard?: boolean
-  /** The {@link Reroute.id} that the connection is being dragged from. */
   afterRerouteId?: RerouteId
 }
 
 interface FindFreeSlotOptions {
-  /** Slots matching these types will be ignored.  Default: [] */
   typesNotAccepted?: ISlotType[]
-  /** If true, the slot itself is returned instead of the index.  Default: false */
   returnObj?: boolean
 }
 
@@ -474,57 +467,6 @@ export interface DrawTitleBoxOptions extends DrawTitleOptions {
   box_size?: number
 }
 
-/*
-title: string
-pos: [x,y]
-size: [x,y]
-
-input|output: every connection
-    +  { name:string, type:string, pos: [x,y]=Optional, direction: "input"|"output", links: Array });
-
-general properties:
-    + clip_area: if you render outside the node, it will be clipped
-    + unsafe_execution: not allowed for safe execution
-    + skip_repeated_outputs: when adding new outputs, it won't show if there is one already connected
-    + resizable: if set to false it won't be resizable with the mouse
-    + widgets_start_y: widgets start at y distance from the top of the node
-
-flags object:
-    + collapsed: if it is collapsed
-
-supported callbacks:
-    + onAdded: when added to graph (warning: this is called BEFORE the node is configured when loading)
-    + onRemoved: when removed from graph
-    + onStart: when the graph starts playing
-    + onStop: when the graph stops playing
-    + onDrawForeground: render the inside widgets inside the node
-    + onDrawBackground: render the background area inside the node (only in edit mode)
-    + onMouseDown
-    + onMouseMove
-    + onMouseUp
-    + onMouseEnter
-    + onMouseLeave
-    + onExecute: execute the node
-    + onPropertyChanged: when a property is changed in the panel (return true to skip default behavior)
-    + onGetInputs: returns an array of possible inputs
-    + onGetOutputs: returns an array of possible outputs
-    + onBounding: in case this node has a bigger bounding than the node itself (the callback receives the bounding as [x,y,w,h])
-    + onDblClick: double clicked in the node
-    + onNodeTitleDblClick: double clicked in the node title
-    + onInputDblClick: input slot double clicked (can be used to automatically create a node connected)
-    + onOutputDblClick: output slot double clicked (can be used to automatically create a node connected)
-    + onConfigure: called after the node has been configured
-    + onSerialize: to add extra info when serializing (the callback receives the object that should be filled with the data)
-    + onSelected
-    + onDeselected
-    + onDropItem : DOM item dropped over the node
-    + onDropFile : file dropped over the node
-    + onConnectInput : if returns false the incoming connection will be canceled
-    + onConnectionsChange : a connection changed (new one or removed) (NodeSlotType.INPUT or NodeSlotType.OUTPUT, slot, true if connected, link_info, input_info )
-    + onAction: action slot triggered
-    + getExtraMenuOptions: to add option to context menu
-*/
-
 export interface LGraphNode {
   constructor: LGraphNodeConstructor
 
@@ -539,9 +481,6 @@ export interface LGraphNode {
   ): DOMWidget<T, V>
 }
 
-// #endregion Types
-
-/** Shape aliases used by the canvas "Shapes" context menu (`LiteGraph.VALID_SHAPES`). */
 const NAMED_SHAPES = {
   default: undefined,
   box: RenderShape.BOX,
@@ -550,18 +489,11 @@ const NAMED_SHAPES = {
   card: RenderShape.CARD,
 } as const
 
-/**
- * Base class for all nodes
- * @param title a name for the node
- * @param type a type for the node
- */
-
 const wireExecutionOrders = new WeakMap<LGraphNode, number>()
 
 export class LGraphNode
   implements NodeLike, Positionable, IPinnable, IColorable
 {
-  // Static properties used by dynamic child classes
   static [NODE_CREATION_GRAPH_FACTORY]?: NodeConstructionCapability
   static title?: string
   static MAX_CONSOLE?: number
@@ -586,7 +518,6 @@ export class LGraphNode
   /** Default setting for {@link LGraphNode.connectInputToOutput}. @see {@link INodeFlags.keepAllLinksOnBypass} */
   static keepAllLinksOnBypass: boolean = false
 
-  /** The title text of the node. */
   get title(): string {
     return this._state.title
   }
@@ -595,9 +526,6 @@ export class LGraphNode
     if (setTrackedNodeState(this, 'title', value))
       emitNodeFieldWrite(this, { field: 'title', value })
   }
-  /**
-   * The font style used to render the node's title text.
-   */
   get titleFontStyle(): string {
     return `${LiteGraph.NODE_TEXT_SIZE}px ${LiteGraph.NODE_FONT}`
   }
@@ -691,15 +619,11 @@ export class LGraphNode
 
   declare widgets?: IBaseWidget[]
 
-  /**
-   * The amount of space available for widgets to grow into.
-   * @see {@link layoutWidgets}
-   */
   freeWidgetSpace?: number
 
   /**
    * Set to true when widget-backed input slot positions need recalculation.
-   * Cleared after arrange() runs. Avoids per-frame O(N) scans in drawConnections.
+   * Cleared after arrange() runs.
    */
   _widgetSlotsDirty = false
 
@@ -776,7 +700,6 @@ export class LGraphNode
     setTrackedNodeState(this, 'boxcolor', value)
   }
 
-  /** The fg color used to render the node. */
   get renderingColor(): string {
     const color = this.color || this.constructor.color
     const baseColor =
@@ -784,7 +707,6 @@ export class LGraphNode
     return adjustColor(baseColor, { lightness: LiteGraph.nodeLightness })
   }
 
-  /** The bg color used to render the node. */
   get renderingBgColor(): string {
     const baseBgColor =
       this.bgcolor || this.constructor.bgcolor || LiteGraph.NODE_DEFAULT_BGCOLOR
@@ -801,7 +723,6 @@ export class LGraphNode
     )
   }
 
-  /** The box color used to render the node. */
   get renderingBoxColor(): string {
     if (this.boxcolor) return this.boxcolor
 
@@ -817,7 +738,6 @@ export class LGraphNode
     return LiteGraph.NODE_DEFAULT_BOXCOLOR
   }
 
-  /** @inheritdoc {@link IColorable.setColorOption} */
   setColorOption(colorOption: ColorOption | null): void {
     if (colorOption == null) {
       this.color = undefined
@@ -828,7 +748,6 @@ export class LGraphNode
     }
   }
 
-  /** @inheritdoc {@link IColorable.getColorOption} */
   getColorOption(): ColorOption | null {
     return (
       Object.values(canvasClass.node_colors).find(
@@ -839,17 +758,12 @@ export class LGraphNode
     )
   }
 
-  /**
-   * The stroke styles that should be applied to the node.
-   */
   strokeStyles: Record<
     string,
     (this: LGraphNode) => IDrawBoundingOptions | undefined
   >
 
-  /**
-   * The progress of node execution. Used to render a progress bar. Value between 0 and 1.
-   */
+  /** Used to render a progress bar. Value between 0 and 1. */
   progress?: number
 
   exec_version?: number
@@ -857,8 +771,7 @@ export class LGraphNode
   execute_triggered?: number
   action_triggered?: number
   /**
-   * @deprecated This property is unsupported and will be removed in a future release.
-   * Use `widgets_start_y` or a custom `arrange()` override instead.
+   * @deprecated Use `widgets_start_y` or a custom `arrange()` override instead.
    */
   widgets_up?: boolean
   widgets_start_y?: number
@@ -886,14 +799,9 @@ export class LGraphNode
   title_buttons: LGraphButton[] = shallowReactive([])
   onOutputRemoved?(this: LGraphNode, slot: number): void
   onInputRemoved?(this: LGraphNode, slot: number, input: INodeInputSlot): void
-  /**
-   * The width of the node when collapsed.
-   * Updated by {@link LGraphCanvas.drawNode}
-   */
   _collapsed_width?: number
   /**
    * Called once at the start of every frame.  Caller may change the values in {@link out}, which will be reflected in {@link boundingRect}.
-   * WARNING: Making changes to boundingRect via onBounding is poorly supported, and will likely result in strange behavior.
    */
   onBounding?(this: LGraphNode, out: Rect): void
   console?: string[]
@@ -996,7 +904,6 @@ export class LGraphNode
     return false
   }
 
-  /** @inheritdoc {@link renderArea} */
   private _renderArea = new Rectangle()
   /**
    * Rect describing the node area, including shadows and any protrusions.
@@ -1006,7 +913,6 @@ export class LGraphNode
     return this._renderArea
   }
 
-  /** @inheritdoc {@link boundingRect} */
   private _boundingRect: Rectangle = new Rectangle()
   private _measuredPos: Point | undefined
   /**
@@ -1058,9 +964,6 @@ export class LGraphNode
     setNodePosition(this, value)
   }
 
-  /**
-   * Set the node position to an absolute location.
-   */
   setPos(x: number, y: number): void {
     this.pos = [x, y]
   }
@@ -1075,9 +978,6 @@ export class LGraphNode
     setNodeSize(this, value)
   }
 
-  /**
-   * The size of the node used for rendering.
-   */
   get renderingSize(): Size {
     const collapsed = !!this.flags.collapsed
     const contentSize =
@@ -1105,9 +1005,6 @@ export class LGraphNode
     )
   }
 
-  /**
-   * The shape of the node used for rendering. @see {@link RenderShape}
-   */
   get renderingShape(): RenderShape {
     return (
       this._state.shape ||
@@ -1179,9 +1076,6 @@ export class LGraphNode
   setTrigger?(this: LGraphNode, func?: () => void): void
   onDrawBackground?(this: LGraphNode, ctx: CanvasRenderingContext2D): void
   onNodeCreated?(this: LGraphNode): void
-  /**
-   * Callback fired on each node after the graph is configured
-   */
   onAfterGraphConfigured?(): void
   onGraphConfigured?(): void
   /** Called with the node's execution output, which may carry custom keys. */
@@ -1201,16 +1095,13 @@ export class LGraphNode
   /** Returns true if this node handled an external drop (file or element). */
   onDragDrop?(e: DragEvent): Promise<boolean> | boolean
   convertWidgetToInput?(): boolean
-  /** Callback for pasting an image file into the node */
   pasteFile?(file: File): void
-  /** Callback for pasting multiple files into the node */
   pasteFiles?(files: File[]): void
   /**
    * Callback invoked by {@link connect} to override the target slot index.
-   * Its return value overrides the target index selection.
    * @param target_slot The current input slot index
    * @param requested_slot The originally requested slot index - could be negative, or if using (deprecated) name search, a string
-   * @returns {number | null} If a number is returned, the connection will be made to that input index.
+   * @returns If a number is returned, the connection will be made to that input index.
    * If an invalid index or non-number (false, null, NaN etc) is returned, the connection will be canceled.
    */
   onBeforeConnectInput?(
@@ -1258,15 +1149,11 @@ export class LGraphNode
     this: LGraphNode,
     slot: IFoundSlot,
   ): IContextMenuValue[] | null | undefined
-  /**
-   * Add extra menu options to the slot context menu.
-   */
   getExtraSlotMenuOptions?(
     this: LGraphNode,
     slot: IFoundSlot,
   ): IContextMenuValue[]
 
-  // FIXME: Re-typing
   onDropItem?(this: LGraphNode, event: Event): boolean
   onDropData?(
     this: LGraphNode,
@@ -1410,9 +1297,6 @@ export class LGraphNode
   /** Internal callback for subgraph nodes. Do not implement externally. */
   _internalConfigureAfterSlots?(): void
 
-  /**
-   * configure a node from an object containing the serialized info
-   */
   configure(info: ISerialisedNode): void {
     const owned = isOwnedPayload(info)
     hydrateExtensionPayload(this, info, NODE_CANONICAL_FIELDS)
@@ -1561,9 +1445,6 @@ export class LGraphNode
       adoptNodeComponents(this.graph, this)
   }
 
-  /**
-   * serialize the content
-   */
   serialize(): ISerialisedNode {
     return this.serializeFromStoreState(this._state)
   }
@@ -1642,11 +1523,9 @@ export class LGraphNode
     })
     if (!node) return null
 
-    // we clone it because serialize returns shared containers
     const data = LiteGraph.cloneObject(this.serialize())
     const { inputs, outputs } = data
 
-    // remove links
     if (inputs) {
       for (const input of inputs) {
         input.link = null
@@ -1665,31 +1544,19 @@ export class LGraphNode
     return node
   }
 
-  /**
-   * serialize and stringify
-   */
   toString(): string {
     return JSON.stringify(this.serialize())
   }
 
-  /**
-   * get the title string
-   */
   getTitle(): string | undefined {
     return this.title || this.constructor.title
   }
 
-  /**
-   * sets the value of a property
-   * @param name
-   * @param value
-   */
   setProperty(name: string, value: TWidgetValue): void {
     if (value === this.properties[name]) return
 
     const prev_value = this.properties[name]
     this.properties[name] = value
-    // abort change
     if (this.onPropertyChanged?.(name, value, prev_value) === false)
       this.properties[name] = prev_value
 
@@ -1706,24 +1573,17 @@ export class LGraphNode
     }
   }
 
-  /**
-   * sets the output data
-   * @param slot
-   * @param data
-   */
   setOutputData(
     slot: number,
     data: number | string | boolean | { toToolTip?(): string },
   ): void {
     const { outputs } = this
 
-    // this maybe slow and a niche case
     if (slot >= outputs.length) return
 
     const output_info = legacyArrayItem(outputs, slot)
     if (!output_info) return
 
-    // store data in the output itself in case we want to debug
     output_info._data = data
 
     if (!this.graph) throw new NullGraphError()
@@ -1733,16 +1593,12 @@ export class LGraphNode
     }
   }
 
-  /**
-   * sets the output data type, useful when you want to be able to overwrite the data type
-   */
   setOutputDataType(slot: SlotIndex, type: ISlotType): void {
     const { outputs } = this
     if (slot >= outputs.length) return
 
     const output_info = legacyArrayItem(outputs, slot)
     if (!output_info) return
-    // store data in the output itself in case we want to debug
     output_info.type = type
 
     if (!this.graph) throw new NullGraphError()
@@ -1754,7 +1610,6 @@ export class LGraphNode
 
   /**
    * Retrieves the input data (data traveling through the connection) from one slot
-   * @param slot
    * @param force_update if set to true it will force the connected node of this slot to output data into this link
    * @returns data or if it is not connected returns undefined
    */
@@ -1767,7 +1622,6 @@ export class LGraphNode
 
     if (!force_update) return link.data
 
-    // special case: used to extract data from the incoming connection before the graph has been executed
     const node = this.graph.getNodeById(link.origin_id)
     if (!node) return link.data
 
@@ -1780,11 +1634,6 @@ export class LGraphNode
     return link.data
   }
 
-  /**
-   * Retrieves the input data type (in case this supports multiple input types)
-   * @param slot
-   * @returns datatype in string format
-   */
   getInputDataType(slot: SlotIndex): ISlotType | null {
     if (slot >= this.inputs.length) return null
     if (!this.graph) throw new NullGraphError()
@@ -1800,21 +1649,13 @@ export class LGraphNode
   }
 
   /**
-   * Retrieves the input data from one slot using its name instead of slot number
-   * @param slot_name
    * @param force_update if set to true it will force the connected node of this slot to output data into this link
-   * @returns data or if it is not connected returns null
    */
   getInputDataByName(slot_name: string, force_update: boolean): unknown {
     const slot = this.findInputSlot(slot_name)
     return slot == -1 ? null : this.getInputData(slot, force_update)
   }
 
-  /**
-   * tells you if there is a connection in one input slot
-   * @param slot The 0-based index of the input to check
-   * @returns `true` if the input slot has a link ID (does not perform validation)
-   */
   isInputConnected(slot: number): boolean {
     return (
       slot < this.inputs.length &&
@@ -1823,10 +1664,6 @@ export class LGraphNode
     )
   }
 
-  /**
-   * tells you info about an input connection (which node, type, etc)
-   * @returns object or null { link: id, name: string, type: string or 0 }
-   */
   getInputInfo(slot: number): INodeInputSlot | null {
     return !(slot < this.inputs.length) ? null : this.inputs[slot]
   }
@@ -1839,10 +1676,6 @@ export class LGraphNode
     slot: number,
   ): { node: LGraphNode; slot: number } | undefined
 
-  /**
-   * Returns the link info in the connection of an input slot
-   * @returns object or null
-   */
   getInputLink(slot: number): LLink | null {
     if (slot < this.inputs.length) {
       if (!this.graph) throw new NullGraphError()
@@ -1852,10 +1685,6 @@ export class LGraphNode
     return null
   }
 
-  /**
-   * returns the node connected in the input slot
-   * @returns node or null
-   */
   getInputNode(slot: number): LGraphNode | null {
     if (slot >= this.inputs.length) return null
 
@@ -1870,7 +1699,6 @@ export class LGraphNode
 
   /**
    * returns the value of an input with this name, otherwise checks if there is a property with that name
-   * @returns value
    */
   getInputOrProperty(name: string): unknown {
     const { inputs } = this
@@ -1888,10 +1716,6 @@ export class LGraphNode
     return this.properties[name]
   }
 
-  /**
-   * tells you the last output data that went in that slot
-   * @returns object or null
-   */
   getOutputData(slot: number): unknown {
     if (slot >= this.outputs.length) return null
 
@@ -1899,17 +1723,10 @@ export class LGraphNode
     return info._data
   }
 
-  /**
-   * tells you info about an output connection (which node, type, etc)
-   * @returns object or null { name: string, type: string, links: [ ids of links in number ] }
-   */
   getOutputInfo(slot: number): INodeOutputSlot | null {
     return !(slot < this.outputs.length) ? null : this.outputs[slot]
   }
 
-  /**
-   * tells you if there is a connection in one output slot
-   */
   isOutputConnected(slot: number): boolean {
     if (!this.graph) return false
     return (
@@ -1917,9 +1734,6 @@ export class LGraphNode
     )
   }
 
-  /**
-   * tells you if there is any connection in the output slots
-   */
   isAnyOutputConnected(): boolean {
     const { outputs, graph } = this
     if (!graph) return false
@@ -1927,9 +1741,6 @@ export class LGraphNode
     return outputs.some((_, slot) => outputHasLinks(graph, this.id, slot))
   }
 
-  /**
-   * retrieves all the nodes connected to this output slot
-   */
   getOutputNodes(slot: number): LGraphNode[] | null {
     const { outputs } = this
     if (outputs.length == 0) return null
@@ -2011,7 +1822,6 @@ export class LGraphNode
   doExecute(param?: unknown, options?: { action_call?: string }): void {
     options ??= {}
     if (this.onExecute) {
-      // enable this to give the event an ID
       options.action_call ||= `${this.id}_exec_${Math.floor(Math.random() * 9999)}`
       if (!this.graph) throw new NullGraphError()
 
@@ -2019,22 +1829,16 @@ export class LGraphNode
       this.onExecute(param, options)
       this.graph.nodes_executing[this.id] = false
 
-      // save execution/action ref
       this.exec_version = this.graph.iteration
       if (options.action_call) {
         this.action_call = options.action_call
         this.graph.nodes_executedAction[this.id] = options.action_call
       }
     }
-    // the nFrames it will be used (-- each step), means "how old" is the event
     this.execute_triggered = 2
     this.onAfterExecuteNode(param, options)
   }
 
-  /**
-   * Triggers an action, wrapped by logics to control execution flow
-   * @param action name
-   */
   actionDo(
     action: string,
     param: unknown,
@@ -2042,7 +1846,6 @@ export class LGraphNode
   ): void {
     options ||= {}
     if (this.onAction) {
-      // enable this to give the event an ID
       options.action_call ||= `${this.id}_${action || 'action'}_${Math.floor(Math.random() * 9999)}`
       if (!this.graph) throw new NullGraphError()
 
@@ -2050,13 +1853,11 @@ export class LGraphNode
       this.onAction(action, param, options)
       this.graph.nodes_actioning[this.id] = false
 
-      // save execution/action ref
       if (options.action_call) {
         this.action_call = options.action_call
         this.graph.nodes_executedAction[this.id] = options.action_call
       }
     }
-    // the nFrames it will be used (-- each step), means "how old" is the event
     this.action_triggered = 2
     this.onAfterExecuteNode(param, options)
   }
@@ -2092,7 +1893,6 @@ export class LGraphNode
 
   /**
    * Triggers a slot event in this node: cycle output slots and launch execute/action on connected nodes
-   * @param slot the index of the output slot
    * @param link_id [optional] in case you want to trigger and specific output link in a slot
    */
   triggerSlot(
@@ -2121,27 +1921,20 @@ export class LGraphNode
 
     this.graph._last_trigger_time = LiteGraph.getTime()
 
-    // for every link attached here
     for (const link_info of links) {
-      // to skip links
       if (link_id != null && link_id != link_info.id) continue
 
       link_info._last_time = LiteGraph.getTime()
       const node = this.graph.getNodeById(link_info.target_id)
-      // node not found?
       if (!node) continue
 
       if (node.mode === LGraphEventMode.ON_TRIGGER) {
-        // generate unique trigger ID if not present
         if (!options.action_call)
           options.action_call = `${this.id}_trigg_${Math.floor(Math.random() * 9999)}`
-        // -- wrapping node.onExecute(param); --
         node.doExecute(param, options)
       } else if (node.onAction) {
-        // generate unique action ID if not present
         if (!options.action_call)
           options.action_call = `${this.id}_act_${Math.floor(Math.random() * 9999)}`
-        // pass the action name
         const target_connection = node.inputs[link_info.target_slot]
         node.actionDo(target_connection.name, param, options)
       }
@@ -2150,7 +1943,6 @@ export class LGraphNode
 
   /**
    * clears the trigger slot animation
-   * @param slot the index of the output slot
    * @param link_id [optional] in case you want to trigger and specific output link in a slot
    */
   clearTriggeredSlot(slot: number, link_id: number | null): void {
@@ -2159,9 +1951,7 @@ export class LGraphNode
 
     if (!this.graph) throw new NullGraphError()
 
-    // for every link attached here
     for (const link_info of outputLinks(this.graph, this.id, slot)) {
-      // to skip links
       if (link_id != null && link_id != link_info.id) continue
 
       link_info._last_time = 0
@@ -2176,9 +1966,6 @@ export class LGraphNode
     this.onResize?.(this.size)
   }
 
-  /**
-   * Expands the node size to fit its content.
-   */
   expandToFitContent(): void {
     const newSize = this.computeSize()
     this.setSize([
@@ -2187,11 +1974,6 @@ export class LGraphNode
     ])
   }
 
-  /**
-   * add a new property to this node
-   * @param type string defining the output type ("vec3","number",...)
-   * @param extra_info this can be used to have special properties of the property (like values, etc)
-   */
   addProperty(
     name: string,
     default_value: NodeProperty | undefined,
@@ -2206,18 +1988,11 @@ export class LGraphNode
     return o
   }
 
-  /**
-   * add a new output slot to use in this node
-   * @param type string defining the output type ("vec3","number",...)
-   * @param extra_info this can be used to have special properties of an output (label, special color, position, etc)
-   */
   addOutput<TProperties extends Partial<INodeOutputSlot>>(
     name: string,
     type: ISlotType,
     extra_info?: TProperties,
   ): INodeOutputSlot & TProperties {
-    // Legacy save-and-re-add patterns pass a stale `links` mirror; drop it so
-    // Object.assign cannot hit the deprecated prototype accessor.
     const { links: _staleLinks, ...extraProps } = { ...extra_info }
     const output = Object.assign(
       new NodeOutputSlot({ name, type }, this),
@@ -2236,11 +2011,7 @@ export class LGraphNode
     return added
   }
 
-  /**
-   * remove an existing output slot
-   */
   removeOutput(slot: number): void {
-    // Only disconnect if node is part of a graph
     if (this.graph) {
       this.disconnectOutput(slot)
     }
@@ -2248,8 +2019,6 @@ export class LGraphNode
     const previousNames = this.graph ? readOutputNames(this.graph, this) : []
     outputs.splice(slot, 1)
 
-    // Only update link indices if node is part of a graph. Ascending order:
-    // each decrement re-keys the link to an already-processed slot index.
     if (this.graph) {
       for (let oldSlot = slot + 1; oldSlot <= outputs.length; ++oldSlot) {
         for (const link of outputLinks(this.graph, this.id, oldSlot)) {
@@ -2278,9 +2047,7 @@ export class LGraphNode
   }
 
   /**
-   * add a new input slot to use in this node
    * @param type string defining the input type ("vec3","number",...), it its a generic one use 0
-   * @param extra_info this can be used to have special properties of an input (label, color, position, etc)
    */
   addInput<TProperties extends Partial<INodeInputSlot>>(
     name: string,
@@ -2289,8 +2056,6 @@ export class LGraphNode
   ): INodeInputSlot & TProperties {
     type ||= 0
 
-    // Legacy save-and-re-add patterns pass a stale `link` mirror; drop it so
-    // Object.assign cannot hit the deprecated prototype accessor.
     const { link: _staleLink, ...extraProps } = { ...extra_info }
     const input = Object.assign(
       new NodeInputSlot({ name, type }, this),
@@ -2308,9 +2073,6 @@ export class LGraphNode
     return added
   }
 
-  /**
-   * remove an existing input slot
-   */
   removeInput(slot: number): void {
     const { graph, inputs } = this
     const slotInfo = legacyArrayItem(inputs, slot)
@@ -2344,7 +2106,6 @@ export class LGraphNode
 
   /**
    * computes the minimum size of a node according to its inputs and output slots
-   * @returns the total size
    */
   computeSize(out?: Size): Size {
     const ctorSize = this.constructor.size
@@ -2463,10 +2224,8 @@ export class LGraphNode
   }
 
   /**
-   * Returns which resize corner the point is over, if any.
    * @param canvasX X position in canvas coordinates
    * @param canvasY Y position in canvas coordinates
-   * @returns The compass corner the point is in, otherwise `undefined`.
    */
   findResizeDirection(
     canvasX: number,
@@ -2477,7 +2236,6 @@ export class LGraphNode
     const { boundingRect } = this
     if (!boundingRect.containsXy(canvasX, canvasY)) return
 
-    // Check corners first (they take priority over edges)
     return boundingRect.findContainingCorner(
       canvasX,
       canvasY,
@@ -2485,16 +2243,9 @@ export class LGraphNode
     )
   }
 
-  /**
-   * returns all the info available about a property of this node.
-   * @param property name of the property
-   * @returns the object with all the available info
-   */
   getPropertyInfo(property: string): INodePropertyInfo & { type: string } {
     let info: INodePropertyInfo | null = null
 
-    // there are several ways to define info about a property
-    // legacy mode
     const { properties_info } = this
     for (const propInfo of properties_info) {
       if (propInfo.name == property) {
@@ -2502,7 +2253,6 @@ export class LGraphNode
         break
       }
     }
-    // litescene mode using the constructor
     const constructorProperties = this.constructor as unknown as Record<
       string,
       unknown
@@ -2513,7 +2263,6 @@ export class LGraphNode
     const widgetInfo = this.constructor.widgets_info?.[property]
     if (isNodePropertyInfo(widgetInfo)) info = widgetInfo
 
-    // litescene mode using the constructor
     if (!info && this.onGetPropertyInfo) {
       info = this.onGetPropertyInfo(property)
     }
@@ -2602,7 +2351,6 @@ export class LGraphNode
   }
 
   onTitleButtonClick(button: LGraphButton, canvas: LGraphCanvas): void {
-    // Dispatch event for button click
     canvas.dispatch('litegraph:node-title-button-clicked', {
       node: this,
       button: button,
@@ -2622,7 +2370,6 @@ export class LGraphNode
     }
     const id = widget.widgetId
 
-    // Clean up slot references to prevent memory leaks
     for (const input of this.inputs) {
       if (input._widget === widget) {
         input._widget = undefined
@@ -2688,11 +2435,9 @@ export class LGraphNode
   }
 
   /**
-   * returns the bounding of the object, used for rendering purposes
    * @param out {Rect?} [optional] a place to store the output, to free garbage
    * @param includeExternal {boolean?} [optional] set to true to
    * include the shadow and connection points in the bounding calculation
-   * @returns the bounding box in format of [topleft_cornerx, topleft_cornery, width, height]
    */
   getBounding(out?: Rect, includeExternal?: boolean): Rect {
     out ||= [0, 0, 0, 0]
@@ -2718,18 +2463,12 @@ export class LGraphNode
 
     const renderArea = this._renderArea
     renderArea.set(bounds)
-    // 4 offset for collapsed node connection points
     renderArea[0] -= 4
     renderArea[1] -= 4
-    // Add shadow & left offset
     renderArea[2] += 6 + 4
-    // Add shadow & top offsets
     renderArea[3] += 5 + 4
   }
 
-  /**
-   * checks if a point is inside the shape of a node
-   */
   isPointInside(x: number, y: number): boolean {
     if (isInRect(x, y, this.boundingRect)) return true
 
@@ -2740,12 +2479,6 @@ export class LGraphNode
     return false
   }
 
-  /**
-   * Checks if the provided point is inside this node's collapse button area.
-   * @param x X co-ordinate to check
-   * @param y Y co-ordinate to check
-   * @returns true if the x,y point is in the collapse button area, otherwise false
-   */
   isPointInCollapse(x: number, y: number): boolean {
     const squareLength = LiteGraph.NODE_TITLE_HEIGHT
     return isInRectangle(
@@ -2759,29 +2492,21 @@ export class LGraphNode
   }
 
   /**
-   * Returns the input slot at the given position. Uses full 20 height, and approximates the label length.
+   * Uses full 20 height, and approximates the label length.
    * @param pos The graph co-ordinates to check
-   * @returns The input slot at the given position if found, otherwise `undefined`.
    */
   getInputOnPos(pos: Point): INodeInputSlot | undefined {
     return getNodeInputOnPos(this, pos[0], pos[1])?.input
   }
 
-  /**
-   * Returns the output slot at the given position. Uses full 20x20 box for the slot.
-   * @param pos The graph co-ordinates to check
-   * @returns The output slot at the given position if found, otherwise `undefined`.
-   */
+  /** @param pos The graph co-ordinates to check */
   getOutputOnPos(pos: Point): INodeOutputSlot | undefined {
     return getNodeOutputOnPos(this, pos[0], pos[1])?.output
   }
 
   /**
-   * Returns the input or output slot at the given position.
-   *
    * Tries {@link getNodeInputOnPos} first, then {@link getNodeOutputOnPos}.
    * @param pos The graph co-ordinates to check
-   * @returns The input or output slot at the given position if found, otherwise `undefined`.
    */
   getSlotOnPos(pos: Point): INodeInputSlot | INodeOutputSlot | undefined {
     if (!isPointInRect(pos, this.boundingRect)) return
@@ -2789,13 +2514,7 @@ export class LGraphNode
     return this.getInputOnPos(pos) ?? this.getOutputOnPos(pos)
   }
 
-  /**
-   * @deprecated Use {@link getSlotOnPos} instead.
-   * checks if a point is inside a node slot, and returns info about which slot
-   * @param x
-   * @param y
-   * @returns if found the object contains { input|output: slot object, slot: number, link_pos: [x,y] }
-   */
+  /** @deprecated Use {@link getSlotOnPos} instead. */
   getSlotInPosition(x: number, y: number): IFoundSlot | null {
     const { inputs, outputs } = this
 
@@ -2818,10 +2537,8 @@ export class LGraphNode
   }
 
   /**
-   * Gets the widget on this node at the given co-ordinates.
    * @param canvasX X co-ordinate in graph space
    * @param canvasY Y co-ordinate in graph space
-   * @returns The widget found, otherwise `null`
    */
   getWidgetOnPos(
     canvasX: number,
@@ -2872,9 +2589,6 @@ export class LGraphNode
 
   /**
    * Returns the input slot with a given name (used for dynamic slots), -1 if not found
-   * @param name the name of the slot to find
-   * @param returnObj if the obj itself wanted
-   * @returns the slot (-1 if not found)
    */
   findInputSlot(name: string, returnObj?: false): number
   findInputSlot(name: string, returnObj?: true): INodeInputSlot
@@ -2891,9 +2605,6 @@ export class LGraphNode
 
   /**
    * returns the output slot with a given name (used for dynamic slots), -1 if not found
-   * @param name the name of the slot to find
-   * @param returnObj if the obj itself wanted
-   * @returns the slot (-1 if not found)
    */
   findOutputSlot(name: string, returnObj?: false): number
   findOutputSlot(name: string, returnObj?: true): INodeOutputSlot
@@ -2909,8 +2620,6 @@ export class LGraphNode
   }
 
   /**
-   * Finds the first free input slot.
-   * @param optsIn
    * @returns The index of the first matching slot, the slot itself if returnObj is true, or -1 if not found.
    */
   findInputSlotFree(
@@ -2924,8 +2633,6 @@ export class LGraphNode
   }
 
   /**
-   * Finds the first free output slot.
-   * @param optsIn
    * @returns The index of the first matching slot, the slot itself if returnObj is true, or -1 if not found.
    */
   findOutputSlotFree(
@@ -2938,11 +2645,6 @@ export class LGraphNode
     return this._findFreeSlot(this.outputs, false, optsIn)
   }
 
-  /**
-   * Finds the next free slot
-   * @param slots The slots to search, i.e. this.inputs or this.outputs
-   * @param isInput Whether {@link slots} are inputs (`true`) or outputs (`false`)
-   */
   private _findFreeSlot<TSlot extends INodeInputSlot | INodeOutputSlot>(
     slots: TSlot[],
     isInput: boolean,
@@ -2967,9 +2669,6 @@ export class LGraphNode
     return -1
   }
 
-  /**
-   * findSlotByType for INPUTS
-   */
   findInputSlotByType(
     type: ISlotType,
     returnObj?: false,
@@ -2998,9 +2697,6 @@ export class LGraphNode
     )
   }
 
-  /**
-   * findSlotByType for OUTPUTS
-   */
   findOutputSlotByType(
     type: ISlotType,
     returnObj?: false,
@@ -3031,11 +2727,7 @@ export class LGraphNode
 
   /**
    * returns the output (or input) slot with a given type, -1 if not found
-   * @param input use inputs instead of outputs
-   * @param type the type of the slot to find
-   * @param returnObj if the obj itself wanted
    * @param preferFreeSlot if we want a free slot (if not found, will return the first of the type anyway)
-   * @returns the slot (-1 if not found)
    */
   findSlotByType(
     input: boolean,
@@ -3084,19 +2776,6 @@ export class LGraphNode
         )
   }
 
-  /**
-   * Finds a matching slot from those provided, returning the slot itself or its index in {@link slots}.
-   * @param slots Slots to search (this.inputs or this.outputs)
-   * @param isInput Whether {@link slots} are inputs (`true`) or outputs (`false`)
-   * @param type Type of slot to look for
-   * @param returnObj If true, returns the slot itself.  Otherwise, the index.
-   * @param preferFreeSlot Prefer a free slot, but if none are found, fall back to an occupied slot.
-   * @param doNotUseOccupied Do not fall back to occupied slots.
-   * @see {findSlotByType}
-   * @see {findOutputSlotByType}
-   * @see {findInputSlotByType}
-   * @returns If a match is found, the slot if returnObj is true, otherwise the index.  If no matches are found, -1
-   */
   private _findSlotByType<TSlot extends INodeInputSlot | INodeOutputSlot>(
     slots: TSlot[],
     isInput: boolean,
@@ -3108,11 +2787,9 @@ export class LGraphNode
     const length = slots.length
     if (!length) return -1
 
-    // Empty string and * match anything (type:  0)
     if (type == '' || type == '*') type = 0
     const sourceTypes = String(type).toLowerCase().split(',')
 
-    // Run the search
     let occupiedSlot: number | TSlot | null = null
     for (let i = 0; i < length; ++i) {
       const slot: TSlot | undefined = slots[i]
@@ -3122,7 +2799,6 @@ export class LGraphNode
           : String(slot.type).toLowerCase().split(',')
 
       for (const sourceType of sourceTypes) {
-        // TODO: Remove _event_ entirely.
         const source = sourceType == '_event_' ? LiteGraph.EVENT : sourceType
 
         for (const destType of destTypes) {
@@ -3133,7 +2809,6 @@ export class LGraphNode
               preferFreeSlot &&
               (isInput ? this.isInputConnected(i) : this.isOutputConnected(i))
             ) {
-              // In case we can't find a free slot.
               occupiedSlot ??= returnObj ? slot : i
               continue
             }
@@ -3161,7 +2836,6 @@ export class LGraphNode
     slotType: ISlotType,
     options?: ConnectByTypeOptions,
   ): number | undefined {
-    // LEGACY: Old options names
     if (options && typeof options === 'object') {
       if ('firstFreeIfInputGeneralInCase' in options)
         options.wildcardToTyped = !!options.firstFreeIfInputGeneralInCase
@@ -3188,18 +2862,15 @@ export class LGraphNode
     const slot = node.findSlotByType(findInputs, slotType, false, true)
     if (slot >= 0) return slot
 
-    // TODO: Remove or reimpl. events.  WILL CREATE THE onTrigger IN SLOT
     if (opts.createEventInCase && slotType == LiteGraph.EVENT) {
       if (findInputs) return -1
       if (LiteGraph.do_add_triggers_slots) return node.addOnExecutedOutput()
     }
 
-    // connect to the first general output slot if not found a specific type and
     if (opts.typedToWildcard) {
       const generalSlot = node.findSlotByType(findInputs, 0, false, true, true)
       if (generalSlot >= 0) return generalSlot
     }
-    // connect to the first free input slot if not found a specific type and this output is general
     if (
       opts.wildcardToTyped &&
       (slotType == 0 || slotType == '*' || slotType == '')
@@ -3219,8 +2890,6 @@ export class LGraphNode
    * - The first free wildcard slot
    * - The first occupied slot
    * - The first occupied wildcard slot
-   * @param type The {@link ISlotType type} of slot to find
-   * @returns The index and slot if found, otherwise `undefined`.
    */
   findOutputByType(
     type: ISlotType,
@@ -3240,8 +2909,6 @@ export class LGraphNode
    * - The first free wildcard slot
    * - The first occupied slot
    * - The first occupied wildcard slot
-   * @param type The {@link ISlotType type} of slot to find
-   * @returns The index and slot if found, otherwise `undefined`.
    */
   findInputByType(
     type: ISlotType,
@@ -3253,13 +2920,6 @@ export class LGraphNode
     })
   }
 
-  /**
-   * connect this node output to the input of another node BY TYPE
-   * @param slot (could be the number of the slot or the string with the name of the slot)
-   * @param target_node the target node
-   * @param target_slotType the input slot type of the target node
-   * @returns the link_info is created, otherwise null
-   */
   connectByType(
     slot: number | string,
     target_node: LGraphNode,
@@ -3275,24 +2935,15 @@ export class LGraphNode
     if (slotIndex !== undefined)
       return this.connect(slot, target_node, slotIndex, optsIn?.afterRerouteId)
 
-    // No compatible slot found - connection not possible
     return null
   }
 
-  /**
-   * connect this node input to the output of another node BY TYPE
-   * @param slot (could be the number of the slot or the string with the name of the slot)
-   * @param source_node the target node
-   * @param source_slotType the output slot type of the target node
-   * @returns the link_info is created, otherwise null
-   */
   connectByTypeOutput(
     slot: number | string,
     source_node: LGraphNode,
     source_slotType: ISlotType,
     optsIn?: ConnectByTypeOptions,
   ): LLink | null {
-    // LEGACY: Old options names
     if (typeof optsIn === 'object') {
       if ('firstFreeIfInputGeneralInCase' in optsIn)
         optsIn.wildcardToTyped = !!optsIn.firstFreeIfInputGeneralInCase
@@ -3386,14 +3037,7 @@ export class LGraphNode
     return disconnectInput(this, slot, { keepReroutes, keepFloatingReroute })
   }
 
-  /**
-   * @deprecated Use {@link getInputPos} or {@link getOutputPos} instead.
-   * returns the center of a connection point in canvas coords
-   * @param is_input true if if a input slot, false if it is an output
-   * @param slot_number (could be the number of the slot or the string with the name of the slot)
-   * @param out [optional] a place to store the output, to free garbage
-   * @returns the position
-   */
+  /** @deprecated Use {@link getInputPos} or {@link getOutputPos} instead. */
   getConnectionPos(is_input: boolean, slot_number: number, out?: Point): Point {
     out ||= [0, 0]
 
@@ -3410,14 +3054,12 @@ export class LGraphNode
       return out
     }
 
-    // weird feature that never got finished
     if (is_input && slot_number == -1) {
       out[0] = nodeX + LiteGraph.NODE_TITLE_HEIGHT * 0.5
       out[1] = nodeY + LiteGraph.NODE_TITLE_HEIGHT * 0.5
       return out
     }
 
-    // hard-coded pos
     const inputPos = inputs[slot_number]?.pos
     const outputPos = outputs[slot_number]?.pos
 
@@ -3431,7 +3073,6 @@ export class LGraphNode
       return out
     }
 
-    // default vertical slots
     const offset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
     const slotIndex = is_input
       ? this._defaultVerticalInputs.indexOf(this.inputs[slot_number])
@@ -3447,9 +3088,6 @@ export class LGraphNode
     return out
   }
 
-  /**
-   * @internal The inputs that are not positioned with absolute coordinates.
-   */
   private get _defaultVerticalInputs() {
     return this.inputs.filter(
       (slot) =>
@@ -3459,17 +3097,10 @@ export class LGraphNode
     )
   }
 
-  /**
-   * @internal The outputs that are not positioned with absolute coordinates.
-   */
   private get _defaultVerticalOutputs() {
     return this.outputs.filter((slot: INodeOutputSlot) => !slot.pos)
   }
 
-  /**
-   * Get the context needed for slot position calculations
-   * @internal
-   */
   private _getSlotPositionContext(): SlotPositionContext {
     const size = this.renderingSize
     return {
@@ -3487,20 +3118,12 @@ export class LGraphNode
     }
   }
 
-  /**
-   * Gets the position of an input slot, in graph co-ordinates.
-   *
-   * This method is preferred over the legacy {@link getConnectionPos} method.
-   * @param slot Input slot index
-   * @returns Position of the input slot
-   */
+  /** Gets the position of an input slot, in graph co-ordinates. */
   getInputPos(slot: number): Point {
     return getSlotPosition(this, slot, true)
   }
 
   /**
-   * Gets the position of an input slot, in graph co-ordinates.
-   * @param input The actual node input object
    * @returns Position of the center of the input slot in graph co-ordinates.
    */
   getInputSlotPos(input: INodeInputSlot): Point {
@@ -3510,28 +3133,16 @@ export class LGraphNode
     )
   }
 
-  /**
-   * Gets the position of an output slot, in graph co-ordinates.
-   *
-   * This method is preferred over the legacy {@link getConnectionPos} method.
-   * @param outputSlotIndex Output slot index
-   * @returns Position of the output slot
-   */
+  /** Gets the position of an output slot, in graph co-ordinates. */
   getOutputPos(outputSlotIndex: SlotIndex): Point {
     return getSlotPosition(this, outputSlotIndex, false)
   }
 
-  /**
-   * Get slot position using layout tree if available, fallback to node's position * Unified implementation used by both LitegraphLinkAdapter and useLinkLayoutSync
-   * @param slotIndex The slot index
-   * @param isInput Whether this is an input slot
-   * @returns Position of the slot center in graph coordinates
-   */
+  /** @returns Position of the slot center in graph coordinates */
   getSlotPosition(slotIndex: number, isInput: boolean): Point {
     return getSlotPosition(this, slotIndex, isInput)
   }
 
-  /** @inheritdoc */
   snapToGrid(snapTo: number): boolean {
     if (this.pinned || !snapTo) return false
 
@@ -3544,12 +3155,10 @@ export class LGraphNode
     return true
   }
 
-  /** @see {@link snapToGrid} */
   alignToGrid(): void {
     this.snapToGrid(LiteGraph.CANVAS_GRID_SIZE)
   }
 
-  /* Console output */
   trace(msg: string): void {
     this.console ||= []
     this.console.push(msg)
@@ -3558,7 +3167,6 @@ export class LGraphNode
       this.console.shift()
   }
 
-  /* Forces to redraw or the main canvas (LGraphNode) or the bg canvas (links) */
   setDirtyCanvas(dirty_foreground: boolean, dirty_background?: boolean): void {
     if (dirty_foreground && LiteGraph.vueNodesMode) {
       for (const widget of this.widgets ?? []) widget.syncLiveDisabled?.()
@@ -3585,10 +3193,7 @@ export class LGraphNode
     return img
   }
 
-  /**
-   * Allows to get onMouseMove and onMouseUp events even if the mouse is out of focus
-   * @deprecated Use {@link LGraphCanvas.pointer} instead.
-   */
+  /** @deprecated Use {@link LGraphCanvas.pointer} instead. */
   captureInput(v: boolean): void {
     warnDeprecated(
       '[DEPRECATED] captureInput will be removed in a future version. Please use LGraphCanvas.pointer (CanvasPointer) instead.',
@@ -3598,10 +3203,8 @@ export class LGraphNode
     const list = this.graph.list_of_graphcanvas
 
     for (const c of list) {
-      // releasing somebody elses capture?!
       if (!v && c.node_capturing_input != this) continue
 
-      // change
       c.node_capturing_input = v ? this : null
     }
   }
@@ -3629,9 +3232,6 @@ export class LGraphNode
     this.setDirtyCanvas(true, true)
   }
 
-  /**
-   * Toggles advanced mode of the node, showing advanced widgets
-   */
   toggleAdvanced() {
     if (!this.hasAdvancedWidgets()) return
     if (!this.graph) throw new NullGraphError()
@@ -3684,9 +3284,6 @@ export class LGraphNode
     return LiteGraph.NODE_TITLE_HEIGHT + this.bodyHeight
   }
 
-  /**
-   * Returns the height of the node, excluding the title bar.
-   */
   get bodyHeight() {
     return this.collapsed ? 0 : this.renderingSize[1]
   }
@@ -3710,9 +3307,6 @@ export class LGraphNode
     }
   }
 
-  /**
-   * Renders the node's title bar background
-   */
   drawTitleBarBackground(
     ctx: CanvasRenderingContext2D,
     {
@@ -3760,8 +3354,7 @@ export class LGraphNode
 
   /**
    * Renders the node's title box, i.e. the dot in front of the title text that
-   * when clicked toggles the node's collapsed state. The term `title box` comes
-   * from the original LiteGraph implementation.
+   * when clicked toggles the node's collapsed state.
    */
   drawTitleBox(
     ctx: CanvasRenderingContext2D,
@@ -3835,9 +3428,6 @@ export class LGraphNode
     }
   }
 
-  /**
-   * Renders the node's title text.
-   */
   drawTitleText(
     ctx: CanvasRenderingContext2D,
     {
@@ -3862,7 +3452,6 @@ export class LGraphNode
       return
     }
 
-    // Don't render title text if low quality
     if (low_quality) {
       return
     }
@@ -3877,33 +3466,28 @@ export class LGraphNode
         ctx.fillStyle = this.constructor.title_text_color || default_title_color
       }
 
-      // Calculate available width for title
-      let availableWidth = size[0] - title_height * 2 // Basic margins
+      let availableWidth = size[0] - title_height * 2
 
-      // Subtract space for title buttons
       if (this.title_buttons.length > 0) {
         let buttonsWidth = 0
-        const savedFont = ctx.font // Save current font
+        const savedFont = ctx.font
         for (const button of this.title_buttons) {
           if (button.visible) {
-            buttonsWidth += button.getWidth(ctx) + 2 // button width + gap
+            buttonsWidth += button.getWidth(ctx) + 2
           }
         }
-        ctx.font = savedFont // Restore font after button measurements
+        ctx.font = savedFont
         if (buttonsWidth > 0) {
-          buttonsWidth -= 20 // Reduce by empty padding
+          buttonsWidth -= 20
           availableWidth -= buttonsWidth
         }
       }
 
-      // Truncate title if needed
       let displayTitle = title
 
       if (this.collapsed) {
-        // For collapsed nodes, limit to 20 chars as before
         displayTitle = title.substr(0, 20)
       } else if (availableWidth > 0) {
-        // For regular nodes, truncate based on available width
         displayTitle = truncateText(ctx, title, availableWidth)
       }
 
@@ -3929,7 +3513,6 @@ export class LGraphNode
    * If {@link flags}.{@link INodeFlags.keepAllLinksOnBypass keepAllLinksOnBypass} is `undefined`, it will fall back to
    * the static {@link keepAllLinksOnBypass}.
    * @returns `true` if any new links were established, otherwise `false`.
-   * @todo Decision: Change API to return array of new links instead?
    */
   connectInputToOutput(): boolean | undefined {
     const { inputs, outputs, graph } = this
@@ -3938,7 +3521,6 @@ export class LGraphNode
     const nodeId = this.id
     let madeAnyConnections = false
 
-    // First pass: only match exactly index-to-index
     for (const [index, input] of inputs.entries()) {
       const output = legacyArrayItem(outputs, index)
       if (!output || !LiteGraph.isValidConnection(input.type, output.type))
@@ -3951,11 +3533,9 @@ export class LGraphNode
 
       bypassAllLinks(index, inNode, inLink, graph)
     }
-    // Configured to only use index-to-index matching
     if (!(this.flags.keepAllLinksOnBypass ?? LGraphNode.keepAllLinksOnBypass))
       return madeAnyConnections
 
-    // Second pass: match any remaining links
     for (const [inputIndex, input] of inputs.entries()) {
       const inLink = inputLink(graph, nodeId, inputIndex)
       if (!inLink) continue
@@ -3995,9 +3575,6 @@ export class LGraphNode
     }
   }
 
-  /**
-   * Returns `true` if the widget is visible, otherwise `false`.
-   */
   isWidgetVisible(widget: IBaseWidget): boolean {
     return (
       !this.collapsed &&
@@ -4128,9 +3705,6 @@ export class LGraphNode
     ctx.restore()
   }
 
-  /**
-   * When {@link LGraphNode.collapsed} is `true`, this method draws the node's collapsed slots.
-   */
   drawCollapsedSlots(ctx: CanvasRenderingContext2D): void {
     this._concreteInputs.find((slot) => slot?.isConnected)?.drawCollapsed(ctx)
     this._concreteOutputs.find((slot) => slot.isConnected)?.drawCollapsed(ctx)
@@ -4196,9 +3770,6 @@ export class LGraphNode
     return this.mouseOver?.overWidget === widget
   }
 
-  /**
-   * Returns the input slot that is associated with the given widget.
-   */
   getSlotFromWidget(
     widget: IBaseWidget | undefined,
   ): INodeInputSlot | undefined {
@@ -4210,17 +3781,11 @@ export class LGraphNode
     )
   }
 
-  /**
-   * Returns the widget that is associated with the given input slot.
-   */
   getWidgetFromSlot(slot: INodeInputSlot): IBaseWidget | undefined {
     if (!isWidgetInputSlot(slot)) return
     return this.widgets?.find((w) => w.name === slot.widget.name)
   }
 
-  /**
-   * Draws the node's input and output slots.
-   */
   drawSlots(
     ctx: CanvasRenderingContext2D,
     { fromSlot, colorContext, editorAlpha, lowQuality }: DrawSlotsOptions,
@@ -4293,27 +3858,15 @@ export class LGraphNode
     }
   }
 
-  /**
-   * Arranges the layout of the node's widget input slots.
-   */
   private _arrangeWidgetInputSlots(): void {
     if (!this.widgets?.length) return
 
-    // Build a name→widget map for fast lookup.
     const widgetByName = new Map<string, IBaseWidget>()
     for (const w of this.widgets) widgetByName.set(w.name, w)
 
-    // Set widget-backed slot positions from widget Y coordinates.
-    // In Vue mode, promoted widget inputs are not rendered as <InputSlot>
-    // components (NodeSlots filters them out), so they have no DOM-registered
-    // position. input.pos serves as the fallback for getSlotPosition().
     for (const [i, slot] of this._concreteInputs.entries()) {
       if (!slot || !isWidgetInputSlot(slot)) continue
 
-      // Prefer the slot's direct _widget binding (1:1 for promoted inputs).
-      // Fall back to name-map lookup for regular nodes without _widget set.
-      // Note: the name-map is ambiguous if two promoted inputs share a label;
-      // _widget avoids this since it is a direct reference.
       const widget = slot._widget ?? widgetByName.get(slot.widget.name)
       if (!widget) continue
 
@@ -4325,13 +3878,7 @@ export class LGraphNode
     }
   }
 
-  /**
-   * @internal Projects input and output descriptors into concrete slot
-   * instances, upgrading duck-typed entries in {@link inputs}/{@link outputs}
-   * in place so identity-based lookups (e.g. `indexOf(slot)`) keep working.
-   * Already-concrete entries are left untouched, so per-frame calls do not
-   * invalidate slot-array subscribers.
-   */
+  /** @internal */
   _setConcreteSlots(): void {
     const { outputs } = this
     const inputs: (INodeInputSlot | undefined)[] = this.inputs
@@ -4348,9 +3895,6 @@ export class LGraphNode
     })
   }
 
-  /**
-   * Arranges node elements in preparation for rendering (slots & widgets).
-   */
   arrange(): void {
     const slotsBounds = this._measureSlots()
     const widgetStartY = slotsBounds
@@ -4361,10 +3905,6 @@ export class LGraphNode
     this._widgetSlotsDirty = false
   }
 
-  /**
-   * Draws a progress bar on the node.
-   * @param ctx The canvas context to draw on
-   */
   drawProgressBar(ctx: CanvasRenderingContext2D): void {
     if (!this.progress) return
 

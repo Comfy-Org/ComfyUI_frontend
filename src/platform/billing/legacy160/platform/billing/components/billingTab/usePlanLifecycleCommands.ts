@@ -64,7 +64,6 @@ function refusalOf(err: unknown, errorType: string): PlanCommandOutcome {
   return { ok: false, serverMessage: null }
 }
 
-/** Revert a scheduled plan change or resume an ending plan, returning the server's refusal as data. */
 export function usePlanLifecycleCommands() {
   const billing = useBillingContext()
   const capabilities = useBillingCapabilities()

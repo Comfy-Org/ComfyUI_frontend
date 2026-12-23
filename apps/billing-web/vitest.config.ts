@@ -3,8 +3,6 @@ import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
-// Dates render through Intl; a fixed zone keeps a formatted date the same
-// everywhere the suite runs.
 process.env.TZ = 'UTC'
 
 export default defineConfig({

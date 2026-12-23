@@ -10,7 +10,6 @@ export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
 export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
 export const ADDED_PAGED_ASSET_ID = 'gen-output-added'
 
-/** Position of an asset in the source list, by the id its card carries. */
 export function pagedAssetPosition(id: string) {
   const position = PAGED_ASSETS_NEWEST_FIRST.findIndex(
     (asset) => asset.id === id,
@@ -58,14 +57,8 @@ function isGeneratedGridQuery(url: URL) {
 }
 
 export interface PagedAssets {
-  /** Largest start offset the Generated grid has requested, or -1. */
   furthestServed(): number
-  /** Assets remain beyond the furthest page served. */
   canPageFurther(): boolean
-  /**
-   * Makes the server list one more asset, newer than all the others. Its name
-   * sorts just below the previously newest asset's.
-   */
   addNewest(): void
 }
 

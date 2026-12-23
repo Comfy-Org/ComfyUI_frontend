@@ -160,7 +160,7 @@ describe('LightControls', () => {
       await user.keyboard('{ArrowRight>15}')
 
       expect(cfg.value?.intensity).toBe(3.5)
-      expect(lightIntensity.value).toBe(5) // unchanged
+      expect(lightIntensity.value).toBe(5)
     })
   })
 

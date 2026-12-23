@@ -10,10 +10,6 @@ import type { Page } from '@playwright/test'
 const FOLDER = 'deploy-build'
 const FOLDER_FILES = ['b-second.json', 'a-first.json']
 
-/**
- * Serves a userdata folder of saved workflows: the `workflows` listing names
- * the folder's files, and a GET of one returns a workflow.
- */
 async function mockWorkflowsFolder(page: Page) {
   const workflow = readFileSync(assetPath('default.json'), 'utf-8')
 

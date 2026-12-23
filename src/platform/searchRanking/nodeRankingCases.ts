@@ -30,7 +30,6 @@ export function searchCoreNodes(weights?: RankWeights) {
     search.search(query, shownResults).slice(0, shownResults)
 }
 
-/** Ranks every case in `nodeSearchRankingCases.json`, giving the 1-based position of its preferred node, or `undefined` when the search does not show it. */
 export function rankCoreNodeCases(weights?: RankWeights): RankingCaseResult[] {
   const search = searchCoreNodes(weights)
   return Object.entries(rankingCases).map(([query, first]) => {
@@ -53,7 +52,6 @@ function isNumericColumn(rows: readonly (readonly string[])[], column: number) {
   return rows.slice(1).every((row) => numericCell.test(row[column]))
 }
 
-/** Lays out rows, the first being the header, as columns padded to their widest cell, right-aligning columns of numbers. */
 export function formatTable(rows: readonly (readonly string[])[]): string[] {
   const widths = rows[0].map((_, column) =>
     Math.max(...rows.map((row) => row[column].length)),

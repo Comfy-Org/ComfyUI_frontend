@@ -84,10 +84,6 @@ import type {
   BillingAuthenticationState,
   SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
-/**
- * The new-subscription confirm's pay column: what an earlier attempt left to
- * read or finish, then the one way to pay `payAction` names, then the terms.
- */
 import { computed } from 'vue'
 
 import type {
@@ -132,7 +128,6 @@ const {
   themeKey?: string
   isLoading: boolean
   payDisabled: boolean
-  /** Set while a 3DS verification is on offer. */
   verificationUrl: string | null
   verificationPending: boolean
   quoteIsCurrent: boolean

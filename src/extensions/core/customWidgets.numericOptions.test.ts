@@ -13,16 +13,11 @@ import { app } from '@/scripts/app'
 
 import { customWidgetsExtension } from './customWidgets'
 
-// Imported after `app` to break the `app` -> `scripts/widgets` -> composable
-// cycle; a static import here yields an uninitialised binding.
 const { useFloatWidget } =
   await import('@/renderer/extensions/vueNodes/widgets/composables/useFloatWidget')
 const { useIntWidget } =
   await import('@/renderer/extensions/vueNodes/widgets/composables/useIntWidget')
 
-// `step` is the increment PrimitiveFloat declares in
-// comfy_extras/nodes_primitive.py; min/max stand in for its sys.maxsize
-// bounds, which exceed what a JS number represents exactly.
 const PRIMITIVE_FLOAT_INPUT_SPEC: InputSpec = {
   type: 'FLOAT',
   name: 'value',

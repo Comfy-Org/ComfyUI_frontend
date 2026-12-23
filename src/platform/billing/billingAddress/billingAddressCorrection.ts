@@ -1,4 +1,3 @@
-/** The server's answer to whether this workspace's owner must correct the Stripe billing address. */
 export type BillingAddressStatus =
   | 'correction_required'
   | 'verified'
@@ -58,7 +57,6 @@ function launchStep(
   return { ...state, launch: type === 'launchOpened' ? 'opened' : 'idle' }
 }
 
-/** Applies one event; anything about a workspace other than the current one leaves the state untouched. */
 export function reduceBillingAddressCorrection(
   state: BillingAddressCorrection,
   event: BillingAddressCorrectionEvent,

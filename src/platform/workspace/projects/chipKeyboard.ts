@@ -6,7 +6,6 @@ function neighborAfterRemoval(ids: string[], index: number) {
   return index === ids.length - 1 ? ids[index - 1] : ids[index + 1]
 }
 
-/** Next chip highlight for a key pressed in the search field with the caret at its start. */
 export function chipKeyOutcome(
   ids: string[],
   highlighted: string | undefined,

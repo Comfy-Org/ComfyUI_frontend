@@ -40,7 +40,6 @@ const {
   iconClass,
   ringClass,
 } = defineProps<{
-  /** The deployment's status; leave it out for Comfy Cloud. */
   tone?: DeploymentStatusTone
   warning?: boolean
   iconClass?: string

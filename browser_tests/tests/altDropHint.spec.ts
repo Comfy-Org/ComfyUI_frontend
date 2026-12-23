@@ -25,7 +25,6 @@ test.describe('Alt-drop hint', { tag: '@workflow' }, () => {
     await comfyPage.dragDrop.dragAndDropFile('workflowInMedia/no_workflow.webp')
 
     await upload
-    // The Load node appears in the same drop step that would show the hint.
     await expect
       .poll(
         async () =>

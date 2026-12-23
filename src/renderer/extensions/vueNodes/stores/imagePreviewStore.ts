@@ -18,7 +18,6 @@ type DisplayImage = {
   readonly source: string
 } & Partial<NonNullable<DownscaleResponse['result']>>
 
-/** Longest edge, in pixels, of the downscaled copy shown in place of a large original. */
 export const DISPLAY_MAX_EDGE = 1024
 const MAX_CACHED_IMAGES = 128
 const MAX_REMEMBERED_SIZES = 512
@@ -184,7 +183,6 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     decisions.clear()
   }
 
-  /** How a node's lone image should render: the original, the downscaled copy, or nothing until the budget has evaluated it. */
   function previewFor(
     nodeId: NodeId,
     url: string,

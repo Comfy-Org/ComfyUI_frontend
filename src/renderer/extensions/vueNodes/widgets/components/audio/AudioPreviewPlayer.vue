@@ -125,7 +125,6 @@ const { hideWhenEmpty = true, showOptionsButton } = defineProps<{
   showOptionsButton?: boolean
 }>()
 
-// Refs
 const audioRef = useTemplateRef('audioRef')
 const isPlaying = ref(false)
 const isMuted = ref(false)
@@ -134,7 +133,6 @@ const currentTime = ref(0)
 const duration = ref(0)
 const playbackRate = ref(1)
 
-// Computed
 const progressPercentage = computed(() => {
   if (!duration.value || duration.value === 0) return 0
   return (currentTime.value / duration.value) * 100
@@ -144,7 +142,6 @@ const modelValue = defineModel<string>()
 const showVolumeTwo = computed(() => !isMuted.value && volume.value > 0.5)
 const showVolumeOne = computed(() => !isMuted.value && volume.value > 0)
 
-// Playback controls
 let playAttempt = 0
 const playbackErrorToastId = createToastId()
 
@@ -221,7 +218,6 @@ const handleSeek = (event: Event) => {
   }
 }
 
-// Audio events
 const handleLoadedMetadata = () => {
   if (audioRef.value) {
     duration.value = audioRef.value.duration

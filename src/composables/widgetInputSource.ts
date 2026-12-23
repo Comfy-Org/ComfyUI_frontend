@@ -56,7 +56,6 @@ export function widgetInputPreview(
   return source && outputPreview(source)
 }
 
-/** The first image URL showing what a widget's input receives, rendered for the calling scope. */
 export function useWidgetInputImageUrl(
   node: MaybeRefOrGetter<LGraphNode | null | undefined>,
   inputName: MaybeRefOrGetter<string | undefined>,

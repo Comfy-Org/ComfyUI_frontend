@@ -1,6 +1,5 @@
 import { api } from '@/scripts/api'
 
-/** Returns a URL within this app's API base path. */
 export function ownApiUrl(url: string | undefined): string | undefined {
   if (!url) return undefined
   try {

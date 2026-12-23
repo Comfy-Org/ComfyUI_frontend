@@ -6,7 +6,6 @@ import { useReconnectNodeDefinitionRefresh } from '@/platform/customNodes/useRec
 import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQueueRefresh'
 import { api } from '@/scripts/api'
 
-/** Runs every app behavior for a ComfyUI `/ws` disconnect and reconnect until the calling scope is disposed. */
 export function useServerReconnectLifecycle(): void {
   const { onReconnecting, onReconnected, onRevokedSocketEnded } =
     useReconnectingNotification()

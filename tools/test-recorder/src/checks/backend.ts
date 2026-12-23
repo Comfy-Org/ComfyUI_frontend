@@ -5,11 +5,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/**
- * `/api/users` shape is the only signal that distinguishes multi-user mode:
- * it returns `{ users: {...} }` when `--multi-user` is on, or
- * `{ migrated: bool }` when it's off. `/system_stats` carries no such field.
- */
 async function isMultiUser(url: string): Promise<boolean> {
   try {
     const res = await fetch(`${url}/api/users`, {

@@ -24,11 +24,6 @@ import { expect } from '@playwright/test'
 
 import type { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-// Found while landing https://github.com/Comfy-Org/ComfyUI_frontend/pull/25395:
-// a widget write from inside the bound workflow's subgraph, arriving while the
-// canvas already shows another tab, was sent with no subgraph path, so it
-// named no node in the bound document.
-
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const EDITED_TEXT = 'a photo of a lighthouse at dusk'
@@ -76,12 +71,6 @@ async function openBoundWorkflow(
   await expect(new VueNodeHelpers(page).getNodeLocator(HOST_ID)).toBeVisible()
 }
 
-/**
- * Arms a write to the bound tab's interior text widget that lands while the
- * next tab switch has already put the other tab's graph on the canvas but
- * has not yet made it the active workflow — the window a late async widget
- * callback (an upload finishing, a model list refreshing) falls into.
- */
 function armLateInteriorWrite(page: Page, value: string): Promise<void> {
   return page.evaluate(
     ({ interiorId, value }) => {

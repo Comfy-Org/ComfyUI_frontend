@@ -1,10 +1,6 @@
-// call nextTick on all changeTracker
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-/**
- * Composable for refreshing nodes in the graph
- * */
 export function useCanvasRefresh() {
   const canvasStore = useCanvasStore()
   const workflowStore = useWorkflowStore()

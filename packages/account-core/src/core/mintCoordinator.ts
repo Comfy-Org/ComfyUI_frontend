@@ -1,8 +1,5 @@
 import type { MintHandle, SessionResult } from './sessionContracts'
 
-// `joined` marks a caller that awaits another owner's in-flight mint rather
-// than starting or cache-serving its own, so it can defer to that owner's
-// commit instead of re-running the publication path.
 export type MintDispatch = MintHandle & { readonly joined: boolean }
 
 export interface InFlightMint {

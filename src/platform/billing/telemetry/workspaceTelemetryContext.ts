@@ -8,7 +8,6 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 
 const reportedScopeMismatches = new Set<string>()
 
-/** Undefined until a workspace is selected. Reactive when read in an effect. */
 export function getWorkspaceTelemetryContext():
   | WorkspaceTelemetryContext
   | undefined {

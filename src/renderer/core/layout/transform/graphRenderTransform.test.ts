@@ -68,7 +68,6 @@ describe('graphRenderTransform', () => {
       }
 
       const anchor1 = getGraphRenderAnchor(mockGraph as never)
-      // Mutate positions — anchor should stay frozen
       mockGraph.nodes[0].pos = [500, 600]
       const anchor2 = getGraphRenderAnchor(mockGraph as never)
 

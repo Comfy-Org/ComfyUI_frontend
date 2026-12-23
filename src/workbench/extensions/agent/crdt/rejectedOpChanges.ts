@@ -6,10 +6,6 @@ import { readSubgraphInteriorTypes } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
 
-/**
- * True when a newer local link edit, still waiting on the host, addresses
- * document input `slot` of node `nodeId`.
- */
 export type OwnsLinkInput = (nodeId: string, slot: number) => boolean
 
 const NO_OWNED_INPUTS: OwnsLinkInput = () => false
@@ -26,7 +22,6 @@ function docLinksIntoAddressedInput(
     .map((link) => String(link.id))
 }
 
-/** Drops document links into an input a newer local link edit owns. */
 export function withoutOwnedInputs(
   doc: Y.Doc,
   links: Iterable<string>,
@@ -40,22 +35,6 @@ export function withoutOwnedInputs(
   )
 }
 
-/**
- * The live-graph changes that put a host-rejected human batch back the way
- * the document has it. Each op names exactly the node, widget, link, or field
- * register it claimed; replaying those registers from the document undoes the
- * live edit without touching anything else. A link op with a numeric slot
- * also replays the document links into that input, since the live edit may
- * have replaced one of them; a grow names no document slot, so it replays
- * only its own link. A document link into an input that a newer local edit
- * owns is left alone. A node the document lacks is removed live along with
- * its links; one it holds is restored with the document links incident to it.
- * A rejected interior `set_widget` replays the interior node's widget from
- * the document, since a person's own write leaves the rejected value live,
- * unless a `newer` write still waiting on the host addresses the same widget.
- * Other interior (`path`) ops are skipped: a rejected agent write echoed back
- * leaves the live interior at the document value already.
- */
 export function changesForRejectedOps(
   doc: Y.Doc,
   ops: readonly Op[],
@@ -126,10 +105,6 @@ interface InteriorWidget {
   widget: string
 }
 
-/**
- * The document id of live interior node `liveId` in `definitionId`, or
- * undefined when the document holds no node for it.
- */
 export type DocInteriorId = (
   definitionId: string,
   liveId: string,
@@ -139,7 +114,6 @@ export type DocInteriorId = (
 const SAME_INTERIOR_ID: DocInteriorId = (_, liveId) => liveId
 
 export interface InteriorRejection {
-  /** Local ops still waiting on the host, newer than the rejected batch. */
   newer?: readonly Op[]
   docInteriorId?: DocInteriorId
 }
@@ -225,7 +199,6 @@ function addInteriorWidget(
   interiors.set(definitionId, nodes)
 }
 
-/** The `node:slot` document inputs the batch's link ops address. */
 export function addressedLinkInputs(ops: readonly Op[]): Set<string> {
   const inputs = new Set<string>()
   for (const op of ops) {

@@ -347,7 +347,6 @@ describe('InviteMemberDialogContent', () => {
           name: 'workspacePanel.inviteLinks.copied',
         }),
       ).toBeInTheDocument()
-      // The other row keeps its Copy link label.
       expect(copyLinkButtons()).toHaveLength(1)
     })
 
@@ -378,7 +377,6 @@ describe('InviteMemberDialogContent', () => {
 
       await waitFor(() => expect(copyLinkButtons()).toHaveLength(1))
       expect(screen.getByText('c@d.com')).toBeInTheDocument()
-      // One copyable row: the footer action stays, in its singular form.
       expect(copyAllButton()).toBeInTheDocument()
     })
 
@@ -493,9 +491,6 @@ describe('InviteMemberDialogContent', () => {
       expect(copyLinkButtons()).toHaveLength(0)
     })
 
-    // pendingInviteFor derives the id from the email, so the tests above pass
-    // under either join. These two decouple the two fields so the id-keyed
-    // lookup is what is actually pinned.
     it('ignores a token from a different invite with the same address', async () => {
       mockInviteListAfterSend([
         {

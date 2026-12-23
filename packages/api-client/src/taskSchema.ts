@@ -7,7 +7,6 @@ const zTaskStatus = z.union([
 ])
 
 export const zTaskResponse = zGeneratedTaskResponse.extend({
-  // Cloud commit 13d6f5f9 adds cancellation before generated types can sync.
   status: zTaskStatus,
 })
 

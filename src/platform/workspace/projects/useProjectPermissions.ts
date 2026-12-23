@@ -27,7 +27,6 @@ const PARSED_LEVELS: Record<ProjectPermissionLevel, ParsedPermissionLevel> = {
   write_all: { verb: 'write', scope: 'all' },
 }
 
-/** Whether a granted permission level satisfies the required level (write >= read, all >= own; unqualified levels are unrestricted; unknown levels fail closed). */
 export function satisfiesProjectPermission(
   actual: ProjectPermissionLevel | undefined,
   required: ProjectPermissionLevel,
@@ -45,7 +44,6 @@ export function satisfiesProjectPermission(
   return granted.scope !== 'own'
 }
 
-/** Reactive permission checks for the selected project or a workflow's recorded project; returns true when Projects is unavailable and fails closed when permissions are missing. */
 export function useProjectPermissions() {
   const projectsStore = useProjectsStore()
 

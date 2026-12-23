@@ -26,7 +26,6 @@ const LOADING_DELAY_MS = 150
 const LOADING_MIN_VISIBLE_MS = 200
 const POPULAR_ROWS = 15
 
-/** A loading flag that skips quick loads and, once shown, stays up long enough not to flash. */
 export function useSteadyLoading(
   isLoading: Readonly<Ref<boolean>>,
   { delayMs, minVisibleMs }: { delayMs: number; minVisibleMs: number },
@@ -62,7 +61,6 @@ export function useSteadyLoading(
   return shown
 }
 
-/** One query over the templates index and the Workflows sidebar's path match, grouped. */
 export function useStartScreenSearch(
   query: Readonly<Ref<string>>,
   {

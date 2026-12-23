@@ -107,7 +107,6 @@ import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 const NUDGE_IMAGE = '/assets/images/og-image.png'
 
-/** Delayed, so the finished workflow is seen before this fades in over it. */
 const APPEAR_DELAY_MS = 1500
 
 const { t } = useI18n()
@@ -153,8 +152,6 @@ const ringStyle = computed(() => {
   }
 })
 
-// Only a tour walked to the end made a first result to congratulate; every
-// other ending still gets a nudge, pointing at the templates instead.
 const copyKey = computed(
   () =>
     `onboardingCoachmarks.firstRun.nudge.${tourWasCompleted.value ? 'ran' : 'noTour'}`,
@@ -184,7 +181,6 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   if (onScreen.value && event.key === 'Escape') dismissNudge()
 })
 
-/** The nudge sits below the modal stack, so it waits for a clear screen. */
 watch(
   () =>
     desktopLayout.value &&

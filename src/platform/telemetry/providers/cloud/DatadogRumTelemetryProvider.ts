@@ -33,7 +33,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
-// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
+// oxlint-disable-next-line no-restricted-imports
 import { datadogRum } from '@datadog/browser-rum'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'

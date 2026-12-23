@@ -30,11 +30,6 @@ function promotedValue(host: SubgraphNode, name: string) {
   return useWidgetValueStore().getWidget(promotedWidgetId(host, name))?.value
 }
 
-/**
- * A root graph holding one host `SubgraphNode` (id {@link HOST_ID}) whose
- * subgraph contains a single interior node. `value` (text, `'initial'`) is
- * always promoted; `count` (number, `5`) is promoted when `withSibling`.
- */
 function buildPromotedHost(withSibling = false) {
   const subgraph = createTestSubgraph()
   const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
@@ -62,23 +57,12 @@ function buildPromotedHost(withSibling = false) {
   return { subgraph, host, interior, valueWidget }
 }
 
-/**
- * Removing a subgraph's last instance releases its definition (link
- * topologies, store attachments), so replacement tests hold a second
- * instance to keep the definition registered. The release boundary itself
- * is pinned in its own test below.
- */
 function addKeepaliveHost(subgraph: Subgraph) {
   const keepalive = createTestSubgraphNode(subgraph, { id: KEEPALIVE_ID })
   subgraph.rootGraph.add(keepalive)
   return keepalive
 }
 
-/**
- * `SubgraphNode` defers the promoted widget's store cleanup with
- * `queueMicrotask`, so the assertions below need the queue drained rather than
- * advanced by one tick.
- */
 async function flushDeferredCleanup() {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
@@ -91,10 +75,6 @@ function connectExternalLink(subgraph: Subgraph, host: SubgraphNode) {
   return upstream
 }
 
-/**
- * `widgets_values` as it arrives from a saved workflow file. Typed as JSON
- * because `TWidgetValue` excludes `null`, which a saved file can still contain.
- */
 function savedWidgetValues(json: string): TWidgetValue[] {
   return JSON.parse(json) as TWidgetValue[]
 }

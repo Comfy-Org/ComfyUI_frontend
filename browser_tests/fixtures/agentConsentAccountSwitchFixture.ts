@@ -39,7 +39,6 @@ interface AccountSwitch {
   signInInAnotherTab: (next: SwitchedAccount) => Promise<void>
 }
 
-/** Boots with consent accepted and switches to accounts that have yet to consent. */
 export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
   accountSwitch: AccountSwitch
 }>({

@@ -165,10 +165,6 @@ export function hsvToRgb({ h, s, v }: HSV): RGB {
   }
 }
 
-/**
- * Normalize various color inputs (hex, rgb/rgba, hsl/hsla, hsb string/object)
- * into lowercase #rrggbb. Falls back to #000000 on invalid inputs.
- */
 export function parseToRgb(color: string): RGB {
   const format = identifyColorFormat(color)
   if (!format) return { r: 0, g: 0, b: 0 }

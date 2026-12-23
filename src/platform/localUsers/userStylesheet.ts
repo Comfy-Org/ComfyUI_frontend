@@ -61,7 +61,6 @@ function inlineStylesheet(css: string): HTMLStyleElement {
   return style
 }
 
-/** Loads the selected user's `user.css` from their userdata directory. */
 export async function loadUserStylesheet({
   multiUser,
 }: {

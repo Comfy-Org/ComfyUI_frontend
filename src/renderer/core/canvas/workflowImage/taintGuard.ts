@@ -14,13 +14,10 @@ function findAccessor(target: object, property: PaintProperty) {
 }
 
 export interface TaintGuard {
-  /** Number of distinct images, canvases or patterns left out of the output. */
   readonly omitted: number
-  /** Records sources left out before they reached the guarded context. */
   omit(count?: number): void
 }
 
-/** Skips sources that would taint `ctx`, so `toBlob` keeps working. */
 export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
   const verdicts = new WeakMap<object, boolean>()
   let omitted = 0

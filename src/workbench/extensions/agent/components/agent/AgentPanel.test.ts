@@ -6,7 +6,6 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
-// The node preview constructs its observer at import time; jsdom omits this API.
 vi.hoisted(() => {
   globalThis.ResizeObserver = class {
     observe() {}

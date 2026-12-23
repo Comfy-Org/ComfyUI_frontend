@@ -89,13 +89,6 @@ function isVendorStorageError(exception: unknown): boolean {
   )
 }
 
-/**
- * Drops a browser-extension messaging failure that the app never emits,
- * storage failures thrown by vendor scripts (see `isVendorStorageError`), and
- * events whose thrown error is an AbortError. That also drops timeouts
- * implemented as a bare `controller.abort()`; the noise reduction is worth it.
- * Chained causes are ignored so a first-party error wrapping one is kept.
- */
 export function sentryThirdPartyErrorFilter(
   event: ErrorEvent,
   hint: EventHint,

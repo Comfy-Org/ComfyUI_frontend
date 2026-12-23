@@ -42,7 +42,6 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     event.detail.entries.map((e) => e.m).filter(messageFilter)
 
   const handleLogMessage = (event: CustomEvent<LogsWsMessage>) => {
-    // Only capture logs if this task has started
     if (!isTaskStarted.value) return
 
     if (isValidLogEvent(event)) {

@@ -25,7 +25,6 @@ const billingAddressStatusFixtures = {
 export type BillingAddressStatusFixture =
   keyof typeof billingAddressStatusFixtures
 
-/** A port that serves the named fixture bodies in order, repeating the last, and one session response, through the contract parsers. */
 export function fixtureBillingAddressPort(
   statuses: readonly BillingAddressStatusFixture[],
   session: { status: number; body?: unknown } = {

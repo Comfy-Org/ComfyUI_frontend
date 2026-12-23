@@ -22,39 +22,23 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export type ExecutionId = string
 
-/**
- * Interface describing the data transfer objects used when compiling a graph for execution.
- */
 export type ExecutableLGraphNode = Omit<
   ExecutableNodeDTO,
   'graph' | 'node' | 'subgraphNode'
 >
 
-/**
- * The end result of resolving a DTO input.
- * When a widget value is returned, {@link widgetInfo} is present and {@link origin_slot} is `-1`.
- */
 type ResolvedInput = {
-  /** DTO for the node that the link originates from. */
   node: ExecutableLGraphNode
-  /** Full unique execution ID of the node that the link originates from. In the case of a widget value, this is the ID of the subgraph node. */
   origin_id: ExecutionId
-  /** The slot index of the output on the node that the link originates from. `-1` when widget value is set. */
   origin_slot: number
-  /** Boxed widget value (e.g. for widgets). If this box is `undefined`, then an input link is connected, and widget values from the subgraph node are ignored. */
   widgetInfo?: { value: unknown }
 }
 
-/**
- * Concrete implementation of {@link ExecutableLGraphNode}.
- * @remarks This is the class that is used to create the data transfer objects for executable nodes.
- */
 export class ExecutableNodeDTO implements ExecutableLGraphNode {
   applyToGraph?(
     ...args: Parameters<NonNullable<LGraphNode['applyToGraph']>>
   ): ReturnType<NonNullable<LGraphNode['applyToGraph']>>
 
-  /** The graph that this node is a part of. */
   readonly graph: LGraph | Subgraph
 
   /** Own inputs, then ones owned via the subgraph node (`ownerSlot`). */
@@ -65,7 +49,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     ownerSlot?: number
   }[]
 
-  /** Backing field for {@link id}. */
   private _id: ExecutionId
 
   /**
@@ -114,7 +97,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   constructor(
-    /** The actual node that this DTO wraps. */
     readonly node: LGraphNode | SubgraphNode,
     /** A list of subgraph instance node IDs from the root graph to the containing instance. @see {@link id} */
     readonly subgraphNodePath: readonly SerializedNodeId[],
@@ -125,7 +107,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   ) {
     if (!node.graph) throw new NullGraphError()
 
-    // Set the internal ID of the DTO
     this._id = [...this.subgraphNodePath, this.node.id].join(':')
     this.graph = node.graph
     this.inputs = this.node.inputs.map((x, index) => ({
@@ -135,7 +116,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }))
     this.inputs.push(...this._ownedInputs())
 
-    // Only create a wrapper if the node has an applyToGraph method
     if (this.node.applyToGraph) {
       this.applyToGraph = (...args) => this.node.applyToGraph?.(...args)
     }
@@ -198,12 +178,9 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   /**
-   * Resolves the executable node & link IDs for a given input slot.
-   * @param slot The slot index of the input.
    * @param visited Leave empty unless overriding this method.
    * A set of unique IDs, used to guard against infinite recursion.
    * If overriding, ensure that the set is passed on all recursive calls.
-   * @returns The node and the origin ID / slot index of the output.
    */
   resolveInput(
     slot: number,
@@ -293,11 +270,8 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   /**
-   * Determines whether this output is a valid endpoint for a link (non-virtual, non-bypass).
-   * @param slot The slot index of the output.
    * @param type The type of the input
    * @param visited A set of unique IDs to guard against infinite recursion. See {@link resolveInput}.
-   * @returns The node and the origin ID / slot index of the output.
    */
   resolveOutput(
     slot: number,
@@ -386,12 +360,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
   }
 
-  /**
-   * Resolves the link inside a subgraph node, from the subgraph IO node to the node inside the subgraph.
-   * @param slot The slot index of the output on the subgraph node.
-   * @param visited A set of unique IDs to guard against infinite recursion. See {@link resolveInput}.
-   * @returns A DTO for the node, and the origin ID / slot index of the output.
-   */
   private _resolveSubgraphOutput(
     slot: number,
     type: ISlotType,

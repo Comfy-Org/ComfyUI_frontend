@@ -1,10 +1,3 @@
-/**
- * Chain multiple callbacks together.
- *
- * @param originalCallback - The original callback to chain.
- * @param callbacks - The callbacks to chain.
- * @returns A new callback that chains the original callback with the callbacks.
- */
 export function useChainCallback<O, T>(
   originalCallback: T | undefined,
   ...callbacks: NonNullable<T> extends (this: O, ...args: infer P) => unknown

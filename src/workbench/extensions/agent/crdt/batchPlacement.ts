@@ -57,11 +57,6 @@ function zeroOffset(): PlacementOffset {
   return { dx: 0, dy: 0 }
 }
 
-/**
- * Per-node translations that move each node overlapping existing content or an
- * earlier batch node to the nearest clear spot; batches above
- * `MAX_SEPARATED_BATCH` are left as planned.
- */
 export function separateBatch(
   existing: readonly PlacementRect[],
   incoming: readonly PlacementRect[],
@@ -81,7 +76,6 @@ export function separateBatch(
   })
 }
 
-/** Returns a batch translation, or null when its coordinates stay unchanged. */
 export function placementOffset(input: PlacementInput): PlacementOffset | null {
   if (input.existing.length === 0 || input.incoming.length === 0) return null
   const anchor = hull(input.existing)

@@ -62,8 +62,6 @@ describe('assigneeAccepted', () => {
     ).toBe(true)
   })
 
-  // The failure this exists for: GitHub drops an assignee without push access
-  // and still answers 201, so an empty list is a successful-looking no-op.
   it('rejects a response that silently dropped the login', () => {
     expect(assigneeAccepted(issue(), 'thedatalife')).toBe(false)
     expect(assigneeAccepted(issue('someone-else'), 'thedatalife')).toBe(false)
@@ -83,9 +81,6 @@ describe('assigneeAccepted', () => {
 })
 
 describe('runAssignment', () => {
-  // The caller path for a failed assignment. assigneeAccepted is covered above,
-  // but nothing proved runAssignment acts on a false result -- and if it stops,
-  // a PR silently stays unowned while the run reports success.
   function run(
     issueAfterPost: { assignees: { login: string }[] },
     reviewRequestFails = false,
@@ -97,9 +92,6 @@ describe('runAssignment', () => {
     process.env.GITHUB_OUTPUT = file
     process.exitCode = 0
 
-    // ghWithRetry backs off through a blocking Atomics.wait before its last
-    // attempt. Mocking the CLI does not avoid that sleep, so the retry path
-    // costs real wall time unless the wait itself is stubbed.
     const sleep = vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out')
 
     const candidate = pr({ number: 42, labels: [{ name: 'backport' }] })
@@ -125,8 +117,6 @@ describe('runAssignment', () => {
         degraded: existsSync(file) ? readFileSync(file, 'utf8') : '',
       }
     } finally {
-      // Assigning undefined would set the literal string 'undefined', leaving
-      // a later test writing its output to a path named that.
       if (priorFile === undefined) delete process.env.GITHUB_OUTPUT
       else process.env.GITHUB_OUTPUT = priorFile
       process.exitCode = priorCode
@@ -142,13 +132,9 @@ describe('runAssignment', () => {
     expect(exitCode).toBe(1)
     expect(degraded).toContain('#42 is not confirmed assigned to `thedatalife`')
     expect(degraded).toMatch(/Cause not established/)
-    // One heredoc record: a second would misparse the first's terminator.
     expect(degraded.match(/^degraded<<__EOF__$/gm)).toHaveLength(1)
   })
 
-  // The other half of the same guarantee: a backport that is assigned but has
-  // nobody asked to review it never reaches the approval backport-auto-merge
-  // waits for, so a rejected request has to fail the run too.
   it('fails the run when GitHub rejects the review request', () => {
     const { exitCode, degraded } = run(
       { assignees: [{ login: 'thedatalife' }] },

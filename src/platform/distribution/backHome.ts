@@ -5,7 +5,6 @@ import { isCloud } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 import { inActiveWorkspace } from '@/platform/workspace/utils/platformLink'
 
-/** What "Back home" does here: open Desktop's Home, or go to the Comfy Workspace from Cloud. `undefined` where there is no home to go back to. */
 export function backHomeAction(): (() => void) | undefined {
   const bridge = window.__comfyDesktop2
   if (bridge) {

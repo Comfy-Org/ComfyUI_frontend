@@ -18,14 +18,8 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import type { Page } from '@playwright/test'
 
-/** How `/api/billing/retention/accept` answers: start a discount, or refuse a session that expired. */
 type RetentionAcceptMock = 'applies' | 'expired'
 
-/**
- * Boots a Personal Pro owner with the Cloud cancellation flow stubbed (the
- * survey's remote config, the retention session, its events and accept, and
- * the cancel route) and records what the app sent.
- */
 export class RetentionFlowMockHelper {
   readonly events: RetentionFlowEventRequest[] = []
   readonly acceptRequests: RetentionAcceptRequest[] = []

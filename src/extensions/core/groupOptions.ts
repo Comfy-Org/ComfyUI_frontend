@@ -53,7 +53,6 @@ export const groupOptionsExtension: ComfyExtension = {
       return items
     }
 
-    // Group nodes aren't recomputed until the group is moved, this ensures the nodes are up-to-date
     group.recomputeInsideNodes()
     const nodesInGroup = group.nodes
 
@@ -66,11 +65,9 @@ export const groupOptionsExtension: ComfyExtension = {
       },
     })
 
-    // No nodes in group, return default options
     if (nodesInGroup.length === 0) {
       return items
     } else {
-      // Add a separator between the default options and the group options
       items.push(null)
     }
 

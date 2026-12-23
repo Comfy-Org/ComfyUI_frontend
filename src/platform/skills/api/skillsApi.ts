@@ -26,10 +26,6 @@ export class SkillPacksApiError extends Error {
   }
 }
 
-/**
- * Agent responses use `{ error }`; ingest uses the canonical ErrorResponse.
- * Preserve either producer's message, preferring explicit `message` fields.
- */
 async function toApiError(response: Response): Promise<SkillPacksApiError> {
   const body: unknown = await response
     .clone()
@@ -87,7 +83,6 @@ export async function listBuiltinSkills(): Promise<BuiltinSkillsListResult> {
   }
 }
 
-/** Publishing an existing name replaces that pack. */
 export async function publishSkillPack(
   payload: SkillPackPublishRequest,
 ): Promise<SkillPack> {

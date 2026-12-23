@@ -2,18 +2,12 @@ import type { Settings } from '@comfyorg/settings-core/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 
-/**
- * Type helper for test settings with arbitrary IDs.
- * Extensions can register settings with any ID, but SettingParams.id
- * is typed as keyof Settings for autocomplete.
- */
 type TestSettingId = keyof Settings
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Settings Search functionality', { tag: '@settings' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
-    // Register test settings to verify hidden/deprecated filtering
     await comfyPage.page.evaluate(() => {
       window.app!.registerExtension({
         name: 'TestSettingsExtension',

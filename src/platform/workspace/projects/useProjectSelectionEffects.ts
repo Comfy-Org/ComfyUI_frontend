@@ -13,7 +13,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 
-/** Loads projects and reacts to project selection changes by reloading lists and reconnecting `/ws`. */
 export function useProjectSelectionEffects(): void {
   const projectsStore = useProjectsStore()
   const workspaceStore = useTeamWorkspaceStore()

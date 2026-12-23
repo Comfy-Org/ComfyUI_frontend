@@ -44,7 +44,6 @@ const useFreeTierQuotaStore = defineStore('freeTierQuota', () => {
   }
 })
 
-/** Free Cloud runs left this session, seeded from remote config and decremented per run. */
 export function useFreeTierQuota() {
   const store = useFreeTierQuotaStore()
   const {

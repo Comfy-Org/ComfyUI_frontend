@@ -29,7 +29,6 @@ vi.hoisted(() => {
   }
 })
 
-// Mock dependencies
 const mockTranslations: Record<string, string> = {
   'g.close': 'Close',
   'whatsNewPopup.later': 'Later',
@@ -84,8 +83,6 @@ vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
     })),
   }
 })
-
-// Mock release store
 
 describe('WhatsNewPopup', () => {
   const renderComponent = (props = {}) => {

@@ -93,8 +93,6 @@ function formatPanelDate(isoDate: string) {
   })
 }
 
-// The panel displays the subscribed credit stop's per-month price; monthly and
-// yearly stops are both per-month figures.
 const teamCreditStops: TeamCreditStops = {
   default_stop_index: 1,
   stops: [
@@ -475,7 +473,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(screen.getByText('Team')).toBeInTheDocument()
-    // Monthly subscription on team_700 -> monthly.price_cents 66500 -> $665.
     expect(screen.getByText('$665')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
     expect(screen.queryByText('USD / mo / member')).not.toBeInTheDocument()
@@ -493,8 +490,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
     const runtimeTier = (tier: string) =>
       tier as unknown as SubscriptionInfo['tier']
 
-    // Mirrors billing-api hideLifecycleCapabilities: lifecycle actions and the
-    // self-serve catalog close, credit top-up stays open.
     function useSalesManagedCapabilities() {
       useBillingCapabilities().canCancel = computed(() => false)
       useBillingCapabilities().canReactivate = computed(() => false)
@@ -601,15 +596,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
       ).not.toBeInTheDocument()
     })
 
-    // FE-2035: an Enterprise end date is an agreed ending set through sales,
-    // often months ahead. It must never borrow the self-serve canceled
-    // treatment.
     describe('end-dated Enterprise plan still running', () => {
       const NOW = new Date('2026-09-03T12:00:00Z')
       const DAY = 24 * 60 * 60 * 1000
 
-      // The project vitest setup fakes timers for every test, so pinning the
-      // clock is just a setSystemTime away.
       beforeEach(() => {
         vi.setSystemTime(NOW)
         useEnterprisePlan()
@@ -633,9 +623,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
           screen.queryByTestId('subscription-state-card'),
         ).not.toBeInTheDocument()
         expect(screen.queryByText(/^Ends on/)).not.toBeInTheDocument()
-        // Deliberately no date row at all: Enterprise contracts are billed
-        // yearly upfront and an end-dated one will not renew, so "Renews on"
-        // would be a false claim (decided with Sonam).
         expect(screen.queryByText(/^Renews on/)).not.toBeInTheDocument()
       })
 
@@ -679,9 +666,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
         },
       )
 
-      // The capability alone decides Reactivate — the server closes it for
-      // sales-managed tiers (hideLifecycleCapabilities), and the client adds
-      // no guard of its own on top (settled with the reviewer on #16934).
       it('hides Reactivate while the capability resolves false', () => {
         endInDays(10)
         mockCanReactivatePlan.value = false
@@ -753,9 +737,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
           screen.getByText(`Ends on ${formatPanelDate(iso)}`),
         ).toBeInTheDocument()
 
-        // A webhook outage or reordering can clear cancel_at, flipping the
-        // workspace back to plainly active with a renewal date. Nothing is
-        // latched, so the presentation must follow the data.
         mockSubscriptionStatus.value = 'active'
         mockEndDate.value = null
         mockRenewalDate.value = RENEWAL_DATE_ISO
@@ -866,7 +847,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
     }
     renderComponent()
 
-    // team_2500 yearly.price_cents 200000 -> $2,000, labeled per month.
     expect(screen.getByText('$2,000')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
   })
@@ -1538,8 +1518,6 @@ describe('SubscriptionPanelContentWorkspace', () => {
   it('lets a Free personal workspace only rename itself (no Cancel or Delete)', async () => {
     const user = userEvent.setup()
     Object.assign(useTeamWorkspaceStore(), { isInPersonalWorkspace: true })
-    // A Free personal workspace routes to legacy billing, where lifecycle
-    // authorization stays on the client.
     mockShouldUseWorkspaceBilling.value = false
     mockIsActiveSubscription.value = false
     mockHasSubscription.value = false

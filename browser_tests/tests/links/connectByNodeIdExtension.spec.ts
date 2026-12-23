@@ -3,12 +3,6 @@ import {
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
-/**
- * Extensions such as ComfyUI-Custom-Scripts "Add Clip Skip" remember each
- * downstream link's `target_id`, insert a node, and rewire by that id.
- * Node ids are strings, so the rewire has to accept a string id.
- * https://github.com/Comfy-Org/ComfyUI_frontend/issues/15617
- */
 test.describe('Extension rewire by node id', { tag: ['@canvas'] }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 

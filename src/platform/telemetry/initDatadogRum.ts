@@ -7,7 +7,7 @@ import {
   installDatadogRum,
   resolveDeployEnv,
 } from '@comfyorg/telemetry/rumContext'
-// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
+// oxlint-disable-next-line no-restricted-imports
 import { datadogRum } from '@datadog/browser-rum'
 import { once } from 'es-toolkit'
 

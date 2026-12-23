@@ -4,11 +4,6 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { Page } from '@playwright/test'
 
-/**
- * Default workflow widget inputs as [nodeId, widgetName] tuples.
- * All widgets from the default graph are selected so the panel scrolls,
- * pushing the last widget's dropdown to the clipping boundary.
- */
 const DEFAULT_INPUTS: [string, string][] = [
   ['4', 'ckpt_name'],
   ['6', 'text'],
@@ -47,7 +42,6 @@ function isClippedByAnyAncestor(el: Element): boolean {
   return false
 }
 
-/** Add a node to the graph by type and return its ID. */
 async function addNode(page: Page, nodeType: string): Promise<string> {
   return page.evaluate((type) => {
     const node = window.app!.graph.add(
@@ -118,7 +112,6 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
 
     await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
-    // Scroll to bottom so the image widget is at the clipping edge
     const widgetList = comfyPage.appMode.linearWidgets
     await widgetList.evaluate((el) =>
       el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }),

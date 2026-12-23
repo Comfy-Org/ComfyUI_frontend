@@ -7,26 +7,6 @@ import { expect } from '@playwright/test'
 import { parseServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-/**
- * BE-11470 C1.4 smoke: one real turn through /api/agent against the local
- * integration harness (scripts/dev-agent-integration.ts). Nothing on the
- * agent path is mocked: this file builds on the bare comfyPageFixture and
- * must never compose agentTest/agentPanelMocks or webSocketFixture, whose
- * imports register the agent-route interceptors.
- *
- * The prompt carries a run-unique nonce, echoed to test stdout below, so the
- * agent process's own stdout can be correlated to this exact turn - the one
- * piece of evidence a mock cannot forge. The turn is asserted
- * deterministically: assistant text renders and the backend's own
- * agent_message_done frame arrives on the real socket, because a dropped
- * socket leaves the same idle panel as a finished turn. Asserting model
- * output content is banned here because the backend is real.
- *
- * Excluded from CI by tag: the panel's local-agent path gates on
- * VITE_AGENT_STANDALONE, which is baked at build time and unset in the CI
- * dist, so this spec can only run under the harness.
- */
-
 function collectAgentFrames(page: Page): {
   docUpdates: () => number
   doneMessageIds: string[]
@@ -75,9 +55,6 @@ test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
       `Reply with one short sentence acknowledging this session. Nonce: ${nonce}`,
     )
 
-    // The turn has started once assistant text renders (the Stop affordance
-    // is transient and a fast model turn can finish before it is observed).
-    // A real model turn can be slow, so the completion window is generous.
     const assistantText = panel.getByTestId('markdown-stream').last()
     await expect(assistantText).toBeVisible({ timeout: 30_000 })
     await expect

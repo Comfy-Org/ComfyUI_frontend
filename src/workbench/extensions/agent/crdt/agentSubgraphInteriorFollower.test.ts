@@ -827,7 +827,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(built.has_errors).toBe(true)
     expect(built.serialize().widgets_values).toEqual([5, 'six'])
   })
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
   it('configures a peer interior node and its link once on retry after configure threw', () => {
     const state = startFollower()
     FlakyConfigureNode.failNextConfigure = true

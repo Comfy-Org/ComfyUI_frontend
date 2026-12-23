@@ -173,7 +173,6 @@ describe('swapNodeGroups computed', () => {
       makeMissingNodeType('OldNode', {
         nodeId: '1',
         isReplaceable: true,
-        // no replacement
       }),
     ])
     await nextTick()

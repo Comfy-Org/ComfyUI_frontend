@@ -122,7 +122,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   declare widgets: IBaseWidget[]
 
-  /** Widgets added programmatically (e.g. addDOMWidget) outside the promotion system. */
   private readonly _extraWidgets: IBaseWidget[] = []
 
   private readonly _promotedWidgets = new WeakMap<INodeInputSlot, IBaseWidget>()
@@ -136,11 +135,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     else this._promotedWidgets.delete(input)
   }
 
-  /**
-   * Retained as a no-op for extension compatibility: promoted host widgets are
-   * now store-backed and addressed by widgetId, so there is no view cache to
-   * invalidate.
-   */
+  /** Retained as a no-op for extension compatibility. */
   invalidatePromotedViews(): void {}
 
   private _eventAbortController: AbortController
@@ -757,9 +752,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         break
       }
 
-      // Nested promotion: the source is itself a promoted subgraph input with
-      // no concrete widget. Resolve the deepest interior widget so this input
-      // still receives widget state and a widgetId.
       const nested = this._resolveNestedPromotedSource(inputNode, targetInput)
       if (nested) {
         this._setWidget(subgraphInput, input, nested.widget, targetInput.widget)
@@ -800,11 +792,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -871,7 +858,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   /**
    * App-layer hook to build a promoted DOM widget; the default falls back to the
-   * store-backed projection. Litegraph core stays free of Vue/Pinia/DOM.
+   * store-backed projection.
    */
   protected createPromotedHostWidget(
     _input: INodeInputSlot,
@@ -890,16 +877,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return false
   }
 
-  /** Releases an input bound by {@link bindDynamicInput}, if it was. */
   protected unbindDynamicInput(_input: INodeInputSlot): boolean {
     return false
   }
 
-  /**
-   * Runs the host widget's `onRemove` (unregistering DOM widgets) and clears it.
-   * Unlike {@link ensureWidgetRemoved}, dispatches no demotion event, so it is
-   * safe on re-resolution.
-   */
   private _clearPromotedWidget(input: INodeInputSlot): void {
     input._widget?.onRemove?.()
     this._bindPromotedWidget(input, undefined)
@@ -910,9 +891,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     for (const input of this.inputs) {
       const previousId = input.widgetId
       if (!previousId) {
-        // Registration deferred by _setWidget while this.id was still
-        // UNASSIGNED_NODE_ID (e.g. widget resolution during construction).
-        // Perform it now that a real id is assigned.
         if (input._subgraphSlot)
           this._resolveInputWidget(input._subgraphSlot, input)
         continue
@@ -946,10 +924,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   /**
-   * @param name The name of the input slot.
-   * @param type The type of the input slot.
    * @param inputProperties Properties that are directly assigned to the created input. Default: a new, empty object.
-   * @returns The new input slot.
    */
   override addInput<TInput extends Partial<ISubgraphInput>>(
     name: string,
@@ -998,10 +973,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return newLink
   }
 
-  /**
-   * @param slot The slot index
-   * @returns The resolved connections, or undefined if no input node is found.
-   */
   resolveSubgraphInputLinks(slot: number): ResolvedConnection[] {
     const inputSlot = this.subgraph.inputNode.slots[slot]
     const innerLinks = inputSlot.getLinks()
@@ -1015,10 +986,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return innerLinks.map((link) => link.resolve(this.subgraph))
   }
 
-  /**
-   * @param slot The slot index
-   * @returns The output node if found, otherwise undefined.
-   */
   resolveSubgraphOutputLink(slot: number): ResolvedConnection | undefined {
     const outputSlot = this.subgraph.outputNode.slots[slot]
     const innerLink = outputSlot.getLinks().at(0)
@@ -1221,8 +1188,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   override clone() {
     const clone = super.clone()
-
-    // TODO: Consider deep cloning subgraphs here.
 
     return clone
   }

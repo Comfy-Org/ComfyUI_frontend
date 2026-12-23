@@ -1,6 +1,5 @@
 <template>
   <div class="flex min-w-0 flex-col">
-    <!-- Search bar + collapse toggle -->
     <div class="flex min-w-0 shrink-0 items-center border-b px-4 pt-1 pb-4">
       <AsyncSearchInput
         v-model="searchQuery"
@@ -147,7 +146,6 @@
           </div>
         </div>
 
-        <!-- Context strip: workflow summary, or the selection's errors -->
         <div
           data-testid="selection-context-strip"
           role="status"
@@ -170,7 +168,6 @@
           </i18n-t>
         </div>
 
-        <!-- In-block so the chips stay mounted as the release control -->
         <div
           v-if="visibleGroups.length === 0"
           role="status"
@@ -179,7 +176,6 @@
           {{ t('rightSidePanel.noneSearchDesc') }}
         </div>
 
-        <!-- Group by Class Type -->
         <TransitionGroup tag="div" name="list-scale" class="relative">
           <ErrorCardSection
             v-for="group in visibleGroups"
@@ -294,7 +290,6 @@
               <CloudErrorAction :catalog-id="group.catalogId" />
             </div>
 
-            <!-- Missing Node Packs -->
             <MissingNodeCard
               v-if="group.type === 'missing_node'"
               :show-info-button="shouldShowManagerButtons"
@@ -304,7 +299,6 @@
               @open-manager-info="handleOpenManagerInfo"
             />
 
-            <!-- Swap Nodes -->
             <SwapNodesCard
               v-if="group.type === 'swap_nodes'"
               :swap-node-groups="swapNodeGroups"
@@ -313,7 +307,6 @@
               @replace="handleReplaceGroup"
             />
 
-            <!-- Execution Errors -->
             <div v-if="isExecutionItemListGroup(group)" class="px-3">
               <ul class="m-0 list-none space-y-1 p-0">
                 <li
@@ -420,7 +413,6 @@
               />
             </div>
 
-            <!-- Missing Models -->
             <MissingModelCard
               v-if="group.type === 'missing_model'"
               :missing-model-groups="missingModelGroups"
@@ -429,7 +421,6 @@
               @locate-model="handleLocateAssetNode"
             />
 
-            <!-- Missing Media -->
             <MissingMediaCard
               v-if="group.type === 'missing_media'"
               :missing-media-groups="missingMediaGroups"
@@ -530,7 +521,6 @@ const emit = defineEmits<{
   issueCount: [count: number]
 }>()
 
-/** Count-only `none` keys keep node-less errors from reading as "0 nodes". */
 const SUMMARY_KEYPATHS = {
   error: {
     none: 'rightSidePanel.errorsSummary',
@@ -783,10 +773,6 @@ function toggleSeverityFilter(severity: ErrorGroupSeverity) {
   severityFilter.value = severityFilter.value === severity ? null : severity
 }
 
-/**
- * Dedupes the Set-valued computed (fresh reference per recompute) so the
- * watchers below only fire when the matched membership changes.
- */
 const selectionEmphasisSignature = computed(() =>
   hasSelection.value
     ? [
@@ -1018,12 +1004,6 @@ function isCardInSelection(cardId: string): boolean {
   return selectionMatchedCardIds.value.has(cardId)
 }
 
-/**
- * Selection acts as emphasis, not a filter: expand the groups containing
- * the selected nodes' errors and collapse the rest. When the emphasis ends
- * (selection cleared or moved to a node without errors), re-expand all
- * groups so the tab reads as the workflow overview again.
- */
 watch(
   selectionEmphasisSignature,
   (signature, previousSignature) => {
@@ -1064,7 +1044,6 @@ const isAllCollapsed = computed({
 })
 
 function isSectionCollapsed(groupKey: string): boolean {
-  // Defaults to expanded when not explicitly set by the user
   return collapseState[groupKey] ?? false
 }
 

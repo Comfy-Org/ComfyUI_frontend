@@ -8,7 +8,6 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { shown } = defineProps<{
-  /** A hidden tool takes no room, so the shown ones sit flush right. */
   shown: boolean
 }>()
 </script>

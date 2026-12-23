@@ -182,22 +182,17 @@ describe('useConflictDetectionStore', () => {
     it('should update computed properties when conflicted packages change', () => {
       const store = useConflictDetectionStore()
 
-      // Initially no conflicts
       expect(store.hasConflicts).toBe(false)
       expect(store.bannedPackages).toHaveLength(0)
 
-      // Add conflicts
       store.setConflictedPackages(mockConflictedPackages)
 
-      // Computed properties should update
       expect(store.hasConflicts).toBe(true)
       expect(store.bannedPackages).toHaveLength(1)
       expect(store.securityPendingPackages).toHaveLength(1)
 
-      // Clear conflicts
       store.clearConflicts()
 
-      // Computed properties should update again
       expect(store.hasConflicts).toBe(false)
       expect(store.bannedPackages).toHaveLength(0)
       expect(store.securityPendingPackages).toHaveLength(0)
@@ -238,7 +233,6 @@ describe('useConflictDetectionStore', () => {
 
       store.setConflictedPackages([multiConflictPackage])
 
-      // Should appear in both banned and security pending
       expect(store.bannedPackages).toHaveLength(1)
       expect(store.securityPendingPackages).toHaveLength(1)
       expect(store.bannedPackages[0].package_id).toBe('multi-conflict-package')
@@ -259,7 +253,6 @@ describe('useConflictDetectionStore', () => {
 
       store.setConflictedPackages([noConflictPackage])
 
-      // hasConflicts should check has_conflict property
       expect(store.hasConflicts).toBe(false)
     })
   })

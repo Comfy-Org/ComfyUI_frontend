@@ -5,14 +5,6 @@ import {
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 
-/**
- * Workflow with two subgraph definitions whose internal nodes share
- * identical IDs [3, 8, 37]. Reproduces the widget-state collision bug
- * where copied subgraphs overwrote each other's widget store entries.
- *
- * SubgraphA (node 102): widgets reference node 3, link 3→8
- * SubgraphB (node 103): widgets reference node 8, link 3→37
- */
 export const duplicateSubgraphNodeIds = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   version: 1,

@@ -5,7 +5,6 @@ import { computed, ref } from 'vue'
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
 import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'
 
-/** The Saved tab: the list and its Pay, a row skeleton while it re-reads, or its own error. */
 const {
   saved,
   methods,
@@ -15,7 +14,6 @@ const {
   saved: 'loading' | 'ready' | 'failed'
   methods: readonly SavedPaymentMethod[]
   payTarget?: string
-  /** Money is on its way: the list is inert, the pay slot is not. */
   locked?: boolean
 }>()
 

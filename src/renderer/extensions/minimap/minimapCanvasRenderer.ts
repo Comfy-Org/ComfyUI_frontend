@@ -72,9 +72,6 @@ function getMinimapColors(): MinimapColors {
   return cachedColors.colors
 }
 
-/**
- * Get node color based on settings and node properties (Single Responsibility)
- */
 function getNodeColor(
   node: MinimapNodeData,
   settings: MinimapRenderContext['settings'],

@@ -8,7 +8,6 @@ export const LOCAL_MCP_INSTALL_COMMAND =
 
 const DEFAULT_ADDRESS_HOSTS = new Set(['127.0.0.1:8188', 'localhost:8188'])
 
-/** `COMFY_LOCAL_URL` value for a ComfyUI off comfy-cli's default address. */
 export function getLocalMcpAddress(
   location: Pick<Location, 'protocol' | 'host'>,
 ): string | undefined {
@@ -17,7 +16,6 @@ export function getLocalMcpAddress(
   return `http://${location.host}`
 }
 
-/** Absolute paths to the tools Desktop installed into its managed Python environment. */
 export interface LocalMcpTools {
   readonly comfyMcp: string
   readonly comfy: string
@@ -35,17 +33,11 @@ function isWindowsPath(value: string): boolean {
   return /^[A-Za-z]:[\\/]|^\\\\/.test(value)
 }
 
-/** POSIX shells escape `'` as `'\\''`; PowerShell, the Windows default, doubles it. */
 function shellQuote(value: string, windows: boolean): string {
   const escaped = value.replaceAll("'", windows ? "''" : `'\\''`)
   return `'${escaped}'`
 }
 
-/**
- * Per-client setup snippets, pointed at `address` when it is not the default.
- * With `tools`, the snippets run Desktop's own copies by absolute path, so the
- * client needs nothing on its PATH.
- */
 export function getLocalMcpClients(
   address?: string,
   tools?: LocalMcpTools,

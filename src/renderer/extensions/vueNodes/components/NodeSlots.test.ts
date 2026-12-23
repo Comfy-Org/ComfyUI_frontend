@@ -40,7 +40,6 @@ const toVueNodeId = (id: string | number): VueNodeId => toNodeId(id)
 
 const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   id: toNodeId('123'),
-  // Empty = root graph: derives a null subgraphId in the node's locator.
   graphId: '',
   title: 'Test Node',
   type: 'TestType',
@@ -52,7 +51,6 @@ const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   properties: overrides.properties ?? {},
 })
 
-// Explicit stubs to capture props for assertions
 interface StubSlotData {
   name?: string
   type?: string
@@ -298,7 +296,6 @@ describe('NodeSlots.vue', () => {
       graph.id,
     )
 
-    // No app.rootGraph spy: the component must not need a graph traversal.
     const { container } = renderSlots(registered, defaultSlotStubs, pinia)
 
     expect(getRenderedSlotElement(container, 'model')).toBeTruthy()

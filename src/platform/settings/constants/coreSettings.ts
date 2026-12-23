@@ -18,13 +18,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { normalizeDisabledExtensionPaths } from '@/platform/settings/utils/extensionPath'
 import { NodeBadgeMode } from '@/types/nodeSource'
 
-/**
- * Core settings are essential configuration parameters required for ComfyUI's basic functionality.
- * These settings must be present in the settings store and cannot be omitted.
- *
- * IMPORTANT: To prevent ID conflicts, settings should be marked as deprecated rather than removed
- * when they are no longer needed.
- */
 export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.Agent.CrdtDebug.Level',
@@ -132,7 +125,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Sidebar size',
     type: 'combo',
     options: ['normal', 'small'],
-    // Default to small if the window is less than 1536px(2xl) wide.
     defaultValue: () => (window.innerWidth < 1536 ? 'small' : 'normal'),
   },
   {
@@ -232,7 +224,6 @@ export const CORE_SETTINGS: SettingParams[] = [
           return
         }
 
-        // only set to custom if it doesn't match the preset modes
         await settingStore.set('Comfy.Canvas.NavigationMode', 'custom')
       }
     },
@@ -262,7 +253,6 @@ export const CORE_SETTINGS: SettingParams[] = [
           return
         }
 
-        // only set to custom if it doesn't match the preset modes
         await settingStore.set('Comfy.Canvas.NavigationMode', 'custom')
       }
     },
@@ -360,7 +350,6 @@ export const CORE_SETTINGS: SettingParams[] = [
       step: 1,
     },
   },
-  // Bookmarks are stored in the settings store.
   {
     id: 'Comfy.NodeLibrary.NewDesign',
     category: ['Comfy', 'Node Library', 'NewDesign'],
@@ -371,7 +360,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: true,
     experimental: true,
   },
-  // Bookmarks are in format of category/display_name. e.g. "conditioning/CLIPTextEncode"
   {
     id: 'Comfy.NodeLibrary.Bookmarks',
     name: 'Node library bookmarks with display name (deprecated)',
@@ -385,7 +373,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'hidden',
     defaultValue: [],
   },
-  // Stores mapping from bookmark folder name to its customization.
   {
     id: 'Comfy.NodeLibrary.BookmarksCustomization',
     name: 'Node library bookmarks customization',
@@ -559,17 +546,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
   },
-  /**
-   * file format for preview
-   *
-   * format;quality
-   *
-   * ex)
-   * webp;50 -> webp, quality 50
-   * jpeg;80 -> rgb, jpeg, quality 80
-   *
-   * @type {string}
-   */
   {
     id: 'Comfy.PreviewFormat',
     category: ['LiteGraph', 'Node Widget', 'PreviewFormat'],
@@ -686,7 +662,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     tooltip: 'Enable the redesigned top menu bar.',
     migrateDeprecatedValue: (val: unknown) => {
       const value = val as string
-      // Floating is now supported by dragging the docked actionbar off.
       if (value === 'Floating') {
         return 'Top'
       } else if (value === 'Bottom') {
@@ -967,8 +942,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: 0,
     versionAdded: '1.62.0',
   },
-  // Keep the 'pysssss.SnapToGrid' setting id so we don't need to migrate setting values.
-  // Using a new setting id can cause existing users to lose their existing settings.
   {
     id: 'pysssss.SnapToGrid',
     category: ['LiteGraph', 'Smart Guides', 'AlwaysSnapToGrid'],
@@ -997,7 +970,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Server config values for frontend display',
     tooltip: 'Server config values used for frontend display only',
     type: 'hidden',
-    // Mapping from server config id to value.
     defaultValue: {},
     versionAdded: '1.4.8',
   },
@@ -1228,8 +1200,8 @@ export const CORE_SETTINGS: SettingParams[] = [
     id: 'Comfy.Workflow.AutoSave',
     name: 'Auto Save',
     type: 'combo',
-    options: ['off', 'after delay'], // Room for other options like on focus change, tab change, window change
-    defaultValue: 'off', // Popular request by users (https://github.com/Comfy-Org/ComfyUI_frontend/issues/1584#issuecomment-2536610154)
+    options: ['off', 'after delay'],
+    defaultValue: 'off',
     versionAdded: '1.16.0',
   },
   {
@@ -1259,7 +1231,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.20.4',
     versionModified: '1.20.5',
   },
-  // Release data stored in settings
   {
     id: 'Comfy.Release.Version',
     name: 'Last seen release version',
@@ -1279,9 +1250,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: 0,
   },
 
-  /**
-   * Template Library Filter Settings
-   */
   {
     id: 'Comfy.Templates.SelectedModels',
     name: 'Template library - Selected model filters',
@@ -1312,14 +1280,10 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Template library - Sort preference',
     type: 'hidden',
     defaultValue: TEMPLATES_DEFAULT_SORT,
-    // The 'default' (unsorted) option was removed; fall back to the new default.
     migrateDeprecatedValue: (value: unknown) =>
       value === 'default' ? TEMPLATES_DEFAULT_SORT : value,
   },
 
-  /**
-   * Nodes 2.0 Settings
-   */
   {
     id: 'Comfy.VueNodes.Enabled',
     category: ['Comfy', 'Nodes 2.0', 'VueNodesEnabled'],

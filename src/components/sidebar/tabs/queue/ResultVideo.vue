@@ -72,10 +72,6 @@ const url = computed(() =>
     : resultItemUrl(props.result),
 )
 
-/**
- * The `<source>` and the `<video>` can both fire `error` for one failed load,
- * so each URL is reported once.
- */
 let reportedUrl: string | undefined
 
 function reportLoadFailure(): void {

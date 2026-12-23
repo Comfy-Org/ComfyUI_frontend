@@ -1,9 +1,3 @@
-/**
- * FRONT-5195 / Sentry CLOUD-FRONTEND-PROD-3T1: an Agent turn set Pad Image's
- * fill color and the live node reported `has no widget 'padding_style.color'`.
- * Core `PadImageNode.padding_style` is a DynamicCombo whose `color` option
- * owns `color` (COLOR) and `feathering` (INT); `mirror image` owns nothing.
- */
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
@@ -162,11 +156,6 @@ const CATALOG: WidgetCatalog = {
   },
 }
 
-/**
- * PR #25351 review (ryan-di): a catalog that does not name a DynamicCombo's
- * option children makes the host address them as `_extra_i` aliases, which are
- * positions in the document's own layout, i.e. under the selected option.
- */
 const MODE_CLASS = 'TestModeNode'
 
 const modeSpec: InputSpec = [

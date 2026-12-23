@@ -2,7 +2,6 @@ import { app } from '../../scripts/app.js'
 
 const NODE_TYPE = 'DevToolsNodeWithPreAttachLegacyWidgets'
 
-// Distinct fills let the spec read render order back out of the DOM.
 const WIDGET_FILLS = [
   ['pre_attach_first', '#ff0000'],
   ['pre_attach_second', '#00ff00'],

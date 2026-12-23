@@ -34,7 +34,6 @@ function returnStatus(
   return status === 'unavailable' ? 'unconfirmed' : status
 }
 
-/** The owner's Stripe billing address banner for the active workspace: served status, Stripe handoff and re-read on return. */
 export function useBillingAddressCorrection(port: BillingAddressPort) {
   const { t } = useI18n()
   const toast = useToast()

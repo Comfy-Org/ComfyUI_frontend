@@ -29,12 +29,9 @@ async function importI18nModule() {
   syncDocumentLanguage = i18nModule.syncDocumentLanguage
 }
 
-// Mock the JSON imports before importing i18n module
 vi.mock<unknown>(import('./locales/en/main.json'), () => ({
   default: { welcome: 'Welcome', enOnly: 'English only' },
 }))
-// vue-i18n merges mutate the message tree built from this object, and mocked
-// modules survive vi.resetModules(), so restore it before each test.
 const enNodeDefsMock = vi.hoisted<Record<string, unknown>>(() => ({}))
 
 function restoreEnNodeDefsMock() {
@@ -47,8 +44,6 @@ function restoreEnNodeDefsMock() {
       display_name: 'KSampler (bundled)',
       inputs: {
         seed: { name: 'seed (bundled)', tooltip: 'Seed tooltip (bundled)' },
-        // The serializer escapes `name` and leaves `tooltip` verbatim, so the
-        // same source text is stored differently per field.
         syntax: { name: "50{'%'} {'@'}", tooltip: "50{'%'} {'@'}" },
       },
       outputs: {
@@ -68,7 +63,6 @@ vi.mock<unknown>(import('./locales/en/settings.json'), () => ({
   default: { theme: 'Theme' },
 }))
 
-// Mock lazy-loaded locales
 vi.mock<unknown>(import('./locales/zh/main.json'), () => ({
   default: { welcome: '欢迎' },
 }))
@@ -506,12 +500,10 @@ describe('i18n', () => {
     it('resolves shipped variants and sets the active locale', async () => {
       expect(await setActiveLocale('pt-BR')).toBe('pt-BR')
       expect(i18n.global.locale.value).toBe('pt-BR')
-      // pt is not shipped — pt-BR must not be promoted as a base match
       expect(await setActiveLocale('pt')).toBe('en')
     })
 
     it('honors prioritized navigator.languages', async () => {
-      // First preference unsupported, second shipped — should land on French.
       expect(await setActiveLocale(['de-DE', 'fr-CA', 'en'])).toBe('fr')
     })
 
@@ -559,7 +551,6 @@ describe('i18n', () => {
     })
 
     it('matches case-insensitively per BCP-47 and returns canonical casing', () => {
-      // Older browsers / OS configs may emit lowercase region tags.
       expect(resolveSupportedLocale('pt-br')).toBe('pt-BR')
       expect(resolveSupportedLocale('PT-BR')).toBe('pt-BR')
       expect(resolveSupportedLocale('zh-tw')).toBe('zh-TW')
@@ -568,13 +559,9 @@ describe('i18n', () => {
     })
 
     it('falls back to the base tag when the full tag is unshipped', () => {
-      // de-DE → de (unshipped) → en
       expect(resolveSupportedLocale('de-DE')).toBe('en')
-      // fr-CA → fr (shipped) → fr
       expect(resolveSupportedLocale('fr-CA')).toBe('fr')
-      // ko-KR → ko (shipped) → ko
       expect(resolveSupportedLocale('ko-KR')).toBe('ko')
-      // zh-CN → zh (shipped) → zh (Simplified is the base)
       expect(resolveSupportedLocale('zh-CN')).toBe('zh')
     })
 
@@ -588,9 +575,7 @@ describe('i18n', () => {
     })
 
     it('walks a prioritized array per RFC 4647 lookup order', () => {
-      // First shipped match wins (de unshipped → fr shipped → fr).
       expect(resolveSupportedLocale(['de-DE', 'fr-CA', 'en'])).toBe('fr')
-      // Empty / all-unshipped arrays fall back to en.
       expect(resolveSupportedLocale([])).toBe('en')
       expect(resolveSupportedLocale(['de', 'nl'])).toBe('en')
     })

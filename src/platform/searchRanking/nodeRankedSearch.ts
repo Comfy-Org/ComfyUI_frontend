@@ -7,7 +7,6 @@ interface SearchableNode {
   search_aliases?: string[]
 }
 
-/** Ranks nodes for a query by match quality, breaking ties by how often each node is used. */
 export function createNodeRankedSearch<T extends SearchableNode>(
   data: T[],
   frequencies: () => Record<string, number>,

@@ -85,7 +85,6 @@ export async function expectPngsToMatch(
   )
 }
 
-/** Number of pixels whose RGBA bytes differ at all between two same-size PNGs. */
 export async function countDifferingPixels(
   page: Page,
   first: Buffer,

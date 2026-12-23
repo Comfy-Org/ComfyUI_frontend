@@ -9,7 +9,6 @@ type Recipe = Exclude<PreviewValue, { kind: 'image' }>
 
 const RECIPE_SETTLE_MS = 120
 
-/** Image URLs that show a preview: its rendered recipe, or the image the recipe starts from until the render lands. */
 export function usePreviewImageUrls(
   value: MaybeRefOrGetter<PreviewValue | undefined>,
 ): ComputedRef<readonly string[] | undefined> {
@@ -23,7 +22,6 @@ export function usePreviewImageUrls(
   })
 }
 
-/** Image URLs of exactly what a preview describes: undefined until its recipe renders, or when the client cannot render it. */
 export function useRenderedImageUrls(
   value: MaybeRefOrGetter<PreviewValue | undefined>,
 ): ComputedRef<readonly string[] | undefined> {

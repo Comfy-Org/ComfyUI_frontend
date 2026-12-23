@@ -9,25 +9,14 @@ export interface CheckoutTax {
 
 export type CheckoutBillingCycle = 'monthly' | 'yearly'
 
-/**
- * The plan being bought, as the host resolved it (tier copy or a team credit
- * stop). The checkout surfaces format and lay it out; they never consult a
- * catalog.
- */
 export interface CheckoutPlan {
   readonly name: string
-  /** Per-month price billed monthly, and per-month price billed yearly. */
   readonly monthlyPriceUsd: {
     readonly monthly: number
     readonly yearly: number
   }
   readonly monthlyCredits: number
-  /** What the server bills for a year of a team credit stop, in USD. */
   readonly yearlyChargeUsd?: number
-  /**
-   * A tier plan shows the quote's price once one arrives; a team credit stop
-   * always shows its own.
-   */
   readonly pricedByQuote: boolean
 }
 
@@ -37,10 +26,6 @@ export function isAnnualDuration(duration: PlanDuration | undefined): boolean {
   return duration === 'ANNUAL'
 }
 
-/**
- * The preview's resolved plan duration wins; absent a preview (fresh subscribe
- * with no proration) it falls back to the user's selected billing cycle.
- */
 export function isYearlyCheckout(
   planDuration: PlanDuration | undefined,
   billingCycle: CheckoutBillingCycle,
@@ -50,7 +35,6 @@ export function isYearlyCheckout(
     : billingCycle === 'yearly'
 }
 
-// Legacy previews price in USD and carry no currency field.
 const LEGACY_QUOTE_CURRENCY = 'usd'
 
 export function formatQuoteMoney(
@@ -65,12 +49,10 @@ export function formatQuoteMoney(
   }).format(cents / 100)
 }
 
-/** Locale-grouped number, as the host's i18n `n()` prints one. */
 export function formatNumber(value: number, locale: string): string {
   return new Intl.NumberFormat(locale).format(value)
 }
 
-/** Two-decimal display without a currency symbol; the template adds `$`. */
 export function formatUsdFromCents(cents: number, locale?: string): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,

@@ -43,8 +43,6 @@ function createCanvas(graph: LGraph): LGraphCanvas {
   return new LGraphCanvas(el, graph, { skip_render: true, skip_events: true })
 }
 
-// The shape `useSubgraphStore().getBlueprint()` hands `addNodeOnGraph`: one
-// host node typed by a definition, and that definition, pasted together.
 function blueprintItems() {
   const definitionId = createUuidv4()
   const definition: ExportedSubgraph = {

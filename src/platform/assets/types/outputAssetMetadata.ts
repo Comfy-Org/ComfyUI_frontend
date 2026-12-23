@@ -1,10 +1,6 @@
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-/**
- * Metadata for output assets from queue store
- * Extends Record<string, unknown> for compatibility with AssetItem schema
- */
 export interface OutputAssetMetadata extends Record<string, unknown> {
   jobId: string
   nodeId?: string | number
@@ -18,9 +14,6 @@ export interface OutputAssetMetadata extends Record<string, unknown> {
   can_delete?: boolean
 }
 
-/**
- * Type guard to check if metadata is OutputAssetMetadata
- */
 function isOutputAssetMetadata(
   metadata: Record<string, unknown> | undefined,
 ): metadata is OutputAssetMetadata {
@@ -31,9 +24,6 @@ function isOutputAssetMetadata(
   )
 }
 
-/**
- * Safely extract output asset metadata
- */
 export function getOutputAssetMetadata(
   userMetadata: Record<string, unknown> | undefined,
 ): OutputAssetMetadata | null {

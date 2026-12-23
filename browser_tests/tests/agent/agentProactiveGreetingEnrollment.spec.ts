@@ -77,7 +77,6 @@ const hiddenGreetingTest = base.extend<{ usageStatus: UsageStatusGate }>({
     await page.route('**/api/agent/usage-status', async (route) => {
       usageStatus.reads += 1
       await usageStatus.released
-      // A read the panel abandoned while History was open is already gone.
       await route
         .fulfill(jsonRoute({ has_used_agent: false }))
         .catch(() => undefined)

@@ -22,13 +22,6 @@ import SetNodeState from './SetNodeState.vue'
 import SetPinned from './SetPinned.vue'
 
 const props = defineProps<{
-  /**
-   * - If the item is a Group, Node State cannot be set
-   * as Groups do not have a 'mode' property.
-   *
-   * - The nodes array can contain either all Nodes or all Groups,
-   * but it must not be a mix of both.
-   */
   nodes?: LGraphNode[] | LGraphGroup[]
 }>()
 
@@ -48,12 +41,6 @@ function isNodes(nodes: LGraphNode[] | LGraphGroup[]): nodes is LGraphNode[] {
 }
 
 function handleChanged() {
-  /**
-   * This is not a random comment—it's crucial.
-   * Otherwise, the UI cannot update correctly.
-   * There is a bug with triggerRef here, so we can't use triggerRef.
-   * We'll work around it for now and later submit a Vue issue and pull request to fix it.
-   */
   targetNodes.value = targetNodes.value.slice()
 
   canvasStore.canvas?.setDirty(true, true)

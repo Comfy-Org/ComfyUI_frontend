@@ -410,7 +410,6 @@ export function applyDynamicInputs(
   inputSpec: InputSpecV2,
 ): boolean {
   if (!(inputSpec.type in dynamicInputs)) return false
-  //TODO: move parsing/validation of inputSpec here?
   dynamicInputs[inputSpec.type](node, inputSpec)
   return true
 }
@@ -534,8 +533,6 @@ function applyMatchType(node: LGraphNode, inputSpec: InputSpecV2) {
   node.comfyDynamic.matchType[template_id] ??= {}
   node.comfyDynamic.matchType[template_id][name] = allowed_types
 
-  //TODO: instead apply on output add?
-  //ensure outputs get updated
   const index = node.inputs.length - 1
   requestAnimationFrame(() => {
     const input = node.inputs.at(index)
@@ -646,16 +643,6 @@ function hasAutogrowGroups(node: LGraphNode): node is AutogrowNode {
   return !!node.comfyDynamic?.autogrow
 }
 
-/**
- * The live autogrow group `name` belongs to, from the node's own
- * `comfyDynamic.autogrow` registration -- real provenance from
- * `applyAutogrow`/`addAutogrowGroup`, rather than inferred from the name's
- * shape. Confirms membership with `resolveAutogrowOrdinal`, the same check
- * growth and shrink use, so a name that merely starts with a group's prefix
- * without resolving to one of its members doesn't false-match. Undefined
- * when the node has no autogrow groups, or `name` isn't a member of any of
- * them.
- */
 export function liveAutogrowGroupOf(
   node: LGraphNode,
   name: string,
@@ -670,11 +657,6 @@ export function liveAutogrowGroupOf(
   return undefined
 }
 
-/**
- * Grows the autogrow group `name` belongs to until the node holds an input by
- * that name, and returns its live index. Undefined when `name` belongs to no
- * autogrow group of this node, or the group's `max` stops short of it.
- */
 export function growAutogrowInput(
   node: LGraphNode,
   name: string,
@@ -966,10 +948,6 @@ function applyAutogrow(node: LGraphNode, inputSpecV2: InputSpecV2) {
   growAutogrowToMin(node, groupName)
 }
 
-/**
- * Makes `node` own the dynamic children (autogrow group or dynamic combo
- * options) `interiorInput` defines, through `input`. False if it defines none.
- */
 export function bindPromotedDynamicInput(
   node: LGraphNode,
   input: INodeInputSlot,
@@ -982,7 +960,6 @@ export function bindPromotedDynamicInput(
   )
 }
 
-/** Removes the dynamic children `node` owns through `input`; false if none. */
 export function unbindPromotedDynamicInput(
   node: LGraphNode,
   input: INodeInputSlot,

@@ -1,7 +1,3 @@
-// Characters Windows refuses in a file name; the local server then answers
-// 400 "Invalid filename". Replaced on every platform so a saved workflow
-// keeps the same name on Cloud, Desktop and local installs.
-
 const UNSAFE_FILENAME_CHARS = /[:*?"<>|\u0000-\u001f]/g
 
 function isEdgeChar(char: string): boolean {
@@ -22,11 +18,6 @@ function cleanSegment(segment: string): string {
   )
 }
 
-/**
- * Cleans a Save / Save As name into a path the userdata API accepts.
- * A backslash is read as a folder separator, like `/`.
- * @returns the cleaned name, or `null` when nothing usable is left.
- */
 export function normalizeWorkflowSaveName(name: string): string | null {
   const segments = name
     .split(/[/\\]/)

@@ -7,7 +7,6 @@ import type {
 
 export type Axis = 'x' | 'y'
 
-/** Visual bounds in canvas units; `titleHeight` is the title band above the body. */
 export interface VisualBox extends Bounds {
   titleHeight: number
 }
@@ -45,7 +44,6 @@ function orderAlong(boxes: VisualBox[], axis: Axis) {
     .sort((a, b) => a.box[axis] - b.box[axis])
 }
 
-/** The shared gap between consecutive ordered boxes, or `undefined` when the gaps differ. */
 export function evenGap(ordered: VisualBox[], axis: Axis): number | undefined {
   if (ordered.length < 2) return
   const gaps = ordered
@@ -57,7 +55,6 @@ export function evenGap(ordered: VisualBox[], axis: Axis): number | undefined {
     : undefined
 }
 
-/** Places ordered boxes `gap` apart, keeping the `fixed` end of the row where it is. */
 export function spaceEvenly(
   ordered: VisualBox[],
   axis: Axis,
@@ -122,7 +119,6 @@ function laneIndices(boxes: VisualBox[], axis: Axis): number[][] {
     .sort((p, q) => startOf(p) - startOf(q))
 }
 
-/** The box spanning every member of a lane along `axis`. */
 export function laneBox(members: VisualBox[], axis: Axis): VisualBox {
   const start = Math.min(...members.map((b) => b[axis]))
   const end = Math.max(...members.map((b) => endAlong(b, axis)))
@@ -156,7 +152,6 @@ function distribute(boxes: VisualBox[], axis: Axis): VisualBox[] {
   return result
 }
 
-/** Aligns, sizes, or distributes boxes, returned in the same order; alignment uses `reference` instead of the boxes' extent when given. */
 export function alignBoxes(
   boxes: VisualBox[],
   action: AlignAction,
@@ -198,7 +193,6 @@ export function alignBoxes(
   }
 }
 
-/** Groups ids into lanes of boxes that overlap or line up along `axis`, ordered by lane start. */
 export function lanesAlong(
   boxes: ReadonlyMap<NodeId, VisualBox>,
   axis: Axis,
@@ -209,13 +203,11 @@ export function lanesAlong(
   )
 }
 
-/** Where a node sits: its layout position and the visual box it occupies there. */
 export interface Placement {
   box: VisualBox
   position: Point2D
 }
 
-/** The placement that puts the visual box at `box`, keeping the offset between position and box. */
 export function placeBox(
   { position, box: from }: Placement,
   box: VisualBox,
@@ -229,7 +221,6 @@ export function placeBox(
   }
 }
 
-/** The new placement of every node after aligning, sizing, or distributing; alignment uses `reference` instead of the placements' extent when given. */
 export function arrangePlacements(
   placements: ReadonlyMap<NodeId, Placement>,
   action: AlignAction,
@@ -246,7 +237,6 @@ export function arrangePlacements(
   )
 }
 
-/** The visual box of each placement, by node. */
 export function boxesOf(
   placements: ReadonlyMap<NodeId, Placement>,
 ): Map<NodeId, VisualBox> {

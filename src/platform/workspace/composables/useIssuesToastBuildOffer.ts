@@ -20,7 +20,6 @@ export type IssuesToastBuildOffer =
   | { kind: 'create'; basis: CustomDeploymentOfferBasis }
   | { kind: 'checking' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open starts a Custom Build in the Platform frame when it offers Create and the frame is available, else shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()

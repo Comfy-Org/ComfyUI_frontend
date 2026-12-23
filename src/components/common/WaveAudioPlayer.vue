@@ -1,5 +1,4 @@
 <template>
-  <!-- Compact: [▶] [waveform] [time] -->
   <div
     v-if="variant === 'compact'"
     :class="
@@ -58,7 +57,6 @@
     </span>
   </div>
 
-  <!-- Expanded: waveform / progress bar + times / transport -->
   <div v-else class="flex w-full flex-col gap-4" @pointerdown.stop @click.stop>
     <div
       class="flex w-full items-center gap-0.5"

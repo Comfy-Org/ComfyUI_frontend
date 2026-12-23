@@ -133,7 +133,6 @@ async function remainingBytes(
   return total.isComplete ? total.bytes : null
 }
 
-/** Bytes a template still needs to download on local hosts, kept current with the model inventory and replacement setting once on screen. */
 export function useRemainingDownload(
   template: () => TemplateInfo,
   { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {},

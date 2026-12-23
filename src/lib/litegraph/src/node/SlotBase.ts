@@ -13,8 +13,6 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 
-/** Base class for all input & output slots. */
-
 export abstract class SlotBase implements INodeSlot {
   name: string
   localized_name?: string

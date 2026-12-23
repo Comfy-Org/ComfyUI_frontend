@@ -69,11 +69,6 @@ vi.mock<unknown>(import('firebase/app'), () => ({
   initializeApp: app.initializeApp,
 }))
 
-/**
- * A stand-in for the popup watch (tested on its own in popupWatch.test.ts):
- * it records the rules the identity hands over, so a test can play the popup
- * closing and a result arriving late in any order.
- */
 const watch = vi.hoisted(() => {
   const state: {
     options?: {
@@ -86,7 +81,6 @@ const watch = vi.hoisted(() => {
     state,
     resolver: class WatchingResolver {},
     abandon: () => state.options?.onAbandoned?.(),
-    /** The watch's rule for a late result: discard, or resume and deliver. */
     lateResult(): 'discarded' | 'kept' {
       if (state.options?.discardLateResult?.()) return 'discarded'
       state.options?.onResumed?.()
@@ -357,7 +351,6 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
 describe('popup sign-in with the popup watched', () => {
   const otherUser = { uid: 'user-2' } as Partial<User> as User
 
-  /** The Firebase popup call, settled by the test. */
   function pendingPopup() {
     const popup = deferred<UserCredential>()
     sdk.signInWithPopup.mockReturnValueOnce(popup.promise)
@@ -509,8 +502,6 @@ describe('popup sign-in with the popup watched', () => {
       code: 'auth/popup-closed-by-user',
     })
 
-    // Settling Firebase's own call afterwards must not surface anywhere; an
-    // unhandled rejection would fail this run.
     popup.reject({ code: 'auth/popup-closed-by-user' })
     await vi.advanceTimersByTimeAsync(10_000)
   })
@@ -1174,8 +1165,6 @@ describe('resolveFirebaseIdentity', () => {
   })
 
   it('settles no identity, not a throw, when a well-formed config fails the SDK’s own checks', async () => {
-    // Same app name already registered for a different project: initialize()
-    // throws from assertSameProject instead of resolving Auth.
     app.existing.push({
       name: 'bad-init',
       options: { apiKey: 'other', projectId: 'other-project' },

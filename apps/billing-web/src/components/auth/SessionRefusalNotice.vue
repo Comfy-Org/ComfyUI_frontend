@@ -4,7 +4,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/** Why the session was refused: the SSO step that fixes it, or the plain reason. */
 const { ssoOffered, email, signOutFailed, message } = defineProps<{
   ssoOffered: boolean
   email: string | undefined

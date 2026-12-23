@@ -14,7 +14,6 @@ import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { useLinkStore } from '@/stores/linkStore'
 
-/** A named slot of a node, entered through `hosts` (outermost first); resolution stops at an unknown host. */
 export interface InstanceSlot {
   readonly node: LGraphNode
   readonly hosts: readonly SubgraphNode[]
@@ -41,7 +40,6 @@ interface CachedSlot<T> {
   readonly value: ComputedRef<T | undefined>
 }
 
-/** Caches `evaluate` per instance slot in a `computed`; a slot re-entered while evaluating yields `undefined`. */
 export function memoizeBySlot<T, S extends TypedInput = InstanceSlot>(
   evaluate: (slot: S) => T | undefined,
 ): (slot: S) => T | undefined {
@@ -80,7 +78,6 @@ function linkInto(node: LGraphNode, slot: number): LinkTopology | undefined {
     : undefined
 }
 
-/** Whether the input that carries the widget named `widgetName` is linked. */
 export function widgetInputLinked(
   node: LGraphNode,
   widgetName: string,
@@ -263,7 +260,6 @@ function typedSourceOf(
   return input && memoizedSourceOf({ ...input, type })
 }
 
-/** The output slot that supplies `input`, following subgraphs, bypass, and virtual nodes as execution does. */
 export function sourceOf(
   input: InstanceSlot | undefined,
 ): InstanceSlot | undefined {

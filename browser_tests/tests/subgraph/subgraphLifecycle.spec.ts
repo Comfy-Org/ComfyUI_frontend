@@ -102,8 +102,6 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
   test.describe('Detach Race Repro', { tag: ['@vue-nodes'] }, () => {
     const SUBGRAPH_NODE_TITLE = 'New Subgraph'
 
-    // Queues legacy onNodeRemoved/onSelectionChange so unpack completes first,
-    // widening the race window so a guard regression deterministically surfaces.
     async function deferLegacyHandlers(comfyPage: ComfyPage) {
       return await comfyPage.page.evaluateHandle(() => {
         const graph = window.app!.graph
@@ -131,11 +129,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
 
     type DeferredHandlers = Awaited<ReturnType<typeof deferLegacyHandlers>>
 
-    // Defers only the legacy selection-change callback, so the detached host
-    // node lingers in the reactive selection while onNodeRemoved still runs
-    // normally and clears it from the canvas. This isolates the panel render
-    // path: a panel mounted during this window reads the stale selection.
-    async function deferSelectionChange(
+    async function leaveRemovedHostInStaleSelection(
       comfyPage: ComfyPage,
     ): Promise<DeferredHandlers> {
       return await comfyPage.page.evaluateHandle(() => {
@@ -160,8 +154,6 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       return text.includes('NullGraphError') || text.endsWith('has no graph')
     }
 
-    // Vue's default errorHandler routes render throws to console.error,
-    // not pageerror - listen to both.
     function captureNullGraphErrors(comfyPage: ComfyPage) {
       const captured: string[] = []
       const onPageError = (err: Error) => {
@@ -204,9 +196,6 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       await comfyPage.nextFrame()
     }
 
-    // Unpacks the subgraph behind deferred teardown, runs an optional
-    // interaction while the node is detached but not yet cleaned up, then
-    // drains the deferred handlers and reports any NullGraphErrors seen.
     async function unpackAndCaptureNullGraphErrors(
       comfyPage: ComfyPage,
       options: {
@@ -223,7 +212,6 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
         await expect(subgraphNode).toHaveCount(0)
         await options.duringWindow?.(comfyPage)
         await deferred.evaluate((handlers) => handlers.drain())
-        // Let drained-handler reactive flushes settle before stop().
         await comfyPage.nextFrame()
         return errors.getErrors()
       } finally {
@@ -295,7 +283,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       comfyPage,
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferSelectionChange,
+        defer: leaveRemovedHostInStaleSelection,
         duringWindow: reopenPropertiesPanel,
       })
       expect(
@@ -311,7 +299,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       await comfyPage.nextFrame()
 
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
-        defer: deferSelectionChange,
+        defer: leaveRemovedHostInStaleSelection,
         duringWindow: reopenPropertiesPanel,
       })
       expect(

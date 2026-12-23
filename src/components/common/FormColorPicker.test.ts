@@ -100,7 +100,7 @@ describe('FormColorPicker', () => {
     const textInput = screen.getByPlaceholderText<HTMLInputElement>('Color')
     expect(textInput.disabled).toBe(true)
 
-    // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container -- the picker trigger has no stable accessible name
+    // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
     const trigger = container.querySelector<HTMLButtonElement>(
       '.color-picker-wrapper > button',
     )

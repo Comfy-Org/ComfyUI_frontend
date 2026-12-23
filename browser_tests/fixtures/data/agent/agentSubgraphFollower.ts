@@ -247,7 +247,6 @@ export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
 
 export const AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT = 'a lighthouse at dawn'
 export const AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS = 33
-/** The interior `KSampler`'s `steps`, read from the asset so the two cannot drift. */
 export const AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS = (() => {
   const sampler = subgraphWorkflow.definitions.subgraphs
     .flatMap((definition) => definition.nodes)
@@ -322,7 +321,6 @@ export function agentSubgraphReorderedInteriorFrames(): {
   return { initial, stepsEdit }
 }
 
-/** A host document seeded from the asset alone: one root host, no agent edits. */
 export function agentSubgraphHostDoc(): HostDoc {
   return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
 }
@@ -345,11 +343,6 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
 
 export const AGENT_STALE_ROOT_SOURCE_ID = 40
 
-/**
- * A document saved before the user moved the prompt node into the subgraph:
- * the interior prompt node still sits at root, next to a root node the canvas
- * does not have yet.
- */
 export function agentStaleRootFrames(): HostFrame[] {
   const definition = subgraphWorkflow.definitions.subgraphs[0]
   const interior = definition.nodes.find(
@@ -385,7 +378,6 @@ export function agentStaleRootFrames(): HostFrame[] {
   return host.initialSync()
 }
 
-/** Returns writerless stored frames before the subscribe acknowledgement. */
 export function agentStaleRootFramesBeforeAck(): HostFrame[] {
   const [subscribed, stored] = agentStaleRootFrames()
   const { actor: _actor, ...data } = stored.data
@@ -396,7 +388,6 @@ export const AGENT_TRANSFER_LINK_ID = 21
 const AGENT_TRANSFER_PLAIN_NODE_ID = 31
 export const AGENT_TRANSFER_EDITED_TEXT = 'a harbour at dusk'
 
-/** Moves a plain node or the last nested instance to the root with its ID and link. */
 export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
   initial: HostFrame[]
   transfer: HostFrame

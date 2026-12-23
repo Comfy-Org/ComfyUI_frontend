@@ -29,13 +29,6 @@ import {
   buildBillingEntryUrl,
   buildReturnUrl,
 } from '@comfyorg/billing-contract'
-/**
- * The hosted checkout: the cloud app's embedded checkout steps
- * (`@comfyorg/account-ui/billing/checkout`) in the app's dialog frame, with
- * `commands.subscribe` behind them. The plan was chosen in the host app, so
- * every way out leads back there. A hosted continuation redirects this tab
- * and comes back on `/v1/result`.
- */
 import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -114,8 +107,6 @@ const {
 } = usePaymentMethods()
 const { plans } = usePlans()
 
-// Reactive: `stripeKey` still reflects a server key that resolves after this
-// setup runs, instead of the fallback this ref started with.
 const stripeKey = useBillingWebStripeKey()
 const publishableKey = computed(() => stripeKey.value ?? '')
 
@@ -123,7 +114,6 @@ const { lifecycle, status, commands } = useBillingClient<
   'lifecycle' | 'status' | 'commands'
 >(undefined)
 
-/** A page handed to a hosted step or a method's own site has not been abandoned. */
 const handedToHostedStep = ref(false)
 const payingOnOwnSite = ref(false)
 
@@ -139,7 +129,6 @@ const checkout = useCheckout({
     window.location.assign(url)
   },
   navigationMode: 'redirect',
-  // Deferred: reads the key at challenge time, not this setup's snapshot.
   challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey),
 })
 
@@ -284,13 +273,6 @@ watch(
   },
 )
 
-// The route record is shared, so arriving with a different plan (or, for a
-// team plan, a different credit stop) reuses the view. A payment in flight
-// outranks the new link — repricing under it would show one plan's summary
-// beside another plan's steps — but that deferral has to be made good the
-// moment the operation is dismissed, or the form returns pricing what the
-// customer left. Watching the operation is what closes that gap;
-// `quotedPlan`/`quotedTeamCreditStopId` are what tell the two apart.
 watch(
   [planSlug, teamCreditStopId, () => checkout.operation.value !== undefined],
   ([slug, stopId, busy]) => {
@@ -327,10 +309,6 @@ async function applyPromotionCode(code: string) {
   if (result?.status === 'error') submitFailure.value = refusal(result)
 }
 
-/**
- * The saved method the server marks default is preselected, as in the app;
- * choosing "Add new payment method" (or Change) swaps in the card form.
- */
 const chosenSavedMethodId = ref<string | null>(null)
 const collectingNewPaymentMethod = ref(false)
 
@@ -353,11 +331,6 @@ const savedMethodsForConfirm = computed(() =>
     : (methods.value ?? []),
 )
 
-/**
- * A plan change on an existing subscription charges its saved default
- * payment method server-side and never accepts a new one; only a genuine new
- * subscription takes a card or a saved-method choice (#18684).
- */
 const isNewSubscription = computed(
   () => preview.value?.transition_type === 'new_subscription',
 )
@@ -390,13 +363,6 @@ function declineDetail(reason: BillingDeclineReason): string {
   return t(`checkout.operation.${declineDetailKey(reason)}`)
 }
 
-/**
- * The app keeps the confirm on screen through a payment and reports how it
- * ended: a verification that failed in this tab as the confirm's inline
- * notice, a settlement the server holds as its reconciliation notice, and a
- * decline or a timeout as an error toast, after which the confirm is usable
- * again.
- */
 const pendingOperation = computed(() => {
   const operation = checkout.operation.value
   return operation?.phase === 'pending' ? operation : undefined
@@ -409,7 +375,6 @@ const authenticationState = computed(() => {
   return operation.authenticationState ?? null
 })
 
-/** The app's payment-progress toast: shown while the payment is pending. */
 const operationToast = computed(() => {
   const operation = pendingOperation.value
   if (!operation) return undefined
@@ -442,10 +407,6 @@ const authenticationError = computed(() =>
     : null,
 )
 
-/**
- * The app's busy rule: a pending payment holds the confirm unless it waits
- * on the customer, and an in-page challenge holds it until it settles.
- */
 const canReuseParkedCheckout = computed(
   () =>
     parkedCheckoutRecovery.value &&
@@ -467,10 +428,6 @@ const operationHoldsConfirm = computed(() => {
   )
 })
 
-/**
- * Offered only on the server's `cancelable`; the cancel wakes the lifecycle,
- * whose re-read settles the operation through the failed path above.
- */
 const paymentCancelable = computed(
   () => pendingOperation.value?.cancelable === true,
 )
@@ -536,7 +493,6 @@ async function cancelPayment() {
   }
 }
 
-/** The app keeps a closed progress toast closed until the operation's state changes. */
 const operationToastKey = computed(() =>
   operationToast.value
     ? `${pendingOperation.value?.id}:${operationToast.value.severity}`
@@ -634,11 +590,6 @@ watch(checkout.operation, (operation) => {
   }
 })
 
-/**
- * The operation this page found rather than issued: one the lifecycle held
- * before this page's own subscribe was in flight. Pay joins it, never replaces
- * it, so it keeps that provenance to the end.
- */
 const recoveredOperationId = ref<string>()
 watch(
   () => checkout.operation.value?.id,
@@ -649,7 +600,6 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
-/** A recovered payment is summarized by the plan the server reports for it, never the link's. */
 const recoveredPlan = computed(() => {
   const operation = checkout.operation.value
   if (operation === undefined || operation.id !== recoveredOperationId.value)
@@ -670,11 +620,6 @@ const recoveredPlan = computed(() => {
 
 const succeeded = computed(() => checkout.projection.value.step === 'success')
 
-/**
- * The seats the success step's team invite counts against, read once the
- * subscribe settles and again after invites are sent, as the app refreshes
- * its billing status.
- */
 const seats = ref<{ max: number | null; occupied: number | null }>({
   max: null,
   occupied: null,
@@ -693,10 +638,6 @@ watch(succeeded, (done) => {
   if (done) void readSeats()
 })
 
-/**
- * As in the app, a subscribe the server had to take a payment for (or one
- * this tab recovered mid-payment) announces its success for five seconds.
- */
 const SUCCESS_TOAST_LIFE_MS = 5000
 const {
   isPending: successToastShown,
@@ -846,7 +787,6 @@ const returnLink = computed(() => {
   return url?.href
 })
 
-/** Where a hosted payment step sends the customer back: this origin, same request. */
 function resultUrl(): string | undefined {
   const arrival = entry.value
   if (!arrival) return undefined
@@ -870,7 +810,6 @@ function selectedRailOf(choice: PaymentChoice) {
   return choice.savedPaymentMethodId !== undefined ? 'saved' : 'on_file'
 }
 
-/** The chosen method's type: the form names a new one, and a saved one is read from the loaded methods. */
 function methodTypeOf(choice: PaymentChoice): string | undefined {
   return (
     choice.methodType ??

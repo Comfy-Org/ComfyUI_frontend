@@ -2,10 +2,6 @@ import { computed } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 
-/**
- * Composable for minimap configuration options that are set by the user in the
- * settings. Provides reactive computed properties for the settings.
- */
 export function useMinimapSettings() {
   const settingStore = useSettingStore()
 

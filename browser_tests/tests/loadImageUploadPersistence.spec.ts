@@ -52,8 +52,6 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
 
     await expect.poll(readImageWidgetValue).toBe(uploaded.name)
 
-    // The draft carrying the new value is what survives the reload, so waiting
-    // on it also covers the 512ms persist debounce.
     await expect
       .poll(
         async () =>

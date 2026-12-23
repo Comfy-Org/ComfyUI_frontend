@@ -9,8 +9,6 @@ import {
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import type { CDPSession } from '@playwright/test'
 
-// Approximates a low-end laptop CPU. The graph loads unthrottled so the
-// slowdown only applies to the measured interaction.
 const CPU_THROTTLE_RATE = 4
 const NODE_COUNT = 245
 const TEST_TIMEOUT_MS = 300_000

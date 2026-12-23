@@ -1689,7 +1689,6 @@ describe('workflowDraftStoreV2', () => {
 
       store.reset()
 
-      // Draft should still be loadable from localStorage
       expect(store.getDraft('workflows/test.json')).not.toBeNull()
     })
 

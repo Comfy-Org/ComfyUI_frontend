@@ -1,15 +1,3 @@
-/**
- * The one shape every billing read has: capture the scope, issue a validated
- * request, and refuse to attribute the answer to a scope that has since taken
- * over. Only the route, the decoder, and the projection into a snapshot differ
- * between reads, so only those live in the readers.
- *
- * What the skeleton owns is what a reader therefore cannot get wrong on its
- * own: one shared request per scope and route, a caller's signal releasing
- * only that caller, the publish fence that reports a late answer as
- * `SUPERSEDED`, and the denial that drops a published snapshot unless it
- * predates a change the host reported.
- */
 import type {
   BillingRequest,
   BillingResult,
@@ -28,13 +16,8 @@ import {
   releaseOnAbort,
 } from './sharedRead'
 
-/** The options every reader's `read` accepts. */
 export interface ScopedReadOptions {
   readonly signal?: AbortSignal
-  /**
-   * Answers only from a request this call issues: skips the cached snapshot
-   * and never joins a read already in flight.
-   */
   readonly forceRefresh?: boolean
 }
 
@@ -44,40 +27,19 @@ export interface ScopedReaderDefinition<
   TOptions extends ScopedReadOptions,
 > {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
-  /**
-   * The route to request, as a function for a read whose query varies per
-   * call. The resolved route joins the scope in identifying an in-flight
-   * read, so two callers asking for different pages each get their own answer
-   * rather than the first one's.
-   */
   readonly route: string | ((options: TOptions | undefined) => string)
   readonly parse: (body: unknown) => ParsedBillingBody<TData>
-  /**
-   * The reader's own reading of a validated response. Returning a failure is
-   * how a reader refuses an answer its decoder alone cannot reject.
-   */
   readonly project: (
     response: ValidatedBillingResponse<TData>,
     scope: BillingScope,
   ) => BillingResult<TSnapshot>
-  /** The request budget, for a read that bounds itself or lets its caller. */
   readonly timeoutMs?: (options: TOptions | undefined) => number | undefined
-  /**
-   * The published snapshot this call may be served from instead of asking.
-   * Absent for a reader that always requests.
-   */
   readonly cached?: (
     snapshot: TSnapshot | undefined,
     scope: BillingScope,
     options: TOptions | undefined,
   ) => TSnapshot | undefined
-  /**
-   * What to publish once the read settles in scope, given whether the host
-   * fenced the request while it was in flight. `undefined` publishes nothing,
-   * and the callers waiting on the request are still served what it read.
-   */
   readonly publish?: (
     value: TSnapshot,
     fenced: boolean,
@@ -87,12 +49,7 @@ export interface ScopedReaderDefinition<
 export interface ScopedReader<TSnapshot, TOptions extends ScopedReadOptions> {
   readonly read: (options?: TOptions) => Promise<BillingResult<TSnapshot>>
   readonly getSnapshot: () => TSnapshot | undefined
-  /** Replaces what `getSnapshot` publishes; `undefined` drops it. */
   readonly setSnapshot: (snapshot: TSnapshot | undefined) => void
-  /**
-   * Marks every request still pending as fenced for `publish`, and keeps later
-   * reads from joining the one in flight.
-   */
   readonly fenceInFlight: () => void
   readonly dispose: () => void
 }
@@ -111,10 +68,6 @@ interface InFlightRead<TSnapshot> {
   readonly context: BillingScopeContext
   readonly route: string
   readonly promise: Promise<BillingResult<TSnapshot>>
-  /**
-   * Lives outside the attempt so the read body can consult it without
-   * referencing the object that holds its own promise.
-   */
   readonly pending: PendingRead
 }
 

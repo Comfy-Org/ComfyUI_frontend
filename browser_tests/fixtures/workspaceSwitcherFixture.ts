@@ -14,11 +14,6 @@ import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 
 import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
-/**
- * Boots the app with the workspace-switcher endpoints mocked: remote config
- * (team workspaces enabled), the workspace list, workspace-token minting and
- * billing capabilities for the selected workspace, and a no-op session refresh.
- */
 interface WorkspaceSwitchTokenGate {
   requestReceived: Promise<void>
   release: () => void

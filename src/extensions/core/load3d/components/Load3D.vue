@@ -94,13 +94,11 @@ const node = useLiveGraphNode(() => {
 })
 
 const {
-  // configs
   sceneConfig,
   modelConfig,
   cameraConfig,
   lightConfig,
 
-  // other state
   isRecording,
   isPreview,
   canFitToViewer,
@@ -123,7 +121,6 @@ const {
   loading,
   loadingMessage,
 
-  // Methods
   initializeLoad3d,
   handleMouseEnter,
   handleMouseLeave,

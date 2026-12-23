@@ -18,12 +18,6 @@ import {
 } from '@comfyorg/account-core/webSession'
 import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
 import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
-/**
- * billing-web on the shared web session: identity comes from ingest's
- * session cookie, and the workspace from `GET /workspaces/current` under the
- * entry's workspace header. This origin's own Firebase is touched only once
- * the session has answered that there is none, to restore or sign in.
- */
 import type { CurrentWorkspaceResponse } from '@comfyorg/ingest-types'
 import {
   zCurrentWorkspaceResponse,
@@ -41,11 +35,9 @@ import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 
 export interface UnifiedBillingSessionDeps {
-  /** Ingest API root, e.g. `https://cloud.comfy.org/api`. */
   readonly apiBaseUrl: string
   readonly fetchImpl: typeof fetch
   readonly loadFirebase: () => Promise<FirebaseIdentity | undefined>
-  /** The entry-bound workspace, read live; absent means personal. */
   readonly workspaceId: () => string | undefined
 }
 
@@ -72,11 +64,6 @@ function establishmentOf(
     : { status: 'error', code: resolution.code }
 }
 
-/**
- * A refused credential and an account its SSO organization holds are their own
- * codes; every other failure to create the session is one bucket, as in the
- * token exchange.
- */
 function creationRefusal(failure: WebSessionFailure): SessionRefusal {
   if (failure.code === 'SSO_REQUIRED') {
     return failure.organizationId === undefined
@@ -136,7 +123,6 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
 
   const state = shallowRef<WebSessionIdentityState>(identity.getState())
   const workspace = shallowRef<WorkspaceResolution>()
-  /** Why the last attempt to create a session was refused, until one holds. */
   const creationFailure = shallowRef<SessionRefusal>()
   let resolvedBinding: string | undefined
   let resolving: Promise<WorkspaceResolution> | undefined
@@ -166,7 +152,6 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     }
   }
 
-  /** One GET on the session cookie; undefined while signed out. */
   async function sessionGet(
     url: string,
     init: RequestInit,
@@ -227,7 +212,6 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     return workspace.value.status === 'ok' ? 'authenticated' : 'error'
   }
 
-  /** Boots on first use and resolves once the session and workspace settle. */
   function settledPhase(): Promise<BillingWebSessionPhase> {
     identity.boot()
     return new Promise((resolve) => {
@@ -244,7 +228,6 @@ export function createUnifiedBillingSession(deps: UnifiedBillingSessionDeps) {
     })
   }
 
-  /** Without a session to resolve against, a retry creates one for whoever Firebase holds. */
   async function sessionCreator(user?: User): Promise<User | undefined> {
     if (user !== undefined || state.value.phase === 'signed_in') return user
     return (await firebaseUser()) ?? undefined

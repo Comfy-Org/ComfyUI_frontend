@@ -8,9 +8,7 @@ let saveStateSpy: ReturnType<typeof vi.spyOn>
 
 let mockStoreDef: ReturnType<typeof useMaskEditorStore>
 
-// vi.mock factory runs after hoisting — ref/computed from Vue are available
 vi.mock(import('./useGPUResources'), () => {
-  // Singletons shared across all calls to useGPUResources() in this test file
   const isSavingHistory = ref(false)
   const dirtyRect = ref({
     minX: Infinity,

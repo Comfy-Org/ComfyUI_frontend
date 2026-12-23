@@ -19,7 +19,6 @@ export const FIXTURE_NEEDS_CHANGES_REASON =
 const served = { workspace_id: FIXTURE_WORKSPACE_ID, can_upload: true }
 const certificate = { ...served, file_name: FIXTURE_FILE_NAME }
 
-/** One agreed response body per review state, for `FIXTURE_WORKSPACE_ID`, as served to a user who may upload when the state allows it. */
 export const taxExemptionBodies = {
   not_eligible: { ...served, can_upload: false, status: 'not_eligible' },
   none: { ...served, status: 'none' },
@@ -50,7 +49,6 @@ interface FixtureOptions {
   upload?: { status: number; body?: unknown }
 }
 
-/** A port that serves the named state, with `served` fields overriding the body, and one upload response, through the contract parsers. */
 export function fixtureTaxExemptionPort(
   status: TaxExemptionStatus | 'unavailable',
   {

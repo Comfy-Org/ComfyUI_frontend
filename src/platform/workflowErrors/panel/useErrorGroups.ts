@@ -73,7 +73,6 @@ function isAgentPromptErrorType(
   return AGENT_PROMPT_ERROR_TYPES.has(errorType)
 }
 
-/** Sentinel: distinguishes "fetch in-flight" from "fetch done, pack not found (null)". */
 const RESOLVING = '__RESOLVING__'
 
 export interface MissingPackGroup {

@@ -20,9 +20,6 @@ export const useCurrentUser = () => {
       ? user
       : null
   })
-  // A signed-in identity takes precedence on every auth rail (see
-  // authStore.getUserAuthHeader), so a stored key behind one is not an
-  // API-key session.
   const isApiKeyLogin = computed(
     () =>
       apiKeyStore.isAuthenticated &&

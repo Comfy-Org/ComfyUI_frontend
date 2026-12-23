@@ -597,8 +597,6 @@ describe('ensureFresh', () => {
   })
 
   it('never lets a target-less read adopt a team-scoped credential, stored or in memory', async () => {
-    // Mirror the exchange: an explicit target echoes that workspace, a
-    // target-less mint resolves personal.
     const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
       const body = JSON.parse(String(init?.body ?? '{}')) as {
         workspace_id?: string
@@ -1076,8 +1074,6 @@ describe('stale storage', () => {
 
   it('serves the live credential over a longer-lived stored record', async () => {
     const storage = memoryStorage()
-    // The live mint is short-lived; the stored record (a rejected token whose
-    // write never cleared) outlives it. Expiry is not validity — live wins.
     const fetchImpl = vi.fn<typeof fetch>(async () =>
       jsonResponse(
         200,
@@ -1420,7 +1416,6 @@ describe('host-driven invalidation', () => {
 
     client.invalidate()
     release(jsonResponse(200, mintBody({ token: 'stale-jwt' })))
-    // Let the released mint settle its whole chain before asserting absence.
     await new Promise((resolve) => setTimeout(resolve, 0))
     await new Promise((resolve) => setTimeout(resolve, 0))
 

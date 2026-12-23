@@ -9,7 +9,6 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { createUuidv4 } from '@/utils/uuid'
 
-// Mock the layout mutations module
 vi.mock(import('@/renderer/core/layout/operations/layoutMutations'), () => ({
   useLayoutMutations: vi.fn(),
 }))

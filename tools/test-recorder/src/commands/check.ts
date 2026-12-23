@@ -50,9 +50,7 @@ export async function runChecks(
   if (!root) {
     try {
       root = findProjectRoot()
-    } catch {
-      // Outside the repo the dev-server identity probe is skipped.
-    }
+    } catch {}
   }
 
   const results: CheckResult[] = []
@@ -79,9 +77,6 @@ export async function runChecks(
 
   const requiredFailed = results.filter((r) => !r.ok && !r.optional)
 
-  // Each failure already printed a one-line `fail()` as it ran, but across
-  // ~10 checks that line scrolls off screen. Re-surface every blocking
-  // failure loudly, right before control returns to the caller.
   for (const result of requiredFailed) {
     alert(`${result.name} must be fixed before recording`, [
       ...(result.installInstructions ?? []),

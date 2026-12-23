@@ -13,7 +13,6 @@ import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { vi } from 'vitest'
 
-/** A server code minted the one sanctioned way, so a test cannot invent one. */
 export function serverCode(code: string): BillingServerCode | undefined {
   return readBillingErrorCode({ code, message: 'server text' })
 }
@@ -32,7 +31,6 @@ const IDENTITY = {
   hostedDestination: 'stripe',
 } as const satisfies BillingOperationIdentity
 
-/** The presentation stays a variant, so a hosted override carries a destination. */
 type PendingOverrides = Partial<
   Omit<PendingBillingOperation, 'presentation' | 'hostedDestination'>
 > &
@@ -58,7 +56,6 @@ export function pendingTopup(
   }
 }
 
-/** A subscribe the lifecycle is still driving, for the store's own effects. */
 export function pendingSubscription(
   overrides: PendingOverrides = {},
 ): PendingBillingOperation {
@@ -71,7 +68,6 @@ export function failedTopup(
   return { ...IDENTITY, phase: 'failed', declineReason, retryable: true }
 }
 
-/** A settled subscription-rail operation, for a command result's `operation`. */
 export function settledOperation<
   P extends 'succeeded' | 'timed_out' | 'reconciliation_needed',
 >(
@@ -108,7 +104,6 @@ function fakeReader() {
   }
 }
 
-/** A composition root stand-in whose lifecycle the test publishes into. */
 export function fakeBillingSdk() {
   const listeners = new Set<(state: BillingOperationState) => void>()
   let snapshot: readonly BillingOperationState[] = []

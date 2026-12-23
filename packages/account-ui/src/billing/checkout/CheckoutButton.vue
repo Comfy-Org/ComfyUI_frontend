@@ -22,10 +22,6 @@
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
-/**
- * The cloud app's Button, as a native button: same variant classes, same
- * loading treatment (spinner with the label kept for screen readers).
- */
 import type { HTMLAttributes } from 'vue'
 
 const {

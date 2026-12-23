@@ -65,13 +65,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         )
       const { subgraphs } = this.activeState.definitions
       const { nodes } = this.activeState
-      //Instanceof doesn't function as nodes are serialized
       function isSubgraphNode(node: ComfyNode) {
         return subgraphs.some((s) => s.id === node.type)
       }
       if (nodes.length == 1 && isSubgraphNode(nodes[0])) return
       const errors: Record<SerializedNodeId, NodeError> = {}
-      //mark errors for all but first subgraph node
       let firstSubgraphFound = false
       for (let i = 0; i < nodes.length; i++) {
         if (!firstSubgraphFound && isSubgraphNode(nodes[i])) {
@@ -106,20 +104,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         if (!(await confirmOverwrite(this.filename))) return this
         this.hasPromptedSave = true
       }
-      // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
       const ret = await super.save(options)
-      // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User',
       })
       return ret
     }
 
-    /**
-     * Moves all properties (except workflowRendererVersion) from subgraph.extra
-     * to workflow.extra, then removes from subgraph.extra to avoid duplication.
-     */
     private extractMetadataToWorkflowExtra(): void {
       if (!this.activeState) return
       const subgraph = this.activeState.definitions?.subgraphs[0]
@@ -141,10 +133,8 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     override async saveAs(path: string) {
       this.validateSubgraph()
       this.hasPromptedSave = true
-      // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
       const ret = await super.saveAs(path)
-      // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User',
       })
@@ -165,8 +155,6 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         )
       sg.name = st.nodes[0].title = this.filename
 
-      // Copy blueprint metadata from workflow extra to subgraph extra
-      // so it's available when editing via canvas.subgraph.extra
       if (st.extra) {
         const sgExtra = (sg.extra ??= {}) as Record<string, unknown>
         for (const [key, value] of Object.entries(st.extra)) {
@@ -181,10 +169,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       title: 'subgraphStore.saveBlueprint',
       message: 'subgraphStore.blueprintNamePrompt',
     }
-    override unload(): void {
-      //Skip unloading. Even if a workflow is closed after editing,
-      //it must remain loaded in order to be added to the graph
-    }
+    override unload(): void {}
   }
   const subgraphCache: Record<string, LoadedComfyWorkflow> = {}
   const nodeDefStore = useNodeDefStore()
@@ -403,9 +388,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   }
   async function editBlueprint(nodeType: string) {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
-    if (!(name in subgraphCache))
-      //As loading is blocked on in startup, this can likely be changed to invalid type
-      throw new Error('not yet loaded')
+    if (!(name in subgraphCache)) throw new Error('not yet loaded')
     useWorkflowStore().attachWorkflow(subgraphCache[name])
     await useWorkflowService().openWorkflow(subgraphCache[name])
     const canvas = useCanvasStore().getCanvas()
@@ -414,9 +397,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   }
   function getBlueprint(nodeType: string): ComfyWorkflowJSON {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
-    if (!(name in subgraphCache))
-      //As loading is blocked on in startup, this can likely be changed to invalid type
-      throw new Error('not yet loaded')
+    if (!(name in subgraphCache)) throw new Error('not yet loaded')
     return structuredClone(subgraphCache[name].changeTracker.initialState)
   }
   async function deleteBlueprint(nodeType: string) {

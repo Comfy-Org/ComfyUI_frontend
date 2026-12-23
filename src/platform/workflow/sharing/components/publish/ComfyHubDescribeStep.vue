@@ -111,9 +111,7 @@ const { fetchTagLabels } = useComfyHubService()
 onMounted(async () => {
   try {
     tagOptions.value = await fetchTagLabels()
-  } catch {
-    // Fall back to hardcoded tags
-  }
+  } catch {}
 })
 
 const availableSuggestions = computed(() =>

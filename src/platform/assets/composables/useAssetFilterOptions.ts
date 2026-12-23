@@ -7,10 +7,6 @@ import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/**
- * Composable that extracts available filter options from asset data
- * Provides reactive computed properties for file formats, base models, and ownership
- */
 export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
   const { t } = useI18n()
 
@@ -19,10 +15,6 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
     { name: t('assetBrowser.ownershipMyModels'), value: 'my-models' },
     { name: t('assetBrowser.ownershipPublicModels'), value: 'public-models' },
   ])
-  /**
-   * Extract unique file formats from asset names
-   * Returns sorted SelectOption array with extensions
-   */
   const availableFileFormats = computed<SelectOption[]>(() => {
     const assetList = toValue(assets)
     const extensions = assetList
@@ -40,10 +32,6 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
     }))
   })
 
-  /**
-   * Extract unique base models from asset user metadata
-   * Returns sorted SelectOption array with base model names
-   */
   const availableBaseModels = computed<SelectOption[]>(() => {
     const assetList = toValue(assets)
     const models = assetList.flatMap((asset) => getAssetBaseModels(asset))

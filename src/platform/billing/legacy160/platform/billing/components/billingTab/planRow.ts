@@ -117,7 +117,6 @@ function salesManagedRow(facts: PlanRowFacts): PlanRowState | null {
   }
 }
 
-/** Maps the served status fields onto the plan row; whatever they cannot render is `unknown`. */
 export function derivePlanRow(facts: PlanRowFacts): PlanRowState {
   const { subscriptionStatus, planName, renewalDate, endDate } = facts
   if (facts.subscriptionState === 'activating' && planName !== null) {
@@ -161,7 +160,6 @@ export function derivePlanRow(facts: PlanRowFacts): PlanRowState {
   }
 }
 
-/** Self-serve actions follow `can_open_plans`. `sales_managed` is Contact sales. */
 export function planRowAction(
   state: PlanRowState,
   {
@@ -210,7 +208,6 @@ export function deriveBillingTabLoad(
     : 'loading'
 }
 
-/** Full month name, no ordinal; the year unless the plan is monthly. */
 export function formatPlanDate(
   isoDate: string,
   locale: string,

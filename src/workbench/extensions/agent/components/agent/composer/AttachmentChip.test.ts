@@ -210,8 +210,6 @@ describe('AttachmentChip', () => {
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
   })
 
-  // A server thumbnail for a non-image asset must not resurrect the broken
-  // image chip e8d71a32fb removed.
   it('ignores a preview url on a non-image file', () => {
     const { container } = renderChip({
       name: 'song.mp3',
@@ -330,7 +328,6 @@ describe('AttachmentChip', () => {
     await user.pointer({ target: document.body })
     await vi.advanceTimersByTimeAsync(150)
     expect(second).not.toBeInTheDocument()
-    // Escape also cancels a pointer hover whose delayed opening is still pending.
     await user.hover(trigger)
     await user.keyboard('{Enter}')
     await user.keyboard('{Escape}')

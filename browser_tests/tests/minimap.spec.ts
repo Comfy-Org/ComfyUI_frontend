@@ -203,8 +203,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     const minimapBox = await container.boundingBox()
     expect(minimapBox).toBeTruthy()
 
-    // Click the top-left quadrant — canvas should pan so that region
-    // becomes centered, meaning offset increases (moves right/down)
     await comfyPage.page.mouse.click(
       minimapBox!.x + minimapBox!.width * 0.2,
       minimapBox!.y + minimapBox!.height * 0.2,
@@ -261,7 +259,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       y: window.app!.canvas.ds.offset[1],
     }))
 
-    // ~3px overlay error × ~15 canvas/minimap scale ≈ 45, rounded up
     const TOLERANCE = 50
     expect(
       Math.abs(after.x - before.x),
@@ -392,7 +389,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     const viewportBefore = await viewport.boundingBox()
     expect(viewportBefore).toBeTruthy()
 
-    // Zoom in significantly
     await comfyPage.page.evaluate(() => {
       const canvas = window.app!.canvas
       canvas.ds.scale = 3
@@ -400,7 +396,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     })
     await comfyPage.nextFrame()
 
-    // Viewport rectangle should shrink when zoomed in
     await expect
       .poll(async () => {
         const box = await viewport.boundingBox()
@@ -415,17 +410,14 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     const { canvas } = getMinimapLocators(comfyPage)
     await expect(canvas).toBeVisible()
 
-    // Minimap should have content before deletion
     await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
 
-    // Remove all nodes
     await comfyPage.canvas.press('Control+a')
     await comfyPage.canvas.press('Delete')
     await comfyPage.nextFrame()
 
     await comfyPage.expectNodeCount(0)
 
-    // Minimap canvas should be empty — no nodes means nothing to render
     await expect
       .poll(() => hasCanvasContent(canvas), { timeout: 5000 })
       .toBe(false)
@@ -465,7 +457,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     const positionBefore = await viewport.boundingBox()
     expect(positionBefore).toBeTruthy()
 
-    // Pan the canvas by a large amount to the right and down
     await comfyPage.page.evaluate(() => {
       const canvas = window.app!.canvas
       canvas.ds.offset[0] -= 500
@@ -474,7 +465,6 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     })
     await comfyPage.nextFrame()
 
-    // The viewport indicator should have moved within the minimap
     await expect
       .poll(async () => {
         const box = await viewport.boundingBox()
@@ -492,11 +482,9 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
       const subgraphNodeId = await comfyPage.subgraph.findSubgraphNodeId()
 
-      // Round-trip layers Vue's onNodeAdded wrapper on top of the minimap's.
       await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
       await comfyPage.subgraph.exitViaBreadcrumb()
 
-      // Minimap unmount must not clobber the Vue wrapper layered above it.
       await comfyPage.page
         .getByTestId(TestIds.canvas.closeMinimapButton)
         .click()

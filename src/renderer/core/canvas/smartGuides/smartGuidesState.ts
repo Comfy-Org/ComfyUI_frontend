@@ -14,5 +14,4 @@ interface DistributeSession {
   selectionSize: number
 }
 
-/** Lanes of nodes left evenly spaced by the last distribute, in order; their gaps show drag handles. */
 export const distributeSession = shallowRef<DistributeSession | null>(null)

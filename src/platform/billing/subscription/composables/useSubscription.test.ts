@@ -142,7 +142,6 @@ vi.mock<unknown>(
 
 vi.mock(import('@/platform/billing/api/billingApi'))
 
-/** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
   rail: null as Pick<BillingReadRail, 'readStatus'> | null,
 }))
@@ -170,10 +169,6 @@ const buildStatus = (
   ...overrides,
 })
 
-/**
- * The two clients the status read can go through, so the rows below pin one
- * behavior on both rather than one path's behavior twice.
- */
 const statusReadPaths = [
   {
     reader: 'the workspace client',
@@ -319,7 +314,6 @@ describe('useSubscription', () => {
       const { formattedRenewalDate, fetchStatus } = useSubscriptionWithScope()
 
       await fetchStatus()
-      // The date format may vary based on timezone, so we just check it's a valid date string
       expect(formattedRenewalDate.value).toMatch(/^[A-Za-z]{3} \d{1,2}, \d{4}$/)
       expect(formattedRenewalDate.value).toContain('2025')
       expect(formattedRenewalDate.value).toContain('Nov')
@@ -433,8 +427,6 @@ describe('useSubscription', () => {
         await fetchStatus()
 
         expect(subscriptionStatus.value).toEqual(status)
-        // One transport per read: the rail a read is on is the only client it
-        // asks, or the panels read one thing and the rail settled another.
         expect(path.idleReader()).not.toHaveBeenCalled()
       },
     )
@@ -1362,8 +1354,6 @@ describe('useSubscription', () => {
           checkout_type: 'new',
         }),
       )
-      // Fail every attempt up to the last rung, so the flag is set, then let the
-      // call that exhausts the ladder reach billing successfully.
       mockGetBillingStatus.mockRejectedValue(new Error('offline'))
       mockIsLoggedIn.value = true
 
@@ -1415,9 +1405,6 @@ describe('useSubscription', () => {
       const { fetchStatus } = useSubscriptionWithScope()
       await vi.advanceTimersByTimeAsync(43_000)
 
-      // Billing comes back, but the deadline wake-up is already armed, so no
-      // further recovery attempt runs before it fires. A plain status read from
-      // the billing UI is the only thing that observes billing is reachable.
       mockGetBillingStatus.mockResolvedValue({
         is_active: false,
         has_funds: false,
@@ -1467,7 +1454,6 @@ describe('useSubscription', () => {
         terminal: 'completion_missing',
       })
 
-      // A reload drops all composable state but keeps the stored attempt.
       scope?.stop()
       scope = effectScope()
       useSubscriptionWithScope()

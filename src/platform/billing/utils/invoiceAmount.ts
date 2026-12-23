@@ -1,6 +1,5 @@
 import type { RenewalInvoice } from '@comfyorg/billing-core'
 
-/** The invoice's amount due in its own currency, or null when the currency cannot be formatted. */
 export function formatInvoiceAmount(
   locale: string,
   invoice: Pick<RenewalInvoice, 'amount_due' | 'currency'>,

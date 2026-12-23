@@ -32,7 +32,6 @@ interface RunnerOptions {
 interface RecordingResult {
   success: boolean
   error?: string
-  /** Present when the recorder auto-saved the generated code — skips the manual paste step. */
   recordedCode?: string
 }
 
@@ -68,9 +67,7 @@ export function listWorkflows(projectRoot: string): string[] {
           results.push(relPath.replace(/\.json$/, ''))
         }
       }
-    } catch {
-      // Directory might not exist
-    }
+    } catch {}
   }
 
   walk(assetsDir, '')

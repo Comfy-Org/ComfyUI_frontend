@@ -26,7 +26,6 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 
-// Must import after vi.mock declarations
 const { useComfyHubProfileGate } = await import('./useComfyHubProfileGate')
 
 const mockProfile: ComfyHubProfile = {
@@ -62,7 +61,6 @@ describe('useComfyHubProfileGate', () => {
     mockUploadFileToPresignedUrl.mockResolvedValue(undefined)
     mockCreateProfile.mockResolvedValue(mockProfile)
 
-    // Reset module-level singleton refs
     gate = useComfyHubProfileGate()
     gate.hasProfile.value = null
     gate.profile.value = null

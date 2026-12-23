@@ -16,10 +16,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The cloud app's binding of the shared new-subscription confirm: its tier
- * and team-stop catalog and its translations (ADR BILLING-WEB-checkout-only-hosts-own-plan-selection).
- */
 import { CheckoutSubscribeConfirm } from '@comfyorg/account-ui/billing/checkout'
 import type {
   BillingAuthenticationState,
@@ -34,12 +30,10 @@ import type { TierKey } from '@/platform/billing/subscription/constants/tierPric
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 
 interface Props {
-  /** Personal-tier checkout. Required unless `teamPlan` is set. */
   tierKey?: Exclude<TierKey, 'free' | 'founder'>
   billingCycle?: BillingCycle
   isLoading?: boolean
   previewData?: PreviewSubscribeResponse | null
-  /** Team-plan checkout (selected slider stop); overrides tier-derived display. */
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null

@@ -1,7 +1,6 @@
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { AGENT_SUBGRAPH_HOST_ID } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 
-/** Both document cases use positional storage so only the extra value varies. */
 export function withPositionalHostValues(
   seed: WorkflowJSON,
   count: number,

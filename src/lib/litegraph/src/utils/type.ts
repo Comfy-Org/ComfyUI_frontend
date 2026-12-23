@@ -23,9 +23,6 @@ export function toClass<P, C extends P, Args extends unknown[]>(
   return args[0] instanceof cls ? args[0] : new cls(...args)
 }
 
-/**
- * Checks if an object is an instance of {@link IColorable}.
- */
 export function isColorable(obj: unknown): obj is IColorable {
   return (
     typeof obj === 'object' &&

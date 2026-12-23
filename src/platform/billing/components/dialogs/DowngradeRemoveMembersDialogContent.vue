@@ -67,10 +67,7 @@ const {
 } = defineProps<{
   planName: string
   planSlug: string
-  /** Members are being removed on this change. */
   requiresRemoval?: boolean
-  /** Subscription is canceled and this change resumes it; the BE requires
-   *  explicit confirmation of the charge or it rejects the change. */
   requiresReactivation?: boolean
   chargeCents?: number
   projectChange?: PlanProjectChange
@@ -86,10 +83,6 @@ const phrase = t('subscription.downgrade.confirmationPhrase')
 const typedValue = ref('')
 const isLoading = ref(false)
 
-// A drift-recovered dialog (see dialogService's onConfirm handler) updates
-// these props in place with corrected values; the typed acknowledgment was
-// for the PRIOR amount/status and must not silently carry forward to a
-// charge the user never actually saw.
 watch(
   [() => requiresReactivation, () => chargeCents, () => projectChange],
   () => {

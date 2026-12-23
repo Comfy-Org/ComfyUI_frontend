@@ -7,8 +7,6 @@ import { clamp } from 'es-toolkit/compat'
 
 import { distance } from './measure'
 
-// used by some widgets to render a curve editor
-
 export class CurveEditor {
   points: Point[]
   selected: number
@@ -22,7 +20,6 @@ export class CurveEditor {
     this.points = points
     this.selected = -1
     this.nearest = -1
-    // stores last size used
     this.size = null
     this.must_update = true
     this.margin = 5
@@ -90,12 +87,10 @@ export class CurveEditor {
     ctx.restore()
   }
 
-  // localpos is mouse in curve editor space
   onMouseDown(localpos: Point, graphcanvas: LGraphCanvas): boolean | undefined {
     const points = this.points
     if (localpos[1] < 0) return
 
-    // this.captureInput(true);
     if (this.size == null) {
       console.error('CurveEditor.size was null or undefined.')
       return
@@ -106,9 +101,7 @@ export class CurveEditor {
     const y = localpos[1] - this.margin
     const pos: Point = [x, y]
     const max_dist = 30 / graphcanvas.ds.scale
-    // search closer one
     this.selected = this.getCloserPoint(pos, max_dist)
-    // create one
     if (this.selected == -1) {
       const point: Point = [x / w, 1 - y / h]
       points.push(point)
@@ -162,7 +155,6 @@ export class CurveEditor {
     this.must_update = true
   }
 
-  // Former params: localpos, graphcanvas
   onMouseUp(): boolean {
     this.selected = -1
     return false

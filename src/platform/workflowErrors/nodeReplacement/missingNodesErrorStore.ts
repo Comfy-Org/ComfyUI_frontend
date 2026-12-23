@@ -41,7 +41,6 @@ export const useMissingNodesErrorStore = defineStore(
       return errorsByRoot.value.get(rootGraphId) ?? null
     }
 
-    /** Error to display; `null` while the missing nodes warning is off. */
     function visibleMissingNodesErrorFor(
       rootGraphId: RootGraphId,
     ): MissingNodesError | null {
@@ -70,7 +69,6 @@ export const useMissingNodesErrorStore = defineStore(
       })
     }
 
-    /** Set missing node types. Returns true if the Errors tab and the missing nodes warning are enabled and types were set. */
     function surfaceMissingNodes(
       rootGraphId: RootGraphId,
       types: MissingNodeType[],

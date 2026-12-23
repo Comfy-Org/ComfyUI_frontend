@@ -3,7 +3,6 @@ import { computed, shallowReactive, toRaw, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-/** The tabs that open on the new-tab start screen. */
 export const useNewTabStartStore = defineStore('newTabStart', () => {
   const workflowStore = useWorkflowStore()
   const offered = shallowReactive(new Set<object>())

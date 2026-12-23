@@ -13,11 +13,6 @@ import {
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 
-/**
- * The app's translations and catalog for the shared checkout steps.
- * Sentences that wrap an element around a placeholder keep their `{name}`
- * tokens for the component to split.
- */
 export function useCheckoutCopy() {
   const { t } = useI18n()
 

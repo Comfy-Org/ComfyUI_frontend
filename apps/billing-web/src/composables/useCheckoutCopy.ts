@@ -6,11 +6,6 @@ import type {
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/**
- * billing-web's translations for the shared checkout steps: the cloud app's
- * English copy, key for key. Sentences that wrap an element around a
- * placeholder keep their `{name}` tokens for the component to split.
- */
 export function useCheckoutCopy() {
   const { t, te } = useI18n()
 
@@ -162,7 +157,6 @@ export function useCheckoutCopy() {
     failedCount: (count) => t('checkout.invite.failedCount', count),
   }))
 
-  /** The cloud app's tier naming: catalog copy, else the tier in words. */
   function tierName(tier: string): string {
     const key = `checkout.tiers.${tier.toLowerCase()}`
     if (te(key)) return t(key)

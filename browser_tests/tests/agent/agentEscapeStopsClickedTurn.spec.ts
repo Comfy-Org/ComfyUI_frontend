@@ -12,11 +12,6 @@ import { expect, mergeTests } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-// Story 39 of qa/user-story-test-matrix.md (in-app-agent-program):
-// "Escape does not stop the turn -- reproduces specifically for a turn
-// submitted by clicking Send rather than pressing Enter."
-// Sources: regr-26 (PM-1525, PM-1526, PRs 18296 ...), slack-51.
-//
 const test = mergeTests(agentTest, webSocketFixture)
 
 const PROMPT = 'Build a rainy city at night'
@@ -35,11 +30,6 @@ test.describe(
     }) => {
       test.setTimeout(30_000)
 
-      // Stopping a turn means one thing to the user: the work, and the spend,
-      // stop. The panel keeps showing Stop until the server confirms (see
-      // agentPanel.spec.ts, "edits and resubmits the last prompt after
-      // stopping its turn"), so the cancel the panel issues is the observable
-      // that separates "Escape stopped it" from "Escape did nothing".
       const canceled: string[] = []
       await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
         canceled.push(route.request().url())

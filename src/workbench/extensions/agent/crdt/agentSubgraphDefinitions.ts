@@ -14,27 +14,15 @@ import * as Y from 'yjs'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
-/**
- * Root map the op layer mints `definitions.subgraphs` into, keyed by
- * definition id. `@comfyorg/comfy-multi-player` reads it through its private
- * `definitionsMap()`, which is not part of the package's public surface.
- */
 const DEFINITIONS_ROOT = 'definitions'
 
-/** Mint-order registers kept beside the interior `nodes`/`links` maps. */
 const NODE_ORDER = 'node_order'
 const LINK_ORDER = 'link_order'
 
-/** The op layer reserves double-underscore definition keys for bookkeeping. */
 function isDefinitionBookkeeping(key: string): boolean {
   return key.startsWith('__')
 }
 
-/**
- * Own-key filter shared by both record readers. Assigning through
- * `record['__proto__']` swaps the record's prototype, so a document carrying
- * that key would hand LiteGraph an object whose inherited keys it never wrote.
- */
 function isReadableKey(key: string): boolean {
   return key !== '__proto__'
 }
@@ -51,13 +39,6 @@ function withoutUnsafeKeys(value: unknown): unknown {
   )
 }
 
-/**
- * A value slot's JSON view. Every shared type, and a subdocument, answers
- * `toJSON()`; `structuredClone` throws on all of them, and this reader runs
- * as a bare argument inside the follower's frame reconcile, where one throw
- * would stall every node on the canvas. The package only mints maps and
- * arrays; the rest arrive through a doc host folding in a raw update.
- */
 function plain(value: unknown): unknown {
   if (value instanceof Y.AbstractType || value instanceof Y.Doc) {
     return withoutUnsafeKeys(value.toJSON())
@@ -92,10 +73,6 @@ function withoutNestedDefinitionBookkeeping(source: unknown): unknown {
   )
 }
 
-/**
- * Register entries that name a record, first occurrence only, matching what
- * LiteGraph keeps when it normalizes a definition.
- */
 function orderedKeys(register: unknown, map: Y.Map<unknown>): string[] {
   const order = Array.isArray(register)
     ? register.filter((key): key is string => typeof key === 'string')
@@ -310,12 +287,10 @@ function definitionsMap(doc: Y.Doc): Y.Map<unknown> | null {
   return doc.getMap<unknown>(DEFINITIONS_ROOT)
 }
 
-/** The definitions root a deep observer can attach to. */
 export function definitionsObserverRoot(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap<unknown>(DEFINITIONS_ROOT)
 }
 
-/** Interior widget values: named map, opaque array, or absent. */
 type InteriorWidgetValues =
   | Record<string, unknown>
   | readonly unknown[]
@@ -377,21 +352,18 @@ function readAllInteriors<T>(
   return result
 }
 
-/** Every definition's interior widget values, in mint order. */
 export function readSubgraphInteriorWidgets(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorWidgetValues>> {
   return readAllInteriors(doc, readInteriorWidgets)
 }
 
-/** Every definition's interior nodes as serialized records, in mint order. */
 export function readSubgraphInteriorNodes(
   doc: Y.Doc,
 ): Map<string, Map<string, Record<string, unknown> | null>> {
   return readAllInteriors(doc, readInteriorNode)
 }
 
-/** One interior link: endpoints and slots in the document's slot order. */
 export interface InteriorLink {
   id: number
   origin: string
@@ -453,7 +425,6 @@ function collectInteriorLinks(
   })
 }
 
-/** Every definition's interior links, keyed by the document link key. */
 export function readSubgraphInteriorLinks(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorLink>> {
@@ -484,11 +455,6 @@ export function allSubgraphDefinitions(
   ]
 }
 
-/**
- * Whether the applier accepts an op on interior node `interiorNodeId` (and
- * links `interiorLinkIds`) routed through root host `hostId` into the
- * sole-instance definition `definitionId`.
- */
 export function docRoutesInteriorThroughHost(
   doc: Y.Doc,
   hostId: string,
@@ -511,14 +477,12 @@ export function docRoutesInteriorThroughHost(
   )
 }
 
-/** An interior node addressed through a root host of its definition. */
 export interface InteriorNodeRoute {
   hostId: string
   definitionId: string
   interiorNodeId: string
 }
 
-/** Whether the applier accepts a new interior node's `add_node` routed through `hostId`. */
 export function docAddsInteriorThroughHost(
   doc: Y.Doc,
   { hostId, definitionId, interiorNodeId }: InteriorNodeRoute,
@@ -530,7 +494,6 @@ export function docAddsInteriorThroughHost(
   return true
 }
 
-/** Whether `hostId` is the document's sole, legacy-incarnation instance of `definitionId`. */
 export function docAdmitsInteriorHost(
   doc: Y.Doc,
   hostId: string,
@@ -559,7 +522,6 @@ export function docHoldsInteriorNode(
   )
 }
 
-/** The document's input slot names for an interior node, or null when it holds no such node. */
 export function readInteriorInputNames(
   doc: Y.Doc,
   definitionId: string,
@@ -572,13 +534,11 @@ export function readInteriorInputNames(
   )
 }
 
-/** Interior slot names, in the document's slot order. */
 export interface InteriorSlotNames {
   inputs: readonly (string | undefined)[] | null
   outputs: readonly (string | undefined)[] | null
 }
 
-/** Every definition's interior slot names, read in one pass. */
 export function readSubgraphInteriorSlotNames(
   doc: Y.Doc,
 ): Map<string, Map<string, InteriorSlotNames>> {
@@ -697,13 +657,6 @@ interface MalformedSubgraphDefinition {
   issues: string
 }
 
-/**
- * The document's top-level subgraph definitions in the `ExportedSubgraph`
- * shape `LGraph.createSubgraphs()` consumes, interior nodes and links in mint
- * order, tuple-form links as objects. A definition failing
- * `zSparseSubgraphDefinition` is returned as malformed instead. Excluded IDs
- * are skipped before their bodies are copied.
- */
 export function readSubgraphDefinitions(
   doc: Y.Doc,
   excludedDefinitionIds: ReadonlySet<string> = new Set(),
@@ -732,31 +685,12 @@ export function readSubgraphDefinitions(
   return { definitions, malformed }
 }
 
-/**
- * What the document knows about a node's promoted widget layout.
- *
- * `valueCount` sizes the positional array a promoted write indexes.
- * `promotedNames` reconstructs that array's exact name order from the
- * definition plus the instance's input mirror: a definition input is promoted
- * when the mirror either omits it or carries its widget marker. Neither source
- * is sufficient alone because the mirror can omit promoted values the array
- * still carries, and a host-owned combo's option widgets are in the mirror
- * only. An unreadable array or name sequence is represented by null
- * so the minter can fail closed.
- *
- * `promotedNames` separates ABSENT from UNREADABLE, because they license
- * opposite answers on a first write: `undefined` is a document carrying no
- * definition for the node, which contradicts no ordering and lets the live
- * order build the array, while `null` is a definition whose inputs cannot be
- * read, which must fail closed.
- */
 export interface DocPromotedWidgets {
   valueCount: number | null
   declaredNames: readonly string[]
   promotedNames: readonly string[] | null | undefined
 }
 
-/** Null when the document holds no such node. */
 export function readDocPromotedWidgets(
   doc: Y.Doc,
   nodeId: string,
@@ -829,7 +763,6 @@ function promotedInputNames(
   })
 }
 
-/** Input names the document's own copy of a subgraph definition declares. */
 export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []

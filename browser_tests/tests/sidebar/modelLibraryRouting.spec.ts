@@ -63,7 +63,6 @@ test.describe('Model library tab routing on cloud', { tag: '@cloud' }, () => {
 
     await comfyPage.menu.modelLibraryTab.tabButton.click()
 
-    // Assert the default itself, not only the routing result.
     await expect
       .poll(() =>
         comfyPage.settings.getSetting('Comfy.ModelLibrary.UseAssetBrowser'),

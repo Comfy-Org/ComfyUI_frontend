@@ -49,10 +49,6 @@ export function createExportMenuItems(
   ]
 }
 
-/**
- * Export menu items for the node's 3D viewer.
- * Returns none when the node has no viewer or shows a splat model.
- */
 export function createNodeExportMenuItems(
   node: LGraphNode,
 ): (IContextMenuValue | null)[] {

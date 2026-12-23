@@ -8,7 +8,6 @@ export const CONTROL_OPTIONS = [
 ] as const
 export type ControlOptions = (typeof CONTROL_OPTIONS)[number]
 
-/** Every control mode, including the combo-only `increment-wrap`. */
 export type ValueControlMode = ControlOptions | 'increment-wrap'
 
 export function isControlOption(value: unknown): value is ControlOptions {

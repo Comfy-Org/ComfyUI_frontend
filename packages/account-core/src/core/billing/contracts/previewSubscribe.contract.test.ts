@@ -47,7 +47,6 @@ function previewResponse(
   }
 }
 
-/** Every transition the quote can describe; a host renders all four. */
 const TRANSITION_TYPES = [
   'new_subscription',
   'upgrade',
@@ -55,7 +54,6 @@ const TRANSITION_TYPES = [
   'duration_change',
 ] as const satisfies readonly PreviewResponse['transition_type'][]
 
-/** Every amount the quote can carry, each one the host formats as money. */
 const MONEY_FIELDS = [
   'amount_due_cents',
   'cost_next_period_cents',
@@ -73,14 +71,9 @@ const MONEY_FIELDS = [
 const INT64_MIN = -9223372036854775808n
 const INT64_MAX = 9223372036854775807n
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The money table above is exhaustive, so a seventh amount reaches both the
-// coercion rows and the int64 rows.
 expectTypeOf<(typeof MONEY_FIELDS)[number]>().toEqualTypeOf<
   Extract<keyof PreviewResponseBody, `${string}_cents`>
 >()
-// The plan slug is the only required request field.
 expectTypeOf<PreviewRequest>().toEqualTypeOf<{
   plan_slug: string
   checkout_attempt_id?: string
@@ -88,14 +81,12 @@ expectTypeOf<PreviewRequest>().toEqualTypeOf<{
   team_credit_stop_id?: string
   billing_address?: z.infer<typeof zBillingAddress>
 }>()
-// The transition table above is exhaustive, so a new member reaches a row.
 expectTypeOf<PreviewResponse['transition_type']>().toEqualTypeOf<
   (typeof TRANSITION_TYPES)[number]
 >()
 expectTypeOf<PreviewResponse['allowed']>().toEqualTypeOf<boolean>()
 expectTypeOf<PreviewResponse['is_immediate']>().toEqualTypeOf<boolean>()
 expectTypeOf<PreviewResponse['effective_at']>().toEqualTypeOf<string>()
-// Money is an int64, so a host formats a bigint rather than a number.
 expectTypeOf<PreviewResponse['cost_today_cents']>().toEqualTypeOf<bigint>()
 expectTypeOf<
   PreviewResponse['cost_next_period_cents']
@@ -110,14 +101,12 @@ expectTypeOf<PreviewResponse['amount_due_cents']>().toEqualTypeOf<
 expectTypeOf<PreviewResponse['renewal_amount_cents']>().toEqualTypeOf<
   bigint | undefined
 >()
-// The whole credit counts a host shows instead of converting the rounded cents.
 expectTypeOf<PreviewResponse['credits_today']>().toEqualTypeOf<
   bigint | undefined
 >()
 expectTypeOf<PreviewResponse['credits_next_period']>().toEqualTypeOf<
   bigint | undefined
 >()
-// The reactivation confirmation the subscribe command is asked to resend.
 expectTypeOf<
   PreviewResponse['requires_reactivation_confirmation']
 >().toEqualTypeOf<boolean | undefined>()

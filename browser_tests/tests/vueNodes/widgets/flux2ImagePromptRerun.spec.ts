@@ -9,14 +9,6 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import { mergeTests } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
-/**
- * PM-1303 / PM-1310: Guard the Flux2ImageNode prompt and layout across
- * repeated generations, including transient progress and output previews.
- *
- * Execution is simulated the way the backend drives it: a real
- * `Comfy.QueuePrompt` through the UI, then the WS frames an API node emits
- * (`progress_text` status lines, an `executed` image, `execution_success`).
- */
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const NODE_TITLE = 'Flux.2 Image'
@@ -56,7 +48,6 @@ async function finishGeneration(
   ).toBeVisible()
 }
 
-/** One full generation of the node the way an API node runs it. */
 async function runGeneration(
   comfyPage: ComfyPage,
   exec: ExecutionHelper,
@@ -66,7 +57,6 @@ async function runGeneration(
   await finishGeneration(comfyPage, exec, jobId, nodeId)
 }
 
-/** Prompt widget identity as the widget store and litegraph see it. */
 function readPromptWidget(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() => {
     const node = window.app!.graph.nodes.find(

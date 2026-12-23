@@ -20,7 +20,6 @@ function isInsideOverlay(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(OVERLAY_SELECTOR) !== null
 }
 
-/** Forwards unhandled chrome pinch gestures to the graph outside overlays and app mode. */
 export function useChromeZoomForwarding() {
   const canvasStore = useCanvasStore()
   const { forwardEventToCanvas } = useCanvasInteractions()

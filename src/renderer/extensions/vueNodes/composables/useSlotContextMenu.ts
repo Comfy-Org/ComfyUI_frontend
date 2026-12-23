@@ -5,7 +5,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 
-/** Opens the node options menu for a right-clicked slot, with that slot's actions. */
 export function useSlotContextMenu({
   nodeId,
   index,

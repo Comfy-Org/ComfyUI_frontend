@@ -45,7 +45,6 @@ beforeEach(() => {
 
 vi.mock(import('@/platform/assets/services/assetService'))
 
-// Mock distribution type - hoisted so it can be changed per test
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
@@ -77,7 +76,6 @@ beforeEach(() => {
   )
 })
 
-// Mock asset mappers - add unique timestamps
 vi.mock<unknown>(
   import('@/platform/assets/adapters/outputAssetMappers'),
   () => ({
@@ -221,7 +219,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       preview_url: `http://test.com/${id}`,
     })
 
-  /** Wraps assets in the paginated response envelope the asset API returns. */
   const makePage = (
     assets: AssetItem[],
     page: { has_more?: boolean; next_cursor?: string } = {},
@@ -292,7 +289,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       await store.updateModelsForNodeType(nodeType)
 
-      // Wait for background batch loading to complete
       await vi.waitFor(() => {
         expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
       })
@@ -305,7 +301,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'LoraLoader'
 
-      // First batch must be exactly MODEL_BATCH_SIZE (500) to trigger hasMore
       const firstBatch = Array.from({ length: 500 }, (_, i) =>
         createMockAsset(`first-${i}`),
       )
@@ -323,7 +318,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       await store.updateModelsForNodeType(nodeType)
 
-      // Wait for background batch loading to complete
       await vi.waitFor(() => {
         expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
       })
@@ -385,15 +379,12 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         createMockAsset('keep-3'),
       ]
 
-      // Initial load: a complete walk populates the cache.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
         makePage(cached),
       )
       await store.updateModelsForNodeType(nodeType)
       expect(store.getAssets(nodeType)).toHaveLength(3)
 
-      // Refresh: the server returns an empty page while still claiming more.
-      // The walk must stop without pruning the still-valid cached assets.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
         makePage([], { has_more: true }),
       )
@@ -425,8 +416,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
               next_cursor: 'A',
             })
           }
-          // after === 'A' returns cursor 'B' again — a cycle the walk must
-          // detect and break out of.
           return makePage([createMockAsset('p3')], {
             has_more: true,
             next_cursor: 'B',
@@ -478,12 +467,10 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         makePage(firstBatch),
       )
 
-      // Start two concurrent requests for the same category
       const firstRequest = store.updateModelsForNodeType(nodeType)
       const secondRequest = store.updateModelsForNodeType(nodeType)
       await Promise.all([firstRequest, secondRequest])
 
-      // Second request should be short-circuited, only one API call made
       expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1)
       expect(store.getAssets(nodeType)).toHaveLength(5)
     })
@@ -503,7 +490,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       await store.updateModelsForNodeType(nodeType)
       expect(store.getAssets(nodeType)).toHaveLength(1)
 
-      // After first completes, a new request should work
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
         makePage(secondBatch),
       )
@@ -533,9 +519,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       resolveFirst(makePage([createMockAsset('stale')]))
       await staleRequest
 
-      // The stale request's teardown must not evict the newer request's
-      // single-flight entry: a third call short-circuits instead of starting
-      // a duplicate walk.
       void store.updateModelsForNodeType(nodeType)
       expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
     })
@@ -1010,7 +993,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       )
       await store.updateModelsForTag('models')
 
-      // hasCategory('models') checks for both 'models' and 'tag:models'
       expect(store.hasCategory('models')).toBe(true)
     })
 
@@ -1055,11 +1037,9 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       store.invalidateModelsForCategory('checkpoints')
 
-      // Cache should be cleared
       expect(store.hasCategory('checkpoints')).toBe(false)
       expect(store.getAssets('CheckpointLoaderSimple')).toEqual([])
 
-      // Next fetch should get fresh data
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
         makePage(refreshedAssets),
       )
@@ -1576,9 +1556,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       const update = store.updateModelsForNodeType(nodeType)
 
-      // The first short page is committed and loading flips off while the
-      // cursor walk is still in flight (isFirstBatch no longer keys off
-      // offset === 0).
       await vi.waitFor(() => {
         expect(store.getAssets(nodeType)).toHaveLength(5)
       })
@@ -1623,7 +1600,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
 
-      // Every page claims more work, so the walk only stops if it is aborted.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([createMockAsset('p1')], {
           has_more: true,
@@ -1633,8 +1609,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       const walk = store.updateModelsForNodeType(nodeType)
 
-      // Wait for the first fetch, then invalidate during the inter-batch delay
-      // so the walk aborts instead of issuing further requests.
       await vi.waitFor(() =>
         expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1),
       )
@@ -1649,16 +1623,12 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const store = useAssetsStore()
       const nodeType = 'CheckpointLoaderSimple'
 
-      // Walk A claims more work so it enters the inter-batch delay and can be
-      // aborted mid-walk by invalidateCategory.
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
         makePage([createMockAsset('a1')], {
           has_more: true,
           next_cursor: 'ca',
         }),
       )
-      // Walk B stays in-flight (deferred), so its dedupe guard must remain
-      // registered while walk A's aborted teardown runs.
       let resolveB!: (page: AssetResponse) => void
       const bPage = new Promise<AssetResponse>((resolve) => {
         resolveB = resolve
@@ -1672,22 +1642,22 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(1),
       )
 
-      // Abort walk A, then start walk B before A's teardown runs.
       store.invalidateCategory('checkpoints')
       const walkB = store.updateModelsForNodeType(nodeType)
       await vi.waitFor(() =>
         expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2),
       )
 
-      // Let walk A's aborted teardown settle; it must not delete walk B's guard.
       await walkA
 
-      // A concurrent call must dedupe into walk B, not start a duplicate fetch.
       const walkC = store.updateModelsForNodeType(nodeType)
       resolveB(makePage([createMockAsset('b1')]))
       await Promise.all([walkB, walkC])
 
-      expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+      expect(
+        assetService.getAssetsPageForNodeType,
+        'walk C dedupes into in-flight walk B',
+      ).toHaveBeenCalledTimes(2)
       expect(store.getAssets(nodeType).map((a) => a.id)).toEqual(['b1'])
     })
 

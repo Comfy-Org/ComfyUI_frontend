@@ -18,11 +18,6 @@ import {
   TENSOR_SHAPE_MISMATCH_CATALOG_ID,
 } from './catalogIds'
 
-// Rules for errors raised inside a local ComfyUI process (Desktop and
-// self-hosted). Unlike the cloud messages in runtimeErrorMatcher.ts, these come
-// from torch, Python and custom nodes, so wording varies by version: match
-// case-insensitively on the stable fragment. Add a rule by how many people hit
-// a message, not how many runs. Order matters: the first match wins.
 interface LocalRuntimeRule {
   catalogId: string
   patterns?: RegExp[]
@@ -31,7 +26,6 @@ interface LocalRuntimeRule {
 
 const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
   {
-    // Not failures: the user stopped the run, or a custom node ended it.
     catalogId: RUN_CANCELED_CATALOG_ID,
     patterns: [
       /^task cancelled\b/i,
@@ -53,8 +47,6 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     ],
   },
   {
-    // comfy-aimdo's compile step failing, not memory full: "reduce and run
-    // again" would be the wrong advice.
     catalogId: MODEL_COMPILER_ERROR_CATALOG_ID,
     patterns: [/\baimdo memory compile error\b/i],
   },
@@ -69,7 +61,6 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     ],
   },
   {
-    // Corrupt or half-downloaded model files.
     catalogId: MODEL_FILE_UNREADABLE_CATALOG_ID,
     patterns: [
       /\bsafetensors header is (too large|incomplete)\b/i,
@@ -87,12 +78,10 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     patterns: [/^ERROR: VAE is invalid: None\b/i],
   },
   {
-    // CLIP text encoders handed no CLIP model.
     catalogId: INVALID_CLIP_INPUT_CATALOG_ID,
     patterns: [/^'NoneType' object has no attribute 'tokenize'/i],
   },
   {
-    // Runtime loaders such as "IPAdapter model not found."
     catalogId: MISSING_MODEL_CATALOG_ID,
     patterns: [/^[\w .-]{1,40} model not found\.?\s*$/i],
   },
@@ -122,7 +111,6 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     ],
   },
   {
-    // Usually models from different families mixed in one graph.
     catalogId: TENSOR_SHAPE_MISMATCH_CATALOG_ID,
     patterns: [
       /\bshapes cannot be multiplied\b/i,
@@ -138,7 +126,6 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     ],
   },
   {
-    // GPU and driver errors other than running out of memory.
     catalogId: GPU_ERROR_CATALOG_ID,
     patterns: [
       /\bCUDA error\b/i,
@@ -193,8 +180,6 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     ],
   },
   {
-    // Last resort: a Python bug inside a node with no clear user fix. The
-    // dialog names the node so the user knows which pack to report.
     catalogId: NODE_CODE_ERROR_CATALOG_ID,
     exceptionTypes: [
       'TypeError',

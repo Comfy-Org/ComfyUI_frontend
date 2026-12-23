@@ -26,12 +26,6 @@ import type {
   ModelManagerInterface,
 } from './interfaces'
 
-/**
- * Default adapter set: mesh + splat + pointCloud. Each adapter declares the
- * file extensions it owns. For shared extensions (.ply), the adapter with an
- * async `matches()` tiebreaker is tried first; the unconditional adapter acts
- * as the fallback — so SplatModelAdapter precedes PointCloudModelAdapter.
- */
 function defaultAdapters(host: Load3dHost): ModelAdapter[] {
   return [
     new MeshModelAdapter(),
@@ -130,10 +124,6 @@ export class LoaderManager implements LoaderManagerInterface {
     }
   }
 
-  /**
-   * Parsers ignore the signal, so an aborted load can still resolve — and
-   * `loadId` does not catch it when the caller starts no newer load.
-   */
   private cancelAbandonedLoad(
     result: (ModelLoadResult & { adapter: ModelAdapter }) | null,
     loadId: number,
@@ -152,8 +142,6 @@ export class LoaderManager implements LoaderManagerInterface {
     silent?: boolean,
   ): Promise<LoadModelOutcome> {
     if (loadId !== this.currentLoadId) {
-      // A newer loadModel has superseded us. createLoadContext gates on
-      // loadId, so the result never entered the scene and is safe to dispose.
       if (result) this.disposeLoadResult(result)
       return 'cancelled'
     }
@@ -213,7 +201,6 @@ export class LoaderManager implements LoaderManagerInterface {
     this.eventManager.emitEvent('modelLoadingEnd', null)
     if (options?.silent) throw error
     if (isNotFoundError(error)) {
-      // A missing file is an expected outcome (deleted or stale output), not a bug.
       console.warn('Model file not found:', error)
       return 'not-found'
     }
@@ -247,10 +234,6 @@ export class LoaderManager implements LoaderManagerInterface {
     signal?: AbortSignal,
   ): ModelLoadContext {
     const mm = this.modelManager
-    // Adapters write to modelManager synchronously during adapter.load(),
-    // before staleness or an abort can be checked. Gating those writes keeps a
-    // superseded or abandoned result out of modelManager, so it is safe to
-    // dispose.
     const isCurrent = () => loadId === this.currentLoadId && !signal?.aborted
     return {
       setOriginalModel: (model) => {

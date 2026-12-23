@@ -16,11 +16,6 @@ type DraftPayloadDecision = (
 
 export interface DraftPayloadBackend {
   loadAll(): Promise<Map<string, DraftPayloadV2>>
-  /**
-   * Atomically replaces the stored record with what `decide` returns: a
-   * payload to store, null to delete, undefined to keep. Resolves to the
-   * record stored afterwards.
-   */
   update(
     id: string,
     decide: DraftPayloadDecision,
@@ -52,7 +47,6 @@ const OPEN_TIMEOUT_MS = 5_000
 const ORPHAN_GRACE_MS = 60 * 60 * 1000
 const CLEAR_EPOCH_KEY = 'Comfy.Workflow.DraftEpoch'
 
-/** Mirrored payload cap (UTF-16 estimate); past it a write fails as quota. */
 export const DRAFT_PAYLOAD_BUDGET_BYTES = 64 * 1024 * 1024
 
 type DraftPayloadState =
@@ -464,10 +458,6 @@ function persist(id: string, payload: DraftPayloadV2): void {
   )
 }
 
-/**
- * Synchronously copies writes IndexedDB has not committed into localStorage
- * (page unload cannot wait for IndexedDB). False when a copy did not fit.
- */
 export function secureUnconfirmedPayloads(): boolean {
   if (!synchronizeEpoch()) return false
   let secured = true
@@ -539,11 +529,6 @@ function flushPendingWrites(): void {
   pendingWrites.clear()
 }
 
-/**
- * Undoes a write whose index update failed in the same task, before it
- * reached IndexedDB or other tabs: the mirror and pending write go back to
- * `previous`.
- */
 export function rollbackMirroredPayload(
   id: string,
   failed: DraftPayloadV2,
@@ -895,11 +880,6 @@ async function migrateLegacyPayloads(
   return moved
 }
 
-/**
- * A workspace whose new index did not fit in localStorage. Its legacy
- * drafts stay untouched until room is made in one synchronous step (see
- * {@link commitMakeRoom}).
- */
 interface QuotaBlockedScope extends StagedIndex {
   legacyRaw: string
   moves: LegacyMove[]
@@ -955,11 +935,6 @@ interface StagedCopy extends LegacyMove {
   created: boolean
 }
 
-/**
- * Copies every quota-blocked draft into an empty IndexedDB slot (or finds the
- * same version already there). Nothing is freed yet, so a copy is never the
- * only holder of a draft while this awaits.
- */
 async function copyBlockedPayloads(
   target: DraftPayloadBackend,
   blocked: QuotaBlockedScope[],
@@ -1069,16 +1044,6 @@ function republishStranded(
   })
 }
 
-/**
- * Frees legacy payloads that IndexedDB already holds and publishes every
- * blocked workspace's index, all in one synchronous step: no other tab can
- * observe a freed-but-unpublished state, and a refused step is undone before
- * the task ends. Room is pooled across workspaces, so their order does not
- * decide the outcome. Runs only when every blocked workspace is unchanged
- * since it was planned. If localStorage refuses to take a freed payload back
- * during the undo, that payload's workspace is published instead so its
- * IndexedDB copy stays listed.
- */
 function commitAllBlockedScopes(
   blocked: QuotaBlockedScope[],
   copies: StagedCopy[],
@@ -1106,12 +1071,6 @@ function commitAllBlockedScopes(
   return { published, stranded: new Set() }
 }
 
-/**
- * Tries to publish one blocked workspace. Payloads that no unpublished
- * workspace owns (already moved, or owned by a published workspace) are freed
- * first and stay freed; the workspace's own payloads are freed last and put
- * back if its index still does not fit.
- */
 function publishFittingScope(
   scope: QuotaBlockedScope,
   candidates: FreeCandidate[],
@@ -1148,14 +1107,6 @@ function publishFittingScope(
   }
 }
 
-/**
- * Once a v3 index exists the page reads IndexedDB whatever this migration
- * does, so undoing every workspace because one cannot fit would hide the
- * drafts of the ones that could. Still in one synchronous step, this
- * publishes every unchanged workspace that fits and leaves the rest on their
- * untouched legacy keys. A workspace never frees another unpublished
- * workspace's payloads, so a refused one only takes back its own.
- */
 function commitFittingBlockedScopes(
   blocked: QuotaBlockedScope[],
   copies: StagedCopy[],
@@ -1193,11 +1144,6 @@ function commitFittingBlockedScopes(
   return { published: [...published], stranded }
 }
 
-/**
- * The first migration decides whether the page moves to IndexedDB at all, so
- * it publishes every blocked workspace or none. A later one only adds
- * workspaces to a page already on IndexedDB.
- */
 function commitMakeRoom(
   blocked: QuotaBlockedScope[],
   copies: StagedCopy[],
@@ -1237,11 +1183,6 @@ async function finishBlockedScopes(
   return migrated
 }
 
-/**
- * Moves quota-blocked workspaces: copy first (awaits, nothing freed), then
- * {@link commitMakeRoom}. A published workspace is never rolled back, because
- * its freed legacy payloads now live only in IndexedDB.
- */
 async function makeRoomForBlockedScopes(
   target: DraftPayloadBackend,
   blocked: QuotaBlockedScope[],
@@ -1744,10 +1685,6 @@ interface HydrateDraftPayloadOptions {
   open?: () => Promise<DraftPayloadBackend>
 }
 
-/**
- * Loads draft payloads from IndexedDB and moves localStorage drafts over.
- * Idempotent; resolves once draft storage is usable.
- */
 export function hydrateDraftPayloads({
   open = openIndexedDbDraftBackend,
 }: HydrateDraftPayloadOptions = {}): Promise<void> {
@@ -1760,7 +1697,6 @@ interface ResetDraftPayloadStoreOptions {
   next?: 'pending' | 'localStorage'
 }
 
-/** @internal Test-only: do not call from production code paths. */
 export function resetDraftPayloadStoreForTests({
   next = initialStorage(),
 }: ResetDraftPayloadStoreOptions = {}): void {

@@ -13,13 +13,7 @@ export interface User {
 }
 
 export const useUserStore = defineStore('user', () => {
-  /**
-   * The user config. null if not loaded.
-   */
   const userConfig = ref<UserConfigResponse | null>(null)
-  /**
-   * The current user id. null if not logged in or in single user mode.
-   */
   const currentUserId = ref<string | null>(null)
   const isMultiUserServer = computed(
     () => userConfig.value && 'users' in userConfig.value,
@@ -67,12 +61,6 @@ export const useUserStore = defineStore('user', () => {
     return initializePromise
   }
 
-  /**
-   * Create a new user.
-   *
-   * @param username - The username.
-   * @returns The new user.
-   */
   async function createUser(username: string): Promise<User> {
     const resp = await api.createUser(username)
     const data = await resp.json()
@@ -100,9 +88,6 @@ export const useUserStore = defineStore('user', () => {
     safeLocalStorage.setItem('Comfy.userName', username)
   }
 
-  /**
-   * Logout the current user.
-   */
   async function logout() {
     safeLocalStorage.removeItem('Comfy.userId')
     safeLocalStorage.removeItem('Comfy.userName')

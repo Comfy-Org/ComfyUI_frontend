@@ -5,7 +5,6 @@ import { isDesktop } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 import { electronAPI } from '@/utils/envUtil'
 
-/** Builds docs.comfy.org URLs with locale, platform and the product's UTM parameters. */
 export function useExternalLink() {
   const locale = computed(() => i18n.global.locale.value)
 

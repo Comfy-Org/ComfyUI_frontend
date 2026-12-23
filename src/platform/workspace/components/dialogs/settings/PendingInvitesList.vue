@@ -120,8 +120,6 @@ function formatDate(date: Date): string {
   return d(date, { dateStyle: 'medium' })
 }
 
-// Same predicate that gates the Copy invite link item: the BE returns a token
-// only for non-expired invites, so the marker always explains the missing action.
 function isExpired(invite: WorkspacePendingInvite): boolean {
   return !invite.token
 }

@@ -283,9 +283,6 @@ const isSubmitting = computed(() => submitting.value !== null)
 const switchingAccount = ref(false)
 const signInAgainPath = ref<string>()
 
-// Cloud's fact that this sign-in covers the whole account (Comfy Desktop): the
-// page asks for no workspace and posts the one Cloud names. The click stays;
-// it is the only sign that the user started the sign-in.
 const accountSignIn = computed(() => challenge.value?.account_sign_in)
 
 const canSwitchAccount = computed(() => flags.oauthConsentSwitchAccountEnabled)
@@ -343,8 +340,6 @@ function scopeLabel(scope: string): string {
   return te(key) ? t(key) : scope
 }
 
-// Row's secondary label: personal workspaces show "Personal" (role is
-// always implicit owner); team workspaces show the role ("Owner"/"Member").
 function workspaceSecondaryLabel(workspace: OAuthWorkspace): string {
   if (workspace.type === 'personal') return t('oauth.workspace.personal')
   return workspace.role === 'owner'

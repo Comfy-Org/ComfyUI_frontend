@@ -32,7 +32,6 @@ type MenuEntry = Pick<
   'detail' | 'icon' | 'action' | 'disabled'
 > & { label?: string; submenu?: readonly MenuEntry[] }
 
-/** Menu options or submenu entries as design-system menu items. */
 export function toMenuItems(entries: readonly MenuEntry[]): MenuItem[] {
   return entries.map(({ label, detail, icon, action, submenu, disabled }) =>
     submenu

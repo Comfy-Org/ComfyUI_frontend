@@ -1,6 +1,3 @@
-// FE-resolved catalog IDs that either normalize multiple sources or do not map
-// 1:1 to an API error type. Simple validation mappings stay with the validation
-// resolver.
 export const MISSING_CONNECTION_CATALOG_ID = 'missing_connection'
 export const UNKNOWN_VALIDATION_ERROR_CATALOG_ID = 'unknown_validation_error'
 export const EXECUTION_FAILED_CATALOG_ID = 'execution_failed'
@@ -40,8 +37,6 @@ export const PREPROCESSING_FAILED_CATALOG_ID = 'preprocessing_failed'
 export const PREPROCESSING_TIMEOUT_CATALOG_ID = 'preprocessing_timeout'
 export const SERVER_CRASHED_CATALOG_ID = 'server_crashed'
 export const SERVER_BUSY_CATALOG_ID = 'server_busy'
-// Local ComfyUI (Desktop and self-hosted) runtime errors; matched in
-// localRuntimeErrorRules.ts.
 export const TENSOR_SHAPE_MISMATCH_CATALOG_ID = 'tensor_shape_mismatch'
 export const NODE_CODE_ERROR_CATALOG_ID = 'node_code_error'
 export const GPU_ERROR_CATALOG_ID = 'gpu_error'

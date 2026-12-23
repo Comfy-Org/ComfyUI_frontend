@@ -127,11 +127,6 @@ type ModelOptionResolution =
   | { status: 'replaced'; option: string }
   | { status: 'missing'; replacements: string[] }
 
-/**
- * How a model value resolves against the listed options: listed (exactly or
- * with other path separators), replaced unasked under `mode`, or missing with
- * the options likely meant, best first.
- */
 export function resolveModelOption(
   value: string,
   options: readonly (string | number)[],

@@ -346,7 +346,6 @@ const isNonDefaultProject = computed(
 )
 let openAssetRequestId = 0
 
-// Asset selection
 const {
   isSelected,
   selectedIds,
@@ -459,7 +458,6 @@ const baseAssets = computed(() => {
   return mediaAssets.value
 })
 
-// Use media asset filtering composable
 const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
   useMediaAssetFiltering(baseAssets, {
     sortBy,
@@ -535,8 +533,6 @@ const showEmptyState = computed(
 )
 
 watch(visibleAssets, (newAssets) => {
-  // Alternative: keep hidden selections and surface them in UI; for now prune
-  // so selection stays consistent with what this view can act on.
   reconcileSelection(newAssets)
   if (currentGalleryAssetId.value && galleryActiveIndex.value !== -1) {
     const newIndex = previewableVisibleAssets.value.findIndex(
@@ -592,9 +588,7 @@ watch(
   activeTab,
   () => {
     clearSelection()
-    // Clear search when switching tabs
     searchQuery.value = ''
-    // Reset pagination state when tab changes
     if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true },

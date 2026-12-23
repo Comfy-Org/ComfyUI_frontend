@@ -124,7 +124,6 @@ function handleVideoLoad(event: Event) {
             layout === 'list',
           'flex-row rounded-lg text-left hover:bg-muted':
             layout === 'list-small',
-          // selection
           'ring-2 ring-muted-foreground': layout === 'list' && selected,
         },
         candidate && !selected && layout !== 'grid' && 'bg-muted',
@@ -150,7 +149,6 @@ function handleVideoLoad(event: Event) {
         )
       "
     >
-      <!-- Selected Icon -->
       <div
         v-if="selected"
         :aria-label="t('g.selected')"

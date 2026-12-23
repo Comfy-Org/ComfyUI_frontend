@@ -6,11 +6,6 @@ import { useSurveyFeatureTracking } from './useSurveyFeatureTracking'
 
 const FEATURE_ID = 'error-panel'
 
-/**
- * Counts error panel occurrences for nightly survey eligibility.
- * Each transition of the viewed root graph into an error state increments
- * the counter, including a workflow that loads already in an error state.
- */
 export function useErrorSurveyTracking() {
   const { trackFeatureUsed } = useSurveyFeatureTracking(FEATURE_ID)
   const executionErrorStore = useExecutionErrorStore()

@@ -18,16 +18,6 @@ import type { Page } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentRunModePreference } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-/**
- * FRONT-5195 (Sentry CLOUD-FRONTEND-PROD-3T1): an Agent turn added a Pad Image
- * set to "pad by multiplier" and then set its fill color. The node came up
- * with no fill-color controls, so the color was dropped. Two DynamicCombos sit
- * side by side; the first one switching option during node creation shifted
- * the second one's value off its widget.
- *
- * FRONT-5195: https://linear.app/comfyorg/issue/FRONT-5195
- */
-
 const NODE_TYPE = 'TestPadImageNode'
 const NODE_ID = 611
 const WORKFLOW_ID = '6a1f3c2e-8b4d-4f7a-9c1e-2d3b4a5c6e7f'

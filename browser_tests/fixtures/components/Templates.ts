@@ -31,7 +31,6 @@ export class ComfyTemplates {
     await templateCard.getByRole('img').click()
   }
 
-  /** The detail panel the dialog shows for a selected template. */
   detail(title: string): Locator {
     return this.page.getByRole('article', { name: title })
   }

@@ -474,7 +474,6 @@ export interface ConfirmedWorkspaceModels {
   models: readonly CompatibilityModel[]
 }
 
-/** Resolves null when no verdict is available. */
 export async function checkCloudCompatibility(
   confirmedUploads?: ConfirmedWorkspaceModels,
   signal?: AbortSignal,

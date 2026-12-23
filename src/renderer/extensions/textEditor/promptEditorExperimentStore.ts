@@ -48,7 +48,6 @@ function resolveAssignment(served: unknown): PromptEditorAssignment {
     : { variant: 'control', isAttributed: false }
 }
 
-/** Assignment and exposure for the dialog-versus-panel prompt editor experiment. */
 export const usePromptEditorExperimentStore = defineStore(
   'promptEditorExperiment',
   () => {

@@ -11,8 +11,6 @@ import type {
 import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { ComfyExtension } from '@/types/comfy'
 
-// Adds filtering to combo context menus
-
 type ContextMenuArgs = ConstructorParameters<typeof ContextMenu>
 
 function addFilter(
@@ -159,7 +157,6 @@ function addFilter(
 export const contextMenuFilterExtension: ComfyExtension = {
   name: 'Comfy.ContextMenuFilter',
   init() {
-    // Custom nodes wrap this with `orig.call(this, ...)`, so it must stay callable
     LiteGraph.ContextMenu = new Proxy(LiteGraph.ContextMenu, {
       construct: (target, args: ContextMenuArgs) =>
         addFilter(new target(...args), ...args),

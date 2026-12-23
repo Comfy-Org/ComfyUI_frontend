@@ -1,10 +1,6 @@
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { expect } from '@playwright/test'
 
-// Production source: https://linear.app/comfyorg/issue/PM-1931
-// An imported missing-node snapshot may carry the document's private
-// `__incarnation` key. The command-site snapshot must keep that serializer
-// detail out of the add_node accepted by the real host applier.
 test.describe(
   'Live node serializer with reserved document storage',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },

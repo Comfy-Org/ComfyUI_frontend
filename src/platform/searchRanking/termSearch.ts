@@ -298,7 +298,6 @@ function matchTerms(
   return { match: termMatches[worst], looseTerms }
 }
 
-/** Returns whether fields match every term of `query`, ignoring case, accents and punctuation and tolerating typos in long terms; `undefined` for a blank query. */
 export function createTermMatcher(
   query: string,
 ): ((fields: readonly string[]) => boolean) | undefined {
@@ -312,14 +311,6 @@ interface TermSearchMatch<T> extends TermsMatch {
   item: T
 }
 
-/**
- * Like `createTermSearch`, but reports how each result matched. With
- * `approximate`, a term may also match anywhere in a field within 30% of its
- * length in edits; those results come last, with terms that abbreviate a word
- * (`ckpt` for `checkpoint`) ahead of looser ones, and are skipped once `limit`
- * better matches are found. `looseTerms` counts the terms that matched neither
- * way.
- */
 export function createTermMatchSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[],
@@ -357,7 +348,6 @@ export function createTermMatchSearch<T>(
   }
 }
 
-/** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order; each array `fieldsOf` returns must not be mutated afterwards. */
 export function createTermSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[],

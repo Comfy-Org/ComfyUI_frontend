@@ -1,6 +1,3 @@
-// Assigns the release sheriff to backport, release version-bump and
-// automation-authored PRs. Run by pr-assign-release-sheriff.yaml; details in
-// docs/release-process.md.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -56,16 +53,9 @@ export function selectBackupReviewer(
   )
 }
 
-// The version number is required: a bare version-bump- prefix also matches
-// feature branches like version-bump-fix-subscription-i18n.
 const VERSION_BUMP_BRANCH = /^version-bump-\d+\.\d+\.\d+/
-// pr-backport.yaml titles backports "[backport <target>] ..."; substring
-// matching would also catch PRs that are merely about backports.
 const BACKPORT_TITLE = '[backport'
 
-// Nobody owns what a robot opens: these sat unassigned for weeks, the oldest
-// weeks old, because no human felt addressed by them. The sheriff owns them.
-// gh reports GitHub Apps as "app/<slug>" and plain accounts by login.
 const AUTOMATION_AUTHORS = [
   'app/dependabot',
   'app/cloud-code-bot',
@@ -90,8 +80,6 @@ export interface SheriffAction {
   reviewer: string | null
 }
 
-// Existing assignees and review requests are never overwritten, so a rotation
-// handover does not churn open PRs and a human who picked one up keeps it.
 export function planActions(
   prs: PullRequestSummary[],
   sheriffLogin: string,
@@ -130,8 +118,6 @@ function gh(args: string[]): string {
   return execFileSync('gh', args, { encoding: 'utf8' })
 }
 
-// GitHub's GraphQL API occasionally returns 502/503; retry with backoff before
-// giving up so a transient gateway error doesn't degrade the whole run.
 function ghWithRetry(args: string[], retries = 3): string {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
@@ -169,8 +155,6 @@ function ghPrList(selector: string[]): PullRequestSummary[] {
   return prs
 }
 
-// The repo carries hundreds of open PRs; narrow queries merged by number beat
-// listing everything. isSheriffPr re-filters the over-broad selectors.
 function collectCandidatePrs(): PullRequestSummary[] {
   const found = [
     ...ghPrList(['--label', 'backport']),
@@ -190,16 +174,10 @@ function summary(line: string) {
   if (file) appendFileSync(file, `${line}\n`)
 }
 
-// A heredoc output ends at the first line equal to its delimiter, so a value
-// carrying that line would close the record early and let the rest parse as
-// further outputs. These messages are one line by construction; enforcing that
-// removes the possibility rather than picking a delimiter and hoping.
 export function singleLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-// Read by the workflow's failure step to say why in Slack, so the alert is
-// actionable without opening the run.
 function output(key: string, value: string) {
   const file = process.env.GITHUB_OUTPUT
   if (file) {
@@ -207,15 +185,6 @@ function output(key: string, value: string) {
   }
 }
 
-// Retried, because a 502 from one sweep would otherwise fail the run and page
-// #frontend-releases for something the next sweep fixes by itself — the muting
-// risk this workflow's own comments warn about.
-//
-// Fewer attempts than the read path, though: a read fails transiently (GraphQL
-// 502/503), while these fail permanently far more often — 422 for a reviewer
-// who is not a collaborator, 403 for an assignee without access. Backoff is
-// 2000ms * attempt and `Atomics.wait` blocks, so a third attempt would stall
-// the sweep six seconds per PR to re-confirm a certainty.
 const MUTATION_ATTEMPTS = 2
 
 function ghPost(path: string, field: string): boolean {
@@ -230,10 +199,6 @@ function ghPost(path: string, field: string): boolean {
   }
 }
 
-// POST .../assignees silently ignores a login without push access and still
-// answers 201 with the issue body, so the echoed assignees list is the only
-// evidence the assignment actually took. A plain "did the call throw" check
-// reports success for a PR that is still unowned.
 export function assigneeAccepted(response: unknown, login: string): boolean {
   if (!isRecord(response) || !Array.isArray(response.assignees)) return false
   return response.assignees.some(
@@ -244,8 +209,6 @@ export function assigneeAccepted(response: unknown, login: string): boolean {
   )
 }
 
-// Adding an assignee is idempotent, so retrying a lost response re-reads the
-// same list rather than double-assigning.
 function ghAssign(path: string, login: string): boolean {
   try {
     const response: unknown = JSON.parse(
@@ -288,8 +251,6 @@ function requestReviewFrom(
   return false
 }
 
-// Reported once rather than per PR: `degraded` is a single workflow output, and
-// appending a second record for one key is how a heredoc output misparses.
 export function reportUnhandled(unhandled: string[]) {
   if (unhandled.length === 0) return
   output(
@@ -309,8 +270,6 @@ export function runAssignment(repo: string, sheriff: string, standby: string) {
     return
   }
 
-  // The two calls are independent on purpose: a failed review request must not
-  // undo an assignment that succeeded, and vice versa.
   const unhandled = actions.flatMap((action) => {
     const failures: string[] = []
     if (action.assign && !assignSheriff(repo, action, sheriff)) {

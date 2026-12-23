@@ -74,8 +74,6 @@ for (const { title, peer, second } of cases) {
       const shared = await open(first)
       await expect(shared).toHaveValue('twenty')
 
-      // Hold page timers so the deferred restore of the first refusal is
-      // still queued when the peer write and the second refusal land.
       await page.clock.install()
       await page.clock.pauseAt(Date.now() + 60_000)
       await shared.fill('three')
@@ -83,9 +81,6 @@ for (const { title, peer, second } of cases) {
       await expect(refusalNotice).toBeVisible()
       await expect(shared).toHaveValue('three')
       if (peer) {
-        // The host rejects an interior op on a definition with two
-        // instances, so the peer's accepted value arrives the way the
-        // document can carry it: the shared definition, rewritten.
         const rewritten = structuredClone(definition)
         const interior = rewritten.nodes?.[0]
         if (!interior) throw new Error('Missing interior prompt node')

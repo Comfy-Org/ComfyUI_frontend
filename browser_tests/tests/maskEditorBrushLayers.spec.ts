@@ -1,8 +1,8 @@
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
 import { expect } from '@playwright/test'
 
-const RGB_PAINT_TOOL_INDEX = 1 // RGB / color paint tool
-const ERASER_TOOL_INDEX = 2 // Eraser tool
+const RGB_PAINT_TOOL_INDEX = 1
+const ERASER_TOOL_INDEX = 2
 
 test.describe(
   'Mask Editor brush adjustment and layer management',
@@ -20,7 +20,6 @@ test.describe(
         const dialog = await maskEditor.openDialog()
         const thicknessInput = maskEditor.brushInput(dialog, 'thickness')
 
-        // Thin brush
         await thicknessInput.fill('2')
         await expect(thicknessInput).toHaveValue('2')
 
@@ -33,7 +32,6 @@ test.describe(
         await comfyPage.page.keyboard.press('Control+z')
         await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(0)
 
-        // Thick brush
         await thicknessInput.fill('200')
         await expect(thicknessInput).toHaveValue('200')
 

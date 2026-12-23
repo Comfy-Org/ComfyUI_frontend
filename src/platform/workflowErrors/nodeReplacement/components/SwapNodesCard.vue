@@ -20,7 +20,6 @@ import type { SwapNodeGroup } from '@/platform/workflowErrors/panel/useErrorGrou
 
 const { swapNodeGroups } = defineProps<{
   swapNodeGroups: SwapNodeGroup[]
-  /** Execution node ids to emphasize (current canvas selection). */
   highlightedNodeIds?: Set<string>
 }>()
 

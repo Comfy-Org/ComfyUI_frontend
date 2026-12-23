@@ -54,10 +54,6 @@ import {
   tagVariants,
 } from '@comfyorg/design-system/tag.variants'
 import { cn } from '@comfyorg/tailwind-utils'
-/**
- * The cloud app's always-editing email tags input, as the team invite uses
- * it: an address is a tag, an invalid one is marked, pasting a list splits it.
- */
 import {
   TagsInputInput,
   TagsInputItem,

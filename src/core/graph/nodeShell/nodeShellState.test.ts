@@ -24,7 +24,6 @@ describe('node shell state', () => {
     return { subgraph, node }
   }
 
-  /** The states the store holds for a subgraph, within its root graph's bucket. */
   function statesIn(subgraph: Subgraph): NodeState[] {
     return useNodeDataStore().getGraphNodesFor(
       subgraph.rootGraph.id,

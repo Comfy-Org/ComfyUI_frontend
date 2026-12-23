@@ -10,12 +10,10 @@ import {
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 
-/** Whether this environment lets the user choose which template assets to get. */
 export function offersTemplateAssetChoice(): boolean {
   return isLocalDesktopHost() || isSelfHostedBrowser()
 }
 
-/** The sample input files a prepared template would still fetch. */
 export function getPreparedSampleInputs(
   prepared: PreparedWorkflowTemplate,
   inputAssets: readonly ComfyTemplateInputAsset[] = [],
@@ -35,7 +33,6 @@ export function getPreparedSampleInputs(
   return [...files.keys()]
 }
 
-/** The input assets of a prepared template; only default templates have them. */
 export function resolvePreparedInputAssets(
   prepared: PreparedWorkflowTemplate,
 ): Promise<readonly ComfyTemplateInputAsset[]> {
@@ -44,7 +41,6 @@ export function resolvePreparedInputAssets(
     : Promise.resolve([])
 }
 
-/** Whether the templates dialog opens this template on its detail view first. */
 export function needsTemplateAssetSetup(
   prepared: PreparedWorkflowTemplate,
   availability: readonly Pick<ResolvedTemplateModelAvailability, 'status'>[],

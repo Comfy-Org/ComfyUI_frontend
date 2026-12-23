@@ -6,7 +6,6 @@ import { shallowReactive } from 'vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogService } from '@/services/dialogService'
 
-/** Open error overlays, by root graph. Each is visible only on its graph. */
 export const useErrorOverlayStore = defineStore('errorOverlay', () => {
   const openRootGraphIds = shallowReactive(new Set<RootGraphId>())
 

@@ -5,10 +5,6 @@ import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeploymen
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 
-/**
- * Whether the open workflow needs a deployment: it lacks nodes with no
- * replacement, on a page booted on Comfy Cloud that was served the listing.
- */
 export function useWorkflowNeedsDeployment() {
   const pickStore = useDeploymentPickStore()
   const switcherOffered = useDeploymentSwitcherOffered()

@@ -36,14 +36,8 @@ declare global {
     __agentFramesReceived?: number
   }
 }
-/** The sid the fake ComfyUI reports on its first `status` frame. */
 export const COMFY_SOCKET_SID = '7d1f2e3a-4b5c-4d6e-8f90-1a2b3c4d5e6f'
 
-/**
- * ComfyUI execution frames the fake host can emit alongside doc and agent
- * frames, typed against the app's own ws message shapes so a fixture cannot
- * drift from what `executionStore` actually parses.
- */
 export type ExecutionHostFrame =
   | { type: 'status'; data: StatusWsMessage }
   | { type: 'execution_start'; data: ExecutionStartWsMessage }
@@ -55,27 +49,18 @@ export type ExecutionHostFrame =
   | { type: 'progress'; data: ProgressWsMessage }
   | { type: 'progress_state'; data: ProgressStateWsMessage }
 
-/**
- * How the fake host treats a `doc_ops` batch the page mints for a human edit:
- * `apply` runs it through the real applier and answers like the relay does;
- * `hold` records it and never answers, so the batch stays in flight.
- */
 export type HumanOpsHost = 'apply' | 'hold'
 export type HostUpdateSink = (frame: HostFrame) => void
 
-/** One `doc_*` frame the page sent, as the test attaches it. */
 export interface ClientDocFrame {
-  /** Milliseconds since the socket was created. */
   atMs: number
   type: string
   workflowId: string | null
   tab: string | null
   stateVector: string | null
   knownLineageSeq: number | null
-  /** `op:node_id` per op for a `doc_ops` frame; empty otherwise. */
   ops: string[]
   opIds: string[]
-  /** Wire `base_version` per op for a `doc_ops` frame; `null` when not a number. */
   baseVersions: Array<number | null>
   writers: Array<string | null>
   connection: number
@@ -197,12 +182,10 @@ export class AgentFollowerHostSocket {
     this.hosts.set(workflowId, host)
   }
 
-  /** Holds subscribe answers for `workflowId` until {@link resumeSubscribe}. */
   pauseSubscribes(workflowId: string): void {
     this.pausedSubscribes.add(workflowId)
   }
 
-  /** Ends the hold and answers the newest subscribe held by {@link pauseSubscribes}. */
   resumeSubscribe(workflowId: string): void {
     this.pausedSubscribes.delete(workflowId)
     const stateVector = this.pendingSubscribes.get(workflowId)
@@ -211,7 +194,6 @@ export class AgentFollowerHostSocket {
     this.answerSubscribe(workflowId, stateVector)
   }
 
-  /** Pins the `status` sid; `''` models a socket with no id. */
   reportSocketSid(sid: string): this {
     this.fixedSid = sid
     return this
@@ -269,7 +251,6 @@ export class AgentFollowerHostSocket {
     })
   }
 
-  /** Refuses reconnect attempts until the outage ends. */
   async beginAgentOutage(): Promise<void> {
     this.agentProcessDown = true
     const socket = this.socket
@@ -277,12 +258,10 @@ export class AgentFollowerHostSocket {
     await socket?.close()
   }
 
-  /** Allows the next reconnect attempt. */
   endAgentOutage(): void {
     this.agentProcessDown = false
   }
 
-  /** Returns the number of refused reconnect attempts. */
   refusedConnectionCount(): number {
     return this.refusedConnections
   }
@@ -300,7 +279,6 @@ export class AgentFollowerHostSocket {
     this.sentAgentFrames += 1
   }
 
-  /** Resolves once the page has handled every agent frame sent so far. */
   async waitForDelivery(): Promise<void> {
     const sent = this.sentAgentFrames
     await this.page.waitForFunction(
@@ -429,12 +407,10 @@ export class AgentFollowerHostSocket {
     }
   }
 
-  /** Human ops a `hold` host is still sitting on, oldest first. */
   heldClientOps(): WireOpEnvelope[] {
     return this.heldBatches.flatMap((batch) => batch.ops)
   }
 
-  /** Judges the oldest held batch exactly as an `apply` host judges a new one. */
   releaseHeldClientOps(): WireOpEnvelope[] {
     const batch = this.heldBatches.shift()
     if (!batch) return []
@@ -446,7 +422,6 @@ export class AgentFollowerHostSocket {
     return batch.ops
   }
 
-  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
   judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
     update: HostFrame
     results: HostFrame[]
@@ -506,31 +481,23 @@ export class AgentFollowerHostSocket {
     this.resolveSubscribed?.()
   }
 
-  /** Subscribes this host turned away, so a retry ladder can be asserted. */
   refusedSubscribeCount(): number {
     return this.refusedSubscribes
   }
 
-  /** Records the next `count` well-formed human batches as lost in transit. */
   leaveHumanBatchesUnanswered(count = 1): void {
     this.unansweredHumanBatches += count
   }
 
-  /**
-   * Refuses the next `count` well-formed human batches without applying them.
-   * With `held`, each refusal waits for {@link releaseRejections}.
-   */
   rejectHumanBatches(count = 1, { held = false } = {}): void {
     this.rejectedHumanBatches += count
     this.holdRejections = held
   }
 
-  /** Refusals {@link rejectHumanBatches} is holding back. */
   heldRejectionCount(): number {
     return this.heldRejections.length
   }
 
-  /** Sends every held refusal, oldest first. */
   releaseRejections(): void {
     this.holdRejections = false
     for (const rejection of this.heldRejections.splice(0)) this.send(rejection)
@@ -594,9 +561,6 @@ export class AgentFollowerHostSocket {
     if (update) (this.hostUpdateSink ?? ((frame) => this.send(frame)))(update)
   }
 
-  // A doc_ops batch for a workflow this host does not serve gets a failed
-  // doc_ops_result for that workflow, so the sender settles it instead of
-  // waiting forever; any other foreign frame is ignored.
   private rejectForeignOps(frame: ParsedClientDocFrame): void {
     if (frame.type !== 'doc_ops' || frame.workflowId === null) return
     this.send({
@@ -639,12 +603,6 @@ export class AgentFollowerHostSocket {
     }
   }
 
-  /**
-   * Rises once per subscribe the host accepted, after its answer was sent.
-   * A custom answer from {@link answerSubscribesWith} may carry no catch-up;
-   * refused subscribes count only in {@link refusedSubscribeCount}. Counts the
-   * primary workflow unless another served workflow id is passed.
-   */
   subscribeCount(workflowId = this.workflowId): number {
     return this.subscribes.get(workflowId) ?? 0
   }
@@ -659,7 +617,6 @@ export class AgentFollowerHostSocket {
     await this.socket.close()
   }
 
-  /** Closes `/ws`; the app reconnects with a fresh session id. */
   async disconnectComfySocket(): Promise<void> {
     const socket = this.comfySocket
     if (!socket) throw new Error('the app has not opened /ws yet')
@@ -667,12 +624,10 @@ export class AgentFollowerHostSocket {
     await socket.close()
   }
 
-  /** Every `doc_*` frame the page has sent so far, oldest first. */
   clientDocFrames(): ClientDocFrame[] {
     return [...this.clientFrames]
   }
 
-  /** The applier's verdict on every human op the host has judged so far. */
   humanOpOutcomes(): ApplyOutcome[] {
     return [...this.humanOutcomes]
   }

@@ -29,7 +29,6 @@ import {
   holdSidePanelWhileLoading,
 } from './useStartScreenSidePanel'
 
-/** Actions invoked by the new-tab start screen. */
 export function useStartScreenActions() {
   const workflowStore = useWorkflowStore()
   const startStore = useNewTabStartStore()

@@ -25,7 +25,6 @@ function closedDetailsHidesElement(
   return summary?.contains(element) !== true
 }
 
-/** Whether an element is shown, accounting for hidden ancestors. */
 export function isRendered(element: Element): boolean {
   if (element.closest('[hidden], [aria-hidden="true"]') !== null) return false
 
@@ -79,7 +78,6 @@ function hasVisibleLegacyModal(): boolean {
   return Array.from(document.querySelectorAll('.comfy-modal')).some(isRendered)
 }
 
-/** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
 export function isModalOpen(
   managedDialogCount: number,
   except?: Element,

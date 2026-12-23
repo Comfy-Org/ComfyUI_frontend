@@ -38,15 +38,10 @@ function resolveFirebaseConfig(): {
   return { source: 'build-time', config: BUILD_TIME_CONFIG }
 }
 
-/** Whether {@link getFirebaseConfig} names the project from the server or falls back to the build. */
 export function getFirebaseConfigSource(): FirebaseConfigSource {
   return resolveFirebaseConfig().source
 }
 
-/**
- * Firebase config for the current backend: the server's firebase_config (cloud builds),
- * else the bundled DEV_CONFIG when the server reports a dev-tier backend, else the build-time default.
- */
 export function getFirebaseConfig(): FirebaseOptions {
   return resolveFirebaseConfig().config
 }

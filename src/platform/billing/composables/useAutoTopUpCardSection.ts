@@ -17,7 +17,6 @@ import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatfo
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 
-/** The auto top-up card's served state, copy and Platform link while the card is shown. */
 export function useAutoTopUpCardSection(shown: MaybeRefOrGetter<boolean>) {
   const { locale } = useI18n()
   const copy = useAutoTopUpCardCopy()

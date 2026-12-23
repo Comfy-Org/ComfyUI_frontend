@@ -4,6 +4,5 @@ export const CLOUD_AUTH_FIELD_CLASS =
 export const CLOUD_AUTH_LABEL_CLASS =
   'text-base font-normal text-primary-comfy-canvas/70'
 
-/** Buttons styled as links: they toggle form mode, they do not navigate. */
 export const CLOUD_AUTH_LINK_BUTTON_CLASS =
   'mt-2 cursor-pointer self-center border-none bg-transparent p-0 font-[inherit] text-base text-primary-comfy-canvas underline transition-all duration-300 hover:text-white sm:text-lg'

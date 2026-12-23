@@ -7,7 +7,6 @@
       @remove-tag="onRemoveTag"
       @click="inputRef?.focus()"
     >
-      <!-- Applied filter chips -->
       <TagsInputItem
         v-for="filter in filters"
         :key="filterKey(filter)"

@@ -17,7 +17,6 @@ function isSessionRequest(url: URL): boolean {
   return url.pathname.startsWith(SESSION_PATH)
 }
 
-/** Every matching request one tab makes, from the moment it opens. */
 export class RequestRecorder {
   private readonly recorded: string[] = []
 
@@ -33,7 +32,6 @@ export class RequestRecorder {
     return this.recorded
   }
 
-  /** Call once the tab has settled; zero is only meaningful after that. */
   expectNone(label: string) {
     expect(this.recorded, label).toEqual([])
   }
@@ -62,7 +60,6 @@ export class WebSocketObserver {
   }
 }
 
-/** One site of the shared session, open in the shared browser context. */
 export class SessionTab {
   readonly firebaseCalls: RequestRecorder
   readonly sessionCalls: RequestRecorder
@@ -92,7 +89,6 @@ export class SessionTab {
     return response
   }
 
-  /** The workspace the tab's next scoped API request runs in. */
   async nextWorkspaceId(apiOrigin: string): Promise<string | null> {
     const request = await this.page.waitForRequest(
       (candidate) =>

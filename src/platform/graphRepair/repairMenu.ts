@@ -10,7 +10,6 @@ import {
 } from '@/platform/graphRepair/rerouteNodeRepair'
 import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
 
-/** An eligible repair action for one menu invocation. */
 export interface RepairMenuItem {
   id: string
   label: string
@@ -21,7 +20,6 @@ function compact(items: (RepairMenuItem | undefined)[]): RepairMenuItem[] {
   return items.filter((item): item is RepairMenuItem => item !== undefined)
 }
 
-/** Repairs for a node menu: the selection when the node is selected, otherwise the node. */
 export function getNodeRepairItems(
   canvas: LGraphCanvas,
   node: LGraphNode,
@@ -34,7 +32,6 @@ export function getNodeRepairItems(
   return compact([nodeRerouteRepair(graph, nodes)])
 }
 
-/** Repairs for the canvas menu, scoped to the graph the canvas shows. */
 export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
@@ -44,7 +41,6 @@ export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   ])
 }
 
-/** A divider, a Repair heading and the items for a LiteGraph menu; empty when there is nothing to repair. */
 export function toLitegraphRepairSection(
   items: readonly RepairMenuItem[],
 ): (IContextMenuValue | null)[] {

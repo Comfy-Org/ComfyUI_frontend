@@ -5,9 +5,6 @@ import type {
 import { clamp } from 'es-toolkit/compat'
 
 /**
- * Basic width and height, with min/max constraints.
- *
- * - The {@link width} and {@link height} properties are readonly
  * - Size is set via {@link desiredWidth} and {@link desiredHeight} properties
  * - Width and height are then updated, clamped to min/max values
  */

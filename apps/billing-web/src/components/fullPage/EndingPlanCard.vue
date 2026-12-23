@@ -5,7 +5,6 @@ import type { SuccessBreakdown } from '@/checkout/successBreakdown'
 import LedgerDeduction from '@/components/fullPage/summary/LedgerDeduction.vue'
 import LedgerItem from '@/components/fullPage/summary/LedgerItem.vue'
 
-/** Each part is absent while the server does not describe it. */
 export interface EndingPlan {
   readonly name?: string
   readonly price?: string

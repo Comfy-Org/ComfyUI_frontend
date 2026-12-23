@@ -1,6 +1,5 @@
 import { ref, computed } from 'vue'
 
-// Define the state interface for better readability
 interface CanvasState {
   mask: ImageData | ImageBitmap
   rgb: ImageData | ImageBitmap
@@ -35,7 +34,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
   const saveInitialState = () => {
     const { maskCtx, rgbCtx, imgCtx, maskCanvas, rgbCanvas, imgCanvas } = layers
 
-    // Ensure all 3 contexts and canvases are ready
     if (
       !maskCtx ||
       !rgbCtx ||
@@ -55,7 +53,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
 
     states.value = []
 
-    // Capture all three layers
     const maskState = maskCtx.getImageData(
       0,
       0,
@@ -102,7 +99,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
       return
     }
 
-    // Clear redo history
     states.value = states.value.slice(0, currentStateIndex.value + 1)
 
     let maskState: ImageData | ImageBitmap
@@ -127,7 +123,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
     states.value.push({ mask: maskState, rgb: rgbState, img: imgState })
     currentStateIndex.value++
 
-    // Maintain max history size and clean up memory
     if (states.value.length > maxStates) {
       const removed = states.value.shift()
       if (removed) {
@@ -161,7 +156,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
     )
       return
 
-    // Update canvas dimensions to match state (handles rotation undo/redo)
     const refData = state.mask
     const newWidth = refData.width
     const newHeight = refData.height

@@ -3,25 +3,19 @@ import { computed } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 
-/** Shared layout column width across chips, search bar and lists. */
 export const START_SCREEN_COLUMN = 'max-w-xl'
 
-/** Interactive over the canvas, except while a drag passes through to the canvas. */
 export const START_SCREEN_INTERACTIVE =
   'pointer-events-auto group-data-dragging/screen:pointer-events-none'
 
-/** Muted section heading style shared across start screen lists. */
 export const SECTION_LABEL = 'm-0 text-sm font-normal text-muted-foreground'
 
-/** Search results listbox element id. */
 export const RESULTS_LISTBOX_ID = 'new-tab-start-results'
 
-/** DOM id of the results option at this index in the menu's targets. */
 export function resultOptionId(index: number): string {
   return `new-tab-start-option-${index}`
 }
 
-/** What Esc does on the start screen, innermost layer first. */
 export type StartScreenEscape = 'ignore' | 'closeMenu' | 'dismiss'
 
 export function startScreenEscape({
@@ -39,7 +33,6 @@ export function startScreenEscape({
   return menuOpen ? 'closeMenu' : 'dismiss'
 }
 
-/** True for a bare Escape key press with no modifiers or active IME composition. */
 export function isPlainEscape(event: KeyboardEvent): boolean {
   return (
     event.key === 'Escape' &&
@@ -59,7 +52,6 @@ interface Box {
   bottom: number
 }
 
-/** Union of the canvas box and the side panel the start screen hides, never the sidebar. */
 export function startScreenBox(canvas: Box, sidePanel: Box | null): Box {
   if (!sidePanel) return canvas
   return {
@@ -79,7 +71,6 @@ function toBox(bounds: ReturnType<typeof useElementBounding>): Box {
   }
 }
 
-/** Inline positioning covering the canvas and the side panel hidden by the start screen. */
 export function useStartScreenArea() {
   const settingStore = useSettingStore()
   const canvas = useElementBounding(() => document.getElementById('main-panel'))

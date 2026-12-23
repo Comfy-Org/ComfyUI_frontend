@@ -1,15 +1,4 @@
 import type { WebSessionMode } from '@comfyorg/account-core/billing'
-/**
- * The one place billing-web decides, once per page load, whether it runs on
- * its own Firebase sign-in or on the shared web session
- * (`unified_web_session`). Routing never waits for it: until it lands every
- * phase reads `pending`, which is what main shows while Firebase has not
- * answered. Nothing reads either side before then, so the web session path
- * never initializes Firebase it does not need. A probe that is absent or
- * false settles it at once; otherwise the credentialed read decides, bounded
- * by its own timeout. It is never cut short: falling back to this origin's
- * Firebase would sign in whoever last signed in here, not the Cloud session.
- */
 import type { ComputedRef } from 'vue'
 import { computed, shallowRef, watch } from 'vue'
 
@@ -87,7 +76,6 @@ function unifiedSession(): UnifiedBillingSession {
   return unified
 }
 
-/** Set once the customer authenticates on this page, so a retry after that still reads as interactive. */
 let signedInHere = false
 
 function reportEstablished(decided: WebSessionMode): void {
@@ -102,7 +90,6 @@ function decideMode(): Promise<WebSessionMode> {
   return decision
 }
 
-/** The router guard's read; starts the decision and never waits for it. */
 export function billingWebPhase():
   | BillingWebSessionPhase
   | Promise<BillingWebSessionPhase> {
@@ -112,13 +99,6 @@ export function billingWebPhase():
   return mode.value === 'session-client' ? billingWebSessionPhase() : 'pending'
 }
 
-/**
- * Rebinds the tab to a newly-arrived entry's workspace and, only when that
- * changes the binding, re-establishes the workspace right away, so nothing
- * meant for the new workspace is answered for the one this tab is leaving.
- * Before the mode is decided nothing is established yet, and whichever side
- * starts reads the binding live.
- */
 export function onBillingWebEntryWorkspace(workspaceId: string): void {
   if (!bindEntryWorkspace(workspaceId) || mode.value === undefined) return
   if (mode.value === 'web-session') {
@@ -135,7 +115,6 @@ function sessionClientState(): ReturnType<typeof useBillingWebSession> {
   return sessionClient
 }
 
-/** Undefined until the mode is decided; `App` keys the billing shell by it. */
 export const billedScope = computed<BilledScope | undefined>(() => {
   if (isHandoffTab()) return handoffScope.value
   if (mode.value === 'web-session') return unifiedSession().billedScope.value
@@ -143,7 +122,6 @@ export const billedScope = computed<BilledScope | undefined>(() => {
   return sessionClientState().session.value
 })
 
-/** The decided side's phase, for refusals that land after the page rendered. */
 export const billingWebLivePhase = computed<BillingWebSessionPhase | undefined>(
   () => {
     if (isHandoffTab()) return handoffPhase.value
@@ -153,7 +131,6 @@ export const billingWebLivePhase = computed<BillingWebSessionPhase | undefined>(
   },
 )
 
-/** For views inside the billing shell, which only mounts once decided. */
 export function useBilledScope(): ComputedRef<BilledScope | undefined> {
   if (isHandoffTab()) return handoffScope
   return mode.value === 'web-session'
@@ -169,13 +146,6 @@ function decidedPort(decided: WebSessionMode): SignInPort {
   return clientPort
 }
 
-/**
- * The sign-in page mounts before the decision lands; its port follows the
- * decision, so a Cloud session found in time leaves the page like a restore.
- * Opening the port is what puts the page in front of the customer, so it
- * reports that the session needs sign-in, and the port reports how each
- * attempt to establish the session went.
- */
 export function billingWebSignInPort(): SignInPort {
   watch(billingWebLivePhase, reportSigninRequired, { immediate: true })
   return {

@@ -6,12 +6,10 @@ import {
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-/** Header the local agent reads Desktop's partner-node token from. */
 export const PARTNER_NODE_TOKEN_HEADER = 'X-Comfy-Partner-Node-Token'
 
 const LOOKUP_TIMEOUT_MS = 2_000
 
-/** Desktop's partner-node token for the tab's workspace, or undefined. Never throws. */
 export async function agentPartnerNodeToken(
   signal?: AbortSignal,
 ): Promise<string | undefined> {

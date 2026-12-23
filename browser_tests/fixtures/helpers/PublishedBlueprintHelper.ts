@@ -1,11 +1,9 @@
 import type { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import type { Page } from '@playwright/test'
 
-/** A uniquely named user blueprint whose content loads can be held open. */
 export class PublishedBlueprintHelper {
   readonly name = `test-persist-${Date.now()}`
   private markLoadHeld = () => {}
-  /** Resolves once a held content request is waiting for `releaseLoads`. */
   readonly loadHeld = new Promise<void>((resolve) => {
     this.markLoadHeld = resolve
   })

@@ -33,7 +33,6 @@ function bootHint(): DeploymentHint {
   return readDeploymentHint(workspaceId, projectId)
 }
 
-/** Whether this page may boot on a deployment: the boot listing's answer, else false only for a confirmed Comfy Cloud hint. */
 export function couldBootOnDeployment(): boolean {
   const { bootDeployment } = useDeploymentPickStore()
   if (bootDeployment !== undefined) return bootDeployment !== null
@@ -46,7 +45,6 @@ function listingWaitMs(hint: DeploymentHint): number {
   return DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
 }
 
-/** Waits at most `ms` for the page's first deployments listing to settle. */
 export function waitForDeploymentListing(
   ms = DEPLOYMENT_LISTING_BACKSTOP_MS,
 ): Promise<void> {
@@ -59,7 +57,6 @@ export function waitForDeploymentListing(
   ]).finally(() => clearTimeout(timeout))
 }
 
-/** Waits for the boot listing to say where this page runs; `onLateDeployment` runs if a late listing names a deployment. */
 export async function waitForDeploymentPick(
   onLateDeployment: () => void = () => {},
 ): Promise<boolean> {

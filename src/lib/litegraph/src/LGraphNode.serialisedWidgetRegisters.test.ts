@@ -145,8 +145,6 @@ describe('serialised widget registers', () => {
 
       const serialized = node.serialize()
 
-      // Two reads would give the registers different values, and they have
-      // always been equal by construction.
       expect(serialized.widgets_values_named!['counter']).toEqual(
         serialized.widgets_values![0],
       )

@@ -103,8 +103,6 @@ describe('canvas node media failure telemetry', () => {
     return created
   }
 
-  // Advances just enough to drain microtasks. `runAllTimersAsync` would fire
-  // the 8192ms media timeout and turn an error into a spurious stall.
   const flush = () => vi.advanceTimersByTimeAsync(1)
 
   it('reports one failure per url after retries are spent, not one per attempt', async () => {

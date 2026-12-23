@@ -7,8 +7,6 @@ import type {
 } from './types'
 import { resolveNodeValidationErrorMessage } from './validationErrorResolver'
 
-// Public facade for error catalog resolution. Source-specific resolver modules
-// own the actual matching/copy rules so this file stays as the routing boundary.
 export {
   resolveMissingErrorMessage,
   resolveMissingMediaItemLabel,

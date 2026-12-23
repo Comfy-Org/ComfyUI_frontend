@@ -123,29 +123,23 @@ describe('useSubgraphNavigationStore', () => {
     const navigationStore = useSubgraphNavigationStore()
     const workflowStore = useWorkflowStore()
 
-    // Mock a workflow
     const mockWorkflow = fromPartial<ComfyWorkflow>({
       path: 'test-workflow.json',
       filename: 'test-workflow.json',
       changeTracker: null,
     })
 
-    // Set the active workflow (cast to bypass TypeScript check in test)
     workflowStore.activeWorkflow =
       mockWorkflow as typeof workflowStore.activeWorkflow
 
-    // Simulate being in a subgraph by restoring state
     navigationStore.restoreState(['subgraph-1', 'subgraph-2'])
 
     expect(navigationStore.exportState()).toHaveLength(2)
 
-    // Simulate a change to the workflow's internal state
-    // (e.g., changeTracker.activeState being reassigned)
     mockWorkflow.changeTracker = {
       activeState: {},
     } as typeof mockWorkflow.changeTracker
 
-    // The navigation stack should NOT be cleared because the path hasn't changed
     expect(navigationStore.exportState()).toHaveLength(2)
     expect(navigationStore.exportState()).toEqual(['subgraph-1', 'subgraph-2'])
   })
@@ -177,7 +171,6 @@ describe('useSubgraphNavigationStore', () => {
       return null
     })
 
-    // Workflow1 is in a nested subgraph (sub-1 -> sub-2)
     app.canvas.subgraph = sub2
     workflowStore.activeWorkflow =
       workflow1 as typeof workflowStore.activeWorkflow
@@ -185,7 +178,6 @@ describe('useSubgraphNavigationStore', () => {
 
     expect(navigationStore.exportState()).toEqual([sub1.id, sub2.id])
 
-    // Switch to workflow2 at root level
     app.canvas.subgraph = undefined
     workflowStore.activeWorkflow =
       workflow2 as typeof workflowStore.activeWorkflow
@@ -193,7 +185,6 @@ describe('useSubgraphNavigationStore', () => {
 
     expect(navigationStore.exportState()).toEqual([])
 
-    // Switch back to workflow1 in its subgraph
     app.canvas.subgraph = sub2
     workflowStore.activeWorkflow =
       workflow1 as typeof workflowStore.activeWorkflow
@@ -289,13 +280,10 @@ describe('useSubgraphNavigationStore', () => {
     const workflowStore = useWorkflowStore()
     const { findSubgraphPathById } = await import('@/utils/graphTraversalUtil')
 
-    // Create mock subgraph and graph structure
     const mockSubgraph = createMockSubgraph('subgraph-1', app.graph)
 
-    // Add the subgraph to the graph's subgraphs map
     app.graph.subgraphs.set('subgraph-1', mockSubgraph)
 
-    // First set an active workflow
     const mockWorkflow = fromPartial<ComfyWorkflow>({
       path: 'test-workflow.json',
       filename: 'test-workflow.json',
@@ -304,28 +292,21 @@ describe('useSubgraphNavigationStore', () => {
     workflowStore.activeWorkflow =
       mockWorkflow as typeof workflowStore.activeWorkflow
 
-    // Mock findSubgraphPathById to return the correct path
     vi.mocked(findSubgraphPathById).mockReturnValue(['subgraph-1'])
 
-    // Set canvas.subgraph and trigger update to set activeSubgraph
     app.canvas.subgraph = mockSubgraph
     workflowStore.updateActiveGraph()
 
-    // Wait for Vue's reactivity to process the change
     await nextTick()
 
-    // Verify navigation was set by the watcher
     expect(navigationStore.exportState()).toHaveLength(1)
     expect(navigationStore.exportState()).toEqual(['subgraph-1'])
 
-    // Clear canvas.subgraph and trigger update (simulating navigating back to root)
     app.canvas.subgraph = undefined
     workflowStore.updateActiveGraph()
 
-    // Wait for Vue's reactivity to process the change
     await nextTick()
 
-    // Stack should be cleared when activeSubgraph becomes undefined
     expect(navigationStore.exportState()).toHaveLength(0)
   })
 

@@ -12,7 +12,6 @@ const zTaxExemptionReceived = zTaxExemption.transform((exemption) => ({
   can_upload: receiveServerFact('can_upload', exemption.can_upload),
 }))
 
-/** The workspace's tax exemption certificate review state, as served. */
 export type TaxExemption = z.output<typeof zTaxExemptionReceived>
 
 export type TaxExemptionStatus = TaxExemption['status']
@@ -21,13 +20,11 @@ export type TaxExemptionUpload =
   | { kind: 'submitted'; exemption: TaxExemption }
   | { kind: 'failed'; reason: TaxExemptionUploadFailure }
 
-/** How Billing settings reads the certificate review state and sends a certificate for review. */
 export interface TaxExemptionPort {
   read(workspaceId: string): Promise<TaxExemption | null>
   upload(workspaceId: string, file: File): Promise<TaxExemptionUpload>
 }
 
-/** Reads a tax exemption body for `workspaceId`; anything malformed or about another workspace is `null`. */
 export function parseTaxExemption(
   body: unknown,
   workspaceId: string,
@@ -51,7 +48,6 @@ const UPLOAD_FAILURES: Partial<Record<number, TaxExemptionUploadFailure>> = {
   422: 'invalid_pdf',
 }
 
-/** Reads an upload response by its HTTP status and body. */
 export function parseTaxExemptionUpload(
   status: number,
   body: unknown,
@@ -97,10 +93,8 @@ function settleBy<T>(work: Promise<T>, deadline: AbortSignal): Promise<T> {
 
 const ROUTE = '/billing/tax-exemption'
 
-/** How long a status read, including its body, may take before it counts as unavailable. */
 export const TAX_EXEMPTION_READ_DEADLINE_MS = 15_000
 
-/** The port backed by `GET` and `POST /api/billing/tax-exemption`. */
 export const httpTaxExemptionPort: TaxExemptionPort = {
   async read(workspaceId) {
     const deadline = new AbortController()

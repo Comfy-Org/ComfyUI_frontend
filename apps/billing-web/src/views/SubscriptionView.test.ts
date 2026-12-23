@@ -26,7 +26,6 @@ import SubscriptionView from '@/views/SubscriptionView.vue'
 
 vi.mock(import('@datadog/browser-rum'))
 
-/** The values this surface and the session it sits under read; a test-family key stands in for a deployment's. */
 vi.mock(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test' as const,
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
@@ -292,8 +291,6 @@ describe('SubscriptionView', () => {
     await userEvent.click(button)
     await waitFor(() => expect(fake.resubscribe).toHaveBeenCalledOnce())
 
-    // The command has settled but the capabilities behind the button have not,
-    // so re-enabling here would offer a second click against stale answers.
     expect(button).toBeDisabled()
 
     landRefresh()
@@ -312,10 +309,6 @@ describe('SubscriptionView', () => {
       await screen.findByRole('button', { name: 'Resubscribe' }),
     )
 
-    // The outcome type carries only a terminal operation, so a pending
-    // continuation cannot ride back on the command and the lifecycle stands in
-    // for it here. Asserting the command ran is what keeps this a test of the
-    // button rather than of the publish.
     expect(fake.resubscribe).toHaveBeenCalledOnce()
     fake.publishOperation(
       hostedPendingOperation('https://hooks.stripe.test/redirect/op_1'),
@@ -541,7 +534,6 @@ describe('SubscriptionView', () => {
   })
 })
 
-/** What the facade sent to the RUM sink for one billing operation, in order. */
 function reportedBillingEvents(operation: string) {
   return vi
     .mocked(datadogRum.addAction)

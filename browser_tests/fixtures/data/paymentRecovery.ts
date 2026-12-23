@@ -51,7 +51,6 @@ export function pausedBillingStatus(
   }
 }
 
-/** What the server resolves for `ws` while its subscription is paused for a failed renewal. */
 export function pausedBillingCapabilities(
   ws: WorkspaceWithRole,
 ): BillingCapabilitiesResponse {

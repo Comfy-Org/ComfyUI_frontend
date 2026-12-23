@@ -6,11 +6,6 @@ export interface AgentTurnTab {
   awaitingApproval: boolean
 }
 
-/**
- * Cross-feature workflow-tab activity, keyed by tab path. Feature extensions
- * (the agent panel) write it; the topbar reads it, so the topbar never has to
- * import feature internals.
- */
 export const useWorkflowTabActivityStore = defineStore(
   'workflowTabActivity',
   () => {

@@ -5,10 +5,6 @@ import type {
 import { NO_WEB_SESSION, WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import type { BrowserContext, Page } from '@playwright/test'
 
-/**
- * Answers `/api/auth/session` like ingest: no session until a sign-in proof
- * creates one.
- */
 export async function mockWebSessionServer(
   routeTarget: Page | BrowserContext,
 ): Promise<void> {

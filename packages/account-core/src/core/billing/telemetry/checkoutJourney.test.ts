@@ -232,9 +232,6 @@ describe('getCheckoutJourneyTelemetryEventName', () => {
     )
   })
 
-  // The table is a total Record, so a missing phase fails to compile — but a
-  // swapped value (entered -> 'billing.checkout.submitted') would not. Comparing
-  // each key against its own value restores what the template literal proved.
   it.for(Object.entries(CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE))(
     'names %s after its own phase',
     ([phase, name]) => {

@@ -7,8 +7,6 @@ import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareS
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
-// TODO: Migrate to a Pinia store for proper singleton state management
-// User-scoped, session-cached profile state (module-level singleton)
 const hasProfile = ref<boolean | null>(null)
 const isCheckingProfile = ref(false)
 const isFetchingProfile = ref(false)

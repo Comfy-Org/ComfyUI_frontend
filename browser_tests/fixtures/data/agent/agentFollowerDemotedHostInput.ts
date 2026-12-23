@@ -27,11 +27,6 @@ export const demotedHostCatalog: WidgetCatalog = {
   },
 }
 
-/**
- * The saved workflow as the cloud doc host mints an uncatalogued subgraph
- * host: promoted values declared by name (`text`, `seed`), carrying values
- * that differ from the local asset so a catch-up is observable.
- */
 export function declaredHostSeed(): WorkflowJSON {
   const seed = structuredClone(subgraphWorkflow) as WorkflowJSON
   const host = seed.nodes.find(

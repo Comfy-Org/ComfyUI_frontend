@@ -1,13 +1,8 @@
-/**
- * The test seam for fakes: a hand-written port becomes an identity the
- * session client accepts. Production hosts use `@comfyorg/account-core/firebase`.
- */
 import type { WebSessionUser } from './core/sessionContracts'
 
 export type { IdentityPort } from './core/identity'
 export { brandIdentity as createTestIdentity } from './core/identity'
 
-// Enumerating wording (CWE-204) each host asserts its copy never matches; shared so the two suites can't drift.
 export const ENUMERATION_ORACLE =
   /\bexists?\b|already (?:registered|in use|have|exists)|wrong password|no account|not found|is registered|different (?:sign-in method|credential)/i
 
@@ -26,7 +21,6 @@ export function fakeWebSessionUser(
   }
 }
 
-/** The five boot cases, plus any other transient status. */
 export type FakeWebSessionState =
   | { readonly kind: 'live'; readonly user: WebSessionUser }
   | {
@@ -140,12 +134,6 @@ function routesFor(
   ])
 }
 
-/**
- * A `fetch` serving ingest's session routes under `/api/auth`. POST with a
- * bearer proof signs `signInUser` in; DELETE and revoke-all leave the cookie
- * revoked, as the real endpoint does. Revoke-all serves only the cookie path,
- * which needs the CSRF token and `X-Comfy-Client`.
- */
 export function createFakeWebSessionEndpoint({
   state,
   signInUser = fakeWebSessionUser(),

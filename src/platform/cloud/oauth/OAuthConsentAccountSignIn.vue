@@ -49,11 +49,6 @@ import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRo
 import type { OAuthConsentAccount } from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
 import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'
 
-/**
- * The consent page for a sign-in Cloud marks as covering the whole account
- * (`account_sign_in`): the app, the account and one Continue button. The click
- * stays; it is the only sign that the user started the sign-in.
- */
 const { clientName, account, canSwitch, submitting, switching, errorMessage } =
   defineProps<{
     clientName: string

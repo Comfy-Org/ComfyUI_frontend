@@ -409,7 +409,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     },
   )
 
-  /** Replaces the root graph's node errors; empty or null means the run produced none. */
   function recordNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError> | null,
@@ -428,10 +427,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     reconcileAbsorbedErrors(rootGraphId, currentResourceCandidates(rootGraphId))
   }
 
-  /**
-   * Records submission `jobId`'s node errors. An empty response keeps errors
-   * already recorded for `jobId` and clears any other job's.
-   */
   function recordSubmissionNodeErrors(
     rootGraphId: RootGraphId,
     nodeErrors: Record<string, NodeError> | null | undefined,
@@ -447,7 +442,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /** Opens `rootGraphId`'s error overlay only while it is the root graph on the canvas. */
   function showErrorOverlayIfViewed(rootGraphId: RootGraphId) {
     if (useCanvasStore().rootGraphId === rootGraphId)
       errorOverlayStore.showErrorOverlayIfErrorsTabShown(rootGraphId)
@@ -458,7 +452,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return rootGraph ? diagnosticsFor(rootGraph) : null
   })
 
-  /** Whether `rootGraphId`'s overlay was requested and it still has an issue beyond warnings. */
   function isErrorOverlayOpenFor(rootGraphId: RootGraphId | undefined) {
     return (
       rootGraphId !== undefined &&
@@ -495,7 +488,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     updateRunErrors(rootGraphId, { promptError, promptErrorRecordedAt: null })
   }
 
-  /** Records a run the server refused at submission; runs queued before it don't clear it. */
   function recordSubmissionRefusal(
     rootGraphId: RootGraphId,
     promptError: PromptError,
@@ -506,7 +498,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     })
   }
 
-  /** Clears `rootGraphId`'s run errors; `keepNodeWarnings` leaves its last job's warnings shown. */
   function clearRunErrors(
     rootGraphId: RootGraphId,
     { keepNodeWarnings = false }: { keepNodeWarnings?: boolean } = {},
@@ -577,7 +568,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     )
   }
 
-  /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
   function clearExecutionStartErrors(
     rootGraphId: RootGraphId,
     jobSubmittedAt?: number,
@@ -592,7 +582,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       errorOverlayStore.dismissErrorOverlay(rootGraphId)
   }
 
-  /** Clears the prompt error when a job ends, unless it was recorded after that job was submitted. */
   function clearPromptError(rootGraphId: RootGraphId, jobSubmittedAt?: number) {
     if (promptErrorOutlivesJob(rootGraphId, jobSubmittedAt)) return
     updateRunErrors(rootGraphId, { promptError: null })
@@ -609,11 +598,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       updateRunErrors(rootGraphId, { nodeErrors: updated })
   }
 
-  /**
-   * Removes a node's errors in `rootGraph` if they are all simple,
-   * auto-resolvable types. With `slotName`, only that slot's errors are
-   * checked and boundary-lifted errors are cleared at their interior source.
-   */
   function clearSimpleNodeErrors(
     rootGraph: LGraph,
     executionId: NodeExecutionId,
@@ -725,12 +709,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return entry
   }
 
-  /** The shared read-only diagnostics of `rootGraph`, held only as long as that graph is. */
   function diagnosticsFor(rootGraph: LGraph): GraphDiagnostics {
     return graphEffectsOf(toRaw(rootGraph)).diagnostics
   }
 
-  /** Keeps `rootGraph`'s legacy `has_errors` flags in step with its diagnostics until it is released. */
   function syncLegacyErrorFlags(rootGraph: LGraph): void {
     const graph = toRaw(rootGraph)
     if (flagSyncedGraphs.has(graph)) return

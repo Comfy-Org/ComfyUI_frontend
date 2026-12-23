@@ -96,9 +96,6 @@ function createMockDevice() {
 }
 
 describe('GPUBrushRenderer', () => {
-  // Pipeline creation order in constructor:
-  // 0: render, 1: accumulate, 2: blit,
-  // 3: composite, 4: compositePreview, 5: erase, 6: erasePreview
   const PIPELINE_INDEX = {
     composite: 3,
     compositePreview: 4,
@@ -134,12 +131,10 @@ describe('GPUBrushRenderer', () => {
 
   describe('constructor', () => {
     it('creates required GPU buffers', () => {
-      // quad vertex, index, instance, uniform = 4 buffers
       expect(device.createBuffer).toHaveBeenCalledTimes(4)
     })
 
     it('creates shader modules', () => {
-      // brushVertex, brushFragment, blit, composite (×4), readback = 8
       expect(device.createShaderModule).toHaveBeenCalled()
     })
 
@@ -148,10 +143,7 @@ describe('GPUBrushRenderer', () => {
     })
 
     it('creates all render and compute pipelines', () => {
-      // render, accumulate, blit, composite, compositePreview,
-      // erase, erasePreview = 7 render pipelines
       expect(device.createRenderPipeline).toHaveBeenCalledTimes(7)
-      // readback = 1 compute pipeline
       expect(device.createComputePipeline).toHaveBeenCalledTimes(1)
     })
 
@@ -242,7 +234,6 @@ describe('GPUBrushRenderer', () => {
       ]
       renderer.renderStrokeToAccumulator(points, settings)
 
-      // uniform + instance data = 2 writeBuffer calls
       expect(device.queue.writeBuffer).toHaveBeenCalledTimes(2)
       expect(device.queue.submit).toHaveBeenCalled()
 
@@ -256,7 +247,6 @@ describe('GPUBrushRenderer', () => {
       vi.clearAllMocks()
 
       renderer.renderStrokeToAccumulator([], settings)
-      // writeBuffer is never called because renderStrokeInternal returns early
       expect(device.queue.writeBuffer).not.toHaveBeenCalled()
     })
   })
@@ -389,7 +379,6 @@ describe('GPUBrushRenderer', () => {
 
       renderer.blitToCanvas(mockCtx, settings)
 
-      // Writes uniforms for the preview pass
       expect(device.queue.writeBuffer).toHaveBeenCalled()
       expect(device.queue.submit).toHaveBeenCalled()
     })
@@ -474,7 +463,6 @@ describe('GPUBrushRenderer', () => {
       ).mock.calls.length
 
       renderer.prepareReadback(texture, outputBuffer)
-      // +1 from constructor for mainUniformBindGroup is already counted
       expect(device.createBindGroup).toHaveBeenCalledTimes(firstCallCount)
     })
 
@@ -496,7 +484,6 @@ describe('GPUBrushRenderer', () => {
     it('destroys all GPU buffers', () => {
       renderer.destroy()
 
-      // 4 buffers created in constructor
       const buffers = (device.createBuffer as ReturnType<typeof vi.fn>).mock
         .results
       for (const result of buffers) {

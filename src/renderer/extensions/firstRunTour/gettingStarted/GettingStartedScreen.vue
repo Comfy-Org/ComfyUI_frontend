@@ -175,7 +175,6 @@ const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
-/** Backfills past the pinned ids so a template-package skew cannot empty the grid. */
 const cards = computed(() =>
   resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length),
 )
@@ -208,7 +207,6 @@ async function loadCatalog() {
   catalogFailed.value = !templatesStore.isLoaded
 }
 
-// Nothing else loads the catalog on this path, so load it (and take focus) on open.
 onMounted(() => {
   void (templatesStore.isLoaded ? resolveCards() : loadCatalog())
   void nextTick(() => {

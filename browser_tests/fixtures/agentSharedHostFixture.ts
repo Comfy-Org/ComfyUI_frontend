@@ -6,7 +6,6 @@ import type { Page } from '@playwright/test'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-/** One fake document host reached through an independently routed socket per page. */
 export class AgentSharedHostFixture {
   private readonly host: HostDoc
   private readonly sockets: AgentFollowerHostSocket[] = []

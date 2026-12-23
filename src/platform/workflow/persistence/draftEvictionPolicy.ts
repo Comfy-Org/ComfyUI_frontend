@@ -6,7 +6,6 @@ import { readOpenPaths } from '@/platform/workflow/persistence/base/storageIO'
 import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 
-/** A draft is redundant only when its stored content equals the loaded, unmodified saved file. */
 export function createDraftEvictionPolicy(
   workflowStore: Pick<WorkflowStore, 'getWorkflowByPath' | 'isOpen'>,
   getStoredOpenPaths: () => readonly string[] = () => [

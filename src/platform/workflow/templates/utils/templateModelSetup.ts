@@ -21,7 +21,6 @@ type TemplateModelSetupRowBase = {
   model: ModelFile
   usedBy: readonly string[]
   fileSize: number | null
-  /** Unformatted; the view labels it. */
   modelDirectory: string
 }
 
@@ -143,7 +142,6 @@ type RowDownloads = {
   canResume: (model: ModelWithUrl) => boolean
 }
 
-/** A row the bulk action would actually start or resume. */
 export function isModelDownloadCandidate(
   row: TemplateModelSetupRow,
   { stateFor, canResume }: RowDownloads,
@@ -155,7 +153,6 @@ export function isModelDownloadCandidate(
   return state.status === 'idle' || state.status === 'failed'
 }
 
-/** Nothing left to satisfy: already on disk, or downloaded in this session. */
 export function isModelRowComplete(
   row: TemplateModelSetupRow,
   stateFor: (model: ModelWithUrl) => RowDownloadStatus,
@@ -164,10 +161,6 @@ export function isModelRowComplete(
   return stateFor(row.model).status === 'done'
 }
 
-/**
- * What a bulk click would transfer. Shares `totalDeclarations`' identity dedupe
- * so this and the group header cannot count the same model differently.
- */
 export function remainingModelDownloadTotal(
   rows: readonly TemplateModelSetupRow[],
   downloads: RowDownloads,

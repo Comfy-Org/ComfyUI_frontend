@@ -44,7 +44,6 @@ const mergeNumericInputSpec = <T extends IntInputSpec | FloatInputSpec>(
   const range1 = getRange(options1)
   const range2 = getRange(options2)
 
-  // If the ranges do not overlap, return null
   if (range1.min > range2.max || range1.max < range2.min) {
     return null
   }
@@ -53,7 +52,6 @@ const mergeNumericInputSpec = <T extends IntInputSpec | FloatInputSpec>(
   const step2 = options2.step ?? 1
 
   const mergedOptions = {
-    // Take intersection of ranges
     min: Math.max(range1.min, range2.min),
     max: Math.min(range1.max, range2.max),
     step: lcm(step1, step2),
@@ -77,7 +75,6 @@ const mergeComboInputSpec = <T extends ComboInputSpec | ComboInputSpecV2>(
 
   const commonOptions = intersection(comboOptions1, comboOptions2)
 
-  // If the intersection is empty, return null
   if (commonOptions.length === 0) {
     return null
   }
@@ -109,13 +106,6 @@ const mergeCommonInputSpec = <T extends InputSpec>(
   return mergeIsValid ? ([type, { ...options1, ...options2 }] as T) : null
 }
 
-/**
- * Merges two input specs.
- *
- * @param spec1 - The first input spec.
- * @param spec2 - The second input spec.
- * @returns The merged input spec, or null if the specs are not mergeable.
- */
 export const mergeInputSpec = (
   spec1: InputSpec,
   spec2: InputSpec,

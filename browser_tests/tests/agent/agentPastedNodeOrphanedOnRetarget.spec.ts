@@ -5,8 +5,6 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-// Five wired seed nodes; the recorded turn only sets widget values, leaving
-// every node in place to copy.
 const SEED_CASE = 'agent-rec-set-widget-existing'
 
 interface RenderedGraphNode {
@@ -30,13 +28,8 @@ async function readGraphMouse(page: Page): Promise<[number, number]> {
   ])
 }
 
-// A canvas paste used to call `graph.add(node)` before the pasted
-// position was set, so the `add_node` the follower minted into the doc carried
-// the constructor default `[10, 10]`. The paste looked right locally, but the
-// next resubscribe (here, leaving and returning to the tab) replayed the doc's
-// position over the live node.
 test.describe(
-  'pasted node survives a doc retarget',
+  'a pasted node is minted at its pasted position, not the [10, 10] constructor default',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test.use({ conversationCase: SEED_CASE, humanOpsHost: 'apply' })
@@ -46,8 +39,10 @@ test.describe(
       page,
     }) => {
       test.setTimeout(90_000)
-      // The follower binds and subscribes on the first turn's ack.
-      await agentConversation.runTurns()
+
+      await test.step('run the first turn so the follower binds and subscribes on its ack', () =>
+        agentConversation.runTurns())
+
       const before = await readNodes(page)
       expect(before.length).toBeGreaterThan(0)
 

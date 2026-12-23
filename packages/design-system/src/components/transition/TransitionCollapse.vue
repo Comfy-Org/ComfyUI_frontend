@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-// From: https://stackoverflow.com/a/71426342/22392721
 interface Props {
   duration?: number
   easingEnter?: string

@@ -6,7 +6,6 @@ import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 
 import type { FormDropdownItem, SortOption } from './types'
 
-/** Marks the dropdown's teleported popover panels so a press inside them does not dismiss the dropdown. */
 export const DROPDOWN_PANEL_CLASS = 'comfy-form-dropdown-panel'
 
 export async function defaultSearcher(
@@ -18,9 +17,6 @@ export async function defaultSearcher(
   return items.filter((item) => matches([item.name, item.label ?? '']))
 }
 
-/**
- * Create a SortOption that delegates to the shared sortAssets utility
- */
 function createSortOption(
   id: AssetSortOption,
   name: string,

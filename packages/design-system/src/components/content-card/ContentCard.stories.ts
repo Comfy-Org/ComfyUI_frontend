@@ -7,7 +7,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
 interface CardStoryArgs {
-  // CardContainer props
   containerSize: 'mini' | 'compact' | 'regular' | 'portrait' | 'tall' | 'auto'
   variant: 'default' | 'ghost' | 'outline'
   rounded: 'none' | 'sm' | 'lg' | 'xl'
@@ -20,10 +19,8 @@ interface CardStoryArgs {
   maxWidth: number
   minWidth: number
 
-  // CardTop props
   topRatio: 'square' | 'landscape'
 
-  // Content props
   showTopLeft: boolean
   showTopRight: boolean
   showBottomLeft: boolean
@@ -33,12 +30,10 @@ interface CardStoryArgs {
   title: string
   description: string
 
-  // Visual props
   backgroundColor: string
   showImage: boolean
   imageUrl: string
 
-  // Tag props
   tags: string[]
   showFileSize: boolean
   fileSize: string

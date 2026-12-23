@@ -1,9 +1,3 @@
-/**
- * The self-serve tiers' list prices (USD per month, billed monthly or
- * yearly) and monthly credit grants. The cloud app's pricing table and both
- * checkout hosts read this one table, so a plan cannot price or grant
- * differently between the app and billing-web.
- */
 export const TIER_CATALOG = {
   standard: { monthly: 20, yearly: 16, credits: 4200 },
   creator: { monthly: 35, yearly: 28, credits: 7400 },
@@ -15,36 +9,26 @@ export const TIER_CATALOG = {
 
 export type CatalogTierKey = keyof typeof TIER_CATALOG
 
-/** The catalog key for a server tier (`'CREATOR'`), if it is a self-serve one. */
 export function toCatalogTierKey(tier: string): CatalogTierKey | undefined {
   const key = tier.toLowerCase()
   return Object.hasOwn(TIER_CATALOG, key) ? (key as CatalogTierKey) : undefined
 }
 
-/** A team credit stop's list price and grant, as the pricing table shows it. */
 export interface TeamCreditStopPrice {
   readonly id: string
-  /** Monthly list price in USD, before the yearly-commitment discount. */
   readonly usd: number
   readonly credits: number
-  /** The yearly discount as a whole percent; monthly billing halves it. */
   readonly discountPercentYearly: number
-  /** The served discounted price per month of each cycle, in USD. */
   readonly priceUsd: {
     readonly monthly: number
     readonly yearly: number
   }
-  /** What the server bills for one period of each cycle, in USD. */
   readonly periodChargeUsd: {
     readonly monthly: number
     readonly yearly: number
   }
 }
 
-/**
- * Reads the server's `team_credit_stops`: the yearly list price is the
- * monthly list price, and the discount is the struck vs charged yearly price.
- */
 export function mapApiTeamCreditStops(
   stops: readonly {
     id: string
@@ -80,10 +64,6 @@ export function mapApiTeamCreditStops(
   })
 }
 
-/**
- * The discounted monthly price of a credit stop for a billing cycle: the
- * served price when the stop has one, else the list price less its discount.
- */
 export function getStopDiscountedMonthlyUsd(
   stop: Pick<TeamCreditStopPrice, 'usd' | 'discountPercentYearly'> &
     Partial<Pick<TeamCreditStopPrice, 'priceUsd'>>,

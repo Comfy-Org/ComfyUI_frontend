@@ -16,11 +16,6 @@ function toJavaScript(expression: string) {
     .replace(/\.\*\?\.\["([\w-]+)"\]/g, '?.map((item) => item?.["$1"])')
 }
 
-/**
- * Evaluates the GitHub Actions expression subset used in this repo's job
- * conditions and concurrency groups: property access (null-safe), `==`, `!=`,
- * `&&`, `||`, `!`, string literals, `contains`, `format` and `fromJSON`.
- */
 export function evaluateExpression(expression: string, context: object) {
   return runInNewContext(toJavaScript(expression.trim()), {
     ...context,
@@ -30,7 +25,6 @@ export function evaluateExpression(expression: string, context: object) {
   })
 }
 
-/** Renders a `${{ }}` template string, such as a concurrency group. */
 export function renderTemplate(template: string, context: object) {
   return template.replace(/\$\{\{(.*?)\}\}/g, (_, expression: string) =>
     String(evaluateExpression(expression, context)),

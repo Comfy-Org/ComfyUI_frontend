@@ -15,8 +15,6 @@ function step(coachId: CoachId): SpotlightStep {
   return { kind: 'spotlight', name: 'step', placement: 'right', coachId }
 }
 
-// Floating UI does not compute in happy-dom, so the card's placement is
-// browser-verified. These assert which candidate is anchored, and its lifecycle.
 describe('useCoachmarkTarget', () => {
   afterEach(() => {
     clearCoachmarks()

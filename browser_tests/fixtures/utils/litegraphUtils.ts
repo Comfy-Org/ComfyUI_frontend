@@ -47,7 +47,6 @@ export class SubgraphSlotReference {
       ([type, slotName]) => {
         const currentGraph = window.app!.canvas.graph!
 
-        // Check if we're in a subgraph (subgraphs have inputNode property)
         if (!('inputNode' in currentGraph)) {
           throw new Error(
             'Not in a subgraph - this method only works inside subgraphs',
@@ -60,7 +59,6 @@ export class SubgraphSlotReference {
           throw new Error(`No ${type} slots found in subgraph`)
         }
 
-        // Find the specific slot or use the first one if no name specified
         const slot = slotName
           ? slots.find((s) => s.name === slotName)
           : slots[0]
@@ -85,7 +83,6 @@ export class SubgraphSlotReference {
       ([type]) => {
         const currentGraph = window.app!.canvas.graph!
 
-        // Check if we're in a subgraph (subgraphs have inputNode property)
         if (!('inputNode' in currentGraph)) {
           throw new Error(
             'Not in a subgraph - this method only works inside subgraphs',
@@ -119,15 +116,10 @@ class NodeSlotReference {
   async getPosition() {
     const pos: [number, number] = await this.node.comfyPage.page.evaluate(
       ([type, id, index]) => {
-        // Use canvas.graph to get the current graph (works in both main graph and subgraphs)
         const node = window.app!.canvas.graph!.getNodeById(id)
         if (!node) throw new Error(`Node ${id} not found.`)
 
         const rawPos = node.getConnectionPos(type === 'input', index)
-        // page.mouse needs page coords. canvasPosToClientPos applies the
-        // canvas transform AND the canvas element's client offset, so it
-        // survives pack JS injecting chrome above the canvas (e.g. rgthree's
-        // progress bar shifting it off (0,0)).
         return window.app!.canvasPosToClientPos([rawPos[0], rawPos[1]])
       },
       [this.type, this.node.id, this.index] as const,
@@ -205,9 +197,6 @@ class NodeWidgetReference {
     readonly node: NodeReference,
   ) {}
 
-  /**
-   * @returns The position of the widget's center
-   */
   async getPosition(): Promise<Position> {
     const position = await this.node.comfyPage.page.waitForFunction(
       ([id, index]) => {
@@ -238,9 +227,6 @@ class NodeWidgetReference {
     }
   }
 
-  /**
-   * @returns The position of the widget's associated socket
-   */
   async getSocketPosition(): Promise<Position> {
     const pos: [number, number] = await this.node.comfyPage.page.evaluate(
       ([id, index]) => {
@@ -368,7 +354,6 @@ export class NodeReference {
       height,
     }
   }
-  /** Page-space bounds of the node's current pos and size, title bar included. */
   async getClientBounding(): Promise<Position & Size> {
     return this.comfyPage.page.evaluate((id) => {
       const app = window.app!
@@ -426,12 +411,6 @@ export class NodeReference {
   async isCollapsed() {
     return !!(await this.getFlags()).collapsed
   }
-  /**
-   * Toggle the node's collapsed state by simulating the same user interaction
-   * the runtime uses: DOM collapse button click in Vue mode, canvas icon click
-   * in legacy mode. Mode is detected by the presence of a Vue-rendered DOM
-   * element with `data-node-id`.
-   */
   async toggleCollapse() {
     const vueLocator = this.comfyPage.page.locator(
       `[data-node-id="${this.id}"]`,
@@ -455,7 +434,6 @@ export class NodeReference {
       [this.id, prop] as const,
     )
   }
-  /** Source of the node's first preview image once decoded, otherwise null. */
   async getDecodedPreviewImageSrc(): Promise<string | null> {
     return await this.comfyPage.page.evaluate((id) => {
       const img = window.app!.canvas.graph!.getNodeById(id)?.imgs?.[0]
@@ -692,7 +670,6 @@ export class NodeReference {
     const nodePos = await this.getPosition()
     const nodeSize = await this.getSize()
 
-    // Try multiple positions to avoid DOM widget interference
     const clickPositions = [
       { x: nodePos.x + nodeSize.width / 2, y: nodePos.y + titleHeight + 5 },
       {
@@ -702,9 +679,6 @@ export class NodeReference {
       { x: nodePos.x + 20, y: nodePos.y + titleHeight + 5 },
     ]
 
-    // Click the enter_subgraph title button (top-right of title bar).
-    // This is more reliable than dblclick on the node body because
-    // promoted DOM widgets can overlay the body and intercept events.
     const subgraphButtonPos = {
       x: nodePos.x + nodeSize.width - 15,
       y: nodePos.y - titleHeight / 2,
@@ -722,7 +696,6 @@ export class NodeReference {
     }
 
     await expect(async () => {
-      // Try just clicking the enter button first
       await this.comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
 
       await this.comfyPage.canvasOps.mouseClickAt(subgraphButtonPos)
@@ -730,10 +703,8 @@ export class NodeReference {
       if (await checkEnteredNewSubgraph()) return
 
       for (const position of clickPositions) {
-        // Clear any selection first
         await this.comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
 
-        // Double-click to enter subgraph
         await this.comfyPage.canvasOps.mouseDblclickAt(position)
 
         if (await checkEnteredNewSubgraph()) return

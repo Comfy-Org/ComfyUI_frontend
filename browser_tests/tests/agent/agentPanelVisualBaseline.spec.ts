@@ -4,7 +4,6 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-// FRONT-2000: https://linear.app/comfyorg/issue/FRONT-2000
 test.describe(
   'Agent panel visual baseline',
   { tag: ['@cloud', '@agent', '@screenshot'] },

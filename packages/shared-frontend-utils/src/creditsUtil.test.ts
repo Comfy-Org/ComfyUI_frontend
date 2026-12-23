@@ -21,7 +21,7 @@ import {
 describe('comfyCredits helpers', () => {
   test('exposes the fixed conversion rate', () => {
     expect(CREDITS_PER_USD).toBe(211)
-    expect(COMFY_CREDIT_RATE_CENTS).toBeCloseTo(2.11) // credits per cent
+    expect(COMFY_CREDIT_RATE_CENTS).toBeCloseTo(2.11)
   })
 
   test('converts between USD and cents', () => {
@@ -30,8 +30,8 @@ describe('comfyCredits helpers', () => {
   })
 
   test('converts cents to credits and back', () => {
-    expect(centsToCredits(100)).toBe(211) // 100 cents = 211 credits
-    expect(creditsToCents(211)).toBe(100) // 211 credits = 100 cents
+    expect(centsToCredits(100)).toBe(211)
+    expect(creditsToCents(211)).toBe(100)
   })
 
   test.for([
@@ -48,8 +48,8 @@ describe('comfyCredits helpers', () => {
   )
 
   test('converts USD to credits and back', () => {
-    expect(usdToCredits(1)).toBe(211) // 1 USD = 211 credits
-    expect(creditsToUsd(211)).toBe(1) // 211 credits = 1 USD
+    expect(usdToCredits(1)).toBe(211)
+    expect(creditsToUsd(211)).toBe(1)
   })
 
   test('converts micro-USD to fractional credits without rounding', () => {

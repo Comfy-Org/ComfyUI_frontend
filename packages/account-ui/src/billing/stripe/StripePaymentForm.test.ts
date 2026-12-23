@@ -76,7 +76,6 @@ const COPY: StripePaymentCopy = {
   genericError: 'Error',
 }
 
-/** What the host would send to its telemetry sink. */
 let phaseEvents: StripePaymentPhase[] = []
 
 const suggestedAddress = {
@@ -121,7 +120,6 @@ function renderForm(
       onPhase: (phase: StripePaymentPhase) => phaseEvents.push(phase),
       ...rest,
     },
-    // The host owns the pay action; this stands in for its button.
     slots: {
       submit: (slotProps: { disabled: boolean; loading: boolean }) =>
         h(
@@ -180,8 +178,6 @@ describe('StripePaymentForm', () => {
     renderForm()
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalled())
 
-    // Two address forms in one group can disagree, and the one the issuer sees
-    // would then contradict the one collected for AVS.
     expect(stripeMocks.create).toHaveBeenCalledWith(
       'payment',
       expect.objectContaining({

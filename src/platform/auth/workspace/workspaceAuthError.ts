@@ -8,7 +8,6 @@ export class WorkspaceAuthError extends Error {
   }
 }
 
-/** Whether the server refused the selected workspace for this identity. */
 export function isWorkspaceSelectionDenied(code: string | undefined): boolean {
   return (
     code === 'ACCESS_DENIED' ||

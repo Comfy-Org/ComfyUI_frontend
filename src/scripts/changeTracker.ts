@@ -217,7 +217,6 @@ const nonExecutionGraphProperties = new Set([
 const nonExecutionNodeProperties = new Set([
   'pos',
   'size',
-  // Node flags, including skip_repeated_outputs, only affect the editor.
   'flags',
   'order',
   'color',
@@ -415,27 +414,19 @@ export class ChangeTracker implements WorkflowChangeTracker {
     reportedCanvasMismatchCalls.clear()
   }
 
-  /**
-   * The active state of the workflow.
-   */
   activeState: ComfyWorkflowJSON
   undoQueue: ComfyWorkflowJSON[] = []
   redoQueue: ComfyWorkflowJSON[] = []
   changeCount: number = 0
-  /**
-   * Whether the redo/undo restoring is in progress.
-   */
   _restoringState: boolean = false
   private restoreChain?: Promise<void>
   private preview?: { interrupt: () => void; rollback: () => void }
 
-  /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
     return isGraphLoading(this.workflow.graph)
   }
 
   ds?: { scale: number; offset: [number, number] }
-  /** Whether the graph had no nodes when this tracker last stored its view. */
   leftEmpty = false
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
 
@@ -444,21 +435,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   constructor(
-    /**
-     * The workflow that this change tracker is tracking
-     */
     public workflow: ComfyWorkflow,
-    /**
-     * The initial state of the workflow
-     */
     public initialState: ComfyWorkflowJSON,
   ) {
     this.activeState = initialState
   }
 
-  /**
-   * Save the current state as the initial state.
-   */
   reset(state?: ComfyWorkflowJSON) {
     if (state) this.activeState = clone(state)
     if (this._restoringState) return
@@ -477,22 +459,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
-    // Always store the navigation state, even if empty (root level)
     this.subgraphState = { navigation }
   }
 
-  /**
-   * Freeze this tracker's state before the workflow goes inactive.
-   * Always calls store() to preserve viewport/outputs. Calls
-   * captureCanvasState() only when not in undo/redo (to avoid
-   * corrupting undo history with intermediate graph state).
-   *
-   * PRECONDITION: must be called while this workflow is still the active one
-   * (before the activeWorkflow pointer is moved). If called after the pointer
-   * has already moved, this is a no-op to avoid freezing wrong viewport data.
-   *
-   * @internal Not part of the public extension API.
-   */
   deactivate() {
     if (!isActiveTracker(this)) {
       reportInactiveTrackerCall('deactivate', this.workflow.path)
@@ -505,13 +474,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.store()
   }
 
-  /**
-   * Ensure activeState is up-to-date for persistence.
-   * Active workflow: flushes canvas → activeState.
-   * Inactive workflow: no-op (activeState was frozen by deactivate()).
-   *
-   * @internal Not part of the public extension API.
-   */
   prepareForSave() {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
       this.preview?.interrupt()
@@ -540,13 +502,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
       const activeId = navigation.at(-1)
       if (activeId) {
-        // Navigate to the saved subgraph
         const subgraph = app.rootGraph.subgraphs.get(activeId)
         if (subgraph) {
           app.canvas.setGraph(subgraph)
         }
       } else {
-        // Empty navigation array means root level
         app.canvas.setGraph(app.rootGraph)
       }
     }
@@ -555,7 +515,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
   updateModified(previousState?: ComfyWorkflowJSON) {
     const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
     if (workflow) {
-      // Declared non-null, but a tracker can still lack it at runtime.
       const initialState = this.initialState as ComfyWorkflowJSON | null
       if (initialState) {
         workflow.isModified = !ChangeTracker.graphEqual(
@@ -588,7 +547,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
-  /** Snapshot the workflow's own graph into activeState and push undo. */
   captureCanvasState() {
     const graph = this.workflow.graph
     const isUndoRedoing = this._restoringState
@@ -662,10 +620,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.updateModified(previousState)
   }, 50)
 
-  /**
-   * Marks the workflow modified and sends graphChanged with the committed
-   * state, without adding undo history or reading the canvas.
-   */
   markModified() {
     if (!isActiveTracker(this) || this.isLoadingGraph) return
 
@@ -674,7 +628,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.dispatchCustomEvent('graphChanged', this.activeState)
   }
 
-  /** @deprecated Use {@link captureCanvasState} instead. */
+  /** @deprecated */
   checkState() {
     if (!ChangeTracker._checkStateWarned) {
       ChangeTracker._checkStateWarned = true
@@ -982,8 +936,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
     if (a === b) return true
-    // A state without a nodes array (truncated or hand-edited JSON) cannot
-    // equal another state.
     if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) {
       reportWorkflowStateAnomaly(
         'ChangeTracker.graphEqual() called with a state missing its nodes',
@@ -997,7 +949,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    // Compare nodes ignoring array position and execution order
     if (
       !_.isEqualWith(
         withoutExecutionOrder(a.nodes),
@@ -1012,7 +963,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    // Compare extra properties ignoring ds
     if (
       !_.isEqual(_.omit(a.extra ?? {}, ['ds']), _.omit(b.extra ?? {}, ['ds']))
     )

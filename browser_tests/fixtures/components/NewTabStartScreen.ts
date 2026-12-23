@@ -4,10 +4,6 @@ import { expect } from '@playwright/test'
 
 const { newTabStart } = TestIds
 
-/**
- * The start screen a tab opened as new shows over its empty canvas: New
- * Blank Workflow, the topbar's new-tab button, or closing the last tab.
- */
 export class NewTabStartScreen {
   readonly root: Locator
   readonly chips: Locator
@@ -25,17 +21,10 @@ export class NewTabStartScreen {
     this.recentList = this.root.getByTestId(newTabStart.recentList)
   }
 
-  /** The list's section heading: Recent, or Popular templates when there is no recent work. */
   listHeading(name: 'Recent' | 'Popular templates'): Locator {
     return this.recentList.getByRole('heading', { name, exact: true })
   }
 
-  /**
-   * Leaves the screen with Esc, as a user would, for a test that needs the
-   * bare empty canvas of a new tab. Esc counts when it comes from the screen
-   * or the canvas, so it starts in the empty search box; Esc first closes an
-   * open results menu, so it presses until the screen is gone.
-   */
   async dismiss(): Promise<void> {
     await expect(this.root).toBeVisible()
     await this.search.focus()

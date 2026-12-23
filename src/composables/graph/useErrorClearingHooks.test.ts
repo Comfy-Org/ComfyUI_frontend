@@ -424,16 +424,13 @@ describe('installErrorClearingHooks lifecycle', () => {
     graph.add(node)
     installErrorClearingHooks(graph)
 
-    // Add a new node after hooks are installed
     const lateNode = new LGraphNode('late')
     lateNode.addInput('value', 'INT')
     graph.add(lateNode)
 
-    // The late-added node should have error-clearing hooks
     expect(lateNode.onConnectionsChange).toBeDefined()
     expect(lateNode.onWidgetChanged).toBeDefined()
 
-    // Verify the hooks actually work
     const store = useExecutionErrorStore()
     seedRequiredInputMissingNodeError(
       store,
@@ -489,13 +486,11 @@ describe('installErrorClearingHooks lifecycle', () => {
 
     installErrorClearingHooks(graph)
 
-    // Callbacks should be chained (not the originals)
     expect(node.onConnectionsChange).not.toBe(originalOnConnectionsChange)
     expect(node.onWidgetChanged).not.toBe(originalOnWidgetChanged)
 
     graph.remove(node)
 
-    // Original callbacks should be restored
     expect(node.onConnectionsChange).toBe(originalOnConnectionsChange)
     expect(node.onWidgetChanged).toBe(originalOnWidgetChanged)
   })
@@ -509,7 +504,6 @@ describe('installErrorClearingHooks lifecycle', () => {
     installErrorClearingHooks(graph)
     const chainedAfterFirst = node.onConnectionsChange
 
-    // Install again on the same graph — should be a no-op for existing nodes
     installErrorClearingHooks(graph)
     expect(node.onConnectionsChange).toBe(chainedAfterFirst)
   })
@@ -1498,8 +1492,6 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     expect(host.widgets).toHaveLength(1)
     subgraph.remove(sourceNodes[0])
 
-    // Widget demotion is deferred by a microtask so a same-tick reconnect
-    // (a rewire) can cancel it; this genuine removal completes once it runs.
     await Promise.resolve()
 
     expect(host.widgets).toHaveLength(0)
@@ -1565,8 +1557,6 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     ])
 
     subgraph.remove(sourceNodes[1])
-    // Widget demotion is deferred by a microtask so a same-tick reconnect
-    // (a rewire) can cancel it; this genuine removal completes once it runs.
     await Promise.resolve()
     expect(host.widgets).toHaveLength(0)
     expect(mediaStore.missingMediaCandidatesFor(rootIdOf(rootGraph))).toBeNull()
@@ -1590,8 +1580,6 @@ describe('realtime scan verifies pending cloud candidates', () => {
     )
     graph.add(node)
 
-    // Cloud mode returns candidates with isMissing: undefined until
-    // verifyAssetSupportedCandidates resolves them against the assets store.
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
       {
         nodeId: String(node.id),
@@ -1611,7 +1599,6 @@ describe('realtime scan verifies pending cloud candidates', () => {
 
     installErrorClearingHooks(graph)
 
-    // Simulate un-bypass (BYPASS → NEVER_BY_USER is not active; use 0 = active)
     node.mode = LGraphEventMode.ALWAYS
     graph.onTrigger?.({
       type: 'node:property:changed',
@@ -1778,7 +1765,6 @@ describe('realtime verification staleness guards', () => {
 
     installErrorClearingHooks(graph)
 
-    // Un-bypass: kicks off verification (still pending)
     node.mode = LGraphEventMode.ALWAYS
     graph.onTrigger?.({
       type: 'node:property:changed',
@@ -1789,11 +1775,8 @@ describe('realtime verification staleness guards', () => {
     })
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
-    // Bypass again before verification resolves
     node.mode = LGraphEventMode.BYPASS
 
-    // Verification now resolves with isMissing: true, but staleness
-    // check must drop the add because node is currently bypassed.
     resolveVerify!()
     await new Promise((r) => setTimeout(r, 0))
 
@@ -1965,7 +1948,6 @@ describe('realtime verification staleness guards', () => {
     })
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
-    // Delete the node before verification completes
     graph.remove(node)
 
     resolveVerify!()
@@ -2082,10 +2064,6 @@ describe('scan skips interior of bypassed subgraph containers', () => {
   })
 
   it('does not surface interior missing model when entering a bypassed subgraph', async () => {
-    // Repro: root has a bypassed subgraph container, interior node is
-    // itself active. An interior add previously reached
-    // scanSingleNodeErrors without an ancestor check and resurfaced the
-    // error that the initial pipeline post-filter had correctly dropped.
     const subgraph = createTestSubgraph()
     const interiorNode = new LGraphNode('CheckpointLoaderSimple')
     subgraph.add(interiorNode)
@@ -2095,8 +2073,6 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     const rootGraph = subgraphNode.graph as LGraph
     rootGraph.add(subgraphNode)
 
-    // Any scanner output would surface the error if the ancestor guard
-    // didn't short-circuit first — return a concrete missing candidate.
     vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([
       {
         nodeId: `${subgraphNode.id}:${interiorNode.id}`,
@@ -2111,7 +2087,6 @@ describe('scan skips interior of bypassed subgraph containers', () => {
 
     installErrorClearingHooks(subgraph)
 
-    // An add inside the bypassed subgraph's interior.
     subgraph.events.dispatch('node:added', { node: interiorNode })
     await new Promise((r) => setTimeout(r, 0))
 

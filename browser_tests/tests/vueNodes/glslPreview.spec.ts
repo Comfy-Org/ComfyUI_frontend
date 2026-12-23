@@ -28,7 +28,6 @@ const RED_SHADER = [
   '}',
 ].join('\n')
 
-/** Shader that drives every pixel's red channel from `u_float0` alone. */
 const FLOAT_RED_SHADER = [
   '#version 300 es',
   'precision highp float;',
@@ -39,7 +38,6 @@ const FLOAT_RED_SHADER = [
   '}',
 ].join('\n')
 
-/** Wait until an `<img>` locator has finished decoding. */
 async function waitForImageDecoded(image: Locator): Promise<void> {
   await expect
     .poll(() =>
@@ -50,14 +48,8 @@ async function waitForImageDecoded(image: Locator): Promise<void> {
     .toBe(true)
 }
 
-/** Page-object helper bound to the GLSLShader node under test. */
 class GLSLShaderNode {
   readonly node: Locator
-  /**
-   * Any `<img>` inside the node whose src is a `blob:` URL. Covers both
-   * the standalone-node `LivePreview` path and the subgraph-wrapped
-   * promoted-preview path (where the blob surfaces via `ImagePreview`).
-   */
   readonly previewImage: Locator
   readonly shaderTextbox: Locator
   readonly widthInput: Locator
@@ -83,10 +75,6 @@ class GLSLShaderNode {
     })
   }
 
-  /**
-   * Fire `execution_start` + `executed` with an image output for this node,
-   * which satisfies the `hasExecutionOutput` gate in `useGLSLPreview`.
-   */
   async simulateExecutionOutput(ws: WebSocketRoute) {
     const exec = new ExecutionHelper(this.comfyPage, ws)
     const jobId = await exec.run()
@@ -115,15 +103,11 @@ class GLSLShaderNode {
     )
   }
 
-  /** Wait until the preview image has a blob: URL and return it. */
   async waitForBlobSrc(): Promise<string> {
     await expect.poll(() => this.getPreviewSrc()).toMatch(/^blob:/)
     return (await this.getPreviewSrc())!
   }
 
-  /**
-   * Draw the preview blob to a 2D canvas and verify every pixel matches.
-   */
   async expectEveryPixelToBe(
     expected: [number, number, number, number],
     tolerance = 1,
@@ -161,9 +145,6 @@ class GLSLShaderNode {
   }
 }
 
-/**
- * Drop an image file onto a LoadImage node and wait for its preview to render.
- */
 async function dropImageOntoLoadImage(
   comfyPage: ComfyPage,
   nodeId: string,
@@ -264,8 +245,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
 
-      // Default 512x512 falls out of `getResolution`'s DEFAULT_SIZE when no
-      // upstream image is connected and size_mode is `from_input`.
       const DEFAULT = { width: 512, height: 512 }
       const CUSTOM = { width: 64, height: 64 }
 
@@ -342,8 +321,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       const ws = await getWebSocket()
       const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
 
-      // Captures every `[GLSL] shader compilation failed` warning emitted
-      // by `useGLSLPreview.ts` during this test.
       const compileFailure = comfyPage.page.waitForEvent('console', {
         predicate: (msg) =>
           msg.type() === 'warning' &&
@@ -354,7 +331,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       const goodSrc = await glsl.waitForBlobSrc()
 
       await glsl.shaderTextbox.fill('not valid glsl at all')
-      await compileFailure // ensures the invalid shader actually hit the compiler
+      await compileFailure
 
       await glsl.shaderTextbox.fill(RED_SHADER)
       await expect.poll(() => glsl.getPreviewSrc()).not.toBe(goodSrc)
@@ -498,7 +475,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       await test.step('boolean=false renders blue', async () => {
         await glsl.simulateExecutionOutput(ws)
         await glsl.waitForBlobSrc()
-        // Blue (non-max channel) through RGBA16F → PNG round-trip can drift by 2.
         await glsl.expectEveryPixelToBe([0, 0, 255, 255], 2)
       })
 
@@ -526,10 +502,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       getWebSocket,
     }) => {
       const ws = await getWebSocket()
-      // Inside a subgraph, the GLSL renderer writes the blob preview to the
-      // INNER GLSLShader's locator; the outer subgraph node surfaces it via
-      // the promoted-preview path (ImagePreview component), not LivePreview.
-      // Either way, the observable signal is an <img> with a blob: src.
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
@@ -557,9 +529,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       getWebSocket,
     }) => {
       const ws = await getWebSocket()
-      // Inner PrimitiveFloat is wired to the inner GLSLShader's floats.u_float0
-      // input. useGLSLUniforms.extractUniformSources should pick it up and feed
-      // 1.0 as u_float0 — shader outputs vec4(u_float0, 0, 0, 1) → red.
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
@@ -583,8 +552,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       )
     })
 
-    // Regression guard for #13875: editing a promoted host widget must reach the
-    // GLSL preview renderer.
     test('reflects promoted host widget edits in the preview', async ({
       comfyPage,
       getWebSocket,
@@ -608,7 +575,6 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
           .toContain('value')
       })
 
-      // Interior float defaults to 1.0; shader writes vec4(u_float0, 0, 0, 1).
       await subgraph.simulateExecutionOutput(ws)
       const initialSrc = await subgraph.waitForBlobSrc()
       await subgraph.expectEveryPixelToBe([255, 0, 0, 255], 2)

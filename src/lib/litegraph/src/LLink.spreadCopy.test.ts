@@ -1,6 +1,6 @@
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-// oxlint-disable no-misused-spread -- spreading an LLink is what these tests reproduce
+// oxlint-disable no-misused-spread
 import { describe, expect, it } from 'vitest'
 
 import type { LLink } from '@/lib/litegraph/src/litegraph'

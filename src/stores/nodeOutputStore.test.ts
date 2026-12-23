@@ -702,7 +702,6 @@ describe('nodeOutputStore restoreOutputs', () => {
   it('should keep reactivity after restoreOutputs followed by setNodeOutputsByExecutionId', () => {
     const store = useNodeOutputStore()
 
-    // Simulate execution: set outputs for node "4" (e.g., PreviewImage)
     const executionOutput = createMockOutputs([
       { filename: 'ComfyUI_00001.png', subfolder: '', type: 'temp' },
     ])
@@ -710,14 +709,11 @@ describe('nodeOutputStore restoreOutputs', () => {
       '4': executionOutput,
     }
 
-    // Simulate undo: restoreOutputs makes app.nodeOutputs and the ref
-    // share the same underlying object if not handled correctly.
     store.restoreOutputs(savedOutputs)
 
     expect(store.nodeOutputs['4']).toStrictEqual(executionOutput)
     expect(store.nodeOutputs['3']).toBeUndefined()
 
-    // Simulate widget callback setting outputs for node "3" (e.g., LoadImage)
     const widgetOutput = createMockOutputs([
       { filename: 'example.png', subfolder: '', type: 'input' },
     ])
@@ -726,10 +722,6 @@ describe('nodeOutputStore restoreOutputs', () => {
       widgetOutput,
     )
 
-    // The reactive store must reflect the new output.
-    // Before the fix, the raw write to app.nodeOutputs would mutate the
-    // proxy's target before the proxy write, causing Vue to skip the
-    // reactivity update.
     expect(store.nodeOutputs['3']).toStrictEqual(widgetOutput)
     expect(app.nodeOutputs['3']).toStrictEqual(widgetOutput)
   })
@@ -923,7 +915,6 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
   it('should round-trip outputs through snapshot and restore', () => {
     const store = useNodeOutputStore()
 
-    // Set input previews via execution path
     const inputOutput = createMockOutputs([
       { filename: 'example.png', subfolder: '', type: 'input' },
     ])
@@ -940,15 +931,12 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
       execOutput,
     )
 
-    // Snapshot
     const snapshot = store.snapshotOutputs()
 
-    // Clear everything
     store.resetAllOutputsAndPreviews()
     expect(Object.keys(app.nodeOutputs)).toHaveLength(0)
     expect(Object.keys(store.nodeOutputs)).toHaveLength(0)
 
-    // Restore from snapshot
     store.restoreOutputs(snapshot)
 
     expect(app.nodeOutputs['3']).toStrictEqual(inputOutput)
@@ -960,7 +948,6 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
   it('should preserve outputs across a simulated tab switch cycle', () => {
     const store = useNodeOutputStore()
 
-    // Tab A: execution produces outputs for two nodes
     const outputA1 = createMockOutputs([
       { filename: 'ComfyUI_00001.png', subfolder: '', type: 'temp' },
     ])
@@ -976,28 +963,23 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
       outputA2,
     )
 
-    // --- Switch away: store() then clean ---
     const tabASnapshot = store.snapshotOutputs()
     store.resetAllOutputsAndPreviews()
 
     expect(Object.keys(store.nodeOutputs)).toHaveLength(0)
     expect(Object.keys(app.nodeOutputs)).toHaveLength(0)
 
-    // Tab B: fresh empty workflow (no outputs)
     const tabBSnapshot = store.snapshotOutputs()
     expect(Object.keys(tabBSnapshot)).toHaveLength(0)
 
-    // --- Switch back to Tab A: store Tab B then restore Tab A ---
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(tabASnapshot)
 
-    // Tab A's outputs should be fully restored
     expect(store.nodeOutputs['1']).toStrictEqual(outputA1)
     expect(store.nodeOutputs['3']).toStrictEqual(outputA2)
     expect(app.nodeOutputs['1']).toStrictEqual(outputA1)
     expect(app.nodeOutputs['3']).toStrictEqual(outputA2)
 
-    // New execution should still work after restore
     const newOutput = createMockOutputs([{ filename: 'new.png' }])
     store.setNodeOutputsByExecutionId(
       createNodeExecutionId([toNodeId(5)]),
@@ -1009,7 +991,6 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
   it('should keep tab outputs independent across multiple switches', () => {
     const store = useNodeOutputStore()
 
-    // Tab A: execute
     const outputA = createMockOutputs([{ filename: 'tab_a.png' }])
     store.setNodeOutputsByExecutionId(
       createNodeExecutionId([toNodeId(1)]),
@@ -1017,7 +998,6 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
     )
     const snapshotA = store.snapshotOutputs()
 
-    // Switch to Tab B
     store.resetAllOutputsAndPreviews()
     const outputB = createMockOutputs([{ filename: 'tab_b.png' }])
     store.setNodeOutputsByExecutionId(
@@ -1026,20 +1006,17 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
     )
     const snapshotB = store.snapshotOutputs()
 
-    // Switch back to Tab A
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(snapshotA)
 
     expect(store.nodeOutputs['1']?.images?.[0]?.filename).toBe('tab_a.png')
 
-    // Switch back to Tab B
     const snapshotA2 = store.snapshotOutputs()
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(snapshotB)
 
     expect(store.nodeOutputs['1']?.images?.[0]?.filename).toBe('tab_b.png')
 
-    // And back to Tab A again - still correct
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(snapshotA2)
 
@@ -1102,11 +1079,9 @@ describe('nodeOutputStore snapshotOutputs / restoreOutputs', () => {
 
     const snapshot = store.snapshotOutputs()
 
-    // Mutate the snapshot
     snapshot['1'].images![0].filename = 'mutated.png'
     snapshot['99'] = createMockOutputs([{ filename: 'new.png' }])
 
-    // Store should be unchanged
     expect(store.nodeOutputs['1']?.images?.[0]?.filename).toBe('a.png')
     expect(app.nodeOutputs['1']?.images?.[0]?.filename).toBe('a.png')
     expect(store.nodeOutputs['99']).toBeUndefined()
@@ -1155,7 +1130,6 @@ describe('nodeOutputStore restoreOutputs + execution interaction', () => {
   it('should allow execution to update outputs after restore', () => {
     const store = useNodeOutputStore()
 
-    // Simulate tab restore with existing input preview
     const inputOutput = createMockOutputs([
       { filename: 'uploaded.png', subfolder: '', type: 'input' },
     ])
@@ -1166,7 +1140,6 @@ describe('nodeOutputStore restoreOutputs + execution interaction', () => {
 
     expect(store.nodeOutputs['3']).toStrictEqual(inputOutput)
 
-    // Simulate execution sending new output for a different node
     const execOutput = createMockOutputs([
       { filename: 'ComfyUI_00001.png', subfolder: '', type: 'temp' },
     ])
@@ -1175,7 +1148,6 @@ describe('nodeOutputStore restoreOutputs + execution interaction', () => {
       execOutput,
     )
 
-    // Both should be present
     expect(store.nodeOutputs['3']).toStrictEqual(inputOutput)
     expect(store.nodeOutputs['4']).toStrictEqual(execOutput)
     expect(app.nodeOutputs['3']).toStrictEqual(inputOutput)
@@ -1212,7 +1184,6 @@ describe('nodeOutputStore merge mode interactions', () => {
   it('should merge new images with existing input preview images', () => {
     const store = useNodeOutputStore()
 
-    // Set initial input preview
     const inputOutput = createMockOutputs([
       { filename: 'uploaded.png', subfolder: '', type: 'input' },
     ])
@@ -1221,7 +1192,6 @@ describe('nodeOutputStore merge mode interactions', () => {
       inputOutput,
     )
 
-    // Merge new execution images
     const execOutput = createMockOutputs([
       { filename: 'result.png', subfolder: '', type: 'temp' },
     ])
@@ -1233,7 +1203,6 @@ describe('nodeOutputStore merge mode interactions', () => {
       },
     )
 
-    // Should have both images concatenated
     expect(store.nodeOutputs['3']?.images).toHaveLength(2)
     expect(app.nodeOutputs['3']?.images).toHaveLength(2)
     expect(store.nodeOutputs['3']?.images?.[0]?.filename).toBe('uploaded.png')
@@ -1243,7 +1212,6 @@ describe('nodeOutputStore merge mode interactions', () => {
   it('should not duplicate when merge is called with empty images array', () => {
     const store = useNodeOutputStore()
 
-    // Set initial input preview
     const inputOutput = createMockOutputs([
       { filename: 'uploaded.png', subfolder: '', type: 'input' },
     ])
@@ -1252,9 +1220,6 @@ describe('nodeOutputStore merge mode interactions', () => {
       inputOutput,
     )
 
-    // Merge with empty images — the input-preview guard (lines 166-177)
-    // copies existing input images into the incoming outputs before the
-    // merge concat runs, resulting in duplication.
     const emptyOutput = createMockOutputs([])
     store.setNodeOutputsByExecutionId(
       createNodeExecutionId([toNodeId(3)]),

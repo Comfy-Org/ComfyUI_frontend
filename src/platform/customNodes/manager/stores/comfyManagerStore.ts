@@ -37,9 +37,6 @@ function isTaskForRequest(taskId: string, requestId: string) {
   return taskId === requestId || taskId.startsWith(`${requestId}_`)
 }
 
-/**
- * Store for state of installed node packs
- */
 export const useComfyManagerStore = defineStore('comfyManager', () => {
   const managerService = useComfyManagerService()
   const toast = useToast()
@@ -238,25 +235,7 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       return acc
     }, new Set<NodePackId>())
 
-  /**
-   * A pack is disabled if there is a disabled entry and no corresponding
-   * enabled entry. If `packname@1.0.2` is disabled, but `packname@1.0.3` is
-   * enabled, then `packname` is considered enabled.
-   *
-   * @example
-   * installedPacks = {
-   *   "packname@1_0_2": { enabled: false, cnr_id: "packname" },
-   *   "packname": { enabled: true, cnr_id: "packname" }
-   * }
-   * isDisabled("packname") // false
-   *
-   * installedPacks = {
-   *   "packname@1_0_2": { enabled: false, cnr_id: "packname" },
-   * }
-   * isDisabled("packname") // true
-   */
   const updateDisabledIds = (packs: ManagerPackInstalled[]) => {
-    // Use temporary variables to avoid triggering reactivity
     const enabledIds = new Set<NodePackId>()
     const disabledIds = new Set<NodePackId>()
 
@@ -269,7 +248,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
       if (enabled) enabledIds.add(id)
       else disabledIds.add(id)
 
-      // If pack in both (has a disabled and enabled version), remove from disabled
       const inBothSets = enabledIds.has(id) && disabledIds.has(id)
       if (inBothSets) disabledIds.delete(id)
     }
@@ -293,7 +271,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   const refreshInstalledList = async () => {
     const packs = await managerService.listInstalledPacks()
     if (packs) {
-      // Normalize pack keys to ensure consistent access
       installedPacks.value = normalizePackKeys(packs)
     }
     isStale.value = false
@@ -581,7 +558,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   }
 
   return {
-    // Manager state
     isLoading: managerService.isLoading,
     error: managerService.error,
     taskLogs,
@@ -589,7 +565,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     resetTaskState,
     setStale,
 
-    // Installed packs state
     installedPacks,
     installedPacksIds,
     isPackInstalled: isInstalledPackId,
@@ -598,7 +573,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     getInstalledPackVersion,
     refreshInstalledList,
 
-    // Task queue state and actions
     taskHistory,
     taskQueue,
     queueError,
@@ -612,7 +586,6 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
     failedTasksLogs,
     managerQueue,
 
-    // Pack actions
     installPack,
     uninstallPack,
     updatePack,

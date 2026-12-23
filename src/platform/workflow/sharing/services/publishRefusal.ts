@@ -9,7 +9,6 @@ export interface PublishRefusal {
   message: string
 }
 
-/** The refusal a publish error code stands for. Reports a missing saved version. */
 export function publishRefusalFromError(
   error: ErrorResponse,
 ): PublishRefusal | undefined {

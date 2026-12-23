@@ -47,10 +47,6 @@ function flushRewrites(wf: RewrittenWorkflow) {
   announceAutomaticReplacements(rewritten)
 }
 
-/**
- * Records widget values the scan rewrote as one change to `wf` and announces
- * automatic replacements in one toast once `wf` is the active workflow.
- */
 export function commitRewrittenValues(
   wf: ComfyWorkflow | null | undefined,
   candidates: readonly MissingModelCandidate[],

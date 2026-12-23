@@ -13,11 +13,8 @@ import type { BatchOutcome } from './opSender'
 export interface UnechoedInteriorAdds {
   noteSent(doc: Y.Doc, operations: readonly Op[]): void
   settle(doc: Y.Doc, outcome: BatchOutcome): void
-  /** Whether `doc` is still owed the echo of this tab's routed `add_node`. */
   holds(doc: Y.Doc, route: InteriorNodeRoute): boolean
-  /** {@link holds}, then forgets the add so it routes at most one delete. */
   take(doc: Y.Doc, route: InteriorNodeRoute): boolean
-  /** Whether a re-add lands after this tab's routed `delete_node` that `doc` has not echoed yet. */
   readds(doc: Y.Doc, route: InteriorNodeRoute): boolean
 }
 
@@ -75,7 +72,6 @@ function isInteriorNodeOp(
   )
 }
 
-/** Tracks this tab's routed interior adds and deletes per document until each is echoed or settled. */
 export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
   const byDoc = new WeakMap<Y.Doc, SentInteriorOps>()
   const settledBeforeNoted = new Set<string>()

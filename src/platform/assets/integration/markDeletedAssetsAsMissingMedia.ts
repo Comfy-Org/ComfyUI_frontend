@@ -10,7 +10,6 @@ import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 
-/** Flags active media widgets referencing deleted assets as missing. */
 export function markDeletedAssetsAsMissingMedia(
   rootGraph: LGraph,
   deletedValues: ReadonlySet<string>,

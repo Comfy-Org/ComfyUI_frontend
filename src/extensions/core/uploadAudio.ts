@@ -53,7 +53,6 @@ async function uploadFile(
   pasted: boolean = false,
 ): Promise<boolean> {
   try {
-    // Wrap file in formdata so it includes filename
     const body = new FormData()
     body.append('image', file)
     if (pasted) body.append('subfolder', 'pasted')
@@ -65,7 +64,6 @@ async function uploadFile(
 
     if (resp.status === 200) {
       const data: { name: string; subfolder?: string } = await resp.json()
-      // Add the file to the dropdown list and update the widget value
       const path = data.subfolder ? `${data.subfolder}/${data.name}` : data.name
 
       appendWidgetValue(audioWidget, path)
@@ -78,7 +76,6 @@ async function uploadFile(
         )
 
         audioWidget.value = path
-        // Manually trigger the callback to update VueNodes
         audioWidget.callback?.(path)
         node.onWidgetChanged?.(audioWidget.name, path, oldValue, audioWidget)
       }
@@ -103,8 +100,6 @@ async function uploadFile(
   }
 }
 
-// AudioWidget MUST be registered first, as AUDIOUPLOAD depends on AUDIO_UI to be
-// present.
 export const audioWidgetExtension: ComfyExtension = {
   name: 'Comfy.AudioWidget',
   async beforeRegisterNodeDef(
@@ -227,7 +222,6 @@ export const uploadAudioExtension: ComfyExtension = {
   getCustomWidgets() {
     return {
       AUDIOUPLOAD(node, inputName: string) {
-        // The widget that allows user to select file.
         const audioWidget = node.widgets?.find(
           (w) => w.name === 'audio',
         ) as IStringWidget
@@ -247,12 +241,10 @@ export const uploadAudioExtension: ComfyExtension = {
               : '',
           )
         }
-        // Initially load default audio file to audioUIWidget.
         onAudioWidgetUpdate()
 
         audioWidget.callback = onAudioWidgetUpdate
 
-        // Load saved audio file widget values if restoring from workflow
         const onGraphConfigured = node.onGraphConfigured
         node.onGraphConfigured = function () {
           onGraphConfigured?.call(this)
@@ -295,7 +287,6 @@ export const uploadAudioExtension: ComfyExtension = {
           onSelect: handleUpload,
         })
 
-        // The widget to pop up the upload dialog.
         const uploadWidget = node.addWidget(
           'button',
           inputName,
@@ -368,9 +359,7 @@ export const recordAudioExtension: ComfyExtension = {
           if (mediaRecorder) {
             try {
               mediaRecorder.stop()
-            } catch {
-              // A recorder that never started throws on stop; recovery continues.
-            }
+            } catch {}
           }
           mediaRecorder = null
           useAudioService().stopAllTracks(currentStream)

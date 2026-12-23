@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { scrubSecrets } from './scrub'
 
-const REMOVED = '// [comfy-test] removed: typing into a sensitive field'
-
 describe('sensitive-field typing', () => {
   it.for([
     "await page.getByLabel('Password').fill('secret')",
@@ -15,17 +13,17 @@ describe('sensitive-field typing', () => {
     "await page.getByLabel('OTP').fill('123456')",
   ])('removes %s', (code) => {
     expect(scrubSecrets(code)).toEqual({
-      code: REMOVED,
+      code: '',
       findings: ['Removed typing into a sensitive field (line 1)'],
     })
   })
 
-  it('preserves indentation on replacement lines', () => {
+  it('keeps the surrounding lines', () => {
     const result = scrubSecrets(
-      "    await page.getByLabel('Password').fill('secret')",
+      "await page.goto('/')\n    await page.getByLabel('Password').fill('secret')\nawait page.click('#go')",
     )
 
-    expect(result.code).toBe(`    ${REMOVED}`)
+    expect(result.code).toBe("await page.goto('/')\n\nawait page.click('#go')")
   })
 })
 

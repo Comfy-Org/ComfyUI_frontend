@@ -35,7 +35,6 @@ interface FormatOptions {
   locale: string
 }
 
-/** Model download size in the user's locale, such as "44.5 GB" or "320 MB". */
 export function formatDownloadSize(
   bytes: number,
   { t, locale }: FormatOptions,
@@ -53,13 +52,11 @@ export function formatDownloadSize(
   return t('newTabStart.sizeMegabytes', { size })
 }
 
-/** One part of a template result's second line; the download part arrives late, so it can fade in. */
 export interface ResultDetailPart {
   kind: 'generation' | 'download' | 'partner'
   text: string
 }
 
-/** A template result's second line, in parts: what it makes, what is left to download, Partner. */
 export function templateResultDetailParts(
   template: TemplateInfo,
   { downloadBytes, t, locale }: FormatOptions & { downloadBytes?: number },

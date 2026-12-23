@@ -1,5 +1,5 @@
 ﻿import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-/* oxlint-disable testing-library/prefer-user-event -- crop dragging needs low-level pointer events */
+/* oxlint-disable testing-library/prefer-user-event */
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'

@@ -3,7 +3,6 @@
     {{ st('nodeErrors.content', 'Node Content Error') }}
   </div>
   <div v-else class="lg-node-content flex min-h-0 flex-1 flex-col">
-    <!-- Default slot for custom content -->
     <slot>
       <VideoPreview
         v-if="hasMedia && media?.type === 'video'"
@@ -52,7 +51,6 @@ const { nodeId, media, fullResolution, soleImage } = defineProps<{
 
 const hasMedia = computed(() => media && media.items.length > 0)
 
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
 

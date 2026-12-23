@@ -26,7 +26,6 @@ interface UniformSource {
   nodeId: NodeId
   widgetName: string
   hostWidgetId?: WidgetId
-  /** Fallback getter for widgets not registered in widgetValueStore (e.g. hidden computed widgets). */
   directValue: () => unknown
 }
 

@@ -17,11 +17,9 @@ import InlineOutcomeCard from '@/components/fullPage/InlineOutcomeCard.vue'
 import type { KeepSubscriptionConsent } from '@/components/fullPage/KeepSubscriptionNotice.vue'
 import KeepSubscriptionNotice from '@/components/fullPage/KeepSubscriptionNotice.vue'
 
-/** What the last Pay left, and the consent a plan set to end needs, around the button. */
 export interface PayContext {
   readonly outcome?: Exclude<InlineOutcome, { kind: 'reconciling' }>
   readonly consent?: KeepSubscriptionConsent
-  /** Another way to pay follows Pay and carries the terms note under it. */
   readonly termsBelow?: boolean
 }
 
@@ -37,15 +35,11 @@ const {
   purchase = 'subscribe',
 } = defineProps<
   PayContext & {
-    /** A top-up buys credits once, so it authorizes no recurring charge. */
     purchase?: PlanPurchase | 'credits' | 'hostedCredits' | 'reviewEnrollment'
     disabled: boolean
     loading?: boolean
-    /** The submit area's phase; only the visible pay action carries one, so the page has one live region. */
     phase?: SubmitPhase
-    /** Money is on its way, so the consent it was sent with stands. */
     locked?: boolean
-    /** The page is re-opening the challenge on its own; offering it too would flash. */
     reopening?: boolean
   }
 >()
@@ -59,7 +53,6 @@ const emit = defineEmits<{
 
 const { d, t, te } = useI18n()
 
-/** A plan authorizes a charge each period; a top-up authorizes one. */
 const PURCHASE_COPY = {
   subscribe: {
     pay: 'checkout.payAndSubscribe',
@@ -91,7 +84,6 @@ const payLabel = computed(() => t(PURCHASE_COPY[purchase].pay))
 
 const terms = computed(() => termsCopy(t, PURCHASE_COPY[purchase].agreement))
 
-/** Support is for a payment that failed; a notice over a fresh price is not one. */
 const supportLink = computed(() =>
   outcome !== undefined &&
   ('operationId' in outcome ||
@@ -102,7 +94,6 @@ const supportLink = computed(() =>
       : undefined,
 )
 
-/** Pay without the tick submits nothing and hands the click back to the consent. */
 function guardConsent(event: Event) {
   if (consent === undefined || consent.state === 'confirmed') return
   event.preventDefault()
@@ -119,7 +110,6 @@ function challengeFootnote(operation: PendingBillingOperation): string {
   })
 }
 
-/** The line above Pay for a phase in flight; empty at rest so the live region stays mounted. */
 const footnote = computed(() => {
   if (
     phase === undefined ||
@@ -149,7 +139,6 @@ const cancel = computed(() =>
 
 const canceling = computed(() => cancel.value === 'canceling')
 
-/** A challenge the page is not showing, and is not about to, turns Pay into the one way back to it. */
 const reopenable = computed(
   () =>
     !reopening &&

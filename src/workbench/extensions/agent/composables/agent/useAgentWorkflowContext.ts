@@ -38,7 +38,6 @@ interface AgentWorkflowContextOptions {
   crdtStatus: () => WorkflowContextCrdtStatus
 }
 
-/** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
 export function workflowsHoldingNode(
   workflows: readonly ComfyWorkflow[],
   graphId: string,
@@ -50,9 +49,6 @@ export function workflowsHoldingNode(
   })
 }
 
-/**
- * Resolves the workflow an Agent turn targets and the context sent with it.
- */
 export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
@@ -129,12 +125,6 @@ export function useAgentWorkflowContext({
     return boundWorkflowId() === documentId && crdtStatus().canvasMayBeStale
   }
 
-  /**
-   * Whether the tab showing `documentId` may hold an older graph than the
-   * document: the bound follower says so, or this page stopped following that
-   * document and has not caught it up since (a chat switch rebinds the
-   * follower, but the tab keeps the old canvas).
-   */
   function canvasMissedDocumentFrames(documentId: string | undefined): boolean {
     return (
       documentId !== undefined &&

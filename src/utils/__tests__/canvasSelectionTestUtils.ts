@@ -7,10 +7,6 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
-/**
- * Overrides the derived `canvasStore.selectedItems` for tests whose items
- * belong to no graph. Relies on `@pinia/testing` making getters writable.
- */
 export function setCanvasSelection(items: Positionable[]): void {
   const store: { selectedItems: Positionable[] } = useCanvasStore()
   store.selectedItems = items

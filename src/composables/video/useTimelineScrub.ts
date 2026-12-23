@@ -67,9 +67,7 @@ export function useTimelineScrub(
     scrubToFrame(pointerToFrame(event), true)
     try {
       el.setPointerCapture(event.pointerId)
-    } catch {
-      // non-active pointer id; scrubbing continues with bubbling events
-    }
+    } catch {}
 
     const onMove = (moveEvent: PointerEvent) => {
       updateScrubFromPointer(moveEvent)

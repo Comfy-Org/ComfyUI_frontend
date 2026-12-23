@@ -8,8 +8,6 @@ const MAX_SHOWS = 3
 const HINT_DURATION_MS = 6000
 const HINT_TOAST_ID = createToastId()
 
-// Holds the count for this page load too, so a storage write that fails
-// cannot let the hint pass its limit or outlive Alt use.
 let sessionCount = 0
 
 function shownCount(): number {
@@ -22,10 +20,6 @@ function recordCount(count: number) {
   safeLocalStorage.setItem(SHOWN_COUNT_KEY, String(count))
 }
 
-/**
- * Tells the user once in a while that Alt-drop adds a dropped media file as a
- * Load node, after a drop opened the file's embedded workflow instead.
- */
 export function showAltDropHint() {
   const count = shownCount()
   if (count >= MAX_SHOWS) return
@@ -36,7 +30,6 @@ export function showAltDropHint() {
   })
 }
 
-/** The user already knows Alt-drop, so the hint is never shown again. */
 export function markAltDropUsed() {
   recordCount(MAX_SHOWS)
 }

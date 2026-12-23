@@ -19,8 +19,6 @@
     >
       {{ configurationError || submitError }}
     </div>
-    <!-- Only the form region scrolls; the header above and the pay action
-         below hold their positions regardless of which method is expanded. -->
     <div
       role="group"
       :aria-label="addressOnly ? copy.billingAddress : copy.paymentMethod"
@@ -73,14 +71,6 @@
 <script setup lang="ts">
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
-/**
- * The provider-bound half of checkout: mounts Stripe's Payment and Address
- * Elements, validates them, and turns them into a confirmation token the
- * caller hands to `subscribe`. Everything host-shaped arrives as an input —
- * the publishable key, the copy, the pay button through the `submit` slot —
- * and every observation leaves as a `phase` event, so the package chooses no
- * design system, no i18n runtime and no telemetry sink.
- */
 import type {
   Appearance,
   Stripe,
@@ -133,32 +123,19 @@ const {
   amountCents: number
   currency: string
   copy: StripePaymentCopy
-  /** Stripe payment method configuration governing which methods a subscription
-   *  offers (served per-environment by the preview); paying once is card only. */
   paymentMethodConfigurationId?: string
   isLoading?: boolean
-  /** A 3DS verification is pending: the host's own verification action is
-   *  primary, so the pay button steps back. */
   verificationPending?: boolean
   canSubmit?: boolean
-  /** Money is on its way: the elements are inert until the attempt resolves. */
   locked?: boolean
-  /** Changes whenever the host switches theme, so the mounted Elements
-   *  re-read their appearance in place instead of keeping the colors
-   *  resolved at creation. */
   themeKey?: string
-  /** The full-page checkout titles the column itself, so the form drops its
-   *  heading and subtitle and sets the address label in the body style. */
   pageLayout?: boolean
-  /** A one-time payment the card is never saved for, instead of a renewing subscription. */
   payOnce?: boolean
-  /** Paying once also saves the card for off-session charges. */
   savesCardOffSession?: boolean
   addressOnly?: boolean
 }>()
 
 const emit = defineEmits<{
-  /** `paymentMethodType` is the token's method (`card`, `alipay`, …), so the host knows a redirect is coming. */
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
   billingAddressChange: [
@@ -282,12 +259,6 @@ function mountPaymentElement(
   })
 }
 
-/**
- * A full billing address feeds AVS to the issuer and Radar. In billing mode
- * every field is required, and because the address shares the Payment
- * Element's group, createConfirmationToken folds it into the token's
- * billing_details.
- */
 function mountAddressElement(
   elements: StripeElements,
   target: HTMLDivElement,
@@ -501,8 +472,6 @@ async function mintConfirmationToken(
   elements: StripeElements,
   client: Stripe,
 ): Promise<MintedToken | undefined> {
-  // Validation boundary: submit() normally resolves with an error field, but
-  // an unexpected rejection here is still a pre-token validation failure.
   let submitResult
   try {
     submitResult = await elements.submit()
@@ -552,24 +521,16 @@ async function submit() {
   }
 }
 
-/**
- * Stripe takes appearance as concrete values, so every token is resolved
- * against the form's own theme root, where the host's theme class applies.
- */
 function resolveAppearance(themeRoot: HTMLElement): Appearance {
   const resolveThemeColor = (variable: string) =>
     resolveColorIn(themeRoot, variable)
   return {
     variables: {
-      // Selection (radio, selected label, accordion highlight) uses the
-      // theme-aware foreground rather than brand blue.
       colorPrimary: resolveThemeColor('--foreground'),
       colorBackground: resolveThemeColor('--background'),
       colorText: resolveThemeColor('--foreground'),
       colorTextSecondary: resolveThemeColor('--muted-foreground'),
       colorDanger: resolveThemeColor('--destructive'),
-      // Same token as the pricing table's "Save 20%" pill, so all
-      // deal/discount badges share one accent.
       colorSuccess: resolveThemeColor('--primary'),
       fontFamily: getComputedStyle(themeRoot).fontFamily,
       borderRadius: '10px',
@@ -578,8 +539,6 @@ function resolveAppearance(themeRoot: HTMLElement): Appearance {
     rules: {
       '.AccordionItem': {
         backgroundColor: resolveThemeColor('--background'),
-        // Transparent (not none) so rows keep their size when the
-        // selected item paints its outline.
         border: '1px solid transparent',
         boxShadow: 'none',
       },

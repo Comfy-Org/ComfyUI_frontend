@@ -580,7 +580,6 @@ describe('executionErrorUtil', () => {
           extra_info: {},
         },
       ]
-      // Value above max — still out of range for the max error
       expect(isValueStillOutOfRange(15, errors, { min: 1, max: 10 })).toBe(true)
     })
 

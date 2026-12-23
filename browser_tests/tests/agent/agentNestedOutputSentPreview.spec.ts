@@ -11,15 +11,6 @@ import type { Route } from '@playwright/test'
 
 test.use({ connectWebSocketToServer: false })
 
-// What the SENT message requests for a dragged nested video output (PM-1157/
-// PM-1158). #18197 proved the drag source is correct: a nested row attaches
-// its own output. This covers the send path: the sent message must keep the
-// dragged video's media URL rather than rebuild
-// `/view?filename=<ref>&type=input` from the display filename.
-//
-// This drives the REAL drag out of the panel rather than synthesizing a
-// DataTransfer, which is what distinguishes it from
-// `agentBatchOutputAttachment.spec.ts`.
 const NESTED_VIDEO = {
   ...MULTI_OUTPUT_FIRST,
   name: 'out_one.mp4',
@@ -35,9 +26,6 @@ test(
   'renders a nested video output from its media URL, not its display name',
   { tag: ['@cloud', '@agent'] },
   async ({ page, agentPanel, promptHistory }) => {
-    // The boot fixture already routed `/api/assets` to an empty list, so these
-    // are registered afterwards on purpose: Playwright matches the most
-    // recently registered route first.
     await page.route(/\/api\/assets(\?.*)?$/, async (route) =>
       route.fulfill({
         status: 200,
@@ -80,7 +68,6 @@ test(
     await expect(nestedRow).toBeVisible()
     await nestedRow.dragTo(panel)
 
-    // `fill` would clear the ProseMirror doc and drop the attachment atom.
     await agentPanel.composer.pressSequentially('use this generation')
     await agentPanel.sendButton.click()
     await expect.poll(() => promptHistory.requests.length).toBe(1)

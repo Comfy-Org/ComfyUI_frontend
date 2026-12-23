@@ -24,11 +24,6 @@ import type { Page } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
-/**
- * The progress toasts a pending billing operation raises on the SDK rail,
- * whose lifecycle store, not the legacy poller, watches an operation settle.
- */
-
 const OPERATION_ID = 'op-e2e-progress-toast'
 const HOSTED_PAYMENT_URL =
   'https://checkout.stripe.example/pay/op-e2e-progress-toast'
@@ -133,7 +128,6 @@ const VERIFICATION_OPERATION = {
   action_url: HOSTED_PAYMENT_URL,
 } satisfies BillingOpStatusResponse
 
-/** A checkout whose hosted tab was closed before a card was entered. */
 const PARKED_OPERATION = {
   ...PROCESSING_OPERATION,
   phase: 'awaiting_payment_method',
@@ -146,7 +140,6 @@ const SETTLED_OPERATION = {
   completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
-/** A stand-in backend whose next read reflects what the test moved it to. */
 interface BillingServer {
   status: BillingStatusResponse
   operation: BillingOpStatusResponse
@@ -221,15 +214,10 @@ async function setupToastParity(
   return server
 }
 
-/** A customer coming back to this tab, which wakes the SDK's poll. */
 async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }
 
-/**
- * Both rails arm the next read of an operation only after applying the last
- * one, so the read after the first proves the first was handled.
- */
 function operationRead(page: Page) {
   return page.waitForRequest(`**/api/billing/ops/${OPERATION_ID}`)
 }

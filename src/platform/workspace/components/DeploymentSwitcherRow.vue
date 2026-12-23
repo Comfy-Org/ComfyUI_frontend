@@ -139,7 +139,6 @@ const {
   deployment?: string | null
   detail?: string | null
   tooltip: string
-  /** The deployment's status; leave it out for Comfy Cloud. */
   tone?: DeploymentStatusTone
   note?: string | null
   actionLabel?: string | null

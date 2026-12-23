@@ -50,12 +50,10 @@ export class SubgraphOutputNode
     linkConnector.dragNewFromSubgraphOutput(this.subgraph, this, slot)
   }
 
-  /** @inheritdoc */
   override renameSlot(slot: SubgraphOutput, name: string): void {
     this.subgraph.renameOutput(slot, name)
   }
 
-  /** @inheritdoc */
   override removeSlot(slot: SubgraphOutput): void {
     this.subgraph.removeOutput(slot)
   }
@@ -108,17 +106,14 @@ export class SubgraphOutputNode
     const [x, y, , height] = this.boundingRect
     ctx.translate(x, y)
 
-    // Draw bottom rounded part
     ctx.strokeStyle = this.sideStrokeStyle
     ctx.lineWidth = this.sideLineWidth
     ctx.beginPath()
     ctx.arc(roundedRadius, roundedRadius, roundedRadius, Math.PI, Math.PI * 1.5)
 
-    // Straight line to bottom
     ctx.moveTo(0, roundedRadius)
     ctx.lineTo(0, height - roundedRadius)
 
-    // Bottom rounded part
     ctx.arc(
       roundedRadius,
       height - roundedRadius,
@@ -129,7 +124,6 @@ export class SubgraphOutputNode
     )
     ctx.stroke()
 
-    // Restore context
     ctx.setTransform(transform)
 
     this.drawSlots(ctx, colorContext, fromSlot, editorAlpha)

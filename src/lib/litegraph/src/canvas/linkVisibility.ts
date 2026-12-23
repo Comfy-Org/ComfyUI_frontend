@@ -70,7 +70,6 @@ export function showLinks(
   })
 }
 
-/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
 export function getSlotLinksToHide(
   scope: GraphScope,
   direction: SlotDirection,

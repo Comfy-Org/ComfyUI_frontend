@@ -9,7 +9,6 @@ import { useLitegraphSmartGuides } from './useLitegraphSmartGuides'
 
 const SMART_GUIDES_EXTENSION = 'nomadoor.SmartGuides'
 
-/** Installs smart guide snapping for both renderers while the calling scope lives. */
 export function useSmartGuides() {
   const settingStore = useSettingStore()
   const extensionStore = useExtensionStore()

@@ -23,7 +23,6 @@ function candidateKey(candidate: RootGraphCandidate) {
   return `${widgetKey(candidate.nodeId, candidate.widgetName)}::${candidate.name}`
 }
 
-/** Missing-resource candidates and verifications of each live root graph; call from a setup store. */
 export function useRootGraphCandidates<T extends RootGraphCandidate>({
   onRemoved,
 }: RootGraphCandidatesOptions<T> = {}) {

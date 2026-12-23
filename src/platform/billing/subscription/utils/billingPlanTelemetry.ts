@@ -9,7 +9,6 @@ import type {
 
 import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing'
 
-/** The plan a customer is on, in the telemetry vocabulary; absent when it names none. */
 export function toCurrentTier(
   tier: SubscriptionTier | null | undefined,
 ): SubscriptionCheckoutTier | undefined {

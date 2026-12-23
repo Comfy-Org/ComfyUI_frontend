@@ -1,10 +1,3 @@
-/**
- * Bundle categorization configuration
- *
- * This file defines how bundles are categorized in size reports.
- * Categories help identify which parts of the application are growing.
- */
-
 export interface BundleCategory {
   name: string
   description: string

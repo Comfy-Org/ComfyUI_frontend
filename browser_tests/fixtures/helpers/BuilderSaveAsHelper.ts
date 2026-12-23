@@ -2,9 +2,7 @@ import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { Locator, Page } from '@playwright/test'
 
 export class BuilderSaveAsHelper {
-  /** The save-as dialog (scoped by its stable dialog key). */
   public readonly dialog: Locator
-  /** The post-save success dialog (scoped by aria-labelledby). */
   public readonly successDialog: Locator
   public readonly title: Locator
   public readonly radioGroup: Locator
@@ -13,7 +11,6 @@ export class BuilderSaveAsHelper {
   public readonly successMessage: Locator
   public readonly viewAppButton: Locator
   public readonly closeButton: Locator
-  /** The X button to dismiss the success dialog without any action. */
   public readonly dismissButton: Locator
   public readonly exitBuilderButton: Locator
   public readonly overwriteDialog: Locator
@@ -35,8 +32,6 @@ export class BuilderSaveAsHelper {
     this.closeButton = this.successDialog
       .getByRole('button', { name: 'Close', exact: true })
       .filter({ hasText: 'Close' })
-    // The icon-only X carries an aria-label, while the footer Close button
-    // is named by its text — getByLabel only matches the former.
     this.dismissButton = this.successDialog.getByLabel('Close', {
       exact: true,
     })

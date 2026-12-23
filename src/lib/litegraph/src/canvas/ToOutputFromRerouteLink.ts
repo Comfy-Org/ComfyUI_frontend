@@ -16,9 +16,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { ToInputRenderLink } from './ToInputRenderLink'
 import { ToOutputRenderLink } from './ToOutputRenderLink'
 
-/**
- * @internal A workaround class to support connecting to reroutes to node outputs.
- */
+/** @internal */
 export class ToOutputFromRerouteLink extends ToOutputRenderLink {
   constructor(
     network: LinkNetwork,

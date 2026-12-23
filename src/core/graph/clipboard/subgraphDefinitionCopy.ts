@@ -51,7 +51,6 @@ type CopyOptions = {
   destination?: ReadonlyMap<string, unknown>
 }
 
-/** Items that insert one instance of `subgraphId` with an owned copy of its definition. */
 export function subgraphDefinitionCopyItems({
   workflow,
   subgraphId,

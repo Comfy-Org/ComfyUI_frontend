@@ -7,9 +7,6 @@ import { describe, expect, it } from 'vitest'
 
 import { localizedAuthErrorCopy } from '@/platform/auth/composables/useAuthActions'
 
-// Resolves through the real cloud boundary — its own en/main.json via vue-i18n
-// plus the package resolver — so rewording the shipped copy back to enumerating
-// wording fails here, mirroring the website's guard.
 const resolveCloudCopy = (code: string): string =>
   authErrorMessage(
     classifyAuthError({ code, message: 'x' }),

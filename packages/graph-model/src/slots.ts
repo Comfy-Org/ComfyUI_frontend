@@ -10,16 +10,12 @@ import type { WidgetId } from './widgetId'
 import type { IBaseWidget, IWidgetLocator } from './widgets'
 
 interface IInputOrOutput {
-  // If an input, this will be defined
   input?: INodeInputSlot | null
-  // If an output, this will be defined
   output?: INodeOutputSlot | null
 }
 
 export interface IFoundSlot extends IInputOrOutput {
-  // Slot index
   slot: SlotIndex
-  // Center point of the rendered slot connection
   link_pos: Point
 }
 
@@ -35,16 +31,8 @@ export interface INodeInputSlot extends INodeSlot {
   widgetId?: WidgetId
   alwaysVisible?: boolean
 
-  /**
-   * Internal use only; API is not finalized and may change at any time.
-   */
   _widget?: IBaseWidget
 
-  /**
-   * Internal use only. Set while a promoted widget's demotion is deferred by
-   * a microtask, so a same-tick reconnect (a rewire) can cancel it instead
-   * of the widget being torn down and immediately rebuilt.
-   */
   _pendingDemotionToken?: symbol
 }
 
@@ -82,7 +70,6 @@ export interface ConnectingLink extends IInputOrOutput {
   pos: Point
   direction?: LinkDirection
   afterRerouteId?: RerouteId
-  /** The first reroute on a chain */
   firstRerouteId?: RerouteId
   /** The link being moved, or `undefined` if creating a new link. */
   link?: LLink

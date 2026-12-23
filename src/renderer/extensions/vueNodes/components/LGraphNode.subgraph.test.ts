@@ -1,8 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-/**
- * Tests for NodeHeader subgraph functionality
- */
 import { render, screen, fireEvent } from '@testing-library/vue'
 import type { Pinia } from 'pinia'
 import { getActivePinia } from 'pinia'
@@ -24,7 +21,6 @@ const mockApp: {
   nodeOutputs: Record<string, never>
   nodePreviewImages: Record<string, never>
 } = vi.hoisted(() => ({ nodeOutputs: {}, nodePreviewImages: {} }))
-// Mock dependencies
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: mockApp,
 }))
@@ -55,7 +51,6 @@ describe('Vue Node - Subgraph Functionality', () => {
   let rootGraph: LGraph
   let pinia: Pinia
 
-  // Helper to setup common mocks
   const setupMocks = async (isSubgraph = true, hasGraph = true) => {
     mockApp.rootGraph = hasGraph ? rootGraph : undefined
     mockApp.rootGraphOrUndefined = mockApp.rootGraph
@@ -96,7 +91,7 @@ describe('Vue Node - Subgraph Functionality', () => {
   }
 
   it('should show subgraph button for subgraph nodes', async () => {
-    await setupMocks(true) // isSubgraph = true
+    await setupMocks(true)
 
     renderComponent({
       nodeData: createMockNodeData('test-node-1'),
@@ -108,7 +103,7 @@ describe('Vue Node - Subgraph Functionality', () => {
   })
 
   it('should not show subgraph button for regular nodes', async () => {
-    await setupMocks(false) // isSubgraph = false
+    await setupMocks(false)
 
     renderComponent({
       nodeData: createMockNodeData('test-node-1'),
@@ -122,7 +117,7 @@ describe('Vue Node - Subgraph Functionality', () => {
   })
 
   it('should handle subgraph context correctly', async () => {
-    await setupMocks(true) // isSubgraph = true
+    await setupMocks(true)
 
     renderComponent({
       nodeData: createMockNodeData('test-node-1', SUBGRAPH_ID),
@@ -130,7 +125,6 @@ describe('Vue Node - Subgraph Functionality', () => {
 
     await nextTick()
 
-    // Should call getNodeByLocatorId with correct locator ID
     expect(getNodeByLocatorId).toHaveBeenCalledWith(
       expect.anything(),
       `${SUBGRAPH_ID}:test-node-1`,
@@ -140,7 +134,7 @@ describe('Vue Node - Subgraph Functionality', () => {
   })
 
   it('should prevent click event propagation on subgraph button', async () => {
-    await setupMocks(true) // isSubgraph = true
+    await setupMocks(true)
 
     const { container } = renderComponent({
       nodeData: createMockNodeData('test-node-1'),

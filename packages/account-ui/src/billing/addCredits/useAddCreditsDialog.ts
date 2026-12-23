@@ -27,7 +27,6 @@ export type AddCreditsQuoteResult =
       readonly status: 'ok'
       readonly credits: number
       readonly balanceAfter?: TopupBalanceAfter
-      /** Served `hosted_checkout_required`: Stripe adds tax at checkout, so the amount is pre-tax. */
       readonly hostedCheckoutRequired?: boolean
     }
   | { readonly status: 'error' }
@@ -36,39 +35,30 @@ export type AddCreditsCheckoutResult =
   | { readonly status: 'ok'; readonly url: string }
   | { readonly status: 'error'; readonly refusal: AddCreditsRefusal }
 
-/** A tab opened inside the click, so a pop-up blocker lets it through. */
 export interface AddCreditsCheckoutTab {
   readonly navigate: (url: string) => void
   readonly close: () => void
 }
 
-/** Everything the dialog reaches outside itself for; the host owns each one. */
 export interface AddCreditsPorts {
   readonly quote: (
     amountCents: number,
     signal: AbortSignal,
   ) => Promise<AddCreditsQuoteResult>
-  /** `autoTopUp` turns auto top-up on once this purchase is paid. */
   readonly createCheckout: (
     amountCents: number,
     signal: AbortSignal,
     autoTopUp?: AutoTopUpActivation,
   ) => Promise<AddCreditsCheckoutResult>
   readonly reserveTab: () => AddCreditsCheckoutTab | null
-  /** Calls `landed` once the server reports the top-up went through, with the activation outcome when one was requested; returns its stop. */
   readonly watchPayment: (
     landed: (activation?: AutoTopUpActivationOutcome) => void,
     paymentChanged: (payment: CheckoutPayment) => void,
   ) => () => void
-  /** True when a checkout URL works once: none is created without a reserved tab, and the blocked step requests one again in its own click. */
   readonly singleUseCheckout?: boolean
-  /** True when `createCheckout` sends `autoTopUp` and `watchPayment` reports its outcome; the checkbox shows only then. */
   readonly activatesAutoTopUp?: boolean
-  /** After a top-up lands, Platform's Turn on auto top-up link when the served facts offer it, else null. */
   readonly autoTopUpSetupUrl?: () => Promise<string | null>
-  /** False once the host no longer owns the watched checkout; a landing still reading its setup link is then dropped. */
   readonly ownsCheckout?: () => boolean
-  /** Called once the customer reaches a created checkout: its reserved tab navigated, or they followed the blocked step's link. */
   readonly checkoutOpened?: () => void
 }
 
@@ -82,14 +72,11 @@ export interface AddCreditsDialogOptions {
   readonly facts: MaybeRefOrGetter<AddCreditsFacts>
   readonly initialAmount: AddCreditsAmount
   readonly autoTopUp?: MaybeRefOrGetter<AddCreditsAutoTopUpRequest>
-  /** The balance a quote is read against; a change requests a fresh quote. */
   readonly balanceCredits?: MaybeRefOrGetter<number | undefined>
-  /** Names the account behind the quote; a change requests a fresh quote. */
   readonly quoteScope?: MaybeRefOrGetter<string | undefined>
   readonly onLanded?: () => void
 }
 
-/** Quote and checkout session from a billing client; the host still supplies the tab and the payment watch. */
 export function addCreditsClientPorts(
   client: {
     readonly topup: Pick<
@@ -126,7 +113,6 @@ export function addCreditsClientPorts(
   }
 }
 
-/** `window.open` inside the click; null when the browser blocks it. */
 export function reserveBrowserTab(): AddCreditsCheckoutTab | null {
   const opened = window.open('', '_blank')
   if (!opened) return null
@@ -351,7 +337,6 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,
-    /** The quote accepted at Continue, or the later quote read for the same workspace, amount and balance. */
     openedQuote: computed(() =>
       acceptedQuote.value?.status === 'ok'
         ? acceptedQuote.value

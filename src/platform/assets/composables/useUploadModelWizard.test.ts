@@ -331,7 +331,6 @@ describe('useUploadModelWizard', () => {
 
     expect(wizard.uploadStatus.value).toBe('processing')
 
-    // Simulate WebSocket: download completes
     const detail = {
       task_id: 'task-123',
       asset_id: 'asset-456',
@@ -371,7 +370,6 @@ describe('useUploadModelWizard', () => {
     await wizard.uploadModel()
     expect(wizard.uploadStatus.value).toBe('processing')
 
-    // Simulate WebSocket: download fails
     const handler = assetDownloadListener()
 
     const failEvent = new CustomEvent('asset_download', {
@@ -590,9 +588,6 @@ describe('useUploadModelWizard', () => {
       await nextTick()
       expect(wizard.uploadStatus.value).toBe('error')
 
-      // The download store keeps `failed` recheckable and lets an
-      // authoritative `completed` replace a confirmed `cancelled`, so the
-      // wizard must still be watching to follow it out of the error state.
       dispatchDownload({
         status: 'completed',
         asset_id: 'asset-late',
@@ -712,7 +707,6 @@ describe('useUploadModelWizard', () => {
     const uploadArg = vi.mocked(assetService.uploadAssetAsync).mock.calls[0][0]
     expect(uploadArg.tags).toEqual(['models', 'model_type:checkpoints'])
     expect(uploadArg.user_metadata?.model_type).toBe('checkpoints')
-    // The namespaced returned tag must not trip the required-type guard.
     expect(wizard.uploadTypeMismatch.value).toBeNull()
   })
 

@@ -15,7 +15,6 @@ import { useElementHover, useElementSize, useRafFn } from '@vueuse/core'
 import { ref, watch } from 'vue'
 
 const { speed = 70 } = defineProps<{
-  /** Scroll speed in pixels per second */
   speed?: number
 }>()
 

@@ -98,7 +98,6 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       python_module: 'nodes',
       category: 'latent',
       output_node: false,
-      // No search_aliases
     },
   ] as ComfyNodeDef[]
 ).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
@@ -110,7 +109,6 @@ describe('nodeSearchService', () => {
     expect(
       service.searchNode('L', [{ filterDef: inputFilter, value: 'LATENT' }]),
     ).toHaveLength(1)
-    // Wildcard should match all.
     expect(
       service.searchNode('L', [{ filterDef: inputFilter, value: '*' }]),
     ).toHaveLength(2)
@@ -133,7 +131,6 @@ describe('nodeSearchService', () => {
   describe('search_aliases', () => {
     it('finds nodes by search_aliases', () => {
       const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
-      // Search by alias
       const ckptResults = service.searchNode('ckpt')
       expect(ckptResults).toHaveLength(1)
       expect(ckptResults[0].name).toBe('CheckpointLoaderSimple')
@@ -141,7 +138,6 @@ describe('nodeSearchService', () => {
 
     it('finds nodes by partial alias match', () => {
       const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
-      // Search by partial alias "model" should match "model loader" alias
       const modelResults = service.searchNode('model')
       expect(modelResults.length).toBeGreaterThanOrEqual(1)
       expect(
@@ -151,7 +147,6 @@ describe('nodeSearchService', () => {
 
     it('finds nodes by display_name when no alias matches', () => {
       const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
-      // "VAE" should match by display_name since there are no aliases
       const vaeResults = service.searchNode('VAE')
       expect(vaeResults).toHaveLength(1)
       expect(vaeResults[0].name).toBe('VAEEncode')
@@ -159,19 +154,16 @@ describe('nodeSearchService', () => {
 
     it('finds nodes by both alias and display_name', () => {
       const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
-      // "img" should match LoadImage by alias
       const imgResults = service.searchNode('img')
       expect(imgResults).toHaveLength(1)
       expect(imgResults[0].name).toBe('LoadImage')
 
-      // "Load" should match both checkpoint and image loaders by display_name
       const loadResults = service.searchNode('Load')
       expect(loadResults.length).toBeGreaterThanOrEqual(2)
     })
 
     it('handles nodes without search_aliases', () => {
       const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
-      // Ensure nodes without aliases are still searchable by name/display_name
       const encodeResults = service.searchNode('Encode')
       expect(encodeResults).toHaveLength(1)
       expect(encodeResults[0].name).toBe('VAEEncode')

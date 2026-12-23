@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import FormSelectButton from './FormSelectButton.vue'
 
 describe('FormSelectButton Core Component', () => {
-  // Type-safe helper for rendering component
   const renderComponent = (
     modelValue: string | null | undefined = null,
     options: unknown[] = [],
@@ -397,10 +396,10 @@ describe('FormSelectButton Core Component', () => {
 
     it('handles objects with missing properties gracefully', () => {
       const incompleteOptions = [
-        {}, // Empty object
-        { randomProp: 'value' }, // No standard props
-        { value: 'has_value' }, // No label
-        { label: 'has_label' }, // No value
+        {},
+        { randomProp: 'value' },
+        { value: 'has_value' },
+        { label: 'has_label' },
       ]
       renderComponent('has_value', incompleteOptions)
 

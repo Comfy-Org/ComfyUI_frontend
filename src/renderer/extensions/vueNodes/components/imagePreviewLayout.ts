@@ -15,7 +15,6 @@ interface ImageGridShape {
   aspectRatio: number
 }
 
-/** The column count an image grid of this content size shows. */
 export function imageGridColumns({
   count,
   width,
@@ -66,7 +65,6 @@ function heightSettlingColumns(
     : heightSettlingColumns(grid, maxHeight, shown, attempts - 1)
 }
 
-/** The content height that shows every thumbnail of an image grid uncropped at its width, keeping its column count where possible, between `minHeight` and twice the width. */
 export function fitImageGridHeight(grid: ImageGridFit) {
   return heightSettlingColumns(
     grid,

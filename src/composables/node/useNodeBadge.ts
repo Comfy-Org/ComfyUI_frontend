@@ -7,10 +7,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { installNodeBadges } from '@/systems/badgeSystem'
 
-/**
- * Bootstraps badge derivation: installs it as the legacy canvas's row
- * source and keeps the legacy canvas redrawing when badge sources change.
- */
 export const useNodeBadge = () => {
   const settingStore = useSettingStore()
   const extensionStore = useExtensionStore()

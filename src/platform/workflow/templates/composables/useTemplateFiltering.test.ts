@@ -371,7 +371,6 @@ describe('useTemplateFiltering', () => {
 
     const { sortBy, filteredTemplates } = useTemplateFiltering(templates)
 
-    // default is 'newest'
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
       'alpha-starter',
       'beta-pro',
@@ -479,8 +478,8 @@ describe('useTemplateFiltering', () => {
     const templates = ref<TemplateInfo[]>([
       {
         name: 'z-raw',
-        title: 'Apple', // raw title would sort first
-        localizedTitle: 'Zebra', // but the card shows this
+        title: 'Apple',
+        localizedTitle: 'Zebra',
         description: '',
         mediaType: 'image',
         mediaSubtype: 'png',
@@ -500,8 +499,8 @@ describe('useTemplateFiltering', () => {
     await nextTick()
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'a-raw', // Ant
-      'z-raw', // Zebra
+      'a-raw',
+      'z-raw',
     ])
   })
 
@@ -516,7 +515,7 @@ describe('useTemplateFiltering', () => {
     const templates = ref<TemplateInfo[]>([
       make('ten', '1.10 Model'),
       make('two', '1.2 Model'),
-      make('spaced', ' Apple'), // leading space must not jump to the top
+      make('spaced', ' Apple'),
       make('zebra', 'Zebra'),
     ])
 
@@ -525,9 +524,9 @@ describe('useTemplateFiltering', () => {
     await nextTick()
 
     expect(filteredTemplates.value.map((template) => template.name)).toEqual([
-      'spaced', // " Apple" trimmed → sorts as a letter, first
+      'spaced',
       'zebra',
-      'two', // numbers grouped after letters; 1.2 before 1.10 (numeric)
+      'two',
       'ten',
     ])
   })
@@ -552,8 +551,6 @@ describe('useTemplateFiltering', () => {
       return composable
     }
 
-    // Search now defaults to Popular, so anything asserting the relevance
-    // pipeline must select Relevance or it silently measures usage instead.
     async function searchByRelevance(templates: TemplateInfo[], query: string) {
       const composable = await searchFor(templates, query)
       composable.sortSelection.value = 'relevance'
@@ -626,7 +623,6 @@ describe('useTemplateFiltering', () => {
         'upscale',
       )
 
-      // Near-identical text scores → the far more used template ranks first.
       expect(names(filteredTemplates.value)[0]).toBe('high_usage_upscale')
     })
 
@@ -736,10 +732,9 @@ describe('useTemplateFiltering', () => {
 
       composable.searchQuery.value = 'only'
       await nextTick()
-      // Simulates the nav coordinator picking Popular during a search.
       composable.sortSelection.value = 'popular'
       await nextTick()
-      expect(composable.sortBy.value).toBe('newest') // persisted sort untouched
+      expect(composable.sortBy.value).toBe('newest')
 
       composable.searchQuery.value = ''
       await nextTick()
@@ -811,7 +806,6 @@ describe('useTemplateFiltering', () => {
       composable.selectedModels.value = ['Flux']
       await nextTick()
 
-      // The filter keeps the search order; the stronger match stays first.
       expect(names(composable.filteredTemplates.value)).toEqual([
         'strong',
         'weak',
@@ -843,15 +837,12 @@ describe('useTemplateFiltering', () => {
       const { filteredTemplates } = await searchFor(templates, 'zzzznomatch')
       expect(filteredTemplates.value).toEqual([])
 
-      // Empty results must yield 0, not -Infinity, which would corrupt
-      // usage-normalized ranking scores.
       expect(defaultRankingStore.largestUsageScore).toBe(0)
     })
   })
 
   describe('Scope-aware filtering', () => {
     it('filters out inactive models when scope changes', () => {
-      // Start with image templates only
       const templates = ref<TemplateInfo[]>([
         {
           name: 'flux-template',
@@ -869,10 +860,8 @@ describe('useTemplateFiltering', () => {
         filteredTemplates,
       } = useTemplateFiltering(templates)
 
-      // Select models from both image and video domains
       selectedModels.value = ['Flux', 'Luma']
 
-      // In image scope, only Flux should be active because Luma doesn't exist in any image template
       expect(activeModels.value).toEqual(['Flux'])
       expect(inactiveModels.value).toEqual(['Luma'])
       expect(filteredTemplates.value).toHaveLength(1)
@@ -888,7 +877,6 @@ describe('useTemplateFiltering', () => {
         },
       ]
 
-      // In video scope, only Luma should be active because Flux doesn't exist in any video template
       expect(activeModels.value).toEqual(['Luma'])
       expect(inactiveModels.value).toEqual(['Flux'])
       expect(filteredTemplates.value).toHaveLength(1)
@@ -908,10 +896,8 @@ describe('useTemplateFiltering', () => {
 
       const { selectedModels, activeModels } = useTemplateFiltering(templates)
 
-      // Select a model
       selectedModels.value = ['Model1', 'Model2']
 
-      // Model1 is active, Model2 is not available
       expect(activeModels.value).toEqual(['Model1'])
       expect(selectedModels.value).toEqual(['Model1', 'Model2'])
 

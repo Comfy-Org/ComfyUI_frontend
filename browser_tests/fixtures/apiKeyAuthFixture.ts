@@ -22,9 +22,6 @@ type CreateCustomerResponse =
 const E2E_API_KEY = 'comfyui-e2e-api-key'
 const API_KEY_OWNER_ID = 'api-key-user-e2e'
 
-// Workspace-rail mocks authenticate like the real API: a request that does
-// not carry the stored key as X-API-KEY gets a 401 instead of data, so the
-// suite fails if the client stops wiring the credential through.
 const fulfillForApiKey = (route: Route, body: unknown) =>
   route.request().headers()['x-api-key'] === E2E_API_KEY
     ? route.fulfill(jsonRoute(body))
@@ -51,13 +48,6 @@ export const API_KEY_BALANCE_DISPLAY = formatCreditsFromCents({
 
 const API_KEY_WORKSPACE_EVENT_ID = 'evt-api-key-workspace'
 
-/**
- * Boots the local (non-Cloud) build as an API-key-only session: no Firebase
- * user, a stored `comfy_api_key`, and the cloud API resolving that key to a
- * single bound workspace. Mirrors the QA flow behind the 1.51 API-key billing
- * findings: workspace context, balance, and activity must all come from the
- * key's workspace via `/api/workspaces/current` and `/api/billing/*`.
- */
 export const apiKeyAuthFixture = base.extend<{
   comfyPage: ComfyPage
 }>({

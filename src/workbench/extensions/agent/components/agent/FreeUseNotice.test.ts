@@ -18,14 +18,6 @@ function signIn(id: string) {
   })
 }
 
-/**
- * `Learn more` is a real `target="_blank"` anchor, and happy-dom honors the
- * click by navigating a detached frame to the live docs page with its own
- * fetcher — so `vitest.network.setup.ts`, which guards `globalThis.fetch`, and
- * a `window.open` spy, which happy-dom's anchor handler does not call, both
- * miss it. Canceling the default action is what stops the request; the click
- * still propagates, so the component's own handler runs.
- */
 function withoutNavigation() {
   const cancel = (event: Event) => event.preventDefault()
   document.addEventListener('click', cancel, { capture: true })
@@ -122,8 +114,6 @@ describe('FreeUseNotice', () => {
       'no default planted under the signed-out key on the way to the real one',
     ).toBeNull()
 
-    // Identity and the initialized verdict settle together: authStore reports
-    // an authenticated user only once that user carries an id.
     userId.value = 'dismissed-user'
     authInitialized.value = true
     await nextTick()

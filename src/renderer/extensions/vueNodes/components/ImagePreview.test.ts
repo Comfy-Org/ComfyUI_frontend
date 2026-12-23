@@ -32,7 +32,6 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
 
-// Mock downloadFile to avoid DOM errors
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadFile: vi.fn(),
 }))
@@ -944,8 +943,6 @@ describe('ImagePreview', () => {
     expect(
       screen.queryByRole('button', { name: 'Download image' }),
     ).not.toBeInTheDocument()
-    // The report is emitted behind a diagnostic probe, so the error UI above
-    // asserts synchronously while the telemetry needs the probe to settle.
     await vi.waitFor(() =>
       expect(
         useTelemetry()?.trackImageLoadFailed,
@@ -980,10 +977,8 @@ describe('ImagePreview', () => {
     const user = userEvent.setup()
     await switchToGallery(user)
 
-    // Initially shows first image
     expect(screen.getByRole('img')).toHaveAttribute('src', defaultUrls[0])
 
-    // Click second navigation dot
     const navigationDots = screen.getAllByRole('button', {
       name: /View image/,
     })
@@ -1002,14 +997,12 @@ describe('ImagePreview', () => {
       name: /View image/,
     })
 
-    // First dot should be active
     expect(navigationDots[0]).toHaveAttribute('aria-current', 'true')
     expect(navigationDots[1]).not.toHaveAttribute('aria-current')
 
     await user.click(navigationDots[1])
     await nextTick()
 
-    // Second dot should now be active
     expect(navigationDots[0]).not.toHaveAttribute('aria-current')
     expect(navigationDots[1]).toHaveAttribute('aria-current', 'true')
   })
@@ -1030,7 +1023,6 @@ describe('ImagePreview', () => {
 
     expect(screen.getByRole('img')).toHaveAttribute('alt', 'View image 1 of 2')
 
-    // Switch to second image
     const navigationDots = screen.getAllByRole('button', {
       name: /View image/,
     })
@@ -1148,10 +1140,8 @@ describe('ImagePreview', () => {
       const user = userEvent.setup()
       await switchToGallery(user)
 
-      // Verify we're in gallery mode
       screen.getByRole('region')
 
-      // Change URLs
       await rerender({
         items: [
           outputItem('new1.png'),
@@ -1161,7 +1151,6 @@ describe('ImagePreview', () => {
       })
       await nextTick()
 
-      // Should be back in grid mode
       const gridThumbnails = screen.getAllByRole('button', {
         name: /^View image/,
       })
@@ -1291,23 +1280,19 @@ describe('ImagePreview', () => {
       })
       await switchToGallery(user)
 
-      // Simulate initial image load
       await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
       expect(
         container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
-      // Click second navigation dot to cycle
       const dots = screen.getAllByRole('button', { name: /View image/ })
       await user.click(dots[1])
       await nextTick()
 
-      // Advance past the delayed loader timeout
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
 
-      // Should NOT be in loading state since URL didn't change
       expect(
         container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
@@ -1323,24 +1308,19 @@ describe('ImagePreview', () => {
       const { container, rerender } = renderImagePreview({ items })
       void user
 
-      // Simulate image load completing
       await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
 
-      // Verify loader is hidden after load
       expect(
         container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
-      // Reassign with new array reference but same content
       await rerender({ items: items.map((item) => ({ ...item })) })
       await nextTick()
 
-      // Advance past the 250ms delayed loader timeout
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
 
-      // Loading state should NOT have been reset
       expect(
         container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
@@ -1353,21 +1333,17 @@ describe('ImagePreview', () => {
       const items = [outputItem('test.png')]
       const { container, rerender } = renderImagePreview({ items })
 
-      // Simulate image load completing
       await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
 
-      // Verify loader is hidden
       expect(
         container.querySelector('[aria-busy="true"]'),
       ).not.toBeInTheDocument()
 
       void user
-      // Change to different URL
       await rerender({ items: [outputItem('different.png')] })
       await nextTick()
 
-      // Advance past the 250ms delayed loader timeout
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
 

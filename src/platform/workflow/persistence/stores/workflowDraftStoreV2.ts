@@ -69,8 +69,6 @@ interface LoadPersistedWorkflowOptions {
 }
 
 export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
-  // In-memory cache of the index per workspace (synced with localStorage)
-  // Key is workspaceId, value is the cached index
   const indexCacheByWorkspace = ref<Record<string, DraftIndexV2>>({})
   const lineageByDraft = new Map<string, DraftLineage>()
   const pendingLineageByPath = new Map<string, DraftLineage>()
@@ -134,10 +132,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
-  /**
-   * Gets the current workspace ID fresh (not cached).
-   * This ensures operations use the correct workspace after switches.
-   */
   function currentWorkspaceId(): string {
     return scopeWithSubject(getWorkflowPersistenceScope())
   }
@@ -150,9 +144,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return `${workspaceId}:${draftKey}`
   }
 
-  /**
-   * Loads the index from localStorage or creates empty.
-   */
   function loadIndex(): DraftIndexV2 {
     if (!isDraftPayloadStoreReady()) return createEmptyIndex()
     const workspaceId = currentWorkspaceId()
@@ -215,9 +206,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     lineageByDraft.set(lineageKey(workspaceId, toKey), lineage)
   }
 
-  /**
-   * Persists the current index to localStorage.
-   */
   function persistIndex(index: DraftIndexV2): boolean {
     const workspaceId = currentWorkspaceId()
     indexCacheByWorkspace.value[workspaceId] = index
@@ -479,12 +467,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return index.entries[key]
   }
 
-  /**
-   * Approximates the UTF-8 byte size of the envelope `writePayload` actually
-   * stores. We hard-code `updatedAt: 0` rather than the real timestamp because
-   * the missing ~12 bytes are noise compared to the kilobyte-scale workflow
-   * payload this telemetry exists to measure.
-   */
   function payloadByteSize(data: string): number {
     return new TextEncoder().encode(JSON.stringify({ data, updatedAt: 0 }))
       .length
@@ -535,17 +517,11 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
-  /**
-   * Removes a draft.
-   */
   function removeDraft(path: string): void {
     pruneCurrentScopeDraft(path)
     removeLegacyDraftIfPresent(path)
   }
 
-  /**
-   * Moves a draft from one path to another (rename).
-   */
   function moveDraft(oldPath: string, newPath: string, name: string): void {
     const workspaceId = currentWorkspaceId()
     const index = ownedIndex(workspaceId, oldPath)
@@ -684,9 +660,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       writePayload(workspaceId, draftKey, { ...payload, lineage })
   }
 
-  /**
-   * Marks a draft as recently used without rewriting its payload.
-   */
   function markDraftUsed(path: string): void {
     const index = loadIndex()
     const entry = getEntryByPath(index, path)
@@ -766,9 +739,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return false
   }
 
-  /**
-   * Resets the store (clears in-memory cache for current workspace).
-   */
   function reset(): void {
     const workspaceId = currentWorkspaceId()
     delete indexCacheByWorkspace.value[workspaceId]

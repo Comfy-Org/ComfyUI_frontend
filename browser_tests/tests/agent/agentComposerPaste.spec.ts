@@ -8,8 +8,6 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 
-// Minimal node used only to prove the clipboard leak; the bug is not
-// specific to any node type.
 const COMPOSER_PASTE_NODE_DEF: ComfyNodeDef = {
   name: 'ComposerPasteTestNode',
   display_name: 'Composer paste test node',
@@ -54,8 +52,6 @@ test(
     )
     await bootAgentApp(page, true, { objectInfo: 'server' })
 
-    // Load a single node onto the canvas before opening the agent panel, so
-    // there is no "discard unsaved changes?" prompt to dismiss.
     await page.locator('#comfy-file-input').setInputFiles({
       name: 'composer-paste-repro.json',
       mimeType: 'application/json',
@@ -66,7 +62,6 @@ test(
       page.evaluate(() => window.app!.graph.nodes.length)
     await expect.poll(getNodeCount).toBe(1)
 
-    // Copy the node with the real canvas shortcut, the same as a user would.
     await page.evaluate(() => {
       const [node] = window.app!.graph.nodes
       window.app!.canvas.centerOnNode(node)
@@ -88,8 +83,6 @@ test(
     )
     await composer.press('ControlOrMeta+v')
 
-    // The text itself lands correctly - this part of the bug report is not
-    // in dispute.
     await expect(composer).toHaveText(pastedText)
 
     await page.screenshot({

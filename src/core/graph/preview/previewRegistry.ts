@@ -1,4 +1,3 @@
-/** A node output's preview as plain data: an image, or a recipe over one. */
 export type PreviewValue =
   | { readonly kind: 'image'; readonly urls: readonly string[] }
   | {
@@ -13,14 +12,12 @@ export type PreviewValue =
       readonly overlay: PreviewValue
     }
 
-/** What a preview function may read: its inputs' previews, its widget values, and images its widgets show. */
 interface PreviewContext {
   input(name: string): PreviewValue | undefined
   widget(name: string): unknown
   widgetPreview(name: string): PreviewValue | undefined
 }
 
-/** Derives one output's preview purely from its node's inputs and widgets. */
 export type PreviewFunction = (
   context: PreviewContext,
 ) => PreviewValue | undefined
@@ -83,7 +80,6 @@ function paintedImage({
   return base && overlay ? { kind: 'composite', base, overlay } : base
 }
 
-/** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
   outputName: string,
@@ -91,7 +87,6 @@ export function previewFunctionFor(
   return previewFunctions.get(nodeType)?.[outputName]
 }
 
-/** The image a recipe starts from: a filter's source, or a composite's base. */
 export function sourceImage(
   value: Exclude<PreviewValue, { kind: 'image' }>,
 ): PreviewValue {

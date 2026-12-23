@@ -15,13 +15,9 @@ export interface OptionFilterWithValue<T, O = string> {
 
 export class OptionFilter<T, O = string> {
   public readonly optionSearch: RankedSearch<O>
-  /** The unique identifier for the filter. */
   public readonly id: string
-  /** The name of the filter for display purposes. */
   public readonly name: string
-  /** The sequence of characters to invoke the filter. */
   public readonly invokeSequence: string
-  /** A function that returns the options for the filter. */
   public readonly getItemOptions: (item: T) => O[]
 
   constructor(
@@ -70,7 +66,6 @@ export class OptionFilter<T, O = string> {
     if (typeof value !== 'string' || !value.includes(','))
       return options.includes(value)
     const values = value.split(',')
-    //Alas, typescript doesn't understand string satisfies O
     return values.some((v) => options.includes(v as O))
   }
 }
@@ -127,7 +122,6 @@ function spanScore(item: string, start: number, end: number): number {
   return end - start + end * 0.5 + item.length * 0.5
 }
 
-/** Rank tier of each way a query can match a field, lower first, and the tier penalty for deprecated nodes. */
 export const defaultRankWeights = {
   exact: 0,
   prefix: 1,
@@ -141,7 +135,6 @@ export const defaultRankWeights = {
 
 export type RankWeights = typeof defaultRankWeights
 
-/** Tier of a field the query does not match; tuned tiers stay below it. */
 export const unmatchedTier = 9
 
 type RankReason = Exclude<keyof RankWeights, 'deprecated'> | 'unmatched'
@@ -200,7 +193,6 @@ function rankText(
   return ranked('unmatched', 0, 0, lengthPenalty)
 }
 
-/** Scores how closely `item` matches `query`, lower first: tier, then position, length and length difference. */
 export function rankScore(
   query: string,
   item: string,
@@ -209,7 +201,6 @@ export function rankScore(
   return rankText(toRankQuery(query), toRankText(item), weights).score
 }
 
-/** Orders rank scores by their first differing value, then by length. */
 export function compareRankScores(a: RankScore, b: RankScore): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++)
     if (a[i] !== b[i]) return a[i] - b[i]
@@ -248,17 +239,14 @@ function rankItem(
   return { ...best, deprecated, score: [tier, ...tieBreaks, ...rest] }
 }
 
-/** How a search result ranked: its full score, compared value by value, and why it scored that way. */
 export interface RankedResult<T> extends ItemRank {
   item: T
   match: TermMatch
 }
 
-/** Searches `data` with the shared term matcher, optionally ranking results by match quality instead of keeping data order. */
 export class RankedSearch<T> {
   public readonly data: T[]
   public readonly search: (query: string, limit?: number) => T[]
-  /** Ranks like advanced scoring does, reporting each result's score and why it scored that way. */
   public readonly explain: (query: string, limit?: number) => RankedResult<T>[]
 
   constructor(
@@ -273,7 +261,6 @@ export class RankedSearch<T> {
       keys?: readonly (keyof T)[]
       advancedScoring?: boolean
       approximate?: boolean
-      /** Created once per search; ranks items lower first among equally matching ones. */
       tieBreaker?: () => (item: T) => number
       weights?: RankWeights
     } = {},

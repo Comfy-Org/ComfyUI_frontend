@@ -7,12 +7,6 @@ import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-/**
- * The `?topup=1` deep link opens the credit top-up dialog on app load, gated
- * to users who can top up (personal users and team owners). Drives a raw
- * `page` so the cloud app boots against fully mocked endpoints, like the
- * pricing-table deep-link spec.
- */
 const topUpDialog = (page: Page) => page.getByTestId('add-credits-dialog')
 
 test.describe('Top-up deep link', { tag: '@cloud' }, () => {
@@ -106,10 +100,6 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
 
     await page.goto(`${APP_URL}/?topup=1`)
 
-    // The loader strips the param for everyone before the eligibility gate, so
-    // waiting for the clean URL is a real "loader ran" signal. window.app's
-    // extensionManager is assigned in App.vue setup, long before the loader
-    // runs at the tail of GraphCanvas onMounted, so it would resolve too early.
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
       timeout: 45_000,
     })

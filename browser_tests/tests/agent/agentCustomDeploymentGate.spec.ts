@@ -2,11 +2,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { DEPLOYMENT_LISTING } from '@e2e/fixtures/data/deploymentListing'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { bootCloudWithBuilds } from '@e2e/fixtures/utils/customBuildOfferCloud'
-/**
- * Source: https://linear.app/comfyorg/issue/PM-2802 — Comfy Agent is offered
- * on a Cloud editor booted on a workspace's custom deployment (Custom Build),
- * where it is not implemented yet. Hide it there; keep it on Comfy Cloud.
- */
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 

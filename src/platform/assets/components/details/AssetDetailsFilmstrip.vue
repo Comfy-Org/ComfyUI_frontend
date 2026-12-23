@@ -133,7 +133,6 @@ const strip = useTemplateRef('strip')
 const currentId = computed(() => assets[index]?.id)
 
 const edges = ref({ start: false, end: false })
-// lint-allow design.color-semantic-only: a mask reads only alpha, so this is the opaque stop, not a visible color
 const OPAQUE = '#000'
 const edgeFade = computed(() => {
   const start = edges.value.start ? 'transparent' : OPAQUE

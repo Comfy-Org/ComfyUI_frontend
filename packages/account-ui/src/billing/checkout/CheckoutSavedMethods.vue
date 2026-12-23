@@ -39,12 +39,6 @@
 <script setup lang="ts">
 import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-/**
- * The saved payment methods standing in for the card form. One method shows
- * a Change affordance; two or more become a picker whose last option adds a
- * new method. Cards carry brand + last4; Alipay is a linked account with
- * neither.
- */
 import { computed } from 'vue'
 
 import CheckoutButton from './CheckoutButton.vue'

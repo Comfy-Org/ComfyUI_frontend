@@ -3,7 +3,6 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator, Page } from '@playwright/test'
 
-/** Drives a node's appearance the way a user does: toolbox color, menu shape. */
 export class NodeAppearanceEditor {
   private readonly contextMenu: ContextMenu
   private readonly vueNodes: VueNodeHelpers
@@ -29,7 +28,6 @@ export class NodeAppearanceEditor {
     )
   }
 
-  /** Dispatched, not clicked: the agent panel's overlay covers the toolbox. */
   async recolourRed(nodeId: number | string): Promise<void> {
     await this.vueNodes.selectNode(String(nodeId))
     await this.page

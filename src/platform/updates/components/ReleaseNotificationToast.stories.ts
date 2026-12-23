@@ -5,7 +5,6 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 
 import ReleaseNotificationToast from './ReleaseNotificationToast.vue'
 
-// Mock release data with realistic CMS content
 const mockReleases: ReleaseNote[] = [
   {
     id: 1,
@@ -82,31 +81,22 @@ const meta: Meta<StoryArgs> = {
   },
   decorators: [
     (_, context) => {
-      // Set up the store with mock data for this story
       const releaseStore = useReleaseStore()
 
-      // Patch store state directly for Storybook
       releaseStore.$patch({
         releases: [context.args.releaseData],
       })
-      // Override shouldShowToast getter for Storybook
       Object.defineProperty(releaseStore, 'shouldShowToast', {
         get: () => true,
         configurable: true,
       })
-      // Override recentRelease getter for Storybook
       Object.defineProperty(releaseStore, 'recentRelease', {
         get: () => context.args.releaseData,
         configurable: true,
       })
 
-      // Mock the store methods to prevent errors
-      releaseStore.handleSkipRelease = async () => {
-        // Mock implementation for Storybook
-      }
-      releaseStore.handleShowChangelog = async () => {
-        // Mock implementation for Storybook
-      }
+      releaseStore.handleSkipRelease = async () => {}
+      releaseStore.handleShowChangelog = async () => {}
 
       return {
         template: `

@@ -25,7 +25,6 @@ describe('minimapDecorationRegistry', () => {
     const outgoing = registerMinimapDecorationLayer('test.takeover')
     outgoing.replace([{ target: { ...scopeA, nodeId: toNodeId('1') } }])
 
-    // A replacement producer sets up before the outgoing one has torn down.
     const incoming = registerMinimapDecorationLayer('test.takeover')
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -35,8 +34,6 @@ describe('minimapDecorationRegistry', () => {
     )
     expect(getMinimapDecorations(scopeA)).toEqual([])
 
-    // The replaced producer is inert, and tearing it down must not take the
-    // replacement's layer with it.
     outgoing.replace([{ target: { ...scopeA, nodeId: toNodeId('9') } }])
     outgoing.dispose()
     incoming.replace([{ target: { ...scopeA, nodeId: toNodeId('2') } }])

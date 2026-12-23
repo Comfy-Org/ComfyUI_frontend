@@ -22,7 +22,6 @@ export interface BillingBannerText {
   readonly body: string
 }
 
-/** One Billing tab banner as the host resolved it: text, offered action, dismiss key. */
 export type BillingBannerView = BillingBannerText &
   (
     | {
@@ -80,7 +79,6 @@ export type BillingBannerView = BillingBannerText &
 
 export type BillingBannerKind = BillingBannerView['kind']
 
-/** Host-translated strings for the Billing tab banners. */
 export interface BillingBannerCopy {
   readonly dismiss: string
   readonly actions: Readonly<Record<BillingBannerAction, string>>
@@ -104,7 +102,6 @@ interface BillingBannerLook {
   dismissKey: string | null
 }
 
-/** The banner view for a served plan checkout state. */
 export function planCheckoutBannerView(
   banner: PlanCheckoutBanner,
   copy: BillingBannerCopy,
@@ -130,7 +127,6 @@ export function planCheckoutBannerView(
   }
 }
 
-/** The banner view for a served top-up checkout; Add credits only when the caller can top up. */
 export function topupCheckoutBannerView(
   banner: TopupCheckoutBanner,
   copy: BillingBannerCopy,
@@ -157,7 +153,6 @@ export function topupCheckoutBannerView(
   }
 }
 
-/** How a banner view renders: tone, shell size, action and dismissal. */
 export function billingBannerLook(view: BillingBannerView): BillingBannerLook {
   switch (view.kind) {
     case 'paused':
@@ -227,14 +222,12 @@ const CREDIT_KINDS: ReadonlySet<BillingBannerKind> = new Set([
   'credit',
 ])
 
-/** Whether a shown paused, checkout or plan-not-started banner hides the credit banners. */
 export function suppressesCreditBanners(
   kinds: readonly BillingBannerKind[],
 ): boolean {
   return kinds.some((kind) => CREDIT_SUPPRESSORS.has(kind))
 }
 
-/** The Billing tab banner stack: fixed order, credit banners hidden behind a paused or checkout banner, plan-not-started behind a plan checkout. */
 export function selectBillingBanners(
   views: readonly BillingBannerView[],
 ): BillingBannerView[] {

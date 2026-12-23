@@ -49,9 +49,6 @@ test.describe(
         const queuePanel = new QueuePanel(page)
         await queuePanel.open()
         await expect(queuePanel.jobRow(jobId)).toBeVisible()
-        // Nothing asked the server to stop the job. The recorder is proven
-        // non-vacuous by a positive control, so an empty list is a real
-        // observation rather than an unrouted request.
         expect(execution.jobCancelRequests()).toEqual([])
       })
     })

@@ -9,11 +9,6 @@ interface AutoModeRunApprovalsOptions {
   approve: (askId: string) => void
 }
 
-/**
- * Answers run-approval cards with "run" once the user saves plain Auto in
- * this session, until the effective mode leaves Auto. Each ask is answered at
- * most once.
- */
 export function useAutoModeRunApprovals({
   mode,
   onUserSaved,

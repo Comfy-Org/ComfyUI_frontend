@@ -173,7 +173,6 @@ import type { SwapNodeGroup } from '@/platform/workflowErrors/panel/useErrorGrou
 
 const { group, highlighted } = defineProps<{
   group: SwapNodeGroup
-  /** Emphasize the header row (group containing the canvas selection). */
   highlighted?: boolean
 }>()
 

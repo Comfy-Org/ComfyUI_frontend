@@ -30,7 +30,6 @@ const isSearching = ref(false)
 const collapseMap = reactive<Record<string, boolean>>({})
 
 function isSectionCollapsed(nodeId: NodeId): boolean {
-  // Defaults to collapsed when not explicitly set by the user
   return collapseMap[nodeId] ?? true
 }
 

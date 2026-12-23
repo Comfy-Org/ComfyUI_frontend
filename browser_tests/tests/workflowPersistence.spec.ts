@@ -64,7 +64,6 @@ const makeActivePathStale = async (
   staleWorkflowName: string,
   activeWorkflowName: string,
 ) => {
-  // Intentionally desync ActivePath from OpenPaths to exercise stale pointer recovery.
   await comfyPage.page.evaluate(
     ([staleName, activeName]) => {
       const findStorageKey = (prefix: string) => {
@@ -683,7 +682,6 @@ test.describe('Workflow Persistence', () => {
     )
     const nodeId = String(firstNode.id)
 
-    // Simulate node outputs as if execution completed
     await comfyPage.page.evaluate((id) => {
       const outputStore = window.app!.nodeOutputs
       outputStore[id] = {
@@ -691,7 +689,6 @@ test.describe('Workflow Persistence', () => {
       }
     }, nodeId)
 
-    // Trigger changeTracker to capture current state including outputs
     await comfyPage.page.evaluate(() => {
       const em = window.app!.extensionManager as unknown as Record<
         string,
@@ -746,8 +743,6 @@ test.describe('Workflow Persistence', () => {
 
     await comfyPage.menu.topbar.saveWorkflow('widget-state-test')
 
-    // Read widget values via page.evaluate — these are internal LiteGraph
-    // state not exposed through DOM
     const widgetValuesBefore = await getWidgetValueSnapshot(comfyPage)
 
     expect(Object.keys(widgetValuesBefore).length).toBeGreaterThan(0)
@@ -782,7 +777,6 @@ test.describe('Workflow Persistence', () => {
     }, apiWorkflow)
     await comfyPage.nextFrame()
 
-    // Known nodes and an error-marked placeholder for the unknown node load.
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(3)
 
     const getNodes = () =>
@@ -925,11 +919,9 @@ test.describe('Workflow Persistence', () => {
     const nameA = `test-A-${suffix}`
     const nameB = `test-B-${suffix}`
 
-    // Save the default workflow as A
     await comfyPage.menu.topbar.saveWorkflow(nameA)
     const nodeCountA = await comfyPage.nodeOps.getNodeCount()
 
-    // Create B: duplicate, add a node, then save (unmodified after save)
     await comfyPage.command.executeCommand('Comfy.DuplicateWorkflow')
 
     await comfyPage.page.evaluate(() => {
@@ -943,27 +935,22 @@ test.describe('Workflow Persistence', () => {
       .toBe(nodeCountA + 1)
     const nodeCountB = await comfyPage.nodeOps.getNodeCount()
 
-    // Switch to A (making B inactive and unmodified)
     await comfyPage.menu.topbar.getWorkflowTab(nameA).click()
     await comfyPage.workflow.waitForWorkflowIdle()
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Close inactive B via middle-click — no save dialog expected
     await comfyPage.menu.topbar.getWorkflowTab(nameB).click({
       button: 'middle',
     })
     await comfyPage.nextFrame()
 
-    // A should still have its own content
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Reopen B from saved list
     const workflowsTab = comfyPage.menu.workflowsTab
     await workflowsTab.open()
     await workflowsTab.getPersistedItem(nameB).dblclick()
     await comfyPage.workflow.waitForWorkflowIdle()
 
-    // B should have its original content, not A's
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountB)
   })
 
@@ -1357,15 +1344,12 @@ test.describe('Workflow Persistence', () => {
     const nameA = `test-A-${suffix}`
     const nameB = `test-B-${suffix}`
 
-    // Save the default workflow as A
     await comfyPage.menu.topbar.saveWorkflow(nameA)
     const nodeCountA = await comfyPage.nodeOps.getNodeCount()
 
-    // Create B: duplicate and save
     await comfyPage.command.executeCommand('Comfy.DuplicateWorkflow')
     await comfyPage.menu.topbar.saveWorkflow(nameB)
 
-    // Add a Note node in B to mark it as modified
     await comfyPage.page.evaluate(() => {
       window.app!.graph.add(window.LiteGraph!.createNode('Note', undefined, {}))
     })
@@ -1376,7 +1360,6 @@ test.describe('Workflow Persistence', () => {
       .toBe(nodeCountA + 1)
     const nodeCountB = await comfyPage.nodeOps.getNodeCount()
 
-    // Trigger captureCanvasState so isModified is set
     await comfyPage.page.evaluate(() => {
       const em = window.app!.extensionManager as unknown as Record<
         string,
@@ -1385,33 +1368,27 @@ test.describe('Workflow Persistence', () => {
       em.workflow.activeWorkflow?.changeTracker.captureCanvasState()
     })
 
-    // Switch to A via topbar tab (making B inactive)
     await comfyPage.menu.topbar.getWorkflowTab(nameA).click()
     await comfyPage.workflow.waitForWorkflowIdle()
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Close inactive B tab via middle-click — triggers "Save before closing?"
     await comfyPage.menu.topbar.getWorkflowTab(nameB).click({
       button: 'middle',
     })
 
-    // Click "Save" in the dirty close dialog
     const saveButton = comfyPage.page.getByRole('button', { name: 'Save' })
     await saveButton.waitFor({ state: 'visible' })
     await saveButton.click()
     await comfyPage.workflow.waitForWorkflowIdle()
     await comfyPage.nextFrame()
 
-    // Verify we're still on A with A's content
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Re-open B from sidebar saved list
     const workflowsTab = comfyPage.menu.workflowsTab
     await workflowsTab.open()
     await workflowsTab.getPersistedItem(nameB).dblclick()
     await comfyPage.workflow.waitForWorkflowIdle()
 
-    // B should have the extra Note node we added, not A's node count
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountB)
   })
 
@@ -1433,11 +1410,9 @@ test.describe('Workflow Persistence', () => {
     const nameA = `test-A-${suffix}`
     const nameB = `test-B-${suffix}`
 
-    // Save the default workflow as A
     await comfyPage.menu.topbar.saveWorkflow(nameA)
     const nodeCountA = await comfyPage.nodeOps.getNodeCount()
 
-    // Create B as an unsaved workflow with a Note node
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
     await comfyPage.page.evaluate(() => {
@@ -1445,7 +1420,6 @@ test.describe('Workflow Persistence', () => {
     })
     await comfyPage.nextFrame()
 
-    // Trigger captureCanvasState so isModified is set
     await comfyPage.page.evaluate(() => {
       const em = window.app!.extensionManager as unknown as Record<
         string,
@@ -1456,20 +1430,16 @@ test.describe('Workflow Persistence', () => {
 
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
 
-    // Switch to A via topbar tab (making unsaved B inactive)
     await comfyPage.menu.topbar.getWorkflowTab(nameA).click()
     await comfyPage.workflow.waitForWorkflowIdle()
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Close inactive unsaved B tab — triggers "Save before closing?"
     await comfyPage.menu.topbar
       .getWorkflowTab('Unsaved Workflow')
       .click({ button: 'middle' })
 
-    // Click "Save" in the dirty close dialog
     await comfyPage.confirmDialog.click('save')
 
-    // Fill in the filename dialog
     const saveDialog = comfyPage.menu.topbar.getSaveDialog()
     await saveDialog.waitFor({ state: 'visible' })
     await saveDialog.fill(nameB)
@@ -1477,16 +1447,13 @@ test.describe('Workflow Persistence', () => {
     await comfyPage.workflow.waitForWorkflowIdle()
     await comfyPage.nextFrame()
 
-    // Verify we're still on A with A's content
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(nodeCountA)
 
-    // Re-open B from sidebar saved list
     const workflowsTab = comfyPage.menu.workflowsTab
     await workflowsTab.open()
     await workflowsTab.getPersistedItem(nameB).dblclick()
     await comfyPage.workflow.waitForWorkflowIdle()
 
-    // B should have 1 node (the Note), not A's node count
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
   })
 
@@ -1506,7 +1473,7 @@ test.describe('Workflow Persistence', () => {
       )
     })
 
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
+    // oxlint-disable-next-line comfy/no-comfy-page-setup-call
     await comfyPage.setup({ clearStorage: false })
     await comfyPage.nextFrame()
 

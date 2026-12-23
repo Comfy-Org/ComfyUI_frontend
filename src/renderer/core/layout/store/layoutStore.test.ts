@@ -26,10 +26,8 @@ const GRAPH = createUuidv4()
 
 describe('layoutStore CRDT operations', () => {
   beforeEach(() => {
-    // Clear the store before each test
     layoutStore.resetForTests()
   })
-  // Helper to create test node data
   const createTestNode = (id: NodeId): NodeLayout => ({
     id,
     position: { x: 100, y: 100 },
@@ -43,7 +41,6 @@ describe('layoutStore CRDT operations', () => {
     const nodeId = toNodeId('test-node-1')
     const layout = createTestNode(nodeId)
 
-    // Create node
     layoutStore.applyOperation({
       type: 'createNode',
       graphId: GRAPH,
@@ -54,7 +51,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Retrieve node
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
     expect(nodeRef.value).toEqual(layout)
   })
@@ -70,7 +66,6 @@ describe('layoutStore CRDT operations', () => {
     const nodeId = toNodeId('test-node-2')
     const layout = createTestNode(nodeId)
 
-    // Create node first
     layoutStore.applyOperation({
       type: 'createNode',
       graphId: GRAPH,
@@ -81,7 +76,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Move node
     const newPosition = { x: 200, y: 300 }
     layoutStore.applyOperation({
       type: 'moveNode',
@@ -93,7 +87,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Verify position updated
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
     expect(nodeRef.value?.position).toEqual(newPosition)
   })
@@ -102,7 +95,6 @@ describe('layoutStore CRDT operations', () => {
     const nodeId = toNodeId('test-node-3')
     const layout = createTestNode(nodeId)
 
-    // Create node
     layoutStore.applyOperation({
       type: 'createNode',
       graphId: GRAPH,
@@ -113,7 +105,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Resize node
     const newSize = { width: 300, height: 150 }
     layoutStore.applyOperation({
       type: 'resizeNode',
@@ -125,7 +116,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Verify size updated
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
     expect(nodeRef.value?.size).toEqual(newSize)
   })
@@ -134,7 +124,6 @@ describe('layoutStore CRDT operations', () => {
     const nodeId = toNodeId('test-node-4')
     const layout = createTestNode(nodeId)
 
-    // Create node
     layoutStore.applyOperation({
       type: 'createNode',
       graphId: GRAPH,
@@ -145,7 +134,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Delete node
     layoutStore.applyOperation({
       type: 'deleteNode',
       graphId: GRAPH,
@@ -155,7 +143,6 @@ describe('layoutStore CRDT operations', () => {
       actor: 'test',
     })
 
-    // Verify node deleted
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
     expect(nodeRef.value).toBeNull()
   })
@@ -177,7 +164,6 @@ describe('layoutStore CRDT operations', () => {
       })
     }
 
-    // onChange notifications are deferred to a microtask.
     await vi.waitFor(() => {
       expect(changes.length).toBe(2)
     })
@@ -528,7 +514,6 @@ describe('layoutStore CRDT operations', () => {
       source: LayoutSource.Vue,
     })
 
-    // onChange notifications are deferred to a microtask.
     await vi.waitFor(() => {
       expect(changes.length).toBeGreaterThan(0)
       const lastChange = changes[changes.length - 1]

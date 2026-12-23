@@ -28,7 +28,6 @@ export class AgentWorkflowChatsMock {
     },
   ) {}
 
-  /** `offset` of every `/api/workflows` listing request, in order. */
   readonly workflowListOffsets: number[] = []
 
   async route(page: Page): Promise<void> {

@@ -26,7 +26,7 @@ const readNullTerminatedString = (
   const str = new TextDecoder('utf-8').decode(
     new Uint8Array(dataView.buffer, dataView.byteOffset + start, length),
   )
-  return { str, length: length + 1 } // Include null terminator
+  return { str, length: length + 1 }
 }
 
 const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
@@ -66,7 +66,7 @@ const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
     ).str
 
     return {
-      box_header: { size: 0, type: 'infe' }, // Size is dynamic
+      box_header: { size: 0, type: 'infe' },
       version,
       flags,
       item_ID,
@@ -147,13 +147,13 @@ const parseIlocBox = (
     offset += version < 2 ? 2 : 4
 
     if (version === 1 || version === 2) {
-      offset += 2 // construction_method
+      offset += 2
     }
 
     const data_reference_index = dataView.getUint16(offset)
     offset += 2
 
-    const base_offset = base_offset_size > 0 ? dataView.getUint32(offset) : 0 // Simplified
+    const base_offset = base_offset_size > 0 ? dataView.getUint32(offset) : 0
     offset += base_offset_size
 
     const extent_count = dataView.getUint16(offset)
@@ -164,9 +164,9 @@ const parseIlocBox = (
       if ((version === 1 || version === 2) && index_size > 0) {
         offset += index_size
       }
-      const extent_offset = dataView.getUint32(offset) // Simplified
+      const extent_offset = dataView.getUint32(offset)
       offset += offset_size
-      const extent_length = dataView.getUint32(offset) // Simplified
+      const extent_length = dataView.getUint32(offset)
       offset += length_size
       extents.push({ extent_offset, extent_length })
     }
@@ -232,7 +232,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
   const metaBox = findBox(dataView, 0, dataView.byteLength, 'meta')
   if (!metaBox) return {}
 
-  const metaBoxContentStart = metaBox.start + 4 // Skip version and flags
+  const metaBoxContentStart = metaBox.start + 4
 
   const iinfBoxRange = findBox(
     dataView,
@@ -269,11 +269,11 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
       (itemData[i] === 0x4d &&
         itemData[i + 1] === 0x4d &&
         itemData[i + 2] === 0x00 &&
-        itemData[i + 3] === 0x2a) || // MM*
+        itemData[i + 3] === 0x2a) ||
       (itemData[i] === 0x49 &&
         itemData[i + 1] === 0x49 &&
         itemData[i + 2] === 0x2a &&
-        itemData[i + 3] === 0x00) // II*
+        itemData[i + 3] === 0x00)
     ) {
       tiffHeaderOffset = i
       break
@@ -331,10 +331,8 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
 }
 
 function parseExifData(exifData: Uint8Array) {
-  // Check for the correct TIFF header (0x4949 for little-endian or 0x4D4D for big-endian)
   const isLittleEndian = String.fromCharCode(...exifData.slice(0, 2)) === 'II'
 
-  // Function to read 16-bit and 32-bit integers from binary data
   function readInt(
     offset: number,
     isLittleEndian: boolean,
@@ -353,7 +351,6 @@ function parseExifData(exifData: Uint8Array) {
     )
   }
 
-  // Read the offset to the first IFD (Image File Directory)
   const ifdOffset = readInt(4, isLittleEndian, 4)
 
   function parseIFD(offset: number) {
@@ -367,10 +364,8 @@ function parseExifData(exifData: Uint8Array) {
       const numValues = readInt(entryOffset + 4, isLittleEndian, 4)
       const valueOffset = readInt(entryOffset + 8, isLittleEndian, 4)
 
-      // Read the value(s) based on the data type
       let value
       if (type === 2) {
-        // ASCII string
         value = new TextDecoder('utf-8').decode(
           exifData.subarray(valueOffset, valueOffset + numValues - 1),
         )
@@ -382,7 +377,6 @@ function parseExifData(exifData: Uint8Array) {
     return result
   }
 
-  // Parse the first IFD
   const ifdData = parseIFD(ifdOffset)
   return ifdData
 }

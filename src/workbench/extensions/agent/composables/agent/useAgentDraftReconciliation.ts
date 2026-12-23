@@ -20,14 +20,6 @@ interface AgentDraftReconciliationOptions {
   cancelUpload: (id: string) => void
 }
 
-/**
- * Keeps composer drafts and pending-send resources with the chat they belong
- * to: blank-to-thread rekeying, provisional titles, transcript and pending-send
- * reconciliation, retained asset handoff, and blank-chat transitions.
- *
- * Durable state stays in the composer and conversation stores; this owns the
- * subscriptions that stitch their events together and the provisional titles.
- */
 export function useAgentDraftReconciliation({
   threadId,
   rekeySavingReference,
@@ -166,10 +158,6 @@ export function useAgentDraftReconciliation({
       )
   }
 
-  /**
-   * Follows chat, tab and draft-key changes so the composer restores each
-   * chat's draft, including a new chat that replaces a pending one on a tab.
-   */
   function trackDraftThread(): void {
     watch(
       [threadId, activeBlankChatTabPath, chatDrafts.draftKey],

@@ -1,12 +1,5 @@
 import type { Settings } from './types'
 
-/**
- * The Left Mouse Click Behavior and Mouse Wheel Scroll values each Navigation
- * Mode preset stands for.
- *
- * `custom` is deliberately absent: it means "the overrides are whatever the
- * user set", so there is no pair to apply or to restore from it.
- */
 export const CANVAS_NAVIGATION_PRESETS: Record<
   string,
   Partial<Settings> | undefined

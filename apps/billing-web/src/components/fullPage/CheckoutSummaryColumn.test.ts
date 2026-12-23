@@ -46,7 +46,6 @@ function renderColumn(ledger?: SummaryLedger) {
   })
 }
 
-/** The rendered landmarks and every divider (`---`), in page order. */
 function ledgerOutline(): string[] {
   const nodes = [
     ...screen.getAllByRole('separator'),

@@ -4,18 +4,15 @@ import type {
   AgentSkillPublishRequest,
 } from '@comfyorg/ingest-types'
 
-/** The list route returns the user's packs with their full instruction bodies. */
 export type SkillPack = AgentSkill
 
 export type BuiltinSkill = AgentBuiltinSkill
 
 export type SkillPackPublishRequest = AgentSkillPublishRequest
 
-/** `maxLength` from the spec, counted in code points as JSON Schema defines it. */
 export const MAX_DESCRIPTION_CODE_POINTS = 1024
 export const MAX_NAME_LENGTH = 64
 
-/** All-dot names are excluded because clients normalize `.` and `..` paths. */
 export const PACK_NAME_PATTERN = /^[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$/
 
 export const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]/u

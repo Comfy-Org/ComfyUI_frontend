@@ -6,9 +6,6 @@ import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightF
 import { useApp } from '@/scripts/appInstance'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
-/**
- * Composable for handling node information and utility operations
- */
 export function useSelectedNodeActions() {
   const { getSelectedNodes, getSelectedNodesShallow, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()

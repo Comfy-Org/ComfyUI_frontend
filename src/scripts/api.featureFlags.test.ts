@@ -20,9 +20,8 @@ describe('API Feature Flags', () => {
   const wsEventHandlers: { [key: string]: (event: unknown) => void } = {}
 
   beforeEach(() => {
-    // Mock WebSocket
     mockWebSocket = {
-      readyState: 1, // WebSocket.OPEN
+      readyState: 1,
       send: vi.fn(),
       close: vi.fn(),
       addEventListener: vi.fn(
@@ -33,18 +32,15 @@ describe('API Feature Flags', () => {
       removeEventListener: vi.fn(),
     }
 
-    // Mock WebSocket constructor
     webSocketConstructor = vi.fn(function (this: WebSocket) {
       Object.assign(this, mockWebSocket)
     })
     vi.stubGlobal('WebSocket', webSocketConstructor)
 
-    // Reset API state
     api.socket = null
     api.serverFeatureFlags.value = {}
     api.serverFeatureFlagsSettled.value = false
 
-    // Mock getClientFeatureFlags to return test feature flags
     vi.spyOn(api, 'getClientFeatureFlags').mockReturnValue({
       supports_preview_metadata: true,
       api_version: '1.0.0',
@@ -92,13 +88,10 @@ describe('API Feature Flags', () => {
     })
 
     it('should send client feature flags as first message on connection', async () => {
-      // Initialize API connection
       const initPromise = api.init()
 
-      // Simulate connection open
       wsEventHandlers['open'](new Event('open'))
 
-      // Check that feature flags were sent as first message
       expect(mockWebSocket.send).toHaveBeenCalledTimes(1)
       const sentMessage = JSON.parse(mockWebSocket.send.mock.calls[0][0])
       expect(sentMessage).toEqual({
@@ -110,7 +103,6 @@ describe('API Feature Flags', () => {
         },
       })
 
-      // Simulate server response with status message
       wsEventHandlers['message']({
         data: JSON.stringify({
           type: 'status',
@@ -121,7 +113,6 @@ describe('API Feature Flags', () => {
         }),
       })
 
-      // Simulate server feature flags response
       wsEventHandlers['message']({
         data: JSON.stringify({
           type: 'feature_flags',
@@ -138,7 +129,6 @@ describe('API Feature Flags', () => {
 
       await initPromise
 
-      // Check that server features were stored
       expect(api.serverFeatureFlags.value).toEqual({
         supports_preview_metadata: true,
         async_execution: true,
@@ -295,16 +285,12 @@ describe('API Feature Flags', () => {
     })
 
     it('should handle server without feature flags support', async () => {
-      // Initialize API connection
       const initPromise = api.init()
 
-      // Simulate connection open
       wsEventHandlers['open'](new Event('open'))
 
-      // Clear the send mock to reset
       mockWebSocket.send.mockClear()
 
-      // Simulate server response with status but no feature flags
       wsEventHandlers['message']({
         data: JSON.stringify({
           type: 'status',
@@ -315,7 +301,6 @@ describe('API Feature Flags', () => {
         }),
       })
 
-      // Simulate some other message (not feature flags)
       wsEventHandlers['message']({
         data: JSON.stringify({
           type: 'execution_start',
@@ -327,7 +312,6 @@ describe('API Feature Flags', () => {
 
       await vi.advanceTimersByTimeAsync(5_000)
 
-      // Server features should remain empty
       expect(api.serverFeatureFlags.value).toEqual({})
       expect(api.serverFeatureFlagsSettled.value).toBe(true)
     })
@@ -361,7 +345,6 @@ describe('API Feature Flags', () => {
 
   describe('Feature checking methods', () => {
     beforeEach(() => {
-      // Set up some test features
       api.serverFeatureFlags.value = {
         supports_preview_metadata: true,
         async_execution: false,
@@ -387,7 +370,6 @@ describe('API Feature Flags', () => {
 
   describe('Client feature flags configuration', () => {
     it('should use mocked client feature flags', () => {
-      // Verify mocked flags are returned
       const clientFlags = api.getClientFeatureFlags()
       expect(clientFlags).toEqual({
         supports_preview_metadata: true,
@@ -397,20 +379,15 @@ describe('API Feature Flags', () => {
     })
 
     it('should return a copy of client feature flags', () => {
-      // Temporarily restore the real implementation for this test
       vi.mocked(api.getClientFeatureFlags).mockRestore()
 
-      // Verify that modifications to returned object don't affect original
       const clientFlags1 = api.getClientFeatureFlags()
       const clientFlags2 = api.getClientFeatureFlags()
 
-      // Should be different objects
       expect(clientFlags1).not.toBe(clientFlags2)
 
-      // But with same content
       expect(clientFlags1).toEqual(clientFlags2)
 
-      // Modifying one should not affect the other
       clientFlags1.test_flag = true
       expect(api.getClientFeatureFlags()).not.toHaveProperty('test_flag')
     })
@@ -418,11 +395,9 @@ describe('API Feature Flags', () => {
 
   describe('Integration with preview messages', () => {
     it('should affect preview message handling based on feature support', () => {
-      // Test with metadata support
       api.serverFeatureFlags.value = { supports_preview_metadata: true }
       expect(api.serverSupportsFeature('supports_preview_metadata')).toBe(true)
 
-      // Test without metadata support
       api.serverFeatureFlags.value = {}
       expect(api.serverSupportsFeature('supports_preview_metadata')).toBe(false)
     })
@@ -445,10 +420,6 @@ describe('API Feature Flags', () => {
   })
 
   describe('progress_text binary message parsing', () => {
-    /**
-     * Build a legacy progress_text binary message:
-     * [4B event_type=3][4B node_id_len][node_id_bytes][text_bytes]
-     */
     function buildLegacyProgressText(
       nodeId: string,
       text: string,
@@ -458,7 +429,7 @@ describe('API Feature Flags', () => {
       const textBytes = encoder.encode(text)
       const buf = new ArrayBuffer(4 + 4 + nodeIdBytes.length + textBytes.length)
       const view = new DataView(buf)
-      view.setUint32(0, 3) // event type
+      view.setUint32(0, 3)
       view.setUint32(4, nodeIdBytes.length)
       new Uint8Array(buf, 8, nodeIdBytes.length).set(nodeIdBytes)
       new Uint8Array(buf, 8 + nodeIdBytes.length, textBytes.length).set(
@@ -467,10 +438,6 @@ describe('API Feature Flags', () => {
       return buf
     }
 
-    /**
-     * Build a new-format progress_text binary message:
-     * [4B event_type=3][4B prompt_id_len][prompt_id_bytes][4B node_id_len][node_id_bytes][text_bytes]
-     */
     function buildNewProgressText(
       promptId: string,
       nodeId: string,
@@ -490,7 +457,7 @@ describe('API Feature Flags', () => {
       )
       const view = new DataView(buf)
       let offset = 0
-      view.setUint32(offset, 3) // event type
+      view.setUint32(offset, 3)
       offset += 4
       view.setUint32(offset, promptIdBytes.length)
       offset += 4
@@ -514,7 +481,6 @@ describe('API Feature Flags', () => {
       }) as EventListener
       api.addEventListener('progress_text', listener)
 
-      // Connect the WebSocket so the message handler is active
       const initPromise = api.init()
       wsEventHandlers['open'](new Event('open'))
       wsEventHandlers['message']({
@@ -534,11 +500,9 @@ describe('API Feature Flags', () => {
     })
 
     it('should parse legacy format when server does not support progress_text_metadata', () => {
-      // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
         supports_progress_text_metadata: true,
       })
-      // Server does NOT echo support
       api.serverFeatureFlags.value = {}
 
       const msg = buildLegacyProgressText('42', 'Generating image...')
@@ -552,7 +516,6 @@ describe('API Feature Flags', () => {
     })
 
     it('should parse new format when server supports progress_text_metadata', () => {
-      // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
         supports_progress_text_metadata: true,
       })
@@ -572,16 +535,11 @@ describe('API Feature Flags', () => {
     })
 
     it('should not corrupt legacy messages when client advertises support but server does not', () => {
-      // This is the exact bug scenario: client says it supports the flag,
-      // server doesn't, but the decoder checks the client flag and tries
-      // to parse a prompt_id that isn't there.
-      // Client advertises support; intentionally inert — parser checks serverFeatureFlags only
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
         supports_progress_text_metadata: true,
       })
       api.serverFeatureFlags.value = {}
 
-      // Send multiple legacy messages to ensure none are corrupted
       const messages = [
         buildLegacyProgressText('7', 'Loading model...'),
         buildLegacyProgressText('12', 'Sampling 3/20'),
@@ -647,11 +605,6 @@ describe('API Feature Flags', () => {
     expect(autoQueueGraphChanged).toHaveBeenCalledTimes(2)
   })
 
-  /**
-   * Pins the resolution behavior `getServerFeature` had before any override
-   * layer was placed in front of it, so a future layer cannot quietly change
-   * how server values, falsy values, nested paths or defaults resolve.
-   */
   describe('characterization: resolution with no override present', () => {
     it('returns the server value verbatim', () => {
       api.serverFeatureFlags.value = { some_flag: 'server_value' }

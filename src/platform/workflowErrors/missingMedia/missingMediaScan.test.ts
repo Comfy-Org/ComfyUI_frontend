@@ -562,7 +562,7 @@ describe('scanAllMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      2, // NEVER
+      2,
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -573,7 +573,7 @@ describe('scanAllMediaCandidates', () => {
       2,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      4, // BYPASS
+      4,
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -584,7 +584,7 @@ describe('scanAllMediaCandidates', () => {
       3,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      0, // ALWAYS
+      0,
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(1)

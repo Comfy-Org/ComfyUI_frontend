@@ -8,7 +8,6 @@ interface PaymentRecoveryChoice {
   labelKey: string
 }
 
-/** A paused owner's payment buttons, left to right; Pay invoice leads once an invoice is served. */
 export function paymentRecoveryChoices({
   offersInvoice,
   updatePaymentLabelKey,

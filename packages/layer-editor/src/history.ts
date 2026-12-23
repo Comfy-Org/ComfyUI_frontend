@@ -105,7 +105,6 @@ export class History {
     ) {
       this.undoBytes += top.sizeBytes() - (this.sizes.get(top) ?? 0)
       this.sizes.set(top, top.sizeBytes())
-      // Merged edits share the first commit's dirty step - no bumpDirty() here.
       this.emit(cmd.dirtyMask)
       return
     }

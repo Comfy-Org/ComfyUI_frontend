@@ -19,8 +19,6 @@ import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 
 import type { RenderLink } from './RenderLink'
 
-/** Connecting TO an output slot. */
-
 export class ToOutputRenderLink implements RenderLink {
   readonly toType = 'output'
   readonly fromPos: Point

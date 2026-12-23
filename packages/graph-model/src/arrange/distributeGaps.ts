@@ -7,7 +7,6 @@ function fixedEnd(index: number, gapCount: number): RowEnd {
   return index >= (gapCount - 1) / 2 ? 'start' : 'end'
 }
 
-/** The gap that keeps the dragged handle under the pointer after it travels `travel` canvas units. */
 export function gapAfterTravel(
   ordered: VisualBox[],
   axis: Axis,
@@ -23,7 +22,6 @@ export function gapAfterTravel(
   return gap + travel * rate
 }
 
-/** Respaces ordered boxes to a whole-unit `gap`, anchored on the side away from handle `index`. */
 export function setGap(
   ordered: VisualBox[],
   axis: Axis,
@@ -38,7 +36,6 @@ export function setGap(
   )
 }
 
-/** The center of each gap between ordered boxes `gap` apart, on the middle of their shared cross extent. */
 export function gapMidpoints(
   ordered: VisualBox[],
   axis: Axis,

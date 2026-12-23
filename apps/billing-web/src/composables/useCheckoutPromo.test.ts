@@ -3,7 +3,6 @@ import type { PreviewSubscribeResult } from '@comfyorg/account-core/billing'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
 import { previewOf } from '@/test/fakeBillingClient'
 
-/** Mirrors `usePreviewSubscribe.quote()`: a newer quote supersedes the pending one. */
 function supersedingRequote() {
   const pending: ((result: PreviewSubscribeResult) => void)[] = []
   const requote = vi.fn(

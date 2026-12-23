@@ -130,7 +130,6 @@ function isStorageReadable(): boolean {
   )
 }
 
-/** @internal Test-only: do not call from production code paths. */
 export function resetStorageAvailable(): void {
   workflowStorageState = { status: 'ready', availability: 'available' }
   authStateFence = undefined
@@ -141,9 +140,6 @@ function isDraftWritten(outcome: StorageWriteOutcome): boolean {
   return outcome.result === 'ok'
 }
 
-/**
- * Reads and parses the draft index from localStorage.
- */
 export function readIndex(workspaceId: string): DraftIndexV2 | null {
   if (!isStorageReadable() || !isDraftPayloadStoreReady()) return null
 
@@ -161,9 +157,6 @@ export function readIndex(workspaceId: string): DraftIndexV2 | null {
   }
 }
 
-/**
- * Writes the draft index to localStorage.
- */
 export function writeIndex(workspaceId: string, index: DraftIndexV2): boolean {
   if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
@@ -220,10 +213,6 @@ export function writePayload(
   return false
 }
 
-/**
- * Undoes `failed` after its index write failed, restoring `previous` (or
- * removing the payload) unless a newer write replaced it.
- */
 export function rollbackPayload(
   workspaceId: string,
   draftKey: string,
@@ -249,9 +238,6 @@ export function deletePayload(workspaceId: string, draftKey: string): void {
   if (prefix !== null) safeLocalStorage.removeItem(`${prefix}${draftKey}`)
 }
 
-/**
- * Deletes multiple draft payloads from localStorage.
- */
 export function deletePayloads(workspaceId: string, draftKeys: string[]): void {
   for (const draftKey of draftKeys) {
     deletePayload(workspaceId, draftKey)
@@ -283,7 +269,6 @@ export interface LocalStorageUsage {
   largestOtherStorageKeyBytes: number
 }
 
-/** Returns aggregate usage with draft bytes, or null when storage is unreadable. */
 export function measureLocalStorage(): LocalStorageUsage | null {
   const draftPrefixes = [
     StorageKeys.prefixes.draftIndex,
@@ -321,9 +306,6 @@ export function measureLocalStorage(): LocalStorageUsage | null {
   return usage
 }
 
-/**
- * Deletes orphan payloads that are not in the index.
- */
 export function deleteOrphanPayloads(
   workspaceId: string,
   indexKeys: Set<string>,
@@ -454,11 +436,6 @@ function readSessionValue<T>(
   }
 }
 
-/**
- * Reads the active path pointer from sessionStorage.
- * Falls back to workspace-based search when clientId changes after reload,
- * then to localStorage when sessionStorage is empty (browser restart).
- */
 export function readActivePath(
   clientId: string | null,
   targetWorkspaceId?: string,
@@ -483,10 +460,6 @@ export function readActivePath(
   )
 }
 
-/**
- * Writes the active path pointer to both sessionStorage (tab-scoped)
- * and localStorage (survives browser restart).
- */
 export function writeActivePath(
   clientId: string,
   pointer: ActivePathPointer,
@@ -505,7 +478,6 @@ export function writeActivePath(
   )
 }
 
-/** Inverse of {@link writeActivePath}: drops both pointers it writes. */
 export function clearActivePath(clientId: string, workspaceId: string): void {
   safeSessionStorage.removeItem(StorageKeys.activePath(clientId))
   safeLocalStorage.removeItem(StorageKeys.lastActivePath(workspaceId))
@@ -517,11 +489,6 @@ export function clearActivePath(clientId: string, workspaceId: string): void {
   )
 }
 
-/**
- * Reads the open paths pointer from sessionStorage.
- * Falls back to workspace-based search when clientId changes after reload,
- * then to localStorage when sessionStorage is empty (browser restart).
- */
 export function readOpenPaths(
   clientId: string | null,
   targetWorkspaceId?: string,
@@ -546,10 +513,6 @@ export function readOpenPaths(
   )
 }
 
-/**
- * Writes the open paths pointer to both sessionStorage (tab-scoped)
- * and localStorage (survives browser restart).
- */
 export function writeOpenPaths(
   clientId: string,
   pointer: OpenPathsPointer,
@@ -800,14 +763,12 @@ function isV1DraftKey(key: string): boolean {
   )
 }
 
-/** Removes V1 draft keys, which no code path reads since V2 drafts replaced them. */
 export function clearV1DraftStorage(): void {
   for (const key of safeLocalStorage.keys()) {
     if (isV1DraftKey(key)) safeLocalStorage.removeItem(key)
   }
 }
 
-/** Removes V1 and pre-account-scope draft keys, which cloud never reads. */
 export function clearUnscopedDraftStorage(): void {
   const { draftIndex, draftPayload, draftIndexV3, draftPayloadRescue } =
     StorageKeys.prefixes
@@ -830,7 +791,6 @@ export function clearUnscopedDraftStorage(): void {
   deleteMirroredPayloads((id) => id.split(':').length < 3)
 }
 
-/** Removes agent keys from before Cloud scoped them to the account, which nothing reads. */
 export function clearUnscopedAgentStorage(): void {
   const prefixes = [
     StorageKeys.prefixes.agentThread,

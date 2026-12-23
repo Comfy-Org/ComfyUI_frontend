@@ -14,13 +14,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 
-/**
- * Installs per-node error-clearing callbacks (onConnectionsChange,
- * onWidgetChanged) on all current and future nodes in a graph.
- *
- * Decoupled from the Vue rendering lifecycle so that error auto-clearing
- * works in legacy canvas mode as well.
- */
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
@@ -215,8 +208,6 @@ function getActiveExecutionId(
   return execId
 }
 
-/** Scan a single node and add confirmed missing model/media to stores.
- *  For subgraph containers, also scans all active interior nodes. */
 function scanAndAddNodeErrors(node: LGraphNode): void {
   scanNodeErrorTargets(node, scanSingleNodeErrors)
 }

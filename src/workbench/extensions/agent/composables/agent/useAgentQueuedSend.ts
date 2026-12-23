@@ -53,11 +53,6 @@ function canRetryPendingFailure(
   return failure.retryAtMs === undefined || failure.retryAtMs <= Date.now()
 }
 
-/**
- * Pumps the Agent prompt queue and retries failed pending sends through the
- * turn-dispatch commands, so queued, retried and immediate sends share one
- * dispatch path.
- */
 export function useAgentQueuedSend({
   dispatch,
   drafts,
