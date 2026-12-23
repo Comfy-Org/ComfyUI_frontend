@@ -307,11 +307,13 @@ function reportUserGraphActivation(
   }
 }
 
-interface GraphLoadResult {
-  loaded: LoadedComfyWorkflow | boolean | undefined
-  failed?: true
-  surfaceWarnings?: () => Promise<void>
-}
+type GraphLoadResult =
+  | {
+      loaded: LoadedComfyWorkflow | boolean | undefined
+      failed?: never
+      surfaceWarnings?: () => Promise<void>
+    }
+  | { loaded: false; failed: true; surfaceWarnings?: never }
 
 function describeWorkflowLoad(
   { loaded, failed }: GraphLoadResult,
