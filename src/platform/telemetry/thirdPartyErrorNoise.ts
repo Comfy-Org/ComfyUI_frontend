@@ -186,15 +186,21 @@ function locatedFrameOrigin(
   return origin
 }
 
+/**
+ * A frame from code run through `eval` or `new Function`: it has a line
+ * number but no script file, either `<anonymous>` or (for a top-level `eval`
+ * frame) no path at all. The app bundle never evaluates code this way.
+ */
+function isEvaluatedCodeFrame(frame: StackFrame): boolean {
+  if (frame.lineno === undefined) return false
+  const path = framePath(frame)
+  return path === '<anonymous>' || (!path && frame.function === 'eval')
+}
+
 function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
   return (
     locatedFrameOrigin(frames) ??
-    (frames.some(
-      (frame) =>
-        framePath(frame) === '<anonymous>' && frame.lineno !== undefined,
-    )
-      ? { origin: 'third_party' }
-      : undefined)
+    (frames.some(isEvaluatedCodeFrame) ? { origin: 'third_party' } : undefined)
   )
 }
 
