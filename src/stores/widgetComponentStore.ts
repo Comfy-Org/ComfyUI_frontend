@@ -57,7 +57,7 @@ export function defineWidgetComponentStore<
 
     function entries(graphId: UUID): [WidgetId, Readonly<T>][] {
       return [...(components.get(graphId)?.values() ?? [])].flatMap(
-        (widgets) => [...widgets]
+        (widgets) => [...widgets],
       )
     }
 
