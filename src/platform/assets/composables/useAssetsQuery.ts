@@ -81,7 +81,7 @@ function assetsQueryInternal(
       assetResponse.has_more &&
       nextCursor !== undefined &&
       !seenCursors.has(nextCursor)
-    isComplete.value = !morePages.value
+    isComplete.value = !assetResponse.has_more
     items.value.push(...newItems)
     loadGeneration++
   }
@@ -142,6 +142,7 @@ function assetsQueryInternal(
     const walkedCursors = new Set<string | undefined>()
     let cursor = params.after
     let reachedEnd = false
+    let hasUnlistedAssets = true
 
     while (!reachedEnd && refreshed.size < loadedCount) {
       const remaining = loadedCount - refreshed.size
@@ -159,10 +160,9 @@ function assetsQueryInternal(
       for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
       walkedCursors.add(cursor)
       cursor = assetResponse.next_cursor
+      hasUnlistedAssets = assetResponse.has_more
       reachedEnd =
-        !assetResponse.has_more ||
-        cursor === undefined ||
-        walkedCursors.has(cursor)
+        !hasUnlistedAssets || cursor === undefined || walkedCursors.has(cursor)
     }
 
     items.value = [...refreshed.values()]
@@ -170,7 +170,7 @@ function assetsQueryInternal(
     seenCursors.clear()
     for (const walked of walkedCursors) seenCursors.add(walked)
     morePages.value = !reachedEnd
-    isComplete.value = reachedEnd
+    isComplete.value = !hasUnlistedAssets
     return true
   }
 

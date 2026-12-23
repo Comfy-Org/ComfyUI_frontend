@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, toValue } from 'vue'
 
 import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
-import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
+import {
+  refreshAll,
+  useAssetsQuery,
+} from '@/platform/assets/composables/useAssetsQuery'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { api } from '@/scripts/api'
@@ -138,6 +141,36 @@ describe('loadRestOfJobs', () => {
     fetchApi.mockImplementation(async () =>
       page([loadedFile], `page-${++pageNumber}`),
     )
+
+    expect(await loadLastJob()).toBeUndefined()
+  })
+
+  it.for([undefined, 'page-2'])(
+    'refuses when the server has more but its next cursor is %s',
+    async (nextCursor) => {
+      const { loadLastJob } = await listSplitJob()
+      const stuckPage = Response.json({
+        assets: [file('first', SPLIT_JOB, 1)],
+        total: 3,
+        has_more: true,
+        next_cursor: nextCursor,
+      } satisfies AssetResponse)
+      fetchApi.mockResolvedValueOnce(stuckPage)
+
+      expect(await loadLastJob()).toBeUndefined()
+    },
+  )
+
+  it('refuses after a refresh that could not reach the end', async () => {
+    const { loadLastJob } = await listSplitJob()
+    fetchApi.mockResolvedValueOnce(
+      Response.json({
+        assets: [newerJob, loadedFile],
+        total: 3,
+        has_more: true,
+      } satisfies AssetResponse),
+    )
+    await refreshAll()
 
     expect(await loadLastJob()).toBeUndefined()
   })
