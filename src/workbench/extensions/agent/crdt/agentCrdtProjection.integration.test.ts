@@ -239,18 +239,18 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(note.getInputLink(0)).toBeNull()
   })
 
-  it('removes a live link the retained document no longer carries', () => {
+  it('keeps a live link the retained document does not carry yet', () => {
     const { graph, note } = buildLiveGraph()
     const saved = structuredClone(graph.serialize())
     saved.links = []
     const { projection, destroy } = bindAndCatchUp(graph, saved)
     onTestFinished(destroy)
-
-    expect(note.getInputLink(0)).not.toBeNull()
+    const linkId = note.getInputLink(0)?.id
+    expect(linkId).toBeDefined()
 
     projection.reconcileLinks(WORKFLOW_ID)
 
-    expect(note.getInputLink(0)).toBeNull()
+    expect(note.getInputLink(0)?.id).toBe(linkId)
   })
 
   it('does not reapply matching links or an unreadable document', () => {

@@ -364,9 +364,12 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * Reconciles only root links that differ after the active graph was loaded.
-   * This deliberately leaves collected frames and lineage-replacement state
-   * untouched: graph configuration is not a delivered document frame.
+   * Connects the document's root links again where an in-place reload of the
+   * followed workflow dropped them. This deliberately leaves collected frames
+   * and lineage-replacement state untouched: graph configuration is not a
+   * delivered document frame. A live link the document lacks is left alone:
+   * it may be a local edit that has not reached the host yet, and only a
+   * delivered frame may remove it.
    */
   reconcileLinks(
     workflowId: string,
@@ -378,22 +381,13 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
 
-    const docLinks = linksMap(doc)
     const links = withoutOwnedInputs(
       doc,
-      [...docLinks.keys()].filter(
+      [...linksMap(doc).keys()].filter(
         (key) => !this.applier.documentLinkIsPresent(doc, key),
       ),
       ownsInput,
     )
-    for (const [id, link] of graph.links) {
-      const key = String(id)
-      if (
-        !docLinks.has(key) &&
-        !ownsInput(String(link.target_id), link.target_slot)
-      )
-        links.add(key)
-    }
     if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
     return this.apply(workflowId, target, linkChanges(links), {
       actor: 'agent:reconcile',
