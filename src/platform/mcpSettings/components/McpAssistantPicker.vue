@@ -90,7 +90,7 @@
           {{ $t(plan.noteKey) }}
         </p>
         <p
-          v-if="showDesktopInstalled"
+          v-if="usedAt === undefined && showDesktopInstalled"
           class="m-0 text-sm text-muted-foreground"
         >
           {{ $t('mcpSettings.local.steps.desktopInstalled') }}
@@ -125,6 +125,7 @@
         </CollapsibleTrigger>
         <h5
           v-else
+          :id="headingId"
           class="m-0 text-sm font-medium text-muted-foreground"
           data-testid="mcp-steps-heading"
         >
@@ -136,52 +137,59 @@
             )
           }}
         </h5>
-        <CollapsibleContent data-testid="mcp-setup-steps">
-          <ol class="m-0 flex list-none flex-col gap-4 p-0">
-            <li
-              v-for="(step, index) in steps"
-              :key="step.key"
-              class="flex flex-col gap-3"
-              data-testid="mcp-step"
+        <CollapsibleContent
+          class="flex flex-col gap-6"
+          data-testid="mcp-setup-steps"
+        >
+          <p
+            v-if="usedAt !== undefined && showDesktopInstalled"
+            class="m-0 text-sm text-muted-foreground"
+            data-testid="mcp-desktop-installed"
+          >
+            {{ $t('mcpSettings.local.steps.desktopInstalled') }}
+          </p>
+          <section
+            v-for="(group, g) in groups"
+            :key="g"
+            class="flex flex-col gap-3"
+            data-testid="mcp-step-group"
+          >
+            <h6
+              v-if="group.scope"
+              :id="`${uid}-group-${g}`"
+              class="m-0 text-sm font-semibold text-foreground"
+              data-testid="mcp-step-scope"
             >
+              {{ $t(`mcpSettings.local.scope.${group.scope}`) }}
+            </h6>
+            <template v-if="plan.action && group.scope === 'cloud'">
+              <McpAddAction
+                :action="plan.action"
+                :assistant="assistantName"
+                @open="track('open_add_to_assistant')"
+              />
               <span
-                v-if="startsScope(index)"
-                :class="
-                  cn(
-                    'text-xs font-medium text-muted-foreground',
-                    index > 0 && 'pt-2',
-                  )
-                "
-                data-testid="mcp-step-scope"
+                class="pt-3 text-xs font-medium text-muted-foreground"
+                data-testid="mcp-by-hand"
               >
-                {{ $t(`mcpSettings.local.scope.${step.scope}`) }}
+                {{ $t('mcpSettings.cloud.byHand') }}
               </span>
-              <template
-                v-if="
-                  plan.action &&
-                  actionInList &&
-                  startsScope(index) &&
-                  step.scope === 'cloud'
-                "
+            </template>
+            <ol
+              class="m-0 flex list-none flex-col gap-4 p-0"
+              :aria-labelledby="group.scope ? `${uid}-group-${g}` : headingId"
+            >
+              <li
+                v-for="(step, i) in group.steps"
+                :key="step.key"
+                class="flex gap-3"
+                data-testid="mcp-step"
               >
-                <McpAddAction
-                  :action="plan.action"
-                  :assistant="assistantName"
-                  @open="track('open_add_to_assistant')"
-                />
-                <span
-                  class="text-xs font-medium text-muted-foreground"
-                  data-testid="mcp-by-hand"
-                >
-                  {{ $t('mcpSettings.cloud.byHand') }}
-                </span>
-              </template>
-              <div class="flex gap-3">
                 <span
                   class="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs text-muted-foreground"
                   aria-hidden="true"
                 >
-                  {{ index + 1 }}
+                  {{ group.start + i }}
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-2">
                   <i18n-t
@@ -218,27 +226,17 @@
                     @copy="copy(CLOUD_MCP_URL, 'copy_address')"
                   />
                 </div>
-              </div>
-            </li>
-            <li class="flex gap-3" data-testid="mcp-test-step">
-              <span
-                class="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs text-muted-foreground"
-                aria-hidden="true"
-              >
-                {{ steps.length + 1 }}
-              </span>
-              <span class="text-sm/6">
-                {{
-                  $t('mcpSettings.testStep', {
-                    assistant: $t(
-                      `mcpSettings.assistants.${selectedId}.askName`,
-                    ),
-                    prompt: $t(`mcpSettings.testPrompts.${testPromptTarget}`),
-                  })
-                }}
-              </span>
-            </li>
-          </ol>
+              </li>
+            </ol>
+          </section>
+          <p class="m-0 text-sm/6 text-foreground" data-testid="mcp-test-step">
+            {{
+              $t('mcpSettings.testStep', {
+                assistant: assistantName,
+                prompt: $t(`mcpSettings.testPrompts.${testPromptTarget}`),
+              })
+            }}
+          </p>
         </CollapsibleContent>
       </CollapsibleRoot>
 
@@ -318,7 +316,7 @@ import {
   CollapsibleRoot,
   CollapsibleTrigger,
 } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
@@ -330,7 +328,11 @@ import {
 } from '@/platform/mcpSettings/mcpAssistants'
 import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
-import type { McpStep, McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
+import type {
+  McpScope,
+  McpStep,
+  McpTargets,
+} from '@/platform/mcpSettings/mcpSetupPlans'
 
 import McpAddAction from './McpAddAction.vue'
 import McpCopyField from './McpCopyField.vue'
@@ -434,10 +436,32 @@ const assistantName = computed(() =>
   t(`mcpSettings.assistants.${selectedId.value}.askName`),
 )
 
-function startsScope(index: number): boolean {
-  const scope = steps.value[index].scope
-  return !!scope && steps.value[index - 1]?.scope !== scope
+interface StepGroup {
+  readonly scope?: McpScope
+  readonly steps: McpStep[]
+  start: number
 }
+
+const groups = computed(() => {
+  const result: StepGroup[] = []
+  for (const step of steps.value) {
+    const last = result.at(-1)
+    if (last && last.scope === step.scope) last.steps.push(step)
+    else result.push({ scope: step.scope, steps: [step], start: 1 })
+  }
+  const restart =
+    result.some((g) => g.scope === 'local') &&
+    result.some((g) => g.scope === 'cloud')
+  let next = 1
+  for (const group of result) {
+    group.start = restart ? 1 : next
+    next = group.start + group.steps.length
+  }
+  return result
+})
+
+const uid = useId()
+const headingId = `${uid}-steps`
 
 const testPromptTarget = computed<McpTargets>(() =>
   selectedId.value === 'chatgpt' ? 'cloud' : targets,

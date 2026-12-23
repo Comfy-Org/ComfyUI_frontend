@@ -8099,7 +8099,7 @@
       "pasteConfig": "Paste this config and save",
       "restartClaude": "Restart Claude",
       "runInstall": "Paste this into your terminal and press Enter",
-      "claudeCodePlugin": "In Claude Code, run these commands. You only add the marketplace once",
+      "claudeCodePlugin": "In Claude Code, run these commands",
       "claudeCodeMcp": "In Claude Code, type /mcp",
       "claudeCodeSignIn": "Choose comfy-cloud, then sign in to Comfy",
       "cursorPaste": "Paste this into ~/.cursor/mcp.json",

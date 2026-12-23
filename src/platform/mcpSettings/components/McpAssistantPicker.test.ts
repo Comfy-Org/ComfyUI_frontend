@@ -61,6 +61,8 @@ describe('McpAssistantPicker', () => {
     expectStepsHidden()
     expect(screen.getByTestId('mcp-disconnect-toggle')).toBeVisible()
     expect(screen.queryByText(/connected/i)).not.toBeInTheDocument()
+    const note = screen.queryByText('Desktop installs Comfy MCP for you.')
+    if (note) expect(note).not.toBeVisible()
   })
 
   it('opens and closes the setup steps of a used assistant', async () => {
@@ -118,22 +120,70 @@ describe('McpAssistantPicker', () => {
       expect(steps).toHaveLength(3)
       expect(steps[1]).toHaveTextContent('2Paste this server URL')
       expect(steps[1]).toContainElement(screen.getByTestId('mcp-cloud-address'))
-      expect(screen.getByTestId('mcp-test-step')).toHaveTextContent(
-        '4To test it, ask Claude',
+      const test = screen.getByTestId('mcp-test-step')
+      expect(test).toHaveTextContent(
+        'To test it, ask Claude: "List my Comfy workflows."',
       )
+      expect(test.closest('ol')).toBeNull()
       expect(screen.queryByTestId('mcp-step-scope')).not.toBeInTheDocument()
     })
 
-    it('labels where the Local and Comfy Cloud steps start on both', () => {
+    it('splits both into two labelled lists that each start at 1', () => {
       renderPicker()
       expect(
-        screen
-          .getAllByTestId('mcp-step-scope')
-          .map((l) => l.textContent?.trim()),
-      ).toEqual(['Local (this computer)', 'Comfy Cloud'])
-      expect(stepTexts()[0]).toMatch(/^Local \(this computer\)1In Claude/)
-      expect(stepTexts()[3]).toMatch(
-        /^Comfy CloudAdd to Claude.*Or do it by hand4In Claude, open Plugins/,
+        screen.getAllByRole('list').map((list) => ({
+          name: document
+            .getElementById(list.getAttribute('aria-labelledby')!)
+            ?.textContent?.trim(),
+          first: list.querySelector('li')?.textContent?.trim().slice(0, 1),
+          count: list.querySelectorAll('li').length,
+        })),
+      ).toEqual([
+        { name: 'Local (this computer)', first: '1', count: 3 },
+        { name: 'Comfy Cloud', first: '1', count: 3 },
+      ])
+      const [, cloud] = screen.getAllByTestId('mcp-step-group')
+      expect(cloud).toHaveTextContent(
+        /^Comfy CloudAdd to Claude.*Or do it by hand1In Claude, open Plugins/,
+      )
+    })
+
+    it('keeps numbering on for Other on both, with only the sign-in labelled Comfy Cloud', async () => {
+      const user = userEvent.setup()
+      renderPicker()
+      await user.click(screen.getByTestId('mcp-assistant-other'))
+      expect(stepTexts().map((t) => t?.slice(0, 1))).toEqual([
+        '1',
+        '2',
+        '3',
+        '4',
+      ])
+    })
+
+    it('puts the test prompt after the list for every assistant and target', async () => {
+      const user = userEvent.setup()
+      for (const targets of ['both', 'local', 'cloud'] as const) {
+        const { unmount } = renderPicker({ targets })
+        for (const id of ['claude', 'cursor', 'claudeCode', 'other']) {
+          await user.click(screen.getByTestId(`mcp-assistant-${id}`))
+          const test = screen.getByTestId('mcp-test-step')
+          expect(test.closest('ol')).toBeNull()
+          const lists = screen.getAllByRole('list')
+          expect(
+            lists.at(-1)!.compareDocumentPosition(test) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy()
+        }
+        unmount()
+      }
+    })
+
+    it('shows the Claude Code plugin step without the marketplace note', async () => {
+      const user = userEvent.setup()
+      renderPicker({ targets: 'cloud' })
+      await user.click(screen.getByTestId('mcp-assistant-claudeCode'))
+      expect(stepTexts()[0]).toMatch(
+        /^1In Claude Code, run these commands\/plugin/,
       )
     })
 
@@ -203,9 +253,10 @@ describe('McpAssistantPicker', () => {
     it('sits with the Comfy Cloud steps on both, not above the Local ones', () => {
       renderPicker()
       expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent('Steps')
-      const cloudStep = screen.getAllByTestId('mcp-step')[3]
-      expect(cloudStep).toContainElement(screen.getByTestId('mcp-add-action'))
-      expect(cloudStep).toContainElement(screen.getByTestId('mcp-by-hand'))
+      const [local, cloud] = screen.getAllByTestId('mcp-step-group')
+      expect(local).not.toContainElement(screen.getByTestId('mcp-add-action'))
+      expect(cloud).toContainElement(screen.getByTestId('mcp-add-action'))
+      expect(cloud).toContainElement(screen.getByTestId('mcp-by-hand'))
     })
 
     it('is hidden for Local only', () => {
