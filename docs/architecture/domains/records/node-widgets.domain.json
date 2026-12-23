@@ -73,6 +73,9 @@
       "path": "src/lib/litegraph/src/utils/namedValuesShadowDiffTelemetry.ts"
     },
     {
+      "path": "src/lib/litegraph/src/utils/numericWidget.ts"
+    },
+    {
       "path": "src/lib/litegraph/src/utils/restoredWidgetValue.ts"
     },
     {
@@ -123,6 +126,10 @@
         "src/lib/litegraph/src/widgets/NumericWidgetRendering.test.ts",
         "src/lib/litegraph/src/widgets/widgetMap.test.ts"
       ]
+    },
+    {
+      "name": "Numeric widgets derive precision, step, rounding, and display text from one rule set",
+      "checks": ["src/lib/litegraph/src/utils/numericWidget.test.ts"]
     },
     {
       "name": "node.widgets stays a consistent view over stored widget values",
@@ -183,9 +190,9 @@
     }
   ],
   "adrs": [
-    "docs/adr/ECS-WIDGETS-0023-widget-entities-with-a-legacy-layer.md",
-    "docs/adr/WIDGET-SERIALIZATION-0006-preserve-primitive-widget-values-across-copy-and-paste.md",
-    "docs/adr/WIDGET-GROUP-0031-dynamic-group-widget-lifecycle.md"
+    "docs/adr/ECS-WIDGETS-widget-entities-with-a-legacy-layer.md",
+    "docs/adr/WIDGET-SERIALIZATION-preserve-primitive-widget-values-across-copy-and-paste.md",
+    "docs/adr/WIDGET-GROUP-dynamic-group-widget-lifecycle.md"
   ],
   "compatibilityPromises": [
     "widget.value, widget.callback, node.widgets array access, and widgets_values serialisation keep their extension-facing behaviour.",

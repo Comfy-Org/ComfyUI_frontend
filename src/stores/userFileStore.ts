@@ -1,7 +1,7 @@
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
 import { getPathDetails } from '@/utils/formatUtil'
@@ -60,7 +60,7 @@ export class UserFile {
     /**
      * File size in bytes. -1 for temporary files.
      */
-    public size: number
+    public size: number,
   ) {
     const details = getPathDetails(path)
     this.directory = details.directory
@@ -116,7 +116,7 @@ export class UserFile {
       const resp = await api.getUserData(this.path)
       if (resp.status !== 200) {
         console.error(
-          new Error(`Failed to load file: ${resp.status} ${resp.statusText}`)
+          new Error(`Failed to load file: ${resp.status} ${resp.statusText}`),
         )
         return
       }
@@ -154,7 +154,7 @@ export class UserFile {
    */
   async save({
     force = false,
-    overwrite = this.isPersisted
+    overwrite = this.isPersisted,
   }: UserFileSaveOptions = {}): Promise<UserFile> {
     if (this.isPersisted && !this.isModified && !force) return this
 
@@ -162,7 +162,7 @@ export class UserFile {
       overwrite,
       throwOnError: true,
       full_info: true,
-      reportConflict: false
+      reportConflict: false,
     })
 
     // Note: Backend supports full_info=true feature after
@@ -183,8 +183,8 @@ export class UserFile {
     if (resp.status !== 204) {
       console.error(
         new Error(
-          `Failed to delete file '${this.path}': ${resp.status} ${resp.statusText}`
-        )
+          `Failed to delete file '${this.path}': ${resp.status} ${resp.statusText}`,
+        ),
       )
       return false
     }
@@ -201,8 +201,8 @@ export class UserFile {
     if (resp.status !== 200) {
       console.error(
         new Error(
-          `Failed to rename file '${this.path}': ${resp.status} ${resp.statusText}`
-        )
+          `Failed to rename file '${this.path}': ${resp.status} ${resp.statusText}`,
+        ),
       )
       return false
     }
@@ -229,16 +229,16 @@ export const useUserFileStore = defineStore('userFile', () => {
 
   const userFiles = computed(() => Object.values(userFilesByPath.value))
   const modifiedFiles = computed(() =>
-    userFiles.value.filter((file: UserFile) => file.isModified)
+    userFiles.value.filter((file: UserFile) => file.isModified),
   )
   const loadedFiles = computed(() =>
-    userFiles.value.filter((file: UserFile) => file.isLoaded)
+    userFiles.value.filter((file: UserFile) => file.isLoaded),
   )
 
   const fileTree = computed<TreeExplorerNode<UserFile>>(() =>
     buildTree<UserFile>(userFiles.value, (userFile: UserFile) =>
-      userFile.path.split('/')
-    )
+      userFile.path.split('/'),
+    ),
   )
 
   /**
@@ -254,7 +254,7 @@ export const useUserFileStore = defineStore('userFile', () => {
         existingFile.lastModified = file.modified
         existingFile.size = file.size
         existingFile.unload()
-      }
+      },
     )
   }
 
@@ -263,6 +263,6 @@ export const useUserFileStore = defineStore('userFile', () => {
     modifiedFiles,
     loadedFiles,
     fileTree,
-    syncFiles
+    syncFiles,
   }
 })

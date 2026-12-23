@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import { toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Slider from '@comfyorg/design-system/slider/Slider'
-import Button from '@comfyorg/design-system/button/Button'
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-
-import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
+import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 
 const { asset, title } = defineProps<{ asset: ReplyAsset; title: string }>()
 
@@ -25,12 +25,21 @@ const {
   muted,
   volumeIcon,
   toggleMute,
-  seekToRatio
+  seekToRatio,
 } = useWaveAudioPlayer({
   src: toRef(() => asset.url),
   surface: 'agent',
-  waveform: false
+  waveform: false,
 })
+
+function reportLoadError(event: Event): void {
+  if (event.currentTarget instanceof HTMLAudioElement) {
+    reportReplyMediaLoadFailure(
+      'audio',
+      event.currentTarget.currentSrc || asset.url,
+    )
+  }
+}
 
 function onScrub(value: number[] | undefined): void {
   if (value?.length) seekToRatio(value[0] / 100)
@@ -51,6 +60,7 @@ async function download(): Promise<void> {
       class="hidden"
       :src="asset.url"
       preload="metadata"
+      @error="reportLoadError"
     />
     <Button
       type="button"

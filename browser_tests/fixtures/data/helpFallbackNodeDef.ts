@@ -10,5 +10,5 @@ export const helpFallbackNodeDef: ComfyNodeDef = {
   output_is_list: [false],
   output_node: false,
   python_module: 'custom_nodes.help_fallback_pack',
-  description: 'Custom node description fallback'
+  description: 'Custom node description fallback',
 }

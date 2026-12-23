@@ -1,31 +1,31 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import type { SearchResponse } from 'algoliasearch/lite'
 import { liteClient } from 'algoliasearch/lite'
 import { uniq, zip } from 'es-toolkit'
 
 import {
   DEFAULT_PAGE_SIZE,
-  PACK_SEARCHABLE_ATTRIBUTES
+  PACK_SEARCHABLE_ATTRIBUTES,
 } from '../src/constants/searchConstants'
 import type {
   NodesIndexFixture,
-  RecordedResponse
+  RecordedResponse,
 } from '../src/services/providers/__fixtures__/algoliaNodesIndexFixture'
 import { buildPackSearchRequest } from '../src/services/providers/algoliaPackSearchRequest'
 import type {
   AlgoliaNodePack,
-  SearchAttribute
+  SearchAttribute,
 } from '../src/types/algoliaTypes'
 import { buildPackSearchFallbacks } from '../src/utils/searchQueryUtil'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 export const FIXTURE_PATH = fileURLToPath(
   new URL(
     '../src/services/providers/__fixtures__/algoliaNodesIndex.json',
-    import.meta.url
-  )
+    import.meta.url,
+  ),
 )
 
 export const RECORDED_QUERIES = [
@@ -38,7 +38,7 @@ export const RECORDED_QUERIES = [
   'qwen3',
   'minimax h3',
   'ipadapter',
-  'comfyui-kjnodes'
+  'comfyui-kjnodes',
 ]
 
 const FIXTURE_README = `Recorded from the live Algolia nodes_index so integration tests exercise real result shapes and orderings without network access. Regenerate with ALGOLIA_APP_ID=... ALGOLIA_API_KEY=... pnpm exec tsx scripts/record-algolia-nodes-fixture.ts, after adding any new query to RECORDED_QUERIES there.`
@@ -51,7 +51,7 @@ const RECORDED_ATTRIBUTES: SearchAttribute[] = [
   'description',
   'total_install',
   'publisher_id',
-  'latest_version'
+  'latest_version',
 ]
 
 type RetrievedHit = { objectID: string } & Partial<
@@ -68,7 +68,7 @@ type RetrievedHit = { objectID: string } & Partial<
 >
 
 export type SearchNodesIndex = (
-  queries: string[]
+  queries: string[],
 ) => Promise<RecordedResponse[]>
 
 export function toRecordedResponse(response: {
@@ -87,14 +87,14 @@ export function toRecordedResponse(response: {
       total_install: hit.total_install ?? 0,
       publisher_id: hit.publisher_id ?? '',
       latest_version: hit.latest_version ?? '',
-      comfy_nodes: []
-    }))
+      comfy_nodes: [],
+    })),
   }
 }
 
 async function searchAll(
   search: SearchNodesIndex,
-  queries: string[]
+  queries: string[],
 ): Promise<Map<string, RecordedResponse>> {
   if (queries.length === 0) return new Map()
   const responses = await search(queries)
@@ -103,7 +103,7 @@ async function searchAll(
     throw new Error(
       missingQuery === undefined
         ? `Got ${responses.length} responses for ${queries.length} queries`
-        : `Missing response for query "${missingQuery}"`
+        : `Missing response for query "${missingQuery}"`,
     )
   }
   return new Map(zip(queries, responses))
@@ -111,20 +111,20 @@ async function searchAll(
 
 export async function recordNodesIndex(
   search: SearchNodesIndex,
-  seedQueries: string[]
+  seedQueries: string[],
 ): Promise<NodesIndexFixture> {
   const rawResponses = await searchAll(search, uniq(seedQueries))
   const fallbackQueries = uniq(
     seedQueries
       .filter((query) => rawResponses.get(query)?.nbHits === 0)
-      .flatMap(buildPackSearchFallbacks)
+      .flatMap(buildPackSearchFallbacks),
   ).filter((query) => !rawResponses.has(query))
   const fallbackResponses = await searchAll(search, fallbackQueries)
 
   return {
     _README: FIXTURE_README,
     _recordedFor: seedQueries,
-    responses: Object.fromEntries([...rawResponses, ...fallbackResponses])
+    responses: Object.fromEntries([...rawResponses, ...fallbackResponses]),
   }
 }
 
@@ -133,10 +133,10 @@ export function toRecordingRequest(query: string) {
     ...buildPackSearchRequest(query, {
       pageSize: DEFAULT_PAGE_SIZE,
       pageNumber: 0,
-      restrictSearchableAttributes: [...PACK_SEARCHABLE_ATTRIBUTES]
+      restrictSearchableAttributes: [...PACK_SEARCHABLE_ATTRIBUTES],
     }),
     attributesToRetrieve: RECORDED_ATTRIBUTES,
-    analytics: false
+    analytics: false,
   }
 }
 
@@ -145,10 +145,10 @@ function liveNodesIndexSearch(appId: string, apiKey: string): SearchNodesIndex {
   return async (queries) => {
     const { results } = await client.search<AlgoliaNodePack>({
       requests: queries.map(toRecordingRequest),
-      strategy: 'none'
+      strategy: 'none',
     })
     return (results as SearchResponse<AlgoliaNodePack>[]).map(
-      toRecordedResponse
+      toRecordedResponse,
     )
   }
 }
@@ -161,11 +161,11 @@ async function main() {
   }
   const fixture = await recordNodesIndex(
     liveNodesIndexSearch(appId, apiKey),
-    RECORDED_QUERIES
+    RECORDED_QUERIES,
   )
   writeFileSync(FIXTURE_PATH, JSON.stringify(fixture))
   process.stdout.write(
-    `Recorded ${Object.keys(fixture.responses).length} queries to ${FIXTURE_PATH}\n`
+    `Recorded ${Object.keys(fixture.responses).length} queries to ${FIXTURE_PATH}\n`,
   )
 }
 

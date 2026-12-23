@@ -12,6 +12,7 @@
       :selected-workflow-filter="selectedWorkflowFilter"
       :selected-sort-mode="selectedSortMode"
       :has-failed-jobs="hasFailedJobs"
+      :has-held-jobs="flags.workspaceBudgetsHardCapsEnabled && hasHeldJobs"
       @show-assets="$emit('showAssets')"
       @update:selected-job-tab="onUpdateSelectedJobTab"
       @update:selected-workflow-filter="
@@ -20,21 +21,38 @@
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
     />
 
+    <HeldJobsCard
+      v-if="
+        flags.workspaceBudgetsHardCapsEnabled &&
+        can('project.queue', 'write_own')
+      "
+      :held-job-ids="heldJobs.map((job) => job.id)"
+      :can-resume-all="resumableJobIds.length > 0"
+      :result="lastResult"
+      @shown="onHeldJobsCardShown"
+      @dismiss="onHeldJobsCardDismiss"
+      @resume-all="resumeJobs(resumableJobIds, 'all')"
+    />
+
     <div class="relative min-h-0 flex-1">
       <JobAssetsList
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
         :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
-        @resume-item="resumeJobs([$event.id])"
+        :reserve-selection-bar-space="isSelectionBarShown"
+        @resume-item="resumeJobs([$event.id], 'row')"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
         @view-item="$emit('viewItem', $event)"
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
-        :can-resume="selectedResumableJobIds.length > 0"
+        :can-resume="
+          can('project.queue', 'write_own') &&
+          selectedResumableJobIds.length > 0
+        "
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
         @cancel="cancelSelected"
@@ -46,25 +64,31 @@
 </template>
 
 <script setup lang="ts">
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
-import type {
-  JobGroup,
-  JobListItem,
-  JobSortMode
-} from '@/platform/queue/presentation/queueDisplay'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  heldJobsReason,
+  trackHeldJobsEvent,
+} from '@/platform/queue/components/heldJobsTelemetry'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type {
+  JobGroup,
+  JobListItem,
+  JobSortMode,
+} from '@/platform/queue/presentation/queueDisplay'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
-import QueueOverlayHeader from './QueueOverlayHeader.vue'
+import HeldJobsCard from './job/HeldJobsCard.vue'
 import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
+import QueueOverlayHeader from './QueueOverlayHeader.vue'
 
 const { displayedJobGroups } = defineProps<{
   headerTitle: string
@@ -74,6 +98,7 @@ const { displayedJobGroups } = defineProps<{
   selectedSortMode: JobSortMode
   displayedJobGroups: JobGroup[]
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -89,12 +114,13 @@ const emit = defineEmits<{
 }>()
 
 const { flags } = useFeatureFlags()
-const { resumeJobs, cancelJobs } = useHeldJobResume()
+const { can, canCancelQueue } = useProjectPermissions()
+const { resumeJobs, cancelJobs, lastResult, clearResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
   displayedJobGroups.flatMap((group) =>
-    group.items.filter((item) => item.state === 'held')
-  )
+    group.items.filter((item) => item.state === 'held'),
+  ),
 )
 
 function selectedAmong(jobs: JobListItem[]) {
@@ -102,24 +128,55 @@ function selectedAmong(jobs: JobListItem[]) {
   return selectedHeldJobIds.value.filter((id) => ids.has(id))
 }
 
+const resumableJobIds = computed(() =>
+  heldJobs.value.filter((job) => job.canResume).map((job) => job.id),
+)
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const isSelectionBarShown = computed(
+  () =>
+    flags.workspaceBudgetsHardCapsEnabled &&
+    selectedHeldIds.value.length > 0 &&
+    canCancelQueue(),
+)
 const selectedResumableJobIds = computed(() =>
-  selectedAmong(heldJobs.value.filter((job) => job.canResume))
+  selectedAmong(heldJobs.value.filter((job) => job.canResume)),
 )
 
 async function resumeSelected() {
-  const outcome = await resumeJobs(selectedResumableJobIds.value)
-  if (!outcome?.ok) return
+  const outcome = await resumeJobs(selectedResumableJobIds.value, 'selected')
+  if (!outcome) return
   const resumed = new Set(outcome.resumed)
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
-    (id) => !resumed.has(id)
+    (id) => !resumed.has(id),
   )
 }
 
+function onHeldJobsCardShown() {
+  trackHeldJobsEvent({
+    operation: 'held_jobs',
+    stage: 'viewed',
+    outcome: 'pending',
+    reason: heldJobsReason(heldJobs.value),
+    job_count: heldJobs.value.length,
+  })
+}
+
+function onHeldJobsCardDismiss() {
+  if (!lastResult.value) {
+    trackHeldJobsEvent({
+      operation: 'held_jobs',
+      stage: 'dismissed',
+      outcome: 'pending',
+      job_count: heldJobs.value.length,
+    })
+  }
+  clearResult()
+}
+
 async function cancelSelected() {
-  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
+  const canceled = new Set(await cancelJobs(selectedHeldIds.value))
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
-    (id) => !cancelled.has(id)
+    (id) => !canceled.has(id),
   )
 }
 
@@ -127,13 +184,13 @@ const currentMenuItem = ref<JobListItem | null>(null)
 const {
   menuProps: jobMenuProps,
   show: showJobMenu,
-  toggle: toggleJobMenu
+  toggle: toggleJobMenu,
 } = usePointMenu()
 const { trackFeatureUsed } = useSurveyFeatureTracking('queue-progress-overlay')
 
 const { jobMenuEntries } = useJobMenu(
   () => currentMenuItem.value,
-  (item) => emit('viewItem', item)
+  (item) => emit('viewItem', item),
 )
 const onCancelItemEvent = (item: JobListItem) => {
   emit('cancelItem', item)
@@ -145,6 +202,13 @@ const onDeleteItemEvent = (item: JobListItem) => {
 
 const onUpdateSelectedJobTab = (value: JobTab) => {
   trackFeatureUsed()
+  if (value === 'OnHold') {
+    trackHeldJobsEvent({
+      operation: 'held_jobs',
+      stage: 'tab_opened',
+      outcome: 'pending',
+    })
+  }
   emit('update:selectedJobTab', value)
 }
 

@@ -1,4 +1,7 @@
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ExportedSubgraph,
+  SerialisableLLink,
+} from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 const DEFINITION_ID = '4d3f5a6e-0b1c-4d2e-9f80-1a2b3c4d5e6f'
@@ -12,7 +15,7 @@ export const NESTED_INNER_ID = '2a3b4c5d-6e7f-4081-9293-a4b5c6d7e8f9'
  * CLIPTextEncode. `promoteText` exposes the interior text widget on the host.
  */
 export function agentHumanAddBlueprint(
-  promoteText: boolean
+  promoteText: boolean,
 ): ComfyWorkflowJSON {
   return {
     last_node_id: 2,
@@ -30,8 +33,8 @@ export function agentHumanAddBlueprint(
         inputs: [],
         outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: null }],
         properties: { proxyWidgets: promoteText ? [['1', 'text']] : [] },
-        widgets_values: promoteText ? ['a pasted prompt'] : []
-      }
+        widgets_values: promoteText ? ['a pasted prompt'] : [],
+      },
     ],
     links: [],
     groups: [],
@@ -48,7 +51,7 @@ export function agentHumanAddBlueprint(
             lastGroupId: 0,
             lastNodeId: 1,
             lastLinkId: 1,
-            lastRerouteId: 0
+            lastRerouteId: 0,
           },
           config: {},
           name: 'prompt blueprint',
@@ -61,8 +64,8 @@ export function agentHumanAddBlueprint(
               name: 'CONDITIONING',
               type: 'CONDITIONING',
               linkIds: [1],
-              pos: [724, 24]
-            }
+              pos: [724, 24],
+            },
           ],
           widgets: [],
           nodes: [
@@ -80,15 +83,15 @@ export function agentHumanAddBlueprint(
                   name: 'text',
                   type: 'STRING',
                   widget: { name: 'text' },
-                  link: null
-                }
+                  link: null,
+                },
               ],
               outputs: [
-                { name: 'CONDITIONING', type: 'CONDITIONING', links: [1] }
+                { name: 'CONDITIONING', type: 'CONDITIONING', links: [1] },
               ],
               properties: {},
-              widgets_values: ['a pasted prompt']
-            }
+              widgets_values: ['a pasted prompt'],
+            },
           ],
           groups: [],
           links: [
@@ -98,13 +101,13 @@ export function agentHumanAddBlueprint(
               origin_slot: 0,
               target_id: -20,
               target_slot: 0,
-              type: 'CONDITIONING'
-            }
+              type: 'CONDITIONING',
+            },
           ],
-          extra: {}
-        }
-      ]
-    }
+          extra: {},
+        },
+      ],
+    },
   }
 }
 
@@ -117,7 +120,7 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
       lastGroupId: 0,
       lastNodeId: 1,
       lastLinkId: 1,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     config: {},
     name: 'nested definition',
@@ -130,8 +133,8 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
         name: 'CONDITIONING',
         type: 'CONDITIONING',
         linkIds: [1],
-        pos: [724, 24]
-      }
+        pos: [724, 24],
+      },
     ],
     widgets: [],
     nodes: [
@@ -147,8 +150,8 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
         inputs: [],
         outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [1] }],
         properties: { proxyWidgets: [] },
-        widgets_values: []
-      }
+        widgets_values: [],
+      },
     ],
     groups: [],
     links: [
@@ -158,8 +161,8 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
         origin_slot: 0,
         target_id: -20,
         target_slot: 0,
-        type: 'CONDITIONING'
-      }
+        type: 'CONDITIONING',
+      },
     ],
     extra: {},
     definitions: {
@@ -172,7 +175,7 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
             lastGroupId: 0,
             lastNodeId: 1,
             lastLinkId: 1,
-            lastRerouteId: 0
+            lastRerouteId: 0,
           },
           config: {},
           name: 'inner prompt',
@@ -185,8 +188,8 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
               name: 'CONDITIONING',
               type: 'CONDITIONING',
               linkIds: [1],
-              pos: [724, 24]
-            }
+              pos: [724, 24],
+            },
           ],
           widgets: [],
           nodes: [
@@ -204,15 +207,15 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
                   name: 'text',
                   type: 'STRING',
                   widget: { name: 'text' },
-                  link: null
-                }
+                  link: null,
+                },
               ],
               outputs: [
-                { name: 'CONDITIONING', type: 'CONDITIONING', links: [1] }
+                { name: 'CONDITIONING', type: 'CONDITIONING', links: [1] },
               ],
               properties: {},
-              widgets_values: ['a nested prompt']
-            }
+              widgets_values: ['a nested prompt'],
+            },
           ],
           groups: [],
           links: [
@@ -222,12 +225,57 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
               origin_slot: 0,
               target_id: -20,
               target_slot: 0,
-              type: 'CONDITIONING'
-            }
+              type: 'CONDITIONING',
+            },
           ],
-          extra: {}
-        }
-      ]
-    }
+          extra: {},
+        },
+      ],
+    },
   }
+}
+
+type LinkTuple = [
+  SerialisableLLink['id'],
+  SerialisableLLink['origin_id'],
+  SerialisableLLink['origin_slot'],
+  SerialisableLLink['target_id'],
+  SerialisableLLink['target_slot'],
+  SerialisableLLink['type'],
+]
+
+type IoNodeKey = 'inputNode' | 'outputNode'
+
+/** A definition as the Agent may write it: either IO node can be absent. */
+export type SparseIoSubgraph = Omit<ExportedSubgraph, IoNodeKey> &
+  Partial<Pick<ExportedSubgraph, IoNodeKey>>
+
+export type TupleLinkSubgraph = Omit<
+  ExportedSubgraph,
+  'links' | 'definitions'
+> & {
+  links?: LinkTuple[]
+  definitions?: { subgraphs?: TupleLinkSubgraph[] }
+}
+
+function withTupleLinks(definition: ExportedSubgraph): TupleLinkSubgraph {
+  return {
+    ...definition,
+    links: definition.links?.map((link) => [
+      link.id,
+      link.origin_id,
+      link.origin_slot,
+      link.target_id,
+      link.target_slot,
+      link.type,
+    ]),
+    definitions: definition.definitions && {
+      subgraphs: definition.definitions.subgraphs?.map(withTupleLinks),
+    },
+  }
+}
+
+/** The nested definition with every interior link in tuple form. */
+export function agentTupleLinkNestedSubgraphDefinition(): TupleLinkSubgraph {
+  return withTupleLinks(agentNestedSubgraphDefinition())
 }

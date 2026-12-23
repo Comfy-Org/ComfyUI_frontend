@@ -1,13 +1,14 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
+
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { NodeSourceType } from '@/types/nodeSource'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
+import { api } from '@/scripts/api'
+import { NodeSourceType } from '@/types/nodeSource'
 
 class NodeHelpService {
   async fetchNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
     if (node.python_module.split('.')[0] === 'blueprint') {
       return node.description || undefined
@@ -24,7 +25,7 @@ class NodeHelpService {
 
   private async fetchCustomNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
     const customNodeName = extractCustomNodeName(node.python_module)
     if (!customNodeName) {
@@ -32,79 +33,69 @@ class NodeHelpService {
       return undefined
     }
 
-    // Try locale-specific path first
-    const localePath = `/extensions/${customNodeName}/docs/${node.name}/${locale}.md`
-    let localeError: unknown
-    let localeDoc: string | undefined
-    try {
-      localeDoc = await this.tryFetchMarkdown(localePath)
-    } catch (error) {
-      localeError = error
-    }
-    if (localeDoc) return localeDoc
+    const localeDoc = await this.tryFetchMarkdown(
+      `/extensions/${customNodeName}/docs/${node.name}/${locale}.md`,
+    )
+    if (localeDoc.status === 'found') return localeDoc.text
 
-    // Fall back to non-locale path
-    const fallbackPath = `/extensions/${customNodeName}/docs/${node.name}.md`
-    const fallbackDoc = await this.tryFetchMarkdown(fallbackPath)
-    if (fallbackDoc) return fallbackDoc
-    if (localeError) throw localeError
-    return undefined
+    const fallbackDoc = await this.tryFetchMarkdown(
+      `/extensions/${customNodeName}/docs/${node.name}.md`,
+    )
+    return helpText(fallbackDoc.status === 'absent' ? localeDoc : fallbackDoc)
   }
 
   private async fetchCoreNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
-    const mdUrl = `/docs/${node.name}/${locale}.md`
-    return (await this.tryFetchMarkdown(mdUrl)) || undefined
+    return helpText(
+      await this.tryFetchMarkdown(`/docs/${node.name}/${locale}.md`),
+    )
   }
 
   /**
-   * Fetch a markdown file and return its text, guarding against HTML/SPA fallbacks.
-   * Returns undefined when the file is absent or the response is HTML.
+   * Fetch a markdown file, treating empty files and HTML/SPA fallbacks as absent.
    */
-  private async tryFetchMarkdown(path: string): Promise<string | undefined> {
-    let res: Response
+  private async tryFetchMarkdown(path: string): Promise<MarkdownFetch> {
     try {
-      res = await fetch(api.fileURL(path))
+      const res = await fetch(api.fileURL(path))
+      if (res.status === 404) return { status: 'absent' }
+      if (!res.ok) {
+        return markdownFailure(
+          path,
+          new Error(
+            `Failed to fetch node help (${res.status} ${res.statusText}) at ${path}`,
+          ),
+        )
+      }
+      const contentType = res.headers.get('content-type') ?? ''
+      const text = await res.text()
+      if (!text || contentType.includes('text/html'))
+        return { status: 'absent' }
+      return { status: 'found', text }
     } catch (error) {
-      reportError(error, {
-        errorType: 'node_help_fetch_failure',
-        surface: 'graph',
-        context: { path }
-      })
-      throw error
+      return markdownFailure(path, error)
     }
-
-    if (res.status === 404) return undefined
-    if (!res.ok) {
-      const error = new Error(
-        `Failed to fetch node help (${res.status} ${res.statusText}) at ${path}`
-      )
-      reportError(error, {
-        errorType: 'node_help_fetch_failure',
-        surface: 'graph',
-        context: { path }
-      })
-      throw error
-    }
-
-    const contentType = res.headers.get('content-type') ?? ''
-    let text: string
-    try {
-      text = await res.text()
-    } catch (error) {
-      reportError(error, {
-        errorType: 'node_help_fetch_failure',
-        surface: 'graph',
-        context: { path }
-      })
-      throw error
-    }
-
-    if (contentType.includes('text/html')) return undefined
-    return text
   }
+}
+
+type MarkdownFetch =
+  | { status: 'found'; text: string }
+  | { status: 'absent' }
+  | { status: 'failed'; error: unknown }
+
+function markdownFailure(path: string, error: unknown): MarkdownFetch {
+  reportError(error, {
+    errorType: 'node_help_fetch_failure',
+    surface: 'graph',
+    context: { path },
+  })
+  return { status: 'failed', error }
+}
+
+function helpText(doc: MarkdownFetch): string | undefined {
+  if (doc.status === 'failed') throw doc.error
+  return doc.status === 'found' ? doc.text : undefined
 }
 
 // Export singleton instance

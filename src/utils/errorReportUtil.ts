@@ -1,24 +1,24 @@
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import {
   sanitizeArgv,
   sanitizeDiagnosticText,
-  sanitizeSecrets
+  sanitizeSecrets,
 } from '@/platform/telemetry/redact'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { fence, truncate } from './diagnosticReportFormat'
 
 export interface ErrorReportData {
   exceptionType: string
   exceptionMessage: string
-  systemStats: SystemStats
+  systemStats: SystemStats | null
   serverLogs: unknown
-  workflow: ISerialisedGraph
+  workflow: ISerialisedGraph | null
 
+  displayMessage?: string
   traceback?: string
   nodeId?: SerializedNodeId
   nodeType?: string
@@ -27,6 +27,8 @@ export interface ErrorReportData {
 const MAX_JSON_LENGTH = 20000
 const MAX_LOG_CHARS = 40000
 const MAX_SECTION_CHARS = 60000
+
+const SOURCE_UNAVAILABLE = '_Source unavailable._'
 
 type ReportSource = 'workflow' | 'system' | 'logs' | 'stack' | 'devices'
 
@@ -38,10 +40,10 @@ function renderSource(source: ReportSource, render: () => string): string {
       new Error(`Could not render diagnostic report section: ${source}`),
       {
         surface: 'platform',
-        errorType: 'error_rendering_diagnostic_report_source'
-      }
+        errorType: 'error_rendering_diagnostic_report_source',
+      },
     )
-    return '_Source unavailable._'
+    return SOURCE_UNAVAILABLE
   }
 }
 
@@ -51,15 +53,17 @@ function redactText(value: string): string {
 
 export function generateErrorReport(error: ErrorReportData): string {
   const workflow = renderSource('workflow', () => {
+    if (!error.workflow) return SOURCE_UNAVAILABLE
     const serialized = JSON.stringify(sanitizeSecrets(error.workflow))
     return fence(
       'json',
       serialized.length > MAX_JSON_LENGTH
         ? 'Workflow too large. Please manually upload the workflow from local file system.'
-        : serialized
+        : serialized,
     )
   })
   const system = renderSource('system', () => {
+    if (!error.systemStats) return SOURCE_UNAVAILABLE
     const { system } = error.systemStats
     return `- **ComfyUI Version:** ${redactText(system.comfyui_version)}
 - **Arguments:** ${sanitizeArgv(system.argv)}
@@ -81,10 +85,16 @@ export function generateErrorReport(error: ErrorReportData): string {
       'text',
       truncate(
         sanitizeDiagnosticText(error.traceback || 'No stack trace available'),
-        MAX_SECTION_CHARS
-      )
-    )
+        MAX_SECTION_CHARS,
+      ),
+    ),
   )
+
+  const explanation =
+    error.displayMessage && error.displayMessage !== error.exceptionMessage
+      ? `
+- **Explanation:** ${sanitizeDiagnosticText(error.displayMessage)}`
+      : ''
 
   return `
 # ComfyUI Error Report
@@ -92,25 +102,27 @@ export function generateErrorReport(error: ErrorReportData): string {
 - **Node ID:** ${redactText(String(error.nodeId ?? '')) || 'N/A'}
 - **Node Type:** ${redactText(error.nodeType || '') || 'N/A'}
 - **Exception Type:** ${redactText(error.exceptionType || '') || 'N/A'}
-- **Exception Message:** ${sanitizeDiagnosticText(error.exceptionMessage || '') || 'N/A'}
+- **Exception Message:** ${sanitizeDiagnosticText(error.exceptionMessage || '') || 'N/A'}${explanation}
 ## Stack Trace
 ${stack}
 ## System Information
 ${system}
 ## Devices
-${renderSource('devices', () =>
-  error.systemStats.devices
-    .map(
-      (device) => `
+${renderSource(
+  'devices',
+  () =>
+    error.systemStats?.devices
+      .map(
+        (device) => `
 - **Name:** ${redactText(device.name)}
   - **Type:** ${redactText(device.type)}
   - **VRAM Total:** ${device.vram_total}
   - **VRAM Free:** ${device.vram_free}
   - **Torch VRAM Total:** ${device.torch_vram_total}
   - **Torch VRAM Free:** ${device.torch_vram_free}
-`
-    )
-    .join('\n')
+`,
+      )
+      .join('\n') ?? SOURCE_UNAVAILABLE,
 )}
 ## Logs
 ${logs}

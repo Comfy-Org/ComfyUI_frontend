@@ -1,22 +1,21 @@
-import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAppModeStore } from '@/stores/appModeStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import userEvent from '@testing-library/user-event'
 import type { RenderResult } from '@testing-library/vue'
 import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComputedRef } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   InProgressItem,
-  OutputSelection
+  OutputSelection,
 } from '@/renderer/extensions/linearMode/linearModeTypes'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
+import { useAppModeStore } from '@/stores/appModeStore'
 import type { PagedList } from '@/utils/pagedList'
 
 import OutputHistory from './OutputHistory.vue'
@@ -38,7 +37,7 @@ vi.mock<unknown>(import('@/lib/litegraph/src/CanvasPointer'), () => ({
     isTrackpadGesture() {
       return false
     }
-  }
+  },
 }))
 
 vi.mock(import('@/renderer/extensions/linearMode/useOutputHistory'), () => ({
@@ -49,15 +48,15 @@ vi.mock(import('@/renderer/extensions/linearMode/useOutputHistory'), () => ({
       isLoading: ref(false),
       items: mediaRef,
       loadMore: loadMoreFn,
-      loadNew: vi.fn()
+      loadNew: vi.fn(),
     } satisfies PagedList<AssetItem>,
     allOutputs: allOutputsFn,
     selectFirstHistory: selectFirstHistoryFn,
     mayBeActiveWorkflowPending:
       mayBeActiveWorkflowPendingRef as ComputedRef<boolean>,
     isWorkflowActive: computed(() => false),
-    cancelActiveWorkflowJobs: vi.fn()
-  })
+    cancelActiveWorkflowJobs: vi.fn(),
+  }),
 }))
 
 vi.mock<unknown>(
@@ -65,9 +64,9 @@ vi.mock<unknown>(
   () => ({
     default: {
       name: 'OutputHistoryActiveQueueItem',
-      template: '<div data-testid="output-active-queue-item" />'
-    }
-  })
+      template: '<div data-testid="output-active-queue-item" />',
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -77,9 +76,9 @@ vi.mock<unknown>(
       name: 'OutputHistoryItem',
       props: ['output'],
       template:
-        '<div data-testid="output-history-item">{{ output?.filename }}</div>'
-    }
-  })
+        '<div data-testid="output-history-item">{{ output?.filename }}</div>',
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -89,9 +88,9 @@ vi.mock<unknown>(
       name: 'OutputPreviewItem',
       props: ['latentPreview'],
       template:
-        '<div data-testid="output-preview-item">{{ latentPreview }}</div>'
-    }
-  })
+        '<div data-testid="output-preview-item">{{ latentPreview }}</div>',
+    },
+  }),
 )
 
 function makeAsset(id: string): AssetItem {
@@ -105,14 +104,14 @@ function makeResult(filename: string): AugmentedResultItem {
     type: 'output',
     nodeId: '1',
     mediaType: 'images',
-    url: `http://localhost/${filename}`
+    url: `http://localhost/${filename}`,
   }
 }
 
 function makeInProgressItem(
   id: string,
   state: InProgressItem['state'] = 'skeleton',
-  opts?: Partial<InProgressItem>
+  opts?: Partial<InProgressItem>,
 ): InProgressItem {
   return { id, jobId: `job-${id}`, state, ...opts }
 }
@@ -148,7 +147,7 @@ describe('OutputHistory', () => {
     useLinearOutputStore().selectedId = null
     Object.assign(useLinearOutputStore(), { activeWorkflowInProgressItems: [] })
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/test.json'
+      path: 'workflows/test.json',
     })
     Object.assign(useAppModeStore(), { hasOutputs: false })
     useQueueStore().runningTasks = []
@@ -198,7 +197,7 @@ describe('OutputHistory', () => {
       useQueueStore().runningTasks = fromPartial([{ jobId: 'j1' }])
       useQueueStore().pendingTasks = fromPartial([{ jobId: 'j2' }])
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
 
       mountComponent()
@@ -210,13 +209,13 @@ describe('OutputHistory', () => {
     it('does not render queue badge when queue is empty', () => {
       mountComponent()
       expect(
-        screen.queryByTestId('output-active-queue-item')
+        screen.queryByTestId('output-active-queue-item'),
       ).not.toBeInTheDocument()
     })
 
     it('renders preview item for skeleton in-progress items', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
 
       mountComponent()
@@ -229,21 +228,21 @@ describe('OutputHistory', () => {
       const output = makeResult('out.png')
       Object.assign(useLinearOutputStore(), {
         activeWorkflowInProgressItems: [
-          makeInProgressItem('ip1', 'image', { output })
-        ]
+          makeInProgressItem('ip1', 'image', { output }),
+        ],
       })
 
       mountComponent()
       await nextTick()
 
       expect(screen.getByTestId('output-history-item')).toHaveTextContent(
-        output.filename
+        output.filename,
       )
     })
 
     it('renders both active and history content when both exist', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
       mediaRef.value = [makeAsset('a1')]
       allOutputsFn.mockReturnValue([makeResult('a1.png')])
@@ -274,12 +273,12 @@ describe('OutputHistory', () => {
       expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
       expect(useLinearOutputStore().select).toHaveBeenCalledWith('history:a1:0')
       expect(useLinearOutputStore().selectAsLatest).not.toHaveBeenCalledWith(
-        'history:a1:0'
+        'history:a1:0',
       )
       expect(lastEmission(result)).toMatchObject({
         asset,
         output: expect.objectContaining({ filename: 'a1.png' }),
-        canShowPreview: true
+        canShowPreview: true,
       })
       expect(items[0]).toHaveAttribute('data-state', 'checked')
       expect(items[0]).toHaveAttribute('tabindex', '0')
@@ -287,7 +286,7 @@ describe('OutputHistory', () => {
 
     it('selects in-progress item on click', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
 
       mountComponent()
@@ -301,7 +300,7 @@ describe('OutputHistory', () => {
       expect(useLinearOutputStore().selectedId).toBe('slot:ip1')
       expect(useLinearOutputStore().select).toHaveBeenCalledWith('slot:ip1')
       expect(useLinearOutputStore().selectAsLatest).not.toHaveBeenCalledWith(
-        'slot:ip1'
+        'slot:ip1',
       )
     })
 
@@ -349,7 +348,7 @@ describe('OutputHistory', () => {
 
     it('emits showSkeleton for in-progress skeleton item', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
       useLinearOutputStore().selectedId = 'slot:ip1'
 
@@ -359,7 +358,7 @@ describe('OutputHistory', () => {
 
       expect(lastEmission(result)).toMatchObject({
         canShowPreview: true,
-        showSkeleton: true
+        showSkeleton: true,
       })
     })
 
@@ -367,9 +366,9 @@ describe('OutputHistory', () => {
       Object.assign(useLinearOutputStore(), {
         activeWorkflowInProgressItems: [
           makeInProgressItem('ip1', 'latent', {
-            latentPreviewUrl: 'blob:preview'
-          })
-        ]
+            latentPreviewUrl: 'blob:preview',
+          }),
+        ],
       })
       useLinearOutputStore().selectedId = 'slot:ip1'
 
@@ -379,7 +378,7 @@ describe('OutputHistory', () => {
 
       expect(lastEmission(result)).toMatchObject({
         canShowPreview: true,
-        latentPreviewUrl: 'blob:preview'
+        latentPreviewUrl: 'blob:preview',
       })
     })
 
@@ -387,8 +386,8 @@ describe('OutputHistory', () => {
       const output = makeResult('out.png')
       Object.assign(useLinearOutputStore(), {
         activeWorkflowInProgressItems: [
-          makeInProgressItem('ip1', 'image', { output })
-        ]
+          makeInProgressItem('ip1', 'image', { output }),
+        ],
       })
       useLinearOutputStore().selectedId = 'slot:ip1'
 
@@ -398,7 +397,7 @@ describe('OutputHistory', () => {
 
       expect(lastEmission(result)).toMatchObject({
         output,
-        canShowPreview: true
+        canShowPreview: true,
       })
     })
 
@@ -419,7 +418,7 @@ describe('OutputHistory', () => {
       expect(lastEmission(rendered)).toMatchObject({
         asset,
         output,
-        canShowPreview: true
+        canShowPreview: true,
       })
     })
 
@@ -441,7 +440,7 @@ describe('OutputHistory', () => {
       expect(lastEmission(result)).toMatchObject({
         asset,
         output: secondOutput,
-        canShowPreview: true
+        canShowPreview: true,
       })
     })
 
@@ -475,7 +474,7 @@ describe('OutputHistory', () => {
 
       expect(lastEmission(result)).toMatchObject({
         canShowPreview: true,
-        showSkeleton: true
+        showSkeleton: true,
       })
     })
   })
@@ -483,14 +482,14 @@ describe('OutputHistory', () => {
   describe('workflow tab switch', () => {
     it('selects first in-progress item on mount', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
 
       mountComponent()
       await nextTick()
 
       expect(useLinearOutputStore().selectAsLatest).toHaveBeenCalledWith(
-        'slot:ip1'
+        'slot:ip1',
       )
     })
 
@@ -525,7 +524,7 @@ describe('OutputHistory', () => {
 
       // Simulate workflow tab switch
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/other.json'
+        path: 'workflows/other.json',
       })
       await nextTick()
 
@@ -550,7 +549,7 @@ describe('OutputHistory', () => {
   describe('media change watcher', () => {
     it('does not reselect when selection is a slot item', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
       useLinearOutputStore().selectedId = 'slot:ip1'
 
@@ -634,7 +633,7 @@ describe('OutputHistory', () => {
   describe('keyboard navigation', () => {
     function pressKey(key: string) {
       document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key, bubbles: true })
+        new KeyboardEvent('keydown', { key, bubbles: true }),
       )
     }
 
@@ -656,20 +655,20 @@ describe('OutputHistory', () => {
       await nextTick()
       expect(useLinearOutputStore().selectedId).toBe('history:a2:0')
       expect(useLinearOutputStore().select).toHaveBeenLastCalledWith(
-        'history:a2:0'
+        'history:a2:0',
       )
       expect(useLinearOutputStore().selectAsLatest).not.toHaveBeenCalledWith(
-        'history:a2:0'
+        'history:a2:0',
       )
 
       pressKey('ArrowLeft')
       await nextTick()
       expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
       expect(useLinearOutputStore().select).toHaveBeenLastCalledWith(
-        'history:a1:0'
+        'history:a1:0',
       )
       expect(useLinearOutputStore().selectAsLatest).not.toHaveBeenCalledWith(
-        'history:a1:0'
+        'history:a1:0',
       )
 
       pressKey('ArrowDown')
@@ -716,8 +715,8 @@ describe('OutputHistory', () => {
       input.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'ArrowRight',
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       )
       await nextTick()
 
@@ -727,7 +726,7 @@ describe('OutputHistory', () => {
 
     it('navigates across in-progress and history items', async () => {
       Object.assign(useLinearOutputStore(), {
-        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')]
+        activeWorkflowInProgressItems: [makeInProgressItem('ip1', 'skeleton')],
       })
       mediaRef.value = [makeAsset('a1')]
       allOutputsFn.mockReturnValue([makeResult('out.png')])

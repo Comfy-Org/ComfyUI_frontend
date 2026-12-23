@@ -21,6 +21,9 @@
           @escape-key-down="
             (e) => onRekaEscapeKeyDown(item.dialogComponentProps, e)
           "
+          @close-auto-focus="
+            (e) => onRekaCloseAutoFocus(item.dialogComponentProps, e)
+          "
           @pointer-down-outside="
             (e) => onRekaPointerDownOutside(item.dialogComponentProps, e)
           "
@@ -74,7 +77,7 @@
               :class="
                 cn(
                   'flex min-h-0 flex-1 flex-col overflow-auto',
-                  !item.dialogComponentProps.flush && 'px-4 py-2'
+                  !item.dialogComponentProps.flush && 'px-4 py-2',
                 )
               "
             >
@@ -98,12 +101,6 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { provide } from 'vue'
-
-import { LocalAgentPanelPortKey } from '@/platform/openOnCloud/localAgentPanelPort'
-import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
-
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
@@ -113,16 +110,24 @@ import DialogMaximize from '@comfyorg/design-system/dialog/DialogMaximize'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
+import { provide } from 'vue'
+
 import {
+  onRekaCloseAutoFocus,
   onRekaEscapeKeyDown,
-  onRekaPointerDownOutside
+  onRekaPointerDownOutside,
 } from '@/components/dialog/dialogDismissGuards'
+import { trackInputModality } from '@/components/dialog/inputModality'
+import { LocalAgentPanelPortKey } from '@/platform/openOnCloud/localAgentPanelPort'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
 provide(LocalAgentPanelPortKey, useOpenAgentPanel('cloud_button'))
 
 const dialogStore = useDialogStore()
+trackInputModality()
 
 function onRekaOpenChange(key: string, open: boolean) {
   if (!open) dialogStore.closeDialog({ key })

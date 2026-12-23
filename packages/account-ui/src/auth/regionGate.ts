@@ -35,7 +35,7 @@ export function useRegionGate(enabled: Readonly<Ref<boolean>> = ref(true)): {
         if (probeGeneration !== generation) return
         status.value = blocked ? 'blocked' : 'allowed'
       },
-      { immediate: true }
+      { immediate: true },
     )
   })
 

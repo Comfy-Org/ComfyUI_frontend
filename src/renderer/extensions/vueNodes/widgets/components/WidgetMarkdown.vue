@@ -1,7 +1,7 @@
 <template>
   <div class="widget-markdown relative w-full" @dblclick="startEditing">
     <MarkdownView
-      :class="isEditing ? 'invisible' : 'visible'"
+      :class="isEditing && 'invisible'"
       :aria-label="widgetName(widgetId) || $t('g.markdown')"
       :markdown="modelValue"
     />
@@ -24,15 +24,14 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { nextTick, ref } from 'vue'
 
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import MarkdownView from './MarkdownView.vue'
 

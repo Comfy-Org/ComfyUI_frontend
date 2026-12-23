@@ -1,9 +1,9 @@
-import type { ErrorEvent, EventHint } from '@sentry/vue'
-
 import { isThirdPartyErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { ErrorEvent, EventHint, StackFrame } from '@sentry/vue'
 
 import { isAbortError } from '@/utils/typeGuardUtil'
 
+import type { TelemetryErrorOrigin } from './errorOrigin'
 import { classifyTelemetryErrorOrigin } from './errorOrigin'
 
 function messageFrom(value: unknown): string | undefined {
@@ -42,20 +42,98 @@ function exceptionTypeFrom(value: unknown): unknown {
   }
 }
 
+const VENDOR_SCRIPT_PATHS = [
+  /\/assets\/in-app-plugin-[\w-]+\.js(?:[?#]|$)/,
+  /^https?:\/\/www\.googletagmanager\.com\/gtm\.js(?:[?#]|$)/,
+]
+
+const STORAGE_ACCESS_DENIED =
+  /^Failed to read the '(?:local|session)Storage' property from 'Window'/
+
+function stringField(value: object, key: string): string | undefined {
+  const field: unknown = Reflect.get(value, key)
+  return typeof field === 'string' ? field : undefined
+}
+
+function framePathsFrom(exception: object): string[] {
+  const stacktrace: unknown = Reflect.get(exception, 'stacktrace')
+  if (typeof stacktrace !== 'object' || stacktrace === null) return []
+  const frames: unknown = Reflect.get(stacktrace, 'frames')
+  if (!Array.isArray(frames)) return []
+  return frames.flatMap((frame: unknown) => {
+    if (typeof frame !== 'object' || frame === null) return []
+    const path = (
+      stringField(frame, 'abs_path') ?? stringField(frame, 'filename')
+    )?.trim()
+    return path && path !== '<anonymous>' && path !== '[native code]'
+      ? [path]
+      : []
+  })
+}
+
+const isVendorScript = (path: string) =>
+  VENDOR_SCRIPT_PATHS.some((pattern) => pattern.test(path))
+
+function isVendorStorageError(exception: unknown): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  const paths = framePathsFrom(exception)
+  if (paths.length === 0) return false
+  const type = stringField(exception, 'type')
+  if (type === 'QuotaExceededError') return paths.every(isVendorScript)
+  const message = stringField(exception, 'value')
+  return (
+    type === 'SecurityError' &&
+    message !== undefined &&
+    STORAGE_ACCESS_DENIED.test(message) &&
+    paths.some(isVendorScript)
+  )
+}
+
+const WALLET_USER_REJECTED_CODE = 4001
+const WALLET_USER_REJECTED = /^user rejected the request\.?$/i
+
+function isWalletUserRejection(reason: unknown): boolean {
+  if (reason instanceof Error) return false
+  if (typeof reason === 'string') return WALLET_USER_REJECTED.test(reason)
+  return (
+    typeof reason === 'object' &&
+    reason !== null &&
+    Reflect.get(reason, 'code') === WALLET_USER_REJECTED_CODE
+  )
+}
+
+function isFramelessWalletRejection(
+  exception: unknown,
+  reason: unknown,
+): boolean {
+  if (typeof exception !== 'object' || exception === null) return false
+  return framePathsFrom(exception).length === 0 && isWalletUserRejection(reason)
+}
+
 /**
- * Drops a browser-extension messaging failure that the app never emits, and
+ * Drops a browser-extension messaging failure that the app never emits,
+ * storage failures thrown by vendor scripts (see `isVendorStorageError`),
+ * frameless wallet "user rejected" rejections, and
  * events whose thrown error is an AbortError. That also drops timeouts
  * implemented as a bare `controller.abort()`; the noise reduction is worth it.
  * Chained causes are ignored so a first-party error wrapping one is kept.
  */
 export function sentryThirdPartyErrorFilter(
   event: ErrorEvent,
-  hint: EventHint
+  hint: EventHint,
 ): ErrorEvent | null {
   try {
     if (
       isAbortError(hint.originalException) ||
       exceptionTypeFrom(event.exception?.values?.at(-1)) === 'AbortError'
+    )
+      return null
+    if (isVendorStorageError(event.exception?.values?.at(-1))) return null
+    if (
+      isFramelessWalletRejection(
+        event.exception?.values?.at(-1),
+        hint.originalException,
+      )
     )
       return null
     if (
@@ -74,27 +152,59 @@ export function sentryThirdPartyErrorFilter(
   }
 }
 
+const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
+
+const UNLOCATED_FRAME_PATHS = new Set([
+  '<anonymous>',
+  '[native code]',
+  'native',
+])
+
+const framePath = (frame: StackFrame) =>
+  (frame.abs_path ?? frame.filename)?.trim()
+
+/**
+ * Walks from the top frame to the first located frame that decides the
+ * origin, stepping past the app's `insertBefore` patch so a vendor script it
+ * inserted is still attributed to that vendor.
+ */
+function locatedFrameOrigin(
+  frames: StackFrame[],
+): TelemetryErrorOrigin | undefined {
+  let origin: TelemetryErrorOrigin | undefined
+  for (let index = frames.length - 1; index >= 0; index--) {
+    const frame = frames[index]
+    const path = framePath(frame)
+    if (!path || UNLOCATED_FRAME_PATHS.has(path)) continue
+    origin = classifyTelemetryErrorOrigin(path)
+    if (
+      origin.origin !== 'first_party' ||
+      !DOM_INSERT_PASS_THROUGH.test(frame.function ?? '')
+    )
+      return origin
+  }
+  return origin
+}
+
+function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
+  return (
+    locatedFrameOrigin(frames) ??
+    (frames.some(
+      (frame) =>
+        framePath(frame) === '<anonymous>' && frame.lineno !== undefined,
+    )
+      ? { origin: 'third_party' }
+      : undefined)
+  )
+}
+
+/** Tags an error whose attributable stack frame is not app code. */
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
-    const frames = event.exception?.values?.at(-1)?.stacktrace?.frames ?? []
-    let path: string | undefined
-    for (let index = frames.length - 1; index >= 0; index--) {
-      const candidate = frames[index]?.abs_path ?? frames[index]?.filename
-      const normalized = candidate?.trim()
-      if (
-        normalized &&
-        normalized !== '<anonymous>' &&
-        normalized !== '[native code]' &&
-        normalized !== 'native'
-      ) {
-        path = normalized
-        break
-      }
-    }
-    if (!path) return event
-
-    const origin = classifyTelemetryErrorOrigin(path)
-    if (origin.origin === 'first_party') return event
+    const origin = stackOrigin(
+      event.exception?.values?.at(-1)?.stacktrace?.frames ?? [],
+    )
+    if (!origin || origin.origin === 'first_party') return event
 
     return {
       ...event,
@@ -102,9 +212,9 @@ export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
         ...event.tags,
         error_origin: origin.origin,
         ...(origin.origin === 'extension' && {
-          extension: origin.extension
-        })
-      }
+          extension: origin.extension,
+        }),
+      },
     }
   } catch {
     return event

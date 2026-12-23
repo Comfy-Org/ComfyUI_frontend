@@ -3,8 +3,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import SelectionRectangle from './SelectionRectangle.vue'
@@ -16,12 +16,12 @@ function dragRectangle(eDown: [number, number], eMove: [number, number]) {
       eDown[0],
       eDown[1],
       eMove[0] - eDown[0],
-      eMove[1] - eDown[1]
+      eMove[1] - eDown[1],
     ],
     pointer: {
       eDown: { safeOffsetX: eDown[0], safeOffsetY: eDown[1] },
-      eMove: { safeOffsetX: eMove[0], safeOffsetY: eMove[1] }
-    }
+      eMove: { safeOffsetX: eMove[0], safeOffsetY: eMove[1] },
+    },
   })
   useCanvasStore().canvas = canvas
   return canvas
@@ -34,7 +34,7 @@ describe('SelectionRectangle', () => {
 
   it.for([
     { direction: 'down-and-right', eDown: [100, 50], eMove: [800, 400] },
-    { direction: 'up-and-left', eDown: [800, 400], eMove: [100, 50] }
+    { direction: 'up-and-left', eDown: [800, 400], eMove: [100, 50] },
   ] as const)(
     'spans the full drag when dragged $direction',
     async ({ eDown, eMove }) => {
@@ -50,6 +50,6 @@ describe('SelectionRectangle', () => {
       expect(rect.style.top).toBe('50px')
       expect(rect.style.width).toBe('700px')
       expect(rect.style.height).toBe('350px')
-    }
+    },
   )
 })

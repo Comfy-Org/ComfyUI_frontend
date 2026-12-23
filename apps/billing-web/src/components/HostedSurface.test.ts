@@ -1,8 +1,7 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 
 import HostedSurface from '@/components/HostedSurface.vue'
 import { recordBillingEntry } from '@/entry/billingEntry'
@@ -11,12 +10,12 @@ import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 
 const h = vi.hoisted(() => ({
   session: undefined as AccountCredential | undefined,
-  bound: undefined as string | undefined
+  bound: undefined as string | undefined,
 }))
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => h.bound,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 vi.mock(import('@/session/billingWebSession'), async () => {
@@ -26,8 +25,8 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => (h.session ? 'authenticated' : 'signed-out')),
       user: computed(() => null),
       session: computed(() => h.session),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
@@ -38,14 +37,14 @@ function teamSession(): AccountCredential {
     expiresAt: Date.now() + 3_600_000,
     uid: 'uid-1',
     workspace: { id: 'ws-team', name: 'Acme Team', type: 'team' },
-    role: 'owner'
+    role: 'owner',
   }
 }
 
 function renderSurface() {
   return render(HostedSurface, {
     slots: { default: '<p>surface content</p>' },
-    global: { plugins: [createBillingI18n()] }
+    global: { plugins: [createBillingI18n()] },
   })
 }
 
@@ -53,8 +52,8 @@ describe('HostedSurface', () => {
   beforeEach(() => {
     recordBillingEntry(
       parseBillingEntry(
-        '/v1/subscription?product=comfyui&return_to=comfyui_credits'
-      )
+        '/v1/subscription?product=comfyui&return_to=comfyui_credits',
+      ),
     )
     h.session = undefined
     h.bound = undefined
@@ -70,10 +69,10 @@ describe('HostedSurface', () => {
     renderSurface()
 
     expect(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     ).toHaveAttribute(
       'href',
-      'https://testcloud.comfy.org/?settings=plan-credits'
+      'https://testcloud.comfy.org/?settings=plan-credits',
     )
   })
 
@@ -84,7 +83,7 @@ describe('HostedSurface', () => {
     renderSurface()
 
     await userEvent.click(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     )
 
     expect(sent()).toStrictEqual([
@@ -92,8 +91,8 @@ describe('HostedSurface', () => {
         operation: 'web_return',
         stage: 'clicked',
         outcome: 'pending',
-        control: 'host_link'
-      }
+        control: 'host_link',
+      },
     ])
   })
 
@@ -104,10 +103,10 @@ describe('HostedSurface', () => {
     renderSurface()
 
     expect(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     ).toHaveAttribute(
       'href',
-      'https://testcloud.comfy.org/?settings=plan-credits&workspace=ws-team'
+      'https://testcloud.comfy.org/?settings=plan-credits&workspace=ws-team',
     )
   })
 
@@ -117,10 +116,10 @@ describe('HostedSurface', () => {
     renderSurface()
 
     expect(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     ).toHaveAttribute(
       'href',
-      'https://testcloud.comfy.org/?settings=plan-credits&workspace=ws-bound'
+      'https://testcloud.comfy.org/?settings=plan-credits&workspace=ws-bound',
     )
   })
 

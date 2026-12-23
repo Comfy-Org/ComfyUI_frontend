@@ -1,35 +1,34 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogService } from '@/services/dialogService'
-import { useDialogStore } from '@/stores/dialogStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import type { KeybindingPreset } from '@comfyorg/keybindings/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { useDialogService } from '@/services/dialogService'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const mockDownloadBlob = vi.hoisted(() => vi.fn())
 const mockUploadFile = vi.hoisted(() => vi.fn())
 const mockSettingSet = vi.hoisted(() =>
   vi.fn<ReturnType<typeof useSettingStore>['set']>(async () => ({
-    status: 'saved'
-  }))
+    status: 'saved',
+  })),
 )
 const mockPersistUserKeybindings = vi.hoisted(() =>
-  vi.fn(async () => undefined)
+  vi.fn(async () => undefined),
 )
 
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadBlob: mockDownloadBlob
+  downloadBlob: mockDownloadBlob,
 }))
 
 vi.mock(import('@/scripts/utils'), () => ({
-  uploadFile: mockUploadFile
+  uploadFile: mockUploadFile,
 }))
 
 vi.mock(import('@/services/dialogService'))
@@ -38,7 +37,7 @@ function resolveSmallLayoutDialog(
   options: Parameters<
     ReturnType<typeof useDialogService>['showSmallLayoutDialog']
   >[0],
-  result: boolean
+  result: boolean,
 ) {
   const props = options.props
   if (props && 'onResult' in props && typeof props.onResult === 'function') {
@@ -50,7 +49,7 @@ function resolveSmallLayoutDialog(
 function closeSmallLayoutDialog(
   options: Parameters<
     ReturnType<typeof useDialogService>['showSmallLayoutDialog']
-  >[0]
+  >[0],
 ) {
   const props = options.dialogComponentProps
   if (props && 'onClose' in props && typeof props.onClose === 'function') {
@@ -64,8 +63,8 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock<unknown>(import('@/platform/keybindings/keybindingService'), () => ({
   useKeybindingService: () => ({
-    persistUserKeybindings: mockPersistUserKeybindings
-  })
+    persistUserKeybindings: mockPersistUserKeybindings,
+  }),
 }))
 
 vi.mock(import('@/i18n'))
@@ -74,7 +73,7 @@ beforeEach(() => {
   vi.mocked(useDialogService()).confirm.mockResolvedValue(true)
   vi.mocked(useDialogService()).prompt.mockResolvedValue('test-preset')
   vi.mocked(useDialogService()).showSmallLayoutDialog.mockImplementation(
-    (options) => resolveSmallLayoutDialog(options, true)
+    (options) => resolveSmallLayoutDialog(options, true),
   )
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => undefined)
   useDialogStore().dialogStack = []
@@ -101,7 +100,7 @@ describe('useKeybindingPresetService', () => {
     it('parses API response correctly', async () => {
       vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
         { path: 'vim.json', size: 100, modified: 123 },
-        { path: 'emacs.json', size: 200, modified: 456 }
+        { path: 'emacs.json', size: 200, modified: 456 },
       ])
 
       const service = await getPresetService()
@@ -127,7 +126,7 @@ describe('useKeybindingPresetService', () => {
 
       const keybinding = new KeybindingImpl({
         commandId: 'test.cmd',
-        combo: { key: 'A', ctrl: true }
+        combo: { key: 'A', ctrl: true },
       })
       store.addUserKeybinding(keybinding)
 
@@ -137,7 +136,7 @@ describe('useKeybindingPresetService', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'keybindings/my-preset.json',
         expect.stringContaining('"name":"my-preset"'),
-        { overwrite: true, stringify: false }
+        { overwrite: true, stringify: false },
       )
       expect(store.currentPresetName).toBe('my-preset')
     })
@@ -147,14 +146,14 @@ describe('useKeybindingPresetService', () => {
 
       const keybinding = new KeybindingImpl({
         commandId: 'test.cmd',
-        combo: { key: 'A', ctrl: true }
+        combo: { key: 'A', ctrl: true },
       })
       store.addUserKeybinding(keybinding)
       store.currentPresetName = 'old-preset'
 
       const service = await getPresetService()
       await expect(service.savePreset('my-preset')).rejects.toThrow(
-        'Server error'
+        'Server error',
       )
 
       expect(store.currentPresetName).toBe('old-preset')
@@ -165,32 +164,32 @@ describe('useKeybindingPresetService', () => {
   describe('deletePreset', () => {
     it('calls deleteUserData and resets to default if active', async () => {
       vi.mocked(api.deleteUserData).mockResolvedValue(
-        new Response(null, { status: 200 })
+        new Response(null, { status: 200 }),
       )
 
       store.currentPresetName = 'vim'
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'test.cmd',
-          combo: { key: 'A', ctrl: true }
-        })
+          combo: { key: 'A', ctrl: true },
+        }),
       )
 
       const service = await getPresetService()
-      await service.deletePreset('vim')
+      await expect(service.deletePreset('vim')).resolves.toBe(true)
 
       expect(api.deleteUserData).toHaveBeenCalledWith('keybindings/vim.json')
       expect(store.currentPresetName).toBe('default')
       expect(Object.keys(store.getUserKeybindings())).toHaveLength(0)
       expect(useToast().info).toHaveBeenCalledWith(
         'g.keybindingPresets.presetDeleted',
-        { duration: 3000 }
+        { duration: 3000 },
       )
     })
 
     it('returns false without changing state when the backend refuses deletion', async () => {
       vi.mocked(api.deleteUserData).mockResolvedValue(
-        new Response(null, { status: 500 })
+        new Response(null, { status: 500 }),
       )
 
       store.currentPresetName = 'vim'
@@ -203,12 +202,12 @@ describe('useKeybindingPresetService', () => {
       expect(store.currentPresetName).toBe('vim')
       expect(mockPersistUserKeybindings).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith('g.error', {
-        description: 'g.keybindingPresets.deletePresetFailed'
+        description: 'g.keybindingPresets.deletePresetFailed',
       })
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         errorType: 'keybinding_preset_deletion_http_failure',
         surface: 'platform',
-        tags: { status: 500 }
+        tags: { status: 500 },
       })
     })
 
@@ -217,7 +216,7 @@ describe('useKeybindingPresetService', () => {
       store.currentPresetName = 'vim'
 
       const service = await getPresetService()
-      await service.deletePreset('vim')
+      await expect(service.deletePreset('vim')).resolves.toBe(false)
 
       expect(api.deleteUserData).not.toHaveBeenCalled()
       expect(store.currentPresetName).toBe('vim')
@@ -226,7 +225,7 @@ describe('useKeybindingPresetService', () => {
 
     it('rejects infrastructure failures without changing state', async () => {
       vi.mocked(api.deleteUserData).mockRejectedValue(
-        new Error('Network error')
+        new Error('Network error'),
       )
       store.currentPresetName = 'vim'
 
@@ -239,7 +238,7 @@ describe('useKeybindingPresetService', () => {
 
     it('does not reset to default when deleting a non-active preset', async () => {
       vi.mocked(api.deleteUserData).mockResolvedValue(
-        new Response(null, { status: 200 })
+        new Response(null, { status: 200 }),
       )
 
       store.currentPresetName = 'emacs'
@@ -249,37 +248,6 @@ describe('useKeybindingPresetService', () => {
 
       expect(store.currentPresetName).toBe('emacs')
       expect(mockPersistUserKeybindings).not.toHaveBeenCalled()
-    })
-
-    it('returns true after deleting a preset', async () => {
-      vi.mocked(api.deleteUserData).mockResolvedValue(new Response())
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(true)
-    })
-
-    it('returns false when the backend refuses deletion', async () => {
-      vi.mocked(api.deleteUserData).mockResolvedValue(
-        new Response(null, { status: 500 })
-      )
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(false)
-      expect(useToast().error).toHaveBeenCalledWith('g.error', {
-        description: 'g.keybindingPresets.deletePresetFailed'
-      })
-      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
-        errorType: 'keybinding_preset_deletion_http_failure',
-        surface: 'platform',
-        tags: { status: 500 }
-      })
-    })
-
-    it('returns false when user cancels confirmation', async () => {
-      vi.mocked(useDialogService()).confirm.mockResolvedValueOnce(false)
-      const service = await getPresetService()
-
-      await expect(service.deletePreset('vim')).resolves.toBe(false)
     })
   })
 
@@ -292,7 +260,7 @@ describe('useKeybindingPresetService', () => {
 
       expect(mockDownloadBlob).toHaveBeenCalledWith(
         'my-preset.json',
-        expect.any(Blob)
+        expect.any(Blob),
       )
     })
   })
@@ -301,8 +269,8 @@ describe('useKeybindingPresetService', () => {
     it('validates and rejects invalid files', async () => {
       mockUploadFile.mockResolvedValue(
         new File(['{"invalid": true}'], 'bad.json', {
-          type: 'application/json'
-        })
+          type: 'application/json',
+        }),
       )
 
       const service = await getPresetService()
@@ -312,32 +280,57 @@ describe('useKeybindingPresetService', () => {
     it('throws when file contains non-JSON content', async () => {
       mockUploadFile.mockResolvedValue(
         new File(['not valid json {{'], 'bad.json', {
-          type: 'application/json'
-        })
+          type: 'application/json',
+        }),
       )
 
       const service = await getPresetService()
       await expect(service.importPreset()).rejects.toThrow(
-        'g.keybindingPresets.invalidPresetFile'
+        'g.keybindingPresets.invalidPresetFile',
       )
+    })
+
+    it('stores nothing when the imported preset conflicts with itself', async () => {
+      const conflicting: KeybindingPreset = {
+        name: 'broken',
+        newBindings: [
+          { commandId: 'first.cmd', combo: { key: 'A', ctrl: true } },
+          { commandId: 'second.cmd', combo: { key: 'A', ctrl: true } },
+        ],
+        unsetBindings: [],
+      }
+      mockUploadFile.mockResolvedValue(
+        new File([JSON.stringify(conflicting)], 'broken.json', {
+          type: 'application/json',
+        }),
+      )
+
+      const service = await getPresetService()
+      await service.importPreset()
+
+      expect(api.storeUserData).not.toHaveBeenCalled()
+      expect(store.currentPresetName).toBe('default')
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ kind: 'error' }),
+      ])
     })
 
     it('saves preset to storage and switches to it', async () => {
       const validPreset: KeybindingPreset = {
         name: 'imported',
         newBindings: [
-          { commandId: 'test.cmd', combo: { key: 'B', alt: true } }
+          { commandId: 'test.cmd', combo: { key: 'B', alt: true } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
       mockUploadFile.mockResolvedValue(
         new File([JSON.stringify(validPreset)], 'imported.json', {
-          type: 'application/json'
-        })
+          type: 'application/json',
+        }),
       )
       vi.mocked(api.storeUserData).mockResolvedValue(new Response())
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(JSON.stringify(validPreset), { status: 200 })
+        new Response(JSON.stringify(validPreset), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -346,7 +339,7 @@ describe('useKeybindingPresetService', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'keybindings/imported.json',
         JSON.stringify(validPreset),
-        { overwrite: true, stringify: false }
+        { overwrite: true, stringify: false },
       )
       expect(store.currentPresetName).toBe('imported')
       expect(Object.keys(store.getUserKeybindings())).toHaveLength(1)
@@ -389,10 +382,10 @@ describe('useKeybindingPresetService', () => {
       const presetData = {
         name: 'wrong-name',
         newBindings: [],
-        unsetBindings: []
+        unsetBindings: [],
       }
       vi.mocked(api.getUserData).mockResolvedValue(
-        new Response(JSON.stringify(presetData), { status: 200 })
+        new Response(JSON.stringify(presetData), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -409,8 +402,8 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'test.cmd',
-          combo: { key: 'A', ctrl: true }
-        })
+          combo: { key: 'A', ctrl: true },
+        }),
       )
 
       expect(store.isCurrentPresetModified).toBe(true)
@@ -419,16 +412,16 @@ describe('useKeybindingPresetService', () => {
     it('detects no modifications when saved data matches current state', () => {
       const keybinding = new KeybindingImpl({
         commandId: 'test.cmd',
-        combo: { key: 'A', ctrl: true }
+        combo: { key: 'A', ctrl: true },
       })
       store.addUserKeybinding(keybinding)
       store.currentPresetName = 'my-preset'
       store.savedPresetData = {
         name: 'my-preset',
         newBindings: [
-          { commandId: 'test.cmd', combo: { key: 'A', ctrl: true } }
+          { commandId: 'test.cmd', combo: { key: 'A', ctrl: true } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
 
       expect(store.isCurrentPresetModified).toBe(false)
@@ -438,16 +431,16 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'test.cmd',
-          combo: { key: 'A', ctrl: true }
-        })
+          combo: { key: 'A', ctrl: true },
+        }),
       )
       store.currentPresetName = 'my-preset'
       store.savedPresetData = {
         name: 'my-preset',
         newBindings: [
-          { commandId: 'test.cmd', combo: { key: 'B', alt: true } }
+          { commandId: 'test.cmd', combo: { key: 'B', alt: true } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
 
       expect(store.isCurrentPresetModified).toBe(true)
@@ -459,16 +452,16 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'old.cmd',
-          combo: { key: 'Z', ctrl: true }
-        })
+          combo: { key: 'Z', ctrl: true },
+        }),
       )
 
       const preset: KeybindingPreset = {
         name: 'vim',
         newBindings: [
-          { commandId: 'new.cmd', combo: { key: 'A', ctrl: true } }
+          { commandId: 'new.cmd', combo: { key: 'A', ctrl: true } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
 
       const service = await getPresetService()
@@ -480,7 +473,7 @@ describe('useKeybindingPresetService', () => {
       expect(store.savedPresetData?.newBindings[0].commandId).toBe('new.cmd')
       expect(Object.keys(store.getUserKeybindings())).toHaveLength(1)
       expect(
-        store.getUserKeybindingValues().map(({ commandId }) => commandId)
+        store.getUserKeybindingValues().map(({ commandId }) => commandId),
       ).toEqual(['new.cmd'])
     })
 
@@ -488,16 +481,16 @@ describe('useKeybindingPresetService', () => {
       store.addDefaultKeybinding(
         new KeybindingImpl({
           commandId: 'test.selectAll',
-          combo: { key: 'a', ctrl: true }
-        })
+          combo: { key: 'a', ctrl: true },
+        }),
       )
 
       const preset: KeybindingPreset = {
         name: 'vim',
         newBindings: [],
         unsetBindings: [
-          { commandId: 'test.selectAll', combo: { key: 'a', ctrl: true } }
-        ]
+          { commandId: 'test.selectAll', combo: { key: 'a', ctrl: true } },
+        ],
       }
 
       const service = await getPresetService()
@@ -505,8 +498,32 @@ describe('useKeybindingPresetService', () => {
 
       expect(store.currentPresetName).toBe('vim')
       expect(
-        store.getUserUnsetKeybindingValues().map(({ commandId }) => commandId)
+        store.getUserUnsetKeybindingValues().map(({ commandId }) => commandId),
       ).toEqual(['test.selectAll'])
+    })
+
+    it('leaves the keymap and preset name unchanged when a later entry conflicts', async () => {
+      const live = new KeybindingImpl({
+        commandId: 'live.cmd',
+        combo: { key: 'Z', ctrl: true },
+      })
+      store.addUserKeybinding(live)
+      const preset: KeybindingPreset = {
+        name: 'broken',
+        newBindings: [
+          { commandId: 'first.cmd', combo: { key: 'A', ctrl: true } },
+          { commandId: 'second.cmd', combo: { key: 'A', ctrl: true } },
+        ],
+        unsetBindings: [],
+      }
+
+      const service = await getPresetService()
+      const applied = service.applyPreset(preset)
+
+      expect(applied.ok).toBe(false)
+      expect(store.getUserKeybindingValues()).toEqual([live])
+      expect(store.currentPresetName).toBe('default')
+      expect(store.savedPresetData).toBeNull()
     })
 
     it('keeps an unset for a binding that registers after the preset is applied', async () => {
@@ -514,14 +531,14 @@ describe('useKeybindingPresetService', () => {
       const preset: KeybindingPreset = {
         name: 'vim',
         newBindings: [],
-        unsetBindings: [{ commandId: 'late.insert', combo }]
+        unsetBindings: [{ commandId: 'late.insert', combo }],
       }
 
       const service = await getPresetService()
       service.applyPreset(preset)
       expect(store.isCurrentPresetModified).toBe(false)
       store.addDefaultKeybinding(
-        new KeybindingImpl({ commandId: 'late.insert', combo })
+        new KeybindingImpl({ commandId: 'late.insert', combo }),
       )
 
       expect(store.getKeybindingByCommandId('late.insert')).toBeUndefined()
@@ -530,29 +547,53 @@ describe('useKeybindingPresetService', () => {
   })
 
   describe('switchPreset', () => {
+    it('persists nothing when the target preset conflicts with itself', async () => {
+      const conflicting: KeybindingPreset = {
+        name: 'broken',
+        newBindings: [
+          { commandId: 'first.cmd', combo: { key: 'A', ctrl: true } },
+          { commandId: 'second.cmd', combo: { key: 'A', ctrl: true } },
+        ],
+        unsetBindings: [],
+      }
+      vi.mocked(api.getUserData).mockResolvedValueOnce(
+        new Response(JSON.stringify(conflicting), { status: 200 }),
+      )
+
+      const service = await getPresetService()
+      await service.switchPreset('broken')
+
+      expect(store.currentPresetName).toBe('default')
+      expect(mockPersistUserKeybindings).not.toHaveBeenCalled()
+      expect(mockSettingSet).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ kind: 'error' }),
+      ])
+    })
+
     it('discards unsaved changes when dialog returns false', async () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       vi.mocked(
-        useDialogService()
+        useDialogService(),
       ).showSmallLayoutDialog.mockImplementationOnce((options) =>
-        resolveSmallLayoutDialog(options, false)
+        resolveSmallLayoutDialog(options, false),
       )
 
       const targetPreset: KeybindingPreset = {
         name: 'vim',
         newBindings: [
-          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } }
+          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response(JSON.stringify(targetPreset), { status: 200 })
+        new Response(JSON.stringify(targetPreset), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -566,13 +607,13 @@ describe('useKeybindingPresetService', () => {
       store.savedPresetData = {
         name: 'my-preset',
         newBindings: [],
-        unsetBindings: []
+        unsetBindings: [],
       }
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       vi.mocked(api.storeUserData).mockResolvedValueOnce(new Response())
@@ -580,12 +621,12 @@ describe('useKeybindingPresetService', () => {
       const targetPreset: KeybindingPreset = {
         name: 'vim',
         newBindings: [
-          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } }
+          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response(JSON.stringify(targetPreset), { status: 200 })
+        new Response(JSON.stringify(targetPreset), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -594,7 +635,7 @@ describe('useKeybindingPresetService', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'keybindings/my-preset.json',
         expect.any(String),
-        { overwrite: true, stringify: false }
+        { overwrite: true, stringify: false },
       )
       expect(store.currentPresetName).toBe('vim')
     })
@@ -603,14 +644,14 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       vi.mocked(
-        useDialogService()
+        useDialogService(),
       ).showSmallLayoutDialog.mockImplementationOnce((options) =>
-        closeSmallLayoutDialog(options)
+        closeSmallLayoutDialog(options),
       )
 
       const service = await getPresetService()
@@ -624,12 +665,12 @@ describe('useKeybindingPresetService', () => {
       const targetPreset: KeybindingPreset = {
         name: 'vim',
         newBindings: [
-          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } }
+          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response(JSON.stringify(targetPreset), { status: 200 })
+        new Response(JSON.stringify(targetPreset), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -643,8 +684,8 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       // promptAndSaveNewPreset succeeds
@@ -654,12 +695,12 @@ describe('useKeybindingPresetService', () => {
       const targetPreset: KeybindingPreset = {
         name: 'vim',
         newBindings: [
-          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } }
+          { commandId: 'vim.cmd', combo: { key: 'J', ctrl: false } },
         ],
-        unsetBindings: []
+        unsetBindings: [],
       }
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response(JSON.stringify(targetPreset), { status: 200 })
+        new Response(JSON.stringify(targetPreset), { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -673,8 +714,8 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       // promptAndSaveNewPreset returns false (user cancels prompt)
@@ -692,20 +733,20 @@ describe('useKeybindingPresetService', () => {
       store.savedPresetData = {
         name: 'my-preset',
         newBindings: [],
-        unsetBindings: []
+        unsetBindings: [],
       }
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'dirty.cmd',
-          combo: { key: 'X', ctrl: true }
-        })
+          combo: { key: 'X', ctrl: true },
+        }),
       )
 
       // Dialog returns false (discard)
       vi.mocked(
-        useDialogService()
+        useDialogService(),
       ).showSmallLayoutDialog.mockImplementationOnce((options) =>
-        resolveSmallLayoutDialog(options, false)
+        resolveSmallLayoutDialog(options, false),
       )
 
       const service = await getPresetService()
@@ -746,13 +787,13 @@ describe('useKeybindingPresetService', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'keybindings/test-preset.json',
         expect.any(String),
-        { overwrite: true, stringify: false }
+        { overwrite: true, stringify: false },
       )
     })
 
     it('confirms overwrite when preset name already exists', async () => {
       vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-        { path: 'test-preset.json', size: 100, modified: 123 }
+        { path: 'test-preset.json', size: 100, modified: 123 },
       ])
       vi.mocked(api.storeUserData).mockResolvedValueOnce(new Response())
 
@@ -764,13 +805,13 @@ describe('useKeybindingPresetService', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'keybindings/test-preset.json',
         expect.any(String),
-        { overwrite: true, stringify: false }
+        { overwrite: true, stringify: false },
       )
     })
 
     it('returns false when user rejects overwrite', async () => {
       vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-        { path: 'test-preset.json', size: 100, modified: 123 }
+        { path: 'test-preset.json', size: 100, modified: 123 },
       ])
       vi.mocked(useDialogService()).confirm.mockResolvedValueOnce(false)
 
@@ -787,14 +828,14 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'test.cmd',
-          combo: { key: 'A', ctrl: true }
-        })
+          combo: { key: 'A', ctrl: true },
+        }),
       )
       store.currentPresetName = 'vim'
       store.savedPresetData = {
         name: 'vim',
         newBindings: [],
-        unsetBindings: []
+        unsetBindings: [],
       }
 
       const service = await getPresetService()
@@ -806,7 +847,7 @@ describe('useKeybindingPresetService', () => {
       expect(mockPersistUserKeybindings).toHaveBeenCalled()
       expect(mockSettingSet).toHaveBeenCalledWith(
         'Comfy.Keybinding.CurrentPreset',
-        'default'
+        'default',
       )
     })
 
@@ -814,8 +855,8 @@ describe('useKeybindingPresetService', () => {
       store.addUserKeybinding(
         new KeybindingImpl({
           commandId: 'test.cmd',
-          combo: { key: 'A', ctrl: true }
-        })
+          combo: { key: 'A', ctrl: true },
+        }),
       )
       store.currentPresetName = 'vim'
 
@@ -831,18 +872,18 @@ describe('useKeybindingPresetService', () => {
   describe('loadPreset error handling', () => {
     it('throws when API returns non-ok response', async () => {
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response(null, { status: 404 })
+        new Response(null, { status: 404 }),
       )
 
       const service = await getPresetService()
       await expect(service.loadPreset('missing')).rejects.toThrow(
-        'g.keybindingPresets.loadPresetFailed'
+        'g.keybindingPresets.loadPresetFailed',
       )
     })
 
     it('throws when response contains invalid JSON', async () => {
       vi.mocked(api.getUserData).mockResolvedValueOnce(
-        new Response('not-json{{{', { status: 200 })
+        new Response('not-json{{{', { status: 200 }),
       )
 
       const service = await getPresetService()
@@ -852,13 +893,13 @@ describe('useKeybindingPresetService', () => {
     it('throws when Zod validation fails', async () => {
       vi.mocked(api.getUserData).mockResolvedValueOnce(
         new Response(JSON.stringify({ name: 'valid', wrongField: true }), {
-          status: 200
-        })
+          status: 200,
+        }),
       )
 
       const service = await getPresetService()
       await expect(service.loadPreset('bad-schema')).rejects.toThrow(
-        'g.keybindingPresets.invalidPresetFile'
+        'g.keybindingPresets.invalidPresetFile',
       )
     })
   })

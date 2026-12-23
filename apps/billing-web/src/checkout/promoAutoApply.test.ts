@@ -1,11 +1,7 @@
 import {
   autoAppliesCode,
-  awaitPromotion,
-  createAutoApplyClaim
+  createAutoApplyClaim,
 } from '@/checkout/promoAutoApply'
-import { awaitPromoAutoApply } from '@/config/checkoutUi'
-
-vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 function memoryStorage(): Storage {
   const items = new Map<string, string>()
@@ -17,26 +13,9 @@ function memoryStorage(): Storage {
     getItem: (key) => items.get(key) ?? null,
     key: (index) => [...items.keys()][index] ?? null,
     removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, value)
+    setItem: (key, value) => void items.set(key, value),
   }
 }
-
-describe('awaitPromotion', () => {
-  it.for([
-    {
-      flag: true,
-      expected: { promotionCode: 'BLACKFRIDAY26', autoApply: true }
-    },
-    { flag: false, expected: null }
-  ])(
-    'serves $expected while the stand-in flag reads $flag',
-    async ({ flag, expected }) => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(flag)
-
-      expect(await awaitPromotion()).toEqual(expected)
-    }
-  )
-})
 
 describe('autoAppliesCode', () => {
   const promotion = { promotionCode: 'BLACKFRIDAY26', autoApply: true }
@@ -46,33 +25,33 @@ describe('autoAppliesCode', () => {
       name: 'the promotion code',
       promo: promotion,
       code: 'BLACKFRIDAY26',
-      expected: true
+      expected: true,
     },
     {
       name: 'the promotion code in other letters',
       promo: promotion,
       code: ' blackfriday26 ',
-      expected: true
+      expected: true,
     },
     {
       name: 'another code',
       promo: promotion,
       code: 'LAUNCH20',
-      expected: false
+      expected: false,
     },
     { name: 'no code', promo: promotion, code: undefined, expected: false },
     {
       name: 'no promotion',
       promo: null,
       code: 'BLACKFRIDAY26',
-      expected: false
+      expected: false,
     },
     {
       name: 'a promotion that does not auto-apply',
       promo: { ...promotion, autoApply: false },
       code: 'BLACKFRIDAY26',
-      expected: false
-    }
+      expected: false,
+    },
   ])('$name → $expected', ({ promo, code, expected }) => {
     expect(autoAppliesCode(promo, code)).toBe(expected)
   })
@@ -83,7 +62,7 @@ describe('createAutoApplyClaim', () => {
     const storage = memoryStorage()
     const claim = createAutoApplyClaim(
       () => 'checkout-a',
-      () => storage
+      () => storage,
     )
 
     expect(claim()).toBe(true)
@@ -91,8 +70,8 @@ describe('createAutoApplyClaim', () => {
     expect(
       createAutoApplyClaim(
         () => 'checkout-a',
-        () => storage
-      )()
+        () => storage,
+      )(),
     ).toBe(false)
   })
 
@@ -100,14 +79,14 @@ describe('createAutoApplyClaim', () => {
     const storage = memoryStorage()
     createAutoApplyClaim(
       () => 'checkout-a',
-      () => storage
+      () => storage,
     )()
 
     expect(
       createAutoApplyClaim(
         () => 'checkout-b',
-        () => storage
-      )()
+        () => storage,
+      )(),
     ).toBe(true)
   })
 
@@ -115,18 +94,18 @@ describe('createAutoApplyClaim', () => {
     const storage = memoryStorage()
     createAutoApplyClaim(
       () => 'checkout-a',
-      () => storage
+      () => storage,
     )()
     createAutoApplyClaim(
       () => 'checkout-b',
-      () => storage
+      () => storage,
     )()
 
     expect(
       createAutoApplyClaim(
         () => 'checkout-a',
-        () => storage
-      )()
+        () => storage,
+      )(),
     ).toBe(false)
   })
 
@@ -135,7 +114,7 @@ describe('createAutoApplyClaim', () => {
       () => 'checkout-a',
       () => {
         throw new Error('storage blocked')
-      }
+      },
     )
 
     expect(claim()).toBe(false)

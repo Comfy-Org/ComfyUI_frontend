@@ -44,8 +44,14 @@
   "Comfy_BrowseTemplates": {
     "label": "テンプレートを参照"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Getノードを名前付きリンクに変換"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "コピー"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "キャンバスのリンク表示を切り替え"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "選択したアイテムを削除"
@@ -88,6 +94,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "すべて選択"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "選択したノードの出力を名前付きリンクに変換"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "選択したリンクを表示"
@@ -244,6 +253,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "新しい空のワークフロー"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "スタート画面の検索にフォーカス"
   },
   "Comfy_Onboarding_Replay": {
     "label": "オンボーディングを再生"
