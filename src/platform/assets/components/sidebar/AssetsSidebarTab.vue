@@ -220,6 +220,7 @@ import {
   assetToResultItem,
   isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
+import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
@@ -675,6 +676,17 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+let wholeJobsRequestId = 0
+
+async function loadWholeJobs(assets: AssetItem[]) {
+  if (!flags.assetsEnabled) return assets
+  const requestId = ++wholeJobsRequestId
+  const loaded = await loadRestOfJobs(currentAssets.value, assets)
+  if (requestId !== wholeJobsRequestId) return undefined
+  if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
+  return loaded
+}
+
 function recordFolderDeletions(deletedIds: ReadonlySet<string>) {
   if (!isInFolderView.value) return
   if (!flags.assetsEnabled) {
@@ -689,13 +701,20 @@ async function deleteShownAssets(assets: AssetItem[]) {
   return outcome !== 'cancelled'
 }
 
+async function deleteCard(asset: AssetItem) {
+  const [whole] = (await loadWholeJobs([asset])) ?? []
+  if (whole && (await deleteShownAssets([whole]))) await refreshAssets()
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAssetsWithOutcome(asset, recordFolderDeletions)
+    const [whole] = (await loadWholeJobs([asset])) ?? []
+    if (!whole) return
+    const outcome = await deleteAssetsWithOutcome(whole, recordFolderDeletions)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
@@ -834,7 +853,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteShownAssets([current])) await refreshAssets()
+          await deleteCard(current)
         },
       },
     ]
@@ -848,7 +867,8 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteShownAssets(assets)) {
+  const whole = await loadWholeJobs(assets)
+  if (whole && (await deleteShownAssets(whole))) {
     clearSelection()
   }
 }
@@ -980,6 +1000,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  wholeJobsRequestId++
   openAssetRequestId++
   deactivateSelection()
 })
