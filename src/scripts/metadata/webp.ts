@@ -1,9 +1,13 @@
 import { readExifText } from '@/scripts/metadata/exif'
 
-export function getFromWebpFile(file: File) {
+export async function getFromWebpFile(file: File) {
+  return (await scanWebpExif(file)).fields
+}
+
+export function scanWebpExif(file: File) {
   return file
     .arrayBuffer()
-    .then((buffer): Record<string, string> => {
+    .then((buffer): ReturnType<typeof readExifText> => {
       const webp = new Uint8Array(buffer)
       const dataView = new DataView(webp.buffer)
 
@@ -12,7 +16,7 @@ export function getFromWebpFile(file: File) {
         dataView.getUint32(8) !== 0x57454250
       ) {
         console.error('Not a valid WEBP file')
-        return {}
+        return { fields: {}, incomplete: false }
       }
 
       let offset = 12
@@ -31,15 +35,18 @@ export function getFromWebpFile(file: File) {
             exifOffset += 6
             exifLength -= 6
           }
-          return readExifText(
-            webp.subarray(exifOffset, exifOffset + exifLength),
-          ).fields
+          const tiff = webp.subarray(exifOffset, exifOffset + exifLength)
+          // Allow overlapping WebP tag values while keeping decoding linear in the chunk size.
+          return readExifText(tiff, 2 * tiff.byteLength)
         }
 
         offset += 8 + chunk_length + (chunk_length % 2)
       }
 
-      return {}
+      return { fields: {}, incomplete: false }
     })
-    .catch((): Record<string, string> => ({}))
+    .catch((): ReturnType<typeof readExifText> => ({
+      fields: {},
+      incomplete: false,
+    }))
 }

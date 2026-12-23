@@ -16,6 +16,7 @@ import {
   getJobWorkflow,
 } from '@/platform/queue/services/jobOutputCache'
 import { api } from '@/scripts/api'
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
 import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
@@ -61,6 +62,8 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
     const file = new File([blob], asset.name, { type: blob.type })
 
     const workflowData = await getWorkflowDataFromFile(file)
+    if (workflowData instanceof IncompleteMetadataScan)
+      return { workflow: null, filename: baseFilename }
     if (workflowData instanceof JxlReadError) {
       reportError(workflowData, {
         errorType: 'error_reading_jxl_metadata',

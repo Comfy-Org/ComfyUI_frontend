@@ -173,7 +173,8 @@ import {
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
-import { JxlReadError, JxlScanLimitError } from '@/scripts/metadata/jxl'
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   registerDomWidgets,
@@ -2077,9 +2078,11 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean,
   ) {
-    if (workflowData instanceof JxlScanLimitError) {
+    if (workflowData instanceof IncompleteMetadataScan) {
       useToast().warning(
-        t('toastMessages.jxlScanLimit', { fileName: file.name }),
+        workflowData.reason === 'compressedExif'
+          ? t('toastMessages.compressedJxlExif', { fileName: file.name })
+          : t('toastMessages.metadataScanLimit', { fileName: file.name }),
       )
       return
     }

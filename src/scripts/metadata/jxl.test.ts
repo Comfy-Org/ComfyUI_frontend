@@ -4,8 +4,10 @@ import path from 'node:path'
 import * as fc from 'fast-check'
 import { expect, it, vi } from 'vitest'
 
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
+
 import { EXPECTED_PROMPT, EXPECTED_WORKFLOW } from './__fixtures__/helpers'
-import { JxlReadError, JxlScanLimitError, getFromJxlFile } from './jxl'
+import { JxlReadError, getFromJxlFile } from './jxl'
 import { getWorkflowDataFromFile } from './parser'
 
 const fixture = fs.readFileSync(
@@ -66,7 +68,7 @@ it('limits actual TIFF reads across multiple Exif boxes in the same file', async
   const file = new File([signature, empty, empty, exif], 'many.jxl')
   const slice = vi.spyOn(file, 'slice')
 
-  expect(await getFromJxlFile(file)).toBeInstanceOf(JxlScanLimitError)
+  expect(await getFromJxlFile(file)).toBeInstanceOf(IncompleteMetadataScan)
   const tiffReads = slice.mock.calls.filter(
     ([start = 0, end = 0]) => end - start > 12,
   )
@@ -170,7 +172,7 @@ it('stops scanning once the box-count limit is reached', async () => {
     'too-many-boxes.jxl',
   )
   const slice = vi.spyOn(file, 'slice')
-  expect(await getFromJxlFile(file)).toBeInstanceOf(JxlScanLimitError)
+  expect(await getFromJxlFile(file)).toBeInstanceOf(IncompleteMetadataScan)
   expect(slice).toHaveBeenCalledTimes(1025)
 })
 
@@ -265,7 +267,7 @@ it('models restoration, absence and incomplete scans across Exif boxes', async (
             ? 'incomplete'
             : undefined
         const actual =
-          result instanceof JxlScanLimitError ? 'incomplete' : result
+          result instanceof IncompleteMetadataScan ? 'incomplete' : result
         expect(actual).toEqual(expected)
       },
     ),
@@ -279,5 +281,77 @@ it('models restoration, absence and incomplete scans across Exif boxes', async (
         [[{ ...shared, length: 52 }]],
       ],
     },
+  )
+})
+
+it('checks only the inner box type for compressed Exif and keeps scanning', async () => {
+  const brob = Buffer.concat([
+    boxHeader('brob', 32, 'extended'),
+    Buffer.from('Exif'),
+    Buffer.alloc(12),
+  ])
+  const file = new File([signature, brob], 'compressed.jxl')
+  const slice = vi.spyOn(file, 'slice')
+  expect(await getFromJxlFile(file)).toEqual(
+    new IncompleteMetadataScan('compressedExif'),
+  )
+  expect(slice).toHaveBeenLastCalledWith(28, 32)
+  expect(
+    await getFromJxlFile(new File([signature, brob, exif], 'later.jxl')),
+  ).toEqual(metadata)
+})
+
+it('ignores other compressed boxes without crossing a short payload', async () => {
+  const file = new File(
+    [
+      signature,
+      boxHeader('brob', 10, 'short'),
+      Buffer.from('Ex'),
+      boxHeader('brob', 12, 'short'),
+      Buffer.from('xml '),
+    ],
+    'other.jxl',
+  )
+  expect(await getFromJxlFile(file)).toBeUndefined()
+})
+
+function webpWithExif(tiff: Buffer) {
+  const header = Buffer.alloc(20)
+  header.write('RIFF')
+  header.writeUInt32LE(12 + tiff.length, 4)
+  header.write('WEBPEXIF', 8)
+  header.writeUInt32LE(tiff.length, 16)
+  return new File([header, Uint8Array.from(tiff)], 'overlap.webp', {
+    type: 'image/webp',
+  })
+}
+
+it('restores a WebP workflow after overlapping TIFF strings', async () => {
+  const tiff = exifWithSharedText(100).subarray(12)
+  expect(await getWorkflowDataFromFile(webpWithExif(tiff))).toMatchObject({
+    workflow: '{"nodes":[]}',
+  })
+})
+
+function excessiveOverlap() {
+  const tiff = Buffer.alloc(512)
+  tiff.write('II')
+  tiff.writeUInt16LE(42, 2)
+  tiff.writeUInt32LE(8, 4)
+  tiff.writeUInt16LE(4, 8)
+  for (let i = 0; i < 4; i++) {
+    const at = 10 + 12 * i
+    tiff.writeUInt16LE(270 + i, at)
+    tiff.writeUInt16LE(2, at + 2)
+    tiff.writeUInt32LE(400 - i, at + 4)
+    tiff.writeUInt32LE(64, at + 8)
+  }
+  return tiff
+}
+
+it('distinguishes excessive WebP overlap from absent metadata', async () => {
+  const tiff = excessiveOverlap()
+  expect(await getWorkflowDataFromFile(webpWithExif(tiff))).toEqual(
+    new IncompleteMetadataScan('limit'),
   )
 })

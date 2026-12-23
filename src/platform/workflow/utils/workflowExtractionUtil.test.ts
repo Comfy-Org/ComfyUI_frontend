@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
 import { JxlReadError } from '@/scripts/metadata/jxl'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
@@ -59,6 +60,20 @@ describe('extractWorkflowFromAsset', () => {
   beforeEach(() => {
     Object.assign(flags, { lineagePanelEnabled: false })
   })
+
+  it.for(['limit', 'compressedExif'] as const)(
+    'does not report %s as a read failure',
+    async (reason) => {
+      mockFetchOk(new Blob([], { type: 'image/jxl' }))
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValueOnce(
+        new IncompleteMetadataScan(reason),
+      )
+      expect(
+        await extractWorkflowFromAsset(makeAsset({ name: 'image.jxl' })),
+      ).toEqual({ workflow: null, filename: 'image.json' })
+      expect(reportError).not.toHaveBeenCalled()
+    },
+  )
 
   it('reports an unreadable JPEG XL once and returns no workflow', async () => {
     mockFetchOk(new Blob([], { type: 'image/jxl' }))

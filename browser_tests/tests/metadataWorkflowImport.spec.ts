@@ -1,10 +1,21 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { brotliCompressSync } from 'node:zlib'
 
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { metadataFixturePath } from '@e2e/fixtures/utils/paths'
+import type { Page } from '@playwright/test'
+
+async function interceptUploads(page: Page) {
+  const uploads: string[] = []
+  await page.route('**/upload/image*', async (route) => {
+    uploads.push(route.request().url())
+    await route.abort()
+  })
+  return uploads
+}
 
 type MetadataFixture = {
   fileName: string
@@ -130,10 +141,12 @@ test.describe(
 
     test('loads JPEG XL as an image after a complete scan without Exif', async ({
       comfyPage,
+      page,
     }) => {
       const fixture = readFileSync(metadataFixturePath('with_metadata.jxl'))
       const start = fixture.indexOf('Exif') - 4
       const end = start + fixture.readUInt32BE(start)
+      const uploaded = page.waitForResponse('**/upload/image*')
       await comfyPage.workflowUploadInput.setInputFiles({
         name: 'image-only.jxl',
         mimeType: 'image/jxl',
@@ -142,10 +155,44 @@ test.describe(
           fixture.subarray(end),
         ]),
       })
+      expect((await uploaded).ok()).toBe(true)
       await comfyPage.expectNodeCount(1)
       expect(
         await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
       ).toHaveLength(1)
+    })
+
+    test('warns without uploading a generic MIME drop with Brotli-compressed Exif', async ({
+      comfyPage,
+      page,
+    }, testInfo) => {
+      const fixture = readFileSync(metadataFixturePath('with_metadata.jxl'))
+      const start = fixture.indexOf('Exif') - 4
+      const end = start + fixture.readUInt32BE(start)
+      const compressed = brotliCompressSync(fixture.subarray(start + 8, end))
+      const header = Buffer.alloc(12)
+      header.writeUInt32BE(header.length + compressed.length)
+      header.write('brobExif', 4)
+      const filePath = testInfo.outputPath('compressed.jxl')
+      writeFileSync(
+        filePath,
+        Buffer.concat([
+          fixture.subarray(0, start),
+          header,
+          compressed,
+          fixture.subarray(end),
+        ]),
+      )
+      const uploads = await interceptUploads(page)
+      await comfyPage.dragDrop.dragAndDropExternalResource({
+        filePath,
+        fileType: 'application/octet-stream',
+      })
+      await expect(
+        comfyPage.toast.withText('Cannot read compressed JPEG XL metadata'),
+      ).toBeVisible()
+      await comfyPage.expectNodeCount(0)
+      expect(uploads).toEqual([])
     })
 
     for (const action of ['open', 'drop'] as const) {
@@ -160,11 +207,7 @@ test.describe(
           ...Array.from({ length: 1024 }, () => free),
           fixture.subarray(12),
         ])
-        const uploads: string[] = []
-        await page.route('**/upload/image*', async (route) => {
-          uploads.push(route.request().url())
-          await route.abort()
-        })
+        const uploads = await interceptUploads(page)
         const importFile = {
           open: () =>
             comfyPage.workflowUploadInput.setInputFiles({
@@ -198,6 +241,7 @@ test.describe(
       comfyPage,
       page,
     }) => {
+      const uploads = await interceptUploads(page)
       await page.evaluate(() => {
         const originalSlice = File.prototype.slice
         File.prototype.slice = function (...args: Parameters<File['slice']>) {
@@ -219,6 +263,7 @@ test.describe(
         comfyPage.toast.withText('Unable to read unreadable.jxl'),
       ).toBeVisible()
       await comfyPage.expectNodeCount(0)
+      expect(uploads).toEqual([])
 
       await comfyPage.workflowUploadInput.setInputFiles(
         metadataFixturePath('with_metadata.jxl'),

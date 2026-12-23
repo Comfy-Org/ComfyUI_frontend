@@ -1,3 +1,7 @@
+export class IncompleteMetadataScan {
+  constructor(readonly reason: 'limit' | 'compressedExif') {}
+}
+
 function readDirectory(data: Uint8Array) {
   if (data.byteLength < 8) return
 
@@ -44,7 +48,10 @@ function decodeField(
     : null
 }
 
-export function readExifText(data: Uint8Array): {
+export function readExifText(
+  data: Uint8Array,
+  maxDecodedBytes = data.byteLength,
+): {
   fields: Record<string, string>
   incomplete: boolean
 } {
@@ -66,7 +73,7 @@ export function readExifText(data: Uint8Array): {
     let field = decoded.get(range)
     if (field === undefined) {
       decodedBytes += length
-      if (decodedBytes > data.byteLength)
+      if (decodedBytes > maxDecodedBytes)
         return { fields: Object.fromEntries(fields), incomplete: true }
 
       field = decodeField(
