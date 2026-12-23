@@ -1145,7 +1145,6 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
-      // The finally still repairs the URL even on the handled-failure path.
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
         7,

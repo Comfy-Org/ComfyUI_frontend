@@ -930,13 +930,7 @@ describe('useWorkflowService', () => {
       expect(calls).toEqual(['beforeLoadGraph:false', 'afterLoadGraph:true'])
     })
 
-    it('reports a retained switch as a workflow_switch vital with its node count, and a refused one as skipped', async () => {
-      const graph = next.graph
-      assert(graph)
-      createTestNode(graph, [], [], 'First')
-      createTestNode(graph, [], [], 'Second')
-      const subgraph = createTestSubgraph({ rootGraph: graph, nodeCount: 3 })
-      graph.subgraphs.set(subgraph.id, subgraph)
+    function traceWorkflowVitals(): unknown[] {
       const traced: unknown[] = []
       vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
         async (vital, work, describe) => {
@@ -945,19 +939,37 @@ describe('useWorkflowService', () => {
           return result
         },
       )
+      return traced
+    }
 
-      await useWorkflowService().openWorkflow(next)
-      useWorkflowStore().activeWorkflow = previous
-      graphsAwaitingNodeTypes.add(graph)
-      onTestFinished(() => {
-        graphsAwaitingNodeTypes.delete(graph)
-      })
+    it('reports a retained switch as a workflow_switch vital with its root and subgraph node count', async () => {
+      const graph = next.graph
+      assert(graph)
+      createTestNode(graph, [], [], 'First')
+      createTestNode(graph, [], [], 'Second')
+      const subgraph = createTestSubgraph({ rootGraph: graph, nodeCount: 3 })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const traced = traceWorkflowVitals()
+
       await useWorkflowService().openWorkflow(next)
 
       expect(traced).toEqual([
         { vital: 'workflow_switch', outcome: 'loaded', node_count: 5 },
-        { vital: 'workflow_switch', outcome: 'skipped' },
       ])
+    })
+
+    it('reports a refused retained switch as a skipped workflow_switch', async () => {
+      const graph = next.graph
+      assert(graph)
+      graphsAwaitingNodeTypes.add(graph)
+      onTestFinished(() => {
+        graphsAwaitingNodeTypes.delete(graph)
+      })
+      const traced = traceWorkflowVitals()
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect(traced).toEqual([{ vital: 'workflow_switch', outcome: 'skipped' }])
     })
 
     it('lets extensions see the outgoing workflow before its tracker is deactivated', async () => {
