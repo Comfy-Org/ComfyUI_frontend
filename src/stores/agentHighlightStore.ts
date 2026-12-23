@@ -9,16 +9,13 @@ export interface EditingAgent {
   name: string
   icon: string
   color: { cursor: string; label: string }
-  holdMs?: number
 }
 
-/** The nodes a workflow holds at one moment. */
+/** An open workflow, and a way to list the nodes it holds right now. */
 export interface WorkflowNodes {
   rootGraphId: RootGraphId
-  nodes: ReadonlySet<NodeLocatorId>
+  readNodes: () => ReadonlySet<NodeLocatorId>
 }
-
-type ReadWorkflowNodes = () => WorkflowNodes | null
 
 interface AgentEdits {
   agent: EditingAgent
@@ -58,14 +55,16 @@ function newTurn(turnId: string | null): ChatTurn {
   }
 }
 
-function withNodesAtStart(turn: ChatTurn, read: ReadWorkflowNodes): ChatTurn {
-  const workflow = read()
+function withNodesAtStart(
+  turn: ChatTurn,
+  workflow: WorkflowNodes | null,
+): ChatTurn {
   if (!workflow || turn.nodesAtStart.has(workflow.rootGraphId)) return turn
   return {
     ...turn,
     nodesAtStart: new Map(turn.nodesAtStart).set(
       workflow.rootGraphId,
-      workflow.nodes,
+      workflow.readNodes(),
     ),
   }
 }
@@ -116,20 +115,20 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   function startTurn(
     chatId: string,
     turnId: string,
-    readNodes: ReadWorkflowNodes,
+    workflow: WorkflowNodes | null,
   ): void {
     cancelEnding(chatId)
     if (turns.get(chatId)?.turnId === turnId) {
       setPhase(chatId, 'working')
       return
     }
-    turns.set(chatId, withNodesAtStart(newTurn(turnId), readNodes))
+    turns.set(chatId, withNodesAtStart(newTurn(turnId), workflow))
   }
 
-  function prepareEdit(chatId: string, readNodes: ReadWorkflowNodes): void {
+  function prepareEdit(chatId: string, workflow: WorkflowNodes | null): void {
     turns.set(
       chatId,
-      withNodesAtStart(turns.get(chatId) ?? newTurn(null), readNodes),
+      withNodesAtStart(turns.get(chatId) ?? newTurn(null), workflow),
     )
   }
 
@@ -159,7 +158,6 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
       phase: 'working',
       edits: new Map(turn.edits).set(rootGraphId, edits),
     })
-    if (agent.holdMs !== undefined) endAfter(chatId, agent.holdMs)
   }
 
   function finishTurn(chatId: string): void {

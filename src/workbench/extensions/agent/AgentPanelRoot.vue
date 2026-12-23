@@ -1059,7 +1059,9 @@ function startHighlightTurn(): void {
   const chatId = threadId.value
   const { activeTurnId, isActiveTurnSnapshot } = conversationStore
   if (chatId === null || activeTurnId === null || isActiveTurnSnapshot) return
-  agentHighlight.startTurn(chatId, activeTurnId, () =>
+  agentHighlight.startTurn(
+    chatId,
+    activeTurnId,
     workflowNodesOf(canvasStore.currentGraph?.rootGraph),
   )
 }

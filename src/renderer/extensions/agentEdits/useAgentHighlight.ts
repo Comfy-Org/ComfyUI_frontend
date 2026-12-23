@@ -138,16 +138,23 @@ export function useAgentHighlight() {
     outOfSight = null
   }
 
+  function endBanner(graph: LGraph, run: AgentEditRun): void {
+    if (editedNodes(graph, run.nodes).length > 0) startOnce(bannerEnding)
+    else clearOutOfSight()
+  }
+
   function trackOutOfSight(
     edits: LocatedEdit[],
-    { latestNodes }: AgentEditRun,
+    graph: LGraph,
+    run: AgentEditRun,
   ): void {
+    const { latestNodes } = run
     const place = overallPlace(edits)
     if (place === 'inView') {
       if (edits.some(isDrawn)) latestUpdateSeen = latestNodes
       bannerStarting.stop()
       if (isSwitchingGraph) clearOutOfSight()
-      else if (outOfSight) startOnce(bannerEnding)
+      else if (outOfSight) endBanner(graph, run)
       return
     }
     bannerEnding.stop()
@@ -243,7 +250,7 @@ export function useAgentHighlight() {
     run: AgentEditRun,
   ): HighlightView {
     const edits = locateLatest(canvas, graph, run)
-    trackOutOfSight(edits, run)
+    trackOutOfSight(edits, graph, run)
     return {
       highlight: workingHighlight(canvas, graph, run, edits),
       banner: outOfSight && {
@@ -298,14 +305,25 @@ export function useAgentHighlight() {
   ): NodeOutline[] {
     const [width, height] = canvas.ds.getViewportSize()
     const area = { x: 0, y: 0, width, height }
+    const previous = new Map(
+      view.value.highlight?.outlines.map((outline) => [
+        outline.nodeId,
+        outline,
+      ]),
+    )
     const kept = new Set(cursorView?.reached)
     if (viewSettling.isPending.value)
-      view.value.highlight?.outlines.forEach(({ nodeId }) => kept.add(nodeId))
+      previous.forEach((_, nodeId) => kept.add(nodeId))
     return drawn
       .filter(
         ({ nodeId, rect }) => kept.has(nodeId) || isOutlineVisible(rect, area),
       )
-      .map(({ nodeId, bounds }) => ({ nodeId, bounds }))
+      .map(({ nodeId, bounds }) => {
+        const outline = previous.get(nodeId)
+        return outline && isEqual(outline.bounds, bounds)
+          ? outline
+          : { nodeId, bounds }
+      })
   }
 
   function withSeatClearOfMinimap(
@@ -327,6 +345,7 @@ export function useAgentHighlight() {
     const present = latestNodes.filter((node) => editedNode(graph, node))
     const located = new Map<NodeId | null, LocatedEdit>()
     for (const nodeId of editedNodesInGraph(graph, present)) {
+      if (nodeId === null && graph.isRootGraph) continue
       located.delete(nodeId)
       located.set(nodeId, locate(canvas, graph, nodeId))
     }
@@ -358,10 +377,9 @@ export function useAgentHighlight() {
     const graph = canvasStore.currentGraph
     const run = shownRun.value
     if (!graph || !run) return
-    const nodes = editedNodes(
-      graph,
-      run.phase === 'finished' ? run.nodes : run.latestNodes,
-    )
+    const all = editedNodes(graph, run.nodes)
+    const newest = editedNodes(graph, run.latestNodes)
+    const nodes = run.phase === 'working' && newest.length > 0 ? newest : all
     const latest = nodes.at(-1)
     const canvas = latest && (await openGraphOf(latest))
     if (!canvas) return
@@ -427,6 +445,7 @@ export function useAgentHighlight() {
     view,
     hasRun: computed(() => shownRun.value !== null),
     turnKey: computed(() => store.openTurnKey),
+    turnEdits: computed(() => shownRun.value?.nodes ?? null),
     workingAgent: computed(() => {
       const run = shownRun.value
       return run?.phase === 'working' && run.latestNodes.length > 0
