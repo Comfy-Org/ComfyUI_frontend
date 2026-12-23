@@ -328,14 +328,13 @@ export class AgentCrdtProjection {
     }
     const changes = target.collector.take()
     const mode = this.takeApplyMode(update.workflowId)
-    const isLiveEdit =
-      isLiveAgentUpdate(update) &&
-      target.deferred === 'none' &&
-      mode === 'merge'
-    const doc = target.follower.doc
-    const disconnected = isLiveEdit
-      ? disconnectedNodeIds(graph, doc, changes.links)
-      : []
+    const withEditedNodes = this.editedNodesReporter(
+      update,
+      target,
+      graph,
+      changes,
+      mode,
+    )
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
     const outcome = this.apply(
@@ -351,8 +350,22 @@ export class AgentCrdtProjection {
       },
       mode,
     )
-    if (!isLiveEdit) return outcome
-    return {
+    return withEditedNodes(outcome)
+  }
+
+  /** Reads the links an edit removes before it is applied, and the edited nodes after. */
+  private editedNodesReporter(
+    update: DocUpdate,
+    { deferred, follower: { doc } }: BoundTarget,
+    graph: LGraph,
+    changes: FrameChanges,
+    mode: ApplyMode,
+  ): (outcome: FrameOutcome) => FrameOutcome {
+    const isLiveEdit =
+      isLiveAgentUpdate(update) && deferred === 'none' && mode === 'merge'
+    if (!isLiveEdit) return (outcome) => outcome
+    const disconnected = disconnectedNodeIds(graph, doc, changes.links)
+    return (outcome) => ({
       ...outcome,
       agentEditedNodes: editedNodeLocators({
         graph,
@@ -362,7 +375,7 @@ export class AgentCrdtProjection {
         liveInteriorId: (definitionId, nodeId) =>
           this.applier.liveInteriorId(definitionId, nodeId),
       }),
-    }
+    })
   }
 
   /**

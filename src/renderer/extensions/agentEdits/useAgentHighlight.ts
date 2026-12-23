@@ -134,33 +134,36 @@ export function useAgentHighlight() {
     graph: LGraph,
     run: AgentEditRun,
   ): HighlightView {
-    const { agent, phase } = run
     const edits = locateLatest(canvas, graph, run)
-    const isAnyInView = edits.some(({ place }) => place === 'inView')
-    const place = isAnyInView ? 'inView' : (edits.at(-1)?.place ?? 'inView')
+    const place = overallPlace(edits)
     if (place !== 'inView' && !viewSettling.isPending.value) store.showBanner()
 
-    const outlines = edits.filter(isDrawn)
-    const isWaitingForDraw = edits.some(
-      (edit) => edit.place === 'inView' && !isDrawn(edit),
-    )
-    const badged = isWaitingForDraw
-      ? undefined
-      : badgedEdit(canvas, graph, run, outlines)
+    const { agent, phase } = run
     return {
-      highlight:
-        outlines.length > 0
-          ? {
-              agent,
-              scale: canvas.ds.scale,
-              outlines,
-              badge: badged
-                ? { rect: badged.rect, visible: visibleArea(canvas) }
-                : null,
-            }
-          : null,
+      highlight: workingHighlight(canvas, graph, run, edits),
       banner: store.run?.showsBanner
         ? { agent, phase, place, count: editedNodes(graph, run.nodes).length }
+        : null,
+    }
+  }
+
+  function workingHighlight(
+    canvas: LGraphCanvas,
+    graph: LGraph,
+    run: AgentEditRun,
+    edits: LocatedEdit[],
+  ): HighlightView['highlight'] {
+    const outlines = edits.filter(isDrawn)
+    const badged = edits.some(isWaitingForDraw)
+      ? undefined
+      : badgedEdit(canvas, graph, run, outlines)
+    if (outlines.length === 0) return null
+    return {
+      agent: run.agent,
+      scale: canvas.ds.scale,
+      outlines,
+      badge: badged
+        ? { rect: badged.rect, visible: visibleArea(canvas) }
         : null,
     }
   }
@@ -173,17 +176,20 @@ export function useAgentHighlight() {
     outlines: DrawnEdit[],
   ): DrawnEdit | undefined {
     const inView = outlines.filter(({ place }) => place === 'inView')
-    const isNewUpdate = badgeHolder?.update !== update
-    if (!isNewUpdate && badgeHolder?.graph === graph) {
-      const { nodeId } = badgeHolder
-      const held = inView.find((edit) => edit.nodeId === nodeId)
-      if (held) return held
+    if (badgeHolder?.update === update) {
+      const held = heldEdit(graph, inView)
+      if (held || viewSettling.isPending.value) return held
     }
-    if (!isNewUpdate && viewSettling.isPending.value) return undefined
 
     const next = topLeftOf(inView, visibleArea(canvas))
     badgeHolder = { update, graph, nodeId: next?.nodeId ?? null }
     return next
+  }
+
+  function heldEdit(graph: LGraph, inView: DrawnEdit[]): DrawnEdit | undefined {
+    if (badgeHolder?.graph !== graph) return undefined
+    const { nodeId } = badgeHolder
+    return inView.find((edit) => edit.nodeId === nodeId)
   }
 
   /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
@@ -284,6 +290,15 @@ function uncoveredViewport(canvas: LGraphCanvas): ReadOnlyRect {
 
 function isDrawn(edit: LocatedEdit): edit is DrawnEdit {
   return edit.nodeId !== null && edit.rect !== null
+}
+
+function isWaitingForDraw(edit: LocatedEdit): boolean {
+  return edit.place === 'inView' && !isDrawn(edit)
+}
+
+function overallPlace(edits: LocatedEdit[]): EditPlace {
+  const isAnyInView = edits.some(({ place }) => place === 'inView')
+  return isAnyInView ? 'inView' : (edits.at(-1)?.place ?? 'inView')
 }
 
 function topLeftOf(
