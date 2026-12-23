@@ -4,7 +4,7 @@
       :class="
         cn(
           searchInputVariants({ size, invalid }),
-          disabled && 'pointer-events-none opacity-50'
+          disabled && 'pointer-events-none opacity-50',
         )
       "
       @click="focus"
@@ -31,7 +31,7 @@
             cn(
               'pointer-events-none absolute icon-[lucide--loader-circle] animate-spin',
               sizeConfig.iconPos,
-              sizeConfig.icon
+              sizeConfig.icon,
             )
           "
         />
@@ -42,7 +42,7 @@
               'pointer-events-none absolute',
               sizeConfig.iconPos,
               sizeConfig.icon,
-              icon
+              icon,
             )
           "
         />
@@ -55,7 +55,7 @@
           cn(
             'size-full border-none bg-transparent outline-none',
             sizeConfig.inputPl,
-            sizeConfig.inputText
+            sizeConfig.inputText,
           )
         "
         :placeholder
@@ -69,18 +69,17 @@
 </template>
 
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { watchDebounced } from '@vueuse/core'
 import { ComboboxAnchor, ComboboxInput, ComboboxRoot } from 'reka-ui'
+import type { HTMLAttributes } from 'vue'
 import { computed, ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { SearchInputVariants } from './searchInput.variants'
 import {
   searchInputSizeConfig,
-  searchInputVariants
+  searchInputVariants,
 } from './searchInput.variants'
 
 const {
@@ -94,7 +93,7 @@ const {
   invalid = false,
   disabled = false,
   size = 'md',
-  class: className
+  class: className,
 } = defineProps<{
   placeholder?: string
   accessibleLabel: string
@@ -121,7 +120,8 @@ const modelValue = defineModel<string>({ required: true })
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 
 function focus() {
-  inputRef.value?.$el?.focus()
+  const el: unknown = inputRef.value?.$el
+  if (el instanceof HTMLElement) el.focus()
 }
 
 defineExpose({ focus })
@@ -136,6 +136,6 @@ watchDebounced(
   (value: string) => {
     emit('search', value)
   },
-  { debounce: debounceTime }
+  { debounce: debounceTime },
 )
 </script>

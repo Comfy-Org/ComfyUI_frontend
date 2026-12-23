@@ -34,31 +34,30 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue'
-
-import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
-import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import {
-  widgetLinkedValue,
-  widgetNodeLocatorId,
-  widgetOptions
-} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
+import { CURVE_INTERPOLATIONS } from '@comfyorg/graph-model/curve'
+import type { CurveData, CurveInterpolation } from '@comfyorg/graph-model/curve'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
+import { computed, nextTick, watch } from 'vue'
+
+import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
+import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
+import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
+import {
+  widgetLinkedValue,
+  widgetNodeLocatorId,
+  widgetOptions,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import CurveEditor from './CurveEditor.vue'
 import { isCurveData } from './curveUtils'
-import { CURVE_INTERPOLATIONS } from '@comfyorg/graph-model/curve'
-import type { CurveData, CurveInterpolation } from '@comfyorg/graph-model/curve'
-import type { PointTuple as CurvePoint } from '@comfyorg/shared-frontend-utils/geometry'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
@@ -69,10 +68,10 @@ const modelValue = defineModel<CurveData>({
   default: () => ({
     points: [
       [0, 0],
-      [1, 1]
+      [1, 1],
     ],
-    interpolation: 'monotone_cubic'
-  })
+    interpolation: 'monotone_cubic',
+  }),
 })
 
 const isDisabled = computed(() => !!widgetOptions(widgetId).disabled)
@@ -98,7 +97,7 @@ const { canUndo, canRedo, undo, redo, commit, discardHistory } =
     read: () => modelValue.value,
     apply: (value) => {
       if (isCurveData(value)) modelValue.value = value
-    }
+    },
   })
 
 function commitAfterUpdate() {
@@ -115,7 +114,7 @@ watch(upstreamValue, (upstream) => {
 const effectiveCurve = computed(() =>
   isDisabled.value && upstreamValue.value
     ? upstreamValue.value
-    : modelValue.value
+    : modelValue.value,
 )
 
 function onPointsChange(points: CurvePoint[]) {
@@ -126,7 +125,7 @@ function onInterpolationChange(value: unknown) {
   if (typeof value !== 'string') return
   modelValue.value = {
     ...modelValue.value,
-    interpolation: value as CurveInterpolation
+    interpolation: value as CurveInterpolation,
   }
   commitAfterUpdate()
 }

@@ -1,5 +1,8 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -8,15 +11,12 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { GLSLShaderView } from '@/renderer/glsl/useGLSLUniforms'
 import { toNumber, useGLSLUniforms } from '@/renderer/glsl/useGLSLUniforms'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/services/litegraphService'))
@@ -26,7 +26,7 @@ const rendererConfig = {
   maxFloatUniforms: 20,
   maxIntUniforms: 20,
   maxBoolUniforms: 10,
-  maxCurves: 4
+  maxCurves: 4,
 }
 
 function addNode(graph: LGraph, type: string): LGraphNode {
@@ -42,7 +42,7 @@ function setWidget(node: LGraphNode, name: string, value: WidgetValue) {
   useWidgetValueStore().registerWidget(widgetId(graphId, node.id, name), {
     type: 'number',
     value,
-    options: {}
+    options: {},
   })
 }
 
@@ -62,7 +62,7 @@ function addShader(graph: LGraph, inputs: Record<string, string>) {
 function uniformsOf(view: GLSLShaderView) {
   return useGLSLUniforms(
     computed(() => view),
-    computed(() => rendererConfig)
+    computed(() => rendererConfig),
   )
 }
 
@@ -85,7 +85,7 @@ describe('useGLSLUniforms', () => {
 
     const { intValues } = uniformsOf({
       node: shader,
-      renderedNodeId: shader.id
+      renderedNodeId: shader.id,
     })
 
     expect(intValues.value).toEqual([2])
@@ -101,7 +101,7 @@ describe('useGLSLUniforms', () => {
     const radius = addPrimitiveFloat(graph, 0.75)
     const shader = addShader(graph, {
       'floats.u_float0': 'FLOAT',
-      'floats.u_float1': 'FLOAT'
+      'floats.u_float1': 'FLOAT',
     })
     strength.connect(0, bypassed, 0)
     bypassed.connect(0, shader, 0)
@@ -109,7 +109,7 @@ describe('useGLSLUniforms', () => {
 
     const { floatValues } = uniformsOf({
       node: shader,
-      renderedNodeId: shader.id
+      renderedNodeId: shader.id,
     })
 
     expect(floatValues.value).toEqual([0.25, 0.75])
@@ -123,14 +123,14 @@ describe('useGLSLUniforms', () => {
     setWidget(primitive, 'value', 0.25)
     useWidgetValueStore().registerWidget(
       widgetId(graph.id, primitive.id, 'control_after_generate'),
-      { type: 'combo', value: 'fixed', options: {} }
+      { type: 'combo', value: 'fixed', options: {} },
     )
     const shader = addShader(graph, { 'floats.u_float0': 'FLOAT' })
     primitive.connect(0, shader, 0)
 
     const { floatValues } = uniformsOf({
       node: shader,
-      renderedNodeId: shader.id
+      renderedNodeId: shader.id,
     })
 
     expect(floatValues.value).toEqual([0.25])
@@ -149,14 +149,14 @@ describe('useGLSLUniforms', () => {
       const widget = primitive.addWidget('number', 'value', 1, () => {})
       input.widget = { name: widget.name }
       expect(
-        promoteValueWidgetViaSubgraphInput(host, primitive, widget).ok
+        promoteValueWidgetViaSubgraphInput(host, primitive, widget).ok,
       ).toBe(true)
       const shader = addShader(host.subgraph, { 'floats.u_float0': 'FLOAT' })
       primitive.connect(0, shader, 0)
       app.canvas.graph = rootGraph
       const { floatValues } = uniformsOf({
         node: shader,
-        renderedNodeId: host.id
+        renderedNodeId: host.id,
       })
       return { rootGraph, host, floatValues }
     }
@@ -164,7 +164,7 @@ describe('useGLSLUniforms', () => {
     it('reads the value edited on the host', () => {
       const { host, floatValues } = promotedFloat()
       const hostWidgetId = host.inputs[0].widgetId
-      if (!hostWidgetId) throw new Error('promotion left no host widget')
+      assert.exists(hostWidgetId)
 
       useWidgetValueStore().setValue(hostWidgetId, 0.3)
 
@@ -184,11 +184,11 @@ describe('useGLSLUniforms', () => {
       const rootGraph = createTestRootGraph()
       const floatOutput = [{ name: 'FLOAT', type: 'FLOAT' }]
       const outerHost = createTestSubgraphNode(
-        createTestSubgraph({ rootGraph, outputs: floatOutput })
+        createTestSubgraph({ rootGraph, outputs: floatOutput }),
       )
       rootGraph.add(outerHost)
       const innerHost = createTestSubgraphNode(
-        createTestSubgraph({ rootGraph, outputs: floatOutput })
+        createTestSubgraph({ rootGraph, outputs: floatOutput }),
       )
       outerHost.subgraph.add(innerHost)
       const primitive = new LGraphNode('PrimitiveFloat')
@@ -199,29 +199,30 @@ describe('useGLSLUniforms', () => {
       const widget = primitive.addWidget('number', 'value', 1, () => {})
       input.widget = { name: widget.name }
       expect(
-        promoteValueWidgetViaSubgraphInput(innerHost, primitive, widget).ok
+        promoteValueWidgetViaSubgraphInput(innerHost, primitive, widget).ok,
       ).toBe(true)
       const innerWidget = promotedInputWidget(innerHost.inputs[0])
-      if (!innerWidget) throw new Error('promotion left no inner host widget')
+      assert.exists(innerWidget)
       expect(
-        promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerWidget).ok
+        promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerWidget)
+          .ok,
       ).toBe(true)
       innerHost.subgraph.outputNode.slots[0].connect(
         primitive.outputs[0],
-        primitive
+        primitive,
       )
       outerHost.subgraph.outputNode.slots[0].connect(
         innerHost.outputs[0],
-        innerHost
+        innerHost,
       )
       const shader = addShader(rootGraph, { 'floats.u_float0': 'FLOAT' })
       outerHost.connect(0, shader, 0)
       app.canvas.graph = rootGraph
       const outerWidgetId = outerHost.inputs[0].widgetId
-      if (!outerWidgetId) throw new Error('promotion left no outer host widget')
+      assert.exists(outerWidgetId)
       const { floatValues } = uniformsOf({
         node: shader,
-        renderedNodeId: shader.id
+        renderedNodeId: shader.id,
       })
 
       useWidgetValueStore().setValue(outerWidgetId, 0.3)

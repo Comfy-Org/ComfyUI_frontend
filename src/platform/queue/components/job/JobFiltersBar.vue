@@ -22,8 +22,8 @@
 <script setup lang="ts">
 import JobFilterActions from '@/platform/queue/components/job/JobFilterActions.vue'
 import JobFilterTabs from '@/platform/queue/components/job/JobFilterTabs.vue'
-import type { JobSortMode } from '@/platform/queue/presentation/queueDisplay'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import type { JobSortMode } from '@/platform/queue/presentation/queueDisplay'
 
 const {
   selectedJobTab,
@@ -31,7 +31,7 @@ const {
   selectedSortMode,
   hasFailedJobs,
   hasHeldJobs = false,
-  hideShowAssetsAction
+  hideShowAssetsAction,
 } = defineProps<{
   selectedJobTab: JobTab
   selectedWorkflowFilter: 'all' | 'current'

@@ -10,7 +10,7 @@
             ? 'cursor-default'
             : isScrubDragging
               ? 'cursor-grabbing'
-              : 'cursor-grab'
+              : 'cursor-grab',
         )
       "
       role="slider"
@@ -63,7 +63,7 @@
         class="pointer-events-none absolute top-2 flex h-12 overflow-hidden"
         :style="{
           left: `${HANDLE_WIDTH_PX}px`,
-          right: `${HANDLE_WIDTH_PX}px`
+          right: `${HANDLE_WIDTH_PX}px`,
         }"
         aria-hidden="true"
       >
@@ -75,7 +75,7 @@
             backgroundImage: `url(${thumbnail})`,
             backgroundRepeat: 'repeat-x',
             backgroundSize: `${tileWidthPx}px 100%`,
-            backgroundPosition: 'left center'
+            backgroundPosition: 'left center',
           }"
         />
         <Skeleton
@@ -108,7 +108,7 @@
             cn(
               'pointer-events-auto flex shrink-0 cursor-ew-resize',
               'items-center justify-center bg-(--color-datatype-CLIP)',
-              'rounded-l-lg border-none p-0'
+              'rounded-l-lg border-none p-0',
             )
           "
           :style="{ width: `${HANDLE_WIDTH_PX}px` }"
@@ -132,7 +132,7 @@
             cn(
               'pointer-events-auto flex shrink-0 cursor-ew-resize',
               'items-center justify-center bg-(--color-datatype-CLIP)',
-              'rounded-r-lg border-none p-0'
+              'rounded-r-lg border-none p-0',
             )
           "
           :style="{ width: `${HANDLE_WIDTH_PX}px` }"
@@ -148,7 +148,7 @@
         :class="
           cn(
             'absolute top-2 z-20 flex h-12 w-3 -translate-x-1/2 touch-none items-stretch justify-center',
-            isScrubDragging ? 'cursor-grabbing' : 'cursor-grab'
+            isScrubDragging ? 'cursor-grabbing' : 'cursor-grab',
           )
         "
         :style="playheadStyle"
@@ -161,14 +161,14 @@
 </template>
 
 <script setup lang="ts">
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, toRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useRangeEditor } from '@/composables/useRangeEditor'
 import { useTimelineScrub } from '@/composables/video/useTimelineScrub'
-import type { RangeValue } from '@comfyorg/graph-model/widgets'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const HANDLE_WIDTH_PX = 16
 const TRACK_CONTENT_SPAN = `(100% - ${HANDLE_WIDTH_PX * 2}px)`
@@ -177,7 +177,7 @@ const DEFAULT_TILE_ASPECT_RATIO = 16 / 9
 
 function timelineInsetLeftStyle(normalized: number) {
   return {
-    left: `calc(${normalized} * ${TRACK_CONTENT_SPAN} + ${HANDLE_WIDTH_PX}px)`
+    left: `calc(${normalized} * ${TRACK_CONTENT_SPAN} + ${HANDLE_WIDTH_PX}px)`,
   }
 }
 
@@ -186,7 +186,7 @@ const {
   thumbnail,
   tileAspectRatio = DEFAULT_TILE_ASPECT_RATIO,
   disabled = false,
-  loading = false
+  loading = false,
 } = defineProps<{
   totalFrames: number
   thumbnail: string
@@ -212,12 +212,12 @@ const frameMax = computed(() => Math.max(totalFrames - 1, 0))
 const rangeValue = computed<RangeValue>({
   get: () => ({
     min: startFrame.value,
-    max: endFrame.value
+    max: endFrame.value,
   }),
   set: (value) => {
     startFrame.value = Math.round(value.min)
     endFrame.value = Math.round(value.max)
-  }
+  },
 })
 
 const contentInsetX = computed(() => HANDLE_WIDTH_PX)
@@ -230,7 +230,7 @@ const { startDrag, activeHandle } = useRangeEditor({
   showMidpoint: toRef(() => false),
   contentInsetX,
   handleCenterOffsetX: toRef(() => HANDLE_WIDTH_PX / 2),
-  onEditEnd: () => emit('editEnd')
+  onEditEnd: () => emit('editEnd'),
 })
 
 const scrubMinFrame = computed(() => startFrame.value)
@@ -245,8 +245,8 @@ const { isScrubDragging, startScrubDrag, scrubToFrame } = useTimelineScrub(
     scrubMax: scrubMaxFrame,
     contentInsetX: HANDLE_WIDTH_PX,
     isDisabled: () => disabled || totalFrames <= 1,
-    onScrub: (frame) => emit('scrub', frame)
-  }
+    onScrub: (frame) => emit('scrub', frame),
+  },
 )
 
 function handleTrackKeydown(event: KeyboardEvent) {
@@ -257,7 +257,7 @@ function handleTrackKeydown(event: KeyboardEvent) {
     ArrowRight: playheadFrame.value + 1,
     ArrowUp: playheadFrame.value + 1,
     Home: scrubMinFrame.value,
-    End: scrubMaxFrame.value
+    End: scrubMaxFrame.value,
   }
   const target = seekTargets[event.key]
   if (target === undefined) return
@@ -276,33 +276,33 @@ const tileWidthPx = computed(() => {
 })
 
 const trimSelectionBarClass = computed(() =>
-  isFilmstripLoading.value ? 'bg-input' : 'bg-(--color-datatype-CLIP)'
+  isFilmstripLoading.value ? 'bg-input' : 'bg-(--color-datatype-CLIP)',
 )
 
 const startNorm = computed(() =>
-  frameMax.value <= 0 ? 0 : startFrame.value / frameMax.value
+  frameMax.value <= 0 ? 0 : startFrame.value / frameMax.value,
 )
 const endNorm = computed(() =>
-  frameMax.value <= 0 ? 1 : endFrame.value / frameMax.value
+  frameMax.value <= 0 ? 1 : endFrame.value / frameMax.value,
 )
 
 const playheadNorm = computed(() =>
-  frameMax.value <= 0 ? 0 : playheadFrame.value / frameMax.value
+  frameMax.value <= 0 ? 0 : playheadFrame.value / frameMax.value,
 )
 
 const playheadStyle = computed(() => timelineInsetLeftStyle(playheadNorm.value))
 
 const leftDimStyle = computed(() => ({
-  width: `calc(${startNorm.value} * ${TRACK_CONTENT_SPAN})`
+  width: `calc(${startNorm.value} * ${TRACK_CONTENT_SPAN})`,
 }))
 
 const rightDimStyle = computed(() => ({
-  width: `calc(${1 - endNorm.value} * ${TRACK_CONTENT_SPAN})`
+  width: `calc(${1 - endNorm.value} * ${TRACK_CONTENT_SPAN})`,
 }))
 
 const selectionStyle = computed(() => ({
   left: `calc(${startNorm.value} * ${TRACK_CONTENT_SPAN})`,
-  width: `calc((${endNorm.value} - ${startNorm.value}) * ${TRACK_CONTENT_SPAN} + ${HANDLE_WIDTH_PX * 2}px)`
+  width: `calc((${endNorm.value} - ${startNorm.value}) * ${TRACK_CONTENT_SPAN} + ${HANDLE_WIDTH_PX * 2}px)`,
 }))
 
 const activeHandleFrame = computed(() => {

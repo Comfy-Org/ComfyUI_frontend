@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it } from 'vitest'
 
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDialogStore } from '@/stores/dialogStore'
 
 describe('useSettingsDialog without a registered component', () => {
@@ -10,7 +10,7 @@ describe('useSettingsDialog without a registered component', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'failure_opening_settings_dialog',
-      surface: 'platform'
+      surface: 'platform',
     })
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })

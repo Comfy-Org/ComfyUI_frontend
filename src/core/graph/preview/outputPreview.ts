@@ -1,18 +1,19 @@
-import {
-  memoizeBySlot,
-  sourceOf,
-  widgetInputOf
-} from '@/core/graph/preview/slotSource'
-import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
-import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
-import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+
+import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
+import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
+import {
+  memoizeBySlot,
+  sourceOf,
+  widgetInputOf,
+} from '@/core/graph/preview/slotSource'
+import type { InstanceSlot } from '@/core/graph/preview/slotSource'
+import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 function widgetIdOf({ node }: InstanceSlot, name: string) {
   const graphId = node.graph?.rootGraph.id
@@ -36,7 +37,7 @@ function widgetValue(output: InstanceSlot, name: string): unknown {
 
 function widgetPreview(
   output: InstanceSlot,
-  name: string
+  name: string,
 ): PreviewValue | undefined {
   const id = widgetIdOf(output, name)
   const url = id && useWidgetPreviewStore().getImageUrl(id)
@@ -45,7 +46,7 @@ function widgetPreview(
 
 function rootedExecutionId({
   node,
-  hosts
+  hosts,
 }: InstanceSlot): NodeExecutionId | null {
   const chain = [...hosts, node]
   return chain[0].graph?.isRootGraph
@@ -56,7 +57,7 @@ function rootedExecutionId({
 function executedPreview(output: InstanceSlot): PreviewValue | undefined {
   const urls = useNodeOutputStore().getNodeImageUrls(
     output.node,
-    rootedExecutionId(output) ?? undefined
+    rootedExecutionId(output) ?? undefined,
   )
   return urls?.length ? { kind: 'image', urls } : undefined
 }
@@ -65,14 +66,14 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
   const derived = previewFunctionFor(
     node.type,
-    output.name
+    output.name,
   )?.({
     input(name) {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
     },
     widget: (name) => inputValue({ node, hosts, name }),
-    widgetPreview: (name) => widgetPreview(output, name)
+    widgetPreview: (name) => widgetPreview(output, name),
   })
   return derived ?? executedPreview(output)
 }

@@ -1,3 +1,4 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useElementBounding, useEventListener } from '@vueuse/core'
 import { effectScope, watch } from 'vue'
 
@@ -6,7 +7,6 @@ import type { RectTarget } from '@/platform/onboarding/coachmarkRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 /** A canvas node as a coachmark target, derived from its layout and the camera. */
 export function canvasNodeTarget(nodeId: NodeId): RectTarget {
@@ -16,11 +16,11 @@ export function canvasNodeTarget(nodeId: NodeId): RectTarget {
   const scope = effectScope(true)
   const layout = resolvedGraph
     ? scope.run(() =>
-        layoutStore.getNodeLayoutRef(resolvedGraph.rootGraph.id, nodeId)
+        layoutStore.getNodeLayoutRef(resolvedGraph.rootGraph.id, nodeId),
       )
     : null
   const canvasBounds = scope.run(() =>
-    useElementBounding(() => canvasStore.canvas?.canvas)
+    useElementBounding(() => canvasStore.canvas?.canvas),
   )!
 
   return {
@@ -40,14 +40,14 @@ export function canvasNodeTarget(nodeId: NodeId): RectTarget {
         (bounds.x + x) * z + canvasBounds.left.value,
         (bounds.y - title + y) * z + canvasBounds.top.value,
         bounds.width * z,
-        (bounds.height + title) * z
+        (bounds.height + title) * z,
       )
     },
     onMove: (notify) => {
       const stopWatch = watch(
         () => [camera.x, camera.y, camera.z, layout?.value],
         notify,
-        { flush: 'post' }
+        { flush: 'post' },
       )
       const stopResize = useEventListener(window, 'resize', notify)
       return () => {
@@ -55,6 +55,6 @@ export function canvasNodeTarget(nodeId: NodeId): RectTarget {
         stopResize()
       }
     },
-    dispose: () => scope.stop()
+    dispose: () => scope.stop(),
   }
 }

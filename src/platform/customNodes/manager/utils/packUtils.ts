@@ -29,14 +29,14 @@ export function normalizePackId(packId: string): string {
  * @returns Record with normalized keys
  */
 export function normalizePackKeys<T>(
-  packs: Record<string, T>
+  packs: Record<string, T>,
 ): Record<string, T> {
   return mapKeys(packs, (_value, key) => normalizePackId(key))
 }
 
 /** Returns the normalized pack id from a `custom_nodes.<pack>` Python module path, or null for any other module. */
 export function extractCustomNodeName(
-  pythonModule: string | undefined
+  pythonModule: string | undefined,
 ): string | null {
   const modules = pythonModule?.split('.') || []
   if (modules.length >= 2 && modules[0] === 'custom_nodes') {

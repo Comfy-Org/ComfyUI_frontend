@@ -28,7 +28,7 @@
             cn(
               'size-8 shrink-0 hover:text-foreground focus-visible:ring-inset',
               runtimeDetailsExpanded &&
-                'bg-muted text-foreground hover:bg-muted'
+                'bg-muted text-foreground hover:bg-muted',
             )
           "
           :aria-label="t('g.details')"
@@ -161,15 +161,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { cn } from '@comfyorg/tailwind-utils'
 import LocateNodeButton from './LocateNodeButton.vue'
-import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
-
 import type { ErrorCardData, ErrorItem } from './types'
 import { useErrorActions } from './useErrorActions'
 import { useErrorReport } from './useErrorReport'
@@ -194,10 +193,10 @@ watch(
   (token) => {
     if (token > 0) runtimeDetailsExpanded.value = true
   },
-  { immediate: true }
+  { immediate: true },
 )
 const hasRuntimeError = computed(() =>
-  card.errors.some((error) => error.isRuntimeError)
+  card.errors.some((error) => error.isRuntimeError),
 )
 const locateLabel = computed(() => {
   const item = card.nodeTitle || card.title
@@ -209,7 +208,7 @@ const runtimeDetailsControlIds = computed(() =>
   card.errors
     .map((error, idx) => (error.isRuntimeError ? getRuntimeDetailsId(idx) : ''))
     .filter(Boolean)
-    .join(' ')
+    .join(' '),
 )
 
 function toggleRuntimeDetails() {
@@ -225,7 +224,7 @@ function handleLocateNode() {
 function handleCopyError(idx: number) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'error_tab_copy_error_clicked',
-    element_group: 'errors_panel'
+    element_group: 'errors_panel',
   })
   const details = displayedDetailsMap.value[idx]
   const message = getCopyMessage(card.errors[idx])

@@ -13,7 +13,7 @@ const { userName, title, timing } = defineProps<{
 const { t } = useI18n()
 
 const intro = computed(() =>
-  t('agent.greeting', { name: userName ?? t('agent.friend') })
+  t('agent.greeting', { name: userName ?? t('agent.friend') }),
 )
 </script>
 

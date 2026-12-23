@@ -11,11 +11,10 @@
 </template>
 
 <script setup lang="ts" generic="T extends object">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { TreeRootProps } from 'reka-ui'
 import { TreeRoot, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className, ...restProps } = defineProps<
   Omit<

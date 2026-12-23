@@ -1,14 +1,13 @@
+import type { CurveData } from '@comfyorg/graph-model/curve'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { hexToInt } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { computed } from 'vue'
-
 import type { ComputedRef } from 'vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 import { isCurveData } from '@/components/curve/curveUtils'
 import { widgetInputValue } from '@/composables/widgetInputSource'
-import type { CurveData } from '@comfyorg/graph-model/curve'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
-import { hexToInt } from '@comfyorg/shared-frontend-utils/colorUtil'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 interface AutogrowGroup {
   max: number
@@ -22,7 +21,7 @@ export function getAutogrowLimits(node: LGraphNode): GLSLRendererConfig {
     maxFloatUniforms: 20,
     maxIntUniforms: 20,
     maxBoolUniforms: 10,
-    maxCurves: 4
+    maxCurves: 4,
   }
 
   if (!('comfyDynamic' in node)) return defaults
@@ -51,7 +50,7 @@ export function getAutogrowLimits(node: LGraphNode): GLSLRendererConfig {
     maxFloatUniforms: floats?.max ?? defaults.maxFloatUniforms,
     maxIntUniforms: ints?.max ?? defaults.maxIntUniforms,
     maxBoolUniforms: bools?.max ?? defaults.maxBoolUniforms,
-    maxCurves: curves?.max ?? defaults.maxCurves
+    maxCurves: curves?.max ?? defaults.maxCurves,
   }
 }
 
@@ -68,13 +67,13 @@ export interface GLSLShaderView {
 
 export function useGLSLUniforms(
   shader: ComputedRef<GLSLShaderView | null>,
-  rendererConfig: ComputedRef<GLSLRendererConfig>
+  rendererConfig: ComputedRef<GLSLRendererConfig>,
 ) {
   function collectValues<T>(
     group: string,
     uniformPrefix: string,
     maxCount: number,
-    coerce: (value: unknown) => T | undefined
+    coerce: (value: unknown) => T | undefined,
   ): T[] {
     const view = shader.value
     if (!view) return []
@@ -83,7 +82,7 @@ export function useGLSLUniforms(
       const name = `${group}.${uniformPrefix}${i}`
       if (view.node.findInputSlot(name) < 0) break
       const value = coerce(
-        widgetInputValue(view.node, name, view.renderedNodeId)
+        widgetInputValue(view.node, name, view.renderedNodeId),
       )
       if (value === undefined) break
       values.push(value)
@@ -96,8 +95,8 @@ export function useGLSLUniforms(
       'floats',
       'u_float',
       rendererConfig.value.maxFloatUniforms,
-      toNumber
-    )
+      toNumber,
+    ),
   )
 
   const intValues = computed(() =>
@@ -105,8 +104,8 @@ export function useGLSLUniforms(
       'ints',
       'u_int',
       rendererConfig.value.maxIntUniforms,
-      toNumber
-    )
+      toNumber,
+    ),
   )
 
   const boolValues = computed(() =>
@@ -114,8 +113,8 @@ export function useGLSLUniforms(
       'bools',
       'u_bool',
       rendererConfig.value.maxBoolUniforms,
-      Boolean
-    )
+      Boolean,
+    ),
   )
 
   const curveValues = computed(() =>
@@ -123,14 +122,15 @@ export function useGLSLUniforms(
       'curves',
       'u_curve',
       rendererConfig.value.maxCurves,
-      (value): CurveData | undefined => (isCurveData(value) ? value : undefined)
-    )
+      (value): CurveData | undefined =>
+        isCurveData(value) ? value : undefined,
+    ),
   )
 
   return {
     floatValues,
     intValues,
     boolValues,
-    curveValues
+    curveValues,
   }
 }

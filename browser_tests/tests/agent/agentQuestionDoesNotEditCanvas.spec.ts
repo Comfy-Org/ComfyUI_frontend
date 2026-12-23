@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const QUESTION_CASE = 'agent-rec-text-only-answer'
 const SEED_NODE_IDS = ['3', '4', '6', '8', '9'] as const
@@ -13,7 +12,7 @@ test.describe(
 
     test('answers an interrogative prompt without touching the graph', async ({
       page,
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(90_000)
 
@@ -27,15 +26,15 @@ test.describe(
                 id: String(node.id),
                 type: node.type,
                 mode: node.mode,
-                widgets: JSON.stringify(node.widgets_values ?? null)
+                widgets: JSON.stringify(node.widgets_values ?? null),
               }))
               .sort((a, b) => a.id.localeCompare(b.id)),
             links: [...graph.links.values()]
               .map(
                 (link) =>
-                  `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}:${link.type}`
+                  `${link.origin_id}:${link.origin_slot}->${link.target_id}:${link.target_slot}:${link.type}`,
               )
-              .sort()
+              .sort(),
           }
         })
 
@@ -49,7 +48,7 @@ test.describe(
       })
 
       await expect(agentConversation.vueNodes.nodes).toHaveCount(
-        SEED_NODE_IDS.length
+        SEED_NODE_IDS.length,
       )
       const before = await readGraph()
       expect(before.nodes.map(({ id }) => id)).toEqual([...SEED_NODE_IDS])
@@ -59,7 +58,9 @@ test.describe(
 
       await test.step('the user got a text answer', async () => {
         await expect(
-          agentConversation.panel.getByText('standard SDXL text-to-image setup')
+          agentConversation.panel.getByText(
+            'standard SDXL text-to-image setup',
+          ),
         ).toBeVisible()
       })
 
@@ -79,14 +80,14 @@ test.describe(
 
       await test.step('the canvas still renders exactly the seed nodes', async () => {
         await expect(agentConversation.vueNodes.nodes).toHaveCount(
-          SEED_NODE_IDS.length
+          SEED_NODE_IDS.length,
         )
         for (const nodeId of SEED_NODE_IDS) {
           await expect(
-            agentConversation.vueNodes.getNodeLocator(nodeId)
+            agentConversation.vueNodes.getNodeLocator(nodeId),
           ).toBeVisible()
         }
       })
     })
-  }
+  },
 )

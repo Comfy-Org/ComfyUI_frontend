@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import type { FilterOption } from '@comfyorg/assets-core/filtering'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
-import type { FilterOption } from '@comfyorg/assets-core/filtering'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { filterOptions } = defineProps<{
   filterOptions: FilterOption[]
@@ -38,7 +38,7 @@ const uploadButtonStyle =
             'cursor-pointer transition-all duration-150 hover:text-foreground active:scale-95',
           !singleFilterOption && filterSelected === option.value
             ? 'bg-muted'
-            : 'bg-transparent hover:bg-accent'
+            : 'bg-transparent hover:bg-accent',
         )
       "
       @click="filterSelected = option.value"

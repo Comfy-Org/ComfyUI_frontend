@@ -18,14 +18,14 @@ const zPr = z.object({
   title: z.string(),
   url: z.string(),
   updatedAt: z.string(),
-  commits: z.object({ nodes: z.array(z.object({ commit: zCommit })) })
+  commits: z.object({ nodes: z.array(z.object({ commit: zCommit })) }),
 })
 const zGraphql = z.object({
   data: z.object({
     repository: z.object({
-      pullRequests: z.object({ nodes: z.array(zPr) })
-    })
-  })
+      pullRequests: z.object({ nodes: z.array(zPr) }),
+    }),
+  }),
 })
 const zRun = z.object({
   id: z.number(),
@@ -38,7 +38,7 @@ const zRun = z.object({
   run_attempt: z.number(),
   created_at: z.string(),
   updated_at: z.string(),
-  html_url: z.string()
+  html_url: z.string(),
 })
 const zJob = z.object({
   id: z.number(),
@@ -48,11 +48,11 @@ const zJob = z.object({
   started_at: z.string().nullable(),
   completed_at: z.string().nullable(),
   html_url: z.string(),
-  labels: z.array(z.string()).default([])
+  labels: z.array(z.string()).default([]),
 })
 const zRuns = z.object({
   total_count: z.number(),
-  workflow_runs: z.array(zRun)
+  workflow_runs: z.array(zRun),
 })
 const zJobs = z.object({ total_count: z.number(), jobs: z.array(zJob) })
 
@@ -78,12 +78,12 @@ const REQUIRED = [
   'CI: Fallow',
   'CI: Tests Unit',
   'CI: Tests E2E',
-  'CI: Custom Nodes Ecosystem Matrix'
+  'CI: Custom Nodes Ecosystem Matrix',
 ] as const
 const OPTIONAL_PREFIXES = [
   'CI: Playwright Videos',
   'CI: Tests Storybook',
-  'CI: Billing '
+  'CI: Billing ',
 ]
 
 function ownsWorkflow(name: string) {
@@ -95,7 +95,7 @@ function ownsWorkflow(name: string) {
 
 export function classify(
   workflow: string,
-  job: string
+  job: string,
 ): {
   category: Category
   gate: boolean
@@ -106,7 +106,7 @@ export function classify(
     ['lint-queue / ', 'CI: Lint Format'],
     ['fallow / ', 'CI: Fallow'],
     ['unit / ', 'CI: Tests Unit'],
-    ['ecosystem / ', 'CI: Custom Nodes Ecosystem Matrix']
+    ['ecosystem / ', 'CI: Custom Nodes Ecosystem Matrix'],
   ].find(([prefix]) => job.startsWith(prefix))
   if (workflow === 'CI: Tests E2E' && nested)
     return classify(nested[1], job.slice(nested[0].length))
@@ -122,19 +122,19 @@ export function classify(
     [
       /^CI: Tests E2E$/,
       /^playwright-tests(-chromium-sharded)?( \(|$)/,
-      'e2e-test'
+      'e2e-test',
     ],
     [/^CI: Playwright Videos$/, /./, 'e2e-video'],
     [
       /^CI: Custom Nodes Ecosystem Matrix$/,
       /^(ecosystem-matrix|matrix-detection-proof)( \(|$)/,
-      'custom-nodes'
+      'custom-nodes',
     ],
     [/^CI: Tests Storybook$/, /./, 'storybook'],
-    [/^CI: Billing /, /./, 'billing']
+    [/^CI: Billing /, /./, 'billing'],
   ]
   const match = rules.find(
-    ([owner, worker]) => owner.test(workflow) && worker.test(job)
+    ([owner, worker]) => owner.test(workflow) && worker.test(job),
   )
   if (!match) return null
   const category = match[2]
@@ -144,7 +144,7 @@ export function classify(
     'typecheck-aux',
     'repo-checks',
     'fallow',
-    'e2e-build'
+    'e2e-build',
   ].includes(category)
   return { category, gate, expensive: !gate }
 }
@@ -199,14 +199,14 @@ export function options(args: string[]): Options {
     commits,
     cache: get('--cache', DEFAULT_CACHE),
     output: get('--output', DEFAULT_OUTPUT),
-    refresh: args.includes('--refresh')
+    refresh: args.includes('--refresh'),
   }
 }
 
 async function cached(
   path: string,
   refresh: boolean,
-  request: () => Promise<unknown>
+  request: () => Promise<unknown>,
 ) {
   if (!refresh && existsSync(path))
     return JSON.parse(readFileSync(path, 'utf8')) as unknown
@@ -218,15 +218,15 @@ async function cached(
 async function api(
   token: string,
   url: string,
-  init: Pick<RequestInit, 'method' | 'body'> = {}
+  init: Pick<RequestInit, 'method' | 'body'> = {},
 ) {
   const response = await fetch(url, {
     ...init,
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28'
-    }
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
   })
   if (!response.ok) throw new Error(`GitHub API ${response.status}: ${url}`)
   return response.json() as Promise<unknown>
@@ -242,9 +242,9 @@ async function prs(token: string, o: Options): Promise<Pr[]> {
         method: 'POST',
         body: JSON.stringify({
           query,
-          variables: { prs: o.cohort, commits: o.commits }
-        })
-      })
+          variables: { prs: o.cohort, commits: o.commits },
+        }),
+      }),
   )
   return zGraphql.parse(raw).data.repository.pullRequests.nodes
 }
@@ -256,9 +256,9 @@ async function runs(token: string, sha: string, o: Options): Promise<Run[]> {
       await cached(join(o.cache, `runs-${sha}-${page}.json`), o.refresh, () =>
         api(
           token,
-          `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100&page=${page}`
-        )
-      )
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100&page=${page}`,
+        ),
+      ),
     )
     result.push(...raw.workflow_runs)
     if (result.length >= raw.total_count) return result
@@ -277,9 +277,9 @@ async function jobs(token: string, run: Run, o: Options): Promise<Job[]> {
         () =>
           api(
             token,
-            `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100&page=${page}`
-          )
-      )
+            `https://api.github.com/repos/${OWNER}/${REPO}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100&page=${page}`,
+          ),
+      ),
     )
     result.push(...raw.jobs)
     if (result.length >= raw.total_count) return result
@@ -315,7 +315,7 @@ async function measureRun(
   token: string,
   run: Run,
   source: Pick<Sample, 'pr' | 'prUrl' | 'sha' | 'committedAt'>,
-  o: Options
+  o: Options,
 ): Promise<Sample[]> {
   const runJobs = await jobs(token, run, o)
   return runJobs.flatMap((job) => {
@@ -337,8 +337,8 @@ async function measureRun(
         ...owned,
         conclusion: job.conclusion,
         elapsedMinutes: elapsed,
-        labels: job.labels
-      }
+        labels: job.labels,
+      },
     ]
   })
 }
@@ -352,7 +352,7 @@ const round = (n: number | null) =>
 
 export function analyze(
   samples: Sample[],
-  sources: { pr: number; sha: string }[]
+  sources: { pr: number; sha: string }[],
 ) {
   const grouped = new Map<string, Sample[]>()
   for (const sample of samples) {
@@ -367,7 +367,7 @@ export function analyze(
       (Date.parse(items[0].runCompletedAt) -
         Date.parse(items[0].runCreatedAt)) /
       60_000,
-    runnerMinutes: items.reduce((sum, x) => sum + x.elapsedMinutes, 0)
+    runnerMinutes: items.reduce((sum, x) => sum + x.elapsedMinutes, 0),
   }))
   const workflows = [...new Set(runSamples.map((x) => x.workflow))].map(
     (workflow) => {
@@ -378,39 +378,39 @@ export function analyze(
         p50WallMinutes: round(
           percentile(
             values.map((x) => x.wallMinutes),
-            0.5
-          )
+            0.5,
+          ),
         ),
         p90WallMinutes: round(
           percentile(
             values.map((x) => x.wallMinutes),
-            0.9
-          )
+            0.9,
+          ),
         ),
         p50RunnerMinutes: round(
           percentile(
             values.map((x) => x.runnerMinutes),
-            0.5
-          )
+            0.5,
+          ),
         ),
         p90RunnerMinutes: round(
           percentile(
             values.map((x) => x.runnerMinutes),
-            0.9
-          )
-        )
+            0.9,
+          ),
+        ),
       }
-    }
+    },
   )
   const failed = new Set(
     samples
       .filter((x) => x.gate && x.conclusion === 'failure')
-      .map((x) => x.sha)
+      .map((x) => x.sha),
   )
   const waste = samples.filter(
     (x) =>
       ['unit', 'e2e-test', 'custom-nodes'].includes(x.category) &&
-      failed.has(x.sha)
+      failed.has(x.sha),
   )
   const categories = [...new Set(samples.map((x) => x.category))].map(
     (category) => {
@@ -421,9 +421,9 @@ export function analyze(
         jobs: jobs.length,
         p50JobMinutes: round(percentile(minutes, 0.5)),
         p90JobMinutes: round(percentile(minutes, 0.9)),
-        runnerMinutes: round(minutes.reduce((a, b) => a + b, 0))
+        runnerMinutes: round(minutes.reduce((a, b) => a + b, 0)),
       }
-    }
+    },
   )
   return {
     workflows,
@@ -431,10 +431,10 @@ export function analyze(
     gateFailureImpact: {
       shas: failed.size,
       runnerMinutes: round(waste.reduce((s, x) => s + x.elapsedMinutes, 0)),
-      jobs: waste.length
+      jobs: waste.length,
     },
     sourceShas: sources.length,
-    measuredShas: new Set(samples.map((x) => x.sha)).size
+    measuredShas: new Set(samples.map((x) => x.sha)).size,
   }
 }
 
@@ -452,11 +452,11 @@ async function main() {
       pr: pr.number,
       prUrl: pr.url,
       sha: commit.oid,
-      committedAt: commit.committedDate
-    }))
+      committedAt: commit.committedDate,
+    })),
   )
   const sources = [
-    ...new Map(commits.map((source) => [source.sha, source])).values()
+    ...new Map(commits.map((source) => [source.sha, source])).values(),
   ]
   const samples: Sample[] = []
   const coverage: object[] = []
@@ -468,8 +468,8 @@ async function main() {
       workflows: REQUIRED.map((workflow) => ({
         workflow,
         status: byName.get(workflow)?.status ?? 'missing',
-        conclusion: byName.get(workflow)?.conclusion ?? null
-      }))
+        conclusion: byName.get(workflow)?.conclusion ?? null,
+      })),
     })
     for (const run of selected) {
       if (run.status !== 'completed' || !ownsWorkflow(run.name)) continue
@@ -481,7 +481,7 @@ async function main() {
     repository: `${OWNER}/${REPO}`,
     cohort: {
       rule: `${o.cohort} most recently updated PRs; up to ${o.commits} latest commits each, deduplicated by SHA`,
-      pullRequests
+      pullRequests,
     },
     selection:
       'pull_request event only; newest run ID per workflow ID, then latest attempt',
@@ -490,11 +490,11 @@ async function main() {
       'Skipped jobs have no runner time; cancelled jobs count when timestamps exist',
       'Workflow wall time is updated_at minus created_at, including queue/dependency/report time; only completed runs with measured owned jobs are summarized',
       'Coverage lists standalone run availability; reusable checks are attributed by caller job prefixes in samples',
-      'Failure impact includes only core unit, E2E tests and ecosystem matrix jobs on the same source SHA; it is a counterfactual upper bound, not measured savings'
+      'Failure impact includes only core unit, E2E tests and ecosystem matrix jobs on the same source SHA; it is a counterfactual upper bound, not measured savings',
     ],
     summary: analyze(samples, sources),
     coverage,
-    samples
+    samples,
   }
   writeFileSync(o.output, `${JSON.stringify(result, null, 2)}\n`)
   process.stdout.write(`${JSON.stringify(result.summary, null, 2)}\n`)

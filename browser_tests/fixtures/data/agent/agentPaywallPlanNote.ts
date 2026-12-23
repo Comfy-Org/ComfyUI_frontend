@@ -7,8 +7,8 @@ export const AGENT_NO_FUNDS_ERROR = zAgentAdmissionError.parse({
     message:
       'This workspace is out of funds. Add credits or subscribe to keep going.',
     reason: 'no_funds',
-    type: 'PAYMENT_REQUIRED'
-  }
+    type: 'PAYMENT_REQUIRED',
+  },
 })
 
 export const NEVER_SUBSCRIBED_BILLING_STATUS = {
@@ -25,5 +25,5 @@ export const NEVER_SUBSCRIBED_BILLING_STATUS = {
   subscription_state: 'never_subscribed',
   subscription_tier: 'FREE',
   ended_at: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 } satisfies BillingStatusResponse

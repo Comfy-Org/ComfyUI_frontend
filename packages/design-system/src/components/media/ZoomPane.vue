@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, useTemplateRef, watch } from 'vue'
-
 import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ImageView } from '@comfyorg/shared-frontend-utils/imageViewport'
 import {
   fitScale,
   fittedView,
   panBy,
-  zoomAt
+  zoomAt,
 } from '@comfyorg/shared-frontend-utils/imageViewport'
+import { useElementSize } from '@vueuse/core'
+import { computed, useTemplateRef, watch } from 'vue'
 
 const { natural } = defineProps<{ natural: Size2D }>()
 const emit = defineEmits<{ navigate: [] }>()
 const view = defineModel<ImageView>('view', {
-  default: () => ({ zoom: 1, x: 0, y: 0 })
+  default: () => ({ zoom: 1, x: 0, y: 0 }),
 })
 const viewport = defineModel<Size2D>('viewport', {
-  default: () => ({ width: 0, height: 0 })
+  default: () => ({ width: 0, height: 0 }),
 })
 
 const pane = useTemplateRef<HTMLElement>('pane')
@@ -38,7 +37,7 @@ const style = computed(() => ({
   width: `${natural.width}px`,
   height: `${natural.height}px`,
   transform: `translate(${view.value.x}px, ${view.value.y}px) scale(${fitScale(natural, viewport.value) * view.value.zoom})`,
-  transformOrigin: '0 0'
+  transformOrigin: '0 0',
 }))
 
 function setView(next: ImageView) {
@@ -58,7 +57,7 @@ function localPoint(event: MouseEvent): Point2D {
   const rect = pane.value?.getBoundingClientRect()
   return {
     x: event.clientX - (rect?.left ?? 0),
-    y: event.clientY - (rect?.top ?? 0)
+    y: event.clientY - (rect?.top ?? 0),
   }
 }
 
@@ -80,7 +79,7 @@ function pinchSpan() {
   return a && b
     ? {
         distance: Math.hypot(a.x - b.x, a.y - b.y),
-        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
       }
     : null
 }
@@ -110,15 +109,15 @@ function onPointerMove(event: PointerEvent) {
       (view.value.zoom * after.distance) / before.distance,
       before.mid,
       natural,
-      viewport.value
+      viewport.value,
     )
     setView(
       panBy(
         zoomed,
         { x: after.mid.x - before.mid.x, y: after.mid.y - before.mid.y },
         natural,
-        viewport.value
-      )
+        viewport.value,
+      ),
     )
     return
   }
@@ -127,8 +126,8 @@ function onPointerMove(event: PointerEvent) {
       view.value,
       { x: next.x - previous.x, y: next.y - previous.y },
       natural,
-      viewport.value
-    )
+      viewport.value,
+    ),
   )
 }
 

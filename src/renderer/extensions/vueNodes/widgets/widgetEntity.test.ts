@@ -1,13 +1,20 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watchEffect } from 'vue'
 
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { BaseWidget, LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  setupComplexPromotionFixture
+  setupComplexPromotionFixture,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import {
   setWidgetValue,
   widgetControl,
@@ -15,17 +22,11 @@ import {
   widgetLive,
   widgetNodeLocatorId,
   widgetOptions,
-  widgetValue
+  widgetValue,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock(import('@/scripts/app'))
 
@@ -54,7 +55,7 @@ describe('widgetEntity', () => {
     expect(widgetOptions(id)).toMatchObject({
       min: 1,
       max: 100,
-      disabled: true
+      disabled: true,
     })
     expect(widgetLinkedValue(id)).toBe(42)
   })
@@ -74,7 +75,7 @@ describe('widgetEntity', () => {
     source.connect(0, target, 0)
 
     expect(
-      widgetLinkedValue(widgetId(graph.id, target.id, 'sigma'))
+      widgetLinkedValue(widgetId(graph.id, target.id, 'sigma')),
     ).toBeUndefined()
   })
 
@@ -90,7 +91,7 @@ describe('widgetEntity', () => {
     useWidgetValueStore().registerWidget(otherGraphWidget, {
       type: 'number',
       value: 5,
-      options: { min: 0, max: 10 }
+      options: { min: 0, max: 10 },
     })
 
     expect(widgetValue(otherGraphWidget)).toBe(5)
@@ -106,7 +107,9 @@ describe('widgetEntity', () => {
     const interior = nodeWithNumberWidget(subgraph, 'Interior')
 
     expect(
-      widgetNodeLocatorId(widgetId(subgraph.rootGraph.id, interior.id, 'steps'))
+      widgetNodeLocatorId(
+        widgetId(subgraph.rootGraph.id, interior.id, 'steps'),
+      ),
     ).toBe(createNodeLocatorId(subgraph.id, interior.id))
   })
 
@@ -120,25 +123,26 @@ describe('widgetEntity', () => {
     const interior = nodeWithNumberWidget(subgraph, 'Interior')
     const executionId = createNodeExecutionId([subgraphNode.id, interior.id])
     const errors = useExecutionErrorStore()
-    errors.recordNodeErrors({
+    const rootId = toRootGraphId(rootGraph.id)
+    errors.recordNodeErrors(rootId, {
       [executionId]: {
         errors: [
           {
             type: 'required_input_missing',
             message: 'steps is required',
             details: '',
-            extra_info: { input_name: 'steps' }
-          }
+            extra_info: { input_name: 'steps' },
+          },
         ],
         class_type: 'Interior',
-        dependent_outputs: []
-      }
+        dependent_outputs: [],
+      },
     })
-    expect(errors.lastNodeErrors?.[executionId]).toBeDefined()
+    expect(errors.nodeErrorsFor(rootId)?.[executionId]).toBeDefined()
 
     setWidgetValue(widgetId(rootGraph.id, interior.id, 'steps'), 50)
 
-    expect(errors.lastNodeErrors?.[executionId]).toBeUndefined()
+    expect(errors.nodeErrorsFor(rootId)?.[executionId]).toBeUndefined()
   })
 
   it('follows the source output when the widget input is relinked', () => {
@@ -204,8 +208,8 @@ describe('widgetEntity', () => {
       'fixed',
       () => {},
       {
-        values: ['fixed', 'increment', 'decrement', 'randomize']
-      }
+        values: ['fixed', 'increment', 'decrement', 'randomize'],
+      },
     )
     Object.assign(control, { [IS_CONTROL_WIDGET]: true })
     const seed = node.widgets?.[0]
@@ -231,14 +235,14 @@ describe('widgetEntity', () => {
       'control_after_generate',
       'increment',
       () => {},
-      { values: ['fixed', 'increment', 'decrement', 'randomize'] }
+      { values: ['fixed', 'increment', 'decrement', 'randomize'] },
     )
     Object.assign(control, { [IS_CONTROL_WIDGET]: true })
     seed.linkedWidgets = [control]
     graph.add(node)
 
     expect(widgetControl(widgetId(graph.id, node.id, 'seed'))?.value).toBe(
-      'increment'
+      'increment',
     )
   })
 
@@ -249,7 +253,7 @@ describe('widgetEntity', () => {
     const callback = vi.fn()
     const steps = node.addWidget('number', 'steps', 20, callback, {
       min: 1,
-      max: 100
+      max: 100,
     })
     graph.add(node)
     const id = widgetId(graph.id, node.id, 'steps')
@@ -266,7 +270,7 @@ describe('widgetEntity', () => {
     vi.mocked(app).rootGraph = graph
     const node = new LGraphNode('Sampler')
     const sampler = node.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-      values: ['euler']
+      values: ['euler'],
     })
     const steps = node.addWidget(
       'number',
@@ -275,12 +279,12 @@ describe('widgetEntity', () => {
       () => {
         sampler.options.values = ['euler', 'heun']
       },
-      { min: 1, max: 100 }
+      { min: 1, max: 100 },
     )
     graph.add(node)
     assert(steps instanceof BaseWidget)
     const samplerOptions = computed(() =>
-      widgetOptions(widgetId(graph.id, node.id, 'sampler_name'))
+      widgetOptions(widgetId(graph.id, node.id, 'sampler_name')),
     )
     const rendered: unknown[] = []
     watchEffect(() => rendered.push(samplerOptions.value.values))
@@ -298,7 +302,7 @@ describe('widgetEntity', () => {
     assert.exists(id)
 
     expect(widgetNodeLocatorId(id)).toBe(
-      createNodeLocatorId(subgraph.id, toNodeId(20))
+      createNodeLocatorId(subgraph.id, toNodeId(20)),
     )
   })
 })
