@@ -37,7 +37,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   extension: 'icon-[lucide--puzzle]',
   keybinding: 'icon-[lucide--keyboard]',
   LiteGraph: 'icon-[lucide--workflow]',
-  mcp: 'icon-[lucide--plug-zap]',
+  mcp: 'icon-[lucide--plug]',
   'Mask Editor': 'icon-[lucide--pen-tool]',
   Members: 'icon-[lucide--users]',
   Other: 'icon-[lucide--ellipsis]',

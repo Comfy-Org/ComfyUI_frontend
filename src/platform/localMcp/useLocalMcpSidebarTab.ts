@@ -7,7 +7,7 @@ export const LOCAL_MCP_TAB_ID = 'local-mcp'
 
 export const useLocalMcpSidebarTab = (): SidebarTabExtension => ({
   id: LOCAL_MCP_TAB_ID,
-  icon: 'icon-[lucide--plug-zap]',
+  icon: 'icon-[lucide--plug]',
   title: 'localMcp.title',
   tooltip: 'localMcp.title',
   label: 'localMcp.label',
