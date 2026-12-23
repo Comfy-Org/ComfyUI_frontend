@@ -1,6 +1,7 @@
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeSplitRule } from '@/platform/graphRepair/nodeSplit'
+import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 const viewerProperties = [
   'Camera Config',
@@ -25,18 +26,31 @@ const loaderOutputEnds = Object.fromEntries(
   loaderOutputs.map((name) => [name, { key: 'loader', output: name }]),
 )
 
-function canRetireViewer(node: LGraphNode): boolean {
+function viewerBlocker(node: LGraphNode) {
   const viewer = useLoad3dService().getLoad3d(node)
-  return (
-    !viewer ||
-    (!viewer.isRecording() && !viewer.getRecordingManager().hasRecording())
+  if (
+    viewer &&
+    (viewer.isRecording() || viewer.getRecordingManager().hasRecording())
   )
+    return 'retainedData'
+}
+
+function meshBlocker(node: LGraphNode) {
+  const blocker = viewerBlocker(node)
+  if (blocker) return blocker
+  const modelFile = node.widgets?.find(
+    (widget) => widget.name === 'model_file',
+  )?.value
+  if (typeof modelFile !== 'string' || !modelFile || modelFile === 'none')
+    return
+  const { filepath } = parseAnnotatedPath(modelFile)
+  if (!/\.(glb|gltf|obj|stl)$/i.test(filepath)) return 'unsupportedFormat'
 }
 
 /** Load 3D becomes Load 3D (Advanced) feeding Render 3D. */
 export const load3dSplit: NodeSplitRule = {
   type: 'Load3D',
-  canRemove: canRetireViewer,
+  blocker: viewerBlocker,
   nodes: {
     loader,
     render: {
@@ -62,7 +76,7 @@ export const load3dSplit: NodeSplitRule = {
 /** Load 3D becomes Load 3D (Advanced) feeding Get 3D Components and Render Mesh. */
 export const load3dMeshSplit: NodeSplitRule = {
   type: 'Load3D',
-  canRemove: canRetireViewer,
+  blocker: meshBlocker,
   nodes: {
     loader,
     components: {
