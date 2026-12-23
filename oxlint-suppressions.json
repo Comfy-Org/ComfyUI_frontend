@@ -3154,7 +3154,7 @@
   },
   "src/platform/keybindings/presetService.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 5
     }
   },
   "src/platform/localUsers/userStore.ts": {
@@ -4481,7 +4481,7 @@
   },
   "src/services/nodeHelpService.ts": {
     "comfy/no-new-error-throw": {
-      "count": 3
+      "count": 1
     }
   },
   "src/services/nodeOrganizationService.ts": {
@@ -4534,11 +4534,6 @@
       "count": 2
     }
   },
-  "src/stores/nodeBookmarkStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
   "src/stores/nodeDefStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -4556,7 +4551,7 @@
   },
   "src/stores/subgraphStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 9
+      "count": 6
     }
   },
   "src/stores/systemStatsStore.ts": {

@@ -1899,7 +1899,7 @@ describe('useMediaAssetActions', () => {
 
     it('starts at most the cap of delete requests and refills as each one finishes', async () => {
       const requests = createHeldRequests()
-      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id, true))
 
       const deletion = useMediaAssetActions().deleteAssets(assets)
       await vi.waitFor(() => expect(requests.started).toHaveLength(4))
@@ -1922,7 +1922,7 @@ describe('useMediaAssetActions', () => {
 
     it('frees the permit of a failed request and still reports the failure', async () => {
       const requests = createHeldRequests()
-      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id, true))
 
       const deletion = useMediaAssetActions().deleteAssets(assets)
       await vi.waitFor(() => expect(requests.started).toHaveLength(4))
@@ -1942,7 +1942,7 @@ describe('useMediaAssetActions', () => {
     })
     it('shares one cap across overlapping bulk deletes', async () => {
       const requests = createHeldRequests()
-      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id, true))
       const second = assets
         .slice(0, 4)
         .map((asset) =>
@@ -2156,7 +2156,9 @@ describe('useMediaAssetActions', () => {
         createMockAsset({ id, name: `${id}.png`, tags: ['output'] }),
       )
       const requests = createHeldRequests()
-      mockDeleteAsset.mockImplementation((id) => requests.hold(`asset:${id}`))
+      mockDeleteAsset.mockImplementation((id) =>
+        requests.hold(`asset:${id}`, true),
+      )
       vi.mocked(api.deleteItem).mockImplementation((_type, id) =>
         requests.hold(`job:${id}`, true),
       )
@@ -2446,6 +2448,7 @@ describe('useMediaAssetActions', () => {
     })
 
     it('reports completed child IDs on successful group deletion', async () => {
+      mockDeleteAsset.mockResolvedValue(true)
       mockGetOutputAssetMetadata.mockReturnValue({
         allOutputs: [
           { assetId: 'child-a', filename: 'a.png' },
@@ -2631,7 +2634,7 @@ describe('useMediaAssetActions', () => {
         hash: 'failhash.png',
       })
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe(false)
 
       await vi.waitFor(() => {
         expect(mockDeleteAsset).toHaveBeenCalled()
@@ -2642,7 +2645,7 @@ describe('useMediaAssetActions', () => {
       expect(mockCaptureCanvasState).not.toHaveBeenCalled()
     })
 
-    it.fails('treats a refused deletion as failed without clearing workflow values', async () => {
+    it('treats a refused deletion as failed without clearing workflow values', async () => {
       mockDeleteAsset.mockResolvedValue(false)
       const asset = createMockAsset({
         id: 'asset-refused',
@@ -3496,7 +3499,7 @@ describe('useMediaAssetActions', () => {
       )
     })
 
-    it.fails('returns false when asset deletion fails', async () => {
+    it('returns false when asset deletion fails', async () => {
       mockDeleteAsset.mockRejectedValue(new Error('503 Service Unavailable'))
 
       await expect(

@@ -540,29 +540,49 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       duration: 4000,
     })
   }
+  function reportMissingBlueprint(
+    action: 'edit' | 'find' | 'delete',
+    nodeType: string,
+  ) {
+    reportError(
+      new Error(`Cannot ${action} missing subgraph blueprint: ${nodeType}`),
+      {
+        errorType: 'subgraph_blueprint_missing',
+        surface: 'graph',
+        context: { action, nodeType },
+      },
+    )
+  }
   async function editBlueprint(nodeType: string) {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
-    if (!(name in subgraphCache))
-      //As loading is blocked on in startup, this can likely be changed to invalid type
-      throw new Error('not yet loaded')
-    useWorkflowStore().attachWorkflow(subgraphCache[name])
-    await useWorkflowService().openWorkflow(subgraphCache[name])
+    if (!(name in subgraphCache)) {
+      reportMissingBlueprint('edit', nodeType)
+      return
+    }
+    const blueprint = subgraphCache[name]
+    useWorkflowStore().attachWorkflow(blueprint)
+    await useWorkflowService().openWorkflow(blueprint)
     const canvas = useCanvasStore().getCanvas()
     if (canvas.graph && 'subgraph' in canvas.graph.nodes[0])
       canvas.setGraph(canvas.graph.nodes[0].subgraph)
   }
-  function getBlueprint(nodeType: string): ComfyWorkflowJSON {
+  function getBlueprint(nodeType: string): ComfyWorkflowJSON | undefined {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
-    if (!(name in subgraphCache))
-      //As loading is blocked on in startup, this can likely be changed to invalid type
-      throw new Error('not yet loaded')
+    if (!(name in subgraphCache)) {
+      reportMissingBlueprint('find', nodeType)
+      return
+    }
     return structuredClone(
       toPublishedState(subgraphCache[name].changeTracker.initialState),
     )
   }
   async function deleteBlueprint(nodeType: string) {
     const name = nodeType.slice(BLUEPRINT_TYPE_PREFIX.length)
-    if (!(name in subgraphCache)) throw new Error('not yet loaded')
+    if (!(name in subgraphCache)) {
+      reportMissingBlueprint('delete', nodeType)
+      return
+    }
+    const blueprint = subgraphCache[name]
 
     if (isGlobalBlueprint(name)) {
       useToast().warning(t('subgraphStore.cannotDeleteGlobal'), {
@@ -581,7 +601,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
       return
 
-    await subgraphCache[name].delete()
+    await blueprint.delete()
     delete subgraphCache[name]
     nodeDefStore.removeBlueprintNodeDef(nodeType)
   }

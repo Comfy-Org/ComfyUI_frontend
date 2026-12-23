@@ -183,16 +183,16 @@ describe('node bookmark folder commands', () => {
     vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
   })
 
-  it.fails.for([
+  it.for([
     {
       name: 'non-folder node',
-      error: 'Cannot rename non-folder node',
+      error: 'Only bookmark folders can be renamed.',
       command: () =>
         useNodeBookmarkStore().renameBookmarkFolder(nonFolder, 'Renamed'),
     },
     {
       name: 'invalid name',
-      error: 'Folder name cannot contain "/"',
+      error: 'Folder names cannot contain "/".',
       command: () =>
         useNodeBookmarkStore().renameBookmarkFolder(
           folder('Folder/'),
@@ -201,7 +201,7 @@ describe('node bookmark folder commands', () => {
     },
     {
       name: 'duplicate destination',
-      error: 'Folder name "Existing/" already exists',
+      error: 'A folder named "Existing" already exists.',
       command: () =>
         useNodeBookmarkStore().renameBookmarkFolder(
           folder('Folder/'),
@@ -213,7 +213,7 @@ describe('node bookmark folder commands', () => {
     const originalBookmarks = [
       ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? []),
     ]
-    await command()
+    await expect(command()).resolves.toBe(false)
     expect(
       settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'],
     ).toEqual(originalBookmarks)
@@ -223,7 +223,7 @@ describe('node bookmark folder commands', () => {
     )
   })
 
-  it.fails('does not persist a non-folder deletion', async () => {
+  it('does not persist a non-folder deletion', async () => {
     const settingStore = useSettingStore()
     const originalBookmarks = [
       ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? []),
@@ -241,19 +241,17 @@ describe('node bookmark folder commands', () => {
 
   it('accepts an unchanged folder name without persisting', async () => {
     const settingStore = useSettingStore()
-    await useNodeBookmarkStore().renameBookmarkFolder(
-      folder('Folder/'),
-      'Folder',
-    )
+    await expect(
+      useNodeBookmarkStore().renameBookmarkFolder(folder('Folder/'), 'Folder'),
+    ).resolves.toBe(true)
     expect(settingStore.set).not.toHaveBeenCalled()
   })
 
   it('persists a successful folder rename', async () => {
     const settingStore = useSettingStore()
-    await useNodeBookmarkStore().renameBookmarkFolder(
-      folder('Folder/'),
-      'Renamed',
-    )
+    await expect(
+      useNodeBookmarkStore().renameBookmarkFolder(folder('Folder/'), 'Renamed'),
+    ).resolves.toBe(true)
     expect(settingStore.set).toHaveBeenNthCalledWith(
       1,
       'Comfy.NodeLibrary.Bookmarks.V2',
@@ -261,7 +259,7 @@ describe('node bookmark folder commands', () => {
     )
   })
 
-  it.fails('persists a successful folder deletion', async () => {
+  it('persists a successful folder deletion', async () => {
     const settingStore = useSettingStore()
     await expect(
       useNodeBookmarkStore().deleteBookmarkFolder(folder('Folder/')),

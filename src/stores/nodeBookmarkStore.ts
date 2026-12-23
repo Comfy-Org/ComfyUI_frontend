@@ -3,6 +3,7 @@ import { clone } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -19,6 +20,7 @@ const BOOKMARK_SETTING_ID = 'Comfy.NodeLibrary.Bookmarks.V2'
 export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const settingStore = useSettingStore()
   const nodeDefStore = useNodeDefStore()
+  const { toastErrorHandler } = useErrorHandling()
   const bookmarks = computed<string[]>(() =>
     settingStore.get(BOOKMARK_SETTING_ID),
   )
@@ -113,11 +115,17 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     newName: string,
   ) => {
     if (!folderNode.isDummyFolder) {
-      throw new Error('Cannot rename non-folder node')
+      toastErrorHandler(
+        new Error(t('sideToolbar.nodeLibraryTab.cannotRenameNonFolder')),
+      )
+      return false
     }
 
     if (newName.includes('/')) {
-      throw new Error('Folder name cannot contain "/"')
+      toastErrorHandler(
+        new Error(t('sideToolbar.nodeLibraryTab.folderNameContainsSlash')),
+      )
+      return false
     }
 
     const folderPath = folderNode.nodePath
@@ -125,11 +133,18 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
       folderPath.split('/').slice(0, -2).concat(newName).join('/') + '/'
 
     if (newNodePath === folderPath) {
-      return
+      return true
     }
 
     if (bookmarks.value.some((b: string) => b.startsWith(newNodePath))) {
-      throw new Error(`Folder name "${newNodePath}" already exists`)
+      toastErrorHandler(
+        new Error(
+          t('sideToolbar.nodeLibraryTab.folderAlreadyExists', {
+            name: newName,
+          }),
+        ),
+      )
+      return false
     }
 
     const outcome = await settingStore.set(
@@ -138,8 +153,9 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
         b.startsWith(folderPath) ? b.replace(folderPath, newNodePath) : b,
       ),
     )
-    if (outcome.status === 'refused') return
+    if (outcome.status === 'refused') return false
     await renameBookmarkCustomization(folderPath, newNodePath)
+    return true
   }
 
   const deleteBookmarkFolder = (folderNode: ComfyNodeDefImpl) =>
@@ -147,7 +163,8 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
 
   const deleteFolder = async (folderNode: ComfyNodeDefImpl) => {
     if (!folderNode.isDummyFolder) {
-      throw new Error('Cannot delete non-folder node')
+      console.warn('Cannot delete non-folder node')
+      return false
     }
     const folderPath = folderNode.nodePath
     const outcome = await settingStore.set(
@@ -156,8 +173,9 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
         (b: string) => b !== folderPath && !b.startsWith(folderPath),
       ),
     )
-    if (outcome.status === 'refused') return
+    if (outcome.status === 'refused') return false
     await deleteBookmarkCustomization(folderPath)
+    return true
   }
 
   const bookmarksCustomization = computed<

@@ -1150,7 +1150,10 @@
         "extensions": "Extensions"
       },
       "noBookmarkedNodes": "No bookmarks yet",
-      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment."
+      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment.",
+      "cannotRenameNonFolder": "Only bookmark folders can be renamed.",
+      "folderNameContainsSlash": "Folder names cannot contain \"/\".",
+      "folderAlreadyExists": "A folder named \"{name}\" already exists."
     },
     "modelLibrary": "Model Library",
     "modelLibraryLoadFailed": "Failed to load models. Check the server connection and use Refresh to retry.",
@@ -2781,6 +2784,7 @@
   },
   "palette": {
     "addColor": "Add a color",
+    "notFound": "Color palette {colorPaletteId} not found",
     "swatchTitle": "Click edit · drag reorder · right-click remove"
   },
   "partnerNodesEducation": {
@@ -5211,7 +5215,8 @@
     "type": "Type",
     "moreHelp": "For more help, visit the",
     "documentationPage": "documentation page",
-    "loadError": "Failed to load help: {error}"
+    "loadError": "Failed to load help: {error}",
+    "notFound": "Help not found"
   },
   "whatsNewPopup": {
     "learnMore": "Learn more",

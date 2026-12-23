@@ -1111,6 +1111,7 @@ export const useLitegraphService = () => {
 
     if (isBlueprintType(nodeDef.name)) {
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
+      if (!bp) return null
       return insertSubgraphItems({
         items: workflowToClipboardItems(bp),
         options,

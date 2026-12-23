@@ -363,6 +363,7 @@ describe('useSubgraphStore', () => {
         ),
       ].filter((node) => 'hiddenInputs' in node.properties)
     const cached = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'testname')
+    assert.exists(cached)
     const items = workflowToClipboardItems(cached)
     assert(items.nodes?.[0])
     const insertedBeforeReload = createTestSubgraphNode(subgraph, { id: 78 })
@@ -588,16 +589,22 @@ describe('useSubgraphStore', () => {
     expect(useCanvasStore().getCanvas).not.toHaveBeenCalled()
     expect(comfyApp.canvas.setGraph).not.toHaveBeenCalled()
   })
-  it.fails('should reject stale edit and delete requests without mutating', async () => {
+  it('should reject stale edit and delete requests without mutating', async () => {
     await store.editBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing')
     await store.deleteBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing')
     expect(comfyApp.loadGraphData).not.toHaveBeenCalled()
     expect(api.storeUserData).not.toHaveBeenCalled()
-    expect(console.error).toHaveBeenCalledWith(
-      `Cannot edit missing subgraph blueprint: ${BLUEPRINT_TYPE_PREFIX}missing`,
-    )
-    expect(console.error).toHaveBeenCalledWith(
-      `Cannot delete missing subgraph blueprint: ${BLUEPRINT_TYPE_PREFIX}missing`,
+    expect(vi.mocked(reportError).mock.calls).toEqual(
+      (['edit', 'delete'] as const).map((action) => [
+        new Error(
+          `Cannot ${action} missing subgraph blueprint: ${BLUEPRINT_TYPE_PREFIX}missing`,
+        ),
+        {
+          errorType: 'subgraph_blueprint_missing',
+          surface: 'graph',
+          context: { action, nodeType: `${BLUEPRINT_TYPE_PREFIX}missing` },
+        },
+      ]),
     )
   })
   it('should allow subgraphs to be added to graph', async () => {
@@ -662,19 +669,28 @@ describe('useSubgraphStore', () => {
   it('should return a deep copy from getBlueprint so mutations do not corrupt the cache', async () => {
     await mockFetch({ 'test.json': mockGraph })
     const first = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')
+    assert(first)
     first.nodes[0].id = -1
     first.definitions!.subgraphs[0].id = 'corrupted'
 
     const second = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')
+    assert(second)
     expect(second.nodes[0].id).not.toBe(-1)
     expect(second.definitions!.subgraphs[0].id).toBe('123')
   })
-  it.fails('should return undefined and log a stale blueprint lookup', () => {
+  it('should return undefined and report a stale blueprint lookup', () => {
     expect(
       store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing'),
     ).toBeUndefined()
-    expect(console.error).toHaveBeenCalledWith(
-      'Cannot find subgraph blueprint: SubgraphBlueprint.missing',
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error(
+        'Cannot find missing subgraph blueprint: SubgraphBlueprint.missing',
+      ),
+      {
+        errorType: 'subgraph_blueprint_missing',
+        surface: 'graph',
+        context: { action: 'find', nodeType: 'SubgraphBlueprint.missing' },
+      },
     )
   })
   it('should identify user blueprints as non-global', async () => {

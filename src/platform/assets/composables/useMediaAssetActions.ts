@@ -397,7 +397,10 @@ export function useMediaAssetActions() {
     const deletedIds = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
-      await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
+      const deleted = await withSlot(deleteSlots, () =>
+        assetService.deleteAsset(operation.id),
+      )
+      if (!deleted) return false
       deletedIds.add(operation.id)
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
@@ -406,6 +409,7 @@ export function useMediaAssetActions() {
           invalidatedModelTags.add(tag)
       }
       void assetsStore.inputAssets.invalidate([operation.id])
+      return true
     }
     let deletedJobCount = 0
     async function deleteJob(operation: JobDeletion) {
@@ -431,8 +435,9 @@ export function useMediaAssetActions() {
           if (failedDependents.length) return failedDependents
         }
         try {
-          if (operation.kind === 'asset') await deleteAsset(operation)
-          else if (!(await deleteJob(operation))) return [operation]
+          if (operation.kind === 'asset') {
+            if (!(await deleteAsset(operation))) return [operation]
+          } else if (!(await deleteJob(operation))) return [operation]
         } catch (err) {
           return [err]
         }
@@ -524,7 +529,8 @@ export function useMediaAssetActions() {
   }
 
   async function deleteAssets(input: AssetItem[] | AssetItem) {
-    return (await deleteAssetsWithOutcome(input)) !== 'cancelled'
+    const outcome = await deleteAssetsWithOutcome(input)
+    return outcome === 'success' || outcome === 'warning'
   }
 
   return {

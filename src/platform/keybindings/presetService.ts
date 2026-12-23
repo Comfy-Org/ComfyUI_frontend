@@ -9,6 +9,7 @@ import type {
 } from '@comfyorg/keybindings/keybindingStore'
 import type { KeybindingPreset } from '@comfyorg/keybindings/types'
 import { zKeybindingPreset } from '@comfyorg/keybindings/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { toRaw } from 'vue'
 import { fromZodError } from 'zod-validation-error'
 
@@ -157,17 +158,28 @@ export function useKeybindingPresetService() {
     })
   }
 
-  async function deletePreset(name: string) {
+  async function deletePreset(name: string): Promise<boolean> {
     const confirmed = await dialogService.confirm({
       title: t('g.keybindingPresets.deletePresetTitle'),
       message: t('g.keybindingPresets.deletePresetWarning'),
       type: 'delete',
     })
-    if (!confirmed) return
+    if (!confirmed) return false
 
     const resp = await api.deleteUserData(presetFilePath(name))
     if (!resp.ok) {
-      throw new Error(t('g.keybindingPresets.deletePresetFailed', { name }))
+      const message = t('g.keybindingPresets.deletePresetFailed', { name })
+      const error = new Error(message)
+      console.error(error)
+      reportError(error, {
+        errorType: 'keybinding_preset_deletion_http_failure',
+        surface: 'platform',
+        tags: { status: resp.status },
+      })
+      toast.error(t('g.error'), {
+        description: message,
+      })
+      return false
     }
 
     if (keybindingStore.currentPresetName === name) {
@@ -177,6 +189,7 @@ export function useKeybindingPresetService() {
     toast.info(t('g.keybindingPresets.presetDeleted', { name }), {
       duration: 3000,
     })
+    return true
   }
 
   function exportPreset() {
