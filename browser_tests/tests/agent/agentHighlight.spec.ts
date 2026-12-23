@@ -233,36 +233,35 @@ test.describe(
       await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
     })
 
-    test('the cursor stays clear of the panels near the bottom right', async ({
+    test('the cursor stays beside the minimap with its node, and hides once the node is behind it', async ({
       page,
     }) => {
       const { host, socket } = await openWorkflow(page)
       socket.send(addSourceNode(host, IN_VIEW))
       await expectOutlineOn(page, SOURCE_ID)
+      const minimap = (await page
+        .getByTestId('minimap-container')
+        .boundingBox())!
+      const pointer = page.getByTestId('agent-cursor-pointer')
 
-      const toolbar = (await page
-        .getByTestId('zoom-controls-button')
-        .boundingBox())!
-      const openCanvas = (await page
-        .locator('.graph-canvas-panel')
-        .boundingBox())!
-      const canvasRight = openCanvas.x + openCanvas.width
       await moveNodeTo(page, SOURCE_ID, {
-        x: canvasRight - 150,
-        y: toolbar.y - 100,
+        x: minimap.x - 80,
+        y: minimap.y + 20,
       })
+      await expect(pointer).toBeVisible()
+      const tip = (await pointer.boundingBox())!
+      const label = (await page
+        .getByTestId('agent-cursor-label')
+        .boundingBox())!
+      expect(tip.x).toBeGreaterThan(minimap.x - 80)
+      expect(tip.x + tip.width).toBeLessThanOrEqual(minimap.x)
+      expect(label.x + label.width).toBeLessThanOrEqual(minimap.x)
 
-      const [pointer, label] = await Promise.all(
-        ['agent-cursor-pointer', 'agent-cursor-label'].map((part) =>
-          page.getByTestId(part).boundingBox(),
-        ),
-      )
-      const right = Math.max(
-        pointer!.x + pointer!.width,
-        label!.x + label!.width,
-      )
-      expect(right).toBeLessThanOrEqual(canvasRight)
-      expect(label!.y + label!.height).toBeLessThanOrEqual(toolbar.y)
+      await moveNodeTo(page, SOURCE_ID, {
+        x: minimap.x + 20,
+        y: minimap.y + 40,
+      })
+      await expect(pointer).toHaveCount(0)
     })
 
     test('marks the subgraph node, then the edited node once inside it', async ({

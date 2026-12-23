@@ -14,7 +14,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 
-import type { CursorView } from './agentCursorTrip'
+import type { CursorNode, CursorView } from './agentCursorTrip'
 import { createAgentCursor } from './agentCursorTrip'
 import type { Point, ScreenRect } from './agentEditGeometry'
 import {
@@ -23,6 +23,7 @@ import {
   insideChrome,
   isInView,
   isOutlineVisible,
+  seatOn,
   toScreenPoint,
   toScreenRect,
 } from './agentEditGeometry'
@@ -224,15 +225,15 @@ export function useAgentHighlight() {
     edits: LocatedEdit[],
   ): HighlightView['highlight'] {
     const drawn = edits.filter(isDrawn)
-    const nodes = drawn.filter(({ place }) => place === 'inView')
+    const inView = drawn.filter(({ place }) => place === 'inView')
     const { canvasArea, openAreas } = measureChrome(canvas)
     const cursorView = cursor.advance({
       now: performance.now(),
       graph,
       camera: canvas.ds,
       update: run.latestNodes,
-      nodes,
-      awayNode: nodes.length === 0 ? (drawn.at(-1)?.rect ?? null) : null,
+      nodes: inView.flatMap((edit) => withSeat(edit, canvas, openAreas)),
+      awayNode: inView.length === 0 ? (drawn.at(-1)?.rect ?? null) : null,
       canvasArea,
       isWaitingForDraw: edits.some(isWaitingForDraw),
       isViewMoving: viewSettling.isPending.value,
@@ -273,6 +274,18 @@ export function useAgentHighlight() {
       .map(({ nodeId, bounds }) => ({ nodeId, bounds }))
   }
 
+  /** Nothing for a node that shows only behind the minimap, where the cursor would be kept away from it. */
+  function withSeat(
+    { nodeId, rect }: DrawnEdit,
+    canvas: LGraphCanvas,
+    openAreas: ScreenRect[],
+  ): CursorNode[] {
+    const seat = seatOn(rect, canvas.ds.scale, openAreas, {
+      hasCursor: cursor.isAt(nodeId),
+    })
+    return seat ? [{ nodeId, rect, seat }] : []
+  }
+
   /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
   function locateLatest(
     canvas: LGraphCanvas,
@@ -299,7 +312,10 @@ export function useAgentHighlight() {
     if (!node || node.boundingRect[2] <= 0)
       return { nodeId, place: 'inView', bounds: null, rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
-    const place = isInView(rect, measureChrome(canvas).visible)
+    const { visible } = measureChrome(canvas)
+    const place = isInView(rect, visible, {
+      hasCursor: cursor.isAt(nodeId),
+    })
       ? 'inView'
       : 'offScreen'
     const [x, y, width, height] = node.boundingRect

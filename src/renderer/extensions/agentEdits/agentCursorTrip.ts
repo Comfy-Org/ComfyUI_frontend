@@ -21,11 +21,12 @@ import {
 const MAX_STOPS = 4
 const MAX_GLIDE_MS = 450
 const MAX_TRIP_MS = 1400
-const CORNER_OVERLAP = 8
 
-interface CursorNode {
+export interface CursorNode {
   nodeId: NodeId
   rect: ScreenRect
+  /** Where the tip rests on it, on screen. */
+  seat: Point
 }
 
 interface CursorFrame {
@@ -34,7 +35,7 @@ interface CursorFrame {
   camera: CanvasView
   /** Identifies the update; a new one starts a new trip. */
   update: object
-  /** Edited nodes in view. */
+  /** Edited nodes in view with room for the cursor. */
   nodes: readonly CursorNode[]
   /** The latest edited node out of view, when none is in view. */
   awayNode: ScreenRect | null
@@ -116,7 +117,7 @@ export function createAgentCursor() {
   ): Pick<CursorTrip, 'from' | 'isCrossing'> {
     if (isShown)
       return { from: position, isCrossing: trip?.isCrossing ?? false }
-    const target = firstStop !== undefined && cornerOf(nodes, firstStop, camera)
+    const target = firstStop !== undefined && seatOf(nodes, firstStop, camera)
     const hiddenAt = position && toScreenPoint(camera, position)
     if (!target || !hiddenAt || containsPoint(canvasArea, hiddenAt))
       return { from: position, isCrossing: false }
@@ -196,7 +197,7 @@ export function createAgentCursor() {
     const { now, camera, nodes } = frame
     while (trip.stops.length > 0) {
       const [nodeId] = trip.stops
-      const target = cornerOf(nodes, nodeId, camera)
+      const target = seatOf(nodes, nodeId, camera)
       if (!target) return
       const glides = frame.animates && trip.from !== null
       const progress = glides ? progressOf(trip, now) : 1
@@ -211,7 +212,7 @@ export function createAgentCursor() {
       if (glides) trip.glideStart += trip.glideMs
     }
     if (trip.restingOn !== null)
-      position = cornerOf(nodes, trip.restingOn, camera) ?? position
+      position = seatOf(nodes, trip.restingOn, camera) ?? position
   }
 
   /** How the cursor's place at the inner end of a crossing carries over to the way there. */
@@ -227,7 +228,7 @@ export function createAgentCursor() {
         inner: toScreenPoint(camera, exit.from),
         pull: exit.startsInside ? 1 - progress : 0,
       }
-    const inner = cornerOf(nodes, stops[0], camera)
+    const inner = seatOf(nodes, stops[0], camera)
     return inner
       ? { inner: toScreenPoint(camera, inner), pull: progress }
       : { inner: { x: 0, y: 0 }, pull: 0 }
@@ -249,13 +250,22 @@ export function createAgentCursor() {
     }
   }
 
+  /** True for the node the cursor is on, or on its way to. */
+  function isAt(nodeId: NodeId): boolean {
+    return (
+      isShown &&
+      trip !== null &&
+      (trip.restingOn === nodeId || trip.stops.includes(nodeId))
+    )
+  }
+
   function clear(): void {
     trip = null
     position = null
     isShown = false
   }
 
-  return { advance, clear }
+  return { advance, clear, isAt }
 }
 
 function progressOf({ glideStart, glideMs }: CursorTrip, now: number): number {
@@ -291,19 +301,13 @@ function isAmong(nodes: readonly CursorNode[], nodeId: NodeId): boolean {
   return nodes.some((node) => node.nodeId === nodeId)
 }
 
-/** Where the tip rests: just inside the node's bottom-right corner, less so on a small node. */
-function cornerOf(
+function seatOf(
   nodes: readonly CursorNode[],
   nodeId: NodeId,
   camera: CanvasView,
 ): Point | null {
-  const rect = nodes.find((node) => node.nodeId === nodeId)?.rect
-  if (!rect) return null
-  const overlap = CORNER_OVERLAP * Math.min(1, camera.scale)
-  return toCanvasPoint(camera, {
-    x: rect.x + rect.width - overlap,
-    y: rect.y + rect.height - overlap,
-  })
+  const node = nodes.find((node) => node.nodeId === nodeId)
+  return node ? toCanvasPoint(camera, node.seat) : null
 }
 
 function between(from: Point | null, to: Point, progress: number): Point {

@@ -319,6 +319,70 @@ describe('AgentEditsOverlay', () => {
       expectCursorOn(canvas, left)
     })
 
+    it('visits a node that only partly shows, and rests on that part', async () => {
+      const { graph, edit, arrive } = setup()
+      addNode(graph, 1, [300, 300])
+      addNode(graph, 2, [940, 500])
+
+      await edit(at(1), at(2))
+      await arrive()
+
+      expect(cursorTip()!.x).toBeGreaterThan(940)
+      expect(cursorTip()!.x).toBeLessThan(984)
+      expect(banner()).toBeNull()
+    })
+
+    describe('beside the minimap', () => {
+      const minimap = { left: 700, top: 500, width: 300, height: 300 }
+
+      function setupWithMinimap() {
+        const element = document.createElement('div')
+        element.dataset.testid = 'minimap-container'
+        vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(minimap.left, minimap.top, minimap.width, minimap.height),
+        )
+        document.body.append(element)
+        return setup()
+      }
+
+      it('skips a node that shows only behind it', async () => {
+        const { graph, canvas, edit, arrive } = setupWithMinimap()
+        const open = addNode(graph, 1, [300, 300])
+        addNode(graph, 2, [750, 600])
+
+        await edit(at(1), at(2))
+        await arrive()
+
+        expectCursorOn(canvas, open)
+        expect(banner()).toBeNull()
+      })
+
+      it('goes away while its node is behind it and comes back after', async () => {
+        const { graph, canvas, edit, arrive, frame } = setupWithMinimap()
+        const node = addNode(graph, 1, [750, 300])
+        await edit(at(1))
+        await arrive()
+        expectCursorOn(canvas, node)
+
+        canvas.ds.offset = [0, 205]
+        await frame()
+        expect(cursor()).not.toBeNull()
+
+        canvas.ds.offset = [0, 300]
+        await frame()
+        expect(cursor()).toBeNull()
+        expect(outline()).not.toBeNull()
+
+        canvas.ds.offset = [0, 205]
+        await frame()
+        expect(cursor()).toBeNull()
+
+        canvas.ds.offset = [0, 0]
+        await frame()
+        expectCursorOn(canvas, node)
+      })
+    })
+
     it('moves on when its node is deleted', async () => {
       const { graph, canvas, edit, arrive } = setup()
       const first = addNode(graph, 1, [200, 300])

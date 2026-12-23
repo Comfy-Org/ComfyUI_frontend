@@ -11,6 +11,7 @@ import {
   placeCrossing,
   placeCursor,
   pointPastEdge,
+  seatOn,
 } from './agentEditGeometry'
 
 const view = { x: 100, y: 100, width: 800, height: 600 }
@@ -22,8 +23,14 @@ function box(x: number, y: number, width = 200, height = 100) {
 describe(isInView, () => {
   it.for([
     { name: 'fully inside', rect: box(300, 300), inView: true },
-    { name: 'just over a third showing', rect: box(-30, 300), inView: true },
-    { name: 'under a third showing', rect: box(-50, 300), inView: false },
+    { name: '40px showing', rect: box(-60, 300), inView: true },
+    { name: 'a sliver showing', rect: box(-80, 300), inView: false },
+    { name: 'a sliver at the bottom', rect: box(300, 680), inView: false },
+    {
+      name: 'a third of a small node showing',
+      rect: box(80, 300, 30, 30),
+      inView: true,
+    },
     { name: 'beside the view', rect: box(1000, 300), inView: false },
     { name: 'below the view', rect: box(300, 900), inView: false },
     {
@@ -33,6 +40,40 @@ describe(isInView, () => {
     },
   ])('$name: $inView', ({ rect, inView }) => {
     expect(isInView(rect, view)).toBe(inView)
+  })
+})
+
+describe(seatOn, () => {
+  const minimap = box(700, 500)
+  const areas = areasAround(view, minimap)
+
+  it.for([
+    { name: 'in the open', rect: box(300, 300), seat: { x: 492, y: 392 } },
+    {
+      name: 'above the minimap',
+      rect: box(710, 420, 150, 200),
+      seat: { x: 852, y: 455 },
+    },
+    {
+      name: 'beside the minimap when nothing shows above it',
+      rect: box(600, 520, 250, 150),
+      seat: { x: 676, y: 655 },
+    },
+    { name: 'behind the minimap', rect: box(710, 510, 100, 80), seat: null },
+    {
+      name: 'at the right edge',
+      rect: box(860, 300),
+      seat: { x: 876, y: 392 },
+    },
+  ])('rests $name', ({ rect, seat }) => {
+    expect(seatOn(rect, 1, areas, { hasCursor: false })).toEqual(seat)
+  })
+
+  it('stays a little longer than it would take to arrive', () => {
+    const rect = box(875, 300)
+    expect(seatOn(rect, 1, areas, { hasCursor: false })).toBeNull()
+    expect(seatOn(rect, 1, areas, { hasCursor: true })).not.toBeNull()
+    expect(seatOn(box(885, 300), 1, areas, { hasCursor: true })).toBeNull()
   })
 })
 

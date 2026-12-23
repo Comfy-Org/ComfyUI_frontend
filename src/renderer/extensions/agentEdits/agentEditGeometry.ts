@@ -7,6 +7,13 @@ const CHROME_INSET = { top: 88, right: 16, bottom: 72, left: 16 }
 const VIEW_ZOOM = 0.75
 const POINTER_SIZE = 24
 const LABEL_OFFSET = { x: 16, y: 19 }
+const LABEL_HEIGHT = 26
+/** How far the tip rests inside a node's bottom-right corner. */
+const CORNER_OVERLAP = 8
+/** How much of a node has to show, across and down: this many pixels, or a third of a small node. */
+const MIN_VISIBLE = 32
+/** The share of that which is enough for the node the cursor is on, so it does not flicker at the limit. */
+const HOLD_SHARE = 0.6
 /** How far past each edge the tip goes, so that pointer and label are out of view before they disappear. */
 const EXIT_MARGIN = { top: 100, right: 50, bottom: 50, left: 200 }
 
@@ -56,20 +63,43 @@ export function insideChrome([x, y, width, height]: ReadOnlyRect): ScreenRect {
   }
 }
 
-/** True once a third of the node, or a third of the view for a larger node, is on screen. */
-export function isInView(rect: ScreenRect, view: ScreenRect): boolean {
-  const overlapX =
+interface CursorState {
+  /** The cursor is on the node, or on its way there. */
+  hasCursor: boolean
+}
+
+/** True once enough of the node shows in `view` for the cursor to rest on it. */
+export function isInView(
+  rect: ScreenRect,
+  view: ScreenRect,
+  { hasCursor }: CursorState = { hasCursor: false },
+): boolean {
+  const share = hasCursor ? HOLD_SHARE : 1
+  const needed = (size: number) => Math.min(MIN_VISIBLE, size / 3) * share
+  const across =
     Math.min(rect.x + rect.width, view.x + view.width) -
     Math.max(rect.x, view.x)
-  const overlapY =
+  const down =
     Math.min(rect.y + rect.height, view.y + view.height) -
     Math.max(rect.y, view.y)
-  if (overlapX <= 0 || overlapY <= 0) return false
-  const smallerArea = Math.min(
-    rect.width * rect.height,
-    view.width * view.height,
-  )
-  return overlapX * overlapY >= smallerArea / 3
+  return across >= needed(rect.width) && down >= needed(rect.height)
+}
+
+/** Where the tip rests on a node: just inside its bottom-right corner, or as close as the open areas allow. Null when no open area shows enough of the node. */
+export function seatOn(
+  rect: ScreenRect,
+  scale: number,
+  areas: readonly ScreenRect[],
+  state: CursorState,
+): Point | null {
+  const overlap = CORNER_OVERLAP * Math.min(1, scale)
+  const corner = {
+    x: rect.x + rect.width - overlap,
+    y: rect.y + rect.height - overlap,
+  }
+  const open = areas.filter((area) => isInView(rect, area, state))
+  if (open.length === 0) return null
+  return placeCursor(corner, { width: 0, height: LABEL_HEIGHT }, open).pointer
 }
 
 /** True while any part of the outline around `rect` is in `area`. */
@@ -146,7 +176,7 @@ interface Size {
   height: number
 }
 
-/** Puts the cursor in the area where it moves least from `tip`. At the right edge the label slides under the pointer first, so the pointer keeps marking its spot. */
+/** Puts the cursor in the area where the pointer moves least from `tip`, then the label. At the right edge the label slides under the pointer first, so the pointer keeps marking its spot. */
 export function placeCursor(
   tip: Point,
   label: Size,
@@ -154,7 +184,7 @@ export function placeCursor(
 ): CursorPlace {
   const [nearest] = areas
     .map((area) => placeWithin(area, tip, label))
-    .sort((a, b) => a.moved - b.moved)
+    .sort((a, b) => a.moved - b.moved || a.labelMoved - b.labelMoved)
   return nearest
 }
 
@@ -188,7 +218,8 @@ function placeWithin(area: ScreenRect, tip: Point, label: Size) {
   return {
     pointer,
     label: { x: shiftedX, y: pointer.y + LABEL_OFFSET.y },
-    moved: tip.x - pointer.x + (tip.y - pointer.y) + (labelX - shiftedX),
+    moved: tip.x - pointer.x + (tip.y - pointer.y),
+    labelMoved: labelX - shiftedX,
   }
 }
 

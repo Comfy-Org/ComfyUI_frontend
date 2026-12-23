@@ -16,13 +16,19 @@
         :stretch="view.highlight.outlineStretch"
         :glow-id-of
       />
-      <AgentCursor
-        v-if="view.highlight.cursor?.tip"
-        :agent="view.highlight.agent"
-        :tip="view.highlight.cursor.tip"
-        :crossing="view.highlight.cursor.crossing"
-        :areas="view.highlight.openAreas"
-      />
+      <Transition
+        :css="animates()"
+        leave-active-class="transition-opacity duration-150 ease-out"
+        leave-to-class="opacity-0"
+      >
+        <AgentCursor
+          v-if="view.highlight.cursor?.tip"
+          :agent="view.highlight.agent"
+          :tip="view.highlight.cursor.tip"
+          :crossing="view.highlight.cursor.crossing"
+          :areas="view.highlight.openAreas"
+        />
+      </Transition>
     </div>
   </Transition>
 
