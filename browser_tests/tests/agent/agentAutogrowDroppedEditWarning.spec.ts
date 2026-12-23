@@ -99,6 +99,17 @@ test.describe(
         await ctx.hostSocket.waitForDelivery()
         await ctx.page.clock.fastForward(12000)
         await expect.soft(warning(ctx)).toBeVisible({ timeout: 1500 })
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25902#discussion_r5025833605
+        const source = ctx.vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
+        await source.click()
+        await ctx.page.keyboard.press('Delete')
+        await expect(source).toBeHidden()
+        await expect
+          .poll(() => Object.keys(ctx.host.graph().nodes))
+          .not.toContain(String(SOURCE_AGENT_ID))
+        await ctx.hostSocket.waitForDelivery()
+        await nextFrame(ctx.page)
+        await expect(warning(ctx)).toBeVisible({ timeout: 1500 })
         await ctx.topbar.openBlankTabAndReturn()
         await expect(ctx.vueNodes.getNodeLocator(ctx.gptNodeId)).toBeVisible()
         expect(image2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])

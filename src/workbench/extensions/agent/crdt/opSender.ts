@@ -90,6 +90,7 @@ export interface OpSenderDeps {
   onBatchSettled(
     outcome: BatchOutcome,
     admissionWorkflowId: string | null,
+    disposition?: 'discarded',
   ): void
 }
 
@@ -292,6 +293,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function guardedSettlementNotifier(
     errorType: string,
     code: string,
+    disposition?: 'discarded',
   ): (
     outcome: BatchOutcome,
     workflowId: string | null,
@@ -311,7 +313,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           { shouldReport: mayReportLostEdit() },
         )
       try {
-        deps.onBatchSettled(outcome, workflowId)
+        if (disposition) deps.onBatchSettled(outcome, workflowId, disposition)
+        else deps.onBatchSettled(outcome, workflowId)
       } catch (cause) {
         if (reportedFailure || !mayReportSettlementFailure()) return
         reportedFailure = true
@@ -831,6 +834,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         guardedSettlementNotifier(
           'failure_settling_agent_op_sender_identity_change',
           'identity_changed',
+          'discarded',
         ),
       )
     },
@@ -844,6 +848,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         guardedSettlementNotifier(
           'failure_settling_agent_op_sender_abort',
           'doc_reset',
+          'discarded',
         ),
       )
     },
@@ -863,6 +868,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       const notify = guardedSettlementNotifier(
         'failure_settling_agent_op_sender_abort',
         code,
+        'discarded',
       )
       let settled = false
       const queued = queue.slice(queueHead)

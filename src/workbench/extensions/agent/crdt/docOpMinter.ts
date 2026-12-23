@@ -91,9 +91,9 @@ export interface DocOpMinterDeps {
   /** A semantic doc is bound for the active workflow. */
   isDocBound(): boolean
   /** Records a local edit that cannot yet enter the semantic document. */
-  onUnboundLocalIntent?(reason?: 'held'): void
+  onUnboundLocalIntent?(reason?: 'held' | 'dropped'): void
   /** Records a local edit to the visible workflow while another one, or none, is bound. */
-  onUnboundVisibleIntent?(rootGraph: LGraph): void
+  onUnboundVisibleIntent?(rootGraph: LGraph, reason?: 'dropped'): void
   /** Whether `workflow` is the one whose document the panel is bound to. */
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** Receives minted semantic operations (the sender's inbox). */
@@ -2317,10 +2317,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const graph = deps.getGraph()
     const eventRootGraphId = intentRootGraphId(event, graph)
     if (eventRootGraphId === null) return
+    if (event.type === 'set_widget' && graph) {
+      const { eventGraph } = widgetIntentScope(graph, event)
+      const owner = eventGraph
+        ? findNodeInHierarchy(eventGraph, event.nodeId)
+        : null
+      if (!isValueWidgetWrite(owner, event)) return
+    }
     if (eventRootGraphId === deps.boundRootGraphId())
-      deps.onUnboundLocalIntent?.()
+      deps.onUnboundLocalIntent?.('dropped')
     else if (eventRootGraphId === graph?.rootGraph.id)
-      deps.onUnboundVisibleIntent?.(graph.rootGraph)
+      deps.onUnboundVisibleIntent?.(graph.rootGraph, 'dropped')
   }
 
   function onIntent(event: GraphIntentEvent): void {
