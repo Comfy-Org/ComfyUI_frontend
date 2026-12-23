@@ -17,13 +17,13 @@ describe('useManagerStatePersistence', () => {
 
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(
       '[Reported error]: error_persisting_manager_ui_state',
-      failure
+      failure,
     )
   })
 
   it.for([
     ['a full storage', new DOMException('full', 'QuotaExceededError')],
-    ['a blocked storage', new DOMException('blocked', 'SecurityError')]
+    ['a blocked storage', new DOMException('blocked', 'SecurityError')],
   ] as const)('does not report %s', ([, failure]) => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw failure

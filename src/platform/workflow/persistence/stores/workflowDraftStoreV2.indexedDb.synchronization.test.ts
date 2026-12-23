@@ -1,9 +1,6 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
-
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   clearMirroredPayloads,
@@ -12,16 +9,18 @@ import {
   readMirroredPayload,
   resetDraftPayloadStoreForTests,
   secureUnconfirmedPayloads,
-  writeMirroredPayload
+  writeMirroredPayload,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type { DraftPayloadV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import {
   clearAllWorkflowStorage,
   readPayload,
-  writePayload
+  writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
+import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {
@@ -33,7 +32,7 @@ const {
   hydrateWith,
   flushPromises,
   nextBroadcast,
-  openOtherTab
+  openOtherTab,
 } = createIndexedDbDraftHarness(localStorage)
 
 vi.mock(import('@/scripts/api'))
@@ -44,16 +43,16 @@ describe('IndexedDB draft synchronization and recovery', () => {
   it.for([
     {
       name: 'different content at the same timestamp',
-      replacement: { data: '{"unsaved":true}' }
+      replacement: { data: '{"unsaved":true}' },
     },
     {
       name: 'new recovery protection',
-      replacement: { protectedFromEviction: true }
+      replacement: { protectedFromEviction: true },
     },
     {
       name: 'different lineage',
-      replacement: { lineage: { workflowId: 'peer', lineageSeq: 2 } }
-    }
+      replacement: { lineage: { workflowId: 'peer', lineageSeq: 2 } },
+    },
   ] as const)(
     'preserves $name that the eviction mirror has not received',
     async ({ replacement }) => {
@@ -63,7 +62,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft(path, '{"saved":true}', {
         name: 'closed',
-        isTemporary: false
+        isTemporary: false,
       })
       await flushPromises()
       const current = data.get(payloadId(path))
@@ -74,13 +73,13 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(
         await store.reclaimDraftSpace({
           path: 'workflows/incoming.json',
-          policy: { matchesSaved: () => true, isOpen: () => false }
-        })
+          policy: { matchesSaved: () => true, isOpen: () => false },
+        }),
       ).toBe(false)
 
       expect(data.get(payloadId(path))).toEqual(peerCopy)
       expect(store.getDraft(path)?.data).toBe('{"saved":true}')
-    }
+    },
   )
 
   it('preserves a candidate opened before reclamation commits', async () => {
@@ -90,14 +89,14 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const store = useWorkflowDraftStoreV2()
     store.saveDraft(path, '{"saved":true}', {
       name: 'closed',
-      isTemporary: false
+      isTemporary: false,
     })
     await flushPromises()
     let open = false
     const gate = holdNextWrite()
     const reclaimed = store.reclaimDraftSpace({
       path: 'workflows/incoming.json',
-      policy: { matchesSaved: () => true, isOpen: () => open }
+      policy: { matchesSaved: () => true, isOpen: () => open },
     })
     await vi.waitFor(() => expect(gate.started()).toBe(true))
     open = true
@@ -115,7 +114,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const store = useWorkflowDraftStoreV2()
     store.saveDraft(path, '{"saved":true}', {
       name: 'closed',
-      isTemporary: false
+      isTemporary: false,
     })
     await flushPromises()
     failNextWrite()
@@ -123,8 +122,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(
       await store.reclaimDraftSpace({
         path: 'workflows/incoming.json',
-        policy: { matchesSaved: () => true, isOpen: () => false }
-      })
+        policy: { matchesSaved: () => true, isOpen: () => false },
+      }),
     ).toBe(false)
     expect(store.getDraft(path)?.data).toBe('{"saved":true}')
     expect(data.get(payloadId(path))?.data).toBe('{"saved":true}')
@@ -139,7 +138,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft(path, '{"saved":true}', {
         name: 'closed',
-        isTemporary: false
+        isTemporary: false,
       })
       await flushPromises()
       const old = readMirroredPayload(payloadId(path))
@@ -147,13 +146,13 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(
         await store.reclaimDraftSpace({
           path: 'workflows/incoming.json',
-          policy: { matchesSaved: () => true, isOpen: () => false }
-        })
+          policy: { matchesSaved: () => true, isOpen: () => false },
+        }),
       ).toBe(true)
       vi.spyOn(Date, 'now').mockReturnValue(old.updatedAt + offset)
       store.saveDraft(path, '{"unsaved":true}', {
         name: 'closed',
-        isTemporary: false
+        isTemporary: false,
       })
       await flushPromises()
       const received = nextBroadcast(2)
@@ -168,7 +167,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       store.reset()
       await hydrateWith(backend)
       expect(store.getDraft(path)?.data).toBe('{"unsaved":true}')
-    }
+    },
   )
 
   it('releases obsolete hydration connections before reopening draft storage', async () => {
@@ -181,10 +180,10 @@ describe('IndexedDB draft synchronization and recovery', () => {
           {
             data: '{"current":true}',
             updatedAt: 1,
-            persistenceEpoch: 'signed-out'
-          }
-        ]
-      ]
+            persistenceEpoch: 'signed-out',
+          },
+        ],
+      ],
     })
     let activeConnections = 0
     let peakConnections = 0
@@ -202,7 +201,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
         activeConnections++
         peakConnections = Math.max(peakConnections, activeConnections)
         return backend
-      }
+      },
     })
 
     expect(readMirroredPayload(payloadId(path))?.data).toBe('{"current":true}')
@@ -221,8 +220,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(
         store.saveDraft(path, '{"private":true}', {
           name: 'private',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
       const beforeSignOut = readPayload('personal', draftKey)
       assert.isNotNull(beforeSignOut)
@@ -231,8 +230,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(
         writePayload('personal', draftKey, {
           ...beforeSignOut,
-          lineage: { workflowId: 'private-workflow', lineageSeq: 2 }
-        })
+          lineage: { workflowId: 'private-workflow', lineageSeq: 2 },
+        }),
       ).toBe(false)
       await flushPromises()
       expect(secureUnconfirmedPayloads()).toBe(true)
@@ -242,14 +241,14 @@ describe('IndexedDB draft synchronization and recovery', () => {
       expect(
         store.saveDraft(path, '{"new":true}', {
           name: 'new',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
       await flushPromises()
       store.reset()
       await hydrateWith(backend)
       expect(store.getDraft(path)?.data).toBe('{"new":true}')
-    }
+    },
   )
 
   it('removes a rescue written at the sign-out boundary without deleting a new fallback edit', async () => {
@@ -260,8 +259,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(
       writePayload('personal', draftKey, {
         data: '{"private":true}',
-        updatedAt: Date.now() + 60_000
-      })
+        updatedAt: Date.now() + 60_000,
+      }),
     ).toBe(true)
     const rescueKey = `${StorageKeys.prefixes.draftPayloadRescue}peer.1.1|personal:${draftKey}`
     const setItem = localStorage.setItem.bind(localStorage)
@@ -275,7 +274,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       if (key === rescueKey)
         store.saveDraft(path, '{"new":true}', {
           name: 'new',
-          isTemporary: true
+          isTemporary: true,
         })
       removeItem(key)
     })
@@ -290,14 +289,14 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
   it.for([
     { failure: 'transient', remaining: 1 },
-    { failure: 'persistent', remaining: Infinity }
+    { failure: 'persistent', remaining: Infinity },
   ])(
     'reports incomplete cleanup after a $failure enumeration failure',
     async ({ remaining }) => {
       await hydrateWith(createMemoryBackend().backend)
       localStorage.setItem(
         'Comfy.Workflow.Drafts',
-        '{"private":"legacy workflow"}'
+        '{"private":"legacy workflow"}',
       )
       const key = localStorage.key.bind(localStorage)
       vi.spyOn(localStorage, 'key').mockImplementation((index) => {
@@ -308,19 +307,19 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
       expect(await clearAllWorkflowStorage()).toBe(false)
       expect(localStorage.getItem('Comfy.Workflow.Drafts')).toContain('private')
-    }
+    },
   )
 
   it.for([
     'Comfy.Workflow.Drafts',
-    `${StorageKeys.prefixes.draftPayloadRescue}peer.1.1|personal:private`
+    `${StorageKeys.prefixes.draftPayloadRescue}peer.1.1|personal:private`,
   ])(
     'reports incomplete cleanup when removing %s fails',
     async (refusedKey) => {
       await hydrateWith(createMemoryBackend().backend)
       localStorage.setItem(
         refusedKey,
-        '{"data":"private workflow","updatedAt":1}'
+        '{"data":"private workflow","updatedAt":1}',
       )
       const removeItem = localStorage.removeItem.bind(localStorage)
       vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => {
@@ -331,7 +330,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
       expect(await clearAllWorkflowStorage()).toBe(false)
       expect(localStorage.getItem(refusedKey)).toContain('private workflow')
-    }
+    },
   )
 
   it('does not delete a new recovery copy when validating its generation fails', async () => {
@@ -346,8 +345,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
           JSON.stringify({
             data: '{"new":true}',
             updatedAt: 1,
-            persistenceEpoch: value
-          })
+            persistenceEpoch: value,
+          }),
         )
     })
     const getItem = localStorage.getItem.bind(localStorage)
@@ -364,8 +363,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(await clearAllWorkflowStorage()).toBe(false)
     expect(JSON.parse(localStorage.getItem(rescueKey) ?? 'null')).toMatchObject(
       {
-        data: '{"new":true}'
-      }
+        data: '{"new":true}',
+      },
     )
   })
 
@@ -376,7 +375,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
     useWorkflowDraftStoreV2().saveDraft('workflows/h.json', '{"h":1}', {
       name: 'h',
-      isTemporary: true
+      isTemporary: true,
     })
     await flushPromises()
 
@@ -389,7 +388,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     expect(data.get(payloadId('workflows/h.json'))?.data).toBe('{"h":1}')
     expect(rescueKeysFor(id)).toEqual([])
     expect(useWorkflowDraftStoreV2().getDraft('workflows/h.json')?.data).toBe(
-      '{"h":1}'
+      '{"h":1}',
     )
   })
 
@@ -404,26 +403,26 @@ describe('IndexedDB draft synchronization and recovery', () => {
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: { data: '{"v":2}', updatedAt: Date.now() + 1000 }
+      payload: { data: '{"v":2}', updatedAt: Date.now() + 1000 },
     })
     await vi.waitFor(() =>
-      expect(store.getDraft(path, { fresh: true })?.data).toBe('{"v":2}')
+      expect(store.getDraft(path, { fresh: true })?.data).toBe('{"v":2}'),
     )
 
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: { data: '{"v":0}', updatedAt: 1 }
+      payload: { data: '{"v":0}', updatedAt: 1 },
     })
     otherTab.postMessage({
       type: 'put',
       id: payloadId('workflows/delivered.json'),
-      payload: { data: '{}', updatedAt: 1 }
+      payload: { data: '{}', updatedAt: 1 },
     })
     await vi.waitFor(() =>
       expect(
-        readMirroredPayload(payloadId('workflows/delivered.json'))
-      ).not.toBeNull()
+        readMirroredPayload(payloadId('workflows/delivered.json')),
+      ).not.toBeNull(),
     )
     expect(store.getDraft(path, { fresh: true })?.data).toBe('{"v":2}')
   })
@@ -435,7 +434,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     await hydrateWith(backend)
     useWorkflowDraftStoreV2().saveDraft(path, '{"i":1}', {
       name: 'i',
-      isTemporary: true
+      isTemporary: true,
     })
     await vi.waitFor(() => expect(write.started()).toBe(true))
 
@@ -461,7 +460,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       () =>
         new Promise((resolve) => {
           releaseLoad = () => resolve(new Map())
-        })
+        }),
     )
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -473,7 +472,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: { data: '{"late":true}', updatedAt: Date.now() }
+      payload: { data: '{"late":true}', updatedAt: Date.now() },
     })
     await received
     releaseLoad()
@@ -484,14 +483,16 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
   it('applies a sign-out clear that lands while hydrating', async () => {
     const { data, backend } = createMemoryBackend({
-      seed: [[payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]]
+      seed: [
+        [payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }],
+      ],
     })
     let releaseLoad = () => {}
     vi.mocked(backend.loadAll).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           releaseLoad = () => resolve(new Map(data))
-        })
+        }),
     )
     let releaseClear = () => {}
     const deletion = new Promise<void>((resolve) => {
@@ -529,14 +530,16 @@ describe('IndexedDB draft synchronization and recovery', () => {
   it('clears stored drafts when hydration fails during sign-out', async () => {
     vi.stubGlobal('indexedDB', {})
     const { data, backend } = createMemoryBackend({
-      seed: [[payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }]]
+      seed: [
+        [payloadId('workflows/k.json'), { data: '{"k":1}', updatedAt: 1 }],
+      ],
     })
     let failLoad = () => {}
     vi.mocked(backend.loadAll).mockImplementationOnce(
       () =>
         new Promise((_, reject) => {
           failLoad = () => reject(new DOMException('blocked', 'SecurityError'))
-        })
+        }),
     )
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -560,7 +563,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const cleared = clearMirroredPayloads({ open: async () => backend }).then(
       () => {
         finished = true
-      }
+      },
     )
     onTestFinished(async () => {
       releaseClear()
@@ -582,7 +585,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     writeV3Index({ [hashPath(path)]: path }, 1000)
     vi.spyOn(Date, 'now').mockReturnValue(1000)
     const { data, backend } = createMemoryBackend({
-      seed: [[id, { data: '{"revision":"old"}', updatedAt: 1000 }]]
+      seed: [[id, { data: '{"revision":"old"}', updatedAt: 1000 }]],
     })
     let releaseLoad = () => {}
     const loaded = new Promise<Map<string, DraftPayloadV2>>((resolve) => {
@@ -596,7 +599,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const cleared = clearMirroredPayloads()
     await backend.update(id, () => ({
       data: '{"revision":"new peer edit"}',
-      updatedAt: 999
+      updatedAt: 999,
     }))
     releaseLoad()
     await Promise.all([hydrated, cleared])
@@ -604,25 +607,25 @@ describe('IndexedDB draft synchronization and recovery', () => {
     await hydrateWith(backend)
 
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
-      '{"revision":"new peer edit"}'
+      '{"revision":"new peer edit"}',
     )
   })
 
   it('reports failed durable deletion instead of successful cleanup', async () => {
     writeV3Index({
-      [hashPath('workflows/private.json')]: 'workflows/private.json'
+      [hashPath('workflows/private.json')]: 'workflows/private.json',
     })
     const { data, backend } = createMemoryBackend({
       seed: [
         [
           payloadId('workflows/private.json'),
-          { data: '{"private":1}', updatedAt: 1 }
-        ]
-      ]
+          { data: '{"private":1}', updatedAt: 1 },
+        ],
+      ],
     })
     await hydrateWith(backend)
     vi.mocked(backend.clear).mockRejectedValueOnce(
-      new DOMException('aborted', 'AbortError')
+      new DOMException('aborted', 'AbortError'),
     )
 
     const cleared = await clearMirroredPayloads()
@@ -645,9 +648,9 @@ describe('IndexedDB draft synchronization and recovery', () => {
           '{"private":true}',
           { name: 'private', isTemporary: true },
           {
-            minUpdatedAt: Date.now() + 60_000
-          }
-        )
+            minUpdatedAt: Date.now() + 60_000,
+          },
+        ),
       ).toBe(true)
       await vi.waitFor(() => expect(held.started()).toBe(true))
 
@@ -660,7 +663,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       await hydrateWith(backend)
 
       expect(store.getDraft(path)).toBeNull()
-    }
+    },
   )
 
   it('reports cleanup failure when its shared generation cannot be persisted', async () => {
@@ -668,9 +671,9 @@ describe('IndexedDB draft synchronization and recovery', () => {
       seed: [
         [
           payloadId('workflows/private.json'),
-          { data: '{"private":true}', updatedAt: Date.now() + 60_000 }
-        ]
-      ]
+          { data: '{"private":true}', updatedAt: Date.now() + 60_000 },
+        ],
+      ],
     })
     await hydrateWith(backend)
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -679,13 +682,15 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
     expect(await clearMirroredPayloads()).toBe(false)
     expect(data.get(payloadId('workflows/private.json'))?.data).toBe(
-      '{"private":true}'
+      '{"private":true}',
     )
   })
 
   it('clears IndexedDB drafts on a sign-out before hydration starts', async () => {
     const { data, backend } = createMemoryBackend({
-      seed: [[payloadId('workflows/s.json'), { data: '{"s":1}', updatedAt: 1 }]]
+      seed: [
+        [payloadId('workflows/s.json'), { data: '{"s":1}', updatedAt: 1 }],
+      ],
     })
     resetDraftPayloadStoreForTests({ next: 'pending' })
 
@@ -706,22 +711,22 @@ describe('IndexedDB draft synchronization and recovery', () => {
     otherTab.postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: { data: '{"v":3}', updatedAt: 3000 }
+      payload: { data: '{"v":3}', updatedAt: 3000 },
     })
     otherTab.postMessage({
       type: 'delete',
       id: payloadId(path),
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     otherTab.postMessage({
       type: 'put',
       id: payloadId('workflows/marker.json'),
-      payload: { data: '{}', updatedAt: 1 }
+      payload: { data: '{}', updatedAt: 1 },
     })
     await vi.waitFor(() =>
       expect(
-        readMirroredPayload(payloadId('workflows/marker.json'))
-      ).not.toBeNull()
+        readMirroredPayload(payloadId('workflows/marker.json')),
+      ).not.toBeNull(),
     )
 
     expect(store.getDraft(path)?.data).toBe('{"v":3}')
@@ -738,10 +743,10 @@ describe('IndexedDB draft synchronization and recovery', () => {
     openOtherTab().postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: { data: '{"late":1}', updatedAt: Date.now() }
+      payload: { data: '{"late":1}', updatedAt: Date.now() },
     })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(payloadId(path))).not.toBeNull()
+      expect(readMirroredPayload(payloadId(path))).not.toBeNull(),
     )
 
     expect(store.getDraft(path)?.data).toBe('{"late":1}')
@@ -750,21 +755,21 @@ describe('IndexedDB draft synchronization and recovery', () => {
   it('keeps a payload whose index entry has not been written yet', async () => {
     const path = 'workflows/payload-first.json'
     writeV3Index({
-      [hashPath('workflows/other.json')]: 'workflows/other.json'
+      [hashPath('workflows/other.json')]: 'workflows/other.json',
     })
     const { data, backend } = createMemoryBackend({
-      seed: [[payloadId('workflows/other.json'), { data: '{}', updatedAt: 1 }]]
+      seed: [[payloadId('workflows/other.json'), { data: '{}', updatedAt: 1 }]],
     })
     await hydrateWith(backend)
     const payload = { data: '{"p":1}', updatedAt: Date.now() }
     data.set(payloadId(path), payload)
     openOtherTab().postMessage({ type: 'put', id: payloadId(path), payload })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(payloadId(path))).not.toBeNull()
+      expect(readMirroredPayload(payloadId(path))).not.toBeNull(),
     )
 
     expect(
-      useWorkflowDraftStoreV2().getDraft('workflows/other.json')?.data
+      useWorkflowDraftStoreV2().getDraft('workflows/other.json')?.data,
     ).toBe('{}')
     await flushPromises()
 
@@ -780,21 +785,21 @@ describe('IndexedDB draft synchronization and recovery', () => {
     holdNextWrite()
     useWorkflowDraftStoreV2().saveDraft(path, '{"mine":1}', {
       name: 'o',
-      isTemporary: true
+      isTemporary: true,
     })
 
     const otherTab = openOtherTab()
     const theirs = { data: '{"theirs":2}', updatedAt: Date.now() + 1000 }
     otherTab.postMessage({ type: 'put', id, payload: theirs, writer: 'other' })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(id)?.data).toBe('{"theirs":2}')
+      expect(readMirroredPayload(id)?.data).toBe('{"theirs":2}'),
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
     expect(
       rescueKeysFor(id).map((key): unknown =>
-        JSON.parse(localStorage.getItem(key) ?? 'null')
-      )
+        JSON.parse(localStorage.getItem(key) ?? 'null'),
+      ),
     ).toEqual([theirs] satisfies DraftPayloadV2[])
 
     rescueKeysFor(id).forEach((key) => localStorage.removeItem(key))
@@ -802,18 +807,18 @@ describe('IndexedDB draft synchronization and recovery', () => {
       type: 'settled',
       id,
       updatedAt: theirs.updatedAt,
-      writer: 'other'
+      writer: 'other',
     })
     otherTab.postMessage({
       type: 'put',
       id: payloadId('workflows/marker.json'),
       payload: { data: '{}', updatedAt: 1 },
-      durable: true
+      durable: true,
     })
     await vi.waitFor(() =>
       expect(
-        readMirroredPayload(payloadId('workflows/marker.json'))
-      ).not.toBeNull()
+        readMirroredPayload(payloadId('workflows/marker.json')),
+      ).not.toBeNull(),
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
@@ -838,7 +843,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
 
     await hydrateWith(backend)
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
-      '{"recovered":1}'
+      '{"recovered":1}',
     )
   })
 
@@ -863,25 +868,25 @@ describe('IndexedDB draft synchronization and recovery', () => {
       type: 'put',
       id,
       payload: { data: '{"c":1}', updatedAt },
-      writer: 'tab-c'
+      writer: 'tab-c',
     })
     otherTab.postMessage({
       type: 'put',
       id,
       payload: { data: '{"b":1}', updatedAt },
-      writer: 'tab-b'
+      writer: 'tab-b',
     })
     otherTab.postMessage({ type: 'settled', id, updatedAt, writer: 'tab-c' })
     otherTab.postMessage({
       type: 'put',
       id: payloadId('workflows/marker.json'),
       payload: { data: '{}', updatedAt: 1 },
-      durable: true
+      durable: true,
     })
     await vi.waitFor(() =>
       expect(
-        readMirroredPayload(payloadId('workflows/marker.json'))
-      ).not.toBeNull()
+        readMirroredPayload(payloadId('workflows/marker.json')),
+      ).not.toBeNull(),
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
@@ -905,15 +910,15 @@ describe('IndexedDB draft synchronization and recovery', () => {
       type: 'put',
       id,
       payload: { data: '{"b":1}', updatedAt },
-      writer: 'tab-b'
+      writer: 'tab-b',
     })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(id)?.data).toBe('{"b":1}')
+      expect(readMirroredPayload(id)?.data).toBe('{"b":1}'),
     )
 
     write.release()
     await vi.waitFor(() =>
-      expect(readMirroredPayload(id)?.data).toBe('{"a":1}')
+      expect(readMirroredPayload(id)?.data).toBe('{"a":1}'),
     )
 
     expect(secureUnconfirmedPayloads()).toBe(true)
@@ -931,7 +936,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const store = useWorkflowDraftStoreV2()
     const meta = { name: 'c', isTemporary: true }
     store.saveDraft(before, '{"before":1}', meta, {
-      minUpdatedAt: Date.now() + 60_000
+      minUpdatedAt: Date.now() + 60_000,
     })
     await flushPromises()
 
@@ -940,27 +945,27 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const otherTab = openOtherTab()
     otherTab.postMessage({ type: 'clear', epoch: 'signed-out' })
     await vi.waitFor(() =>
-      expect(readMirroredPayload(payloadId(before))).toBeNull()
+      expect(readMirroredPayload(payloadId(before))).toBeNull(),
     )
     expect(store.saveDraft(after, '{"after":1}', meta)).toBe(true)
     await vi.waitFor(() =>
-      expect(data.get(payloadId(after))?.data).toBe('{"after":1}')
+      expect(data.get(payloadId(after))?.data).toBe('{"after":1}'),
     )
     otherTab.postMessage({
       type: 'put',
       id: payloadId(before),
-      payload: { data: '{"before":1}', updatedAt: Date.now() + 60_000 }
+      payload: { data: '{"before":1}', updatedAt: Date.now() + 60_000 },
     })
     otherTab.postMessage({
       type: 'put',
       id: payloadId('workflows/delivered.json'),
       payload: { data: '{}', updatedAt: 1 },
-      epoch: 'signed-out'
+      epoch: 'signed-out',
     })
     await vi.waitFor(() =>
       expect(
-        readMirroredPayload(payloadId('workflows/delivered.json'))
-      ).not.toBeNull()
+        readMirroredPayload(payloadId('workflows/delivered.json')),
+      ).not.toBeNull(),
     )
 
     expect(readMirroredPayload(payloadId(before))).toBeNull()
@@ -972,11 +977,11 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const path = 'workflows/rescued.json'
     writeV3Index({ [hashPath(path)]: path }, 1000)
     const { backend, failNextWrite } = createMemoryBackend({
-      seed: [[payloadId(path), { data: '{"old":1}', updatedAt: 1000 }]]
+      seed: [[payloadId(path), { data: '{"old":1}', updatedAt: 1000 }]],
     })
     localStorage.setItem(
       `${StorageKeys.prefixes.draftPayloadRescue}othertab|${payloadId(path)}`,
-      JSON.stringify({ data: '{"new":2}', updatedAt: 2000 })
+      JSON.stringify({ data: '{"new":2}', updatedAt: 2000 }),
     )
     failNextWrite()
 
@@ -993,7 +998,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       () =>
         new Promise((resolve) => {
           releaseLoad = () => resolve(new Map())
-        })
+        }),
     )
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -1002,7 +1007,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     openOtherTab().postMessage({
       type: 'put',
       id: payloadId('workflows/private.json'),
-      payload: { data: '{"private":1}', updatedAt: Date.now() + 60_000 }
+      payload: { data: '{"private":1}', updatedAt: Date.now() + 60_000 },
     })
     await received
     await flushPromises()
@@ -1021,8 +1026,8 @@ describe('IndexedDB draft synchronization and recovery', () => {
     const { backend } = createMemoryBackend({
       seed: [
         [payloadId(kept), { data: '{"recreated":3}', updatedAt: 3000 }],
-        [payloadId(dropped), { data: '{"doomed":1}', updatedAt: 1000 }]
-      ]
+        [payloadId(dropped), { data: '{"doomed":1}', updatedAt: 1000 }],
+      ],
     })
     let releaseLoad = () => {}
     const loadAll = backend.loadAll
@@ -1030,7 +1035,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       () =>
         new Promise((resolve) => {
           releaseLoad = () => resolve(loadAll())
-        })
+        }),
     )
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const hydrated = hydrateDraftPayloads({ open: async () => backend })
@@ -1040,12 +1045,12 @@ describe('IndexedDB draft synchronization and recovery', () => {
     otherTab.postMessage({
       type: 'delete',
       id: payloadId(kept),
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     otherTab.postMessage({
       type: 'delete',
       id: payloadId(dropped),
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     await received
     await flushPromises()
@@ -1094,7 +1099,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       await hydrateWith(backend)
 
       expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{"r":2}')
-    }
+    },
   )
 
   it('recovers the latest equal-time edit after retiring its previous rescue fails', async () => {
@@ -1113,7 +1118,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     await hydrateWith(createMemoryBackend().backend)
 
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
-      '{"revision":2}'
+      '{"revision":2}',
     )
   })
 
@@ -1131,7 +1136,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       type: 'put',
       id,
       payload: { data: '{"revision":2}', updatedAt: 1000 },
-      writer: 'peer'
+      writer: 'peer',
     })
     await received
 
@@ -1141,7 +1146,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
     pending.release()
 
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
-      '{"revision":2}'
+      '{"revision":2}',
     )
   })
 
@@ -1156,7 +1161,7 @@ describe('IndexedDB draft synchronization and recovery', () => {
       const write = holdNextWrite()
       useWorkflowDraftStoreV2().saveDraft('workflows/m.json', '{"m":1}', {
         name: 'm',
-        isTemporary: true
+        isTemporary: true,
       })
       await vi.waitFor(() => expect(write.started()).toBe(true))
 
@@ -1165,6 +1170,6 @@ describe('IndexedDB draft synchronization and recovery', () => {
       await flushPromises()
 
       expect(secureUnconfirmedPayloads()).toBe(false)
-    }
+    },
   )
 })

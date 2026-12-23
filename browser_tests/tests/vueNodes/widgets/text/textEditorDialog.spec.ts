@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TextEditorDialog } from '@e2e/fixtures/components/TextEditorDialog'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
@@ -19,7 +19,7 @@ test.describe(
         const widget = node.getByRole('textbox', { name: 'text' })
         const widgetBehindDialog = node.getByRole('textbox', {
           name: 'text',
-          includeHidden: true
+          includeHidden: true,
         })
         const actions = node.getByRole('group', { name: 'Actions' })
         const dialog = new TextEditorDialog(comfyPage.page)
@@ -39,7 +39,7 @@ test.describe(
           await actions.getByRole('button', { name: 'Expand' }).click()
 
           await expect(dialog.root).toHaveAccessibleName(
-            'text · CLIP Text Encode (Prompt)'
+            'text · CLIP Text Encode (Prompt)',
           )
           await expect(dialog.editor).toBeFocused()
           await expectElementScreenshot(dialog.root, 'text-editor-dialog.png')
@@ -70,7 +70,7 @@ test.describe(
 
           await expect(widget).toHaveValue(original)
         })
-      }
+      },
     )
 
     test('opens long text scrolled to the top', async ({ comfyPage }) => {
@@ -82,7 +82,9 @@ test.describe(
 
       await test.step('prepare an overflowing prompt', async () => {
         await widget.fill(
-          Array.from({ length: 60 }, (_, line) => `line ${line + 1}`).join('\n')
+          Array.from({ length: 60 }, (_, line) => `line ${line + 1}`).join(
+            '\n',
+          ),
         )
       })
 
@@ -96,12 +98,12 @@ test.describe(
         await expect(dialog.editor).toBeFocused()
         await expect
           .poll(() =>
-            dialog.editor.evaluate((el) => el.scrollHeight > el.clientHeight)
+            dialog.editor.evaluate((el) => el.scrollHeight > el.clientHeight),
           )
           .toBe(true)
         await expect(dialog.editor).toHaveJSProperty('scrollTop', 0)
         await expect(dialog.editor).toHaveJSProperty('selectionStart', 0)
       })
     })
-  }
+  },
 )

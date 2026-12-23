@@ -1,10 +1,10 @@
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
 import type { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { isLGraphGroup, isLGraphNode } from '@/utils/litegraphUtil'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 type MixedSelectionItem = LGraphGroup | LGraphNode
 type FlatAndCategorizeSelectedItemsResult = {
@@ -23,11 +23,11 @@ type FlatItemsContext = {
 
 /** Flattens selected groups into their contents and splits the result into nodes, groups, and unsupported items. */
 export function flatAndCategorizeSelectedItems(
-  items: Positionable[]
+  items: Positionable[],
 ): FlatAndCategorizeSelectedItemsResult {
   const ctx: FlatItemsContext = {
     nodeToParentGroup: new Map<LGraphNode, LGraphGroup>(),
-    depth: 0
+    depth: 0,
   }
   const { all, nodes, groups, others } = flatItems(items, ctx)
   return {
@@ -35,12 +35,12 @@ export function flatAndCategorizeSelectedItems(
     nodes: repeatItems(nodes),
     groups: repeatItems(groups),
     others: repeatItems(others),
-    nodeToParentGroup: ctx.nodeToParentGroup
+    nodeToParentGroup: ctx.nodeToParentGroup,
   }
 }
 
 export function useFlatAndCategorizeSelectedItems(
-  items: MaybeRefOrGetter<Positionable[]>
+  items: MaybeRefOrGetter<Positionable[]>,
 ) {
   const result = computed(() => flatAndCategorizeSelectedItems(toValue(items)))
 
@@ -49,13 +49,13 @@ export function useFlatAndCategorizeSelectedItems(
     selectedNodes: computed(() => result.value.nodes),
     selectedGroups: computed(() => result.value.groups),
     selectedOthers: computed(() => result.value.others),
-    nodeToParentGroup: computed(() => result.value.nodeToParentGroup)
+    nodeToParentGroup: computed(() => result.value.nodeToParentGroup),
   }
 }
 
 function flatItems(
   items: Positionable[],
-  ctx: FlatItemsContext
+  ctx: FlatItemsContext,
 ): Omit<FlatAndCategorizeSelectedItemsResult, 'nodeToParentGroup'> {
   const result: MixedSelectionItem[] = []
   const nodes: LGraphNode[] = []
@@ -67,7 +67,7 @@ function flatItems(
       all: [],
       nodes: [],
       groups: [],
-      others: []
+      others: [],
     }
   }
 
@@ -82,13 +82,13 @@ function flatItems(
       const childCtx: FlatItemsContext = {
         nodeToParentGroup: ctx.nodeToParentGroup,
         depth: ctx.depth + 1,
-        parentGroup: item
+        parentGroup: item,
       }
       const {
         all: childAll,
         nodes: childNodes,
         groups: childGroups,
-        others: childOthers
+        others: childOthers,
       } = flatItems(children, childCtx)
       result.push(...childAll)
       nodes.push(...childNodes)
@@ -108,7 +108,7 @@ function flatItems(
     all: result,
     nodes,
     groups,
-    others
+    others,
   }
 }
 

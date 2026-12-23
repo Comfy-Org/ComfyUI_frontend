@@ -105,7 +105,7 @@ describe('useSequencePlayback', () => {
 
   it('stops playing when the browser refuses to play', async () => {
     vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValue(
-      new Error('NotAllowedError')
+      new Error('NotAllowedError'),
     )
     const { isPlaying } = setup()
 
@@ -157,7 +157,7 @@ describe('useSequencePlayback', () => {
   it('stops when no playable clip is left', async () => {
     const { index, isPlaying, handleEnded } = setup(
       [2, 3, 1.5],
-      [true, false, false]
+      [true, false, false],
     )
     isPlaying.value = true
     await nextTick()
@@ -181,7 +181,7 @@ describe('useSequencePlayback', () => {
   it('moves past a clip without video that is selected during playback', async () => {
     const { index, isPlaying, seekToClip } = setup(
       [2, 3, 1.5],
-      [true, false, true]
+      [true, false, true],
     )
     isPlaying.value = true
     await nextTick()
@@ -205,7 +205,7 @@ describe('useSequencePlayback', () => {
   it('selects a clip without video while stopped', () => {
     const { index, isPlaying, seekToClip } = setup(
       [2, 3, 1.5],
-      [true, false, true]
+      [true, false, true],
     )
 
     seekToClip(1)

@@ -1,12 +1,11 @@
+import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import type { DatadogRum } from '@datadog/browser-rum'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
-
 import type {
   configureErrorReporter,
-  reportError as reportErrorType
+  reportError as reportErrorType,
 } from './reportError'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
@@ -25,8 +24,8 @@ vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
   getDatadogRum: () =>
     fromPartial<DatadogRum>({
       addError: (...args: unknown[]) => addError(...args),
-      getInitConfiguration: () => getInitConfiguration()
-    })
+      getInitConfiguration: () => getInitConfiguration(),
+    }),
 }))
 
 async function loadReportError() {
@@ -43,7 +42,7 @@ function configureReporter(configure: typeof configureErrorReporter) {
     isCloud: () => mockIsCloud.value,
     isHostTelemetryEnabled: hostTelemetryEnabled,
     isHostTelemetryOptedOut: hostTelemetryOptedOut,
-    getDesktopTelemetry: () => desktopTelemetry
+    getDesktopTelemetry: () => desktopTelemetry,
   })
 }
 
@@ -64,20 +63,20 @@ function numbered(prefix: string, count: number) {
 function reportEach(
   report: typeof reportErrorType,
   messages: string[],
-  options: Parameters<typeof reportErrorType>[1]
+  options: Parameters<typeof reportErrorType>[1],
 ) {
   for (const message of messages) report(new Error(message), options)
 }
 
 const eligible = {
   surface: 'platform',
-  errorType: 'resource_load_error'
+  errorType: 'resource_load_error',
 } as const
 
 const excludedFromSentry = {
   surface: 'platform',
   errorType: 'error_loading_extension',
-  sentryMode: 'never'
+  sentryMode: 'never',
 } as const
 
 const datadogMessages = () =>
@@ -98,8 +97,8 @@ describe('reportError', () => {
     {
       policy: 'once per page',
       options: { oncePerPage: 'resource_load_error' },
-      messages: ['first']
-    }
+      messages: ['first'],
+    },
   ])(
     'delivers $policy reports across console and sinks',
     async ({ options, messages }) => {
@@ -110,15 +109,15 @@ describe('reportError', () => {
 
       expect(datadogMessages()).toEqual(messages)
       expect(
-        captureException.mock.calls.map(([error]) => error.message)
+        captureException.mock.calls.map(([error]) => error.message),
       ).toEqual(messages)
       expect(
-        captureDesktopException.mock.calls.map(([error]) => error.message)
+        captureDesktopException.mock.calls.map(([error]) => error.message),
       ).toEqual(messages)
       expect(
-        vi.mocked(console.error).mock.calls.map(([, error]) => error)
+        vi.mocked(console.error).mock.calls.map(([, error]) => error),
       ).toEqual(messages.map((message) => new Error(message)))
-    }
+    },
   )
 
   it('deduplicates by the explicit key rather than error type or object identity', async () => {
@@ -129,7 +128,7 @@ describe('reportError', () => {
     reportError(new Error('duplicate persist'), {
       ...eligible,
       errorType: 'different_error_type',
-      oncePerPage: 'persist'
+      oncePerPage: 'persist',
     })
 
     expect(datadogMessages()).toEqual(['persist', 'squash'])
@@ -185,7 +184,7 @@ describe('reportError', () => {
 
     reportError(error, {
       surface: 'platform',
-      errorType: 'failure_initializing_workspace_auth_gate'
+      errorType: 'failure_initializing_workspace_auth_gate',
     })
 
     expect(captureException).not.toHaveBeenCalled()
@@ -199,9 +198,9 @@ describe('reportError', () => {
       expect.objectContaining({
         tags: {
           error_type: 'failure_initializing_workspace_auth_gate',
-          surface: 'platform'
-        }
-      })
+          surface: 'platform',
+        },
+      }),
     )
   })
 
@@ -211,7 +210,7 @@ describe('reportError', () => {
 
     reportError(error, {
       surface: 'platform',
-      errorType: 'workspace_auth_gate_initialization_failure'
+      errorType: 'workspace_auth_gate_initialization_failure',
     })
 
     expect(captureException).toHaveBeenCalledWith(
@@ -219,19 +218,19 @@ describe('reportError', () => {
       expect.objectContaining({
         tags: expect.objectContaining({
           error_type: 'workspace_auth_gate_initialization_failure',
-          surface: 'platform'
-        })
-      })
+          surface: 'platform',
+        }),
+      }),
     )
     expect(addError).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'workspace_auth_gate_initialization_failure',
-        message: error.message
+        message: error.message,
       }),
       expect.objectContaining({
         error_type: 'workspace_auth_gate_initialization_failure',
-        surface: 'platform'
-      })
+        surface: 'platform',
+      }),
     )
   })
 
@@ -242,7 +241,7 @@ describe('reportError', () => {
     reportError(new Error('expected extension failure'), {
       surface: 'platform',
       errorType: 'error_loading_extension',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
 
     expect(captureException).not.toHaveBeenCalled()
@@ -257,7 +256,7 @@ describe('reportError', () => {
     reportError(new Error('expected extension failure'), {
       surface: 'platform',
       errorType: 'error_loading_extension',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
 
     expect(captureException).not.toHaveBeenCalled()
@@ -275,7 +274,7 @@ describe('reportError', () => {
     const options = {
       surface: 'graph' as const,
       errorType: 'graph_serialization_state_mismatch',
-      sentryMode: 'once_per_page' as const
+      sentryMode: 'once_per_page' as const,
     }
 
     reportError(new Error('first mismatch'), options)
@@ -287,7 +286,7 @@ describe('reportError', () => {
     reportError(new Error('different bounded diagnostic'), {
       surface: 'graph',
       errorType: 'graph_connection_state_mismatch',
-      sentryMode: 'once_per_page'
+      sentryMode: 'once_per_page',
     })
 
     expect(captureException).toHaveBeenCalledTimes(2)
@@ -295,7 +294,7 @@ describe('reportError', () => {
 
     reportError(new Error('unrelated first-party failure'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
 
     expect(captureException).toHaveBeenCalledTimes(3)
@@ -309,7 +308,7 @@ describe('reportError', () => {
 
     reportError(error, {
       surface: 'agent',
-      errorType: 'duplicate_agent_failure'
+      errorType: 'duplicate_agent_failure',
     })
 
     expect(captureException).not.toHaveBeenCalled()
@@ -322,15 +321,15 @@ describe('reportError', () => {
     reportError(new Error('boom'), {
       surface: 'agent',
       errorType: 'agent_thread_list_load_failed',
-      fingerprint: ['agent-request-failure', '/agent/threads']
+      fingerprint: ['agent-request-failure', '/agent/threads'],
     })
     reportError(new Error('boom'), {
       surface: 'agent',
-      errorType: 'agent_thread_list_load_failed'
+      errorType: 'agent_thread_list_load_failed',
     })
 
     expect(captureException.mock.calls[0][1]).toMatchObject({
-      fingerprint: ['agent-request-failure', '/agent/threads']
+      fingerprint: ['agent-request-failure', '/agent/threads'],
     })
     expect(captureException.mock.calls[1][1]).not.toHaveProperty('fingerprint')
   })
@@ -341,7 +340,7 @@ describe('reportError', () => {
     reportError(new Error('boom'), {
       surface: 'agent',
       errorType: 'agent_history_load_failed',
-      fingerprint: ['agent-request-failure']
+      fingerprint: ['agent-request-failure'],
     })
 
     expect(addError.mock.calls[0][1]).not.toHaveProperty('fingerprint')
@@ -350,21 +349,21 @@ describe('reportError', () => {
   it('names a Datadog copy without changing the original error', async () => {
     const { reportError } = await loadReportError()
     const cause = new Error(
-      'Connection closed https://example.com/model.glb?token=private'
+      'Connection closed https://example.com/model.glb?token=private',
     )
     const error = Object.freeze(
       Object.assign(
         new TypeError('Failed to fetch /assets/app-123.js', { cause }),
         {
           dd_fingerprint: 'asset_load',
-          dd_context: { asset: '/assets/app-123.js' }
-        }
-      )
+          dd_context: { asset: '/assets/app-123.js' },
+        },
+      ),
     )
 
     reportError(error, {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
 
     const [datadogError] = addError.mock.calls[0]
@@ -375,10 +374,10 @@ describe('reportError', () => {
       message: error.message,
       stack: error.stack,
       dd_fingerprint: error.dd_fingerprint,
-      dd_context: error.dd_context
+      dd_context: error.dd_context,
     })
     expect(datadogError.cause).toMatchObject({
-      message: 'Connection closed https://example.com/model.glb'
+      message: 'Connection closed https://example.com/model.glb',
     })
     expect(datadogError.cause).not.toBe(cause)
     expect(captureException.mock.calls[0][0]).toBe(error)
@@ -391,7 +390,7 @@ describe('reportError', () => {
 
     reportError(new Error('boom'), {
       surface: 'platform',
-      errorType: 'bootstrap_auth_wait_timeout'
+      errorType: 'bootstrap_auth_wait_timeout',
     })
 
     expect(captureException).not.toHaveBeenCalled()
@@ -408,7 +407,7 @@ describe('reportError', () => {
     const error = new Error('failed for /Users/private/workflow.json')
     const tags = {
       feature_area: 'workspace_auth',
-      http_status: undefined
+      http_status: undefined,
     }
     Object.assign(tags, { unsafe: { nested: true } })
 
@@ -417,7 +416,7 @@ describe('reportError', () => {
       errorType: 'workspace_auth_gate_initialization_failure',
       tags,
       context: { workflow: '/Users/private/workflow.json' },
-      level: 'error'
+      level: 'error',
     })
 
     expect(captureDesktopException).toHaveBeenCalledWith(
@@ -426,8 +425,8 @@ describe('reportError', () => {
         error_type: 'workspace_auth_gate_initialization_failure',
         feature_area: 'workspace_auth',
         level: 'error',
-        surface: 'platform'
-      }
+        surface: 'platform',
+      },
     )
   })
 
@@ -444,12 +443,12 @@ describe('reportError', () => {
       isCloud: () => mockIsCloud.value,
       isHostTelemetryEnabled: hostTelemetryEnabled,
       getDesktopTelemetry: () => desktopTelemetry,
-      frontendVersion: '1.61.13'
+      frontendVersion: '1.61.13',
     })
 
     reportError(new Error('owner unresolved'), {
       surface: 'agent',
-      errorType: 'agent_crdt_widget_owner_unresolved'
+      errorType: 'agent_crdt_widget_owner_unresolved',
     })
 
     expect(captureDesktopException).toHaveBeenCalledWith(
@@ -457,8 +456,8 @@ describe('reportError', () => {
       {
         error_type: 'agent_crdt_widget_owner_unresolved',
         surface: 'agent',
-        frontend_version: '1.61.13'
-      }
+        frontend_version: '1.61.13',
+      },
     )
   })
 
@@ -469,7 +468,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     expect(captureDesktopException).not.toHaveBeenCalled()
 
@@ -488,7 +487,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     expect(captureDesktopException).toHaveBeenCalledOnce()
 
@@ -506,7 +505,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     datadogLive(true)
     flushErrorReports()
@@ -523,7 +522,7 @@ describe('reportError', () => {
 
     reportError(new Error('disabled'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     expect(captureDesktopException).not.toHaveBeenCalled()
 
@@ -550,7 +549,7 @@ describe('reportError', () => {
     expect(captureDesktopException).toHaveBeenCalledOnce()
     expect(captureDesktopException).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'after opt-in' }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -597,8 +596,8 @@ describe('reportError', () => {
     expect(() =>
       reportError(new Error('early'), {
         surface: 'platform',
-        errorType: 'resource_load_error'
-      })
+        errorType: 'resource_load_error',
+      }),
     ).not.toThrow()
 
     datadogLive(true)
@@ -613,7 +612,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
 
     desktopTelemetry = 'invalid'
@@ -631,7 +630,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     hostTelemetryEnabled.mockImplementation(() => {
       throw new Error('storage is blocked')
@@ -652,7 +651,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     expect(addError).not.toHaveBeenCalled()
 
@@ -662,9 +661,9 @@ describe('reportError', () => {
     expect(addError).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'resource_load_error',
-        message: 'early'
+        message: 'early',
       }),
-      expect.objectContaining({ error_type: 'resource_load_error' })
+      expect.objectContaining({ error_type: 'resource_load_error' }),
     )
   })
 
@@ -675,7 +674,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
 
     datadogLive(true)
@@ -693,7 +692,7 @@ describe('reportError', () => {
 
     reportError(error, {
       surface: 'platform',
-      errorType: 'invariant_assert'
+      errorType: 'invariant_assert',
     })
     flushErrorReports()
 
@@ -732,14 +731,14 @@ describe('reportError', () => {
 
     reportError(failure, {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     flushErrorReports()
 
     expect(captureException).toHaveBeenCalledTimes(2)
     expect(captureException).toHaveBeenLastCalledWith(
       failure,
-      expect.anything()
+      expect.anything(),
     )
     datadogLive(true)
     flushErrorReports()
@@ -761,7 +760,7 @@ describe('reportError', () => {
 
     expect(captureException.mock.calls.map(([error]) => error)).toEqual([
       older,
-      newer
+      newer,
     ])
   })
 
@@ -784,15 +783,15 @@ describe('reportError', () => {
 
     reportError('just a string', {
       surface: 'platform',
-      errorType: 'bootstrap_auth_wait_timeout'
+      errorType: 'bootstrap_auth_wait_timeout',
     })
 
     expect(addError).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'bootstrap_auth_wait_timeout',
-        message: 'just a string'
+        message: 'just a string',
       }),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -803,11 +802,11 @@ describe('reportError', () => {
 
     expect(captureException).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: 'out of memory' }),
-      expect.objectContaining({ level: 'warning' })
+      expect.objectContaining({ level: 'warning' }),
     )
     expect(addError).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ level: 'warning' })
+      expect.objectContaining({ level: 'warning' }),
     )
     expect(console.warn).toHaveBeenCalledOnce()
     expect(console.error).not.toHaveBeenCalled()
@@ -820,7 +819,7 @@ describe('reportError', () => {
 
     expect(captureException).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      expect.objectContaining({ level: undefined })
+      expect.objectContaining({ level: undefined }),
     )
   })
 
@@ -830,7 +829,7 @@ describe('reportError', () => {
     reportError(new Error('boom'), {
       surface: 'platform',
       errorType: 'http_error',
-      tags: { api_endpoint: '/settings/{key}', http_status: undefined }
+      tags: { api_endpoint: '/settings/{key}', http_status: undefined },
     })
 
     const [, context] = addError.mock.calls[0]
@@ -850,8 +849,8 @@ describe('reportError', () => {
         attempts: 0,
         lastMessage: '',
         healthy: false,
-        cause: null
-      }
+        cause: null,
+      },
     })
 
     const [, datadogContext] = addError.mock.calls[0]
@@ -861,7 +860,7 @@ describe('reportError', () => {
       attempts: 0,
       lastMessage: '',
       healthy: false,
-      cause: null
+      cause: null,
     })
 
     const [, sentryOptions] = captureException.mock.calls[0]
@@ -871,7 +870,7 @@ describe('reportError', () => {
       attempts: 0,
       lastMessage: '',
       healthy: false,
-      cause: null
+      cause: null,
     })
   })
 
@@ -887,14 +886,14 @@ describe('reportError', () => {
       tags: {
         level: 'warning',
         error_type: 'spoofed',
-        surface: 'spoofed'
-      }
+        surface: 'spoofed',
+      },
     })
 
     const [, properties] = captureDesktopException.mock.calls[0]
     expect(properties).toEqual({
       error_type: 'http_error',
-      surface: 'platform'
+      surface: 'platform',
     })
   })
 
@@ -905,7 +904,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
 
     datadogLive(true)
@@ -924,7 +923,7 @@ describe('reportError', () => {
 
     reportError(new Error('cold boot'), {
       surface: 'platform',
-      errorType: 'invariant_assert'
+      errorType: 'invariant_assert',
     })
 
     sentryLive(true)
@@ -944,17 +943,17 @@ describe('reportError', () => {
       mode: 'default',
       options: {
         surface: 'platform',
-        errorType: 'invariant_assert'
-      }
+        errorType: 'invariant_assert',
+      },
     },
     {
       mode: 'once per page',
       options: {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
-        sentryMode: 'once_per_page'
-      }
-    }
+        sentryMode: 'once_per_page',
+      },
+    },
   ] as const)(
     'retries only Sentry when its cloud $mode delivery fails',
     async ({ options }) => {
@@ -969,7 +968,7 @@ describe('reportError', () => {
 
       expect(captureException).toHaveBeenCalledTimes(2)
       expect(addError).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('writes the failure to the console so callers need no second sink', async () => {
@@ -978,12 +977,12 @@ describe('reportError', () => {
 
     reportError(error, {
       surface: 'platform',
-      errorType: 'canvas_layout_listener_failed'
+      errorType: 'canvas_layout_listener_failed',
     })
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       `${REPORTED_ERROR_PREFIX}canvas_layout_listener_failed`,
-      error
+      error,
     )
   })
 
@@ -993,12 +992,12 @@ describe('reportError', () => {
     reportError(new Error('cookie denied'), {
       surface: 'platform',
       errorType: 'session_cookie_creation_failure',
-      level: 'warning'
+      level: 'warning',
     })
 
     expect(console.warn).toHaveBeenCalledWith(
       `${REPORTED_ERROR_PREFIX}session_cookie_creation_failure`,
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(console.error).not.toHaveBeenCalled()
   })
@@ -1009,7 +1008,7 @@ describe('reportError', () => {
     reportError(new Error('[Assertion failed]: graph must exist'), {
       surface: 'platform',
       errorType: 'invariant_assert',
-      logToConsole: false
+      logToConsole: false,
     })
 
     expect(console.error).not.toHaveBeenCalled()
@@ -1023,7 +1022,7 @@ describe('reportError', () => {
 
     reportError(new Error('early'), {
       surface: 'platform',
-      errorType: 'resource_load_error'
+      errorType: 'resource_load_error',
     })
     datadogLive(true)
     flushErrorReports()
@@ -1040,8 +1039,8 @@ describe('reportError', () => {
     expect(() =>
       reportError(new Error('boom'), {
         surface: 'platform',
-        errorType: 'bootstrap_auth_wait_timeout'
-      })
+        errorType: 'bootstrap_auth_wait_timeout',
+      }),
     ).not.toThrow()
     expect(addError).toHaveBeenCalledOnce()
   })
@@ -1052,25 +1051,25 @@ describe('reportError', () => {
     captureException.mockImplementationOnce(() => {
       reportError(nested, {
         surface: 'platform',
-        errorType: 'graph_serialization_state_mismatch'
+        errorType: 'graph_serialization_state_mismatch',
       })
     })
 
     reportError(new Error('bad subgraph'), {
       surface: 'platform',
-      errorType: 'subgraph_load_failure'
+      errorType: 'subgraph_load_failure',
     })
 
     expect(captureException).toHaveBeenCalledOnce()
     expect(addError).toHaveBeenCalledOnce()
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining('graph_serialization_state_mismatch'),
-      nested
+      nested,
     )
 
     reportError(new Error('later'), {
       surface: 'platform',
-      errorType: 'http_error'
+      errorType: 'http_error',
     })
 
     expect(captureException).toHaveBeenCalledTimes(2)
@@ -1083,14 +1082,14 @@ describe('reportError', () => {
       reportError(new Error('nested'), {
         surface: 'platform',
         errorType: 'invariant_assert',
-        logToConsole: false
+        logToConsole: false,
       })
     })
 
     reportError(new Error('outer'), {
       surface: 'platform',
       errorType: 'subgraph_load_failure',
-      logToConsole: false
+      logToConsole: false,
     })
 
     expect(console.error).not.toHaveBeenCalled()
@@ -1104,19 +1103,19 @@ describe('reportError', () => {
       reportError(nested, {
         surface: 'platform',
         errorType: 'session_cookie_creation_failure',
-        level: 'warning'
+        level: 'warning',
       })
     })
 
     reportError(new Error('outer'), {
       surface: 'platform',
       errorType: 'subgraph_load_failure',
-      logToConsole: false
+      logToConsole: false,
     })
 
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(
       `${REPORTED_ERROR_PREFIX}session_cookie_creation_failure (suppressed: raised while reporting)`,
-      nested
+      nested,
     )
     expect(console.error).not.toHaveBeenCalled()
   })

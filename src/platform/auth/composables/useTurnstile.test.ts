@@ -8,10 +8,10 @@ import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/utils/devFeatureFlagOverride'), () => ({
-  getDevOverride: vi.fn()
+  getDevOverride: vi.fn(),
 }))
 vi.mock(import('@/platform/auth/config/turnstile'), () => ({
-  getTurnstileSiteKey: vi.fn()
+  getTurnstileSiteKey: vi.fn(),
 }))
 
 const mockedDevOverride = vi.mocked(getDevOverride)
@@ -48,7 +48,7 @@ describe('useTurnstile', () => {
       expect(useTurnstile().mode.value).toBe('enforce')
       expect(api.getServerFeature).toHaveBeenCalledWith(
         'signup_turnstile',
-        'off'
+        'off',
       )
     })
 
@@ -75,7 +75,7 @@ describe('useTurnstile', () => {
     it('is enabled and enforced in enforce with a sitekey', () => {
       useRemoteConfigStore().acceptConfig(
         { signup_turnstile: 'enforce' },
-        false
+        false,
       )
 
       const { enabled, enforced } = useTurnstile()
@@ -86,7 +86,7 @@ describe('useTurnstile', () => {
     it('is neither enabled nor enforced without a sitekey, even in enforce', () => {
       useRemoteConfigStore().acceptConfig(
         { signup_turnstile: 'enforce' },
-        false
+        false,
       )
       mockedSiteKey.mockReturnValue('')
 

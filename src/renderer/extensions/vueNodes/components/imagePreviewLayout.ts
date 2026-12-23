@@ -20,17 +20,17 @@ export function imageGridColumns({
   count,
   width,
   height,
-  aspectRatio
+  aspectRatio,
 }: ImageGridShape & { height: number }) {
   return Math.max(
     Math.round(Math.sqrt((count * width) / height / aspectRatio)),
-    1
+    1,
   )
 }
 
 function heightKeepingColumns(
   { count, width, aspectRatio, gap }: ImageGridShape & { gap: number },
-  columns: number
+  columns: number,
 ) {
   const rows = Math.ceil(count / columns)
   const cellHeight = (width - (columns - 1) * gap) / columns / aspectRatio
@@ -39,7 +39,7 @@ function heightKeepingColumns(
   return clamp(
     rows * cellHeight + (rows - 1) * gap,
     heightAtColumnBoundary(columns + 0.5) + GRID_COLUMN_BOUNDARY_MARGIN,
-    heightAtColumnBoundary(columns - 0.5) - GRID_COLUMN_BOUNDARY_MARGIN
+    heightAtColumnBoundary(columns - 0.5) - GRID_COLUMN_BOUNDARY_MARGIN,
   )
 }
 
@@ -53,12 +53,12 @@ function heightSettlingColumns(
   grid: ImageGridFit,
   maxHeight: number,
   columns: number,
-  attempts: number
+  attempts: number,
 ): number {
   const height = clamp(
     heightKeepingColumns(grid, columns),
     grid.minHeight,
-    maxHeight
+    maxHeight,
   )
   const shown = imageGridColumns({ ...grid, height })
   return shown === columns || attempts === 0
@@ -72,6 +72,6 @@ export function fitImageGridHeight(grid: ImageGridFit) {
     grid,
     Math.max(grid.minHeight, grid.width * GRID_FIT_MAX_HEIGHT_PER_WIDTH),
     Math.min(grid.columns, grid.count),
-    2
+    2,
   )
 }

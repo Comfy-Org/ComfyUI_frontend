@@ -1,12 +1,12 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-
 import type { SYNTH_PRODUCERS } from '@e2e/fixtures/customNode/autoRun'
 import type {
   LogicalShape,
-  NodeInteractionProfile
+  NodeInteractionProfile,
 } from '@e2e/fixtures/customNode/interactionProfiles'
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
 import { normalizeNodeDefs } from '@e2e/fixtures/customNode/typePairing'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 export const INTERACTION_PROBE_CHUNK = 40
 
@@ -28,7 +28,7 @@ export interface InteractionProbeChunkResult {
 
 export function planInteractionProbes(
   defs: Record<string, RawNodeDef>,
-  pack: string
+  pack: string,
 ): InteractionProbePlan[] {
   return normalizeNodeDefs(defs)
     .filter((node) => node.pack === pack)
@@ -52,14 +52,14 @@ export async function runInteractionProbeChunk(input: {
   const { probePlans, producers } = input
   const shapeOf = (node: LGraphNode): LogicalShape => ({
     inputs: node.inputs.map(
-      (slot) => `input:${slot.name}:${String(slot.type)}`
+      (slot) => `input:${slot.name}:${String(slot.type)}`,
     ),
     outputs: node.outputs.map(
-      (slot) => `output:${slot.name}:${String(slot.type)}`
+      (slot) => `output:${slot.name}:${String(slot.type)}`,
     ),
     widgets: (node.widgets ?? [])
       .filter((widget) => widget.name !== '$$canvas-image-preview')
-      .map((widget) => `widget:${widget.name}:${widget.type}`)
+      .map((widget) => `widget:${widget.name}:${widget.type}`),
   })
   const diff = (before: LogicalShape, after: LogicalShape): string[] => {
     const delta: string[] = []
@@ -114,11 +114,11 @@ export async function runInteractionProbeChunk(input: {
       await stableShapeOf(node)
       const probeConnect = async (
         targetNode: LGraphNode,
-        spec: InteractionProbeEndpoint
+        spec: InteractionProbeEndpoint,
       ) => {
         const fresh = await stableShapeOf(targetNode)
         const inputIndex = targetNode.inputs.findIndex(
-          (slot) => slot.name === spec.inputName
+          (slot) => slot.name === spec.inputName,
         )
         if (inputIndex === -1) return null
         const inputType = String(targetNode.inputs[inputIndex].type)
@@ -129,7 +129,7 @@ export async function runInteractionProbeChunk(input: {
               outputType !== '*' &&
               window.LiteGraph!.isValidConnection(outputType, inputType)
                 ? [producer]
-                : []
+                : [],
             )
         const producer = candidates[0]
         if (!producer) return null
@@ -142,11 +142,11 @@ export async function runInteractionProbeChunk(input: {
           const link = producerNode.connect(
             producer.outputIndex,
             targetNode,
-            inputIndex
+            inputIndex,
           )
           if (!link)
             throw new Error(
-              `${producer.nodeType}[${producer.outputIndex}] could not connect to ${plan.type}.${spec.inputName}`
+              `${producer.nodeType}[${producer.outputIndex}] could not connect to ${plan.type}.${spec.inputName}`,
             )
           const connected = await stableShapeOf(targetNode)
           targetNode.disconnectInput(inputIndex)
@@ -161,7 +161,7 @@ export async function runInteractionProbeChunk(input: {
         results[plan.type] = {
           connectFirst: 'NO_INPUTS',
           connectLast: 'NO_INPUTS',
-          disconnect: 'NO_INPUTS'
+          disconnect: 'NO_INPUTS',
         }
       } else {
         const first = plan.first ? await probeConnect(node, plan.first) : null
@@ -198,7 +198,7 @@ export async function runInteractionProbeChunk(input: {
             : 'SAME_AS_FIRST',
           disconnect: anchor
             ? diff(anchor.connected, anchor.disconnected)
-            : 'NO_PRODUCER'
+            : 'NO_PRODUCER',
         }
       }
     } catch (error) {

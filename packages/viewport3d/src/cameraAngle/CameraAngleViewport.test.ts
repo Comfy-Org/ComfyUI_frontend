@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { createViewport3dMock } = vi.hoisted(() => ({
-  createViewport3dMock: vi.fn()
+  createViewport3dMock: vi.fn(),
 }))
 
 vi.mock(import('#/load3d/createViewport3d'), () => ({
-  createViewport3d: createViewport3dMock
+  createViewport3d: createViewport3dMock,
 }))
 
 import { CameraAngleViewport } from './CameraAngleViewport'
@@ -14,7 +14,7 @@ import {
   MAX_DISPLAY_DISTANCE,
   ORBIT_SPHERE_RADIUS,
   SUBJECT_CENTER,
-  YAW_RING_LATITUDE
+  YAW_RING_LATITUDE,
 } from './types'
 import type { CameraAngleState } from './types'
 
@@ -27,11 +27,11 @@ function makeViewportStub() {
   canvas.height = CANVAS_HEIGHT
   Object.defineProperty(canvas, 'clientWidth', {
     value: CANVAS_WIDTH,
-    configurable: true
+    configurable: true,
   })
   Object.defineProperty(canvas, 'clientHeight', {
     value: CANVAS_HEIGHT,
-    configurable: true
+    configurable: true,
   })
   canvas.getBoundingClientRect = () =>
     new DOMRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
@@ -41,7 +41,7 @@ function makeViewportStub() {
 
   const activeCamera = new THREE.PerspectiveCamera(
     35,
-    CANVAS_WIDTH / CANVAS_HEIGHT
+    CANVAS_WIDTH / CANVAS_HEIGHT,
   )
   activeCamera.position.set(0, SUBJECT_CENTER.y + 2, 6)
   activeCamera.lookAt(0, SUBJECT_CENTER.y, 0)
@@ -55,7 +55,7 @@ function makeViewportStub() {
     sceneManager: {
       scene: new THREE.Scene(),
       toggleGrid: vi.fn(),
-      getCurrentBackgroundInfo: () => ({ type: 'color', value: '#123456' })
+      getCurrentBackgroundInfo: () => ({ type: 'color', value: '#123456' }),
     },
     cameraManager: { activeCamera },
     controlsManager: { controls },
@@ -63,12 +63,12 @@ function makeViewportStub() {
     rendererView: {
       setViewport: vi.fn(),
       setScissor: vi.fn(),
-      setScissorTest: vi.fn()
+      setScissorTest: vi.fn(),
     },
     renderer: {
       setClearColor: vi.fn(),
       clear: vi.fn(),
-      render: vi.fn()
+      render: vi.fn(),
     },
     domElement: canvas,
     setOverlay: vi.fn((next: { dispose(): void }) => {
@@ -89,7 +89,7 @@ function makeViewportStub() {
     forceRender: vi.fn(),
     remove: vi.fn(() => overlay?.dispose()),
     runPreRender: () => preRender?.(),
-    runPostRender: () => postRender?.()
+    runPostRender: () => postRender?.(),
   }
 }
 
@@ -97,7 +97,7 @@ function dispatchPointer(
   target: HTMLElement,
   type: string,
   clientX: number,
-  clientY: number
+  clientY: number,
 ): void {
   const event = new MouseEvent(type, { clientX, clientY, button: 0 })
   Object.defineProperty(event, 'pointerId', { value: 1 })
@@ -112,12 +112,12 @@ function dispatchWheel(target: HTMLElement, deltaY: number): void {
 
 function screenPositionOf(
   world: THREE.Vector3Like,
-  camera: THREE.Camera
+  camera: THREE.Camera,
 ): { x: number; y: number } {
   const ndc = new THREE.Vector3(world.x, world.y, world.z).project(camera)
   return {
     x: ((ndc.x + 1) / 2) * CANVAS_WIDTH,
-    y: ((1 - ndc.y) / 2) * CANVAS_HEIGHT
+    y: ((1 - ndc.y) / 2) * CANVAS_HEIGHT,
   }
 }
 
@@ -148,7 +148,7 @@ describe('CameraAngleViewport', () => {
     viewport = new CameraAngleViewport(
       document.createElement('div'),
       { horizontal: 0, vertical: 0, zoom: 5 },
-      { onStateChange }
+      { onStateChange },
     )
   })
 
@@ -164,7 +164,7 @@ describe('CameraAngleViewport', () => {
     expect(cameraState.target.y).toBe(SUBJECT_CENTER.y)
     const distance = cameraState.position.distanceTo(cameraState.target)
     expect(distance * Math.tan((35 / 2) * (Math.PI / 180))).toBeGreaterThan(
-      MAX_DISPLAY_DISTANCE
+      MAX_DISPLAY_DISTANCE,
     )
     expect(stub.setOverlay).toHaveBeenCalledWith(viewport.subject)
     expect(stub.sceneManager.toggleGrid).toHaveBeenCalledWith(false)
@@ -193,7 +193,7 @@ describe('CameraAngleViewport', () => {
     stub.runPreRender()
     expect(stub.setCameraState).toHaveBeenCalledOnce()
     expect(distanceOf(stub.setCameraState.mock.calls[0][0])).toBeGreaterThan(
-      initial
+      initial,
     )
   })
 
@@ -203,7 +203,7 @@ describe('CameraAngleViewport', () => {
     expect(viewport.getState()).toEqual({
       horizontal: 90,
       vertical: 0,
-      zoom: 0
+      zoom: 0,
     })
     expect(viewport.subject.getSubjectCamera().position.x).toBeGreaterThan(0)
     expect(stub.forceRender).toHaveBeenCalled()
@@ -214,7 +214,7 @@ describe('CameraAngleViewport', () => {
     viewport.setViewMode('object')
 
     expect(stub.setExternalActiveCamera).toHaveBeenCalledWith(
-      viewport.subject.getSubjectCamera()
+      viewport.subject.getSubjectCamera(),
     )
     expect(viewport.orbitHandles.isVisible()).toBe(false)
     expect(viewport.orbitSphere.isVisible()).toBe(false)
@@ -228,10 +228,10 @@ describe('CameraAngleViewport', () => {
     expect(stub.controlsManager.controls.enabled).toBe(false)
     expect(viewport.orbitHandles.isVisible()).toBe(true)
     expect(stub.viewHelperManager.visibleViewHelper).toHaveBeenLastCalledWith(
-      false
+      false,
     )
     expect(stub.forceRender.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
-      stub.viewHelperManager.visibleViewHelper.mock.invocationCallOrder.at(-1)!
+      stub.viewHelperManager.visibleViewHelper.mock.invocationCallOrder.at(-1)!,
     )
   })
 
@@ -279,13 +279,13 @@ describe('CameraAngleViewport', () => {
     dispatchPointer(stub.domElement, 'pointermove', 140, 100)
     runFrame()
     expect(onStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ horizontal: 340 })
+      expect.objectContaining({ horizontal: 340 }),
     )
 
     dispatchWheel(stub.domElement, -100)
     runFrame()
     expect(onStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ zoom: 6 })
+      expect.objectContaining({ zoom: 6 }),
     )
   })
 
@@ -299,7 +299,7 @@ describe('CameraAngleViewport', () => {
     dispatchWheel(stub.domElement, 100)
     runFrame()
     expect(onStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ zoom: 4 })
+      expect.objectContaining({ zoom: 4 }),
     )
   })
 
@@ -316,9 +316,9 @@ describe('CameraAngleViewport', () => {
       {
         x: 0,
         y: SUBJECT_CENTER.y + ORBIT_SPHERE_RADIUS * Math.sin(latitude),
-        z: ORBIT_SPHERE_RADIUS * Math.cos(latitude)
+        z: ORBIT_SPHERE_RADIUS * Math.cos(latitude),
       },
-      stub.cameraManager.activeCamera
+      stub.cameraManager.activeCamera,
     )
 
     dispatchPointer(stub.domElement, 'pointerdown', yawHandle.x, yawHandle.y)
@@ -327,7 +327,7 @@ describe('CameraAngleViewport', () => {
       stub.domElement,
       'pointermove',
       yawHandle.x + 120,
-      yawHandle.y
+      yawHandle.y,
     )
     runFrame()
     const next = onStateChange.mock.lastCall?.[0] as { horizontal: number }
@@ -338,7 +338,7 @@ describe('CameraAngleViewport', () => {
       stub.domElement,
       'pointerup',
       yawHandle.x + 120,
-      yawHandle.y
+      yawHandle.y,
     )
     expect(stub.domElement.style.cursor).toBe('grab')
   })
@@ -363,7 +363,7 @@ describe('CameraAngleViewport', () => {
     const deferred = new CameraAngleViewport(
       document.createElement('div'),
       undefined,
-      { loadTexture: () => pending }
+      { loadTexture: () => pending },
     )
     const load = deferred.setImage('http://example/late.png')
 

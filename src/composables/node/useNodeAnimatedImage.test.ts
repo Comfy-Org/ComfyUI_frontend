@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
-import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { isDOMWidget } from '@/scripts/domWidget'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
@@ -44,7 +44,7 @@ describe('useNodeAnimatedImage', () => {
     element.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }))
 
     expect(useCanvasInteractions().forwardEventToCanvas).toHaveBeenCalledTimes(
-      1
+      1,
     )
     expect(useCanvasInteractions().handlePointerDown).not.toHaveBeenCalled()
   })

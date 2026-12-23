@@ -32,7 +32,7 @@ describe('launchYielding', () => {
       launchYielding(items(101), async (item) => {
         started.push(item)
         if (item === 0) throw error
-      })
+      }),
     ).rejects.toBe(error)
     expect(started).toHaveLength(101)
   })

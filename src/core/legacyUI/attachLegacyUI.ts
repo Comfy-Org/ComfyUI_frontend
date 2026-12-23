@@ -28,7 +28,7 @@ export function attachLegacyUI(target: LegacyUITarget = useApp()): () => void {
     trackRunButton: (intent) => useRunButtonTelemetry().trackRunButton(intent),
     enterFocusMode: () => {
       useWorkspaceStore().focusMode = true
-    }
+    },
   })
   target.bodyTop = $el('div.comfyui-body-top')
   target.bodyLeft = $el('div.comfyui-body-left')

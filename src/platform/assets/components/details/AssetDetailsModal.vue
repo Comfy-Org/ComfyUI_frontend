@@ -3,7 +3,7 @@
     <DialogPortal>
       <DialogOverlay />
       <DialogContent
-        v-if="asset"
+        v-if="shown"
         ref="content"
         maximized
         class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white lg:flex-row"
@@ -22,18 +22,18 @@
               ref="zoomable"
               :key="shownFile"
               :src="resultItemUrl(result)"
-              :alt="getAssetDisplayName(asset)"
+              :alt="getAssetDisplayName(shown)"
             />
             <AssetDetailsHdrPreview
               v-else-if="viewer === 'hdr'"
               ref="zoomable"
-              :key="getAssetViewUrl(asset)"
-              :src="getAssetViewUrl(asset)"
+              :key="getAssetViewUrl(shown)"
+              :src="getAssetViewUrl(shown)"
             />
             <AssetDetails3dPreview
               v-else-if="viewer === '3d'"
-              :key="getAssetViewUrl(asset)"
-              :src="getAssetViewUrl(asset)"
+              :key="getAssetViewUrl(shown)"
+              :src="getAssetViewUrl(shown)"
             />
             <component
               :is="resultViewer"
@@ -43,7 +43,7 @@
             />
             <AssetFileTile
               v-else
-              :name="asset.name"
+              :name="shown.name"
               class="aspect-square w-full max-w-80 rounded-2xl"
             />
           </div>
@@ -55,7 +55,7 @@
               :assets
               :index
               :more-status
-              @select="emit('select', $event)"
+              @select="selectFromList"
               @load-more="emit('loadMore')"
             />
             <div ref="tools" class="flex items-center justify-end gap-2">
@@ -63,7 +63,7 @@
                 <Button
                   variant="secondary"
                   data-testid="asset-details-controls"
-                  @click="emit('openControls', asset)"
+                  @click="emit('openControls', shown)"
                 >
                   <i class="icon-[lucide--sliders-horizontal]" />
                   {{ $t('assetDetails.controls') }}
@@ -81,9 +81,12 @@
           </footer>
         </div>
         <AssetDetailsInfoPanel
-          :asset
+          :trail
+          :asset="shown"
+          :root="asset"
           :loaded-image-size="zoomable?.naturalSize ?? undefined"
-          :can-delete
+          :can-delete="canDelete && shown === asset"
+          @update:trail="followTrail"
           @delete="emit('delete', $event)"
           @leave="emit('close')"
         />
@@ -103,33 +106,42 @@ import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import type { Component } from 'vue'
-import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
-import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDetailsInfoPanel.vue'
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
+import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDetailsInfoPanel.vue'
 import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
 import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
+import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
+import { shownAsset } from '@/platform/assets/lineage/lineageTrail'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
-  resolveAssetViewer
+  resolveAssetViewer,
 } from '@/platform/assets/utils/assetViewer'
 import { applyTheme } from '@/platform/theme/applyTheme'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const AssetDetailsHdrPreview = defineAsyncComponent(
   () =>
-    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue')
+    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue'),
 )
 const AssetDetails3dPreview = defineAsyncComponent(
-  () => import('@/platform/assets/components/details/AssetDetails3dPreview.vue')
+  () =>
+    import('@/platform/assets/components/details/AssetDetails3dPreview.vue'),
 )
 
 const OWNS_KEYS =
@@ -137,20 +149,20 @@ const OWNS_KEYS =
 
 const STEP_BY_KEY = new Map<string, -1 | 1>([
   ['ArrowLeft', -1],
-  ['ArrowRight', 1]
+  ['ArrowRight', 1],
 ])
 
 const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
   ['video', ResultVideo],
   ['audio', ResultAudio],
-  ['text', ResultText]
+  ['text', ResultText],
 ])
 
 const {
   asset,
   assets,
   canDelete = false,
-  moreStatus = 'idle'
+  moreStatus = 'idle',
 } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
@@ -170,15 +182,33 @@ const emit = defineEmits<{
   delete: [asset: AssetItem]
 }>()
 
-const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
-const result = computed(() => assetToResultItem(asset!))
+const trail = shallowRef<LineageStep[]>([])
+const shown = computed(() => asset && shownAsset(asset, trail.value))
+
+watch(
+  () => asset?.id,
+  () => {
+    trail.value = []
+  },
+  { flush: 'sync' },
+)
+
+function selectFromList(selected: AssetItem) {
+  trail.value = []
+  emit('select', selected)
+}
+
+const viewer = computed(() =>
+  shown.value ? resolveAssetViewer(shown.value) : 'none',
+)
+const result = computed(() => assetToResultItem(shown.value!))
 const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
 const hasControls = computed(
-  () => viewer.value === 'hdr' || viewer.value === '3d'
+  () => viewer.value === 'hdr' || viewer.value === '3d',
 )
 
 const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
-  'zoomable'
+  'zoomable',
 )
 
 const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
@@ -194,12 +224,21 @@ watch(
     if (el instanceof HTMLElement)
       applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), { style: el.style })
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const shownFile = computed(() =>
-  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
+  shown.value ? `${shown.value.id}:${resultItemUrl(result.value)}` : undefined,
 )
+
+function openDialog() {
+  return tools.value?.closest<HTMLElement>('[role="dialog"]')
+}
+
+function followTrail(next: LineageStep[]) {
+  trail.value = next
+  openDialog()?.focus()
+}
 
 function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
   if (!dialog.contains(focused) || focused?.closest('[inert]')) return false
@@ -210,10 +249,10 @@ watch(
   shownFile,
   (file, previousFile) => {
     if (!file || !previousFile) return
-    const dialog = tools.value?.closest<HTMLElement>('[role="dialog"]')
+    const dialog = openDialog()
     if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function focusDialog(event: Event) {

@@ -1,19 +1,19 @@
 import { test as base, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { E2E_USER } from './env'
 import type { MockCloud } from './cloud'
 import { installMockCloud } from './cloud'
+import { E2E_USER } from './env'
 
 /** The entry URL a product would mint for one intent, on the `test` family. */
 export function entryPath(
   intent: string,
-  extra: Record<string, string> = {}
+  extra: Record<string, string> = {},
 ): string {
   const params = new URLSearchParams({
     product: 'comfyui',
     return_to: 'comfyui_workspace',
-    ...extra
+    ...extra,
   })
   return `/v1/${intent}?${params.toString()}`
 }
@@ -38,11 +38,11 @@ export const test = base.extend<{
     async ({ context }, use) => {
       await use(await installMockCloud(context))
     },
-    { auto: true }
+    { auto: true },
   ],
   signIn: async ({ page }, use) => {
     await use((path) => signInThroughEmail(page, path))
-  }
+  },
 })
 
 export { expect }

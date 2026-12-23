@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Paste Image context menu option',
   { tag: ['@node', '@vue-nodes'] },
   () => {
     test('shows Paste Image in LoadImage node context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('widgets/load_image_widget')
 
@@ -16,7 +15,7 @@ test.describe(
       )[0]
 
       const nodeEl = comfyPage.page.locator(
-        `[data-node-id="${loadImageNode.id}"]`
+        `[data-node-id="${loadImageNode.id}"]`,
       )
       await nodeEl.click({ button: 'right' })
       const menu = comfyPage.page.getByRole('menu')
@@ -27,7 +26,7 @@ test.describe(
     })
 
     test('does not show Paste Image on output-only image nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/single_save_image_node')
 
@@ -36,7 +35,7 @@ test.describe(
       )[0]
 
       const nodeEl = comfyPage.page.locator(
-        `[data-node-id="${saveImageNode.id}"]`
+        `[data-node-id="${saveImageNode.id}"]`,
       )
       await nodeEl.click({ button: 'right' })
       const menu = comfyPage.page.getByRole('menu')
@@ -46,5 +45,5 @@ test.describe(
       expect(menuLabels).not.toContain('Paste Image')
       expect(menuLabels).not.toContain('Open Image')
     })
-  }
+  },
 )

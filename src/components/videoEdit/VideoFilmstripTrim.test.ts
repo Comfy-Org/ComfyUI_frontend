@@ -7,19 +7,19 @@ const { activeHandle } = vi.hoisted(() => {
   // oxlint-disable-next-line typescript/no-require-imports
   const { ref: createRef } = require('vue')
   return {
-    activeHandle: createRef(null) as Ref<'min' | 'max' | 'midpoint' | null>
+    activeHandle: createRef(null) as Ref<'min' | 'max' | 'midpoint' | null>,
   }
 })
 
 vi.mock<unknown>(import('@/composables/useRangeEditor'), () => ({
   useRangeEditor: () => ({
     startDrag: vi.fn(),
-    activeHandle
-  })
+    activeHandle,
+  }),
 }))
 
-import type { ComponentProps } from 'vue-component-type-helpers'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import VideoFilmstripTrim from './VideoFilmstripTrim.vue'
@@ -35,10 +35,10 @@ const i18n = createI18n({
         loadingFilmstrip: 'Loading filmstrip…',
         seekVideo: 'Seek video',
         adjustStartFrame: 'Adjust start frame',
-        adjustEndFrame: 'Adjust end frame'
-      }
-    }
-  }
+        adjustEndFrame: 'Adjust end frame',
+      },
+    },
+  },
 })
 
 type FilmstripProps = ComponentProps<typeof VideoFilmstripTrim>
@@ -53,8 +53,8 @@ function renderFilmstrip(props: FilmstripProps) {
   return render(VideoFilmstripTrim, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -69,7 +69,7 @@ function mockTrackRect() {
     bottom: 64,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
   return track
 }
@@ -86,7 +86,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 0,
       endFrame: 99,
       playheadFrame: 0,
-      disabled: false
+      disabled: false,
     })
 
     const filmstrip = screen.getByTestId('filmstrip-track')
@@ -101,7 +101,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 0,
       endFrame: 0,
       playheadFrame: 0,
-      loading: true
+      loading: true,
     })
 
     expect(screen.getByTestId('filmstrip-skeleton')).toBeTruthy()
@@ -118,7 +118,7 @@ describe('VideoFilmstripTrim', () => {
       tileAspectRatio: 2,
       startFrame: 0,
       endFrame: 99,
-      playheadFrame: 0
+      playheadFrame: 0,
     })
 
     const tile = screen.getByTestId('filmstrip-tile')
@@ -134,7 +134,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 0,
       endFrame: 99,
       playheadFrame: 0,
-      loading: false
+      loading: false,
     })
 
     expect(screen.queryByTestId('filmstrip-tile')).toBeNull()
@@ -149,7 +149,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 0,
       endFrame: 400,
       playheadFrame: 0,
-      disabled: false
+      disabled: false,
     })
 
     expect(screen.getByTestId('trim-handle-tooltip')).toHaveTextContent('400')
@@ -163,7 +163,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 120,
       endFrame: 400,
       playheadFrame: 120,
-      disabled: false
+      disabled: false,
     })
 
     expect(screen.getByTestId('trim-handle-tooltip')).toHaveTextContent('120')
@@ -181,11 +181,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -197,7 +197,7 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerDown(track, {
       clientX: 100,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(track, { pointerId: 1 })
     expect(playheadFrame.value).toBe(50)
@@ -205,7 +205,7 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerDown(track, {
       clientX: 184,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(track, { pointerId: 1 })
     expect(playheadFrame.value).toBe(100)
@@ -213,7 +213,7 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerDown(track, {
       clientX: 300,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(track, { pointerId: 1 })
     expect(playheadFrame.value).toBe(100)
@@ -231,11 +231,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -258,11 +258,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -296,14 +296,14 @@ describe('VideoFilmstripTrim', () => {
             },
             onScrub: (frame: number) => {
               scrubs.push(frame)
-            }
+            },
           })
-      }
+      },
     })
     render(Host, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -312,7 +312,7 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerDown(track, {
       clientX: 180,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(track, { clientX: 190, pointerId: 1 })
     await fireEvent.pointerMove(track, { clientX: 195, pointerId: 1 })
@@ -333,11 +333,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -359,11 +359,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = screen.getByRole('slider', { name: 'Seek video' })
@@ -396,11 +396,11 @@ describe('VideoFilmstripTrim', () => {
         disabled: false,
         'onUpdate:playheadFrame': (value: number) => {
           playheadFrame.value = value
-        }
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -410,13 +410,13 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerMove(track, {
       clientX: 120,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
 
     expect(playheadFrame.value).toBe(expectedFrameAt(120))
     expect(emitted().scrub).toEqual([
       [expectedFrameAt(40)],
-      [expectedFrameAt(120)]
+      [expectedFrameAt(120)],
     ])
   })
 
@@ -434,14 +434,14 @@ describe('VideoFilmstripTrim', () => {
             disabled: false,
             'onUpdate:playheadFrame': (value: number) => {
               playheadFrame.value = value
-            }
+            },
           })
-      }
+      },
     })
     render(Host, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const track = mockTrackRect()
@@ -452,11 +452,11 @@ describe('VideoFilmstripTrim', () => {
     await fireEvent.pointerDown(track, {
       clientX: 120,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
 
     expect(screen.getByTestId('scrub-tooltip')).toHaveTextContent(
-      String(expectedFrameAt(120))
+      String(expectedFrameAt(120)),
     )
 
     await fireEvent.pointerUp(track, { pointerId: 1 })
@@ -471,7 +471,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 10,
       endFrame: 80,
       playheadFrame: 10,
-      disabled: false
+      disabled: false,
     })
 
     expect(screen.getByTestId('handle-start')).toBeTruthy()
@@ -485,7 +485,7 @@ describe('VideoFilmstripTrim', () => {
       startFrame: 10,
       endFrame: 80,
       playheadFrame: 10,
-      disabled: true
+      disabled: true,
     })
 
     expect(screen.queryByTestId('handle-start')).toBeNull()

@@ -10,7 +10,7 @@ describe('checkBackend', () => {
       return Promise.resolve(
         input.includes('/api/users')
           ? new Response(JSON.stringify({ users: { abc: 'someone' } }))
-          : new Response('{}')
+          : new Response('{}'),
       )
     })
     const result = await checkBackend()
@@ -24,7 +24,7 @@ describe('checkBackend', () => {
       return Promise.resolve(
         input.includes('/api/users')
           ? new Response(JSON.stringify({ migrated: true }))
-          : new Response('{}')
+          : new Response('{}'),
       )
     })
     const result = await checkBackend()
@@ -39,7 +39,7 @@ describe('checkBackend', () => {
       return Promise.resolve(
         input.includes('/api/users')
           ? new Response(JSON.stringify({ users: null }))
-          : new Response('{}')
+          : new Response('{}'),
       )
     })
     const result = await checkBackend()
@@ -53,7 +53,7 @@ describe('checkBackend', () => {
       return Promise.resolve(
         input.includes('/api/users')
           ? new Response('not json')
-          : new Response('{}')
+          : new Response('{}'),
       )
     })
     const result = await checkBackend()
@@ -63,7 +63,7 @@ describe('checkBackend', () => {
 
   it('fails with the multi-user flag the tests need', async () => {
     vi.mocked(fetch).mockImplementation(() =>
-      Promise.reject(new Error('ECONNREFUSED'))
+      Promise.reject(new Error('ECONNREFUSED')),
     )
     const result = await checkBackend()
     expect(result.ok).toBe(false)
@@ -72,7 +72,7 @@ describe('checkBackend', () => {
 
   it('fails on an error status rather than treating it as running', async () => {
     vi.mocked(fetch).mockImplementation(() =>
-      Promise.resolve(new Response('nope', { status: 500 }))
+      Promise.resolve(new Response('nope', { status: 500 })),
     )
     expect((await checkBackend()).ok).toBe(false)
   })
@@ -83,10 +83,10 @@ describe('detectPlatform', () => {
     ['darwin', 'macos'],
     ['win32', 'windows'],
     ['linux', 'linux'],
-    ['freebsd', 'linux']
+    ['freebsd', 'linux'],
   ])('maps %s to %s', ([platform, expected]) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue(
-      platform as NodeJS.Platform
+      platform as NodeJS.Platform,
     )
     expect(detectPlatform()).toBe(expected)
   })

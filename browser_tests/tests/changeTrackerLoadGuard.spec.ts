@@ -7,7 +7,7 @@ test.describe('Change Tracker - load guard', { tag: '@workflow' }, () => {
   })
 
   test('Prevents captureCanvasState from corrupting workflow state during tab switch', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.expectNodeCount(7)
 
@@ -21,7 +21,7 @@ test.describe('Change Tracker - load guard', { tag: '@workflow' }, () => {
             .workflow.activeWorkflow
           if (!workflow) throw new Error('No workflow found')
           workflow.changeTracker.captureCanvasState()
-        }
+        },
       })
     })
 

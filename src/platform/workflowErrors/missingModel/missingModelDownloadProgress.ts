@@ -3,7 +3,7 @@ import { formatSize } from '@/utils/formatUtil'
 
 /** Received and total bytes of a running download, as far as the host reported them. */
 export function formatDownloadedBytes(
-  state: MissingModelDownloadState
+  state: MissingModelDownloadState,
 ): string | undefined {
   if (state.status !== 'downloading') return undefined
   const { receivedBytes, totalBytes } = state

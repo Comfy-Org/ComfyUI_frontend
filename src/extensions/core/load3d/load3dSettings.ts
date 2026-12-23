@@ -9,7 +9,7 @@ export const load3dSettings: SettingParams[] = [
       'Controls whether the grid is visible by default when a new 3D widget is created. This default can still be toggled individually for each widget after creation.',
     type: 'boolean',
     defaultValue: true,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.BackgroundColor',
@@ -19,7 +19,7 @@ export const load3dSettings: SettingParams[] = [
       'Controls the default background color of the 3D scene. This setting determines the background appearance when a new 3D widget is created, but can be adjusted individually for each widget after creation.',
     type: 'color',
     defaultValue: '282828',
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.CameraType',
@@ -30,7 +30,7 @@ export const load3dSettings: SettingParams[] = [
     type: 'combo',
     options: ['perspective', 'orthographic'],
     defaultValue: 'perspective',
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.LightIntensity',
@@ -40,7 +40,7 @@ export const load3dSettings: SettingParams[] = [
       'Sets the default brightness level of lighting in the 3D scene. This value determines how intensely lights illuminate objects when a new 3D widget is created, but can be adjusted individually for each widget after creation.',
     type: 'number',
     defaultValue: 3,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.LightIntensityMaximum',
@@ -50,7 +50,7 @@ export const load3dSettings: SettingParams[] = [
       'Sets the maximum allowable light intensity value for 3D scenes. This defines the upper brightness limit that can be set when adjusting lighting in any 3D widget.',
     type: 'number',
     defaultValue: 10,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.LightIntensityMinimum',
@@ -60,7 +60,7 @@ export const load3dSettings: SettingParams[] = [
       'Sets the minimum allowable light intensity value for 3D scenes. This defines the lower brightness limit that can be set when adjusting lighting in any 3D widget.',
     type: 'number',
     defaultValue: 1,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.LightAdjustmentIncrement',
@@ -72,10 +72,10 @@ export const load3dSettings: SettingParams[] = [
     attrs: {
       min: 0.1,
       max: 1,
-      step: 0.1
+      step: 0.1,
     },
     defaultValue: 0.5,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.3DViewerEnable',
@@ -85,7 +85,7 @@ export const load3dSettings: SettingParams[] = [
       'Enables the 3D Viewer (Beta) for selected nodes. This feature allows you to visualize and interact with 3D models directly within the full size 3d viewer.',
     type: 'boolean',
     defaultValue: true,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Load3D.PLYEngine',
@@ -98,6 +98,6 @@ export const load3dSettings: SettingParams[] = [
     defaultValue: 'threejs',
     migrateDeprecatedValue: (value) =>
       value === 'sparkjs' ? 'threejs' : value,
-    experimental: true
-  }
+    experimental: true,
+  },
 ]
