@@ -2746,7 +2746,7 @@ export class LiveGraphApplier {
         this.applyDynamicGroupRowCount(node, widget, value)
       else
         applyRemoteDynamicGroupRowCount(node, () =>
-          this.setWidgetValue(node, widget, value)
+          this.setWidgetValue(node, widget, value),
         )
       resolved = true
     }

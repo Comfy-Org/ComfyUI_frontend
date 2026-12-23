@@ -191,7 +191,7 @@ export function connectFloatingReroute(
     const link = parentReroute.getFloatingLinks('output')?.[0]
     if (!link) {
       console.error(
-        new Error('[connectFloatingReroute] Floating link not found')
+        new Error('[connectFloatingReroute] Floating link not found'),
       )
       return
     }
