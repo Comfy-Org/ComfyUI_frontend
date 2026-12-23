@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
 
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useAssetsUrlLoader } from '@/platform/assets/composables/useAssetsUrlLoader'
@@ -11,15 +11,19 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
+import {
+  createWorkspaceRunEntry,
+  markWorkspaceRunEntryConsumed,
+} from '@/platform/telemetry/workspaceRunEntry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 
 vi.mock(import('@/scripts/app'))
 
-async function setupNavigation(query: string) {
+async function setupNavigation(query: string, history = createMemoryHistory()) {
   const router = createRouter({
-    history: createMemoryHistory(),
+    history,
     routes: [{ path: '/', component: {} }],
   })
   onTestFinished(() => router.options.history.destroy())
@@ -37,6 +41,38 @@ async function setupNavigation(query: string) {
 }
 
 describe('graph navigation queries', () => {
+  it.for([
+    { name: 'pending', consume: () => {}, expectedPending: true },
+    {
+      name: 'settled',
+      consume: () => markWorkspaceRunEntryConsumed(window.history),
+      expectedPending: false,
+    },
+  ])(
+    'keeps a $name Workspace launch after a graph switch and reload',
+    async ({ consume, expectedPending }) => {
+      const originalUrl = window.location.href
+      const originalState = window.history.state
+      onTestFinished(() =>
+        window.history.replaceState(originalState, '', originalUrl),
+      )
+      const { router, navigation, subgraph } = await setupNavigation(
+        'utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
+        createWebHistory(),
+      )
+      consume()
+
+      await expect(navigation.navigateToGraph(subgraph)).resolves.toBe(true)
+
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.capture(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+      )
+      expect(reloaded.isPending).toBe(expectedPending)
+    },
+  )
+
   it('preserves unrelated queries through graph switches and history without replaying consumed actions', async () => {
     const { router, navigation, assets, subgraph } = await setupNavigation(
       'assets=1&utm_campaign=graph_link&filter=one&filter=two&flag',
@@ -80,7 +116,7 @@ describe('graph navigation queries', () => {
 
   it('does not restore consumed actions when graph navigation overtakes their cleanup', async () => {
     const { router, navigation, assets, subgraph } = await setupNavigation(
-      'assets=1&utm_campaign=graph_link&payment_intent_client_secret=secret',
+      'assets=1&utm_campaign=graph_link&payment_intent_client_secret=secret&workspace_shell_ui_version=1.2.3',
     )
     let markCleanupStarted: (() => void) | undefined
     let resumeCleanup: (() => void) | undefined

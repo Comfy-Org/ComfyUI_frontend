@@ -63,7 +63,9 @@ type Entry =
 
 type EntryHistory = Pick<History, 'state' | 'replaceState'>
 
-function readHistoryState(history?: EntryHistory): Record<string, unknown> {
+function readHistoryState(
+  history?: Pick<History, 'state'>,
+): Record<string, unknown> {
   const state: unknown = history?.state
   return state && typeof state === 'object' ? { ...state } : {}
 }
@@ -375,6 +377,14 @@ export function isWorkspaceTemplateEntryAbandoned(
 
 export function markWorkspaceRunEntryConsumed(history: History): void {
   writeHistoryState(history, { [consumedKey]: true })
+}
+
+export function getWorkspaceRunEntryNavigationState(
+  history: Pick<History, 'state'>,
+) {
+  return readHistoryState(history)[consumedKey] === true
+    ? { [consumedKey]: true }
+    : {}
 }
 
 export const workspaceRunEntry = createWorkspaceRunEntry()

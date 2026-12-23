@@ -1,5 +1,30 @@
+import {
+  BILLING_WEB_RETURN_PARAMS,
+  STRIPE_RETURN_PARAMS,
+} from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import type { PreservedQueryDefinition } from '@/platform/navigation/preservedQueryTracker'
+import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
+import { WORKSPACE_SHELL_VERSION_PARAM } from '@/platform/telemetry/workspaceRunEntry'
+
+export const URL_ACTION_QUERY_PARAMS = [
+  'workspace',
+  'project',
+  'deployment',
+  'workflows',
+  'invite',
+  'create_workspace',
+  'pricing',
+  'stop',
+  'cycle',
+  'topup',
+  'settings',
+  'assets',
+  LOCAL_HANDOFF_PARAM,
+  WORKSPACE_SHELL_VERSION_PARAM,
+  ...STRIPE_RETURN_PARAMS,
+  ...BILLING_WEB_RETURN_PARAMS,
+]
 
 /**
  * What the router stashes before a navigation drops the query, so a deep link

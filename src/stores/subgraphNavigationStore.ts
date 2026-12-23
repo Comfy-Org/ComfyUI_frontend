@@ -16,10 +16,10 @@ import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-uti
 import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
-  BILLING_WEB_RETURN_PARAMS,
-  STRIPE_RETURN_PARAMS,
-} from '@/platform/billing/subscription/utils/paymentReturnUrl'
-import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
+  PRESERVED_QUERY_DEFINITIONS,
+  URL_ACTION_QUERY_PARAMS,
+} from '@/platform/navigation/preservedQueryDefinitions'
+import { getWorkspaceRunEntryNavigationState } from '@/platform/telemetry/workspaceRunEntry'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -513,10 +513,12 @@ export const useSubgraphNavigationStore = defineStore(
         hash,
         query: omit(router.currentRoute.value.query, [
           ...PRESERVED_QUERY_DEFINITIONS.flatMap(({ keys }) => keys),
-          ...STRIPE_RETURN_PARAMS,
-          ...BILLING_WEB_RETURN_PARAMS,
+          ...URL_ACTION_QUERY_PARAMS,
         ]),
-        state: { [routeWriteStateKey]: writeId },
+        state: {
+          ...getWorkspaceRunEntryNavigationState(window.history),
+          [routeWriteStateKey]: writeId,
+        },
       }
       try {
         return await safeRouterCall(

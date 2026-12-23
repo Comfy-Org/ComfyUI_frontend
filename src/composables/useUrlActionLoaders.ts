@@ -6,10 +6,6 @@ import { useAssetsUrlLoader } from '@/platform/assets/composables/useAssetsUrlLo
 import { usePricingTableUrlLoader } from '@/platform/billing/subscription/composables/usePricingTableUrlLoader'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useTopUpUrlLoader } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
-import {
-  BILLING_WEB_RETURN_PARAMS,
-  STRIPE_RETURN_PARAMS,
-} from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { isCloud } from '@/platform/distribution/types'
 import {
   forgetPaymentLinkWorkspace,
@@ -22,13 +18,12 @@ import {
   hydratePreservedQuery,
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
+import { URL_ACTION_QUERY_PARAMS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useLocalHandoffUrlLoader } from '@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'
-import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingsUrlLoader } from '@/platform/settings/composables/useSettingsUrlLoader'
 import { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { WORKSPACE_SHELL_VERSION_PARAM } from '@/platform/telemetry/workspaceRunEntry'
 import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useCreateWorkspaceUrlLoader'
 import { useDeploymentUrlLoader } from '@/platform/workspace/composables/useDeploymentUrlLoader'
 import { useInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
@@ -64,43 +59,6 @@ type UrlActionLoaders = {
   assetsUrlLoader: ReturnType<typeof useAssetsUrlLoader> | null
   localHandoffUrlLoader: ReturnType<typeof useLocalHandoffUrlLoader> | null
 }
-
-/**
- * Every param a loader below consumes, stripped centrally as a backstop. Most
- * loaders fire their own cleanup replace without waiting for it, so with two
- * deep links in one URL the later navigation can cancel the earlier one and
- * leave its param behind; this sweep removes whatever survived once every
- * loader has had its turn. The Stripe ones are already gone from the address
- * bar by then, but only through `history.replaceState`, which leaves the
- * router's own query holding them — so a replace built from that query would
- * hand them back. `workspace` is included too: its own strip catches a
- * rejected `router.replace` and returns normally, so a failed strip needs
- * this backstop rather than leaving the link live with no retry. A
- * successful switch reloads the page and stops the loop before this step
- * runs, so it never re-strips a live workspace switch. `deployment` likewise:
- * the deployment link keeps both params only across its own switch reload,
- * which also stops the loop first. `workflows` is opened at boot, which keeps
- * it (and its preserved-query stash) beside a deployment link for the boot
- * after the pick's reload; a link that did not reload ends here, stash too.
- */
-const HANDLED_PARAMS = [
-  'workspace',
-  'project',
-  'deployment',
-  'workflows',
-  'invite',
-  'create_workspace',
-  'pricing',
-  'stop',
-  'cycle',
-  'topup',
-  'settings',
-  'assets',
-  LOCAL_HANDOFF_PARAM,
-  WORKSPACE_SHELL_VERSION_PARAM,
-  ...STRIPE_RETURN_PARAMS,
-  ...BILLING_WEB_RETURN_PARAMS,
-]
 
 function deploymentLinkSteps(
   loader: UrlActionLoaders['deploymentUrlLoader'],
@@ -291,7 +249,7 @@ function sweepStep(
         !isSameProjectLink(activeProjectLink, handled)
       const keepProjectParam = retryingDeployment || keepUnhandledProjectLink
       const params = [
-        ...HANDLED_PARAMS.filter(
+        ...URL_ACTION_QUERY_PARAMS.filter(
           (param) =>
             param in query &&
             !(retryingDeployment && DEPLOYMENT_RETRY_PARAMS.has(param)) &&
