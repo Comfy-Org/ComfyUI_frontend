@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
-import { E2E_FIREBASE_CONFIG, E2E_USER } from './fixtures/env'
 import type { MockCloud } from './fixtures/cloud'
+import { E2E_FIREBASE_CONFIG, E2E_USER } from './fixtures/env'
 import { entryPath, expect, test } from './fixtures/test'
 
 const POSTHOG_HOST = 'https://posthog.e2e.test'
@@ -11,8 +11,8 @@ function serveTelemetryConfig(cloud: MockCloud): void {
     body: {
       firebase_config: E2E_FIREBASE_CONFIG,
       posthog_project_token: 'phc_e2e',
-      posthog_api_host: POSTHOG_HOST
-    }
+      posthog_api_host: POSTHOG_HOST,
+    },
   }))
 }
 
@@ -27,7 +27,7 @@ function recordPostHogRequests(page: Page): string[] {
 test('a signed-in tab loads PostHog from the telemetry config', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   serveTelemetryConfig(cloud)
   const posthog = recordPostHogRequests(page)
@@ -39,7 +39,7 @@ test('a signed-in tab loads PostHog from the telemetry config', async ({
 
 test('a handoff tab loads no third-party telemetry', async ({
   page,
-  cloud
+  cloud,
 }) => {
   serveTelemetryConfig(cloud)
   cloud.reply('POST', '/auth/handoffs/exchange', () => ({
@@ -48,8 +48,8 @@ test('a handoff tab loads no third-party telemetry', async ({
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       user: { id: E2E_USER.uid, email: E2E_USER.email },
       workspace: { id: E2E_USER.workspaceId, name: 'Acme', type: 'team' },
-      role: 'owner'
-    }
+      role: 'owner',
+    },
   }))
   const posthog = recordPostHogRequests(page)
 

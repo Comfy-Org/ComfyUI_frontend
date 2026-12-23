@@ -9,29 +9,29 @@ const DEFAULT_ICON = 'pi-bookmark-fill'
 const DEFAULT_COLOR = '#a1a1aa'
 
 vi.mock<unknown>(import('@comfyorg/design-system/dialog/Dialog'), () => ({
-  default: { name: 'Dialog', template: '<div><slot /></div>' }
+  default: { name: 'Dialog', template: '<div><slot /></div>' },
 }))
 vi.mock<unknown>(import('@comfyorg/design-system/dialog/DialogPortal'), () => ({
-  default: { name: 'DialogPortal', template: '<div><slot /></div>' }
+  default: { name: 'DialogPortal', template: '<div><slot /></div>' },
 }))
 vi.mock<unknown>(
   import('@comfyorg/design-system/dialog/DialogOverlay'),
   () => ({
-    default: { name: 'DialogOverlay', template: '<div />' }
-  })
+    default: { name: 'DialogOverlay', template: '<div />' },
+  }),
 )
 vi.mock<unknown>(
   import('@comfyorg/design-system/dialog/DialogContent'),
   () => ({
-    default: { name: 'DialogContent', template: '<div><slot /></div>' }
-  })
+    default: { name: 'DialogContent', template: '<div><slot /></div>' },
+  }),
 )
 
 vi.mock<unknown>(import('@comfyorg/design-system/dialog/DialogTitle'), () => ({
-  default: { name: 'DialogTitle', template: '<div><slot /></div>' }
+  default: { name: 'DialogTitle', template: '<div><slot /></div>' },
 }))
 vi.mock<unknown>(import('@comfyorg/design-system/dialog/DialogClose'), () => ({
-  default: { name: 'DialogClose', template: '<button />' }
+  default: { name: 'DialogClose', template: '<button />' },
 }))
 
 vi.mock<unknown>(
@@ -40,9 +40,9 @@ vi.mock<unknown>(
     default: {
       name: 'ColorCustomizationSelector',
       template: '<div />',
-      props: ['modelValue', 'colorOptions']
-    }
-  })
+      props: ['modelValue', 'colorOptions'],
+    },
+  }),
 )
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
@@ -51,7 +51,7 @@ function renderDialog(extraProps: Record<string, unknown> = {}) {
   const onConfirm = vi.fn()
   render(CustomizationDialog, {
     global: { plugins: [i18n] },
-    props: { modelValue: true, onConfirm, ...extraProps }
+    props: { modelValue: true, onConfirm, ...extraProps },
   })
   return { onConfirm }
 }

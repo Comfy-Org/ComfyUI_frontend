@@ -7,16 +7,16 @@
 
 import type {
   ActivePathPointer,
-  OpenPathsPointer
+  OpenPathsPointer,
 } from '@/platform/workflow/persistence/base/draftTypes'
-import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   clearActivePath,
   readActivePath,
   readOpenPaths,
   writeActivePath,
-  writeOpenPaths
+  writeOpenPaths,
 } from '@/platform/workflow/persistence/base/storageIO'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 /**
@@ -53,7 +53,7 @@ export function useWorkflowTabState() {
 
     const pointer: ActivePathPointer = {
       workspaceId,
-      path
+      path,
     }
     writeActivePath(clientId, pointer)
   }
@@ -89,7 +89,7 @@ export function useWorkflowTabState() {
   function setOpenPaths(
     paths: string[],
     activeIndex: number,
-    draftKeys?: Record<string, string>
+    draftKeys?: Record<string, string>,
   ): void {
     const clientId = getClientId()
     const workspaceId = getWorkflowPersistenceScope()
@@ -99,7 +99,7 @@ export function useWorkflowTabState() {
       workspaceId,
       paths,
       activeIndex,
-      ...(draftKeys && Object.keys(draftKeys).length > 0 ? { draftKeys } : {})
+      ...(draftKeys && Object.keys(draftKeys).length > 0 ? { draftKeys } : {}),
     }
     writeOpenPaths(clientId, pointer)
   }
@@ -110,6 +110,6 @@ export function useWorkflowTabState() {
     clearActivePathPointer,
     getOpenPaths,
     getOpenPathDraftKeys,
-    setOpenPaths
+    setOpenPaths,
   }
 }

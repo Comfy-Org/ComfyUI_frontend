@@ -1,10 +1,9 @@
+import type { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
+import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
-import type { WorkspaceStore } from '@e2e/types/globals'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 
 export class SidebarTab {
   public readonly tabButton: Locator
@@ -15,11 +14,11 @@ export class SidebarTab {
 
   constructor(
     public readonly page: Page,
-    public readonly tabId: string
+    public readonly tabId: string,
   ) {
     this.tabButton = page.getByTestId(TestIds.sidebar.tabButton(tabId))
     this.selectedTabButton = this.tabButton.and(
-      page.locator('.side-bar-button-selected')
+      page.locator('.side-bar-button-selected'),
     )
     const sidebarContent = page.locator('.sidebar-content-container')
     this.panel = page.getByRole('complementary')
@@ -39,21 +38,21 @@ export class SidebarTab {
 
   async resize(comfyMouse: ComfyMouse, deltaX: number, startOffset = 0) {
     const resizeHandle = this.page.locator(
-      '.side-bar-panel + [role="separator"], [role="separator"]:has(+ .side-bar-panel)'
+      '.side-bar-panel + [role="separator"], [role="separator"]:has(+ .side-bar-panel)',
     )
     await expect(resizeHandle).toBeVisible()
     const box = await resizeHandle.boundingBox()
     if (!box) throw new Error('Sidebar resize handle has no bounding box')
     const from = {
       x: box.x + box.width / 2 + startOffset,
-      y: box.y + box.height / 2
+      y: box.y + box.height / 2,
     }
     await comfyMouse.dragAndDrop(
       from,
       { x: from.x + deltaX, y: from.y },
       {
-        steps: 10
-      }
+        steps: 10,
+      },
     )
   }
 }
@@ -106,7 +105,7 @@ export class NodeLibrarySidebarTab extends SidebarTab {
 
   getNodeInParentFolder(nodeName: string, folderName: string) {
     return this.getNode(nodeName).and(
-      this.nodeLibraryTree.locator(`[data-parent-label="${folderName}"]`)
+      this.nodeLibraryTree.locator(`[data-parent-label="${folderName}"]`),
     )
   }
 
@@ -138,10 +137,10 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
     this.sortButton = this.sidebarContent.getByRole('button', { name: 'Sort' })
     this.nodePreview = page.getByTestId(TestIds.sidebar.nodePreviewCard)
     this.nodePreviewInputs = this.nodePreview.getByTestId(
-      TestIds.sidebar.nodePreviewInputs
+      TestIds.sidebar.nodePreviewInputs,
     )
     this.nodePreviewBody = this.nodePreview.getByTestId(
-      TestIds.sidebar.nodePreviewBody
+      TestIds.sidebar.nodePreviewBody,
     )
   }
 
@@ -211,7 +210,7 @@ export class WorkflowsSidebarTab extends SidebarTab {
       .getByRole('treeitem', { selected: true })
       .locator('.node-label')
     this.refreshButton = this.root.getByTestId(
-      TestIds.sidebar.workflowsRefreshButton
+      TestIds.sidebar.workflowsRefreshButton,
     )
     this.searchInput = this.root.getByRole('combobox').first()
   }
@@ -239,13 +238,13 @@ export class WorkflowsSidebarTab extends SidebarTab {
 
   getOpenedItem(name: string) {
     return this.root.locator('.comfyui-workflows-open .node-label', {
-      hasText: name
+      hasText: name,
     })
   }
 
   getPersistedItem(name: string) {
     return this.root.locator('.comfyui-workflows-browse .node-label', {
-      hasText: name
+      hasText: name,
     })
   }
 
@@ -263,7 +262,7 @@ export class WorkflowsSidebarTab extends SidebarTab {
         !(window.app?.extensionManager as WorkspaceStore | undefined)?.workflow
           .isBusy,
       undefined,
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
   }
 
@@ -301,7 +300,7 @@ export class ModelLibrarySidebarTab extends SidebarTab {
       .getByRole('treeitem')
       .and(this.modelTree.locator('[data-tree-node-type="node"]'))
     this.loadAllFoldersButton = page.getByRole('button', {
-      name: 'Load All Folders'
+      name: 'Load All Folders',
     })
     this.modelPreview = page.getByTestId(TestIds.tree.itemPreview)
     this.refreshButton = page.getByRole('button', { name: 'Refresh' })
@@ -329,13 +328,13 @@ export class ModelLibrarySidebarTab extends SidebarTab {
 
   getLeavesByLabel(leafName: string) {
     return this.leafNodes.and(
-      this.modelTree.getByRole('treeitem', { name: leafName })
+      this.modelTree.getByRole('treeitem', { name: leafName }),
     )
   }
 
   getLeavesInFolder(leafName: string, folderName: string) {
     return this.getLeavesByLabel(leafName).and(
-      this.modelTree.locator(`[data-parent-label="${folderName}"]`)
+      this.modelTree.locator(`[data-parent-label="${folderName}"]`),
     )
   }
 }
@@ -344,7 +343,7 @@ type MediaFilterKind = 'image' | 'video' | 'audio' | '3d'
 type MediaFilterLabel = 'Image' | 'Video' | 'Audio' | '3D'
 
 function getMediaFilterLabel(
-  filter: MediaFilterKind | MediaFilterLabel
+  filter: MediaFilterKind | MediaFilterLabel,
 ): MediaFilterLabel {
   switch (filter) {
     case 'image':
@@ -388,7 +387,7 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly gridLargeOption: Locator
   public readonly gridItems: Locator
 
-  // --- Sort options (cloud-only, shown inside settings popover) ---
+  // --- Sort options (shown inside settings popover) ---
   public readonly sortNewestFirst: Locator
   public readonly sortOldestFirst: Locator
   public readonly sortAToZ: Locator
@@ -426,24 +425,24 @@ export class AssetsSidebarTab extends SidebarTab {
     this.generatedTab = page.getByRole('tab', { name: 'Generated' })
     this.importedTab = page.getByRole('tab', { name: 'Imported' })
     this.emptyStateMessage = page.getByText(
-      'Upload files or generate content to see them here'
+      'Upload files or generate content to see them here',
     )
     this.searchInput = page.getByPlaceholder('Search Assets...')
     this.settingsButton = page.getByRole('button', { name: 'View settings' })
     this.filterButton = page.getByRole('button', { name: 'Filter by' })
     this.filterSearchInput = page.getByRole('textbox', { name: 'Filter by' })
     this.mediaTypeFilterMenuItem = page.getByRole('menuitem', {
-      name: /Media type/
+      name: /Media type/,
     })
     this.dateFilterMenuItem = page.getByRole('menuitem', { name: 'Date' })
     this.filterImageCheckbox = page.getByRole('menuitemcheckbox', {
-      name: 'Image'
+      name: 'Image',
     })
     this.filterVideoCheckbox = page.getByRole('menuitemcheckbox', {
-      name: 'Video'
+      name: 'Video',
     })
     this.filterAudioCheckbox = page.getByRole('menuitemcheckbox', {
-      name: 'Audio'
+      name: 'Audio',
     })
     this.filter3DCheckbox = page.getByRole('menuitemcheckbox', { name: '3D' })
     this.listViewOption = page.getByText('List view')
@@ -457,13 +456,13 @@ export class AssetsSidebarTab extends SidebarTab {
     this.sortLongestFirst = page.getByText('Generation time (longest first)')
     this.sortFastestFirst = page.getByText('Generation time (fastest first)')
     this.assetCards = page.locator(
-      '.sidebar-content-container [data-asset-id][data-selected]'
+      '.sidebar-content-container [data-asset-id][data-selected]',
     )
     this.selectedCards = page.locator(
-      '.sidebar-content-container [data-asset-id][data-selected="true"]'
+      '.sidebar-content-container [data-asset-id][data-selected="true"]',
     )
     this.listViewItems = page.locator(
-      '.sidebar-content-container [role="button"][tabindex="0"]'
+      '.sidebar-content-container [role="button"][tabindex="0"]',
     )
     this.stackToggles = page
       .locator('.sidebar-content-container')
@@ -474,10 +473,10 @@ export class AssetsSidebarTab extends SidebarTab {
     this.deleteSelectedButton = page.getByTestId('assets-delete-selected')
     this.downloadSelectedButton = page.getByTestId('assets-download-selected')
     this.backToAssetsButton = page.getByRole('button', {
-      name: 'Back to all assets'
+      name: 'Back to all assets',
     })
     this.skeletonLoaders = page.locator(
-      '.sidebar-content-container .animate-pulse'
+      '.sidebar-content-container .animate-pulse',
     )
     this.toast = new ToastHelper(page)
   }
@@ -488,7 +487,7 @@ export class AssetsSidebarTab extends SidebarTab {
 
   filterCheckbox(filter: MediaFilterKind | MediaFilterLabel) {
     return this.page.getByRole('menuitemcheckbox', {
-      name: getMediaFilterLabel(filter)
+      name: getMediaFilterLabel(filter),
     })
   }
 
@@ -498,7 +497,7 @@ export class AssetsSidebarTab extends SidebarTab {
 
   removeFilterButton(label: string) {
     return this.page.getByRole('button', {
-      name: `Remove ${label} filter`
+      name: `Remove ${label} filter`,
     })
   }
 
@@ -566,7 +565,7 @@ export class AssetsSidebarTab extends SidebarTab {
       this.listViewOption
         .or(this.gridSmallOption)
         .or(this.gridLargeOption)
-        .first()
+        .first(),
     ).toBeVisible()
   }
 
@@ -605,16 +604,16 @@ export class AssetsSidebarTab extends SidebarTab {
         const id = card.getAttribute('data-asset-id')
         if (id === null) throw new Error('Asset card has no data-asset-id')
         return id
-      })
+      }),
     )
   }
 
   private async assetGridScroller(
-    action: 'read' | 'pageDown' | 'top'
+    action: 'read' | 'pageDown' | 'top',
   ): Promise<number> {
     return this.page.evaluate((mode) => {
       const card = document.querySelector(
-        '.sidebar-content-container [data-asset-id]'
+        '.sidebar-content-container [data-asset-id]',
       )
       let node = card?.parentElement ?? null
       while (node && node.scrollHeight <= node.clientHeight) {
@@ -650,7 +649,7 @@ export class AssetsSidebarTab extends SidebarTab {
   }
 
   async toggleMediaTypeFilter(
-    filter: MediaFilterKind | MediaFilterLabel
+    filter: MediaFilterKind | MediaFilterLabel,
   ): Promise<void> {
     await this.openMediaTypeFilterMenu()
     const checkbox = this.filterCheckbox(filter)

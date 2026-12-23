@@ -14,13 +14,13 @@ import { hashPath } from './hashUtil'
  */
 export function resolveDraftKey(index: DraftIndexV2, path: string): string {
   const existing = Object.entries(
-    index.entries as Record<string, unknown>
+    index.entries as Record<string, unknown>,
   ).find(
     ([, entry]) =>
       typeof entry === 'object' &&
       entry !== null &&
       'path' in entry &&
-      entry.path === path
+      entry.path === path,
   )?.[0]
   if (existing !== undefined) return existing
 
@@ -36,7 +36,7 @@ export function resolveDraftKey(index: DraftIndexV2, path: string): string {
 export function adoptContendedSlot(
   cached: DraftIndexV2,
   stored: DraftIndexV2 | null,
-  path: string
+  path: string,
 ): DraftIndexV2 {
   if (!stored) return cached
 
@@ -49,12 +49,12 @@ export function adoptContendedSlot(
       cached,
       cachedKey,
       path,
-      storedByKey[cachedKey]
+      storedByKey[cachedKey],
     )
     return {
       ...index,
       order: touchOrder(index.order, storedKey),
-      entries: { ...index.entries, [storedKey]: storedOwner }
+      entries: { ...index.entries, [storedKey]: storedOwner },
     }
   }
 
@@ -68,7 +68,7 @@ export function adoptContendedSlot(
     index = retainSlotOwner(
       { ...index, updatedAt: Date.now() },
       draftKey,
-      owner
+      owner,
     )
   }
 }
@@ -77,7 +77,7 @@ function reconcilePreviousSlot(
   index: DraftIndexV2,
   key: string,
   path: string,
-  owner: DraftEntryMeta | undefined
+  owner: DraftEntryMeta | undefined,
 ): DraftIndexV2 {
   if (owner) return retainSlotOwner(index, key, owner)
   if (index.entries[key]?.path === path) return removeKeys(index, [key])
@@ -87,12 +87,12 @@ function reconcilePreviousSlot(
 function retainSlotOwner(
   index: DraftIndexV2,
   key: string,
-  owner: DraftEntryMeta
+  owner: DraftEntryMeta,
 ): DraftIndexV2 {
   return {
     ...index,
     order: index.order.includes(key) ? index.order : [...index.order, key],
-    entries: { ...index.entries, [key]: owner }
+    entries: { ...index.entries, [key]: owner },
   }
 }
 
@@ -104,7 +104,7 @@ export function createEmptyIndex(): DraftIndexV2 {
     v: 2,
     updatedAt: Date.now(),
     order: [],
-    entries: {}
+    entries: {},
   }
 }
 
@@ -127,13 +127,13 @@ export function upsertEntry(
   path: string,
   meta: Omit<DraftEntryMeta, 'path'>,
   limit: number = MAX_DRAFTS,
-  draftKey: string = resolveDraftKey(index, path)
+  draftKey: string = resolveDraftKey(index, path),
 ): { index: DraftIndexV2; evicted: string[] } {
   const effectiveLimit = Math.max(1, limit)
 
   const entries = {
     ...index.entries,
-    [draftKey]: { ...meta, path }
+    [draftKey]: { ...meta, path },
   }
 
   const touchedOrder = touchOrder(index.order, draftKey)
@@ -156,9 +156,9 @@ export function upsertEntry(
       v: 2,
       updatedAt: Date.now(),
       order: finalOrder,
-      entries
+      entries,
     },
-    evicted
+    evicted,
   }
 }
 
@@ -169,7 +169,7 @@ export function upsertEntry(
  */
 export function removeEntry(
   index: DraftIndexV2,
-  path: string
+  path: string,
 ): { index: DraftIndexV2; removedKey: string | null } {
   const draftKey = resolveDraftKey(index, path)
 
@@ -185,9 +185,9 @@ export function removeEntry(
       v: 2,
       updatedAt: Date.now(),
       order: index.order.filter((key) => key !== draftKey),
-      entries
+      entries,
     },
-    removedKey: draftKey
+    removedKey: draftKey,
   }
 }
 
@@ -203,7 +203,7 @@ export function moveEntry(
   index: DraftIndexV2,
   oldPath: string,
   newPath: string,
-  newName: string
+  newName: string,
 ): { index: DraftIndexV2; oldKey: string; newKey: string } | null {
   const entriesByKey: Partial<Record<string, DraftEntryMeta>> = index.entries
   const draftKey = resolveDraftKey(index, oldPath)
@@ -224,12 +224,12 @@ export function moveEntry(
           ...entry,
           path: newPath,
           name: newName,
-          updatedAt: Date.now()
-        }
-      }
+          updatedAt: Date.now(),
+        },
+      },
     },
     oldKey: draftKey,
-    newKey: draftKey
+    newKey: draftKey,
   }
 }
 
@@ -245,7 +245,7 @@ export function getMostRecentKey(index: DraftIndexV2): string | null {
  */
 export function getEntryByPath(
   index: DraftIndexV2,
-  path: string
+  path: string,
 ): DraftEntryMeta | null {
   const draftKey = resolveDraftKey(index, path)
   return index.entries[draftKey] ?? null
@@ -261,7 +261,7 @@ export function getEntryByPath(
  */
 export function removeOrphanedEntries(
   index: DraftIndexV2,
-  existingPayloadKeys: Set<string>
+  existingPayloadKeys: Set<string>,
 ): DraftIndexV2 {
   const entries: Record<string, DraftEntryMeta> = {}
   const order: string[] = []
@@ -279,7 +279,7 @@ export function removeOrphanedEntries(
     v: 2,
     updatedAt: Date.now(),
     order,
-    entries
+    entries,
   }
 }
 
@@ -297,10 +297,10 @@ export interface StoredDraft {
 /** Selects closed drafts whose contents already exist in the saved workflow. */
 export function selectRedundantDrafts<Draft extends StoredDraft>(
   drafts: Draft[],
-  { matchesSaved, isOpen }: DraftEvictionPolicy
+  { matchesSaved, isOpen }: DraftEvictionPolicy,
 ): Draft[] {
   return drafts.filter(
-    ({ path, data }) => matchesSaved(path, data) && !isOpen(path)
+    ({ path, data }) => matchesSaved(path, data) && !isOpen(path),
   )
 }
 
@@ -314,6 +314,6 @@ export function removeKeys(index: DraftIndexV2, keys: string[]): DraftIndexV2 {
     v: 2,
     updatedAt: Date.now(),
     order: index.order.filter((key) => !dropped.has(key)),
-    entries
+    entries,
   }
 }

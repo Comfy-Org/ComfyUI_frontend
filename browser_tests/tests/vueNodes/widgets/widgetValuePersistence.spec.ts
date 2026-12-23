@@ -1,9 +1,6 @@
-import { mergeTests } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -11,6 +8,8 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -29,11 +28,11 @@ test.describe(
         { action: 'click', toggleValue: (toggle: Locator) => toggle.click() },
         {
           action: 'Enter',
-          toggleValue: (toggle: Locator) => toggle.press('Enter')
-        }
+          toggleValue: (toggle: Locator) => toggle.press('Enter'),
+        },
       ]) {
         test(`keeps a toggle-only ${action} edit after reload`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('inputs/boolean_input')
           await comfyPage.workflow.waitForDraftPersisted()
@@ -52,9 +51,9 @@ test.describe(
                 workflow.nodes.some(
                   (node) =>
                     node.type === 'PrimitiveBoolean' &&
-                    Object.values(node.widgets_values ?? {})[0] === false
-                )
-              )
+                    Object.values(node.widgets_values ?? {})[0] === false,
+                ),
+              ),
             )
             .toBe(true)
           await comfyPage.workflow.reloadAndWaitForApp()
@@ -64,14 +63,14 @@ test.describe(
     })
 
     test('an emptied text widget remains empty after save and reopen', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
       await comfyPage.workflow.loadWorkflow('inputs/string_input')
 
       const widget = comfyPage.vueNodes.getWidgetByName(
         'Node With String Input',
-        'string_input'
+        'string_input',
       )
       await widget.fill('temporary value')
       await expect(widget).toHaveValue('temporary value')
@@ -91,8 +90,8 @@ test.describe(
       await expect(
         comfyPage.vueNodes.getWidgetByName(
           'Node With String Input',
-          'string_input'
-        )
+          'string_input',
+        ),
       ).toHaveValue('')
     })
 
@@ -109,29 +108,29 @@ test.describe(
             await route.fulfill({
               json: [
                 'first-output.webp [output]',
-                'selected-output.webp [output]'
-              ]
+                'selected-output.webp [output]',
+              ],
             })
-          }
+          },
         )
         const image = {
           contentType: 'image/webp',
-          path: assetPath('image64x64.webp')
+          path: assetPath('image64x64.webp'),
         }
         await mockViewFiles(comfyPage.page, {
           'first-output.webp [output]': image,
           'selected-output.webp': image,
-          'selected-output.webp [output]': image
+          'selected-output.webp [output]': image,
         })
         await new ExecutionHelper(
           comfyPage,
-          await getWebSocket()
+          await getWebSocket(),
         ).completeWithHistory('job-selected-output', {
           filename: 'selected-output.webp',
           subfolder: '',
           type: 'output',
           nodeId: '1',
-          mediaType: 'images'
+          mediaType: 'images',
         })
         await comfyPage.menu.topbar.newWorkflowButton.click()
         await comfyPage.expectNodeCount(0)
@@ -140,28 +139,28 @@ test.describe(
       })
 
       test('keeps a selected non-first output and its preview after save and reload', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const selectedValue = 'selected-output.webp [output]'
         const selectedLabel = 'selected-output.webp'
         const node = comfyPage.vueNodes.getNodeByTitle(
-          'Load Image (from Outputs)'
+          'Load Image (from Outputs)',
         )
         const imageTrigger = node.getByRole('button', {
           name: 'image',
-          exact: true
+          exact: true,
         })
         await expect(imageTrigger).toContainText('first-output.webp [output]')
         await WidgetSelectDropdownFixture.fromTrigger(imageTrigger).open()
         const menu = comfyPage.page.getByTestId(
-          TestIds.widgets.formDropdownMenu
+          TestIds.widgets.formDropdownMenu,
         )
         await menu
           .getByRole('button', { name: 'Generated', exact: true })
           .click()
         const selectedOption = menu.getByRole('img', {
           name: selectedValue,
-          exact: true
+          exact: true,
         })
         await selectedOption.click()
         await expect(menu).toBeHidden()
@@ -178,7 +177,7 @@ test.describe(
         await comfyPage.vueNodes.waitForNodes()
 
         await expect(imageTrigger).toContainText(
-          /^(first|selected)-output\.webp( \[output\])?$/
+          /^(first|selected)-output\.webp( \[output\])?$/,
         )
         await WidgetSelectDropdownFixture.fromTrigger(imageTrigger).open()
         await menu
@@ -206,10 +205,10 @@ test.describe(
     })
 
     test('an emptied promoted text widget stays empty across a round-trip', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const promotedTextbox = () =>
@@ -236,5 +235,5 @@ test.describe(
       await roundTrip()
       await expect(promotedTextbox()).toHaveValue('')
     })
-  }
+  },
 )

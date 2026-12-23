@@ -8,7 +8,7 @@ function completed(filename: string) {
     filename,
     status: 'completed' as const,
     progress: 1,
-    templateInputs: []
+    templateInputs: [],
   }
 }
 
@@ -34,7 +34,7 @@ describe('template input download graph sync', () => {
     const sync = startTemplateInputDownloadGraphSync({
       getReferencedInputNames: () => referenced,
       refreshGraphBindings,
-      reportError: vi.fn()
+      reportError: vi.fn(),
     })
 
     sync.handleProgress(completed('a.png'))
@@ -53,7 +53,7 @@ describe('template input download graph sync', () => {
 
     expect(settled).toBe(false)
     await vi.waitFor(() =>
-      expect(refreshGraphBindings).toHaveBeenCalledTimes(2)
+      expect(refreshGraphBindings).toHaveBeenCalledTimes(2),
     )
     expect(settled).toBe(false)
 
@@ -65,7 +65,7 @@ describe('template input download graph sync', () => {
 
   it.for([
     { name: 'the view disposed', replace: false },
-    { name: 'a replacement sync took over', replace: true }
+    { name: 'a replacement sync took over', replace: true },
   ])('abandons a queued rerun once $name', async ({ replace }) => {
     const first = deferred<void>()
     const refreshGraphBindings = vi
@@ -76,7 +76,7 @@ describe('template input download graph sync', () => {
     const sync = startTemplateInputDownloadGraphSync({
       getReferencedInputNames: () => referenced,
       refreshGraphBindings,
-      reportError: vi.fn()
+      reportError: vi.fn(),
     })
 
     sync.handleProgress(completed('a.png'))
@@ -89,7 +89,7 @@ describe('template input download graph sync', () => {
       ? startTemplateInputDownloadGraphSync({
           getReferencedInputNames: () => referenced,
           refreshGraphBindings: vi.fn(async () => undefined),
-          reportError: vi.fn()
+          reportError: vi.fn(),
         })
       : (sync.dispose(), null)
 
@@ -113,7 +113,7 @@ describe('template input download graph sync', () => {
     const sync = startTemplateInputDownloadGraphSync({
       getReferencedInputNames: () => referenced,
       refreshGraphBindings,
-      reportError
+      reportError,
     })
 
     sync.handleProgress(completed('a.png'))

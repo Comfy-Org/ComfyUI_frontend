@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -9,7 +9,7 @@ import ColorCustomizationSelector from './ColorCustomizationSelector.vue'
 describe('ColorCustomizationSelector', () => {
   const colorOptions = [
     { name: 'Blue', value: '#0d6efd' },
-    { name: 'Green', value: '#28a745' }
+    { name: 'Green', value: '#28a745' },
   ]
 
   const i18n = createI18n({
@@ -18,27 +18,27 @@ describe('ColorCustomizationSelector', () => {
     messages: {
       en: {
         g: { color: 'Color' },
-        color: { custom: 'Custom', hex: 'Hex', rgba: 'RGBA' }
-      }
-    }
+        color: { custom: 'Custom', hex: 'Hex', rgba: 'RGBA' },
+      },
+    },
   })
 
   function renderComponent(
     props: Record<string, unknown> = {},
-    callbacks: { 'onUpdate:modelValue'?: (value: string | null) => void } = {}
+    callbacks: { 'onUpdate:modelValue'?: (value: string | null) => void } = {},
   ) {
     const user = userEvent.setup()
 
     const result = render(ColorCustomizationSelector, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
       props: {
         modelValue: null,
         colorOptions,
         ...props,
-        ...callbacks
-      }
+        ...callbacks,
+      },
     })
 
     return { ...result, user }
@@ -46,7 +46,7 @@ describe('ColorCustomizationSelector', () => {
 
   function getToggleButtons() {
     return ['Blue', 'Green', 'Custom'].map((name) =>
-      screen.getByRole('button', { name })
+      screen.getByRole('button', { name }),
     )
   }
 
@@ -77,14 +77,14 @@ describe('ColorCustomizationSelector', () => {
     await nextTick()
 
     expect(
-      screen.queryByRole('button', { name: '#0d6efd 100%' })
+      screen.queryByRole('button', { name: '#0d6efd 100%' }),
     ).not.toBeInTheDocument()
     const toggleButtons = getToggleButtons()
     await user.click(toggleButtons[toggleButtons.length - 1])
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: '#0d6efd 100%' })
+      screen.getByRole('button', { name: '#0d6efd 100%' }),
     ).toHaveTextContent('#0d6efd')
   })
 
@@ -97,7 +97,7 @@ describe('ColorCustomizationSelector', () => {
 
     expect(customButton).toHaveAttribute('aria-pressed', 'true')
     expect(
-      screen.getByRole('button', { name: '#0d6efd 100%' })
+      screen.getByRole('button', { name: '#0d6efd 100%' }),
     ).toHaveTextContent('#0d6efd')
   })
 

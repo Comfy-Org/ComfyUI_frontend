@@ -37,7 +37,7 @@
       type="button"
       :class="primaryActionClass(ui)"
       :disabled="!view.canContinue"
-      :aria-busy="view.opening || undefined"
+      :aria-busy="view.opening || footer.loading || undefined"
       data-testid="add-credits-continue"
       @click="emit('continue')"
     >
@@ -50,12 +50,12 @@
 <script setup lang="ts">
 import type {
   AddCreditsAmountView,
-  AddCreditsTranslate
+  AddCreditsTranslate,
 } from '@comfyorg/account-core/billing'
 
 import type {
   AddCreditsFooterCopy,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
 

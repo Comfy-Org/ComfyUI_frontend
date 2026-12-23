@@ -4,7 +4,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
   DeploymentModelEntry,
-  DeploymentModelUploadPart
+  DeploymentModelUploadPart,
 } from '@/platform/workspace/api/workspaceApi'
 
 import { deploymentModelUploadApi } from './deploymentModelUploadApi'
@@ -15,14 +15,14 @@ const target = { workspaceId: 'ws-1', deploymentId: 'dep-1' }
 const PIECE_BYTES = 10
 
 function modelEntry(
-  status: DeploymentModelEntry['status'] = 'adding'
+  status: DeploymentModelEntry['status'] = 'adding',
 ): DeploymentModelEntry {
   return {
     id: MODEL_ID,
     filename: 'my_style_v2.safetensors',
     sizeBytes: 100n,
     status,
-    type: 'loras'
+    type: 'loras',
   }
 }
 
@@ -36,7 +36,7 @@ class StorageRequest {
   status = 0
   done = false
   upload: { onprogress: ((event: { loaded: number }) => void) | null } = {
-    onprogress: null
+    onprogress: null,
   }
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
@@ -59,7 +59,7 @@ class StorageRequest {
     StorageRequest.sent.push(this)
     StorageRequest.peakInFlight = Math.max(
       StorageRequest.peakInFlight,
-      StorageRequest.inFlight().length
+      StorageRequest.inFlight().length,
     )
   }
   abort() {
@@ -82,14 +82,14 @@ function linkExpiresIn(ms: number) {
 function piece(
   partNumber: number,
   url = `https://storage.example.com/blob-7f3a9c2e/${partNumber}?sig=a`,
-  expiresAt = linkExpiresIn(15 * 60_000)
+  expiresAt = linkExpiresIn(15 * 60_000),
 ): DeploymentModelUploadPart {
   return {
     partNumber,
     offsetBytes: (partNumber - 1) * PIECE_BYTES,
     sizeBytes: PIECE_BYTES,
     uploadUrl: url,
-    expiresAt
+    expiresAt,
   }
 }
 
@@ -102,7 +102,7 @@ function modelFile(pieces: number) {
 async function sha256Hex(file: File) {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0')
+    byte.toString(16).padStart(2, '0'),
   ).join('')
 }
 
@@ -140,21 +140,21 @@ function ingestAnswers(parts: DeploymentModelUploadPart[]) {
 function upload(
   file: File,
   signal = new AbortController().signal,
-  freshUpload?: boolean
+  freshUpload?: boolean,
 ) {
   const onProgress = vi.fn()
   const onSending = vi.fn()
   const result = deploymentModelUploadApi.uploadModelToDeployment(
     file,
     target,
-    { type: 'loras', signal, freshUpload, onSending, onProgress }
+    { type: 'loras', signal, freshUpload, onSending, onProgress },
   )
   return { result, onProgress, onSending }
 }
 
 async function finishNext(status = 200) {
   await vi.waitFor(() =>
-    expect(StorageRequest.inFlight().length).toBeGreaterThan(0)
+    expect(StorageRequest.inFlight().length).toBeGreaterThan(0),
   )
   const [next] = StorageRequest.inFlight()
   next.finish(status)
@@ -186,37 +186,37 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
         sizeBytes: 100,
         sha256: await sha256Hex(file),
         parts: true,
-        reuse: true
+        reuse: true,
       },
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(ingest.add).toHaveBeenCalledWith('ws-1', 'dep-1', {
       blobId: BLOB_ID,
-      type: 'loras'
+      type: 'loras',
     })
     expect(ingest.calls).toEqual([
       'create',
       'add after 0 pieces',
-      'complete after 10 pieces'
+      'complete after 10 pieces',
     ])
     expect(ingest.complete).toHaveBeenCalledWith(
       'ws-1',
       'dep-1',
       BLOB_ID,
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(StorageRequest.peakInFlight).toBe(8)
     expect(StorageRequest.sent.map((request) => request.url)).toEqual(
-      parts.map((part) => part.uploadUrl)
+      parts.map((part) => part.uploadUrl),
     )
     expect(StorageRequest.sent.every((r) => r.method === 'PUT')).toBe(true)
     expect(
       StorageRequest.sent.every(
-        (r) => r.headers['x-goog-if-generation-match'] === '0'
-      )
+        (r) => r.headers['x-goog-if-generation-match'] === '0',
+      ),
     ).toBe(true)
     await expect(StorageRequest.sent[2].body?.text()).resolves.toBe(
-      await file.slice(20, 30).text()
+      await file.slice(20, 30).text(),
     )
     expect(onProgress).toHaveBeenLastCalledWith(100)
     expect(ingest.renew).not.toHaveBeenCalled()
@@ -244,7 +244,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       'ws-1',
       'dep-1',
       BLOB_ID,
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(StorageRequest.sent[3].url).toBe(fresh2.uploadUrl)
     expect(ingest.complete).toHaveBeenCalledOnce()
@@ -266,7 +266,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const soon = linkExpiresIn(30_000)
     const ingest = ingestAnswers([
       piece(1, 'https://storage.example.com/old/1', soon),
-      piece(2, 'https://storage.example.com/old/2', soon)
+      piece(2, 'https://storage.example.com/old/2', soon),
     ])
     ingest.renew.mockResolvedValue([piece(1), piece(2)])
 
@@ -278,7 +278,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     expect(ingest.renew).toHaveBeenCalledOnce()
     expect(StorageRequest.sent.map((request) => request.url)).toEqual([
       piece(1).uploadUrl,
-      piece(2).uploadUrl
+      piece(2).uploadUrl,
     ])
   })
 
@@ -287,16 +287,16 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     ingest.create.mockImplementation(async (_workspace, _deployment, request) =>
       request.reuse === true
         ? { blobId: BLOB_ID, deduplicated: true }
-        : { blobId: BLOB_ID, deduplicated: false, parts: [] }
+        : { blobId: BLOB_ID, deduplicated: false, parts: [] },
     )
 
     await expect(upload(modelFile(2)).result).resolves.toEqual({
       ok: true,
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
     })
     expect(ingest.add).toHaveBeenCalledWith('ws-1', 'dep-1', {
       blobId: BLOB_ID,
-      type: 'loras'
+      type: 'loras',
     })
     expect(StorageRequest.sent).toHaveLength(0)
     expect(ingest.complete).not.toHaveBeenCalled()
@@ -308,7 +308,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     ingest.create.mockImplementation(async (_workspace, _deployment, request) =>
       request.reuse === false
         ? { blobId: BLOB_ID, deduplicated: false, parts: [piece(1)] }
-        : { blobId: BLOB_ID, deduplicated: true }
+        : { blobId: BLOB_ID, deduplicated: true },
     )
 
     const { result } = upload(file, new AbortController().signal, true)
@@ -319,7 +319,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       'ws-1',
       'dep-1',
       expect.objectContaining({ reuse: false }),
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(StorageRequest.sent).toHaveLength(1)
     expect(ingest.complete).toHaveBeenCalledOnce()
@@ -331,14 +331,14 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
         'keeps the entry the add answered, which another upload may have made',
       freshUpload: false,
       expected: { ok: false, reason: 'cancelled', mayBeListed: true },
-      removed: false
+      removed: false,
     },
     {
       outcome: 'removes the entry its fresh bytes made',
       freshUpload: true,
       expected: { ok: false, reason: 'cancelled', modelId: MODEL_ID },
-      removed: true
-    }
+      removed: true,
+    },
   ])(
     'on a cancel while the add is answered, $outcome',
     async ({ freshUpload, expected, removed }) => {
@@ -350,8 +350,8 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
             : {
                 blobId: 'blob-fresh-1',
                 deduplicated: false,
-                parts: [piece(1)]
-              }
+                parts: [piece(1)],
+              },
       )
       const entry = modelEntry()
       const controller = new AbortController()
@@ -360,7 +360,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
         () =>
           new Promise((resolve) => {
             answerAdd = () => resolve(entry)
-          })
+          }),
       )
 
       const { result } = upload(modelFile(1), controller.signal, freshUpload)
@@ -372,7 +372,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       await expect(result).resolves.toEqual(expected)
       expect(ingest.remove).toHaveBeenCalledTimes(removed ? 1 : 0)
       expect(StorageRequest.sent).toHaveLength(0)
-    }
+    },
   )
 
   it('adds nothing and sends no piece when the upload comes back without pieces', async () => {
@@ -381,7 +381,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     await expect(upload(modelFile(1)).result).resolves.toEqual({
       ok: false,
       reason: 'failed',
-      cause: 'upload has no pieces'
+      cause: 'upload has no pieces',
     })
     expect(ingest.add).not.toHaveBeenCalled()
     expect(StorageRequest.sent).toHaveLength(0)
@@ -391,13 +391,13 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const ingest = ingestAnswers([piece(1)])
     const message = 'This deployment already has a model named my_style_v2.'
     ingest.add.mockRejectedValue(
-      new WorkspaceApiError(message, 409, 'MODEL_NAME_TAKEN')
+      new WorkspaceApiError(message, 409, 'MODEL_NAME_TAKEN'),
     )
 
     await expect(upload(modelFile(1)).result).resolves.toEqual({
       ok: false,
       reason: 'refused',
-      message
+      message,
     })
     expect(StorageRequest.sent).toHaveLength(0)
   })
@@ -408,7 +408,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
 
     await expect(upload(modelFile(1)).result).resolves.toEqual({
       ok: false,
-      reason: 'notOn'
+      reason: 'notOn',
     })
     expect(StorageRequest.sent).toHaveLength(0)
     expect(ingest.complete).not.toHaveBeenCalled()
@@ -419,14 +419,14 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const refusal = new WorkspaceApiError(
       'Workspace not found.',
       404,
-      'NOT_FOUND'
+      'NOT_FOUND',
     )
     ingest.add.mockRejectedValue(refusal)
 
     await expect(upload(modelFile(1)).result).resolves.toEqual({
       ok: false,
       reason: 'failed',
-      cause: refusal
+      cause: refusal,
     })
     expect(StorageRequest.sent).toHaveLength(0)
   })
@@ -442,7 +442,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     await expect(result).resolves.toEqual({
       ok: false,
       reason: 'cancelled',
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
     })
     expect(StorageRequest.inFlight()).toHaveLength(0)
     expect(ingest.complete).not.toHaveBeenCalled()
@@ -464,7 +464,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       ok: false,
       reason: 'failed',
       cause: 'storage 503',
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
     })
     expect(ingest.renew).toHaveBeenCalledTimes(2)
     expect(StorageRequest.sent[1].done).toBe(true)
@@ -476,7 +476,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const ingest = ingestAnswers([piece(1)])
     const message = 'Piece 1 is missing.'
     ingest.complete.mockRejectedValue(
-      new WorkspaceApiError(message, 409, 'PART_MISSING')
+      new WorkspaceApiError(message, 409, 'PART_MISSING'),
     )
 
     const { result } = upload(modelFile(1))
@@ -486,7 +486,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       ok: false,
       reason: 'refused',
       message,
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
     })
     expect(ingest.complete).toHaveBeenCalledOnce()
     expect(ingest.remove).toHaveBeenCalledWith('ws-1', 'dep-1', MODEL_ID)
@@ -525,10 +525,10 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       (_workspaceId, _deploymentId, _payload, signal) =>
         new Promise((resolve, reject) => {
           signal?.addEventListener('abort', () =>
-            reject(new DOMException('canceled', 'AbortError'))
+            reject(new DOMException('canceled', 'AbortError')),
           )
           answerAdd = () => resolve(modelEntry())
-        })
+        }),
     )
 
     const { result } = upload(modelFile(1), controller.signal)
@@ -539,7 +539,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     await expect(result).resolves.toEqual({
       ok: false,
       reason: 'cancelled',
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
     })
     expect(ingest.remove).toHaveBeenCalledWith('ws-1', 'dep-1', MODEL_ID)
     expect(StorageRequest.sent).toHaveLength(0)
@@ -558,7 +558,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
       ok: false,
       reason: 'cancelled',
       modelId: MODEL_ID,
-      stillListed: true
+      stillListed: true,
     })
   })
 
@@ -568,7 +568,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     controller.abort()
 
     await expect(
-      upload(modelFile(1), controller.signal).result
+      upload(modelFile(1), controller.signal).result,
     ).resolves.toEqual({ ok: false, reason: 'cancelled' })
     expect(ingest.create).not.toHaveBeenCalled()
     expect(ingest.add).not.toHaveBeenCalled()
@@ -583,7 +583,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
   it.for<{ status: DeploymentModelEntry['status']; outcome: string }>([
     { status: 'ready', outcome: 'ready' },
     { status: 'failed', outcome: 'failed' },
-    { status: 'removing', outcome: 'gone' }
+    { status: 'removing', outcome: 'gone' },
   ])(
     'reads the list until the file leaves adding, then answers $outcome',
     async ({ status, outcome }) => {
@@ -596,7 +596,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
       const answer = deploymentModelUploadApi.waitForDeploymentModel(
         target,
         MODEL_ID,
-        new AbortController().signal
+        new AbortController().signal,
       )
       await vi.advanceTimersByTimeAsync(6_000)
 
@@ -605,9 +605,9 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
       expect(list).toHaveBeenCalledWith(
         'ws-1',
         'dep-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
-    }
+    },
   )
 
   it('answers gone once the list no longer has the file', async () => {
@@ -617,8 +617,8 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
       deploymentModelUploadApi.waitForDeploymentModel(
         target,
         MODEL_ID,
-        new AbortController().signal
-      )
+        new AbortController().signal,
+      ),
     ).resolves.toBe('gone')
   })
 
@@ -631,7 +631,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
     const answer = deploymentModelUploadApi.waitForDeploymentModel(
       target,
       MODEL_ID,
-      controller.signal
+      controller.signal,
     )
     await vi.advanceTimersByTimeAsync(0)
     controller.abort()
@@ -648,14 +648,14 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
         () =>
           new Promise((resolve) => {
             answerList = resolve
-          })
+          }),
       )
     const controller = new AbortController()
 
     const answer = deploymentModelUploadApi.waitForDeploymentModel(
       target,
       MODEL_ID,
-      controller.signal
+      controller.signal,
     )
     controller.abort()
     answerList([modelEntry('ready')])
@@ -681,7 +681,7 @@ describe('deploymentModelUploadApi.clearDeploymentModel', () => {
     const cleared = deploymentModelUploadApi.clearDeploymentModel(
       target,
       MODEL_ID,
-      new AbortController().signal
+      new AbortController().signal,
     )
     await vi.advanceTimersByTimeAsync(3_000)
 
@@ -691,12 +691,12 @@ describe('deploymentModelUploadApi.clearDeploymentModel', () => {
 
   it.for([
     { list: 'still has it', listed: [modelEntry('failed')], cleared: false },
-    { list: 'no longer has it', listed: [], cleared: true }
+    { list: 'no longer has it', listed: [], cleared: true },
   ])(
     'answers $cleared when the removal fails and the list $list',
     async ({ listed, cleared }) => {
       vi.spyOn(workspaceApi, 'removeDeploymentModel').mockRejectedValue(
-        new WorkspaceApiError('Busy', 409)
+        new WorkspaceApiError('Busy', 409),
       )
       vi.spyOn(workspaceApi, 'listDeploymentModels').mockResolvedValue(listed)
 
@@ -704,9 +704,9 @@ describe('deploymentModelUploadApi.clearDeploymentModel', () => {
         deploymentModelUploadApi.clearDeploymentModel(
           target,
           MODEL_ID,
-          new AbortController().signal
-        )
+          new AbortController().signal,
+        ),
       ).resolves.toBe(cleared)
-    }
+    },
   )
 })

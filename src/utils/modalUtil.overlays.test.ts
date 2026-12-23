@@ -1,12 +1,5 @@
-import { composeStories } from '@storybook/vue3'
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import type { Component } from 'vue'
-import { defineComponent, ref } from 'vue'
 
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
@@ -14,11 +7,19 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { composeStories } from '@storybook/vue3'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Component } from 'vue'
+import { defineComponent, ref } from 'vue'
+
+import { i18n } from '@/i18n'
 import * as assetBrowserModalStories from '@/platform/assets/components/AssetBrowserModal.stories'
 import * as mediaLightboxStories from '@/platform/assets/components/MediaLightbox.stories'
 import * as assetBrowserDialogStories from '@/platform/assets/composables/useAssetBrowserDialog.stories'
 import * as jobDetailsPopoverStories from '@/platform/queue/components/job/JobDetailsPopover.stories'
-import { i18n } from '@/i18n'
 import { ComfyDialog } from '@/scripts/ui/dialog'
 import { registerStorybookApp } from '@/storybook/mocks/app'
 import { isModalOpen } from '@/utils/modalUtil'
@@ -31,7 +32,7 @@ const OVERLAY_VOCABULARIES = {
   'Reka AlertDialog': /\bAlertDialogRoot\b|\bAlertDialogContent\b/,
   'hand-written ARIA modal': /aria-modal/,
   'native dialog': /<dialog[\s>]|createElement\('dialog'\)|showModal\(/,
-  'legacy ComfyDialog': /comfy-modal/
+  'legacy ComfyDialog': /comfy-modal/,
 } as const
 
 type OverlayVocabulary = keyof typeof OVERLAY_VOCABULARIES
@@ -58,7 +59,7 @@ const RekaDialogHost = defineComponent({
     DialogContent,
     DialogOverlay,
     DialogPortal,
-    DialogTitle
+    DialogTitle,
   },
   setup: () => ({ open: ref(false) }),
   template: `
@@ -71,7 +72,7 @@ const RekaDialogHost = defineComponent({
         </DialogContent>
       </DialogPortal>
     </Dialog>
-  `
+  `,
 })
 
 const RekaPopoverHost = defineComponent({
@@ -83,7 +84,7 @@ const RekaPopoverHost = defineComponent({
         <p>Popover item</p>
       </PopoverContent>
     </PopoverRoot>
-  `
+  `,
 })
 
 const storyCases: OverlayCase[] = [
@@ -95,7 +96,7 @@ const storyCases: OverlayCase[] = [
       await user.click(screen.getByRole('button', { name: 'Open lightbox' }))
     },
     onScreen: () => screen.getByRole('dialog', { name: 'Gallery' }),
-    blocksShortcuts: true
+    blocksShortcuts: true,
   },
   {
     label: 'the job details panel',
@@ -103,7 +104,7 @@ const storyCases: OverlayCase[] = [
       mount(composeStories(jobDetailsPopoverStories).Queued)
     },
     onScreen: () => screen.getByText('Job Details'),
-    blocksShortcuts: false
+    blocksShortcuts: false,
   },
   {
     label: 'a bare AssetBrowserModal',
@@ -111,19 +112,19 @@ const storyCases: OverlayCase[] = [
       mount(composeStories(assetBrowserModalStories).Default)
     },
     onScreen: () => screen.getByLabelText('Search models'),
-    blocksShortcuts: false
+    blocksShortcuts: false,
   },
   {
     label: 'the asset browser behind its own scrim',
     open: async (user) => {
       mount(composeStories(assetBrowserDialogStories).Demo)
       await user.click(
-        screen.getByRole('button', { name: 'Browse Checkpoints' })
+        screen.getByRole('button', { name: 'Browse Checkpoints' }),
       )
     },
     onScreen: () => screen.getByLabelText('Search models'),
-    blocksShortcuts: false
-  }
+    blocksShortcuts: false,
+  },
 ]
 
 const unstoriedCases: OverlayCase[] = [
@@ -135,7 +136,7 @@ const unstoriedCases: OverlayCase[] = [
       await user.click(screen.getByRole('button', { name: 'Open popover' }))
     },
     onScreen: () => screen.getByText('Popover item'),
-    blocksShortcuts: false
+    blocksShortcuts: false,
   },
   {
     label: 'a Reka Dialog',
@@ -145,7 +146,7 @@ const unstoriedCases: OverlayCase[] = [
       await user.click(screen.getByRole('button', { name: 'Open dialog' }))
     },
     onScreen: () => screen.getByText('Are you sure?'),
-    blocksShortcuts: true
+    blocksShortcuts: true,
   },
   {
     label: 'a native dialog',
@@ -156,7 +157,7 @@ const unstoriedCases: OverlayCase[] = [
       document.body.appendChild(dialog).showModal()
     },
     onScreen: () => screen.getByText('Native dialog'),
-    blocksShortcuts: true
+    blocksShortcuts: true,
   },
   {
     label: 'an open ComfyDialog',
@@ -165,7 +166,7 @@ const unstoriedCases: OverlayCase[] = [
       new ComfyDialog().show('Something went wrong')
     },
     onScreen: () => screen.getByText('Something went wrong'),
-    blocksShortcuts: true
+    blocksShortcuts: true,
   },
   {
     label: 'a closed ComfyDialog',
@@ -176,8 +177,8 @@ const unstoriedCases: OverlayCase[] = [
       dialog.close()
     },
     onScreen: () => screen.getByText('Something went wrong'),
-    blocksShortcuts: false
-  }
+    blocksShortcuts: false,
+  },
 ]
 
 const overlayCases = [...storyCases, ...unstoriedCases]
@@ -207,7 +208,7 @@ describe('overlay coverage', () => {
   function sourceFiles(root: string): string[] {
     return readdirSync(join(REPO_ROOT, root), {
       recursive: true,
-      encoding: 'utf8'
+      encoding: 'utf8',
     }).map((file) => join(root, file))
   }
 
@@ -217,7 +218,7 @@ describe('overlay coverage', () => {
         (file) =>
           /\.(vue|tsx?)$/.test(file) &&
           !/\.(test|spec|stories)\.tsx?$/.test(file) &&
-          file !== GATE_SOURCE
+          file !== GATE_SOURCE,
       )
       .map((file) => readFileSync(join(REPO_ROOT, file), 'utf8'))
 
@@ -228,7 +229,7 @@ describe('overlay coverage', () => {
 
   it('classifies every overlay vocabulary the app renders', () => {
     const classified = new Set(
-      overlayCases.flatMap(({ covers }) => covers ?? [])
+      overlayCases.flatMap(({ covers }) => covers ?? []),
     )
 
     const unclassified = vocabulariesUsedInSource()

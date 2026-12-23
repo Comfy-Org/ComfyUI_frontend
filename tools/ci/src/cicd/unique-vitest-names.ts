@@ -14,15 +14,15 @@ export default class UniqueVitestNames implements Reporter {
       const testsByName = groupBy(
         [
           ...module.children.allTests('passed'),
-          ...module.children.allTests('failed')
+          ...module.children.allTests('failed'),
         ],
-        (test) => JSON.stringify(test.fullName)
+        (test) => JSON.stringify(test.fullName),
       )
       for (const [quotedName, tests] of Object.entries(testsByName)) {
         if (tests.length < 2) continue
 
         console.error(
-          `[${module.project.name}] Duplicate test name ${quotedName} at ${tests.map(sourceLocation).join(', ')}. Give each case a distinct title.`
+          `[${module.project.name}] Duplicate test name ${quotedName} at ${tests.map(sourceLocation).join(', ')}. Give each case a distinct title.`,
         )
         process.exitCode = 1
       }

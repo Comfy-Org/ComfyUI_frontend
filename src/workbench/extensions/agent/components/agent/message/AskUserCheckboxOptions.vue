@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import type { AgentAskOption } from '@comfyorg/ingest-types'
 import { xor } from 'es-toolkit'
-
-import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 
 import AskUserOptionLabel from './AskUserOptionLabel.vue'
 import {
   askUserOptionDescribedBy,
   askUserOptionId,
-  askUserOptionRowClass
+  askUserOptionRowClass,
 } from './askUserOptions'
 
 const {
@@ -17,7 +16,7 @@ const {
   labeledBy,
   describedBy,
   disabled = false,
-  full = false
+  full = false,
 } = defineProps<{
   options: AgentAskOption[]
   idPrefix: string

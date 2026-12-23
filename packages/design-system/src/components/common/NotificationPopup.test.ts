@@ -1,16 +1,16 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import NotificationPopup from './NotificationPopup.vue'
 
 function renderPopup(
   props: { title: string; [key: string]: unknown } = { title: 'Test' },
-  slots: Record<string, string> = {}
+  slots: Record<string, string> = {},
 ) {
   return render(NotificationPopup, {
     props,
-    slots
+    slots,
   })
 }
 
@@ -33,7 +33,7 @@ describe('NotificationPopup', () => {
   it('renders icon when provided', () => {
     const { container } = renderPopup({
       title: 'T',
-      icon: 'icon-[lucide--rocket]'
+      icon: 'icon-[lucide--rocket]',
     })
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const icon = container.querySelector('i.icon-\\[lucide--rocket\\]')
@@ -56,7 +56,7 @@ describe('NotificationPopup', () => {
   it('renders footer slots', () => {
     renderPopup(
       { title: 'T' },
-      { 'footer-start': 'Left side', 'footer-end': 'Right side' }
+      { 'footer-start': 'Left side', 'footer-end': 'Right side' },
     )
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('Left side')
@@ -67,7 +67,7 @@ describe('NotificationPopup', () => {
     renderPopup({ title: 'T', position: 'bottom-right' })
     expect(screen.getByRole('status')).toHaveAttribute(
       'data-position',
-      'bottom-right'
+      'bottom-right',
     )
   })
 })
