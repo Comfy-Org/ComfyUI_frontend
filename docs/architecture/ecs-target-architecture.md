@@ -225,7 +225,7 @@ primary linkId; owner-qualified endpoint indexes"]
     style After fill:#1a4a1a,stroke:#2a6a2a,color:#e0e0e0
 ```
 
-`LinkTopology` has shipped in `src/stores/linkStore.ts`: `LLink._state` IS the
+`LinkTopology` has shipped in `packages/graph-state/src/linkStore.ts`: `LLink._state` IS the
 store entry — the class fields are accessors over the store's reactive proxy,
 so the store and the instance cannot disagree. Registration is first-wins with
 identity-checked delete/update. See
@@ -235,7 +235,7 @@ identity-checked delete/update. See
 ### Reroute: RerouteChain (shipped)
 
 Reroutes follow the same pattern. `RerouteChain { id, parentId?, floating? }`
-lives in `src/stores/rerouteStore.ts`, keyed by `RerouteId` in
+lives in `packages/graph-state/src/rerouteStore.ts`, keyed by `RerouteId` in
 root-graph-scoped buckets; `Reroute._chain` is the store entry. Link
 membership (`Reroute.linkIds` / `floatingLinkIds`) is **not stored** — it is
 derived per root graph by a cached computed reverse index walking the links'

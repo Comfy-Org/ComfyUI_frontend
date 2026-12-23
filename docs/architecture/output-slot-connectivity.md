@@ -48,7 +48,7 @@ class adoption, though each sibling store required all four.
 
 The initial design built a cached `computed` index by scanning every topology.
 It was not shipped. The implemented
-[`linkStore`](../../src/stores/linkStore.ts) maintains `originIndex` atomically
+[`linkStore`](../../packages/graph-state/src/linkStore.ts) maintains `originIndex` atomically
 with topology changes, and `getOutputSlotLinks` reads it directly. Floating
 links are not indexed.
 

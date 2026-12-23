@@ -38,7 +38,7 @@ only its built-in items used are gone. Slot menus keep their native path.
 
 Add Node is declarative. Litegraph's `createAddNodeMenuItem` returns one item
 whose submenu lists node categories, built by the generic `buildCategoryMenu` in
-`src/base/common/categoryMenu.ts`. Both renderers show that item, and
+`packages/litegraph/src/canvas/categoryMenu.ts`. Both renderers show that item, and
 `onMenuAdd` opens the same entries in the native menu. The link version
 connects the new node to the link origin. Litegraph records what each item
 lists and how it adds a node, and the app reads that record with

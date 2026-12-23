@@ -149,7 +149,7 @@ do not run, but structural teardown completes before the error escapes.
 - `packages/litegraph/src/Reroute.ts`: chain and position accessors,
   `unregisterAllRerouteChains`
 - `packages/litegraph/src/widgets/BaseWidget.ts`: `setNodeId`, `value`
-- `src/renderer/core/layout/operations/graphLayoutAttachment.ts`: all entity
+- `packages/litegraph/src/layout/graphLayoutAttachment.ts`: all entity
   attach, transfer, detach, and bulk-detach operations
 - `src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts`: `replaceWithMapping`
 - Tests: `LGraph.test.ts`, `LGraphNode.nodeState.test.ts`, `LLink.store.test.ts`,

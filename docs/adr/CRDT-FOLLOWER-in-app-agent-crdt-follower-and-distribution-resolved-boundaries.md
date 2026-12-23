@@ -103,7 +103,7 @@ one applier, and it is not in the frontend.
   for a human edit: as a consequence of the graph API, through the same
   litegraph callbacks. No store action takes a remote-context parameter.
 - **Provenance is call-carried.** Every remote write runs inside
-  `withGraphIntentSource('agent-remote', ...)` (`packages/litegraph/src/graphIntents.ts`)
+  `withGraphIntentSource('agent-remote', ...)` (`packages/graph-state/src/graphIntents.ts`)
   and `layoutStore.withActor(actor, ...)`. `LGraph.add/remove/_addLink/_removeLink/clear`,
   the widget value setter, and the node `title`/`mode` setters plus
   `collapse()`/`pin()` announce `GraphIntent` events tagged with that source;
@@ -235,7 +235,7 @@ _Superseded 2026-10-12 (the diagram shows the original module):_
 ```
 
 **Enforcement.** Guard these boundaries with the centralized `assert(cond, msg)` from
-`src/base/assert.ts` (DEV throws, prod reports to Sentry); the message must
+`packages/shared-frontend-utils/src/assert.ts` (DEV throws, prod reports to Sentry); the message must
 name the broken invariant and link this ADR. The `.agents/checks/follower-boundary.md`
 profile flags direct shared-doc mutation, follower-side store writes, a second
 applier, reconciliation passes, `op_id` regeneration, and layout fields in the

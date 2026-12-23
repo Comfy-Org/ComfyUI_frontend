@@ -59,7 +59,7 @@ errors.
 
 - A `@comfyorg/properties-panel` package has no second consumer, and its
   search, selection, and parent-group logic depend on LiteGraph runtime guards
-  in `src/lib`.
+  in `packages/litegraph`.
 - A home under `src/platform` or `src/workbench` needs suppressions for every
   renderer import.
 - Renaming only inside `src/components` keeps a technical folder and leaves

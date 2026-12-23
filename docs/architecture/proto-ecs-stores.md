@@ -24,8 +24,8 @@ state, and promoted value data lives in `WidgetValueStore` keyed by the input's
 | RerouteStore            | `Reroute`                     | Root graph                | `RerouteId`                                                    | Plain `RerouteChain` object                             |
 | NodeDataStore           | `LGraphNode` shell state      | Root bucket + owner index | Root-unique `NodeId`; `NodeState.graphId` associates the owner | Plain `NodeState` object                                |
 
-**Update (2026-07-05):** `LinkStore` (`src/stores/linkStore.ts`, PR #13436) and
-`RerouteStore` (`src/stores/rerouteStore.ts`, PR #13449) hold plain-data records
+**Update (2026-07-05):** `LinkStore` (`packages/graph-state/src/linkStore.ts`, PR #13436) and
+`RerouteStore` (`packages/graph-state/src/rerouteStore.ts`, PR #13449) hold plain-data records
 in reactive `Map` buckets — not Y.js — scoped by root graph (subgraphs share
 their root's bucket). Every link topology lives in one root-wide identity map;
 owner and endpoint indexes provide graph-local iteration and connectivity
@@ -33,7 +33,7 @@ queries. Design records:
 [Link Topology Store](link-topology-store.md),
 [Reroute Chain Store](reroute-chain-store.md).
 
-**Update (2026-07-22):** `NodeDataStore` (`src/stores/nodeDataStore.ts`) holds
+**Update (2026-07-22):** `NodeDataStore` (`packages/graph-state/src/nodeDataStore.ts`) holds
 one plain `NodeState` per node in root-graph-scoped buckets keyed by `NodeId`.
 `NodeState.graphId` and owner indexes provide graph-local membership and
 teardown without changing the root-wide identity namespace.
@@ -54,7 +54,7 @@ source node/widget identity is migration and diagnostic metadata only.
 
 ## 2. WidgetValueStore
 
-**File:** `src/stores/widgetValueStore.ts`
+**File:** `packages/graph-state/src/widgetValueStore.ts`
 
 The closest thing to a true ECS component store in the codebase today.
 
@@ -180,7 +180,7 @@ and `PromotedWidgetViewManager`).
 
 ## 4. LayoutStore (CRDT)
 
-**File:** `src/renderer/core/layout/store/layoutStore.ts`
+**File:** `packages/graph-state/src/layout/layoutStore.ts`
 
 The most architecturally advanced extraction — uses Y.js CRDTs for collaboration-ready position state.
 
@@ -201,7 +201,7 @@ only — the write-only `parentId`/`linkIds` fields were removed.
 
 ### Write API
 
-`useLayoutMutations(source)` (`src/renderer/core/layout/operations/layoutMutations.ts`) provides the mutation API:
+`useLayoutMutations(source)` (`packages/graph-state/src/layout/layoutMutations.ts`) provides the mutation API:
 
 - `moveNode(rootGraphId, nodeId, pos)` / `batchMoveNodes(rootGraphId, ...)`
 - `setNodeZIndex(rootGraphId, nodeId, zIndex)` /

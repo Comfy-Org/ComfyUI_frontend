@@ -45,7 +45,7 @@ Representative evidence:
   sibling-owner rejection, and atomic endpoint replacement.
 - `src/stores/nodeDataStore.test.ts`: duplicate node identity and graph
   isolation.
-- `src/stores/rerouteStore.test.ts`: duplicate reroutes and owner isolation.
+- `packages/graph-state/src/rerouteStore.test.ts`: duplicate reroutes and owner isolation.
 - `packages/litegraph/src/LGraph.test.ts`: persisted node, link, reroute, and
   floating-link collision normalization.
 - `browser_tests/tests/vueNodes/nodeStates/registration.spec.ts`: duplicate node
@@ -116,7 +116,7 @@ Representative evidence:
 - `browser_tests/tests/vueNodes/layout/rendererToggleGeometry.spec.ts`: slot and
   node geometry follows drag mutations across Vue-to-legacy round trips and
   repeated toggles.
-- `src/renderer/extensions/vueNodes/composables/useSlotElementTracking.test.ts`:
+- useSlotElementTracking.test.ts:
   cached slot geometry reacts to root-scoped node layout movement.
 - `browser_tests/tests/vueNodes/layout/subgraphLayoutSync.spec.ts`: layout sync in
   an owned subgraph.
@@ -135,10 +135,10 @@ reactively changes controls.
 
 Representative evidence:
 
-- `src/stores/widgetValueStore.test.ts:301`: graph isolation.
+- `packages/graph-state/src/widgetValueStore.test.ts:301`: graph isolation.
 - `src/stores/widgetValueStore.graphReactivity.test.ts`: nested promotions,
   duplicate names, and input-link reactivity.
-- `packages/litegraph/src/subgraph/SubgraphWidgetPromotion.test.ts`: `null`
+- `src/core/graph/subgraph/SubgraphWidgetPromotion.test.ts`: `null`
   through promotion, reorder, serialization, and reload.
 - `src/core/graph/subgraph/migration/proxyWidgetMigration.test.ts` and
   `src/core/graph/subgraph/promotionUtils.test.ts`: migration and reorder
@@ -172,13 +172,13 @@ topology, and cannot hijack registrations owned by live entities.
 
 Representative evidence:
 
-- `packages/litegraph/src/LGraphCanvas.clipboard.test.ts`: stale reroute pruning,
+- `src/core/graph/subgraph/LGraphCanvas.clipboard.test.ts`: stale reroute pruning,
   live subgraph ownership, and reroute collision remapping.
 - `src/core/graph/widgets/dynamicWidgets.test.ts`: group growth/shrink preserves
   unrelated links and disconnects removed links.
 - `packages/litegraph/src/LGraph.inputSlotRealign.test.ts`: rejected aliases and
   slot movement realign registered topology.
-- `src/platform/workflow/core/utils/workflowToClipboardItems.test.ts` and
+- `src/core/graph/clipboard/workflowToClipboardItems.test.ts` and
   `workflowToClipboardItems.integration.test.ts`: recursive conversion,
   flattening, and identity remapping without a temporary graph.
 - `src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts`:

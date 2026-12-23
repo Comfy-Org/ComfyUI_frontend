@@ -172,7 +172,7 @@ Flag:
 ## Enforcement expectation
 
 Seam violations should also fail loudly at runtime via the centralized `assert(cond, msg)`
-from `src/base/assert.ts` (DEV throws, prod reports to Sentry), with a message that names
+from `packages/shared-frontend-utils/src/assert.ts` (DEV throws, prod reports to Sentry), with a message that names
 the broken invariant and links this ADR, e.g. `assert(!isFollower, 'followers never write
 the shared doc — see FOLLOWER')`. Flag a follower-boundary change that adds no such guard
 where one is warranted.

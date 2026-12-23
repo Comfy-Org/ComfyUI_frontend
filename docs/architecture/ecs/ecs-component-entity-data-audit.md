@@ -106,15 +106,15 @@ Representative evidence:
 
 Representative implementation:
 
-- `src/types/nodeState.ts`; `packages/litegraph/src/LGraphNode.ts`.
-- `src/renderer/core/layout/operations/graphLayoutAttachment.ts` and
+- `packages/graph-model/src/nodeState.ts`; `packages/litegraph/src/LGraphNode.ts`.
+- `packages/litegraph/src/layout/graphLayoutAttachment.ts` and
   `layoutMutations.ts`.
 - `packages/litegraph/src/LGraphCanvas.ts`: `bringToFront` and `sendToBack`.
-- `src/renderer/core/canvas/litegraph/arrangeForLegacyRender.ts`.
+- `packages/litegraph/src/canvas/arrangeForLegacyRender.ts`.
 - `packages/litegraph/src/node/SlotBase.ts`, `NodeSlot.ts`, `NodeInputSlot.ts`, and
   `NodeOutputSlot.ts`.
 - `packages/litegraph/src/LLink.ts` and
-  `src/renderer/core/canvas/litegraph/litegraphLinkAdapter.ts`.
+  `packages/litegraph/src/canvas/litegraphLinkAdapter.ts`.
 - `packages/litegraph/src/LGraphGroup.ts`.
 
 Representative evidence:
@@ -123,7 +123,7 @@ Representative evidence:
 - `packages/litegraph/src/LGraphNode.test.ts`: stable geometry views and
   store-backed indexed writes.
 - `src/renderer/core/layout/operations/layoutMutations.test.ts` and
-  `src/renderer/core/canvas/litegraph/arrangeForLegacyRender.test.ts`: z-order
+  `packages/litegraph/src/canvas/arrangeForLegacyRender.test.ts`: z-order
   mutation and legacy projection.
 - `packages/litegraph/src/node/NodeInputSlot.test.ts`,
   `NodeOutputSlot.test.ts`, and `slotEcosystemPatterns.test.ts`: derived
@@ -152,9 +152,9 @@ Representative implementation:
 - `src/stores/nodeOutputStore.ts`; `src/scripts/app.ts`.
 - `packages/litegraph/src/LGraphNode.ts`: `properties`, `configure`,
   `setProperty`, and `serialize`.
-- `src/stores/widgetValueStore.ts`; `packages/litegraph/src/widgets/BaseWidget.ts`;
+- `packages/graph-state/src/widgetValueStore.ts`; `packages/litegraph/src/widgets/BaseWidget.ts`;
   `src/extensions/core/widgetInputs.ts`.
-- `src/stores/previewExposureStore.ts` and
+- `packages/graph-state/src/previewExposureStore.ts` and
   `packages/litegraph/src/subgraph/SubgraphNode.ts`.
 
 Representative evidence:
@@ -162,9 +162,9 @@ Representative evidence:
 - `src/stores/nodeOutputStore.test.ts` and
   `nodeOutputStore.workflowSwitch.test.ts`: mirrored maps, legacy image
   projection, cleanup, and workflow switching.
-- `packages/litegraph/src/LGraphNode.widgetOrder.test.ts`: named/positional
+- `src/workbench/utils/LGraphNode.widgetOrder.test.ts`: named/positional
   restoration and reorder behavior.
-- `packages/litegraph/src/subgraph/SubgraphWidgetPromotion.test.ts`: store-backed
+- `src/core/graph/subgraph/SubgraphWidgetPromotion.test.ts`: store-backed
   promoted values and preview-exposure round trips.
 - `src/stores/previewExposureStore.test.ts`: graph isolation and root cleanup.
 
