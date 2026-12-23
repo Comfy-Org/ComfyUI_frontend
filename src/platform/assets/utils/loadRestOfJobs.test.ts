@@ -11,6 +11,7 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { api } from '@/scripts/api'
 import { WrappedList } from '@/utils/pagedList'
+import type { PagedList } from '@/utils/pagedList'
 
 vi.mock(import('@/scripts/api'))
 
@@ -113,9 +114,8 @@ describe('loadRestOfJobs', () => {
     expect(fileIds(await loading)).toEqual([['first', 'second']])
   })
 
-  it('gives up when every page it asks for is interrupted', async () => {
-    const { list, loadLastJob } = await listSplitJob()
-    let interruptionsLeft = 50
+  function interruptPages(list: PagedList<AssetItem>, times: number) {
+    let interruptionsLeft = times
     fetchApi.mockImplementation((_, options) => {
       if (interruptionsLeft-- === 0) return Promise.resolve(secondPage())
       void list.invalidate([newerJob.id])
@@ -125,6 +125,18 @@ describe('loadRestOfJobs', () => {
         ),
       )
     })
+  }
+
+  it('returns the whole job while a large deletion keeps interrupting it', async () => {
+    const { list, loadLastJob } = await listSplitJob()
+    interruptPages(list, 50)
+
+    expect(fileIds(await loadLastJob())).toEqual([['first', 'second']])
+  })
+
+  it('gives up when the interruptions do not end', async () => {
+    const { list, loadLastJob } = await listSplitJob()
+    interruptPages(list, 5000)
 
     expect(await loadLastJob()).toBeUndefined()
   })
