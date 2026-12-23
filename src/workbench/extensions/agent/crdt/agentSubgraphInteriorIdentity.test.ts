@@ -83,10 +83,10 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
   return serialized as unknown as WorkflowJSON
 }
 
-function start(types?: [string, string]) {
+function start(types?: [string, string], catalog: WidgetCatalog = CATALOG) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(types), CATALOG)
+  const hostDoc = mint(workflow(types), catalog)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
@@ -557,5 +557,14 @@ describe('subgraph interior identity on reopen', () => {
     send()
     expect(state.subgraph.nodes).toHaveLength(2)
     expect(prompt.widgets?.find((w) => w.name === 'value')?.value).toBe(11)
+  })
+  it('pairs a stamped uncatalogued node whose preview sits ahead of its saved widget', () => {
+    const state = start(['prompt', 'prompt'], { types: {} })
+    const prompt = byValue(state, 1)
+    mountPreview(prompt, 0)
+    stamp(state, '7')
+    // DBG
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
   })
 })
