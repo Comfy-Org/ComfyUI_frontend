@@ -1,14 +1,19 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
-import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
+import type {
+  AgentCanvasStaleCause,
+  AgentCrdtStatus,
+} from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import { documentMayHaveMissedFrames } from '@/workbench/extensions/agent/crdt/unfollowedDocuments'
 import type { DraftSnapshot } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { TurnTab } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -33,13 +38,25 @@ interface AgentWorkflowContextOptions {
   crdtStatus: () => WorkflowContextCrdtStatus
 }
 
+/** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
+export function workflowsHoldingNode(
+  workflows: readonly ComfyWorkflow[],
+  graphId: string,
+  nodeId: NodeId,
+): ComfyWorkflow[] {
+  return workflows.filter(({ graph }) => {
+    const owning = graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
+    return owning ? findNodeInHierarchy(owning, nodeId) !== null : false
+  })
+}
+
 /**
  * Resolves the workflow an Agent turn targets and the context sent with it.
  */
 export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
-  crdtStatus
+  crdtStatus,
 }: AgentWorkflowContextOptions) {
   const agentPanelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
@@ -54,10 +71,10 @@ export function useAgentWorkflowContext({
     if (origin === undefined) return selectedTarget.value ?? undefined
     if (origin.tabInstanceId !== undefined)
       return workflowStore.openWorkflows.find(
-        (workflow) => workflow.instanceId === origin.tabInstanceId
+        (workflow) => workflow.instanceId === origin.tabInstanceId,
       )
     return workflowStore.openWorkflows.find(
-      (workflow) => workflow.path === origin.tabPath
+      (workflow) => workflow.path === origin.tabPath,
     )
   }
 
@@ -69,7 +86,7 @@ export function useAgentWorkflowContext({
     const pinned = {
       tabPath: target.path,
       tabInstanceId: target.instanceId,
-      boundIdAtSend: bindingStore.workflowIdFor(target.path)
+      boundIdAtSend: bindingStore.workflowIdFor(target.path),
     }
     return id === undefined
       ? { ...pinned, canMint: target.isTemporary }
@@ -100,20 +117,38 @@ export function useAgentWorkflowContext({
         failure_kind: 'bad_state',
         feature_area: 'agent',
         operation: 'send',
-        stale_cause: status.canvasStaleCause ?? 'unknown',
+        stale_cause: canvasStaleCauseFor(workflowId) ?? 'unknown',
         stale_terminal: status.terminal ?? 'none',
-        outcome: 'withheld'
+        outcome: 'withheld',
       },
-      context: { workflowId }
+      context: { workflowId },
     })
   }
 
+  function boundCanvasMayBeStale(documentId: string): boolean {
+    return boundWorkflowId() === documentId && crdtStatus().canvasMayBeStale
+  }
+
+  /**
+   * Whether the tab showing `documentId` may hold an older graph than the
+   * document: the bound follower says so, or this page stopped following that
+   * document and has not caught it up since (a chat switch rebinds the
+   * follower, but the tab keeps the old canvas).
+   */
   function canvasMissedDocumentFrames(documentId: string | undefined): boolean {
     return (
       documentId !== undefined &&
-      boundWorkflowId() === documentId &&
-      crdtStatus().canvasMayBeStale
+      (boundCanvasMayBeStale(documentId) ||
+        documentMayHaveMissedFrames(documentId))
     )
+  }
+
+  function canvasStaleCauseFor(
+    documentId: string | undefined,
+  ): AgentCanvasStaleCause {
+    if (documentId === undefined) return null
+    if (boundCanvasMayBeStale(documentId)) return crdtStatus().canvasStaleCause
+    return documentMayHaveMissedFrames(documentId) ? 'tab_inactive' : null
   }
 
   function draft(origin?: TurnOrigin): DraftSnapshot | undefined {
@@ -142,13 +177,20 @@ export function useAgentWorkflowContext({
     return id === undefined ? null : toRootGraphId(id)
   }
 
+  function openWorkflowsHoldingNode(
+    graphId: string,
+    nodeId: NodeId,
+  ): ComfyWorkflow[] {
+    return workflowsHoldingNode(workflowStore.openWorkflows, graphId, nodeId)
+  }
+
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
     return bindingStore.workflowIdForGraph(rootGraph) ?? null
   }
 
   function tabAt(
     path: string | undefined,
-    status: 'guessed' | 'known'
+    status: 'guessed' | 'known',
   ): TurnTab {
     const workflow =
       path === undefined ? undefined : workflowStore.getWorkflowByPath(path)
@@ -160,19 +202,19 @@ export function useAgentWorkflowContext({
   function turnTab(): TurnTab {
     if (detached.value)
       return {
-        status: agentPanelStore.canRestoreWorkflow ? 'unknown' : 'none'
+        status: agentPanelStore.canRestoreWorkflow ? 'unknown' : 'none',
       }
     const bound = boundWorkflowId()
     const context = turnContext()
     if (bound === null)
       return tabAt(
         context?.id === undefined ? undefined : context.tabPath,
-        'guessed'
+        'guessed',
       )
     return tabAt(
       bindingStore.tabPathFor(bound) ??
         (context?.id === bound ? context.tabPath : undefined),
-      'known'
+      'known',
     )
   }
 
@@ -184,7 +226,7 @@ export function useAgentWorkflowContext({
       return tabAt(
         bindingStore.tabPathFor(workflowId) ??
           (context?.id === workflowId ? context.tabPath : undefined),
-        'known'
+        'known',
       )
     return tabAt(context?.tabPath, 'guessed')
   }
@@ -197,9 +239,11 @@ export function useAgentWorkflowContext({
     draft,
     canvasFor,
     canvasMissedDocumentFrames,
+    canvasStaleCauseFor,
     boundRootGraphId,
     visibleWorkflowIdFor,
+    openWorkflowsHoldingNode,
     turnTab,
-    turnTabFor
+    turnTabFor,
   }
 }

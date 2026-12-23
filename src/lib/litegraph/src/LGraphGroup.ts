@@ -1,54 +1,55 @@
+import { GROUP_RESIZE_REACH } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { LGraph, LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { setGroupBoundsLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
-import { toSelectableKey } from '@/core/selection/selectionState'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { GroupId } from '@comfyorg/graph-model/groupId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
-import {
-  hexToRgb,
-  luminance,
-  readableTextColor
-} from '@comfyorg/shared-frontend-utils/colorUtil'
-
-import { canvasClass } from './canvas/canvasClassAccess'
-import { colorMenuEntries } from './canvas/colorMenuEntries'
-import { GROUP_RESIZE_REACH } from '@comfyorg/graph-model/arrange/cornerResize'
-import { LGraphNode } from './LGraphNode'
-import { strokeShape } from './draw'
-import { createMutationView } from './infrastructure/createMutationView'
-import {
-  defineAbsorbingBuffer,
-  defineGuardedCollection
-} from './infrastructure/externalWriteGuards'
 import type {
   ColorOption,
   IColorable,
   IPinnable,
-  Positionable
+  Positionable,
 } from '@comfyorg/graph-model/interfaces'
+import type { ISerialisedGroup } from '@comfyorg/graph-model/serialisation'
+import {
+  hexToRgb,
+  luminance,
+  readableTextColor,
+} from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
   PointTuple as Point,
   Rect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { IContextMenuValue } from './types/contextMenu'
-import { LiteGraph } from './litegraphInstance'
-import { Rectangle } from './infrastructure/Rectangle'
+
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
+import { setGroupBoundsLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+
+import { canvasClass } from './canvas/canvasClassAccess'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
+import { strokeShape } from './draw'
+import { createMutationView } from './infrastructure/createMutationView'
 import {
-  containsCentre,
+  defineAbsorbingBuffer,
+  defineGuardedCollection,
+} from './infrastructure/externalWriteGuards'
+import { Rectangle } from './infrastructure/Rectangle'
+import { LGraphNode } from './LGraphNode'
+import { LiteGraph } from './litegraphInstance'
+import {
+  containsCenter,
   containsRect,
   createBounds,
   expandRectToGrid,
   isInRect,
   isInRectangle,
   isPointInRect,
-  snapPoint
+  snapPoint,
 } from './measure'
-import type { ISerialisedGroup } from '@comfyorg/graph-model/serialisation'
+import type { IContextMenuValue } from './types/contextMenu'
 
 export interface IGraphGroupFlags extends Record<string, unknown> {
   pinned?: true
@@ -62,7 +63,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   static defaultColour = '#335'
   /**
    * Background luminance (0-255) below which the title text is lightened for
-   * readability. Most colours keep title text in the same family as the
+   * readability. Most colors keep title text in the same family as the
    * background even at low contrast; only very dark/black-ish backgrounds
    * are adjusted.
    */
@@ -77,7 +78,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     10,
     10,
     LGraphGroup.minWidth,
-    LGraphGroup.minHeight
+    LGraphGroup.minHeight,
   )
   /** @deprecated See {@link _children} */
   _nodes: LGraphNode[] = []
@@ -107,20 +108,20 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     return this.graph ? graphScopeOf(this.graph) : undefined
   }
 
-  /** Background colour last used to compute {@link _titleTextColor} */
+  /** Background color last used to compute {@link _titleTextColor} */
   _lastTitleBgColor?: string
-  /** Title text colour, cached until the background colour changes */
+  /** Title text color, cached until the background color changes */
   _titleTextColor: string = LGraphGroup.defaultColour
 
   readonly _pos: Point = createMutationView(this.bounds.pos, {
     synchronize: () => this.syncBoundsFromStore(),
     commit: () => this.commitBounds(),
-    observe: this.bounds
+    observe: this.bounds,
   })
   readonly _size: Size = createMutationView(this.bounds.size, {
     synchronize: () => this.syncBoundsFromStore(),
     commit: () => this.commitBounds(),
-    observe: this.bounds
+    observe: this.bounds,
   })
   readonly _bounding = createMutationView(this.bounds, {
     synchronize: () => this.syncBoundsFromStore(),
@@ -129,7 +130,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       if (property === 'pos') return this._pos
       if (property === 'size') return this._size
       return value
-    }
+    },
   })
 
   constructor(title?: string, id?: GroupId) {
@@ -143,7 +144,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       if (reported) return
       reported = true
       console.warn(
-        `[LGraphGroup] rejected ${key} assignment (${typeof value}); kept the existing value`
+        `[LGraphGroup] rejected ${key} assignment (${typeof value}); kept the existing value`,
       )
     }
 
@@ -158,7 +159,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       (coords) => {
         this.pos = [coords[0], coords[1]]
       },
-      onRefused
+      onRefused,
     )
     defineAbsorbingBuffer(
       this,
@@ -167,7 +168,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       (coords) => {
         this.setBounds(this._pos[0], this._pos[1], coords[0], coords[1])
       },
-      onRefused
+      onRefused,
     )
 
     defineGuardedCollection(
@@ -175,7 +176,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       '_nodes',
       (value): value is LGraphNode[] =>
         Array.isArray(value) && value.every((n) => n instanceof LGraphNode),
-      onRefused
+      onRefused,
     )
     defineGuardedCollection(
       this,
@@ -184,9 +185,9 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
         value instanceof Set &&
         [...value].every(
           (item: unknown) =>
-            typeof (item as Positionable | undefined)?.move === 'function'
+            typeof (item as Positionable | undefined)?.move === 'function',
         ),
-      onRefused
+      onRefused,
     )
   }
 
@@ -203,7 +204,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   getColorOption(): ColorOption | null {
     return (
       Object.values(canvasClass.node_colors).find(
-        (colorOption) => colorOption.groupcolor === this.color
+        (colorOption) => colorOption.groupcolor === this.color,
       ) ?? null
     )
   }
@@ -227,7 +228,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       this._pos[0],
       this._pos[1],
       Math.max(LGraphGroup.minWidth, v[0]),
-      Math.max(LGraphGroup.minHeight, v[1])
+      Math.max(LGraphGroup.minHeight, v[1]),
     )
   }
 
@@ -312,7 +313,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       title: this.title,
       bounding: [...b],
       color: this.color,
-      flags: this.flags
+      flags: this.flags,
     }
   }
 
@@ -322,13 +323,17 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    * @param ctx
    */
   draw(graphCanvas: LGraphCanvas, ctx: CanvasRenderingContext2D): void {
-    const { padding, resizeLength, defaultColour, darkBgLuminanceThreshold } =
-      LGraphGroup
+    const {
+      padding,
+      resizeLength,
+      defaultColour: defaultColor,
+      darkBgLuminanceThreshold,
+    } = LGraphGroup
     const font_size = LiteGraph.GROUP_TEXT_SIZE
 
     const [x, y] = this._pos
     const [width, height] = this._size
-    const color = this.color || defaultColour
+    const color = this.color || defaultColor
 
     if (this._lastTitleBgColor !== color) {
       this._lastTitleBgColor = color
@@ -371,14 +376,14 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.fillText(
       this.title + (this.pinned ? '📌' : ''),
       x + font_size / 2,
-      y + LiteGraph.NODE_TITLE_HEIGHT / 2 + 1
+      y + LiteGraph.NODE_TITLE_HEIGHT / 2 + 1,
     )
     ctx.textBaseline = 'alphabetic'
 
     if (LiteGraph.highlight_selected_group && this.selected) {
       strokeShape(ctx, this._bounding, {
         title_height: this.titleHeight,
-        padding
+        padding,
       })
     }
   }
@@ -421,7 +426,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    */
   recomputeInsideNodes(
     maxDepth: number = 100,
-    visited: Set<GroupId> = new Set()
+    visited: Set<GroupId> = new Set(),
   ): void {
     if (!this.graph) throw new NullGraphError()
     if (maxDepth <= 0 || visited.has(this.id)) return
@@ -433,15 +438,15 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     this._nodes.length = 0
     children.clear()
 
-    // Move nodes we overlap the centre point of
+    // Move nodes we overlap the center point of
     for (const node of nodes) {
-      if (containsCentre(this._bounding, node.boundingRect)) {
+      if (containsCenter(this._bounding, node.boundingRect)) {
         this._nodes.push(node)
         children.add(node)
       }
     }
 
-    // Move reroutes we overlap the centre point of
+    // Move reroutes we overlap the center point of
     for (const reroute of reroutes.values()) {
       if (isPointInRect(reroute.pos, this._bounding)) children.add(reroute)
     }
@@ -484,7 +489,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       boundingBox[0],
       boundingBox[1] - this.titleHeight,
       boundingBox[2],
-      boundingBox[3] + this.titleHeight
+      boundingBox[3] + this.titleHeight,
     ]
 
     const snapTo = LiteGraph.alwaysSnapToGrid
@@ -520,7 +525,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           if (this.pinned) this.unpin()
           else this.pin()
           this.setDirtyCanvas(false, true)
-        }
+        },
       },
       null,
       { content: 'Title', callback: canvasClass.onShowPropertyEditor },
@@ -532,19 +537,19 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           callback: (choice?: string | IContextMenuValue<string | null>) => {
             if (typeof choice !== 'object') return
             this.setColorOption(
-              choice.value ? canvasClass.node_colors[choice.value] : null
+              choice.value ? canvasClass.node_colors[choice.value] : null,
             )
             this.setDirtyCanvas(true, true)
-          }
-        }
+          },
+        },
       },
       {
         content: 'Font size',
         property: 'font_size',
-        callback: canvasClass.onShowPropertyEditor
+        callback: canvasClass.onShowPropertyEditor,
       },
       null,
-      { content: 'Remove', callback: canvasClass.onMenuNodeRemove }
+      { content: 'Remove', callback: canvasClass.onMenuNodeRemove },
     ]
   }
 

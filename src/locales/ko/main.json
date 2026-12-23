@@ -41,6 +41,7 @@
       "label": "자동 충전 켜기",
       "limit": "월간 한도",
       "limitHint": "여기에서 설정할 수 있는 최대 금액: 월 {max}.",
+      "limitIncludesTax": "월 한도에는 세금이 포함됩니다. 세전 가격에 해당하는 크레딧을 받습니다.",
       "limitOff": "월 최대 {max}까지이며, 이는 최대 한도입니다. 더 낮은 한도를 설정하려면 켜세요.",
       "manage": "관리",
       "target": "다음까지 충전",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "크레딧이 추가되었습니다. 다시 시도하려면 결제에서 자동 충전을 설정하세요.",
+      "consentChanged": "크레딧이 추가되었습니다. 결제 과정에서 설정, 카드 또는 지출 한도가 변경되었기 때문에 자동 충전을 켜지 않았습니다.",
       "title": "자동 충전이 활성화되지 않았습니다"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "청구된 금액은 없습니다. 다시 시도하세요.",
+      "enrollment": "청구된 금액이 없습니다. 다시 시도하거나 자동 충전을 해제하여 크레딧만 구매하세요.",
       "title": "결제 페이지를 열 수 없습니다"
     },
     "choosePlan": "요금제 선택",
@@ -109,12 +112,20 @@
       "amount": "금액",
       "body": "결제가 완료되는 즉시 이 워크스페이스에 크레딧이 추가됩니다.",
       "credits": "크레딧",
+      "estimatedTax": "예상 세금",
       "reopen": "결제 다시 열기",
+      "subtotal": "소계",
+      "taxNote": "세금은 청구지 주소에 따라 달라집니다. Stripe에서 결제 전에 정확한 금액을 표시합니다.",
+      "taxShownOnStripe": "Stripe에 표시됨",
       "title": "새 탭에서 결제가 열렸습니다",
-      "titleBrowser": "브라우저에서 결제가 열렸습니다"
+      "titleBrowser": "브라우저에서 결제가 열렸습니다",
+      "topUpCredits": "크레딧 충전",
+      "totalDue": "총 결제 금액",
+      "totalPlusTax": "{amount} + 세금"
     },
     "opening": "여는 중…",
     "paidAtCheckout": "결제 시 {amount} 결제",
+    "paymentUnverified": "이 결제를 확인할 수 없습니다. 다시 결제하기 전에 Billing을 확인하세요.",
     "planLine": {
       "ended": "크레딧을 구매해도 요금제가 다시 시작되지는 않습니다.",
       "ended_sales_managed": "크레딧을 구매해도 요금제가 다시 시작되지는 않습니다. 갱신하려면 영업팀에 문의하세요.",
@@ -128,11 +139,13 @@
       "no_plan": "Cloud에서 워크플로를 실행하려면 Cloud 요금제가 필요합니다."
     },
     "plansOpenFailed": "요금제를 열 수 없습니다. 다시 시도하세요.",
+    "plusTaxAtCheckout": "결제 시 {amount} 및 세금",
     "processing": {
       "body": "다시 결제할 필요가 없습니다.",
       "title": "{amount} 결제가 아직 처리 중입니다",
       "titleNoAmount": "결제가 아직 처리 중입니다"
     },
+    "purchaseReplaced": "더 새로운 결제가 이 결제를 대체했습니다. 계속하기 전에 충전 내용을 검토하세요.",
     "purchasesPaused": {
       "body": "나중에 다시 시도하거나 {support}.",
       "title": "현재 크레딧을 구매할 수 없습니다"
@@ -156,7 +169,6 @@
   "agent": {
     "addFromAssets": "에셋 패널에서 에셋 드래그",
     "addNodesFromGraph": "그래프의 노드 언급",
-    "addSkill": "스킬 추가",
     "addToPrompt": "프롬프트에 추가",
     "agentCostNotice": "Comfy Agent는 워크스페이스 크레딧을 사용합니다. 비용은 모델과 요청에 따라 달라집니다.",
     "agentCostNoticeLabel": "에이전트 비용 안내",
@@ -190,6 +202,7 @@
     "attachmentNamesOverflow": "{names} 외 {count}개",
     "attachmentTooLarge": "{name}의 크기가 {limit}보다 큽니다",
     "attachmentTypeNotAccepted": "{name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다 | {name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다",
+    "attachmentUnreadable": "{name}을(를) 읽을 수 없습니다. 기기에 저장한 후 다시 첨부하세요.",
     "attachmentUnsupportedType": "{name}은(는) 에이전트가 허용하는 파일 형식이 아닙니다. 제거한 후 다른 파일을 시도하세요.",
     "attachmentUploadFailed": "{name}을(를) 업로드할 수 없습니다",
     "attachmentsAlreadyAdded": "{name}은(는) 이미 에셋 트레이에 있습니다 | 중복 에셋 {count}개 건너뜀",
@@ -197,6 +210,9 @@
     "backToPreviousChat": "이전 채팅으로 돌아가기",
     "backToSkills": "스킬로 돌아가기",
     "beta": "베타",
+    "builtinSkillsDetailPrompt": "스킬 위에 마우스를 올리거나 포커스를 맞추면 기능을 확인할 수 있습니다.",
+    "builtinSkillsHeading": "에이전트에 기본으로 포함된 기능",
+    "builtinSkillsNote": "에이전트에 내장된 스킬입니다. 요청에 맞으면 에이전트가 하나를 선택하며, 작성기에서 {command}을 입력하여 직접 사용할 수도 있습니다.",
     "canvasIsEmptyAfterTurn": "이 캔버스는 비어 있습니다 — 아무것도 추가되지 않았습니다. 아직 실행, 저장 또는 내보낼 항목이 없습니다.",
     "canvasNotReadyForSend": "이 탭의 캔버스가 아직 준비되지 않아 메시지가 전송되지 않았습니다. 잠시 후 다시 시도하세요.",
     "chatOptions": "채팅 옵션",
@@ -245,6 +261,9 @@
     "copyMarkdown": "markdown으로 복사",
     "copyTable": "표 복사",
     "copyUnavailable": "이 버전에서는 현재 대화만 복사할 수 있습니다",
+    "createSkillPrompt": "다음과 같은 스킬 만들기: ",
+    "createSkillWithAgent": "에이전트로 스킬 만들기",
+    "createWithAgent": "에이전트로 만들기",
     "creditTransitionNotice": "무료 에이전트 크레딧을 모두 사용했습니다. 이후 에이전트 활동에는 유료 크레딧을 포함할 수 있는 워크스페이스 크레딧이 사용됩니다.",
     "creditsUsed": "에이전트가 크레딧 {credits}개를 사용했습니다 | 에이전트가 크레딧 {credits}개를 사용했습니다",
     "delete": "삭제",
@@ -278,6 +297,7 @@
     "dismiss": "닫기",
     "downloadAssets": "에셋 다운로드",
     "dragAndDropAssets": "여기에 에셋을 끌어다 놓으세요",
+    "editManually": "수동으로 편집",
     "editRejected": {
       "generic": "편집이 거부되어 저장되지 않았습니다. 캔버스에 계속 표시되면 워크플로를 새로고침하세요.",
       "genericPartial": "편집이 거부되어 저장되지 않았지만, 일부 이전 편집은 저장되었습니다. 캔버스에 거부된 부분이 계속 표시되면 워크플로를 새로고침하세요.",
@@ -296,7 +316,9 @@
       "withReasonTarget": "{notice} 거부됨: {target}"
     },
     "editSkill": "스킬 편집",
+    "editSkillPrompt": "스킬 {skill}을 다음과 같이 업데이트: ",
     "editWhileWorking": "작업 중에도 계속 편집할 수 있습니다",
+    "editWithAgent": "에이전트로 편집",
     "entryButton": "에이전트",
     "entryFailed": "에이전트를 사용할 수 없음",
     "entryFailedReason": "ComfyUI에서 에이전트를 시작할 수 없습니다: {reason}",
@@ -353,13 +375,18 @@
     "greetingQuestion": "무엇을 만들고 싶으신가요?",
     "helpful": "도움됨",
     "history": "채팅 기록",
-    "historyCurrent": "현재",
-    "historyEarlier": "이전",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyEmpty": "아직 대화가 없습니다",
     "historyIncomplete": "일부 채팅을 불러올 수 없습니다. 불러올 수 있는 채팅만 표시합니다.",
     "historyOpenFailed": "열 수 없습니다. 다시 시도하려면 이 채팅을 선택하세요.",
-    "historyToday": "오늘",
-    "historyYesterday": "어제",
+    "historyRecent": "최근",
+    "historyTimeDays": "{count}일",
+    "historyTimeHours": "{count}시간",
+    "historyTimeMinutes": "{count}분",
+    "historyTimeMonths": "{count}개월",
+    "historyTimeWeeks": "{count}주",
+    "historyTimeYears": "{count}년",
+    "historyUntitledWorkflow": "제목 없는 워크플로",
     "latest": "최신",
     "loadFailed": "에이전트 패널을 불러오지 못했습니다.",
     "loadingWorkflowChats": "{workflowName}의 채팅을 불러오는 중",
@@ -391,7 +418,6 @@
     "noNodesToMention": "이 워크플로에 노드가 없습니다",
     "noNodesToReference": "참조할 수 있는 노드가 없습니다",
     "noSkillsFound": "스킬을 찾을 수 없습니다",
-    "noSkillsHint": "계속 반복하는 선호 사항을 에이전트에게 가르치려면 하나를 추가하세요.",
     "noSkillsYet": "아직 스킬 없음",
     "noWorkflowsToReference": "참조할 수 있는 워크플로가 없습니다",
     "nodeAsk": {
@@ -562,16 +588,12 @@
     "showTarget": "대상 표시",
     "showTargetWorkflow": "대상 워크플로 표시: {workflowName}",
     "skillDraftChanges": "초안 변경 사항",
-    "skillDraftNote": "초안 · 이 기기에만 저장됨",
-    "skillDrafts": "초안",
     "skillInstructions": "지침",
     "skillInstructionsPlaceholder": "이 스킬이 로드된 후 에이전트가 따르는 지침입니다.",
-    "skillLimitHint": "이 스킬을 추가할 공간을 확보하려면 스킬을 삭제하세요.",
-    "skillLimitTitle": "한도에 도달했습니다",
+    "skillLimitHint": "짧게 줄이거나 다른 스킬을 삭제하여 공간을 확보하세요.",
+    "skillLimitTitle": "이 변경 사항은 저장할 수 없습니다",
     "skillName": "이름",
-    "skillNameHint": "문자, 숫자, '.', '_' 및 '-'를 사용할 수 있습니다. 에이전트는 이 이름으로 스킬을 불러옵니다.",
     "skillNameLocked": "이름은 변경할 수 없습니다. 이름을 바꾸려면 이 스킬을 삭제한 후 다시 추가하세요.",
-    "skillNamePlaceholder": "예: my-render-defaults",
     "skillNotAvailable": "사용할 수 없음",
     "skillOptions": "{name} 옵션",
     "skillSize": "{bytes}바이트",
@@ -579,6 +601,8 @@
     "skillWhenToUseHint": "이 스킬을 불러올 시점을 한 줄로 작성하세요. 스킬 사용 여부와 관계없이 모든 프롬프트에 포함되므로 짧게 유지하세요.",
     "skillWhenToUsePlaceholder": "사용자가 업스케일링에 관해 물어볼 때 불러오기",
     "skills": "스킬",
+    "skillsEmptyBody": "스킬은 요청에 맞을 때 에이전트가 따르는 지침입니다. 원하는 내용을 설명하면 에이전트가 스킬을 만들어 드립니다.",
+    "skillsEmptyTitle": "에이전트에게 작업 방식을 알려주세요",
     "skillsLoadError": "스킬을 불러올 수 없습니다. 다시 시도하세요.",
     "skillsLoading": "스킬 로드 중…",
     "skillsUnavailable": "현재 스킬을 사용할 수 없습니다.",
@@ -652,9 +676,9 @@
     "turnWaitStarting": "시작 대기 중…",
     "typeToSearch": "입력하여 검색",
     "unavailableWorkflowReference": "{name} (사용할 수 없음)",
+    "unknownNodeInstance": "이 노드 인스턴스를 식별할 수 없습니다. 해당 하위 그래프로 다시 들어가 선택하세요.",
     "unsavedWorkflow": "저장되지 않음",
     "untitledChat": "제목 없음",
-    "untitledSkill": "제목 없는 스킬",
     "updatingGraph": "에이전트가 그래프를 업데이트하고 있습니다",
     "uploading": "업로드 중",
     "uploadingAttachments": "첨부 파일 {count}개 업로드 중 | 첨부 파일 {count}개 업로드 중",
@@ -840,7 +864,6 @@
     "missingModelImportUnknownType": "다른 모델 유형",
     "missingModelImportWillReplace": "이 가져오기는 다음에서 {model}(을)를 대체합니다:",
     "modelAssociatedWithLink": "제공하신 링크와 연결된 모델:",
-    "modelAvailableInAllProjects": "이 워크스페이스의 모든 프로젝트에서 사용 가능",
     "modelInfo": {
       "addBaseModel": "베이스 모델 추가...",
       "addTag": "태그 추가...",
@@ -870,6 +893,7 @@
     },
     "modelName": "모델 이름",
     "modelNamePlaceholder": "이 모델의 이름을 입력하세요",
+    "modelPrivateToProject": "이 모델은 본인만, 그리고 이 프로젝트에서만 사용할 수 있습니다",
     "modelTypeNotAddable": "이 모델 유형은 모델 라이브러리에서 캔버스에 추가할 수 없습니다. 해당 모델을 불러오는 노드를 추가한 다음 այնտեղ에서 모델을 선택하세요.",
     "modelTypeSelectorLabel": "모델 유형은 무엇인가요?",
     "modelTypeSelectorPlaceholder": "모델 유형 선택",
@@ -927,6 +951,38 @@
     "uploadingModel": "모델 가져오는 중...",
     "useDisabledNoProvider": "이 모델 유형은 아직 지원되지 않습니다"
   },
+  "assetDetails": {
+    "asNewNode": "새 {nodeType} 노드로",
+    "assetDetails": "에셋 세부 정보",
+    "controls": "컨트롤",
+    "copyFileName": "파일 이름 복사",
+    "createdOn": "생성일 {date}",
+    "details": "세부 정보",
+    "duration": "길이",
+    "fileFacts": "파일 정보",
+    "filmstrip": "이 목록의 에셋",
+    "fit": "맞춤",
+    "fps": "{fps} fps",
+    "frameRate": "프레임 속도",
+    "frames": "프레임",
+    "insertIntoWorkflow": "워크플로에 삽입",
+    "intoSelectedNode": "선택한 노드에",
+    "kind": {
+      "audio": "오디오",
+      "file": "파일",
+      "image": "이미지",
+      "model": "3D 모델",
+      "text": "텍스트",
+      "video": "비디오"
+    },
+    "loadMoreLookFurther": "에셋 더 찾기",
+    "loadMoreRetry": "에셋을 더 불러올 수 없습니다. 다시 시도하세요",
+    "loadingMore": "에셋 더 불러오는 중",
+    "openAsWorkflow": "워크플로로 열기",
+    "savedIn": "저장 위치",
+    "zoom": "확대/축소",
+    "zoomLevel": "확대/축소: {level}"
+  },
   "auth": {
     "accountChanged": {
       "detail": "다른 탭 또는 Comfy 사이트에서 {email} 계정으로 로그인하여 이 페이지가 재설정되었습니다.",
@@ -970,6 +1026,7 @@
       "contactSupport": "계정을 삭제하려면 {email}으로 문의해 주세요.",
       "deletedMessage": "로그아웃되었으며 데이터 삭제가 시작되었습니다. 이 계정으로는 다시 로그인할 수 없습니다.",
       "deletedTitle": "계정을 삭제하는 중입니다",
+      "desktopApp": "Desktop 앱에서는 계정을 삭제할 수 없습니다. 웹 브라우저에서 cloud.comfy.org를 열고 로그인한 다음 설정, 계정으로 이동하세요.",
       "emailMismatch": "해당 이메일이 계정과 일치하지 않습니다.",
       "failed": "계정을 삭제할 수 없습니다",
       "irreversible": "이 작업은 되돌릴 수 없습니다.",
@@ -993,7 +1050,7 @@
     },
     "errors": {
       "auth/account-exists-with-different-credential": "이 방법으로 로그인할 수 없습니다. 다른 로그인 옵션을 시도하거나 계속하려면 비밀번호를 재설정하세요.",
-      "auth/cancelled-popup-request": "다른 로그인 창이 이미 열려 있어 이 창은 취소되었습니다. 다시 시도하세요.",
+      "auth/cancelled-popup-request": "다른 로그인 창이 이미 열려 있어 이 창은 취소되었습니다. 다시 시도해 주세요.",
       "auth/email-already-in-use": "이 이메일로 계정을 만들 수 없습니다. 대신 로그인하거나 비밀번호를 재설정해 보세요.",
       "auth/invalid-credential": "로그인 자격 증명이 올바르지 않습니다. 이메일과 비밀번호를 확인하세요. 이전에 Google 또는 GitHub로 로그인한 적이 있다면 해당 방법을 사용하세요.",
       "auth/invalid-email": "유효한 이메일 주소를 입력해 주세요.",
@@ -1072,6 +1129,8 @@
     },
     "showPassword": "비밀번호 표시",
     "signOut": {
+      "cleanupFailed": "로그아웃되었지만 이 브라우저에서 로컬 워크플로 초안을 삭제할 수 없습니다. 이 브라우저를 다른 사람과 공유하기 전에 이 사이트의 데이터를 삭제하세요.",
+      "continueToSignIn": "로그인 계속하기",
       "saveFailed": "\"{workflow}\" 저장에 실패하여 로그아웃이 취소되었습니다.",
       "signOut": "로그아웃",
       "signOutAnyway": "그래도 로그아웃하기",
@@ -1616,6 +1675,7 @@
     "Add Group For Selected Nodes": "선택한 노드 그룹 추가",
     "Add Node": "노드 추가",
     "Add Subgraph to Library": "서브그래프를 라이브러리에 추가",
+    "Advanced Node Search": "고급 노드 검색",
     "Align Selected To": "선택 항목 정렬",
     "Bottom": "아래",
     "Bypass": "실행 건너뛰기",
@@ -1623,11 +1683,15 @@
     "Collapse": "접기",
     "Color": "색상",
     "Colors": "색상",
+    "Connect to Input": "입력에 연결",
+    "Connect to Named Output": "명명된 출력에 연결",
+    "Convert to Named Links": "명명된 링크로 변환",
     "Convert to Subgraph": "서브그래프로 변환",
     "Copy": "복사",
     "Copy (Clipspace)": "복사 (Clipspace)",
     "Copy Image": "이미지 복사",
     "Delete": "삭제",
+    "Disconnect Links": "링크 연결 해제",
     "Distribute Nodes": "노드 배치",
     "Download Images": "이미지 다운로드",
     "Duplicate": "복제",
@@ -1637,15 +1701,19 @@
     "Extensions": "확장 프로그램",
     "FavoriteWidget": "위젯 즐겨찾기",
     "Fit Height": "높이에 맞추기",
+    "Getters": "게터",
+    "Go to Setter": "세터로 이동",
     "Hide Advanced": "고급 옵션 숨기기",
     "Hide Link": "링크 숨기기",
     "Hide Links": "링크 숨기기",
     "Horizontal": "수평",
     "Inputs": "입력",
     "Left": "왼쪽",
+    "Make Setter": "세터 만들기",
     "Manage": "관리",
     "Minimize Node": "노드 최소화",
     "Mode": "모드",
+    "Name Output": "출력 이름 지정",
     "Node Info": "노드 정보",
     "Node Templates": "노드 템플릿",
     "Open Image": "이미지 열기",
@@ -1659,8 +1727,12 @@
     "Properties Panel": "속성 패널",
     "Remove": "제거",
     "Remove Bypass": "우회 제거",
+    "Remove Name": "이름 제거",
+    "Remove Slot": "슬롯 제거",
     "Rename": "이름 변경",
+    "Rename Slot": "슬롯 이름 변경",
     "RenameWidget": "위젯 이름 변경",
+    "Repair": "복구",
     "Resize": "크기 조정",
     "Right": "오른쪽",
     "Run Branch": "분기 실행",
@@ -1909,6 +1981,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "마스크",
     "MESH": "메시",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -1932,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "재타겟팅 작업 ID",
     "RIG_TASK_ID": "리깅 작업 ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -1990,6 +2064,7 @@
     "defaultDeleted": "삭제됨",
     "defaultGone": "워크스페이스 기본값이 삭제되어 멤버는 Comfy Cloud에서 시작합니다.",
     "defaultGoneOwner": "워크스페이스 기본값이 삭제되어 멤버는 Comfy Cloud에서 시작합니다. Workspace default에서 새 기본값을 선택하세요.",
+    "defaultProjectPickGone": "이전 환경을 사용할 수 없어 Comfy Cloud를 기본값으로 사용합니다.",
     "deployCustomNodes": {
       "body": "사용자 지정 노드와 모델을 Comfy Cloud에서 실행하고 워크스페이스의 Run on 아래에 표시되는 사용자 지정 빌드를 만드세요.",
       "pointNodes": "워크플로에 필요한 사용자 지정 또는 비공개 노드 팩 배포",
@@ -2029,7 +2104,19 @@
     "pickFailed": "{deployment}이(가) 실패하여 작업이 실행되지 않습니다. 다시 시작하거나 준비된 배포를 선택하세요.",
     "pickGone": "선택한 배포는 더 이상 존재하지 않습니다.",
     "pickGoneDetail": "이 브라우저는 이제 Comfy Cloud에서 실행됩니다. 배포를 사용하려면 다시 선택하세요.",
+    "pickNeeded": "이 프로젝트에서 워크플로를 실행할 위치를 선택하세요.",
     "pickStopped": "{deployment}이(가) 중지되어 작업이 실행되지 않습니다. 시작하거나 준비된 배포를 선택하세요.",
+    "projectNoDeployments": "이 프로젝트에 사용할 수 있는 배포가 없습니다. 워크스페이스 관리자에게 추가를 요청하세요.",
+    "projectNoTargets": "{project}에는 아직 실행할 위치가 없습니다. 워크스페이스 관리자에게 추가를 요청하세요.",
+    "projectSwitchDialog": {
+      "body": "{project}은(는) 이전 프로젝트와 다른 위치에서 워크플로를 실행합니다. 계속하려면 하나를 선택하세요.",
+      "done": "완료",
+      "gotIt": "알겠습니다",
+      "notNow": "나중에",
+      "placeholder": "실행할 위치 선택",
+      "title": "실행할 위치 선택",
+      "unavailableTitle": "여기에서는 아직 실행할 수 없습니다"
+    },
     "reason": {
       "failed": "{deployment}이(가) 실패했습니다. 여기에서 작업을 실행하려면 다시 시작하세요.",
       "notReady": "{deployment}이(가) 준비되지 않았습니다. 준비되면 선택하세요.",
@@ -2047,6 +2134,8 @@
     "retryLabel": "{deployment} 시작 재시도",
     "runBlocked": {
       "failed": "이 배포에 실패했습니다. 전환하려면 클릭하세요.",
+      "noPick": "이 프로젝트에서 워크플로를 실행할 위치를 선택하세요.",
+      "noTargets": "이 프로젝트에 사용할 수 있는 배포가 없습니다. 워크스페이스 관리자에게 추가를 요청하세요.",
       "notReady": "이 배포는 아직 준비되지 않았습니다. 전환하려면 클릭하세요.",
       "starting": "이 배포가 시작 중입니다. 전환하려면 클릭하세요.",
       "stopped": "이 배포는 중지되었습니다. 전환하려면 클릭하세요."
@@ -2329,6 +2418,13 @@
         "toastMessage": "이 요청은 콘텐츠 검열 시스템에 의해 차단되었습니다. 프롬프트나 입력값을 변경해보세요.",
         "toastTitle": "콘텐츠 차단됨"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "디스크 공간이 부족합니다. 공간을 확보한 후 다시 실행하세요.",
+        "title": "디스크 공간 부족",
+        "toastMessage": "디스크 공간이 부족합니다. 공간을 확보한 후 다시 실행하세요.",
+        "toastTitle": "디스크 공간 부족"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "노드가 실행 중 오류를 발생시켰습니다.",
@@ -2336,12 +2432,26 @@
         "toastMessage": "이 노드는 실행 중 오류를 발생시켰습니다. 입력값을 확인하거나 다른 설정으로 시도해보세요.",
         "toastTitle": "{nodeName} 실패"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "이 실행에 필요한 파일을 찾을 수 없습니다. 파일 경로를 확인하거나 파일을 다시 선택하세요.",
+        "title": "파일을 찾을 수 없음",
+        "toastMessage": "이 실행에 필요한 파일을 찾을 수 없습니다. 파일 경로를 확인하거나 파일을 다시 선택하세요.",
+        "toastTitle": "파일을 찾을 수 없음"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "이 워크플로우가 더 이상 진행되지 않습니다. 다시 실행해보세요.",
         "title": "생성 중단됨",
         "toastMessage": "이 워크플로우가 더 이상 진행되지 않습니다. 다시 실행해보세요.",
         "toastTitle": "생성 중단됨"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "그래픽 카드 또는 해당 드라이버에서 오류를 보고했습니다. GPU 드라이버를 업데이트하고 ComfyUI를 재시작한 후 다시 실행하세요.",
+        "title": "GPU 오류",
+        "toastMessage": "그래픽 카드 또는 해당 드라이버에서 오류를 보고했습니다. GPU 드라이버를 업데이트하고 ComfyUI를 재시작한 후 다시 실행하세요.",
+        "toastTitle": "GPU 오류"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2481,33 @@
         "toastMessage": "워크플로우 실행 전에 프롬프트를 입력하세요.",
         "toastTitle": "프롬프트가 비어 있음"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "VAE 입력이 없습니다. 이 체크포인트에는 VAE가 없습니다. VAE 로더로 하나를 로드하고 연결하세요.",
+        "title": "잘못된 VAE 입력",
+        "toastMessage": "{nodeName}에 VAE 입력이 없습니다.",
+        "toastTitle": "잘못된 VAE 입력"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "워크플로우 요청이 잘못되었습니다. 워크플로우를 확인하고 다시 시도하세요.",
         "title": "잘못된 워크플로우 요청",
         "toastMessage": "워크플로우 요청이 잘못되었습니다. 워크플로우를 확인하고 다시 시도하세요.",
         "toastTitle": "잘못된 워크플로우 요청"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}에서 필요한 모델을 찾을 수 없습니다. 올바른 models 폴더에 모델을 다운로드한 후 다시 실행하세요.",
+        "title": "모델을 찾을 수 없음",
+        "toastMessage": "{nodeName}에서 필요한 모델을 찾을 수 없습니다. 올바른 models 폴더에 모델을 다운로드한 후 다시 실행하세요.",
+        "toastTitle": "모델을 찾을 수 없음"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}에 설치되지 않은 Python 패키지가 필요합니다. 사용자 지정 노드 팩의 요구 사항을 설치한 후 ComfyUI를 다시 시작하세요.",
+        "title": "누락된 Python 패키지",
+        "toastMessage": "{nodeName}에 설치되지 않은 Python 패키지가 필요합니다.",
+        "toastTitle": "누락된 Python 패키지"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2516,47 @@
         "toastMessage": "하나 이상의 필수 모델에 접근할 수 없습니다.",
         "toastTitle": "모델 접근 필요"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "이번 실행에서 ComfyUI의 모델 컴파일러가 실패했습니다. --disable-comfy-compiler 옵션으로 ComfyUI를 시작한 후 다시 실행하세요.",
+        "title": "모델 컴파일러 실패",
+        "toastMessage": "이번 실행에서 ComfyUI의 모델 컴파일러가 실패했습니다. --disable-comfy-compiler 옵션으로 ComfyUI를 시작한 후 다시 실행하세요.",
+        "toastTitle": "모델 컴파일러 실패"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "모델을 다운로드할 수 없습니다. 다시 시도하세요.",
         "title": "모델 다운로드 실패",
         "toastMessage": "모델을 다운로드할 수 없습니다. 다시 시도하세요.",
         "toastTitle": "모델 다운로드 실패"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "모델 파일이 손상되었거나 일부만 다운로드되었습니다. 삭제한 후 다시 다운로드하세요.",
+        "title": "손상된 모델 파일",
+        "toastMessage": "모델 파일이 손상되었거나 일부만 다운로드되었습니다. 삭제한 후 다시 다운로드하세요.",
+        "toastTitle": "손상된 모델 파일"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "이 모델 파일은 로드되었지만 이 노드에 맞는 유형이 아니거나, 이 버전의 ComfyUI에서 지원하지 않습니다. 모델 유형을 확인하거나 ComfyUI와 노드 팩을 업데이트하세요.",
+        "title": "지원되지 않는 모델",
+        "toastMessage": "이 모델 파일은 로드되었지만 이 노드에 맞는 유형이 아니거나, 이 버전의 ComfyUI에서 지원하지 않습니다. 모델 유형을 확인하거나 ComfyUI와 노드 팩을 업데이트하세요.",
+        "toastTitle": "지원되지 않는 모델"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI가 네트워크를 통해 서버에 연결할 수 없습니다. 연결 상태를 확인한 후 다시 실행하세요.",
+        "title": "네트워크 오류",
+        "toastMessage": "ComfyUI가 네트워크를 통해 서버에 연결할 수 없습니다. 연결 상태를 확인한 후 다시 실행하세요.",
+        "toastTitle": "네트워크 오류"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}의 자체 코드에서 버그가 발생했습니다. 노드의 커스텀 노드 팩을 업데이트하거나 작성자에게 오류를 신고하세요.",
+        "title": "노드 오류",
+        "toastMessage": "{nodeName}의 자체 코드에서 버그가 발생했습니다. 커스텀 노드 팩을 업데이트하거나 작성자에게 오류를 신고하세요.",
+        "toastTitle": "노드 오류"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2600,13 @@
         "toastMessage": "실행이 완료되기 전에 요청이 실패했습니다. 다시 시도하세요.",
         "toastTitle": "요청 실패"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "실행이 완료되기 전에 취소되었습니다.",
+        "title": "실행 취소됨",
+        "toastMessage": "실행이 완료되기 전에 취소되었습니다.",
+        "toastTitle": "실행 취소됨"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "실행이 예기치 않게 종료되었습니다. 다시 시도하세요.",
@@ -2447,6 +2620,13 @@
         "title": "실행 시작 실패",
         "toastMessage": "실행을 시작할 수 없습니다. 다시 시도하세요.",
         "toastTitle": "실행 시작 실패"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName}이(가) 배치가 완료된 경우처럼 의도적으로 실행을 중지했습니다.",
+        "title": "노드에 의해 실행 중지됨",
+        "toastMessage": "{nodeName}이(가) 배치가 완료된 경우처럼 의도적으로 실행을 중지했습니다.",
+        "toastTitle": "노드에 의해 실행 중지됨"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2670,13 @@
         "title": "구독 업그레이드 필요",
         "toastMessage": "이 프라이빗 모델을 사용하려면 구독을 업그레이드하세요: {modelNames}.",
         "toastTitle": "구독 업그레이드 필요"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "이 워크플로의 두 부분이 서로 맞지 않습니다. 일반적으로 다른 모델 계열의 모델, LoRA 또는 텍스트 인코더가 원인입니다. 모두 체크포인트와 일치하는지 확인하세요.",
+        "title": "모델이 일치하지 않습니다",
+        "toastMessage": "이 워크플로의 두 부분이 서로 맞지 않습니다. 일반적으로 다른 모델 계열의 모델, LoRA 또는 텍스트 인코더가 원인입니다. 모두 체크포인트와 일치하는지 확인하세요.",
+        "toastTitle": "모델이 일치하지 않습니다"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -2952,6 +3139,7 @@
       "loadPresetFailed": "\"{name}\" 프리셋을 불러오지 못했습니다",
       "overwritePresetMessage": "\"{name}\"이라는 이름의 프리셋이 이미 있습니다. 덮어쓰시겠습니까?",
       "overwritePresetTitle": "프리셋 덮어쓰기",
+      "presetConflict": "프리셋 \"{name}\"은(는) {key}을(를) 둘 이상의 명령에 할당하므로 적용되지 않았습니다. 키 바인딩은 변경되지 않았습니다.",
       "presetDeleted": "프리셋 \"{name}\"이(가) 삭제되었습니다",
       "presetImported": "키 바인딩 프리셋이 가져와졌습니다",
       "presetNamePrompt": "프리셋 이름을 입력하세요",
@@ -2963,6 +3151,7 @@
       "unsavedChangesMessage": "저장하지 않고 전환하면 변경 사항이 사라집니다.",
       "unsavedChangesTo": "{name}에 저장되지 않은 변경 사항"
     },
+    "keybindingResetConflict": "재설정할 수 없습니다: {key}이(가) {command}에 할당되어 있습니다. 덮어쓰려면 {key}을(를) 이 명령에 할당하거나, 먼저 {command}에서 제거하세요.",
     "keybindings": "단축키",
     "learnMore": "더 알아보기",
     "listening": "듣는 중...",
@@ -3091,6 +3280,14 @@
     "resizeFromTopRight": "오른쪽 위 모서리에서 크기 조정",
     "resizeNumberedPreviewHeight": "미리보기 {index} 높이 조절",
     "resizePreviewHeight": "미리보기 높이 조절",
+    "resizeSelectionFromBottom": "아래쪽에서 선택 영역 크기 조절",
+    "resizeSelectionFromBottomLeft": "왼쪽 아래 모서리에서 선택 영역 크기 조절",
+    "resizeSelectionFromBottomRight": "오른쪽 아래 모서리에서 선택 영역 크기 조절",
+    "resizeSelectionFromLeft": "왼쪽에서 선택 영역 크기 조절",
+    "resizeSelectionFromRight": "오른쪽에서 선택 영역 크기 조절",
+    "resizeSelectionFromTop": "위쪽에서 선택 영역 크기 조절",
+    "resizeSelectionFromTopLeft": "왼쪽 위 모서리에서 선택 영역 크기 조절",
+    "resizeSelectionFromTopRight": "오른쪽 위 모서리에서 선택 영역 크기 조절",
     "resizeWidgetHeight": "{name} 높이 조절",
     "restart": "재시작",
     "restore": "복원",
@@ -3226,6 +3423,11 @@
     "focusMode": "집중 모드",
     "hand": "손",
     "hideLinks": "링크 숨기기",
+    "linkVisibility": {
+      "hideAll": "링크: 모두 숨기기",
+      "hideHidden": "링크: 숨겨진 링크 숨기기",
+      "showAll": "링크: 모두 표시"
+    },
     "panMode": "팬 모드",
     "resetView": "보기 재설정",
     "select": "선택",
@@ -3779,7 +3981,10 @@
     },
     "connected": "연결됨: 에이전트가 Comfy MCP를 통해 여기서 워크플로를 실행했습니다.",
     "copyConfig": "복사",
+    "copyInstall": "명령 복사",
     "description": "Claude 또는 Cursor와 같은 AI 에이전트가 Comfy MCP를 통해 이 ComfyUI에서 워크플로를 실행하도록 하세요. 에이전트는 사용자의 컴퓨터에서 실행됩니다.",
+    "desktopInstalled": "Comfy MCP가 이 앱에 설치되었습니다. 추가로 설치할 것은 없습니다.",
+    "desktopInstalling": "이 앱에 Comfy MCP를 설치하는 중…",
     "label": "에이전트",
     "locations": {
       "claudeDesktop": "claude_desktop_config.json에 추가하세요(설정 > 개발자 > 구성 편집). 그런 다음 Claude Desktop을 다시 시작하세요.",
@@ -3957,6 +4162,7 @@
     "searchPlaceholder": "검색",
     "selectVersion": "버전 선택",
     "selected": "선택됨",
+    "someTasksFailed": "{count}개 작업 실패 | {count}개 작업 실패",
     "sort": {
       "created": "최신",
       "downloads": "가장 인기 있는",
@@ -3971,7 +4177,9 @@
       "flagged": "검토 대상",
       "importFailed": "설치 오류",
       "pending": "대기 중",
-      "unknown": "알 수 없음"
+      "unknown": "알 수 없음",
+      "verified": "검증됨",
+      "verifiedTooltip": "검증됨: 레지스트리에서 활성 상태이며 이 환경에서는 충돌 없음"
     },
     "survey": {
       "error": "설문조사를 불러올 수 없습니다. 나중에 다시 시도해 주세요.",
@@ -4096,6 +4304,7 @@
     "deletionUnsupported": "에셋이 활성화되어 있지만 서버가 삭제를 지원하지 않습니다",
     "failedToCreateNode": "노드 생성에 실패했습니다",
     "failedToExportWorkflow": "워크플로우 내보내기에 실패했습니다",
+    "fileSetOnSelectedNode": "선택한 {nodeType} 노드에 파일 설정됨",
     "jobIdToast": {
       "copied": "복사됨",
       "error": "오류",
@@ -4104,6 +4313,7 @@
     },
     "jobsDeleted": "작업 {n} / {total}개가 삭제되었습니다",
     "noJobIdFound": "이 에셋에 대한 작업 ID를 찾을 수 없습니다",
+    "noLoaderNodeSelected": "먼저 캔버스에서 {nodeType} 노드 하나를 선택하세요",
     "noWorkflowDataFound": "이 에셋에서 워크플로우 데이터를 찾을 수 없습니다",
     "nodeAddedToWorkflow": "{nodeType} 노드가 워크플로우에 추가되었습니다",
     "nodeTypeNotFound": "{nodeType} 노드 유형을 찾을 수 없습니다",
@@ -4137,6 +4347,7 @@
   },
   "menu": {
     "autoQueue": "자동 실행 대기열",
+    "backHome": "홈으로 돌아가기",
     "batchCount": "배치 수",
     "batchCountTooltip": "워크플로 작업을 실행 대기열에 반복 추가할 횟수",
     "clear": "워크플로 비우기",
@@ -4177,6 +4388,7 @@
     "Bottom Panel": "하단 패널",
     "Browse Templates": "템플릿 탐색",
     "Bypass/Unbypass Selected Nodes": "선택한 노드 우회/우회 해제",
+    "Canvas Cycle Link Visibility": "캔버스 링크 표시 상태 순환",
     "Canvas Performance": "캔버스 성능",
     "Canvas Toggle Lock": "캔버스 토글 잠금",
     "Check for Custom Node Updates": "커스텀 노드 업데이트 확인",
@@ -4191,7 +4403,9 @@
     "ComfyUI Forum": "ComfyUI 포럼",
     "ComfyUI Issues": "ComfyUI 이슈 페이지",
     "Contact Support": "고객 지원 문의",
+    "Convert Outputs of Selected Nodes to Named Links": "선택한 노드의 출력을 명명된 링크로 변환",
     "Convert Selection to Subgraph": "선택 영역을 서브그래프로 변환",
+    "Convert Set/Get Nodes to Named Links": "Set/Get 노드를 명명된 링크로 변환",
     "Copy": "복사",
     "Custom Nodes (Legacy)": "커스텀 노드(구버전)",
     "Custom Nodes Manager": "커스텀 노드 관리자",
@@ -4211,6 +4425,7 @@
     "File": "파일",
     "Fit Group To Contents": "그룹을 내용에 맞게 조정",
     "Focus Mode": "집중 모드",
+    "Focus start screen search": "시작 화면 검색으로 포커스 이동",
     "Group Selected Nodes": "선택한 노드 그룹화",
     "Help": "도움말",
     "Help Center": "도움말 센터",
@@ -4346,6 +4561,46 @@
       "findSimilar": "Agent에게 유사한 모델을 찾아 달라고 요청"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes}이(가) 새 소스를 거부하여 해당 getter의 연결이 해제되었습니다. | {nodes}이(가) 새 소스를 거부하여 {count}개의 getter 연결이 해제되었습니다.",
+    "takeoverRefused": "하나 이상의 getter를 이 소스에 연결할 수 없습니다. 위젯 설정과 연결 제한을 확인하거나 다른 이름을 사용하세요."
+  },
+  "newTabStart": {
+    "addNodeHint": "아무 곳이나 두 번 클릭하여 노드 추가",
+    "askAgent": "에이전트에게 물어보기",
+    "askAgentHint": "만들고 싶은 것을 설명하세요",
+    "askTheAgentAbout": "에이전트에게 “{query}” 물어보기",
+    "audioGeneration": "오디오 생성",
+    "clearSearch": "검색 지우기",
+    "downloadSize": "{size} 다운로드",
+    "editedAgo": "{time}에 편집됨",
+    "emptyWorkflow": "빈 워크플로",
+    "finding": "검색 중…",
+    "imageGeneration": "이미지 생성",
+    "justNow": "방금 전",
+    "noMatches": "일치하는 항목 없음",
+    "noMatchesAskAgent": "일치하는 항목이 없습니다. 대신 에이전트에게 물어볼 수 있습니다.",
+    "openFile": "파일 열기",
+    "openFileHint": ".json, 이미지 또는 비디오에서 워크플로 불러오기",
+    "openInTab": "열기",
+    "partner": "파트너",
+    "popularTemplates": "인기 템플릿",
+    "recent": "최근 항목",
+    "resultCount": "결과 {count}개 | 결과 {count}개",
+    "resultCountOrAskAgent": "결과 {count}개 또는 에이전트에게 물어보기 | 결과 {count}개 또는 에이전트에게 물어보기",
+    "results": "워크플로 및 템플릿",
+    "screenLabel": "시작 화면",
+    "searchLabel": "워크플로 및 템플릿 검색",
+    "searchPlaceholder": "워크플로 및 템플릿 검색",
+    "seeAll": "모두 보기",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "처음부터 시작",
+    "templates": "템플릿",
+    "templatesHint": "미리 만들어진 워크플로 찾아보기",
+    "threeDGeneration": "3D 생성",
+    "videoGeneration": "동영상 생성"
+  },
   "nightly": {
     "badge": {
       "label": "미리보기 버전",
@@ -4378,6 +4633,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4386,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "메타",
@@ -4426,6 +4683,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "카메라",
+    "chat": "채팅",
     "chroma radiance": "chroma radiance",
     "clip": "클립",
     "color": "색상",
@@ -4552,6 +4810,8 @@
     "hideDevOnlyDescription": "개발자 모드가 활성화되지 않은 경우 개발자 전용 노드를 숨깁니다.",
     "hideExperimental": "실험적 노드 숨기기",
     "hideExperimentalDescription": "명시적으로 활성화하지 않는 한 실험적 노드를 숨깁니다.",
+    "hideRerouteNode": "리라우트 노드 숨기기",
+    "hideRerouteNodeDescription": "링크 리라우트가 선호될 때 리라우트 노드를 숨깁니다",
     "hideSubgraph": "서브그래프 노드 숨기기",
     "hideSubgraphDescription": "노드 라이브러리와 검색에서 서브그래프 노드를 임시로 숨깁니다."
   },
@@ -4585,7 +4845,9 @@
     "replaceFailed": "노드 교체 실패",
     "replaceNode": "노드 교체",
     "replaceSelected": "선택한 항목 교체 ({count})",
+    "replaceSelectedWithCoreEquivalents": "교체 가능한 선택 항목을 코어 노드로 교체",
     "replaceWarning": "이 작업은 워크플로를 영구적으로 수정합니다. 확실하지 않으면 먼저 복사본을 저장하세요.",
+    "replaceWithCoreEquivalent": "코어 동등 노드로 교체",
     "replaceable": "교체 가능",
     "replaced": "교체됨",
     "replacedAllNodes": "{count}개 노드 유형 교체됨",
@@ -4626,6 +4888,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "{client}에서 이 로그인을 시작한 경우에만 계속하세요.",
+      "accountSignInTitle": "{client} 계속하기",
       "allow": "계속",
       "appTypeNative": "네이티브 앱",
       "appTypeWeb": "웹 앱",
@@ -4640,7 +4904,6 @@
       "loginRequired": "계속하려면 로그인하세요.",
       "missingRequest": "이 인증 요청이 누락되었습니다. 클라이언트 앱에서 다시 시작해 주세요.",
       "noWorkspaces": "이 요청에 사용할 수 있는 워크스페이스가 없습니다.",
-      "notYou": "본인이 아니신가요?",
       "permissionsHeader": "권한",
       "redirectNotice": "다음으로 리디렉션됩니다",
       "resourceFallback": "이 앱",
@@ -5027,7 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "이 항목을 열 수 없습니다",
-    "assetsVisibilityNotice": "관리자는 이 프로젝트에서 업로드되고 생성된 파일을 볼 수 있습니다.",
+    "assetsVisibilityNotice": "이 프로젝트에 액세스할 수 있는 모든 사용자는 여기에서 업로드되거나 생성된 미디어를 볼 수 있습니다.",
     "copy": {
       "copied": "{project}에 복사됨",
       "copiedDescription": "{name}이(가) 이제 {project}에 있습니다. 원본은 변경되지 않았습니다.",
@@ -5050,8 +5313,10 @@
       "title": "프로젝트로 복사"
     },
     "create": {
+      "buildNotAdded": "프로젝트가 생성되었지만 Custom Build를 추가할 수 없습니다.",
       "created": "프로젝트가 생성되었습니다",
       "submit": "프로젝트 만들기",
+      "switchFailed": "프로젝트가 준비되었지만 전환할 수 없습니다. 상단의 프로젝트 메뉴에서 선택하세요.",
       "title": "프로젝트 만들기"
     },
     "deleteWorkflow": {
@@ -5075,14 +5340,21 @@
       "unknown": "문제가 발생했습니다. 다시 시도하세요."
     },
     "form": {
+      "customBuild": "Custom Build",
+      "customBuildAdd": "Custom Build 추가",
+      "customBuildCloudHint": "선택 사항입니다. 실행은 Comfy Cloud 또는 이 프로젝트의 빌드를 사용할 수 있습니다.",
+      "customBuildOwnHint": "이 프로젝트의 실행은 자체 빌드만 사용합니다. 지금 추가하거나 나중에 Deploy에서 추가하세요.",
+      "customBuildPending": "프로젝트가 생성된 후 Custom Build가 추가됩니다.",
+      "customBuildRemove": "제거",
+      "customBuildRemoveLabel": "Custom Build 제거",
       "description": "설명",
       "descriptionPlaceholder": "이 프로젝트의 용도는 무엇인가요?",
       "members": "멤버",
       "name": "이름",
       "namePlaceholder": "제목 없음",
       "runOn": "실행 위치",
-      "runOnOwn": "내 컴퓨터에서만",
-      "runOnShared": "Comfy 클라우드",
+      "runOnOwn": "이 프로젝트에 추가된 빌드만",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "제목 없음 {number}",
       "workspace": "워크스페이스"
     },
@@ -5103,10 +5375,9 @@
     "members": {
       "clearSearch": "검색 지우기",
       "invite": "초대",
-      "inviteRole": "초대된 멤버의 역할",
       "noMatches": "일치하는 멤버 없음",
       "owner": "소유자",
-      "ownersSeeOutputs": "워크스페이스 소유자는 멤버의 출력을 볼 수 있습니다",
+      "ownersSeeOutputs": "워크스페이스 소유자는 프로젝트 에셋을 볼 수 있습니다.",
       "remove": "{name} 제거",
       "roleFor": "{name}의 역할",
       "roles": {
@@ -5226,6 +5497,25 @@
     "skip": "건너뛰기",
     "update": "업데이트",
     "whatsNew": "새로운 기능 보기"
+  },
+  "rerouteConversion": {
+    "convertAll": "모든 리라우트 노드를 링크 리라우트로 변환",
+    "convertSelected": "링크 리라우트로 변환 | 리라우트 노드 {count}개를 링크 리라우트로 변환",
+    "converted": "리라우트 노드 {count}개를 링크 리라우트로 변환함 | 리라우트 노드 {count}개를 링크 리라우트로 변환함",
+    "leftUnchanged": "리라우트 노드 {count}개를 변경하지 않고 유지: {reasons} | 리라우트 노드 {count}개를 변경하지 않고 유지: {reasons}",
+    "reasons": {
+      "bypassed": "우회되었거나 음소거됨",
+      "cycle": "루프의 일부임",
+      "failed": "변환할 수 없음",
+      "floatingLink": "연결되지 않은 링크 리라우트가 있음",
+      "locked": "제거할 수 없음",
+      "noInput": "입력 연결 없음",
+      "noOutput": "출력 연결 없음",
+      "subgraphInput": "하위 그래프 입력에서 공급됨",
+      "typeMismatch": "다운스트림 입력 유형이 일치하지 않음",
+      "virtualSource": "프런트엔드 전용 노드에서 공급됨"
+    },
+    "title": "리라우트 노드"
   },
   "rightSidePanel": {
     "addFavorite": "즐겨찾기",
@@ -5368,6 +5658,7 @@
     "noErrors": "문제 없음",
     "noSelection": "노드를 선택하면 속성과 정보를 볼 수 있습니다.",
     "nodeState": "노드 상태",
+    "nodeWarningsTitle": "노드 경고 | 노드 경고",
     "nodes": "노드",
     "nodesAffected": "영향을 받는 노드 {count}개 | 영향을 받는 노드 {count}개",
     "nodesNoneDesc": "노드 없음",
@@ -5392,14 +5683,20 @@
     "setupNodesSummary": "{nodes}개 노드 — 항목 {count}개 | {nodes}개 노드 — 항목 {count}개",
     "setupRequired": "설정 필요",
     "setupSummary": "항목 {count}개 | 항목 {count}개",
-    "severityCountsStatus": "{errors}개의 차단 오류, {setup}개의 설정 필요 항목",
+    "severityBlockingCount": "{count}개 차단",
     "severityErrorLabel": "차단 오류",
+    "severitySetupCount": "{count}개 설정 필요",
     "severitySetupLabel": "설정 필요",
+    "severityWarningCount": "경고 {count}개 | 경고 {count}개",
+    "severityWarningLabel": "경고",
     "showAdvancedInputsButton": "고급 입력 표시",
     "showAdvancedShort": "고급 설정 보기",
     "showInput": "입력 표시",
     "title": "선택된 노드 없음 | 노드 1개 선택됨 | 노드 {count}개 선택됨",
     "togglePanel": "속성 패널 전환",
+    "warningsDetected": "경고가 감지됨 | 경고가 감지됨",
+    "warningsFilter": "경고 {count}개 | 경고 {count}개",
+    "warningsFromRun": "실행 중 노드에서 경고가 보고되었습니다",
     "workflowOverview": "워크플로우 개요"
   },
   "secrets": {
@@ -5620,6 +5917,9 @@
     "title": "ComfyUI 시작 중",
     "troubleshoot": "문제 해결"
   },
+  "setGetConversion": {
+    "convertAll": "Set/Get 노드를 Named Links로 변환"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3D 뷰어",
@@ -5724,6 +6024,7 @@
     "loadingTitle": "워크플로우 공유",
     "mediaLabel": "{count}개 미디어 파일",
     "modelsLabel": "{count}개 모델",
+    "noSavedVersion": "이 워크플로에는 저장된 버전이 없습니다. 다른 이름으로 저장하여 새 이름으로 저장한 다음 다시 시도하세요.",
     "privateAssetsDescription": "워크플로우에 비공개 모델 및/또는 미디어 파일이 포함되어 있습니다",
     "publishToHubTab": "게시",
     "publishedOn": "{date}에 게시됨",
@@ -5940,6 +6241,8 @@
       "dirtyClose": "아래 파일들이 변경되었습니다. 닫기 전에 저장하시겠습니까?",
       "dirtyCloseAnyway": "그래도 닫기",
       "dirtyCloseHint": "프롬프트 없이 닫으려면 Shift를 누르세요",
+      "dirtyCloseReadOnly": "아래 파일의 변경 사항을 저장할 권한이 없습니다. 닫으면 저장하지 않은 변경 사항이 삭제됩니다.",
+      "dirtyCloseReadOnlyTitle": "저장하지 않고 닫을까요?",
       "dirtyCloseTitle": "변경 사항 저장",
       "renamedButBookmarksNotUpdated": "워크플로 이름은 변경되었지만 북마크를 업데이트할 수 없습니다",
       "status": {
@@ -5969,17 +6272,21 @@
       "title": "워크스페이스 라이브러리"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "실행하려면 로그인",
+    "bannerText": "계정 없이 Comfy Cloud를 둘러보고 있습니다",
+    "body": "이 워크플로를 실행하고, 자체 파일을 업로드하며, 결과를 다운로드하고 공유하려면 무료 계정을 만드세요. 가입 후에도 이 동일한 워크플로로 돌아올 수 있습니다.",
+    "dialogTitle": "계속하려면 가입하세요",
+    "heading": "Comfy Cloud에서 이 워크플로 실행하기",
+    "keepExploring": "계속 둘러보기",
+    "signUp": "가입하기"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "지침은 필수입니다",
       "descriptionRequired": "사용 시점은 필수 항목입니다",
       "descriptionSingleLine": "사용 시점은 제어 문자가 없는 한 줄이어야 합니다",
-      "descriptionTooLong": "사용 시점은 {max}자 이하여야 합니다",
-      "nameAlreadyExists": "\"{name}\"이라는 스킬이 이미 있습니다. 대신 해당 스킬을 편집하세요.",
-      "nameCharset": "이름에는 문자, 숫자, '.', '_' 및 '-'만 사용할 수 있으며, 마침표가 아닌 문자를 하나 이상 포함해야 합니다",
-      "nameRequired": "이름은 필수입니다",
-      "nameReserved": "\"{name}\"은(는) 기본 제공 스킬 이름이므로 사용할 수 없습니다",
-      "nameTooLong": "이름은 {max}자 이하여야 합니다"
+      "descriptionTooLong": "사용 시점은 {max}자 이하여야 합니다"
     }
   },
   "subgraphInputValues": {
@@ -6046,7 +6353,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "요금제가 해지되었습니다"
+        "title": "플랜이 취소되었습니다"
       },
       "confirm": {
         "cancelPlan": "내 요금제 해지",
@@ -6074,7 +6381,7 @@
         "loseAccess": "{date} 이후에는 다음 항목에 대한 액세스 권한을 잃게 됩니다:",
         "title": "요금제를 해지할까요?"
       },
-      "continueCancelling": "해지 계속하기",
+      "continueCancelling": "취소 계속하기",
       "done": "완료",
       "genericPlanName": "Comfy Cloud",
       "keepPlan": "내 요금제 유지",
@@ -6089,7 +6396,7 @@
           "tooExpensive": "너무 비쌈"
         },
         "subtitle": "선택 사항이지만, Comfy Cloud를 더 개선하는 데 도움이 됩니다.",
-        "title": "해지하는 이유가 무엇인가요?"
+        "title": "취소하는 이유가 무엇인가요?"
       }
     },
     "cancelPlan": "요금제 취소",
@@ -6118,8 +6425,8 @@
     "descriptionWorkspace": "워크스페이스에 가장 적합한 플랜을 선택하세요",
     "downgrade": {
       "body": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다.",
-      "bodyReactivation": "구독이 취소되었습니다. 플랜을 변경하면 구독이 재개되며, 오늘 {amount}이(가) 결제됩니다.",
-      "bodyRemovalAndReactivation": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다. 구독이 취소된 상태이므로 플랜을 변경하면 구독이 재개되고, 오늘 {amount}이(가) 결제됩니다.",
+      "bodyReactivation": "구독이 취소되었습니다. 플랜을 변경하면 구독이 재개되며, 오늘 {amount}이 청구됩니다.",
+      "bodyRemovalAndReactivation": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다. 구독이 취소되었으므로 플랜을 변경하면 구독도 재개되며, 오늘 {amount}이 청구됩니다.",
       "confirm": "플랜 변경",
       "confirmationPhrase": "이해했습니다",
       "confirmationPrompt": "확인을 위해 \"{phrase}\"를 입력하세요.",
@@ -6170,7 +6477,7 @@
     "maxDuration": {
       "creator": "30분",
       "founder": "30분",
-      "free": "30분",
+      "free": "10분",
       "pro": "1시간",
       "standard": "30분"
     },
@@ -6206,10 +6513,15 @@
       "memberDescription": "워크스페이스 소유자에게 구독 복구를 요청하세요.",
       "memberRunLabel": "실행",
       "memberRunTooltip": "워크스페이스 소유자에게 이 구독 복구를 요청하세요",
+      "outstandingPaymentDescription": "요금제를 변경하려면 결제 수단을 업데이트하세요.",
+      "outstandingPaymentInvoiceDescription": "요금제를 변경하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요.",
+      "outstandingPaymentTitle": "미결제 금액이 있습니다",
       "ownerCta": "결제 정보 업데이트",
       "ownerDescription": "결제 수단을 업데이트하여 워크스페이스의 구독을 복구하고 워크플로우를 실행하세요.",
+      "ownerInvoiceDescription": "워크스페이스의 구독을 복원하고 워크플로를 실행하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요.",
       "ownerRunLabel": "실행하려면 결제 정보 업데이트",
       "ownerRunTooltip": "이 구독을 복구하려면 결제 정보를 업데이트하세요",
+      "payInvoiceCta": "청구서 결제",
       "paymentFailedMemberDescription": "워크스페이스 소유자에게 워크스페이스의 결제 수단을 업데이트해 달라고 요청하세요.",
       "paymentFailedMemberTitle": "이 워크스페이스의 결제가 처리되지 않았습니다",
       "paymentFailedOwnerDescription": "워크플로를 계속 실행하려면 결제 수단을 업데이트하세요.",
@@ -6369,7 +6681,7 @@
         "checkboxLabel": "오늘 {amount}가 결제됨을 이해합니다",
         "confirmButton": "확인 및 재활성화",
         "confirmButtonWithCharge": "확인 및 재활성화 — 오늘 {amount}",
-        "confirmationRequired": "구독이 취소되었습니다 — 계속하려면 재활성화 결제에 동의해 주세요",
+        "confirmationRequired": "구독이 취소되었습니다 — 계속하기 전에 재개 요금을 확인해 주세요",
         "downgradeBody": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. {newPlan}(으)로 변경하면 구독이 재활성화되며, 오늘 결제는 없고 {nextDate}에 새로운 가격으로 자동 갱신됩니다.",
         "durationChangeBody": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. 연간 결제로 변경하면 구독이 재활성화되고, 오늘 {amount}가 결제됩니다. 이후 {nextDate}에 매년 자동 갱신됩니다.",
         "durationChangeBodyMonthly": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. 월간 결제로 변경하면 구독이 재활성화되며, 오늘 {amount}가 결제되고 {nextDate}에 자동 갱신됩니다.",
@@ -6443,11 +6755,11 @@
       "appliedBody": "다음 결제부터 {date}에 {percent}% 할인이 적용됩니다. | 다음 {months}회 결제부터 {date}에 {percent}% 할인이 적용됩니다.",
       "appliedTitle": "{plan}을(를) 유지합니다",
       "checkAgain": "다시 확인",
-      "declinedBody": "{plan} 요금제는 변경되지 않았습니다. 현재 가격으로 유지하거나 취소를 계속할 수 있습니다.",
+      "declinedBody": "{plan} 플랜은 변경되지 않았습니다. 현재 가격으로 유지하거나 취소를 계속할 수 있습니다.",
       "expiredBody": "혜택이 만료되었거나, 혜택이 제공된 후 요금제가 변경되었습니다. 현재 옵션을 확인하려면 해지를 닫았다가 다시 여세요.",
       "expiredTitle": "이 혜택은 더 이상 사용할 수 없습니다",
       "failed": "이 혜택을 적용할 수 없었으며 요금제는 변경되지 않았습니다. 계속 해지할 수 있습니다.",
-      "failedBody": "저희 측에서 문제가 발생하여 {plan} 요금제는 변경되지 않았습니다. 다시 시도하거나 취소를 계속하세요.",
+      "failedBody": "문제가 발생했으며 {plan} 플랜은 변경되지 않았습니다. 다시 시도하거나 취소를 계속하세요.",
       "failedTitle": "할인을 적용하지 못했습니다",
       "finePrint": "일회성 혜택입니다. 1회 갱신 후 {plan}은(는) {regular}/월로 돌아갑니다. 언제든지 취소할 수 있습니다. | 일회성 혜택입니다. {months}회 갱신 후 {plan}은(는) {regular}/월로 돌아갑니다. 언제든지 취소할 수 있습니다.",
       "keepCredits": "월간 크레딧 {credits} 및 {plan}의 모든 혜택을 유지하세요.",
@@ -6480,11 +6792,17 @@
     "scheduledChangeNotice": "{date}에 요금제가 {plan}(으)로 변경됩니다.",
     "signupPaymentRecovery": {
       "body": "결제를 완료하여 요금제를 시작하세요.",
+      "cancelPayment": "결제 취소",
+      "cancelingPayment": "결제 취소 중…",
+      "completeVerification": "인증 완료",
       "contactSupport": "지원팀에 문의",
       "finishPayment": "결제 완료",
+      "paymentDeclined": "요금제를 시작하려면 다른 결제 수단을 선택하세요.",
       "title": "{plan} 결제가 처리되지 않았습니다.",
       "titleNoPlan": "요금제 결제가 처리되지 않았습니다.",
-      "unavailable": "결제 페이지를 열 수 없습니다. 다시 시도하거나 지원팀에 문의하세요."
+      "tryAnotherPaymentMethod": "다른 결제 수단 사용",
+      "unavailable": "결제 페이지를 열 수 없습니다. 다시 시도하거나 지원팀에 문의하세요.",
+      "waitingForCancellation": "다시 시도하기 전에 이 결제의 취소가 완료될 때까지 기다리세요."
     },
     "subscribe": "구독하기",
     "subscribeFailed": "구독에 실패했습니다",
@@ -6662,7 +6980,7 @@
       "descriptionMore": "더 보기",
       "downloadAssetsAndOpen": "에셋 다운로드 및 열기",
       "downloadAssetsAndOpenWithSize": "에셋 다운로드 및 열기 ({size})",
-      "downloadCancelledNamed": "{model} 다운로드 취소됨",
+      "downloadCancelledNamed": "{model} 다운로드가 취소되었습니다",
       "downloadFailedNamed": "{model} 다운로드 실패",
       "downloadFailedReason": "다운로드를 완료할 수 없습니다.",
       "downloadFailedStatus": "다운로드 실패",
@@ -6699,7 +7017,8 @@
       "retryDownloadNamed": "{model} 다운로드 재시도",
       "unavailable": "사용 불가",
       "unknown": "알 수 없음",
-      "usedBy": "{nodes}에서 사용됨"
+      "usedBy": "{nodes}에서 사용됨",
+      "willUse": "{model}을(를) 사용합니다"
     },
     "error": {
       "loading": "템플릿을 열 수 없습니다. 다시 시도해 주세요.",
@@ -6713,6 +7032,7 @@
     "loadingMore": "템플릿 더 불러오는 중...",
     "modelFilter": "모델 필터",
     "modelsSelected": "{count}개 모델",
+    "moreTags": "+{count}개 더 있음: {tags}",
     "noResults": "템플릿을 찾을 수 없습니다",
     "noResultsAskAgent": "다른 단어를 사용하거나 {askAgent}",
     "noResultsHint": "검색 또는 필터를 조정해 보세요",
@@ -6814,6 +7134,7 @@
     "migrateToLitegraphReroute": "향후 버전에서는 Reroute 노드가 제거됩니다. LiteGraph 에서 자체 제공하는 경유점으로 변환하려면 클릭하세요.",
     "missingMediaVerificationFailed": "누락된 미디어를 확인하지 못했습니다. 일부 입력은 문제 탭에 표시되지 않을 수 있습니다.",
     "missingModelVerificationFailed": "누락된 모델을 확인하지 못했습니다. 일부 모델은 문제 탭에 표시되지 않을 수 있습니다.",
+    "missingModelsReplaced": "누락된 모델 {count}개를 교체함 | 누락된 모델 {count}개를 교체함",
     "modelLoadedSuccessfully": "3D 모델이 성공적으로 로드됨",
     "modelsAndCacheCleared": "모델 및 실행 캐시가 삭제되었습니다.",
     "modelsUnloaded": "모델이 언로드되었습니다.",
@@ -6843,6 +7164,7 @@
     "updateRequested": "업데이트 요청됨",
     "useApiKeyTip": "팁: 일반 로그인을 사용할 수 없나요? Comfy API Key 옵션을 사용하세요.",
     "userNotAuthenticated": "사용자가 인증되지 않았습니다",
+    "workflowImageMissingMedia": "일부 이미지를 워크플로 이미지에 포함할 수 없습니다",
     "workflowLinksFixed": "노드 연결 {patched}개를 수정하고 잘못된 링크 {deleted}개를 제거했습니다.",
     "workflowLinksFixedTitle": "워크플로 링크 수정됨",
     "workflowValidationTitle": "워크플로 유효성 검사"
@@ -7036,6 +7358,7 @@
     "enterFilename": "파일 이름 입력",
     "enterFilenamePrompt": "파일 이름을 입력하세요:",
     "exportWorkflow": "워크플로 내보내기",
+    "invalidWorkflowName": "해당 이름은 사용할 수 없습니다. 점, 공백 또는 슬래시만으로 된 이름 대신 문자나 숫자를 사용하세요.",
     "pathInUse": "\"{path}\"은(는) 이미 사용 중입니다. 다른 이름을 선택하세요.",
     "saveWorkflow": "워크플로 저장",
     "savedAsApp": "앱 워크플로우로 변환됨",
@@ -7043,7 +7366,8 @@
     "unreadableWorkflowMessage": "{name}의 저장된 파일이 비어 있거나 손상되어 열 수 없습니다. 워크플로에서 삭제할 수 있습니다.",
     "unreadableWorkflowTitle": "이 워크플로를 열 수 없습니다",
     "unsavedChangesLost": "{name}의 저장하지 않은 변경 사항을 더 이상 사용할 수 없어 저장된 파일은 그대로 유지되었습니다.",
-    "unsavedChangesLostTitle": "저장하지 않은 변경 사항이 저장되지 않았습니다"
+    "unsavedChangesLostTitle": "저장하지 않은 변경 사항이 저장되지 않았습니다",
+    "workflowNameAdjusted": "이름이 \"{name}\"로 변경되었습니다: 파일 이름에 사용할 수 없는 문자가 제거되거나 대체되었습니다."
   },
   "workspace": {
     "addedToNamedWorkspace": "{workspaceName}에 추가되었습니다",
@@ -7059,6 +7383,8 @@
     "inviteSignIn": "로그인",
     "inviteSsoUnavailable": "관리자에게 추가해 달라고 요청하세요",
     "inviteSsoUnavailableDetail": "아직 SSO 계정에서는 초대 링크를 수락할 수 없습니다. 워크스페이스 관리자에게 직접 워크스페이스에 추가해 달라고 요청하세요.",
+    "openCloudChoose": "작업 공간 선택",
+    "openCloudUnavailable": "이 계정으로는 요청한 작업 공간을 열 수 없습니다.",
     "switchFailed": "워크스페이스 전환에 실패했습니다. 다시 시도해 주세요.",
     "viewWorkspace": "워크스페이스 보기"
   },
@@ -7089,6 +7415,24 @@
       "autoTopUpOff": {
         "body": "결제 수단이 3번 연속 거절되었습니다. 결제 수단을 업데이트한 다음 자동 충전을 다시 켜세요.",
         "title": "자동 충전이 꺼졌습니다"
+      },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "월간 한도 변경",
+        "noAddress": {
+          "body": "청구 주소 없이는 세금을 계산할 수 없어 이번 충전을 건너뛰었습니다. 청구되지 않았습니다.",
+          "title": "자동 충전에는 청구 주소가 필요합니다"
+        },
+        "overLimit": {
+          "body": "이번 충전은 세금 포함 {attempted}이(가) 들며, 이는 월간 한도에 남은 {remaining}보다 많습니다. 청구되지 않았습니다.",
+          "title": "자동 충전 건너뜀"
+        }
+      },
+      "billingAddress": {
+        "action": "청구 주소 업데이트",
+        "body": "다음 청구서의 세금을 계산하려면 유효한 청구 주소가 필요합니다.",
+        "openFailed": "청구 프로필을 열 수 없습니다. 다시 시도하세요.",
+        "title": "청구 주소 업데이트",
+        "updated": "청구 주소가 업데이트되었습니다."
       },
       "ending": {
         "body": "더 이상 요금이 청구되지 않습니다. 그때까지 멤버는 모든 기능을 계속 이용할 수 있습니다. 팀의 공유 크레딧을 유지하려면 요금제를 재개하세요.",
@@ -7135,7 +7479,8 @@
         "title": "최근 결제에 문제가 발생했습니다"
       },
       "paused": {
-        "body": "이 워크스페이스의 구독이 일시 중지되었습니다. 결제를 업데이트하여 다시 시작하세요."
+        "body": "이 워크스페이스의 구독이 일시 중지되었습니다. 결제를 업데이트하여 다시 시작하세요.",
+        "invoiceBody": "이 워크스페이스의 구독이 일시 중지되었습니다. 재개하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요."
       },
       "planChange": {
         "body": "그때까지 현재 요금제가 유지됩니다.",
@@ -7188,6 +7533,8 @@
         "limit": "월간 한도: {limit} 중 {spent} 사용",
         "limitTooltip": "자동 충전 청구만 집계합니다. {date}에 재설정됩니다.",
         "limitTooltipNoDate": "자동 충전 청구만 집계합니다.",
+        "limitTooltipWithTax": "세금을 포함한 자동 충전 요금만 계산합니다. {date}에 재설정됩니다.",
+        "limitTooltipWithTaxNoDate": "세금을 포함한 자동 충전 요금만 계산합니다.",
         "maximumReached": "월 최대 한도에 도달했습니다. {date}에 초기화됩니다.",
         "maximumReachedNoDate": "월 최대 한도에 도달했습니다.",
         "member": "크레딧이 부족해지면 자동으로 충전할 수 있습니다. 이를 관리하려면 워크스페이스 소유자에게 문의하세요.",
@@ -7311,6 +7658,49 @@
         "dismiss": "닫기",
         "title": "멤버는 더 이상 크레딧 잔액을 볼 수 없습니다"
       },
+      "taxExemption": {
+        "approved": "{from}부터 {to}까지 적용 대상 구매에는 세금이 부과되지 않습니다.",
+        "contactSupport": "지원팀에 문의",
+        "declined": "이 증명서는 승인할 수 없어 세금이 계속 적용됩니다. 문의 사항이 있으면 지원팀에 연락하세요.",
+        "dialog": {
+          "billingAccount": "청구 계정",
+          "cancel": "취소",
+          "chooseFile": "파일 선택",
+          "description": "검토를 위해 세금 면제 증명서를 업로드하세요. 면제를 확인하고 적용할 때까지 현재 세금 처리 방식이 유지됩니다.",
+          "dropOr": "여기에 PDF를 끌어다 놓거나",
+          "failed": "업로드가 완료되지 않았습니다. 연결 상태를 확인하고 다시 시도하세요.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "이 PDF를 읽을 수 없습니다. 파일이 손상되었거나 암호로 보호되어 있을 수 있습니다. 다른 파일을 시도하세요.",
+          "legalName": "법적 명칭",
+          "ready": "준비됨",
+          "send": "검토 요청 보내기",
+          "title": "세금 면제 증명서 업로드",
+          "tooLarge": "파일이 너무 큽니다. 3 MB 미만의 PDF를 선택하세요.",
+          "tryAgain": "다시 시도",
+          "wrongType": "이 파일은 PDF가 아닙니다. 대신 PDF를 선택하세요."
+        },
+        "empty": "세금 면제 증명서가 있으신가요? 업로드하면 재무팀에서 검토합니다.",
+        "emptyReadOnly": "아직 세금 면제 증명서가 없습니다. 워크스페이스 소유자에게 업로드를 요청하세요.",
+        "expired": "이 증명서는 {date}에 만료되어 세금이 다시 적용됩니다.",
+        "expiredRenew": "이 증명서는 {date}에 만료되어 세금이 다시 적용됩니다. 갱신하려면 새 증명서를 업로드하세요.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} 계속하려면 새 버전을 업로드하세요.",
+        "received": "증명서를 받았습니다. 검토 후 여기에서 상태를 업데이트하겠습니다.",
+        "refusedAlreadyUnderReview": "이미 검토 중인 증명서가 있습니다. 상태는 여기에서 업데이트됩니다.",
+        "refusedForbidden": "워크스페이스 소유자만 증명서를 업로드할 수 있습니다.",
+        "status": {
+          "approved": "승인됨",
+          "declined": "거절됨",
+          "expired": "만료됨",
+          "needs_changes": "수정 필요",
+          "under_review": "검토 중"
+        },
+        "title": "세금 면제",
+        "underReview": "{date}에 전송됨. 승인될 때까지 현재 적용 중인 세금이 유지됩니다.",
+        "uploadCertificate": "증명서 업로드",
+        "uploadNewCertificate": "새 증명서 업로드",
+        "uploadNewVersion": "새 버전 업로드"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "크레딧이 추가되고 있습니다. 다시 청구되지 않습니다.",
@@ -7382,6 +7772,7 @@
     },
     "inviteMember": "멤버 초대",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails}은(는) 이미 멤버이거나 보류 중인 초대가 있습니다. | {emails}은(는) 이미 멤버이거나 보류 중인 초대가 있습니다.",
       "failedCount": "{count}개의 초대를 보낼 수 없습니다. 다시 시도하세요.",
       "invalidEmailCount": "{count}개의 잘못된 이메일 주소",
       "invitedMessage": "{emails}에게 초대장이 전송되었습니다",
@@ -7587,10 +7978,12 @@
     "chooseAccount": "Cloud 계정 선택",
     "continueWithAccount": "{email}(으)로 계속",
     "continueWithApiKey": "저장된 API 키로 계속",
+    "desktopAccountDetail": "계정을 전환하려면 Desktop에서 사용하는 계정으로 로그인하세요.",
     "failedDetail": "Cloud에서 Comfy Workspace 계정을 확인할 수 없습니다.",
     "reload": "Cloud 새로고침",
     "reloadDetail": "Workspace 로그인에 너무 오래 걸렸습니다. 안전하게 계정을 선택하려면 Cloud를 새로고침하세요.",
-    "signIn": "Workspace 계정으로 로그인"
+    "signIn": "Workspace 계정으로 로그인",
+    "signInToAnotherAccount": "다른 계정으로 로그인"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "현재 이 계정에서는 워크스페이스를 만들 수 없습니다.",

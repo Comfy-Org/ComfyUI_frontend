@@ -1,32 +1,31 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import { redactTelemetryError } from '@comfyorg/telemetry/redactTelemetryUrls'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isNotFoundError } from '@comfyorg/viewport3d/load3d/ModelAdapter'
+import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
 import { TimeoutError } from 'es-toolkit'
 
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import {
   isAssetPreviewSupported,
-  persistThumbnail
+  persistThumbnail,
 } from '@/platform/assets/utils/assetPreviewUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { redactTelemetryError } from '@comfyorg/telemetry/redactTelemetryUrls'
-import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
 
 let queue: Promise<unknown> = Promise.resolve()
 const MODEL_LOAD_TIMEOUT_MS = 15_000
 const BACKGROUND_SETTLE_GRACE_MS = 15_000
 const MAX_QUEUED_RENDERS = 32
-const RENDER_CANCELLED = new Error('Model thumbnail render cancelled')
+const RENDER_CANCELED = new Error('Model thumbnail render cancelled')
 const RENDER_FAILED = new Error('Model thumbnail load did not complete')
 let queuedRenderCount = 0
 let abandonedOperationCount = 0
 let rendererKeepAlive: SharedRendererHandle | null = null
 
-/**
- * Outcome of an offscreen thumbnail render. `cancelled` is separated from
- * `failed` so a caller that walked away is not reported as a fault.
- */
+/** A missing model is terminal. Only failed or busy renders can retry. */
 export type ModelThumbnailResult =
   | { status: 'rendered'; dataUrl: string }
   | { status: 'cancelled' }
+  | { status: 'missing' }
   | { status: 'busy' }
   | { status: 'timedOut' }
   | { status: 'failed' }
@@ -45,7 +44,7 @@ export type ModelThumbnailResult =
 export function generateModelThumbnail(
   modelUrl: string,
   assetName: string,
-  callerSignal?: AbortSignal
+  callerSignal?: AbortSignal,
 ): Promise<ModelThumbnailResult> {
   if (callerSignal?.aborted) {
     return Promise.resolve({ status: 'cancelled' })
@@ -60,7 +59,7 @@ export function generateModelThumbnail(
     return renderThumbnailWithTimeout(modelUrl, assetName, callerSignal)
   })
   const run = started.then((task) =>
-    'result' in task ? task.result : Promise.resolve(task)
+    'result' in task ? task.result : Promise.resolve(task),
   )
   queue = run.catch(() => null)
   void started.then(async (task) => {
@@ -94,7 +93,7 @@ type BackgroundCompletion = 'settled' | 'graceExpired'
 function renderThumbnailWithTimeout(
   modelUrl: string,
   assetName: string,
-  callerSignal?: AbortSignal
+  callerSignal?: AbortSignal,
 ): ThumbnailTask {
   const task = renderThumbnailJob(modelUrl, assetName, callerSignal)
   return {
@@ -103,22 +102,23 @@ function renderThumbnailWithTimeout(
     result: task.result.then(
       (dataUrl): ModelThumbnailResult => ({ status: 'rendered', dataUrl }),
       (error: unknown): ModelThumbnailResult => {
-        if (error === RENDER_CANCELLED) return { status: 'cancelled' }
+        if (error === RENDER_CANCELED) return { status: 'cancelled' }
         if (error instanceof TimeoutError) return { status: 'timedOut' }
+        if (isNotFoundError(error)) return { status: 'missing' }
         reportError(redactTelemetryError(error), {
           errorType: 'agent_model_thumbnail_generation_failure',
-          surface: 'agent'
+          surface: 'agent',
         })
         return { status: 'failed' }
-      }
-    )
+      },
+    ),
   }
 }
 
 function renderThumbnailJob(
   modelUrl: string,
   assetName: string,
-  callerSignal?: AbortSignal
+  callerSignal?: AbortSignal,
 ): {
   result: Promise<string>
   operation: Promise<string>
@@ -149,7 +149,7 @@ function renderThumbnailJob(
       if (finish()) reject(error)
     }
     function onCallerAbort(): void {
-      settleRejected(RENDER_CANCELLED)
+      settleRejected(RENDER_CANCELED)
     }
     function onTimeout(): void {
       settleRejected(new TimeoutError())
@@ -162,13 +162,13 @@ function renderThumbnailJob(
   return {
     result,
     operation,
-    completed: boundedCompletion(operation, result)
+    completed: boundedCompletion(operation, result),
   }
 }
 
 function boundedCompletion(
   operation: Promise<string>,
-  result: Promise<string>
+  result: Promise<string>,
 ): Promise<BackgroundCompletion> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -183,12 +183,12 @@ function boundedCompletion(
       if (completed || timer) return
       timer = setTimeout(
         () => finish('graceExpired'),
-        BACKGROUND_SETTLE_GRACE_MS
+        BACKGROUND_SETTLE_GRACE_MS,
       )
     }
     void operation.then(
       () => finish('settled'),
-      () => finish('settled')
+      () => finish('settled'),
     )
     void result.then(startGracePeriod, startGracePeriod)
   })
@@ -197,7 +197,7 @@ function boundedCompletion(
 async function renderThumbnailInner(
   modelUrl: string,
   assetName: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string> {
   const { createLoad3d } =
     await import('@comfyorg/viewport3d/load3d/createLoad3d')
@@ -206,7 +206,7 @@ async function renderThumbnailInner(
   const load3d = createLoad3d(document.createElement('div'), load3dHost, {
     width: 256,
     height: 256,
-    isViewerMode: true
+    isViewerMode: true,
   })
   let removed = false
   const remove = () => {
@@ -220,9 +220,9 @@ async function renderThumbnailInner(
   try {
     const outcome = await load3d.loadModel(modelUrl, undefined, {
       silent: true,
-      signal
+      signal,
     })
-    if (outcome === 'cancelled') throw RENDER_CANCELLED
+    if (outcome === 'cancelled') throw RENDER_CANCELED
     if (outcome !== 'loaded') throw RENDER_FAILED
     throwIfAborted(signal)
     const dataUrl = await load3d.captureThumbnail(256, 256)

@@ -5,7 +5,7 @@ const WIDGET_NAME = 'devtools_comparer'
 
 const EXECUTED_IMAGES = [
   { name: 'A', selected: true, url: '/devtools/comparer/a.png' },
-  { name: 'B', selected: true, url: '/devtools/comparer/b.png' }
+  { name: 'B', selected: true, url: '/devtools/comparer/b.png' },
 ]
 
 /** @see https://github.com/rgthree/rgthree-comfy/blob/main/web/comfyui/image_comparer.js */
@@ -63,19 +63,19 @@ app.registerExtension({
       onNodeCreated?.apply(this, args)
       this.serialize_widgets = true
       this.comparerWidget = this.addCustomWidget(
-        new ComparerWidget(WIDGET_NAME, this)
+        new ComparerWidget(WIDGET_NAME, this),
       )
       this.comparerWidget.value = {
-        images: EXECUTED_IMAGES.map((image) => ({ ...image }))
+        images: EXECUTED_IMAGES.map((image) => ({ ...image })),
       }
     }
 
     const onSerialize = nodeType.prototype.onSerialize
-    nodeType.prototype.onSerialize = function (serialised) {
-      onSerialize?.call(this, serialised)
-      for (const [index] of (serialised.widgets_values || []).entries()) {
+    nodeType.prototype.onSerialize = function (serialized) {
+      onSerialize?.call(this, serialized)
+      for (const [index] of (serialized.widgets_values || []).entries()) {
         if (this.widgets[index]?.name === WIDGET_NAME) {
-          serialised.widgets_values[index] = this.widgets[
+          serialized.widgets_values[index] = this.widgets[
             index
           ].value.images.map((d) => {
             d = { ...d }
@@ -85,5 +85,5 @@ app.registerExtension({
         }
       }
     }
-  }
+  },
 })

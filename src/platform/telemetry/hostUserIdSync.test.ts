@@ -1,7 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -10,8 +10,9 @@ beforeEach(() => {
   stubFirebaseAuthHarness()
 })
 
-import { syncHostUserIdWithFirebaseAuth } from './hostUserIdSync'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+
+import { syncHostUserIdWithFirebaseAuth } from './hostUserIdSync'
 
 const stopHandles: Array<() => void> = []
 
@@ -21,8 +22,8 @@ function installTelemetryBridge() {
     isRemote: () => false,
     Telemetry: {
       capture: vi.fn(),
-      reportFirebaseAuthState
-    }
+      reportFirebaseAuthState,
+    },
   }
   return { reportFirebaseAuthState }
 }
@@ -49,7 +50,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState).toHaveBeenCalledOnce()
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
-      status: 'pending'
+      status: 'pending',
     })
 
     useAuthStore().currentUser = fromPartial({ uid: 'firebase-user-a' })
@@ -62,7 +63,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
       status: 'signed_in',
-      userId: 'firebase-user-a'
+      userId: 'firebase-user-a',
     })
   })
 
@@ -75,7 +76,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState.mock.calls).toEqual([
       [{ status: 'pending' }],
-      [{ status: 'signed_in', userId: 'firebase-user-a' }]
+      [{ status: 'signed_in', userId: 'firebase-user-a' }],
     ])
   })
 
@@ -87,7 +88,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState.mock.calls).toEqual([
       [{ status: 'pending' }],
-      [{ status: 'signed_out' }]
+      [{ status: 'signed_out' }],
     ])
   })
 
@@ -101,7 +102,7 @@ describe('host user ID sync', () => {
     await nextTick()
 
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
-      status: 'signed_out'
+      status: 'signed_out',
     })
   })
 
@@ -116,14 +117,14 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
       status: 'signed_in',
-      userId: 'firebase-user-b'
+      userId: 'firebase-user-b',
     })
 
     useAuthStore().currentUser = null
     await nextTick()
 
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
-      status: 'signed_out'
+      status: 'signed_out',
     })
 
     useAuthStore().currentUser = fromPartial({ uid: 'firebase-user-c' })
@@ -134,7 +135,7 @@ describe('host user ID sync', () => {
       [{ status: 'signed_in', userId: 'firebase-user-a' }],
       [{ status: 'signed_in', userId: 'firebase-user-b' }],
       [{ status: 'signed_out' }],
-      [{ status: 'signed_in', userId: 'firebase-user-c' }]
+      [{ status: 'signed_in', userId: 'firebase-user-c' }],
     ])
   })
 
@@ -149,7 +150,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState.mock.calls).toEqual([
       [{ status: 'pending' }],
-      [{ status: 'signed_in', userId: 'firebase-user-a' }]
+      [{ status: 'signed_in', userId: 'firebase-user-a' }],
     ])
   })
 
@@ -167,7 +168,7 @@ describe('host user ID sync', () => {
 
     expect(reportFirebaseAuthState).toHaveBeenLastCalledWith({
       status: 'signed_in',
-      userId: 'firebase-user-a'
+      userId: 'firebase-user-a',
     })
   })
 })

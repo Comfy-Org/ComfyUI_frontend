@@ -1,29 +1,36 @@
-import { useEventListener } from '@vueuse/core'
-import { attempt } from 'es-toolkit'
-import { ref } from 'vue'
-
+import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
   CompassCorners,
   Point2D as Point,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
+import { attempt } from 'es-toolkit'
+import { ref } from 'vue'
+
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
+import {
+  idleGesture,
+  reduceGesture,
+} from '@/lib/litegraph/src/canvas/reduceGesture'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
 import { useShiftKeySync } from '@/renderer/extensions/vueNodes/composables/useShiftKeySync'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 
 interface ResizeOrigin {
   element: HTMLElement
   position: Point
-  rowSlack?: () => number
+  minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
+  onDrag?: () => void
+  clickTolerance?: number
 }
 
 export interface ResizeCallbackPayload {
@@ -31,15 +38,11 @@ export interface ResizeCallbackPayload {
   position?: Point
 }
 
-/**
- * Composable for node resizing functionality from any corner.
- *
- * Provides resize handle interaction that integrates with the layout system.
- * Handles pointer capture, coordinate calculations, size constraints,
- * and position adjustments for non-SE corners.
- */
 export function useNodeResize(
-  resizeCallback: (payload: ResizeCallbackPayload, element: HTMLElement) => void
+  resizeCallback: (
+    payload: ResizeCallbackPayload,
+    element: HTMLElement,
+  ) => void,
 ) {
   const transformState = useTransformState()
 
@@ -56,6 +59,7 @@ export function useNodeResize(
   const canvasStore = useCanvasStore()
 
   let endActiveResize: (() => void) | undefined
+  tryOnScopeDispose(() => endActiveResize?.())
 
   const startResize = (
     event: PointerEvent,
@@ -63,9 +67,15 @@ export function useNodeResize(
     {
       element: nodeElement,
       position,
-      rowSlack = () => 0,
-      snapItem
-    }: ResizeOrigin
+      minAt = (width) =>
+        measureNodeMinimum(nodeElement, width, {
+          scale: transformState.camera.z,
+          rowSlack: 0,
+        }),
+      snapItem,
+      onDrag,
+      clickTolerance = 0,
+    }: ResizeOrigin,
   ) => {
     event.stopPropagation()
 
@@ -79,19 +89,7 @@ export function useNodeResize(
 
     const startSize: Size = {
       width: rect.width / scale,
-      height: rect.height / scale
-    }
-
-    const measureMinContentHeight = (candidateWidth: number) => {
-      const savedWidth = nodeElement.style.getPropertyValue('--node-width')
-      const savedHeight = nodeElement.style.getPropertyValue('--node-height')
-      nodeElement.style.setProperty('--node-width', `${candidateWidth}px`)
-      nodeElement.style.setProperty('--node-height', '0px')
-      const measured = nodeElement.getBoundingClientRect().height
-      nodeElement.style.setProperty('--node-height', savedHeight || '')
-      nodeElement.style.setProperty('--node-width', savedWidth || '')
-      const currentScale = transformState.camera.z || 1
-      return measured / currentScale - rowSlack()
+      height: rect.height / scale,
     }
 
     const { canvas } = canvasStore
@@ -103,16 +101,33 @@ export function useNodeResize(
 
     target.setPointerCapture(event.pointerId)
 
-    layoutStore.isResizingVueNodes.value = true
-    isResizing.value = true
     resizeStartPointer.value = { x: event.clientX, y: event.clientY }
     resizeStartSize.value = startSize
     resizeStartPosition.value = startPosition
     resizeCorner.value = corner
 
+    let gesture = reduceGesture(idleGesture, {
+      type: 'down',
+      position: { x: event.clientX, y: event.clientY },
+      timeStamp: event.timeStamp,
+      button: event.button,
+      policy: { maxClickDrift: clickTolerance, doubleClickTime: 0 },
+    }).state
+
     const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return
+      const result = reduceGesture(gesture, {
+        type: 'move',
+        position: { x: moveEvent.clientX, y: moveEvent.clientY },
+      })
+      gesture = result.state
+      if (gesture.phase !== 'dragging') return
+      if (result.effects.includes('startDrag')) {
+        layoutStore.isResizingVueNodes.value = true
+        isResizing.value = true
+        onDrag?.()
+      }
       if (
-        !isResizing.value ||
         !resizeStartPointer.value ||
         !resizeStartSize.value ||
         !resizeStartPosition.value
@@ -128,17 +143,13 @@ export function useNodeResize(
 
       const activeCorner = resizeCorner.value
       const snapToGrid = shouldSnap(moveEvent)
-      const minWidth =
-        parseFloat(
-          nodeElement.style.getPropertyValue('--min-node-width') || '0'
-        ) || MIN_NODE_WIDTH
       function snapBody(box: Bounds, min: Size): Bounds {
         if (!resizeSnap) return box
         const titleBand = box.height - removeNodeTitleHeight(box.height)
         const snapped = resizeSnap.resize(
           { ...box, height: box.height - titleBand },
           activeCorner,
-          { snapToGrid, min: { ...min, height: min.height - titleBand } }
+          { snapToGrid, min: { ...min, height: min.height - titleBand } },
         )
         return { ...snapped, height: snapped.height + titleBand }
       }
@@ -146,7 +157,7 @@ export function useNodeResize(
         x: newX,
         y: newY,
         width: newWidth,
-        height: newHeight
+        height: newHeight,
       } = resizeBox(
         { ...resizeStartPosition.value, ...resizeStartSize.value },
         activeCorner,
@@ -154,16 +165,13 @@ export function useNodeResize(
         {
           grid: snapToGrid ? gridSize.value : 0,
           sizeRounding: 'ceil',
-          minAt: (width) => ({
-            width: minWidth,
-            height: measureMinContentHeight(Math.max(width, minWidth))
-          }),
-          snap: snapBody
-        }
+          minAt,
+          snap: snapBody,
+        },
       )
 
       const payload: ResizeCallbackPayload = {
-        size: { width: newWidth, height: newHeight }
+        size: { width: newWidth, height: newHeight },
       }
 
       if (activeCorner !== 'SE') {
@@ -189,16 +197,25 @@ export function useNodeResize(
       stopMoveListen()
       stopUpListen()
       stopCancelListen()
+      stopLostCaptureListen()
     }
 
     const stopMoveListen = useEventListener('pointermove', handlePointerMove)
-    const stopUpListen = useEventListener('pointerup', cleanup)
-    const stopCancelListen = useEventListener('pointercancel', cleanup)
+    const finish = (finishEvent: PointerEvent) => {
+      if (finishEvent.pointerId === event.pointerId) cleanup()
+    }
+    const stopUpListen = useEventListener('pointerup', finish)
+    const stopCancelListen = useEventListener('pointercancel', finish)
+    const stopLostCaptureListen = useEventListener(
+      target,
+      'lostpointercapture',
+      finish,
+    )
     endActiveResize = cleanup
   }
 
   return {
     startResize,
-    isResizing
+    isResizing,
   }
 }

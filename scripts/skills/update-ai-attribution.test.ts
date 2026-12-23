@@ -6,7 +6,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,7 +15,7 @@ import { parse } from 'jsonc-parser'
 
 import {
   formatResults,
-  updateAttributionSettings
+  updateAttributionSettings,
 } from './update-ai-attribution'
 
 describe('updateAttributionSettings', () => {
@@ -25,10 +25,10 @@ describe('updateAttributionSettings', () => {
       updateAttributionSettings(home)
 
       expect(
-        statSync(join(home, '.claude', 'settings.json')).mode & 0o777
+        statSync(join(home, '.claude', 'settings.json')).mode & 0o777,
       ).toBe(0o600)
       expect(
-        statSync(join(home, '.config', 'amp', 'settings.json')).mode & 0o777
+        statSync(join(home, '.config', 'amp', 'settings.json')).mode & 0o777,
       ).toBe(0o600)
     } finally {
       rmSync(home, { recursive: true, force: true })
@@ -65,12 +65,12 @@ describe('updateAttributionSettings', () => {
         claudePath,
         JSON.stringify({
           token: 'claude-secret',
-          attribution: { custom: true }
-        })
+          attribution: { custom: true },
+        }),
       )
       writeFileSync(
         ampPath,
-        '{\n  // Keep this comment.\n  "token": "amp-secret"\n}\n'
+        '{\n  // Keep this comment.\n  "token": "amp-secret"\n}\n',
       )
       chmodSync(claudePath, 0o640)
       chmodSync(ampPath, 0o660)
@@ -84,7 +84,7 @@ describe('updateAttributionSettings', () => {
       expect(firstResults.map(({ outcome }) => outcome)).toEqual([
         'updated',
         'updated',
-        'workspace setting required'
+        'workspace setting required',
       ])
       expect(output).not.toContain('claude-secret')
       expect(output).not.toContain('amp-secret')
@@ -94,23 +94,23 @@ describe('updateAttributionSettings', () => {
           custom: true,
           commit: '',
           pr: '',
-          sessionUrl: false
-        }
+          sessionUrl: false,
+        },
       })
       expect(ampContent).toContain('// Keep this comment.')
       expect(amp).toMatchObject({
         token: 'amp-secret',
         'amp.git.commit.ampThread.enabled': false,
-        'amp.git.commit.coauthor.enabled': false
+        'amp.git.commit.coauthor.enabled': false,
       })
       expect(statSync(claudePath).mode & 0o777).toBe(0o640)
       expect(statSync(ampPath).mode & 0o777).toBe(0o660)
       expect(
-        updateAttributionSettings(home).map(({ outcome }) => outcome)
+        updateAttributionSettings(home).map(({ outcome }) => outcome),
       ).toEqual([
         'already configured',
         'already configured',
-        'workspace setting required'
+        'workspace setting required',
       ])
     } finally {
       rmSync(home, { recursive: true, force: true })

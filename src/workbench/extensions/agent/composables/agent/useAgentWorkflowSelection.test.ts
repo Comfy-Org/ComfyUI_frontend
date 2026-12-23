@@ -1,24 +1,24 @@
-import { useTelemetry } from '@comfyorg/telemetry'
-import { render, waitFor } from '@testing-library/vue'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { render, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { CloudWorkflowListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
+
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
@@ -26,7 +26,7 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@comfyorg/telemetry'))
 const trackAgentTargetUnavailable = vi.mocked(
-  useTelemetry()!.trackAgentTargetUnavailable
+  useTelemetry()!.trackAgentTargetUnavailable,
 )
 
 function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
@@ -37,21 +37,25 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
   const panel = useAgentPanelStore()
   panel.beginWorkflowRestoration()
   const warnRestoreFailed = vi.fn()
-  const listCloudWorkflows = vi.fn(async (): Promise<CloudWorkflowListing> =>
-    listing([
-      { id: 'wf-saved', name: 'saved' },
-      { id: 'wf-current', name: 'current' }
-    ])
+  const listCloudWorkflows = vi.fn(
+    async (_options?: {
+      signal?: AbortSignal
+      name?: string
+    }): Promise<CloudWorkflowListing> =>
+      listing([
+        { id: 'wf-saved', name: 'saved' },
+        { id: 'wf-current', name: 'current' },
+      ]),
   )
   const cloudRows = new Map([
     ['wf-saved', 1],
     ['wf-current', 1],
-    ['wf-draft', 0]
+    ['wf-draft', 0],
   ])
   const cloudNames = new Map([
     ['wf-saved', 'saved'],
     ['wf-current', 'current'],
-    ['wf-draft', 'Agent draft']
+    ['wf-draft', 'Agent draft'],
   ])
   const serverDrafts = new Map<string, Record<string, unknown>>()
   const savedContents = new Map<string, Record<string, unknown>>()
@@ -78,12 +82,12 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
         latest_version: latestVersion,
         created_by: 'user-1',
         created_at: '2026-09-11T10:00:00Z',
-        updated_at: '2026-09-11T10:00:00Z'
+        updated_at: '2026-09-11T10:00:00Z',
       }
-    }
+    },
   )
   const getWorkflowSidebarFile = vi.fn(async (workflowId: string) => ({
-    path: `workflows/${workflowId.replace(/^wf-/, '')}.json`
+    path: `workflows/${workflowId.replace(/^wf-/, '')}.json`,
   }))
   const resolver = useAgentWorkflowResolver({
     workflows,
@@ -92,12 +96,12 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
     getCloudWorkflow,
     getWorkflowDraft,
     getWorkflowContent,
-    getWorkflowSidebarFile
+    getWorkflowSidebarFile,
   })
   const current = createMockLoadedWorkflow({
     path: 'workflows/current.json',
     filename: 'current',
-    isTemporary: false
+    isTemporary: false,
   })
   workflows.attachWorkflow(current)
   workflows.openWorkflowsInBackground({ right: [current.path] })
@@ -108,7 +112,7 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
       workflows.openWorkflowsInBackground({ right: [workflow.path] })
       workflows.activeWorkflow = await workflow.load()
       return true
-    }
+    },
   )
   let selection: ReturnType<typeof useAgentWorkflowSelection> | undefined
   render(
@@ -117,12 +121,12 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
         selection = useAgentWorkflowSelection({
           resolver,
           warnWorkflowUnavailable: vi.fn(),
-          warnRestoreFailed
+          warnRestoreFailed,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(selection)
   return {
@@ -140,13 +144,13 @@ function setup({ tabsRestored = true }: { tabsRestored?: boolean } = {}) {
     cloudRows,
     serverDrafts,
     savedContents,
-    warnRestoreFailed
+    warnRestoreFailed,
   }
 }
 
 function listing(
   entries: CloudWorkflowEntry[],
-  complete = true
+  complete = true,
 ): CloudWorkflowListing {
   return { entries, complete }
 }
@@ -164,12 +168,12 @@ describe('historical workflow restoration', () => {
         panel,
         resolver,
         listCloudWorkflows,
-        warnRestoreFailed
+        warnRestoreFailed,
       } = setup()
       const saved = createMockLoadedWorkflow({
         path: 'workflows/saved.json',
         filename: 'saved',
-        isTemporary: false
+        isTemporary: false,
       })
       saved.load = vi.fn(async () => saved)
       workflows.attachWorkflow(saved)
@@ -198,7 +202,7 @@ describe('historical workflow restoration', () => {
         finishRefresh()
         await restoration
       }
-    }
+    },
   )
 
   it('reports no commit when the panel is not restoring, even with the workflow open, selected and active', async () => {
@@ -206,7 +210,7 @@ describe('historical workflow restoration', () => {
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     workflows.attachWorkflow(saved)
@@ -219,7 +223,7 @@ describe('historical workflow restoration', () => {
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
   })
 
@@ -228,7 +232,7 @@ describe('historical workflow restoration', () => {
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     workflows.attachWorkflow(saved)
@@ -237,7 +241,7 @@ describe('historical workflow restoration', () => {
       () =>
         new Promise<void>((resolve) => {
           finishSync = resolve
-        })
+        }),
     )
     const restoration = selection.restoreTarget('wf-saved', () => true)
 
@@ -261,12 +265,12 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       current,
-      listCloudWorkflows
+      listCloudWorkflows,
     } = setup()
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     workflows.attachWorkflow(saved)
@@ -280,7 +284,7 @@ describe('historical workflow restoration', () => {
       await refreshing
       return listing([
         { id: 'wf-saved', name: 'saved' },
-        { id: 'wf-current', name: 'current' }
+        { id: 'wf-current', name: 'current' },
       ])
     })
     const restoration = selection.restoreTarget('wf-saved', () => true)
@@ -290,7 +294,7 @@ describe('historical workflow restoration', () => {
     finishRefresh()
     expect(await restoration).toEqual({
       ready: true,
-      committedWorkflowId: 'wf-saved'
+      committedWorkflowId: 'wf-saved',
     })
     expect(panel.selectedWorkflow?.path).toBe(saved.path)
     expect(workflows.activeWorkflow?.path).toBe(saved.path)
@@ -305,7 +309,7 @@ describe('historical workflow restoration', () => {
       current,
       resolver,
       listCloudWorkflows,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     await resolver.refreshCloudWorkflowIds()
     let finishOpening = () => {}
@@ -316,7 +320,7 @@ describe('historical workflow restoration', () => {
       async () => {
         await opening
         return false
-      }
+      },
     )
     const restoration = selection.restoreTarget('wf-current', () => true)
     selection.cancelSelection()
@@ -335,7 +339,7 @@ describe('historical workflow restoration', () => {
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     vi.mocked(workflows.syncWorkflows).mockImplementationOnce(async () => {
@@ -357,12 +361,12 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       current,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     let markStarted = () => {}
@@ -389,7 +393,7 @@ describe('historical workflow restoration', () => {
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(panel.selectedWorkflow?.path).toBe(current.path)
     expect(workflows.openWorkflows.map(({ path }) => path)).toEqual([
-      current.path
+      current.path,
     ])
     expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
     expect(warnRestoreFailed).not.toHaveBeenCalled()
@@ -399,7 +403,7 @@ describe('historical workflow restoration', () => {
     const { selection, workflows, panel, current, warnRestoreFailed } = setup()
 
     expect((await selection.restoreTarget('wf-saved', () => true)).ready).toBe(
-      false
+      false,
     )
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -412,8 +416,8 @@ describe('historical workflow restoration', () => {
         surface: 'agent',
         errorType: 'agent_workflow_restore_failed',
         tags: { source: 'resolved' },
-        context: { workflowId: 'wf-saved' }
-      }
+        context: { workflowId: 'wf-saved' },
+      },
     )
   })
 
@@ -424,28 +428,28 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const first = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     const exact = createMockLoadedWorkflow({
       path: 'workflows/projects/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     exact.load = vi.fn(async () => exact)
     workflows.attachWorkflow(first)
     workflows.attachWorkflow(exact)
     getWorkflowSidebarFile.mockResolvedValueOnce({
-      path: exact.path
+      path: exact.path,
     })
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: 'wf-saved'
+      committedWorkflowId: 'wf-saved',
     })
 
     expect(workflows.activeWorkflow?.path).toBe(exact.path)
@@ -460,29 +464,29 @@ describe('historical workflow restoration', () => {
       workflows,
       panel,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const renamed = createMockLoadedWorkflow({
       path: 'workflows/Renamed.json',
       filename: 'Renamed',
-      isTemporary: false
+      isTemporary: false,
     })
     const staleNameMatch = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     renamed.load = vi.fn(async () => renamed)
     staleNameMatch.load = vi.fn(async () => staleNameMatch)
     workflows.attachWorkflow(staleNameMatch)
     workflows.attachWorkflow(renamed)
     getWorkflowSidebarFile.mockResolvedValueOnce({
-      path: renamed.path
+      path: renamed.path,
     })
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: 'wf-saved'
+      committedWorkflowId: 'wf-saved',
     })
 
     expect(workflows.activeWorkflow?.path).toBe(renamed.path)
@@ -497,15 +501,15 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     getWorkflowSidebarFile.mockRejectedValueOnce(
-      new AgentApiError('workflow not found', 404, undefined)
+      new AgentApiError('workflow not found', 404, undefined),
     )
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -515,7 +519,7 @@ describe('historical workflow restoration', () => {
     expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
       cause: 'restore_gone',
       workflow_id: 'wf-saved',
-      startup_tab_restore_settled: true
+      startup_tab_restore_settled: true,
     })
   })
 
@@ -526,18 +530,18 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     getWorkflowSidebarFile.mockRejectedValueOnce(
       new AgentApiError('workflow out of sync', 409, {
         code: 'WORKFLOW_OUT_OF_SYNC',
-        details: { reason: 'name_ambiguous' }
-      })
+        details: { reason: 'name_ambiguous' },
+      }),
     )
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -547,7 +551,7 @@ describe('historical workflow restoration', () => {
     expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
       cause: 'restore_out_of_sync',
       workflow_id: 'wf-saved',
-      startup_tab_restore_settled: true
+      startup_tab_restore_settled: true,
     })
   })
 
@@ -558,14 +562,14 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const cause = new AgentApiError('lookup failed', 500, undefined)
     getWorkflowSidebarFile.mockRejectedValueOnce(cause)
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: false,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -576,7 +580,7 @@ describe('historical workflow restoration', () => {
       surface: 'agent',
       errorType: 'agent_workflow_restore_failed',
       tags: { source: 'resolved' },
-      context: { workflowId: 'wf-saved' }
+      context: { workflowId: 'wf-saved' },
     })
   })
 
@@ -587,24 +591,24 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       current,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const unrelatedDraft = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: true
+      isTemporary: true,
     })
     unrelatedDraft.load = vi.fn(async () => unrelatedDraft)
     workflows.attachWorkflow(unrelatedDraft)
 
     expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
       ready: false,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(workflows.getWorkflowByPath(unrelatedDraft.path)?.isTemporary).toBe(
-      true
+      true,
     )
     expect(panel.selectedWorkflow).toBeNull()
     expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
@@ -618,12 +622,12 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const exact = createMockLoadedWorkflow({
       path: 'workflows/projects/saved.json',
       filename: 'renamed',
-      isTemporary: false
+      isTemporary: false,
     })
     exact.load = vi.fn(async () => exact)
     workflows.attachWorkflow(exact)
@@ -648,7 +652,7 @@ describe('historical workflow restoration', () => {
 
     expect(await restoration).toEqual({
       ready: false,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(panel.selectedWorkflow?.path).toBe(current.path)
@@ -661,7 +665,7 @@ describe('historical workflow restoration', () => {
       list: async () => listing([{ id: 'wf-saved', name: 'saved' }]),
       ready: true,
       unavailable: true,
-      warns: 0
+      warns: 0,
     },
     {
       listing: 'fails',
@@ -670,8 +674,8 @@ describe('historical workflow restoration', () => {
       },
       ready: false,
       unavailable: false,
-      warns: 1
-    }
+      warns: 1,
+    },
   ])(
     'restores a chat whose workflow the Cloud listing $listing',
     async ({ list, ready, unavailable, warns }) => {
@@ -681,19 +685,19 @@ describe('historical workflow restoration', () => {
         panel,
         current,
         listCloudWorkflows,
-        warnRestoreFailed
+        warnRestoreFailed,
       } = setup()
       listCloudWorkflows.mockImplementationOnce(list)
 
       expect((await selection.restoreTarget('wf-gone', () => true)).ready).toBe(
-        ready
+        ready,
       )
 
       expect(workflows.activeWorkflow?.path).toBe(current.path)
       expect(panel.selectedWorkflow).toBeNull()
       expect(panel.targetUnavailable).toBe(unavailable)
       expect(warnRestoreFailed).toHaveBeenCalledTimes(warns)
-    }
+    },
   )
 
   type OpenOptions = Parameters<
@@ -711,19 +715,19 @@ describe('historical workflow restoration', () => {
       opening: 'returns false after a failed graph load',
       open: failOpenWith('load_failed'),
       cause: new Error('The chat target workflow did not open'),
-      tags: { source: 'resolved', openFailure: 'load_failed' }
+      tags: { source: 'resolved', openFailure: 'load_failed' },
     },
     {
       opening: 'returns false after a skipped graph load',
       open: failOpenWith('load_skipped'),
       cause: new Error('The chat target workflow did not open'),
-      tags: { source: 'resolved', openFailure: 'load_skipped' }
+      tags: { source: 'resolved', openFailure: 'load_skipped' },
     },
     {
       opening: 'returns false without a reason',
       open: async () => false,
       cause: new Error('The chat target workflow did not open'),
-      tags: { source: 'resolved', openFailure: 'unknown' }
+      tags: { source: 'resolved', openFailure: 'unknown' },
     },
     {
       opening: 'throws',
@@ -731,8 +735,8 @@ describe('historical workflow restoration', () => {
         throw openFailure
       },
       cause: openFailure,
-      tags: { source: 'resolved' }
-    }
+      tags: { source: 'resolved' },
+    },
   ])(
     'reports a failed restore when opening the saved workflow $opening',
     async ({ open, cause, tags }) => {
@@ -742,13 +746,13 @@ describe('historical workflow restoration', () => {
         createMockLoadedWorkflow({
           path: 'workflows/saved.json',
           filename: 'saved',
-          isTemporary: false
-        })
+          isTemporary: false,
+        }),
       )
       vi.mocked(useWorkflowService().openWorkflow).mockImplementationOnce(open)
 
       expect(
-        (await selection.restoreTarget('wf-saved', () => true)).ready
+        (await selection.restoreTarget('wf-saved', () => true)).ready,
       ).toBe(false)
 
       expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -758,9 +762,9 @@ describe('historical workflow restoration', () => {
         surface: 'agent',
         errorType: 'agent_workflow_restore_failed',
         tags,
-        context: { workflowId: 'wf-saved' }
+        context: { workflowId: 'wf-saved' },
       })
-    }
+    },
   )
 
   it('keeps the chat ready without reporting or warning again when the target file is unreadable', async () => {
@@ -769,15 +773,15 @@ describe('historical workflow restoration', () => {
       createMockLoadedWorkflow({
         path: 'workflows/saved.json',
         filename: 'saved',
-        isTemporary: false
-      })
+        isTemporary: false,
+      }),
     )
     vi.mocked(useWorkflowService().openWorkflow).mockImplementationOnce(
-      failOpenWith('unreadable')
+      failOpenWith('unreadable'),
     )
 
     expect((await selection.restoreTarget('wf-saved', () => true)).ready).toBe(
-      true
+      true,
     )
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
@@ -794,12 +798,12 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       resolver,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const saved = createMockLoadedWorkflow({
       path: 'workflows/saved.json',
       filename: 'saved',
-      isTemporary: false
+      isTemporary: false,
     })
     saved.load = vi.fn(async () => saved)
     workflows.attachWorkflow(saved)
@@ -810,11 +814,11 @@ describe('historical workflow restoration', () => {
     vi.mocked(useWorkflowService().openWorkflow).mockImplementationOnce(
       async (): Promise<never> => {
         throw cause
-      }
+      },
     )
 
     expect((await selection.restoreTarget('wf-saved', () => true)).ready).toBe(
-      false
+      false,
     )
 
     expect(panel.targetUnavailable).toBe(false)
@@ -823,7 +827,7 @@ describe('historical workflow restoration', () => {
       surface: 'agent',
       errorType: 'agent_workflow_restore_failed',
       tags: { source: 'cached' },
-      context: { workflowId: 'wf-saved' }
+      context: { workflowId: 'wf-saved' },
     })
   })
 
@@ -833,15 +837,15 @@ describe('historical workflow restoration', () => {
       entries: [],
       unavailable: true,
       active: 'workflows/current.json',
-      lifecycleReads: 1
+      lifecycleReads: 1,
     },
     {
       listing: 'lists it without a name',
       entries: [{ id: 'wf-stale' }],
       unavailable: false,
       active: 'workflows/stale.json',
-      lifecycleReads: 0
-    }
+      lifecycleReads: 0,
+    },
   ])(
     'lets a successful listing decide a stale binding when the listing $listing',
     async ({ entries, unavailable, active, lifecycleReads }) => {
@@ -851,12 +855,12 @@ describe('historical workflow restoration', () => {
         bindings,
         panel,
         listCloudWorkflows,
-        getCloudWorkflow
+        getCloudWorkflow,
       } = setup()
       const bound = createMockLoadedWorkflow({
         path: 'workflows/stale.json',
         filename: 'bound',
-        isTemporary: false
+        isTemporary: false,
       })
       bound.load = vi.fn(async () => bound)
       workflows.attachWorkflow(bound)
@@ -865,24 +869,24 @@ describe('historical workflow restoration', () => {
       listCloudWorkflows.mockImplementationOnce(async () => listing(entries))
 
       expect(
-        (await selection.restoreTarget('wf-stale', () => true)).ready
+        (await selection.restoreTarget('wf-stale', () => true)).ready,
       ).toBe(true)
 
       expect(panel.targetUnavailable).toBe(unavailable)
       expect(workflows.activeWorkflow?.path).toBe(active)
       expect(getCloudWorkflow).toHaveBeenCalledTimes(lifecycleReads)
-    }
+    },
   )
 
   function openDraftTab(
     workflows: ReturnType<typeof setup>['workflows'],
     bindings: ReturnType<typeof setup>['bindings'],
-    workflowId = 'wf-draft'
+    workflowId = 'wf-draft',
   ) {
     const draft = createMockLoadedWorkflow({
       path: 'workflows/Unsaved Workflow.json',
       filename: 'Unsaved Workflow',
-      isTemporary: true
+      isTemporary: true,
     })
     draft.load = vi.fn(async () => draft)
     workflows.attachWorkflow(draft)
@@ -896,7 +900,7 @@ describe('historical workflow restoration', () => {
     const draft = openDraftTab(workflows, bindings)
 
     expect((await selection.restoreTarget('wf-draft', () => true)).ready).toBe(
-      true
+      true,
     )
 
     expect(panel.targetUnavailable).toBe(false)
@@ -912,19 +916,19 @@ describe('historical workflow restoration', () => {
     cloudRows.delete('wf-draft')
 
     expect((await selection.restoreTarget('wf-draft', () => true)).ready).toBe(
-      true
+      true,
     )
 
     expect(panel.targetUnavailable).toBe(true)
     expect(panel.selectedWorkflow).toBeNull()
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(workflows.openWorkflows.map(({ path }) => path)).toContain(
-      draft.path
+      draft.path,
     )
     expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
       cause: 'restore_gone',
       workflow_id: 'wf-draft',
-      startup_tab_restore_settled: true
+      startup_tab_restore_settled: true,
     })
   })
 
@@ -935,15 +939,15 @@ describe('historical workflow restoration', () => {
       bindings,
       panel,
       getCloudWorkflow,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const draft = openDraftTab(workflows, bindings)
     getCloudWorkflow.mockRejectedValueOnce(
-      new AgentApiError('upstream failed', 500, undefined)
+      new AgentApiError('upstream failed', 500, undefined),
     )
 
     expect((await selection.restoreTarget('wf-draft', () => true)).ready).toBe(
-      true
+      true,
     )
 
     expect(panel.targetUnavailable).toBe(false)
@@ -960,7 +964,7 @@ describe('historical workflow restoration', () => {
       cloudRows,
       listCloudWorkflows,
       getWorkflowSidebarFile,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     const draft = openDraftTab(workflows, bindings, 'wf-promoted')
     cloudRows.set('wf-promoted', 0)
@@ -995,14 +999,14 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       listCloudWorkflows,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
     listCloudWorkflows.mockImplementationOnce(async () =>
-      listing([{ id: 'wf-saved', name: 'saved' }], false)
+      listing([{ id: 'wf-saved', name: 'saved' }], false),
     )
 
     expect(
-      (await selection.restoreTarget('wf-past-the-cut', () => true)).ready
+      (await selection.restoreTarget('wf-past-the-cut', () => true)).ready,
     ).toBe(false)
 
     expect(panel.targetUnavailable).toBe(false)
@@ -1059,7 +1063,7 @@ describe('historical workflow restoration', () => {
         latest_version: 0,
         created_by: 'user-1',
         created_at: '2026-09-11T10:00:00Z',
-        updated_at: '2026-09-11T10:00:00Z'
+        updated_at: '2026-09-11T10:00:00Z',
       }
     })
     const restoration = selection.restoreTarget('wf-draft', () => true)
@@ -1080,12 +1084,12 @@ describe('historical workflow restoration', () => {
       panel,
       current,
       getCloudWorkflow,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup()
 
     expect(await selection.restoreTarget('wf-deleted', () => true)).toEqual({
       ready: true,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
 
     expect(panel.targetUnavailable).toBe(true)
@@ -1097,7 +1101,7 @@ describe('historical workflow restoration', () => {
     expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
       cause: 'restore_gone',
       workflow_id: 'wf-deleted',
-      startup_tab_restore_settled: true
+      startup_tab_restore_settled: true,
     })
   })
 
@@ -1108,7 +1112,7 @@ describe('historical workflow restoration', () => {
     const beforeReload = useWorkflowStore()
     const draft = beforeReload.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: draftGraphId
+      id: draftGraphId,
     })
     beforeReload.openWorkflowsInBackground({ right: [draft.path] })
     const bindingsBeforeReload = useAgentWorkflowTabBindingStore()
@@ -1122,7 +1126,7 @@ describe('historical workflow restoration', () => {
   function restoreDraftTab(workflows: ReturnType<typeof useWorkflowStore>) {
     const restored = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: draftGraphId
+      id: draftGraphId,
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
     workflows.markTabsRestored()
@@ -1137,7 +1141,7 @@ describe('historical workflow restoration', () => {
       panel,
       listCloudWorkflows,
       getCloudWorkflow,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup({ tabsRestored: false })
 
     const restoration = selection.restoreTarget('wf-draft', () => true)
@@ -1165,10 +1169,10 @@ describe('historical workflow restoration', () => {
       workflows,
       panel,
       listCloudWorkflows,
-      warnRestoreFailed
+      warnRestoreFailed,
     } = setup({ tabsRestored: false })
     listCloudWorkflows.mockImplementationOnce(async () =>
-      listing([{ id: 'wf-saved', name: 'saved' }], false)
+      listing([{ id: 'wf-saved', name: 'saved' }], false),
     )
 
     const restoration = selection.restoreTarget('wf-draft', () => true)
@@ -1181,7 +1185,7 @@ describe('historical workflow restoration', () => {
 
     expect(await restoration).toEqual({
       ready: true,
-      committedWorkflowId: 'wf-draft'
+      committedWorkflowId: 'wf-draft',
     })
     expect(panel.selectedWorkflow?.path).toBe(draftPath)
     expect(panel.targetUnavailable).toBe(false)
@@ -1192,7 +1196,7 @@ describe('historical workflow restoration', () => {
     vi.useFakeTimers()
     try {
       const { selection, panel, listCloudWorkflows, getCloudWorkflow } = setup({
-        tabsRestored: false
+        tabsRestored: false,
       })
       let settled = false
       const restoration = selection
@@ -1210,14 +1214,14 @@ describe('historical workflow restoration', () => {
       expect(settled).toBe(true)
       expect(await restoration).toEqual({
         ready: true,
-        committedWorkflowId: null
+        committedWorkflowId: null,
       })
       expect(panel.targetUnavailable).toBe(true)
       expect(getCloudWorkflow).toHaveBeenCalledExactlyOnceWith('wf-deleted')
       expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
         cause: 'restore_gone',
         workflow_id: 'wf-deleted',
-        startup_tab_restore_settled: false
+        startup_tab_restore_settled: false,
       })
     } finally {
       vi.useRealTimers()
@@ -1230,7 +1234,7 @@ describe('historical workflow restoration', () => {
       panel,
       getCloudWorkflow,
       listCloudWorkflows,
-      workflows
+      workflows,
     } = setup({ tabsRestored: false })
 
     const restoration = selection.restoreTarget('wf-deleted', () => true)
@@ -1242,7 +1246,7 @@ describe('historical workflow restoration', () => {
 
     expect(await restoration).toEqual({
       ready: true,
-      committedWorkflowId: null
+      committedWorkflowId: null,
     })
     expect(panel.targetUnavailable).toBe(true)
     expect(getCloudWorkflow).toHaveBeenCalledExactlyOnceWith('wf-deleted')
@@ -1274,7 +1278,7 @@ describe('historical workflow restoration', () => {
   describe('FRONT-3665 rebuilding a chat workflow this browser has no tab for', () => {
     const serverGraph = {
       ...blankGraph,
-      id: '9b0c1f9e-5d0e-4f6a-8a43-2b7f1c0d4e11'
+      id: '9b0c1f9e-5d0e-4f6a-8a43-2b7f1c0d4e11',
     }
 
     it('opens the agent draft in a new unsaved tab and binds the chat to it', async () => {
@@ -1285,13 +1289,13 @@ describe('historical workflow restoration', () => {
         panel,
         serverDrafts,
         getWorkflowContent,
-        warnRestoreFailed
+        warnRestoreFailed,
       } = setup()
       serverDrafts.set('wf-draft', serverGraph)
 
       expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: 'wf-draft'
+        committedWorkflowId: 'wf-draft',
       })
 
       const rebuilt = panel.selectedWorkflow
@@ -1314,7 +1318,7 @@ describe('historical workflow restoration', () => {
 
       expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: 'wf-saved'
+        committedWorkflowId: 'wf-saved',
       })
 
       expect(panel.selectedWorkflow?.isTemporary).toBe(true)
@@ -1328,7 +1332,7 @@ describe('historical workflow restoration', () => {
 
       expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: null
+        committedWorkflowId: null,
       })
 
       expect(getWorkflowDraft).toHaveBeenCalledExactlyOnceWith('wf-draft')
@@ -1337,7 +1341,7 @@ describe('historical workflow restoration', () => {
       expect(trackAgentTargetUnavailable).toHaveBeenCalledExactlyOnceWith({
         cause: 'restore_not_listed',
         workflow_id: 'wf-draft',
-        startup_tab_restore_settled: true
+        startup_tab_restore_settled: true,
       })
     })
 
@@ -1347,13 +1351,15 @@ describe('historical workflow restoration', () => {
 
       expect(
         (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
+          .committedWorkflowId,
       ).toBeNull()
 
       expect(panel.targetUnavailable).toBe(true)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
       )
     })
 
@@ -1361,14 +1367,14 @@ describe('historical workflow restoration', () => {
       id: 1,
       type: 'KSampler',
       pos: [0, 0],
-      size: [200, 100]
+      size: [200, 100],
     }
     const sparseDraft = {
       version: 0.4,
       last_node_id: 1,
       last_link_id: 0,
       nodes: [sparseNode],
-      links: []
+      links: [],
     }
 
     it.for([
@@ -1376,21 +1382,23 @@ describe('historical workflow restoration', () => {
       ['a link is null', { ...sparseDraft, links: [null] }],
       [
         'node inputs is not an array',
-        { ...sparseDraft, nodes: [{ ...sparseNode, inputs: {} }] }
-      ]
+        { ...sparseDraft, nodes: [{ ...sparseNode, inputs: {} }] },
+      ],
     ] as const)('calls a sparse draft invalid when %s', async ([, draft]) => {
       const { selection, panel, serverDrafts } = setup()
       serverDrafts.set('wf-draft', draft)
 
       expect(
         (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
+          .committedWorkflowId,
       ).toBeNull()
 
       expect(panel.targetUnavailable).toBe(true)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
       )
     })
 
@@ -1401,12 +1409,12 @@ describe('historical workflow restoration', () => {
         last_node_id: 1,
         last_link_id: 0,
         nodes: [{ id: 1, type: 'KSampler', pos: [0, 0], size: [200, 100] }],
-        links: []
+        links: [],
       })
 
       expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: 'wf-draft'
+        committedWorkflowId: 'wf-draft',
       })
 
       expect(panel.selectedWorkflow?.isTemporary).toBe(true)
@@ -1415,6 +1423,313 @@ describe('historical workflow restoration', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
+    it('rebuilds an agent draft whose node slots carry a null slot_index', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        ...sparseDraft,
+        nodes: [
+          {
+            ...sparseNode,
+            inputs: [
+              { name: 'model', type: 'MODEL', link: null, slot_index: null },
+            ],
+            outputs: [
+              { name: 'LATENT', type: 'LATENT', links: [], slot_index: null },
+            ],
+          },
+        ],
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(panel.targetUnavailable).toBe(false)
+      expect(reportError).not.toHaveBeenCalled()
+      const node = panel.selectedWorkflow?.activeState?.nodes[0]
+      expect(node?.inputs?.[0]).not.toHaveProperty('slot_index')
+      expect(node?.outputs?.[0]).not.toHaveProperty('slot_index')
+    })
+
+    it.for(['inputs', 'outputs'] as const)(
+      'rebuilds an agent draft whose top-level subgraph instance %s carry a null slot_index',
+      async (side) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          version: 1,
+          state: {
+            lastGroupId: 0,
+            lastNodeId: 1,
+            lastLinkId: 0,
+            lastRerouteId: 0,
+          },
+          nodes: [sparseNode],
+          links: [],
+          subgraphs: [
+            {
+              id: 2,
+              type: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              pos: [0, 0],
+              size: [10, 10],
+              flags: {},
+              order: 0,
+              mode: 0,
+              [side]: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null,
+                },
+              ],
+            },
+          ],
+        })
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft',
+        })
+
+        expect(panel.targetUnavailable).toBe(false)
+        expect(reportError).not.toHaveBeenCalled()
+      },
+    )
+
+    it('rebuilds an agent draft whose subgraph node declares a model without a url, keeping the declaration', async () => {
+      const declared = [
+        {
+          name: 'remote.safetensors',
+          url: 'https://example.com/remote.safetensors',
+          directory: 'checkpoints',
+        },
+        { name: 'model.safetensors', directory: 'checkpoints', note: 'kept' },
+      ]
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 1,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [{ ...sparseNode, properties: { models: declared } }],
+        links: [],
+        models: declared,
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null,
+                },
+              ],
+              nodes: [
+                {
+                  ...sparseNode,
+                  outputs: [
+                    {
+                      name: 'IMAGE',
+                      type: 'IMAGE',
+                      links: [],
+                      slot_index: null,
+                    },
+                  ],
+                  properties: { models: declared },
+                },
+              ],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.activeState).toMatchObject({
+        models: declared,
+        nodes: [{ properties: { models: declared } }],
+        definitions: {
+          subgraphs: [{ nodes: [{ properties: { models: declared } }] }],
+        },
+      })
+    })
+
+    it('rebuilds an agent draft whose subgraph slots carry ids that are not GUIDs, keeping those ids', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 2,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [sparseNode],
+        links: [],
+        subgraphs: [
+          {
+            id: 2,
+            type: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+            pos: [0, 0],
+            size: [10, 10],
+            flags: {},
+            order: 0,
+            mode: 0,
+            inputs: [{ id: 'instance_in_0', name: 'image', type: 'IMAGE' }],
+          },
+        ],
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [
+                { id: 'input_0', name: 'image', type: 'IMAGE' },
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'mask',
+                  type: 'MASK',
+                },
+              ],
+              outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
+              nodes: [sparseNode],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(panel.targetUnavailable).toBe(false)
+      expect(reportError).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.activeState).toMatchObject({
+        subgraphs: [{ inputs: [{ id: 'instance_in_0' }] }],
+        definitions: {
+          subgraphs: [
+            {
+              inputs: [
+                { id: 'input_0' },
+                { id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6' },
+              ],
+              outputs: [{ id: 'output_0' }],
+            },
+          ],
+        },
+      })
+    })
+
+    it('still calls a draft invalid when a subgraph slot id is not a string', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 1,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [sparseNode],
+        links: [],
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [{ id: 7, name: 'image', type: 'IMAGE' }],
+              nodes: [sparseNode],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId,
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
+      )
+    })
+
+    it.for([
+      ['has no name', [{ url: 'https://example.com/m.safetensors' }]],
+      ['has a url that is not a url', [{ name: 'm', url: 'not a url' }]],
+    ] as const)(
+      'still calls a draft invalid when a model entry %s',
+      async ([, models]) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          ...sparseDraft,
+          nodes: [{ ...sparseNode, properties: { models } }],
+        })
+
+        expect(
+          (await selection.restoreTarget('wf-draft', () => true))
+            .committedWorkflowId,
+        ).toBeNull()
+
+        expect(panel.targetUnavailable).toBe(true)
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_workflow_rebuild_invalid',
+          }),
+        )
+      },
+    )
+
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
       const {
         selection,
@@ -1422,19 +1737,19 @@ describe('historical workflow restoration', () => {
         bindings,
         getWorkflowSidebarFile,
         serverDrafts,
-        warnRestoreFailed
+        warnRestoreFailed,
       } = setup()
       getWorkflowSidebarFile.mockRejectedValueOnce(
         new AgentApiError('workflow out of sync', 409, {
           code: 'WORKFLOW_OUT_OF_SYNC',
-          details: { reason: 'file_missing' }
-        })
+          details: { reason: 'file_missing' },
+        }),
       )
       serverDrafts.set('wf-saved', serverGraph)
 
       expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: 'wf-saved'
+        committedWorkflowId: 'wf-saved',
       })
 
       expect(panel.selectedWorkflow?.isTemporary).toBe(true)
@@ -1452,7 +1767,7 @@ describe('historical workflow restoration', () => {
         panel,
         getCloudWorkflow,
         serverDrafts,
-        getWorkflowDraft
+        getWorkflowDraft,
       } = setup()
       serverDrafts.set('wf-draft', serverGraph)
       let draftTab: ReturnType<typeof openDraftTab> | undefined
@@ -1465,7 +1780,7 @@ describe('historical workflow restoration', () => {
 
       expect(
         (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
+          .committedWorkflowId,
       ).toBe('wf-draft')
 
       assert.exists(draftTab)
@@ -1480,14 +1795,14 @@ describe('historical workflow restoration', () => {
         workflows,
         current,
         getWorkflowDraft,
-        warnRestoreFailed
+        warnRestoreFailed,
       } = setup()
       const error = new AgentApiError('upstream failed', 502, undefined)
       getWorkflowDraft.mockRejectedValueOnce(error)
 
       expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
         ready: false,
-        committedWorkflowId: null
+        committedWorkflowId: null,
       })
 
       expect(panel.targetUnavailable).toBe(false)
@@ -1496,7 +1811,7 @@ describe('historical workflow restoration', () => {
       expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
       expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
         surface: 'agent',
-        errorType: 'failure_reading_agent_workflow_draft'
+        errorType: 'failure_reading_agent_workflow_draft',
       })
     })
 
@@ -1508,12 +1823,12 @@ describe('historical workflow restoration', () => {
         panel,
         getWorkflowSidebarFile,
         getWorkflowDraft,
-        serverDrafts
+        serverDrafts,
       } = setup()
       const saved = createMockLoadedWorkflow({
         path: 'workflows/saved.json',
         filename: 'saved',
-        isTemporary: false
+        isTemporary: false,
       })
       saved.load = vi.fn(async () => saved)
       workflows.attachWorkflow(saved)
@@ -1522,14 +1837,14 @@ describe('historical workflow restoration', () => {
       getWorkflowSidebarFile.mockRejectedValue(
         new AgentApiError('workflow out of sync', 409, {
           code: 'WORKFLOW_OUT_OF_SYNC',
-          details: { reason: 'content_mismatch' }
-        })
+          details: { reason: 'content_mismatch' },
+        }),
       )
       serverDrafts.set('wf-saved', serverGraph)
 
       expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
         ready: true,
-        committedWorkflowId: 'wf-saved'
+        committedWorkflowId: 'wf-saved',
       })
 
       expect(getWorkflowSidebarFile).toHaveBeenCalledOnce()
@@ -1550,13 +1865,13 @@ describe('historical workflow restoration', () => {
 
       expect(
         (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
+          .committedWorkflowId,
       ).toBe('wf-draft')
 
       assert.exists(draftTab)
       expect(panel.selectedWorkflow?.path).toBe(draftTab.path)
       expect(
-        workflows.getWorkflowByPath('workflows/Agent draft.json')
+        workflows.getWorkflowByPath('workflows/Agent draft.json'),
       ).toBeNull()
     })
 
@@ -1567,12 +1882,12 @@ describe('historical workflow restoration', () => {
 
       expect(
         (await selection.restoreTarget('wf-draft', () => true))
-          .committedWorkflowId
+          .committedWorkflowId,
       ).toBeNull()
 
       expect(panel.selectedWorkflow).toBeNull()
       expect(
-        workflows.getWorkflowByPath('workflows/Agent draft.json')
+        workflows.getWorkflowByPath('workflows/Agent draft.json'),
       ).toBeNull()
     })
 
@@ -1586,7 +1901,7 @@ describe('historical workflow restoration', () => {
 
       const restoration = await selection.restoreTarget(
         'wf-draft',
-        () => sessionCurrent
+        () => sessionCurrent,
       )
 
       expect(getWorkflowDraft).toHaveBeenCalledOnce()
@@ -1602,13 +1917,13 @@ describe('historical workflow restoration', () => {
         error: () =>
           new AgentApiError('workflow out of sync', 409, {
             code: 'WORKFLOW_OUT_OF_SYNC',
-            details: { reason: 'no_sidebar_path' }
-          })
+            details: { reason: 'no_sidebar_path' },
+          }),
       },
       {
         label: '404 missing endpoint',
-        error: () => new AgentApiError('not found', 404, undefined)
-      }
+        error: () => new AgentApiError('not found', 404, undefined),
+      },
     ])(
       'restores a saved tab still bound to its unpromoted draft without failing on sidebar-file $label',
       async ({ error }) => {
@@ -1620,25 +1935,25 @@ describe('historical workflow restoration', () => {
           listCloudWorkflows,
           getWorkflowSidebarFile,
           getWorkflowDraft,
-          warnRestoreFailed
+          warnRestoreFailed,
         } = setup()
         const savedAfterDraft = createMockLoadedWorkflow({
           path: 'workflows/Saved by user.json',
           filename: 'Saved by user',
-          isTemporary: false
+          isTemporary: false,
         })
         savedAfterDraft.load = vi.fn(async () => savedAfterDraft)
         workflows.attachWorkflow(savedAfterDraft)
         workflows.openWorkflowsInBackground({ right: [savedAfterDraft.path] })
         bindings.bind('wf-draft', savedAfterDraft.path)
         listCloudWorkflows.mockResolvedValueOnce(
-          listing([{ id: 'wf-saved-new', name: 'Saved by user' }])
+          listing([{ id: 'wf-saved-new', name: 'Saved by user' }]),
         )
         getWorkflowSidebarFile.mockRejectedValue(error())
 
         expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
           ready: true,
-          committedWorkflowId: 'wf-draft'
+          committedWorkflowId: 'wf-draft',
         })
 
         expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
@@ -1649,7 +1964,7 @@ describe('historical workflow restoration', () => {
         expect(bindings.tabPathFor('wf-draft')).toBe(savedAfterDraft.path)
         expect(warnRestoreFailed).not.toHaveBeenCalled()
         expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 })
@@ -1661,13 +1976,13 @@ describe('picking a workflow reference', () => {
     const { selection, workflows, listCloudWorkflows } = setup()
     const restored = workflows.createTemporary('Restored.json', {
       ...blankGraph,
-      id: '0f7a3c52-0d55-4e43-9d1e-6a8d5c2b7e11'
+      id: '0f7a3c52-0d55-4e43-9d1e-6a8d5c2b7e11',
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
     let saved = false
     vi.spyOn(restored, 'isTemporary', 'get').mockImplementation(() => !saved)
     vi.mocked(
-      useWorkflowService().loadWorkflowInBackground
+      useWorkflowService().loadWorkflowInBackground,
     ).mockImplementationOnce(async (workflow) => {
       const loaded = await workflow.load()
       saved = true
@@ -1676,18 +1991,18 @@ describe('picking a workflow reference', () => {
     listCloudWorkflows.mockImplementation(async () =>
       listing([
         { id: 'wf-current', name: 'current' },
-        ...(saved ? [{ id: 'wf-restored', name: 'Restored' }] : [])
-      ])
+        ...(saved ? [{ id: 'wf-restored', name: 'Restored' }] : []),
+      ]),
     )
 
     expect(
       await selection.selectReference(
         {
           name: 'Restored',
-          tabPath: restored.path
+          tabPath: restored.path,
         },
-        'thread:1'
-      )
+        'thread:1',
+      ),
     ).toMatchObject({ id: 'wf-restored' })
 
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
@@ -1697,7 +2012,7 @@ describe('picking a workflow reference', () => {
     const { selection, workflows, current, listCloudWorkflows } = setup()
     const restored = workflows.createTemporary('Reference.json', {
       ...blankGraph,
-      id: '4c6e8a0b-2d4f-4a6b-8c0d-1e2f3a4b5c6d'
+      id: '4c6e8a0b-2d4f-4a6b-8c0d-1e2f3a4b5c6d',
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
     let saved = false
@@ -1708,41 +2023,74 @@ describe('picking a workflow reference', () => {
           throw new Error('Cannot save a workflow before it is loaded')
         saved = true
         return true
-      }
+      },
     )
     listCloudWorkflows.mockImplementation(async () =>
       listing([
         { id: 'wf-current', name: 'current' },
-        ...(saved ? [{ id: 'wf-reference', name: 'Reference' }] : [])
-      ])
+        ...(saved ? [{ id: 'wf-reference', name: 'Reference' }] : []),
+      ]),
     )
 
     expect(
       await selection.selectReference(
         {
           name: 'Reference',
-          tabPath: restored.path
+          tabPath: restored.path,
         },
-        'thread:1'
-      )
+        'thread:1',
+      ),
     ).toMatchObject({ id: 'wf-reference' })
 
     expect(workflows.activeWorkflow?.path).toBe(current.path)
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })
 
+  it('picks a newly saved tab by its own name when the library listing stops at its page cap', async () => {
+    const { selection, workflows, bindings, listCloudWorkflows } = setup()
+    const scratch = workflows.createTemporary('Scratch.json', {
+      ...blankGraph,
+      id: '9f4d6a8b-3c5e-4d7f-8a0b-2c3d4e5f6a71',
+    })
+    workflows.openWorkflowsInBackground({ right: [scratch.path] })
+    let saved = false
+    vi.spyOn(scratch, 'isTemporary', 'get').mockImplementation(() => !saved)
+    vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementationOnce(
+      async () => {
+        saved = true
+        return true
+      },
+    )
+    listCloudWorkflows.mockImplementation(async (options) =>
+      options?.name === 'Scratch'
+        ? listing([
+            { id: 'wf-scratch', name: 'Scratch' },
+            { id: 'wf-scratch-copy', name: 'Scratch copy' },
+          ])
+        : listing([{ id: 'wf-current', name: 'current' }], false),
+    )
+
+    expect(
+      await selection.selectReference(
+        { name: 'Scratch', tabPath: scratch.path },
+        'thread:a',
+      ),
+    ).toEqual({ id: 'wf-scratch', name: 'Scratch' })
+    expect(bindings.tabPathFor('wf-scratch')).toBe(scratch.path)
+  })
+
   it('tracks saving state per draft, allows already-saved picks, and rekeys when a blank chat becomes a thread', async () => {
     const { selection, workflows, listCloudWorkflows } = setup()
     const scratch = workflows.createTemporary('Scratch.json', {
       ...blankGraph,
-      id: '7d2b4e6f-1a3c-4b5d-8e9f-0a1b2c3d4e5f'
+      id: '7d2b4e6f-1a3c-4b5d-8e9f-0a1b2c3d4e5f',
     })
     const otherScratch = workflows.createTemporary('Other.json', {
       ...blankGraph,
-      id: '8e3c5f7a-2b4d-5c6e-9f0a-1b2c3d4e5f60'
+      id: '8e3c5f7a-2b4d-5c6e-9f0a-1b2c3d4e5f60',
     })
     workflows.openWorkflowsInBackground({
-      right: [scratch.path, otherScratch.path]
+      right: [scratch.path, otherScratch.path],
     })
     let finishSave!: () => void
     let saved = false
@@ -1754,19 +2102,19 @@ describe('picking a workflow reference', () => {
             saved = true
             resolve(true)
           }
-        })
+        }),
     )
     listCloudWorkflows.mockImplementation(async () =>
       listing([
         { id: 'wf-current', name: 'current' },
         { id: 'wf-saved', name: 'saved' },
-        ...(saved ? [{ id: 'wf-scratch', name: 'Scratch' }] : [])
-      ])
+        ...(saved ? [{ id: 'wf-scratch', name: 'Scratch' }] : []),
+      ]),
     )
 
     const saving = selection.selectReference(
       { name: 'Scratch', tabPath: scratch.path },
-      'blank:tab-a'
+      'blank:tab-a',
     )
     await waitFor(() => expect(finishSave).toBeTypeOf('function'))
     expect(selection.savingReferenceFor('blank:tab-a')).toBe(true)
@@ -1775,16 +2123,16 @@ describe('picking a workflow reference', () => {
     expect(
       await selection.selectReference(
         { id: 'wf-saved', name: 'saved' },
-        'thread:b'
-      )
+        'thread:b',
+      ),
     ).toEqual({ id: 'wf-saved', name: 'saved' })
     expect(selection.savingReferenceFor('blank:tab-a')).toBe(true)
 
     expect(
       await selection.selectReference(
         { name: 'Other', tabPath: otherScratch.path },
-        'thread:b'
-      )
+        'thread:b',
+      ),
     ).toBeUndefined()
     expect(selection.savingReferenceFor('blank:tab-a')).toBe(true)
 

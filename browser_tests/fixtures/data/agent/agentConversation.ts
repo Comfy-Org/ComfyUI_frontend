@@ -1,16 +1,15 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { zGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { z } from 'zod'
 
 import { zAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { zGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-
 export const mintedIds: { thread_id: true; message_id: true } = {
   thread_id: true,
-  message_id: true
+  message_id: true,
 }
 const mintedToolIds = { ...mintedIds, op_ids: true } as const
 // Every member gets the same transform, so the slot order only names them.
@@ -20,12 +19,13 @@ const [
   messageDelta,
   messageDraft,
   thinkingDraft,
+  toolCallDraft,
   messageDone,
   activeTab,
   ask,
   askResolved,
   extensionChanged,
-  turnStatus
+  turnStatus,
 ] = zAgentWsEvent.options
 
 export const zRecordedWsEvent = z.discriminatedUnion('type', [
@@ -34,14 +34,15 @@ export const zRecordedWsEvent = z.discriminatedUnion('type', [
   messageDelta.extend({ data: messageDelta.shape.data.omit(mintedIds) }),
   messageDraft.extend({ data: messageDraft.shape.data.omit(mintedIds) }),
   thinkingDraft.extend({ data: thinkingDraft.shape.data.omit(mintedIds) }),
+  toolCallDraft.extend({ data: toolCallDraft.shape.data.omit(mintedIds) }),
   messageDone.extend({ data: messageDone.shape.data.omit(mintedIds) }),
   activeTab.extend({ data: activeTab.shape.data.omit(mintedIds) }),
   ask.extend({ data: ask.shape.data.omit(mintedIds) }),
   askResolved.extend({ data: askResolved.shape.data.omit(mintedIds) }),
   extensionChanged.extend({
-    data: extensionChanged.shape.data.omit(mintedIds)
+    data: extensionChanged.shape.data.omit(mintedIds),
   }),
-  turnStatus.extend({ data: turnStatus.shape.data.omit(mintedIds) })
+  turnStatus.extend({ data: turnStatus.shape.data.omit(mintedIds) }),
 ])
 export type RecordedWsEvent = z.infer<typeof zRecordedWsEvent>
 
@@ -52,9 +53,9 @@ const zWorkflowJson = z
     nodes: z.array(
       z
         .object({ id: z.union([z.string(), z.number()]), type: z.string() })
-        .passthrough()
+        .passthrough(),
     ),
-    links: z.array(z.unknown())
+    links: z.array(z.unknown()),
   })
   .passthrough()
 
@@ -67,11 +68,11 @@ const zWidgetCatalogEntry = z
         z
           .object({
             prefix: z.string().optional(),
-            names: z.array(z.string()).optional()
+            names: z.array(z.string()).optional(),
           })
-          .passthrough()
+          .passthrough(),
       )
-      .optional()
+      .optional(),
   })
   .strict()
 
@@ -79,7 +80,7 @@ const zWidgetCatalogEntry = z
 const zWidgetCatalog = z
   .object({
     comment: z.string().optional(),
-    types: z.record(z.string(), zWidgetCatalogEntry)
+    types: z.record(z.string(), zWidgetCatalogEntry),
   })
   .strict()
 
@@ -87,11 +88,11 @@ export const zAgentConversationWorkflow = z.object({
   id: z.string().uuid(),
   name: z.string().min(1),
   catalog: zWidgetCatalog,
-  seed: zWorkflowJson
+  seed: zWorkflowJson,
 })
 
 export const zAgentConversationRequest = z.object({
-  content: z.string().min(1)
+  content: z.string().min(1),
 })
 
 // Offset from the turn's first frame, so replays can reproduce real gaps.
@@ -102,8 +103,8 @@ const zResponseEntry = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('graph_ops'),
     ops: z.array(zGraphOperation).min(1),
-    at_ms: zAtMs
-  })
+    at_ms: zAtMs,
+  }),
 ])
 
 const zTurn = z
@@ -112,20 +113,20 @@ const zTurn = z
     request: zAgentConversationRequest,
     // Response entry the recorded cancel followed; the replay stops there too.
     cancel_after: z.number().int().nonnegative().optional(),
-    response: z.array(zResponseEntry).min(1)
+    response: z.array(zResponseEntry).min(1),
   })
   .superRefine((turn, ctx) => {
     const dones = turn.response.flatMap((entry, index) =>
       entry.kind === 'event' && entry.event.type === 'agent_message_done'
         ? [index]
-        : []
+        : [],
     )
     if (dones.length !== 1 || dones[0] !== turn.response.length - 1)
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['response'],
         message:
-          'a turn carries exactly one agent_message_done event, as its last entry'
+          'a turn carries exactly one agent_message_done event, as its last entry',
       })
     if (
       turn.cancel_after !== undefined &&
@@ -135,7 +136,7 @@ const zTurn = z
         code: z.ZodIssueCode.custom,
         path: ['cancel_after'],
         message:
-          'cancel_after must precede the final agent_message_done entry; the replay stops a turn that is still running'
+          'cancel_after must precede the final agent_message_done entry; the replay stops a turn that is still running',
       })
   })
 export type AgentConversationTurn = z.infer<typeof zTurn>
@@ -153,13 +154,13 @@ export const zAgentConversation = z
         .object({
           backend: z.literal('Comfy-Org/cloud'),
           thread_id: z.string().min(1),
-          exported_at: z.string().datetime()
+          exported_at: z.string().datetime(),
         })
-        .optional()
+        .optional(),
     }),
     workflow: zAgentConversationWorkflow,
     // One thread; each turn lands on the graph the previous turn left.
-    turns: z.array(zTurn).min(1)
+    turns: z.array(zTurn).min(1),
   })
   .superRefine((conversation, ctx) => {
     if (conversation.source.response_side !== 'recorded') return
@@ -167,14 +168,15 @@ export const zAgentConversation = z
       ctx.addIssue({
         code: 'custom',
         path: ['source', 'capture'],
-        message: 'recorded responses require backend capture provenance'
+        message: 'recorded responses require backend capture provenance',
       })
     for (const [index, turn] of conversation.turns.entries())
       if (turn.message_id === undefined)
         ctx.addIssue({
           code: 'custom',
           path: ['turns', index, 'message_id'],
-          message: 'recorded turns carry the message id they were captured from'
+          message:
+            'recorded turns carry the message id they were captured from',
         })
   })
 export type AgentConversation = z.infer<typeof zAgentConversation>
@@ -187,7 +189,7 @@ export function listRecordedConversations(): string[] {
     .map((caseId) => {
       if (loadAgentConversation(caseId).source.response_side !== 'recorded')
         throw new Error(
-          `${caseId} is not marked response_side: recorded; the replay suite only carries recordings`
+          `${caseId} is not marked response_side: recorded; the replay suite only carries recordings`,
         )
       return caseId
     })
@@ -234,7 +236,7 @@ export function assertOpsApply(conversation: AgentConversation): HostDoc {
       } catch (error) {
         throw new Error(
           `${label}: ${error instanceof Error ? error.message : String(error)}`,
-          { cause: error }
+          { cause: error },
         )
       }
       const hole = missingValue(projection, 'projection')
@@ -246,10 +248,10 @@ export function assertOpsApply(conversation: AgentConversation): HostDoc {
 
 export function loadAgentConversation(caseId: string): AgentConversation {
   const file = fileURLToPath(
-    new URL(`./conversations/${caseId}.json`, import.meta.url)
+    new URL(`./conversations/${caseId}.json`, import.meta.url),
   )
   const conversation = zAgentConversation.parse(
-    JSON.parse(readFileSync(file, 'utf-8'))
+    JSON.parse(readFileSync(file, 'utf-8')),
   )
   assertOpsApply(conversation)
   return conversation

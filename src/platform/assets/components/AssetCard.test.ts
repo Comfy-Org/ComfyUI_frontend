@@ -1,44 +1,43 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import AssetCard from '@/platform/assets/components/AssetCard.vue'
+import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
+import * as resolveModelNodeFromAsset from '@/platform/assets/integration/resolveModelNodeFromAsset'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import AssetCard from '@/platform/assets/components/AssetCard.vue'
-import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import userEvent from '@testing-library/user-event'
-import * as resolveModelNodeFromAsset from '@/platform/assets/integration/resolveModelNodeFromAsset'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(
   import('@/platform/assets/integration/resolveModelNodeFromAsset'),
   () => ({
-    canCreateNodeForAsset: vi.fn(() => true)
-  })
+    canCreateNodeForAsset: vi.fn(() => true),
+  }),
 )
 
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
-    deleteAsset: vi.fn()
-  }
+    deleteAsset: vi.fn(),
+  },
 }))
 
 vi.mock(import('@/components/dialog/confirm/confirmDialog'), () => ({
-  showConfirmDialog: vi.fn()
+  showConfirmDialog: vi.fn(),
 }))
 
 const HASH = 'blake3:abc123def456'
 const ORIGINAL_FILENAME = 'sunset_photo.png'
 
 function createDisplayAsset(
-  overrides: Partial<AssetDisplayItem> = {}
+  overrides: Partial<AssetDisplayItem> = {},
 ): AssetDisplayItem {
   return fromPartial({
     id: 'asset-1',
@@ -51,39 +50,39 @@ function createDisplayAsset(
     stats: {},
     user_metadata: {},
     metadata: { filename: ORIGINAL_FILENAME },
-    ...overrides
+    ...overrides,
   })
 }
 
 function renderCard(
   asset: AssetDisplayItem,
-  { requireNodeProvider = false }: { requireNodeProvider?: boolean } = {}
+  { requireNodeProvider = false }: { requireNodeProvider?: boolean } = {},
 ) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
     messages: { en: {} },
     missingWarn: false,
-    fallbackWarn: false
+    fallbackWarn: false,
   })
   return render(AssetCard, {
     props: { asset, interactive: true, requireNodeProvider },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
 beforeEach(() => {
   vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
-    true
+    true,
   )
   vi.mocked(useSettingStore().get).mockImplementation(() => 0)
   vi.mocked(useAssetDownloadStore().isDownloadedThisSession).mockImplementation(
-    () => false
+    () => false,
   )
   vi.mocked(useAssetDownloadStore().acknowledgeAsset).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => undefined)
 })
@@ -94,9 +93,9 @@ describe('AssetCard', () => {
     (isWorkspaceLibrary) => {
       renderCard(createDisplayAsset({ isWorkspaceLibrary }))
       expect(screen.queryByText('assetBrowser.library') !== null).toBe(
-        isWorkspaceLibrary
+        isWorkspaceLibrary,
       )
-    }
+    },
   )
 
   it('closes the asset menu before opening the delete confirmation', async () => {
@@ -104,7 +103,7 @@ describe('AssetCard', () => {
 
     await userEvent.click(screen.getAllByRole('button')[1])
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'g.delete' })
+      await screen.findByRole('menuitem', { name: 'g.delete' }),
     )
 
     expect(showConfirmDialog).toHaveBeenCalledOnce()
@@ -114,7 +113,7 @@ describe('AssetCard', () => {
   it('allows widget assignment without a node provider', async () => {
     const user = userEvent.setup()
     vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
-      false
+      false,
     )
 
     const { emitted } = renderCard(createDisplayAsset())
@@ -126,14 +125,14 @@ describe('AssetCard', () => {
   it('exposes and blocks node creation when the asset has no provider', async () => {
     const user = userEvent.setup()
     vi.mocked(resolveModelNodeFromAsset.canCreateNodeForAsset).mockReturnValue(
-      false
+      false,
     )
 
     const { emitted } = renderCard(createDisplayAsset(), {
-      requireNodeProvider: true
+      requireNodeProvider: true,
     })
     const useButton = screen.getByRole('button', {
-      name: 'g.use: assetBrowser.useDisabledNoProvider'
+      name: 'g.use: assetBrowser.useDisabledNoProvider',
     })
 
     expect(useButton).toHaveAttribute('aria-disabled', 'true')
@@ -169,7 +168,7 @@ describe('AssetCard', () => {
       const asset = createDisplayAsset({
         metadata: undefined,
         user_metadata: undefined,
-        display_name: ORIGINAL_FILENAME
+        display_name: ORIGINAL_FILENAME,
       })
 
       renderCard(asset)
@@ -191,7 +190,7 @@ describe('AssetCard', () => {
         hash: undefined,
         tags: ['models', 'loras'],
         user_metadata: { name: CURATED_NAME },
-        metadata: { filename: MODEL_FILENAME }
+        metadata: { filename: MODEL_FILENAME },
       })
 
       renderCard(asset)
@@ -206,7 +205,7 @@ describe('AssetCard', () => {
         name: HASH,
         hash: HASH,
         user_metadata: { name: HASH },
-        metadata: { filename: ORIGINAL_FILENAME }
+        metadata: { filename: ORIGINAL_FILENAME },
       })
 
       renderCard(asset)
@@ -223,7 +222,7 @@ describe('AssetCard', () => {
       null,
       false,
       undefined,
-      true
+      true,
     ],
     ['projects off, mutable with can_modify false', null, false, false, false],
     ['projects off, immutable with can_modify true', null, true, true, false],
@@ -232,36 +231,36 @@ describe('AssetCard', () => {
       listProjectsByRole.viewer,
       false,
       true,
-      true
+      true,
     ],
     [
       'projects on, mutable with can_modify false on editor',
       listProjectsByRole.editor,
       false,
       false,
-      false
+      false,
     ],
     [
-      'projects on, mutable with can_modify absent on editor (bridge)',
+      'projects on, mutable with can_modify absent on editor',
       listProjectsByRole.editor,
       false,
       undefined,
-      true
+      false,
     ],
     [
-      'projects on, mutable with can_modify absent on viewer (bridge)',
+      'projects on, mutable with can_modify absent on viewer',
       listProjectsByRole.viewer,
       false,
       undefined,
-      false
+      false,
     ],
     [
       'projects on, immutable with can_modify true',
       listProjectsByRole.editor,
       true,
       true,
-      false
-    ]
+      false,
+    ],
   ] as const)(
     'gates delete menu trigger for %s',
     async ([, response, isImmutable, canModify, expected]) => {
@@ -275,14 +274,14 @@ describe('AssetCard', () => {
         renderCard(
           createDisplayAsset({
             is_immutable: isImmutable,
-            can_modify: canModify
-          })
+            can_modify: canModify,
+          }),
         )
         const more = screen.queryByRole('button', { name: 'g.more' })
         expect(more !== null).toBe(expected)
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 })

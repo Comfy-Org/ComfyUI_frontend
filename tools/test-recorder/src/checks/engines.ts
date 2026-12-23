@@ -53,7 +53,7 @@ const COMPARATORS: Record<string, (result: number) => boolean> = {
   '<=': (result) => result <= 0,
   '>': (result) => result > 0,
   '<': (result) => result < 0,
-  '=': (result) => result === 0
+  '=': (result) => result === 0,
 }
 
 function parseVersion(version: string): number[] {

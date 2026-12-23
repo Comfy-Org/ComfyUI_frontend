@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import type { FeatureSurveyConfig } from './useSurveyEligibility'
 
 const FEATURE_USAGE_KEY = 'Comfy.FeatureUsage'
 
@@ -21,10 +23,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return mockIsDesktop.value
-  }
+  },
 }))
 
 vi.mock(import('@/platform/messaging/onboardingTourSlot'), { spy: true })
+vi.mock(import('./surveyActivity'), { spy: true })
 
 describe('NightlySurveyPopover', () => {
   const defaultConfig = {
@@ -32,7 +35,7 @@ describe('NightlySurveyPopover', () => {
     typeformId: 'abc123',
     triggerThreshold: 3,
     delayMs: 100,
-    enabled: true
+    enabled: true,
   }
 
   function setFeatureUsage(featureId: string, useCount: number) {
@@ -40,7 +43,7 @@ describe('NightlySurveyPopover', () => {
     existing[featureId] = {
       useCount,
       firstUsed: Date.now() - 1000,
-      lastUsed: Date.now()
+      lastUsed: Date.now(),
     }
     localStorage.setItem(FEATURE_USAGE_KEY, JSON.stringify(existing))
   }
@@ -54,29 +57,29 @@ describe('NightlySurveyPopover', () => {
   })
 
   async function renderComponent(
-    config = defaultConfig,
-    eventHandlers: Record<string, ReturnType<typeof vi.fn>> = {}
+    config: FeatureSurveyConfig = defaultConfig,
+    eventHandlers: Record<string, ReturnType<typeof vi.fn>> = {},
   ) {
     const slot = await import('@/platform/messaging/onboardingTourSlot')
     const { createTabLocalLocks } =
       await import('@/platform/messaging/pushedSlot')
-    vi.mocked(slot.defaultSlotLocks).mockImplementation(() =>
-      createTabLocalLocks()
-    )
+    const locks = createTabLocalLocks()
+    vi.mocked(slot.defaultSlotLocks).mockImplementation(() => locks)
     const { default: NightlySurveyPopover } =
       await import('./NightlySurveyPopover.vue')
-    return render(NightlySurveyPopover, {
+    const view = render(NightlySurveyPopover, {
       props: {
         config,
-        ...eventHandlers
+        ...eventHandlers,
       },
       global: {
         plugins: [i18n],
         stubs: {
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
+    return { ...view, locks }
   }
 
   describe('visibility', () => {
@@ -87,7 +90,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
 
       await vi.advanceTimersByTimeAsync(100)
@@ -105,7 +108,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
     })
 
@@ -118,8 +121,58 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
+    })
+
+    it('does not show or spend the allowance when the survey expires during the delay', async () => {
+      vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'))
+      setFeatureUsage('test-feature', 5)
+      const onShown = vi.fn()
+
+      await renderComponent(
+        { ...defaultConfig, expiresAt: '2027-01-01T00:00:00.050Z' },
+        { onShown },
+      )
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(1000)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover'),
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+      expect(localStorage.getItem('Comfy.Messaging.DailyBudget')).toBeNull()
+    })
+
+    it('frees the slot when the survey expires while waiting for it', async () => {
+      setFeatureUsage('test-feature', 5)
+      let expired = false
+      const activity = await import('./surveyActivity')
+      vi.mocked(activity.isSurveyActive).mockImplementation(() => !expired)
+      const onShown = vi.fn()
+
+      const { locks } = await renderComponent(defaultConfig, { onShown })
+      const request = locks.request.bind(locks)
+      vi.spyOn(locks, 'request').mockImplementation((name, options, cb) => {
+        // The survey expires while its slot claim is still pending.
+        expired = true
+        return request(name, options, cb)
+      })
+      await vi.advanceTimersByTimeAsync(100)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover'),
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+      vi.mocked(locks.request).mockRestore()
+      const slotFree = await locks.request(
+        'Comfy.Messaging.PushedSlot',
+        { ifAvailable: true },
+        (lock) => lock !== null,
+      )
+      expect(slotFree).toBe(true)
     })
 
     it('does not show when a survey already used the tester allowance today', async () => {
@@ -128,7 +181,7 @@ describe('NightlySurveyPopover', () => {
         await import('@/platform/messaging/onboardingTourSlot')
       localStorage.setItem(
         'Comfy.Messaging.DailyBudget',
-        JSON.stringify({ day: localDay(), testerMessageId: 'survey:other' })
+        JSON.stringify({ day: localDay(), testerMessageId: 'survey:other' }),
       )
       const onShown = vi.fn()
 
@@ -137,7 +190,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
       expect(onShown).not.toHaveBeenCalled()
     })
@@ -151,7 +204,7 @@ describe('NightlySurveyPopover', () => {
 
       expect(screen.getByTestId('nightly-survey-popover')).toBeInTheDocument()
       expect(
-        JSON.parse(localStorage.getItem('Comfy.Messaging.DailyBudget') ?? '{}')
+        JSON.parse(localStorage.getItem('Comfy.Messaging.DailyBudget') ?? '{}'),
       ).toMatchObject({ testerMessageId: 'survey:test-feature' })
     })
 
@@ -165,7 +218,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
     })
   })
@@ -207,7 +260,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       const optOutButton = screen.getByRole('button', {
-        name: /nightlySurvey.dontAskAgain/
+        name: /nightlySurvey.dontAskAgain/,
       })
       await user.click(optOutButton)
 
@@ -223,14 +276,14 @@ describe('NightlySurveyPopover', () => {
         props: {
           config: defaultConfig,
           mode: 'manual',
-          open
+          open,
         },
         global: {
           plugins: [i18n],
           stubs: {
-            Teleport: true
-          }
-        }
+            Teleport: true,
+          },
+        },
       })
     }
 
@@ -243,7 +296,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
     })
 
@@ -259,7 +312,7 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       expect(
-        screen.queryByRole('button', { name: /nightlySurvey.notNow/ })
+        screen.queryByRole('button', { name: /nightlySurvey.notNow/ }),
       ).not.toBeInTheDocument()
     })
 
@@ -269,7 +322,7 @@ describe('NightlySurveyPopover', () => {
 
       const state = JSON.parse(
         localStorage.getItem('Comfy.SurveyState') ??
-          '{"optedOut":false,"seenSurveys":{}}'
+          '{"optedOut":false,"seenSurveys":{}}',
       )
       expect(state.seenSurveys['test-feature']).toBeUndefined()
     })
@@ -281,13 +334,13 @@ describe('NightlySurveyPopover', () => {
       await nextTick()
 
       const optOutButton = screen.getByRole('button', {
-        name: /nightlySurvey.dontAskAgain/
+        name: /nightlySurvey.dontAskAgain/,
       })
       await user.click(optOutButton)
       await nextTick()
 
       const state = JSON.parse(
-        localStorage.getItem('Comfy.SurveyState') ?? '{}'
+        localStorage.getItem('Comfy.SurveyState') ?? '{}',
       )
       expect(state.optedOut).toBe(true)
     })
@@ -299,14 +352,14 @@ describe('NightlySurveyPopover', () => {
 
       await renderComponent({
         ...defaultConfig,
-        delayMs: 500
+        delayMs: 500,
       })
       await nextTick()
 
       await vi.advanceTimersByTimeAsync(400)
       await nextTick()
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
 
       await vi.advanceTimersByTimeAsync(100)
@@ -319,14 +372,14 @@ describe('NightlySurveyPopover', () => {
 
       await renderComponent({
         ...defaultConfig,
-        enabled: false
+        enabled: false,
       })
       await nextTick()
       await vi.advanceTimersByTimeAsync(1000)
       await nextTick()
 
       expect(
-        screen.queryByTestId('nightly-survey-popover')
+        screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
     })
   })

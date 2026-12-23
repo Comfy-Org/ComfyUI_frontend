@@ -27,12 +27,17 @@
       "@comfyorg/telemetry",
       "@comfyorg/test-utils",
       "@comfyorg/theme-core",
-      "@comfyorg/viewport3d"
-    ]
+      "@comfyorg/viewport3d",
+    ],
   },
 
   // Runtime entry points fallow cannot infer.
-  "entry": ["index.html", "src/main.ts"],
+  "entry": [
+    "index.html",
+    "src/main.ts",
+    ".github/scripts/preview-auth.mts",
+    ".github/scripts/preview-auth.fixture.mts",
+  ],
 
   // Keep tooling and test roots reachable without treating their imports as
   // production runtime dependencies.
@@ -47,9 +52,10 @@
         "packages/ingest-types/openapi-ts.config.ts",
         "scripts/**/*.{js,ts}",
         "tools/ci/src/**/*.ts",
-        "vitest.*.config.mts"
+        "tools/search-ranking/src/**/*.ts",
+        "vitest.*.config.mts",
       ],
-      "entryPointRole": "support"
+      "entryPointRole": "support",
     },
     {
       "name": "comfyui-test-entry-points",
@@ -59,10 +65,10 @@
         "packages/design-system/tests/css-consumer/baseline-theme.css",
         "packages/design-system/tests/{consumer,css-consumer}/{main,runtime,verifyStyles}.ts",
         "playwright.session.config.ts",
-        "{src,packages}/**/__mocks__/**/*.ts"
+        "{src,packages}/**/__mocks__/**/*.ts",
       ],
-      "entryPointRole": "test"
-    }
+      "entryPointRole": "test",
+    },
   ],
 
   "ignorePatterns": [
@@ -80,7 +86,7 @@
     // Flag-off-only screens restored to their 1.60 content in place.
     "src/platform/account/components/CurrentUserPopoverWorkspace.*",
     "src/platform/billing/components/TopUpCreditsDialogContentWorkspace.*",
-    "src/platform/billing/components/TopUpAutoTopUpCard.*"
+    "src/platform/billing/components/TopUpAutoTopUpCard.*",
   ],
 
   "ignoreDependencies": [
@@ -101,7 +107,7 @@
     "fuse.js",
     // Imported by the bundled tailwind-utils cn(), kept external so published
     // consumers install it with its license.
-    "tailwind-merge"
+    "tailwind-merge",
   ],
 
   "ignoreUnresolvedImports": [
@@ -111,7 +117,7 @@
     "./comfyDesktopBridge.js",
     // Registry-census fixtures are copied under web/extensions before loading,
     // where this standard custom-node import resolves to the application shim.
-    "../../scripts/app.js"
+    "../../scripts/app.js",
   ],
 
   "ignoreExports": [
@@ -121,15 +127,15 @@
     // derivation there still surfaces.
     {
       "file": "packages/comfyui-api-types/src/generated/index.ts",
-      "exports": ["*"]
+      "exports": ["*"],
     },
     {
       "file": "packages/comfyui-api-types/src/generated/types.gen.ts",
-      "exports": ["*"]
+      "exports": ["*"],
     },
     {
       "file": "packages/comfyui-api-types/src/generated/zod.gen.ts",
-      "exports": ["*"]
+      "exports": ["*"],
     },
     // Public extension API surface, deliberately exported for the 40+ custom-node
     // ecosystem (ADR-LAYOUT / ADR-ECS). No internal importer by design.
@@ -138,19 +144,19 @@
     { "file": "src/scripts/ui/menu/index.ts", "exports": ["*"] },
     {
       "file": "src/scripts/ui/components/asyncDialog.ts",
-      "exports": ["ComfyAsyncDialog"]
+      "exports": ["ComfyAsyncDialog"],
     },
     {
       "file": "src/scripts/ui/components/splitButton.ts",
-      "exports": ["ComfySplitButton"]
+      "exports": ["ComfySplitButton"],
     },
     {
       "file": "src/scripts/utils.ts",
-      "exports": ["applyTextReplacements", "addStylesheet"]
+      "exports": ["applyTextReplacements", "addStylesheet"],
     },
     {
       "file": "src/scripts/pnginfo.ts",
-      "exports": ["getLatentMetadata"]
+      "exports": ["getLatentMetadata"],
     },
     // Public re-export of the ui/utils leaf; the comfyAPI shim only sees
     // declarations in ui.ts.
@@ -162,45 +168,45 @@
       "exports": [
         "addValueControlWidget",
         "addValueControlWidgets",
-        "updateControlWidgetLabel"
-      ]
+        "updateControlWidgetLabel",
+      ],
     },
     {
       "file": "src/scripts/ui/imagePreview.ts",
-      "exports": ["createImageHost"]
+      "exports": ["createImageHost"],
     },
     {
       "file": "src/extensions/core/widgetInputs.ts",
-      "exports": ["convertToInput"]
+      "exports": ["convertToInput"],
     },
     {
       "file": "src/lib/litegraph/src/widgets/widgetMap.ts",
-      "exports": ["isAssetWidget"]
+      "exports": ["isAssetWidget"],
     },
     // Generated OpenAPI client types (mirrors knip ignore).
     {
       "file": "packages/api-client/src/generatedManagerTypes.ts",
-      "exports": ["*"]
+      "exports": ["*"],
     },
     // Loaded dynamically: cloud onboarding routes, cloud telemetry provider, and
     // share dialog are imported lazily / from astro pages, invisible statically.
     {
       "file": "src/platform/cloud/onboarding/onboardingCloudRoutes.ts",
-      "exports": ["cloudOnboardingRoutes"]
+      "exports": ["cloudOnboardingRoutes"],
     },
     {
       "file": "src/platform/telemetry/providers/cloud/ClickHouseTelemetryProvider.ts",
-      "exports": ["ClickHouseTelemetryProvider"]
+      "exports": ["ClickHouseTelemetryProvider"],
     },
     {
       "file": "src/platform/workflow/sharing/composables/useShareDialog.ts",
-      "exports": ["useShareDialog"]
+      "exports": ["useShareDialog"],
     },
     // oxlint plugin loaded by serverFacts.oxlintrc.json jsPlugins, not imported.
     {
       "file": "tools/oxlint-plugins/serverFacts.ts",
-      "exports": ["default"]
-    }
+      "exports": ["default"],
+    },
   ],
 
   "duplicates": {
@@ -209,14 +215,14 @@
       "**/*.gen.ts",
       "**/*.generated.*",
       "**/generatedManagerTypes.ts",
-      "packages/registry-types/src/comfyRegistryTypes.ts"
-    ]
+      "packages/registry-types/src/comfyRegistryTypes.ts",
+    ],
   },
 
   "health": {
     // Iconify `icon-[prefix--name]` classes name an icon, not a one-off value.
     // Matched against the variant-free token, so `hover:icon-[...]` is covered.
-    "tailwindIgnorePatterns": ["^icon-\\["]
+    "tailwindIgnorePatterns": ["^icon-\\["],
   },
 
   // Staged adoption: the residual dead-code, complexity, and duplication findings
@@ -229,12 +235,12 @@
     "gate": "new-only",
     "deadCodeBaseline": ".fallow-baselines/dead-code.json",
     "healthBaseline": ".fallow-baselines/health.json",
-    "dupesBaseline": ".fallow-baselines/dupes.json"
+    "dupesBaseline": ".fallow-baselines/dupes.json",
   },
 
   "rules": {
     "boundary-violation": "warn",
     "dev-dependencies-in-production": "error",
-    "css-selector-complexity": "off"
-  }
+    "css-selector-complexity": "off",
+  },
 }

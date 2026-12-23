@@ -1,7 +1,7 @@
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { stepForPrecision } from '@/lib/litegraph/src/utils/numericWidget'
+import { decimalUnit } from '@/utils/mathUtil'
 
 interface NumberWidgetOptions {
   step?: number
@@ -12,7 +12,7 @@ interface NumberWidgetOptions {
 export function useNumberStepCalculation(
   optionsArg: MaybeRefOrGetter<NumberWidgetOptions | undefined>,
   precisionArg: MaybeRefOrGetter<number | undefined>,
-  returnUndefinedForDefault = false
+  returnUndefinedForDefault = false,
 ) {
   return computed(() => {
     const options = toValue(optionsArg)
@@ -29,6 +29,6 @@ export function useNumberStepCalculation(
       return returnUndefinedForDefault ? undefined : 0
     }
 
-    return stepForPrecision(precision)
+    return decimalUnit(precision)
   })
 }

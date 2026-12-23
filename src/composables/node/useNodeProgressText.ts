@@ -1,9 +1,10 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useTextPreviewWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useProgressTextWidget'
 import { useApp } from '@/scripts/appInstance'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const TEXT_PREVIEW_WIDGET_NAME = '$$node-text-preview'
 
@@ -19,7 +20,7 @@ export function useNodeProgressText() {
   const addTextPreviewWidget = (node: LGraphNode) =>
     textPreviewWidget(node, {
       name: TEXT_PREVIEW_WIDGET_NAME,
-      type: 'progressText'
+      type: 'progressText',
     })
 
   /**
@@ -40,7 +41,7 @@ export function useNodeProgressText() {
     if (!node.widgets) return
 
     const widgetIdx = node.widgets.findIndex(
-      (w) => w.name === TEXT_PREVIEW_WIDGET_NAME
+      (w) => w.name === TEXT_PREVIEW_WIDGET_NAME,
     )
 
     if (widgetIdx > -1) {
@@ -48,13 +49,13 @@ export function useNodeProgressText() {
       node.widgets.splice(widgetIdx, 1)
       const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
       useWidgetValueStore().deleteWidget(
-        widgetId(graphId, node.id, TEXT_PREVIEW_WIDGET_NAME)
+        widgetId(graphId, node.id, TEXT_PREVIEW_WIDGET_NAME),
       )
     }
   }
 
   return {
     showTextPreview,
-    removeTextPreview
+    removeTextPreview,
   }
 }

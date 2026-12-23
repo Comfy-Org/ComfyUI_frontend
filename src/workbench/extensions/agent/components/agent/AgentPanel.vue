@@ -1,39 +1,43 @@
 <script setup lang="ts">
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
-import { useTimeoutFn } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-
 import type {
   AgentFreeUseNoticeMetadata,
   AgentPaywallSurface,
-  AgentStopMethod
+  AgentStopMethod,
 } from '@comfyorg/telemetry/types'
+import { useTimeoutFn } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
-import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
-import type { ActiveTab } from '@/workbench/extensions/agent/types/activeTab'
-import type {
-  WorkflowReference,
-  WorkflowReferenceMetadata,
-  WorkflowReferenceOption
-} from '@/workbench/extensions/agent/types/workflowReference'
-import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+import type { SkillPack } from '@/platform/skills/types'
+import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { FreeUseVariant } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
+import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
-import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { ActiveTab } from '@/workbench/extensions/agent/types/activeTab'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
+import type {
+  WorkflowReference,
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption,
+} from '@/workbench/extensions/agent/types/workflowReference'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
+import AgentCostNotice from './AgentCostNotice.vue'
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
 import AgentSkillsScreen from './AgentSkillsScreen.vue'
@@ -42,12 +46,11 @@ import ChatHistoryScreen from './ChatHistoryScreen.vue'
 import Composer from './Composer.vue'
 import ConversationView from './ConversationView.vue'
 import FreeUseNotice from './FreeUseNotice.vue'
-import AgentCostNotice from './AgentCostNotice.vue'
+import AgentPaywallCard from './message/AgentPaywallCard.vue'
 import NewChatScreen from './NewChatScreen.vue'
 import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
 import TurnWaitNotice from './TurnWaitNotice.vue'
-import AgentPaywallCard from './message/AgentPaywallCard.vue'
 
 const {
   entries,
@@ -89,7 +92,7 @@ const {
   syncRetryAvailable = false,
   retryBlocked = false,
   greeting,
-  blocked = false
+  blocked = false,
 } = defineProps<{
   entries: ConversationEntry[]
   userName?: string
@@ -103,7 +106,7 @@ const {
   nodeReferenceDisabledReason?: string
   availableWorkflows?: WorkflowReferenceOption[]
   selectWorkflowReference?: (
-    workflow: WorkflowReferenceOption
+    workflow: WorkflowReferenceOption,
   ) => Promise<WorkflowReferenceMetadata | undefined>
   savingReference?: boolean
   derivingWorkflow?: boolean
@@ -143,7 +146,7 @@ const emit = defineEmits<{
   send: [
     text: string,
     attachments: ComposerAttachment[],
-    workflowReferences?: WorkflowReference[]
+    workflowReferences?: WorkflowReference[],
   ]
   stop: [method: AgentStopMethod]
   attach: []
@@ -183,7 +186,7 @@ const openingChat = computed(() => openingWorkflowName !== undefined)
 const boundToTab = computed(() => !workflowDetached && activeTab !== null)
 
 const detachedChatUnavailable = computed(
-  () => workflowDetached && sessionId !== null && !targetRestoring
+  () => workflowDetached && sessionId !== null && !targetRestoring,
 )
 
 const targetNotice = computed(() => {
@@ -196,11 +199,14 @@ const targetNotice = computed(() => {
   return undefined
 })
 
+const { t } = useI18n()
+const composerStore = useAgentComposerStore()
 const panelStore = useAgentPanelStore()
+const skillsStore = useSkillPacksStore()
 const { view } = storeToRefs(panelStore)
 
 function activeOwnLimitWait(
-  entry: ConversationEntry
+  entry: ConversationEntry,
 ): { key: string; limit: number | undefined } | null {
   if (
     entry.role !== 'assistant' ||
@@ -224,7 +230,7 @@ const visibleOwnLimitWait = computed(() => {
   return null
 })
 const hasVisibleOwnLimitWait = computed(
-  () => visibleOwnLimitWait.value !== null
+  () => visibleOwnLimitWait.value !== null,
 )
 const visibleOwnLimit = computed(() => visibleOwnLimitWait.value?.limit)
 
@@ -238,12 +244,12 @@ const showChat = computed(() => view.value.screen === 'chat')
 const loadingHistoryId = computed(() =>
   view.value.screen === 'history' && view.value.selection.status === 'loading'
     ? view.value.selection.id
-    : null
+    : null,
 )
 const failedHistoryId = computed(() =>
   view.value.screen === 'history' && view.value.selection.status === 'failed'
     ? view.value.selection.id
-    : null
+    : null,
 )
 onScopeDispose(panelStore.interruptHistorySelection)
 
@@ -252,11 +258,11 @@ watch(
   ([chatVisible, exhausted]) => {
     if (chatVisible && exhausted) emit('standingPaywallShown')
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onNewChat(
-  source: 'new_chat_button' | 'history_back' = 'new_chat_button'
+  source: 'new_chat_button' | 'history_back' = 'new_chat_button',
 ): void {
   view.value = { screen: 'chat' }
   emit('newChat', source)
@@ -265,18 +271,18 @@ function onOpenHistory(): void {
   view.value = {
     screen: 'history',
     previousThreadId: sessionId,
-    selection: { status: 'idle' }
+    selection: { status: 'idle' },
   }
   emit('openHistory')
 }
 async function openHistoryChat(
   id: string,
-  onFailure: 'stay' | 'leave'
+  onFailure: 'stay' | 'leave',
 ): Promise<void> {
   if (view.value.screen !== 'history' || loadingHistoryId.value === id) return
   const opening: AgentPanelView = {
     ...view.value,
-    selection: { status: 'loading', id }
+    selection: { status: 'loading', id },
   }
   view.value = opening
   const isCurrent = () => view.value === opening
@@ -318,7 +324,7 @@ function onDeleteHistory(id: string): void {
       ...view.value,
       previousThreadId:
         view.value.previousThreadId === id ? null : view.value.previousThreadId,
-      selection: { status: 'idle' }
+      selection: { status: 'idle' },
     }
   emit('deleteHistory', id)
 }
@@ -331,11 +337,12 @@ function onClose(): void {
 const visibleGreeting = computed(() =>
   !entries.length && !openingChat.value && landing === null
     ? greeting
-    : undefined
+    : undefined,
 )
 const greetingReplacesIntro = computed(
   () =>
-    visibleGreeting.value !== undefined && visibleGreeting.value.variant !== 'A'
+    visibleGreeting.value !== undefined &&
+    visibleGreeting.value.variant !== 'A',
 )
 
 const composerRef = ref<InstanceType<typeof Composer>>()
@@ -347,8 +354,8 @@ const { isPending: runNoticeTimerPending, start: startRunNoticeTimer } =
     },
     500,
     {
-      immediate: false
-    }
+      immediate: false,
+    },
   )
 
 function onComposerFocus(): void {
@@ -358,6 +365,48 @@ function onComposerFocus(): void {
 
 function onManageSkills(): void {
   view.value = { screen: 'skills' }
+}
+
+const SKILL_TOKEN_SENTINEL = '\u0000'
+
+function onCreateSkillWithAgent(): void {
+  onNewChat('new_chat_button')
+  composerStore.setText(t('agent.createSkillPrompt'))
+  composerStore.markSuggestedPrompt()
+  composerStore.focusAtEnd()
+}
+
+function onEditSkillWithAgent(pack: SkillPack): void {
+  onNewChat('new_chat_button')
+  const template = t('agent.editSkillPrompt', {
+    skill: SKILL_TOKEN_SENTINEL,
+  })
+  const offset = template.indexOf(SKILL_TOKEN_SENTINEL)
+  if (offset === -1) {
+    composerStore.setText(template)
+  } else {
+    const scope = skillsStore.scope
+    const text = template.slice(0, offset) + template.slice(offset + 1)
+    composerStore.setSkillScope(scope)
+    composerStore.applyEditorPrompt({
+      text,
+      references: [
+        {
+          kind: 'skill',
+          name: pack.name,
+          description: pack.description,
+          scope,
+          textOffset: offset,
+        },
+      ],
+    })
+    composerStore.setInsertionPoint({
+      textOffset: text.length,
+      referenceIndex: 1,
+    })
+  }
+  composerStore.markSuggestedPrompt()
+  composerStore.focusAtEnd()
 }
 
 async function onBackFromSkills(): Promise<void> {
@@ -373,7 +422,7 @@ function addAttachment(attachment: ComposerAttachment): boolean {
 
 function updateAttachment(
   id: string,
-  patch: Partial<ComposerAttachment>
+  patch: Partial<ComposerAttachment>,
 ): void {
   composerRef.value?.updateAttachment(id, patch)
 }
@@ -392,7 +441,7 @@ async function onGreetingPrefilled(delayMs: number): Promise<void> {
 function onComposerSend(
   text: string,
   attachments: ComposerAttachment[],
-  references?: WorkflowReference[]
+  references?: WorkflowReference[],
 ): void {
   if (references !== undefined) emit('send', text, attachments, references)
   else emit('send', text, attachments)
@@ -436,6 +485,8 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
       :inert="blocked"
       class="min-h-0 flex-1"
       @back="onBackFromSkills"
+      @create-with-agent="onCreateSkillWithAgent"
+      @edit-with-agent="onEditSkillWithAgent"
     />
 
     <template v-else>

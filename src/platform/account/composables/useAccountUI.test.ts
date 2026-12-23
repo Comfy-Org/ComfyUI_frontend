@@ -1,18 +1,18 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 const mockShouldUseWorkspaceBilling = ref(true)
 const mockIsActiveSubscription = ref(false)
-const mockIsCancelled = ref(false)
+const mockIsCanceled = ref(false)
 const mockIsTeamPlan = ref(false)
 const mockMemberCreditLimitsEnabled = ref(false)
 const mockCanReactivate = ref(false)
@@ -22,7 +22,7 @@ const mockCanDowngradeToPersonal = ref(false)
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
@@ -43,13 +43,13 @@ const personalWorkspace: WorkspaceWithRole = {
   type: 'personal',
   role: 'owner',
   created_at: '2026-01-01T00:00:00Z',
-  joined_at: '2026-01-01T00:00:00Z'
+  joined_at: '2026-01-01T00:00:00Z',
 }
 
 const personalMemberWorkspace: WorkspaceWithRole = {
   ...personalWorkspace,
   id: 'ws-personal-member',
-  role: 'member'
+  role: 'member',
 }
 
 const teamOwnerWorkspace: WorkspaceWithRole = {
@@ -58,7 +58,7 @@ const teamOwnerWorkspace: WorkspaceWithRole = {
   type: 'team',
   role: 'owner',
   created_at: '2026-02-01T00:00:00Z',
-  joined_at: '2026-02-01T00:00:00Z'
+  joined_at: '2026-02-01T00:00:00Z',
 }
 
 const teamMemberWorkspace: WorkspaceWithRole = {
@@ -67,7 +67,7 @@ const teamMemberWorkspace: WorkspaceWithRole = {
   type: 'team',
   role: 'member',
   created_at: '2026-03-01T00:00:00Z',
-  joined_at: '2026-03-01T00:00:00Z'
+  joined_at: '2026-03-01T00:00:00Z',
 }
 
 function loadComposable() {
@@ -81,7 +81,7 @@ function loadComposable() {
 function resetStore() {
   Object.assign(useTeamWorkspaceStore(), { activeWorkspace: null })
   mockIsActiveSubscription.value = false
-  mockIsCancelled.value = false
+  mockIsCanceled.value = false
   mockIsTeamPlan.value = false
   mockMemberCreditLimitsEnabled.value = false
   mockCanReactivate.value = false
@@ -93,7 +93,7 @@ function resetStore() {
 
 beforeEach(() => {
   vi.mocked(useTeamWorkspaceStore().ensureMembersLoaded).mockResolvedValue(
-    undefined
+    undefined,
   )
 })
 
@@ -103,7 +103,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
     composableScope = effectScope()
     const billingContext = useBillingContext()
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => mockIsActiveSubscription.value
+      () => mockIsActiveSubscription.value,
     )
     billingContext.isTeamPlan = computed(() => mockIsTeamPlan.value)
     billingContext.subscription = computed(() => ({
@@ -116,18 +116,18 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       endDate: null,
       hasFunds: true,
       agentHasFunds: true,
-      isCancelled: mockIsCancelled.value
+      isCancelled: mockIsCanceled.value,
     }))
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     useBillingRouting().shouldUseWorkspaceBilling = computed(
-      () => mockShouldUseWorkspaceBilling.value
+      () => mockShouldUseWorkspaceBilling.value,
     )
     Object.assign(useBillingCapabilities(), {
       canReactivate: computed(() => mockCanReactivate.value),
       canManageSubscription: computed(() => mockCanManageSubscription.value),
       canDowngradeToPersonal: computed(() => mockCanDowngradeToPersonal.value),
       canSubscribeSelfServe: computed(() => true),
-      snapshotAuthoritative: computed(() => true)
+      snapshotAuthoritative: computed(() => true),
     })
   })
 
@@ -150,7 +150,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('personal workspace', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalWorkspace
+        activeWorkspace: personalWorkspace,
       })
     })
 
@@ -160,20 +160,20 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.workspaceType.value).toBe('personal')
       expect(ui.permissions.value).toMatchObject({
         canViewOtherMembers: false,
-        canViewPendingInvites: false
+        canViewPendingInvites: false,
       })
     })
 
     it('gives a Team-plan member only member actions', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalMemberWorkspace
+        activeWorkspace: personalMemberWorkspace,
       })
       mockIsTeamPlan.value = true
       const ui = await loadComposable()
 
       expect(ui.permissions.value).toMatchObject({
         canViewOtherMembers: true,
-        canViewPendingInvites: false
+        canViewPendingInvites: false,
       })
       expect(ui.uiConfig.value.workspaceMenuAction).toBeNull()
     })
@@ -187,7 +187,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         showSearch: false,
         showRoleColumn: false,
         workspaceMenuAction: null,
-        workspaceMenuDisabledTooltip: null
+        workspaceMenuDisabledTooltip: null,
       })
     })
 
@@ -197,7 +197,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.uiConfig.value.membersGridCols).toBe('grid-cols-1')
       expect(ui.uiConfig.value.headerGridCols).toBe('grid-cols-1')
       expect(ui.uiConfig.value.pendingGridCols).toBe(
-        'grid-cols-[50%_20%_20%_10%]'
+        'grid-cols-[50%_20%_20%_10%]',
       )
     })
   })
@@ -205,7 +205,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('team workspace as owner', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamOwnerWorkspace
+        activeWorkspace: teamOwnerWorkspace,
       })
     })
 
@@ -216,7 +216,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.workspaceRole.value).toBe('owner')
       expect(ui.permissions.value).toMatchObject({
         canViewOtherMembers: true,
-        canViewPendingInvites: true
+        canViewPendingInvites: true,
       })
     })
 
@@ -226,12 +226,12 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.uiConfig.value.showPendingTab).toBe(true)
       expect(ui.uiConfig.value.workspaceMenuAction).toBe('delete')
       expect(ui.uiConfig.value.workspaceMenuDisabledTooltip).toBe(
-        'workspacePanel.menu.deleteWorkspaceDisabledTooltip'
+        'workspacePanel.menu.deleteWorkspaceDisabledTooltip',
       )
       expect(ui.uiConfig.value.membersGridCols).toBe('grid-cols-[50%_40%_10%]')
       expect(ui.uiConfig.value.headerGridCols).toBe('grid-cols-[50%_40%_10%]')
       expect(ui.uiConfig.value.pendingGridCols).toBe(
-        'grid-cols-[50%_20%_20%_10%]'
+        'grid-cols-[50%_20%_20%_10%]',
       )
       expect(ui.uiConfig.value.showCreditsColumn).toBe(false)
     })
@@ -249,10 +249,10 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
       expect(ui.uiConfig.value.showCreditsColumn).toBe(true)
       expect(ui.uiConfig.value.membersGridCols).toBe(
-        'grid-cols-[38%_18%_30%_14%]'
+        'grid-cols-[38%_18%_30%_14%]',
       )
       expect(ui.uiConfig.value.headerGridCols).toBe(
-        'grid-cols-[38%_18%_30%_14%]'
+        'grid-cols-[38%_18%_30%_14%]',
       )
     })
   })
@@ -260,7 +260,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('team workspace as member', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamMemberWorkspace
+        activeWorkspace: teamMemberWorkspace,
       })
       mockIsTeamPlan.value = true
     })
@@ -271,7 +271,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.workspaceRole.value).toBe('member')
       expect(ui.permissions.value).toMatchObject({
         canViewOtherMembers: true,
-        canViewPendingInvites: false
+        canViewPendingInvites: false,
       })
     })
 
@@ -285,7 +285,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       expect(ui.uiConfig.value.membersGridCols).toBe('grid-cols-[1fr_auto]')
       expect(ui.uiConfig.value.headerGridCols).toBe('grid-cols-[1fr_auto]')
       expect(ui.uiConfig.value.pendingGridCols).toBe(
-        'grid-cols-[50%_20%_20%_10%]'
+        'grid-cols-[50%_20%_20%_10%]',
       )
     })
   })
@@ -297,7 +297,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       { facts: 'all served', ...served },
       { facts: 'all withheld', ...withheld },
       { facts: 'only can_manage_subscription', ...withheld, manage: true },
-      { facts: 'only can_downgrade_to_personal', ...withheld, downgrade: true }
+      { facts: 'only can_downgrade_to_personal', ...withheld, downgrade: true },
     ]
     const actorRows = [
       { actor: 'a personal owner', workspace: personalWorkspace, ...withheld },
@@ -305,9 +305,9 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
       {
         actor: 'a personal member',
         workspace: personalMemberWorkspace,
-        ...served
+        ...served,
       },
-      { actor: 'a team member', workspace: teamMemberWorkspace, ...served }
+      { actor: 'a team member', workspace: teamMemberWorkspace, ...served },
     ]
 
     it.for([
@@ -315,13 +315,13 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         varied: 'facts',
         actor: 'a team member',
         workspace: teamMemberWorkspace,
-        ...row
+        ...row,
       })),
       ...actorRows.map((row) => ({
         varied: 'actor',
         facts: row.manage ? 'all served' : 'all withheld',
-        ...row
-      }))
+        ...row,
+      })),
     ])(
       'renders $facts as served for $actor when varying the $varied',
       async ({ workspace, manage, downgrade }) => {
@@ -333,16 +333,16 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         expect(ui.permissions.value).toMatchObject({
           canManageSubscription: manage,
           canManageSubscriptionLifecycle: manage,
-          canDowngradeToPersonal: downgrade
+          canDowngradeToPersonal: downgrade,
         })
-      }
+      },
     )
   })
 
   describe('original-owner data loading', () => {
     it('loads members for a team owner', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamOwnerWorkspace
+        activeWorkspace: teamOwnerWorkspace,
       })
       await loadComposable()
       expect(useTeamWorkspaceStore().ensureMembersLoaded).toHaveBeenCalled()
@@ -350,7 +350,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
     it('loads members for a personal owner', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalWorkspace
+        activeWorkspace: personalWorkspace,
       })
       await loadComposable()
       expect(useTeamWorkspaceStore().ensureMembersLoaded).toHaveBeenCalled()
@@ -358,7 +358,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
     it('does not load members for a member', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalMemberWorkspace
+        activeWorkspace: personalMemberWorkspace,
       })
       await loadComposable()
       expect(useTeamWorkspaceStore().ensureMembersLoaded).not.toHaveBeenCalled()
@@ -368,10 +368,10 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('cancelled Team plan', () => {
     it('uses plan identity instead of workspace type', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalWorkspace
+        activeWorkspace: personalWorkspace,
       })
       mockIsTeamPlan.value = true
-      mockIsCancelled.value = true
+      mockIsCanceled.value = true
       const ui = await loadComposable()
 
       expect(ui.isTeamPlanCancelled.value).toBe(true)
@@ -380,10 +380,10 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
     it('ignores a cancelled non-Team plan in a team workspace', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamOwnerWorkspace
+        activeWorkspace: teamOwnerWorkspace,
       })
       mockIsTeamPlan.value = false
-      mockIsCancelled.value = true
+      mockIsCanceled.value = true
       const ui = await loadComposable()
 
       expect(ui.isTeamPlanCancelled.value).toBe(false)
@@ -400,14 +400,14 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
         const ui = await loadComposable()
 
         expect(ui.isWorkspaceMenuInHeader.value).toBe(unified)
-      }
+      },
     )
   })
 
   describe('shared instance', () => {
     it('returns the same composable state for multiple callers within a test', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamOwnerWorkspace
+        activeWorkspace: teamOwnerWorkspace,
       })
       const first = await loadComposable()
       const second = await loadComposable()
@@ -419,7 +419,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('canReactivatePlan', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalWorkspace
+        activeWorkspace: personalWorkspace,
       })
     })
 
@@ -456,7 +456,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
   describe('canOpenPricingSurface', () => {
     beforeEach(() => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: personalWorkspace
+        activeWorkspace: personalWorkspace,
       })
     })
 
@@ -506,7 +506,7 @@ describe('useAccountUI', { tags: ['shared-state'] }, () => {
 
     it('keeps the catalog closed when can_manage_subscription is withheld and no snapshot is readable', async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: teamMemberWorkspace
+        activeWorkspace: teamMemberWorkspace,
       })
       useBillingCapabilities().snapshotAuthoritative = computed(() => false)
       useBillingCapabilities().canSubscribeSelfServe = computed(() => false)

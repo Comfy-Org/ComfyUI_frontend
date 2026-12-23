@@ -1,9 +1,9 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -17,27 +17,27 @@ const i18n = createI18n({
         canvasToolbar: 'Canvas toolbar',
         fitView: 'Fit view',
         showLinks: 'Show links',
-        hideLinks: 'Hide links'
+        hideLinks: 'Hide links',
       },
       zoomControls: {
         label: 'Zoom controls',
         showMinimap: 'Show minimap',
-        hideMinimap: 'Hide minimap'
-      }
-    }
-  }
+        hideMinimap: 'Hide minimap',
+      },
+    },
+  },
 })
 
 const MenuUnderTooltipProvider = defineComponent({
-  setup: () => () => h(TooltipProvider, () => h(GraphCanvasMenu))
+  setup: () => () => h(TooltipProvider, () => h(GraphCanvasMenu)),
 })
 
 function renderMenu() {
   render(MenuUnderTooltipProvider, {
     global: {
       plugins: [i18n],
-      stubs: { CanvasModeSelector: true, ZoomControlsModal: true }
-    }
+      stubs: { CanvasModeSelector: true, ZoomControlsModal: true },
+    },
   })
 }
 
@@ -59,7 +59,7 @@ describe('GraphCanvasMenu', () => {
     renderMenu()
 
     expect(
-      screen.getByRole('button', { name: 'Zoom controls' })
+      screen.getByRole('button', { name: 'Zoom controls' }),
     ).toHaveTextContent('60%')
   })
 

@@ -6,7 +6,7 @@ export const RootCategory = {
   Custom: 'custom',
   Essentials: 'essentials',
   PartnerNodes: 'partner-nodes',
-  Blueprint: BLUEPRINT_CATEGORY
+  Blueprint: BLUEPRINT_CATEGORY,
 } as const
 
 export type RootCategoryId = (typeof RootCategory)[keyof typeof RootCategory]

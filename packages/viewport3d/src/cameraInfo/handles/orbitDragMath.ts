@@ -12,7 +12,7 @@ export const MAX_PITCH = 89
 
 export function pointToYawAngle(
   point: Vector3Like,
-  target: Vector3Like
+  target: Vector3Like,
 ): number {
   return Math.atan2(point.x - target.x, point.z - target.z) * RAD2DEG
 }
@@ -20,7 +20,7 @@ export function pointToYawAngle(
 export function pointToPitchAngle(
   point: Vector3Like,
   target: Vector3Like,
-  yawDeg: number
+  yawDeg: number,
 ): number {
   const y = yawDeg * DEG2RAD
   const dx = point.x - target.x
@@ -35,7 +35,7 @@ export function pointToDistance(
   point: Vector3Like,
   target: Vector3Like,
   yawDeg: number,
-  pitchDeg: number
+  pitchDeg: number,
 ): number {
   const y = yawDeg * DEG2RAD
   const p = pitchDeg * DEG2RAD

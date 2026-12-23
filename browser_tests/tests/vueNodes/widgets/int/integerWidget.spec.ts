@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
 test.describe('Vue Integer Widget', { tag: '@vue-nodes' }, () => {
   test('reclaims numeric draft width after keyboard stepping', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
     await node.centerOnNode()
@@ -37,21 +37,23 @@ test.describe('Vue Integer Widget', { tag: '@vue-nodes' }, () => {
 
       const nodeFixture = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const width = await nodeFixture.root.evaluate(
-        (element) => element.getBoundingClientRect().width
+        (element) => element.getBoundingClientRect().width,
       )
       await nodeFixture.resizeFromCorner('SE', 280 - width, 0)
       await comfyPage.nextFrame()
 
       await expect
         .poll(() =>
-          label.evaluate((element) => element.scrollWidth - element.clientWidth)
+          label.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
         )
         .toBeGreaterThan(0)
       await expect
         .poll(() =>
           seedInput.evaluate(
-            (element) => element.scrollWidth - element.clientWidth
-          )
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
         )
         .toBeLessThanOrEqual(1)
       await expect(seedInput).toHaveValue('9007199254740991')
@@ -59,7 +61,7 @@ test.describe('Vue Integer Widget', { tag: '@vue-nodes' }, () => {
   })
 
   test('should be suppressed while linked and editable after unlinking', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
 
@@ -82,7 +84,7 @@ test.describe('Vue Integer Widget', { tag: '@vue-nodes' }, () => {
 
     await expect(seedWidget).toBeVisible()
     const controls = comfyPage.vueNodes.getInputNumberControls(
-      comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'seed')
+      comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'seed'),
     )
     await expect(controls.input).toBeEnabled()
     const initialValue = Number(await controls.input.inputValue())

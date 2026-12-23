@@ -44,8 +44,14 @@
   "Comfy_BrowseTemplates": {
     "label": "Parcourir les modèles"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Convertir les nœuds Set/Get en liens nommés"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Copier"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Faire défiler la visibilité des liens du canevas"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Supprimer les éléments sélectionnés"
@@ -88,6 +94,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Tout sélectionner"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convertir les sorties des nœuds sélectionnés en liens nommés"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Afficher les liens sélectionnés"
@@ -244,6 +253,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Nouveau flux de travail vierge"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Placer le focus sur la recherche de l’écran d’accueil"
   },
   "Comfy_Onboarding_Replay": {
     "label": "Rejouer l’intégration"

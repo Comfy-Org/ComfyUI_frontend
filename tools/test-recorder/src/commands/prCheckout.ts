@@ -6,7 +6,7 @@ export type PrCheckoutAction =
 export function decidePrCheckout(
   currentBranch: string,
   prBranch: string,
-  dirty: boolean
+  dirty: boolean,
 ): PrCheckoutAction {
   if (currentBranch === prBranch) return 'already-on-branch'
   if (dirty) return 'refuse-dirty'

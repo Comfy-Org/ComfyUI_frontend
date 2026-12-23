@@ -9,7 +9,7 @@
           cn(
             'relative isolate flex min-w-0 items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-foreground focus-within:ring focus-within:ring-ring',
             useWidgetHeight(),
-            className
+            className,
           )
         "
       >
@@ -83,18 +83,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useFocus } from '@vueuse/core'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useNumberScrub } from '@/composables/useNumberScrub'
 import { useWidgetHeight } from '@/types/widgetTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -104,7 +104,8 @@ const {
   disabled = false,
   hideButtons = false,
   displayValue,
-  parseValue
+  parseValue,
+  snapStep = (value: number) => value,
 } = defineProps<{
   class?: HTMLAttributes['class']
   min?: number
@@ -114,6 +115,7 @@ const {
   hideButtons?: boolean
   displayValue?: string
   parseValue?: (raw: string) => number | undefined
+  snapStep?: (value: number) => number
   inputAttrs?: Record<string, unknown>
 }>()
 
@@ -135,16 +137,16 @@ function clamp(value: number): number {
 const stepMin = computed(() => Math.max(min, -Number.MAX_SAFE_INTEGER))
 const stepMax = computed(() => Math.min(max, Number.MAX_SAFE_INTEGER))
 const canDecrement = computed(
-  () => modelValue.value > stepMin.value && !disabled && canStep.value
+  () => modelValue.value > stepMin.value && !disabled && canStep.value,
 )
 const canIncrement = computed(
-  () => modelValue.value < stepMax.value && !disabled && canStep.value
+  () => modelValue.value < stepMax.value && !disabled && canStep.value,
 )
 const canStep = computed(
   () =>
     Number.isFinite(modelValue.value) &&
     Math.abs(modelValue.value) <= Number.MAX_SAFE_INTEGER &&
-    stepMin.value <= stepMax.value
+    stepMin.value <= stepMax.value,
 )
 
 function handleInput(event: Event) {
@@ -186,7 +188,7 @@ useNumberScrub(scrubElement, {
   step: () => step,
   disabled: () => disabled || focused.value,
   onScrub: updateIncrementalValue,
-  onClick: startTextEdit
+  onClick: startTextEdit,
 })
 
 async function stepFromInput(delta: number) {
@@ -201,7 +203,10 @@ function updateValueBy(delta: number) {
 
 function updateIncrementalValue(value: number) {
   if (disabled || !canStep.value) return
-  modelValue.value = Math.min(stepMax.value, Math.max(stepMin.value, value))
+  modelValue.value = Math.min(
+    stepMax.value,
+    Math.max(stepMin.value, snapStep(value)),
+  )
   draft.value = undefined
 }
 </script>

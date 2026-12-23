@@ -13,7 +13,7 @@ export async function interceptClipboardWrite(page: Page) {
 export async function getClipboardText(page: Page): Promise<string> {
   return (
     (await page.evaluate(
-      () => (window as Window & { __copiedText?: string }).__copiedText
+      () => (window as Window & { __copiedText?: string }).__copiedText,
     )) ?? ''
   )
 }

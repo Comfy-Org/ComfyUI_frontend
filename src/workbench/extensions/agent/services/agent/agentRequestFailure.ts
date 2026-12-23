@@ -1,6 +1,6 @@
 import type {
   AgentRequestErrorName,
-  AgentRequestPath
+  AgentRequestPath,
 } from '@comfyorg/telemetry/types'
 
 /**
@@ -25,7 +25,7 @@ export const AGENT_REQUEST_PATHS = [
   '/agent/run-mode',
   '/workflows',
   '/upload/image',
-  '/other'
+  '/other',
 ] as const
 
 /**
@@ -42,19 +42,19 @@ const ROUTE_PATTERNS: ReadonlyArray<{
   { segments: ['agent', 'threads'], path: '/agent/threads' },
   {
     segments: ['agent', 'threads', null, 'messages'],
-    path: '/agent/threads/{threadId}/messages'
+    path: '/agent/threads/{threadId}/messages',
   },
   {
     segments: ['agent', 'threads', null, 'messages', null, 'cancel'],
-    path: '/agent/threads/{threadId}/messages/{messageId}/cancel'
+    path: '/agent/threads/{threadId}/messages/{messageId}/cancel',
   },
   {
     segments: ['agent', 'threads', null, 'asks', null, 'answer'],
-    path: '/agent/threads/{threadId}/asks/{askId}/answer'
+    path: '/agent/threads/{threadId}/asks/{askId}/answer',
   },
   { segments: ['agent', 'run-mode'], path: '/agent/run-mode' },
   { segments: ['workflows'], path: '/workflows' },
-  { segments: ['upload', 'image'], path: '/upload/image' }
+  { segments: ['upload', 'image'], path: '/upload/image' },
 ]
 
 /** The route template a request path reports as, or `/other`. */
@@ -64,8 +64,8 @@ export function agentRequestPath(route: string): AgentRequestPath {
     (pattern) =>
       pattern.segments.length === segments.length &&
       pattern.segments.every(
-        (expected, index) => expected === null || expected === segments[index]
-      )
+        (expected, index) => expected === null || expected === segments[index],
+      ),
   )
   return match?.path ?? '/other'
 }
@@ -92,11 +92,11 @@ export const AGENT_REQUEST_ERROR_NAMES = [
   'TimeoutError',
   'AbortError',
   'TypeError',
-  'other'
+  'other',
 ] as const
 
 const KNOWN_ERROR_NAMES: ReadonlySet<string> = new Set(
-  AGENT_REQUEST_ERROR_NAMES
+  AGENT_REQUEST_ERROR_NAMES,
 )
 
 /**
@@ -108,7 +108,7 @@ const KNOWN_ERROR_NAMES: ReadonlySet<string> = new Set(
  */
 export interface AgentRequestFailureDiagnostics extends Record<
   string,
-  string | number | undefined
+  string | number | boolean | undefined
 > {
   /**
    * Absent when the failure did not come from an agent REST request at all —
@@ -119,6 +119,13 @@ export interface AgentRequestFailureDiagnostics extends Record<
   /** Absent when the request never produced a response. */
   request_status?: number
   request_error?: AgentRequestErrorName
+  /**
+   * Only on a failed send: whether the send's own 60s deadline fired. Absent
+   * everywhere else, so absence means "not timed here", never "did not fire".
+   */
+  request_timed_out?: boolean
+  /** Only on a failed send: whole seconds from POST start to the failure. */
+  request_elapsed_s?: number
 }
 
 /**
@@ -156,6 +163,30 @@ export function rememberAgentRequestFailure<E>(error: E, route: string): E {
   return error
 }
 
+/** How long a failed send ran, and whether its own deadline ended it. */
+interface SendAckTiming {
+  timedOut: boolean
+  elapsedMs: number
+}
+
+const sendAckTimings = new WeakMap<object, SendAckTiming>()
+
+/**
+ * Records how long a failed send ran, and returns the failure unchanged.
+ *
+ * A 60s send timeout that fires while the 202's body is still arriving surfaces
+ * as `AgentResponseUnreadableError` with a bare `AbortError` cause: Chromium
+ * errors the body stream with "The user aborted a request." and drops the
+ * abort reason. Without this, telling that apart from a real user abort or a
+ * proxy page meant matching the report against RUM by clock offset
+ * (CLOUD-FRONTEND-PROD-40H). Seconds, not milliseconds, keep the tag bounded.
+ */
+export function rememberSendAckTiming<E>(error: E, timing: SendAckTiming): E {
+  if (typeof error === 'object' && error !== null)
+    sendAckTimings.set(error, timing)
+  return error
+}
+
 /**
  * Read off `name` rather than `instanceof`, so this module imports nothing
  * from `agentRestClient` and `request()` can import it back without a cycle.
@@ -176,7 +207,7 @@ function errorNameOf(error: unknown): AgentRequestErrorName {
  */
 function statusOf(
   error: unknown,
-  name: AgentRequestErrorName
+  name: AgentRequestErrorName,
 ): number | undefined {
   if (name !== 'AgentApiError') return undefined
   const status = (error as { status?: unknown }).status
@@ -196,7 +227,7 @@ function statusOf(
  * both of which were discarded before anything was recorded.
  */
 export function describeAgentRequestFailure(
-  error: unknown
+  error: unknown,
 ): AgentRequestFailureDiagnostics {
   const path =
     typeof error === 'object' && error !== null
@@ -205,10 +236,15 @@ export function describeAgentRequestFailure(
   if (!path) return {}
   const name = errorNameOf(error)
   const status = statusOf(error, name)
+  const timing = sendAckTimings.get(error as object)
   return {
     request_path: path,
     ...(status !== undefined ? { request_status: status } : undefined),
-    request_error: name
+    request_error: name,
+    ...(timing && {
+      request_timed_out: timing.timedOut,
+      request_elapsed_s: Math.max(0, Math.round(timing.elapsedMs / 1000)),
+    }),
   }
 }
 
@@ -227,13 +263,13 @@ export function describeAgentRequestFailure(
  */
 export function agentRequestFailureFingerprint(
   errorType: string,
-  diagnostics: AgentRequestFailureDiagnostics
+  diagnostics: AgentRequestFailureDiagnostics,
 ): string[] | undefined {
   if (!diagnostics.request_path || !diagnostics.request_error) return undefined
   return [
     'agent-request-failure',
     errorType,
     diagnostics.request_path,
-    diagnostics.request_error
+    diagnostics.request_error,
   ]
 }
