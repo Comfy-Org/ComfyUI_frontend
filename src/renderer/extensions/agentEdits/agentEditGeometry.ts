@@ -1,5 +1,8 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 
+/** Space between a node and its outline. */
+export const OUTLINE_GAP = 4
+
 const CHROME_INSET = { top: 88, right: 16, bottom: 72, left: 16 }
 const VIEW_ZOOM = 0.75
 const POINTER_SIZE = 24
@@ -67,6 +70,16 @@ export function isInView(rect: ScreenRect, view: ScreenRect): boolean {
     view.width * view.height,
   )
   return overlapX * overlapY >= smallerArea / 3
+}
+
+/** True while any part of the outline around `rect` is in `area`. */
+export function isOutlineVisible(rect: ScreenRect, area: ScreenRect): boolean {
+  return (
+    rect.x - OUTLINE_GAP < area.x + area.width &&
+    rect.x + rect.width + OUTLINE_GAP > area.x &&
+    rect.y - OUTLINE_GAP < area.y + area.height &&
+    rect.y + rect.height + OUTLINE_GAP > area.y
+  )
 }
 
 export function centerOf({ x, y, width, height }: ScreenRect): Point {

@@ -1,6 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { usePreferredReducedMotion, useTimeoutFn } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
 import { computed, shallowRef, watch } from 'vue'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
@@ -15,12 +16,14 @@ import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 
 import type { CursorView } from './agentCursorTrip'
 import { createAgentCursor } from './agentCursorTrip'
-import type { ScreenRect } from './agentEditGeometry'
+import type { Point, ScreenRect } from './agentEditGeometry'
 import {
   areasAround,
   framingFor,
   insideChrome,
   isInView,
+  isOutlineVisible,
+  toScreenPoint,
   toScreenRect,
 } from './agentEditGeometry'
 import { editedNode, editedNodesInGraph } from './editedNodeInGraph'
@@ -35,12 +38,20 @@ type EditPlace = 'inView' | OutOfSight
 interface LocatedEdit {
   nodeId: NodeId | null
   place: EditPlace
+  bounds: ReadOnlyRect | null
   rect: ScreenRect | null
 }
 
 interface DrawnEdit extends LocatedEdit {
   nodeId: NodeId
+  bounds: ReadOnlyRect
   rect: ScreenRect
+}
+
+export interface NodeOutline {
+  nodeId: NodeId
+  /** The node's bounds on the canvas, which stay the same while the view moves. */
+  bounds: ReadOnlyRect
 }
 
 export interface EditsBanner {
@@ -53,7 +64,9 @@ interface HighlightView {
   highlight: {
     agent: AgentEditRun['agent']
     scale: number
-    outlines: DrawnEdit[]
+    /** Where the canvas origin is on screen. */
+    origin: Point
+    outlines: NodeOutline[]
     cursor: CursorView | null
     /** The parts of the canvas where the cursor is not covered. */
     openAreas: ScreenRect[]
@@ -142,23 +155,27 @@ export function useAgentHighlight() {
     viewSettling.start()
   }
 
+  /** Runs on every canvas frame, so it only touches the view when something changed. */
   function refresh(): void {
+    const next = currentView()
+    if (!isEqual(next, view.value)) view.value = next
+  }
+
+  function currentView(): HighlightView {
     const canvas = canvasStore.canvas
     const graph = canvasStore.currentGraph
     const run = shownRun.value
     if (!canvas || !graph || !run || canvas.graph !== graph) {
       cursor.clear()
       clearOutOfSight()
-      view.value = NOTHING_SHOWN
-      return
+      return NOTHING_SHOWN
     }
     trackCamera(canvas)
     if (run.phase === 'finished') {
       clearOutOfSight()
-      view.value = { highlight: null, banner: finishedBanner(graph, run) }
-      return
+      return { highlight: null, banner: finishedBanner(graph, run) }
     }
-    view.value = workingView(canvas, graph, run)
+    return workingView(canvas, graph, run)
   }
 
   function finishedBanner(
@@ -176,13 +193,12 @@ export function useAgentHighlight() {
   ): HighlightView {
     const edits = locateLatest(canvas, graph, run)
     trackOutOfSight(overallPlace(edits))
-    const count = editedNodes(graph, run.nodes).length
     return {
       highlight: workingHighlight(canvas, graph, run, edits),
       banner: outOfSight && {
         agent: run.agent,
         status: outOfSight,
-        count,
+        count: editedNodes(graph, run.nodes).length,
       },
     }
   }
@@ -193,8 +209,8 @@ export function useAgentHighlight() {
     run: AgentEditRun,
     edits: LocatedEdit[],
   ): HighlightView['highlight'] {
-    const outlines = edits.filter(isDrawn)
-    const nodes = outlines.filter(({ place }) => place === 'inView')
+    const drawn = edits.filter(isDrawn)
+    const nodes = drawn.filter(({ place }) => place === 'inView')
     const { canvasArea, openAreas } = measureChrome(canvas)
     const cursorView = cursor.advance({
       now: performance.now(),
@@ -202,20 +218,38 @@ export function useAgentHighlight() {
       camera: canvas.ds,
       update: run.latestNodes,
       nodes,
-      awayNode: nodes.length === 0 ? (outlines.at(-1)?.rect ?? null) : null,
+      awayNode: nodes.length === 0 ? (drawn.at(-1)?.rect ?? null) : null,
       canvasArea,
       isWaitingForDraw: edits.some(isWaitingForDraw),
       isViewMoving: viewSettling.isPending.value,
       animates: animates(),
     })
+    const outlines = shownOutlines(canvas, drawn, cursorView)
     if (outlines.length === 0 && !cursorView?.tip) return null
     return {
       agent: run.agent,
       scale: canvas.ds.scale,
+      origin: toScreenPoint(canvas.ds, { x: 0, y: 0 }),
       outlines,
       cursor: cursorView,
       openAreas,
     }
+  }
+
+  /** Outlines on the canvas, and those the cursor reached: they glow once, and would again if they were taken away and put back. */
+  function shownOutlines(
+    canvas: LGraphCanvas,
+    drawn: DrawnEdit[],
+    cursorView: CursorView | null,
+  ): NodeOutline[] {
+    const [width, height] = canvas.ds.getViewportSize()
+    const area = { x: 0, y: 0, width, height }
+    return drawn
+      .filter(
+        ({ nodeId, rect }) =>
+          isOutlineVisible(rect, area) || cursorView?.reached.has(nodeId),
+      )
+      .map(({ nodeId, bounds }) => ({ nodeId, bounds }))
   }
 
   /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
@@ -238,15 +272,17 @@ export function useAgentHighlight() {
     graph: LGraph,
     nodeId: NodeId | null,
   ): LocatedEdit {
-    if (nodeId === null) return { nodeId, place: 'outsideSubgraph', rect: null }
+    if (nodeId === null)
+      return { nodeId, place: 'outsideSubgraph', bounds: null, rect: null }
     const node = graph.getNodeById(nodeId)
     if (!node || node.boundingRect[2] <= 0)
-      return { nodeId, place: 'inView', rect: null }
+      return { nodeId, place: 'inView', bounds: null, rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
     const place = isInView(rect, measureChrome(canvas).visible)
       ? 'inView'
       : 'offScreen'
-    return { nodeId, place, rect }
+    const [x, y, width, height] = node.boundingRect
+    return { nodeId, place, bounds: [x, y, width, height], rect }
   }
 
   async function goToEdits(): Promise<void> {

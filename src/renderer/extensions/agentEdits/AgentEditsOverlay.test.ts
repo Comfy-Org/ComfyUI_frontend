@@ -86,8 +86,9 @@ function setup(graph: LGraph = createTestRootGraph()) {
   panel.className = 'graph-canvas-panel'
   document.body.append(canvas.canvas, panel)
   useCanvasStore().canvas = canvas
+  const updated = vi.fn()
   render(AgentEditsOverlay, {
-    global: { plugins: [testI18n] },
+    global: { plugins: [testI18n], mixins: [{ updated }] },
   })
   const store = useAgentHighlightStore()
   store.isFollowing = true
@@ -122,6 +123,7 @@ function setup(graph: LGraph = createTestRootGraph()) {
     edit,
     arrive,
     finishTurn,
+    updated,
   }
 }
 
@@ -133,11 +135,14 @@ function expectOutlinesOn(canvas: LGraphCanvas, ...nodes: LGraphNode[]) {
   const { offset, scale } = canvas.ds
   const outlines = screen.getAllByTestId('agent-highlight-outline')
   expect(outlines).toHaveLength(nodes.length)
+  const layer = translationOf(screen.getByTestId('agent-highlight-outlines'))
+  expect(layer.x).toBeCloseTo(offset[0] * scale)
+  expect(layer.y).toBeCloseTo(offset[1] * scale)
   nodes.forEach((node, index) => {
     const [x, y, width, height] = node.boundingRect
     expect(outlines[index]).toHaveStyle({
-      left: `${(x + offset[0]) * scale - 4}px`,
-      top: `${(y + offset[1]) * scale - 4}px`,
+      left: `${x * scale - 4}px`,
+      top: `${y * scale - 4}px`,
       width: `${width * scale + 8}px`,
       height: `${height * scale + 8}px`,
     })
@@ -156,8 +161,11 @@ function expectCursorOn(canvas: LGraphCanvas, node: LGraphNode) {
 
 function cursorTip() {
   const pointer = screen.queryByTestId('agent-cursor-pointer')
-  if (!pointer) return null
-  const [x, y] = pointer.style.transform.match(/-?[\d.]+/g)!.map(Number)
+  return pointer && translationOf(pointer)
+}
+
+function translationOf(element: HTMLElement) {
+  const [x, y] = element.style.transform.match(/-?[\d.]+/g)!.map(Number)
   return { x, y }
 }
 
@@ -438,6 +446,97 @@ describe('AgentEditsOverlay', () => {
     expectOutlinesOn(canvas, node)
   })
 
+  describe('work per frame', () => {
+    it('renders nothing while the cursor rests', async () => {
+      const { graph, canvas, edit, settleView, arrive, frame, updated } =
+        setup()
+      const node = addNode(graph, 1, [100, 100])
+      await edit(at(1))
+      await settleView()
+      await arrive()
+      updated.mockClear()
+
+      await frame()
+      await frame()
+      expect(updated).not.toHaveBeenCalled()
+
+      place(node, [150, 120])
+      await frame()
+      expect(updated).toHaveBeenCalled()
+      expectOutlinesOn(canvas, node)
+    })
+
+    it('renders nothing while the summary is up', async () => {
+      const { graph, edit, finishTurn, frame, updated } = setup()
+      addNode(graph, 1, [100, 100])
+      await edit(at(1))
+      await finishTurn()
+      await frame()
+      updated.mockClear()
+
+      await frame()
+      await frame()
+
+      expect(banner()).not.toBeNull()
+      expect(updated).not.toHaveBeenCalled()
+    })
+
+    it('moves all outlines at once when the view moves', async () => {
+      const { graph, canvas, edit, settleView, arrive, frame } = setup()
+      const nodes = [
+        addNode(graph, 1, [100, 100]),
+        addNode(graph, 2, [400, 100]),
+      ]
+      await edit(at(1), at(2))
+      await settleView()
+      await arrive()
+      const before = screen
+        .getAllByTestId('agent-highlight-outline')
+        .map((element) => element.style.cssText)
+
+      canvas.ds.offset = [-20, 35]
+      await frame()
+
+      expectOutlinesOn(canvas, ...nodes)
+      const after = screen
+        .getAllByTestId('agent-highlight-outline')
+        .map((element) => element.style.cssText)
+      expect(after).toEqual(before)
+    })
+
+    it('outlines only nodes on the canvas, even barely, and others once the view reaches them', async () => {
+      const { graph, canvas, edit, settleView, frame } = setup()
+      const near = addNode(graph, 1, [100, 100])
+      const barely = addNode(graph, 2, [790, 100])
+      const far = addNode(graph, 3, [3000, 100])
+
+      await edit(at(1), at(2), at(3))
+      await settleView()
+      expectOutlinesOn(canvas, near, barely)
+
+      canvas.ds.offset = [-2300, 0]
+      await frame()
+      expectOutlinesOn(canvas, near, far)
+    })
+
+    it('does not brighten a node again when it comes back into view', async () => {
+      const { graph, canvas, edit, settleView, arrive, frame } = setup()
+      addNode(graph, 1, [100, 100])
+      addNode(graph, 2, [3000, 100])
+      await edit(at(1), at(2))
+      await settleView()
+      await arrive()
+      const glow = screen.getByTestId(GLOW)
+
+      canvas.ds.offset = [-5000, 0]
+      await frame()
+      canvas.ds.offset = [0, 0]
+      await frame()
+
+      expect(screen.getByTestId(GLOW)).toBe(glow)
+    })
+  })
+
   describe('off-screen edits', () => {
     it('keeps the cursor on nodes in view and shows no banner when part of an update is off screen', async () => {
       const { graph, canvas, edit, settleView, arrive } = setup()
@@ -447,7 +546,7 @@ describe('AgentEditsOverlay', () => {
       await edit(at(1), at(2))
       await settleView()
 
-      expectOutlinesOn(canvas, near, far)
+      expectOutlinesOn(canvas, near)
       expectCursorOn(canvas, near)
       expect(banner()).toBeNull()
 

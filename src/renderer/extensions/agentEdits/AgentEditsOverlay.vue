@@ -9,12 +9,11 @@
       class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
       data-testid="agent-edits-overlay"
     >
-      <AgentNodeOutline
-        v-for="{ nodeId, rect } in view.highlight.outlines"
-        :key="nodeId"
-        :rect
+      <AgentNodeOutlines
+        :outlines="view.highlight.outlines"
+        :origin="view.highlight.origin"
         :scale="view.highlight.scale"
-        :glow-id="glowIdOf(nodeId)"
+        :glow-id-of
       />
       <AgentCursor
         v-if="view.highlight.cursor?.tip"
@@ -53,7 +52,7 @@ import { useI18n } from 'vue-i18n'
 
 import AgentCursor from './AgentCursor.vue'
 import AgentEditsBanner from './AgentEditsBanner.vue'
-import AgentNodeOutline from './AgentNodeOutline.vue'
+import AgentNodeOutlines from './AgentNodeOutlines.vue'
 import { useAgentHighlight } from './useAgentHighlight'
 
 const { t } = useI18n()

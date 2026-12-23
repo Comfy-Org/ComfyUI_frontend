@@ -52,7 +52,7 @@ interface CursorTrip {
   update: object
   stops: NodeId[]
   restingOn: NodeId | null
-  reached: Set<NodeId>
+  reached: ReadonlySet<NodeId>
   glideMs: number
   glideStart: number
   from: Point | null
@@ -205,7 +205,7 @@ export function createAgentCursor() {
 
       trip.stops.shift()
       trip.restingOn = nodeId
-      trip.reached.add(nodeId)
+      trip.reached = new Set([...trip.reached, nodeId])
       trip.from = target
       trip.isCrossing = false
       if (glides) trip.glideStart += trip.glideMs

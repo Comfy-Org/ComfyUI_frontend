@@ -2,10 +2,10 @@
   <div
     class="absolute border-2 border-foreground/40"
     :style="{
-      left: `${rect.x - OUTLINE_GAP}px`,
-      top: `${rect.y - OUTLINE_GAP}px`,
-      width: `${rect.width + OUTLINE_GAP * 2}px`,
-      height: `${rect.height + OUTLINE_GAP * 2}px`,
+      left: `${bounds[0] * scale - OUTLINE_GAP}px`,
+      top: `${bounds[1] * scale - OUTLINE_GAP}px`,
+      width: `${bounds[2] * scale + OUTLINE_GAP * 2}px`,
+      height: `${bounds[3] * scale + OUTLINE_GAP * 2}px`,
       borderRadius,
     }"
     data-testid="agent-highlight-outline"
@@ -21,15 +21,15 @@
 </template>
 
 <script setup lang="ts">
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed } from 'vue'
 
-import type { ScreenRect } from './agentEditGeometry'
+import { OUTLINE_GAP } from './agentEditGeometry'
 
-const OUTLINE_GAP = 4
 const NODE_RADIUS = 12
 
-const { rect, scale, glowId } = defineProps<{
-  rect: ScreenRect
+const { bounds, scale, glowId } = defineProps<{
+  bounds: ReadOnlyRect
   scale: number
   /** The outline brightens once each time this gets a new value. */
   glowId?: number
