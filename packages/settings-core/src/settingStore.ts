@@ -376,7 +376,11 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * Set multiple setting values in a single API call.
    * @param settings - A partial settings object with key-value pairs to set.
    */
-  async function setMany(settings: Partial<Settings>) {
+  async function setMany(settings: Partial<Settings>): Promise<void> {
+    await persistMany(settings)
+  }
+
+  async function persistMany(settings: Partial<Settings>): Promise<unknown> {
     const updatedSettings: Partial<Settings> = {}
     const telemetryEvents: SettingChangedMetadata[] = []
 
@@ -389,13 +393,13 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       }
     }
 
-    if (Object.keys(updatedSettings).length > 0) {
-      await persistence.storeSettings(updatedSettings)
-      const telemetry = useTelemetry()
-      for (const event of telemetryEvents) {
-        telemetry?.trackSettingChanged(event)
-      }
+    if (Object.keys(updatedSettings).length === 0) return undefined
+    const response = await persistence.storeSettings(updatedSettings)
+    const telemetry = useTelemetry()
+    for (const event of telemetryEvents) {
+      telemetry?.trackSettingChanged(event)
     }
+    return response
   }
 
   /**
@@ -403,13 +407,24 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * reported like {@link setInBackground}.
    */
   function setManyInBackground(settings: Partial<Settings>): void {
-    setMany(settings).catch((error: unknown) => {
-      if (isSessionEnded(error)) return
-      reportBackgroundWriteFailure(
-        Object.keys(settings)[0] as keyof Settings,
-        error,
-      )
-    })
+    const key = Object.keys(settings)[0] as keyof Settings
+    persistMany(settings).then(
+      (response) => {
+        if (!(response instanceof Response) || response.ok) return
+        if (response.status === 401) return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Settings save returned ${response.status} ${response.statusText}`.trimEnd(),
+          ),
+          { status_code: response.status },
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      },
+    )
   }
 
   /**
