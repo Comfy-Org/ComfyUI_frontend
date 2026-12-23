@@ -45,7 +45,22 @@ class SinkNode extends LGraphNode {
   }
 }
 
+class PreviewNode extends LGraphNode {
+  constructor() {
+    super('preview')
+    this.addInput('in', 'NUMBER')
+    const widget = this.addWidget(
+      'number',
+      '$$canvas-image-preview',
+      0,
+      () => {},
+    )
+    widget.serialize = false
+  }
+}
+
 beforeEach(() => {
+  LiteGraph.registerNodeType('preview', PreviewNode)
   LiteGraph.registerNodeType('prompt', PromptNode)
   LiteGraph.registerNodeType('sink', SinkNode)
 })
@@ -54,6 +69,7 @@ const CATALOG: WidgetCatalog = {
   types: {
     prompt: { widget_order: ['value'] },
     sink: { widget_order: [] },
+    preview: { widget_order: [] },
   },
 }
 
@@ -334,6 +350,13 @@ describe('subgraph interior identity on reopen', () => {
     expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
       [prompt.id, sink.id],
     ])
+  })
+
+  it('keeps one stamped node whose only widget is not serialized on reopen', () => {
+    const state = start(['prompt', 'preview'])
+    stamp(state, '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
   })
 
   it('keeps each of two stamped widgetless peers on its own position', () => {

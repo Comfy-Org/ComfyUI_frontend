@@ -3728,7 +3728,7 @@ class InteriorPairing {
  */
 function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
   const available =
-    hasNoWidgets(interior.widgets) && !node.widgets?.length ? 1 : 2
+    hasNoWidgets(interior.widgets) && !serializableWidgets(node).length ? 1 : 2
   return interiorEvidence(interior, node) >= (interior.stamped ? available : 1)
 }
 
