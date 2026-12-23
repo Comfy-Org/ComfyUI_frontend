@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -295,18 +296,14 @@ async function exportGraph(page: Page, name: string) {
   await new Topbar(page).exportWorkflow(name)
   const file = test.info().outputPath(name + '.json')
   await (await download).saveAs(file)
-  const { nodes, links } = zComfyWorkflow.parse(
-    JSON.parse(await readFile(file, 'utf8')),
-  )
-  return {
-    file,
-    graph: {
-      nodes: nodes
-        .map(({ id, type, widgets_values }) => ({ id, type, widgets_values }))
-        .sort((a, b) => String(a.id).localeCompare(String(b.id))),
-      links: [...links].sort(([a], [b]) => a - b),
-    },
-  }
+  const workflow: WorkflowJSON04 = JSON.parse(await readFile(file, 'utf8'))
+  zComfyWorkflow.parse(workflow)
+  expect(workflow.id).toBeDefined()
+  // Fit View changes the viewport. Import creates a new workflow UUID,
+  // but refusal in the original tab must preserve it.
+  const { id, extra, ...graph } = workflow
+  const { scale: _scale, offset: _offset, ...viewport } = extra?.ds ?? {}
+  return { file, id, graph: { ...graph, extra: { ...extra, ds: viewport } } }
 }
 
 async function capturePromptSubmissions(page: Page) {
@@ -376,25 +373,34 @@ async function finishTurn(
       ? []
       : [[scenario === 'approve' ? 'run' : 'cancel']],
   )
-  // The synthetic backend submits only on Run. Publish a known older job
-  // in the same history response so an unloaded panel cannot pass.
-  const history = [createRouteMockJob({ id: 'prior-job' })]
-  if (answers.some((answer) => Array.isArray(answer) && answer.includes('run')))
-    history.unshift(createRouteMockJob({ id: 'approved-run' }))
-  await new JobsRouteMocker(page).mockJobsScenario({ history, queue: [] })
+  const jobs = new JobsRouteMocker(page)
+  const prior = createRouteMockJob({ id: 'prior-job' })
   const ws = await getWebSocket()
-  ws.send(
-    JSON.stringify({
-      type: 'status',
-      data: { status: { exec_info: { queue_remaining: 0 } } },
-    }),
-  )
+  const notify = () =>
+    ws.send(
+      JSON.stringify({
+        type: 'status',
+        data: { status: { exec_info: { queue_remaining: 0 } } },
+      }),
+    )
+  await jobs.mockJobsScenario({ history: [prior], queue: [] })
+  notify()
   const queue = new QueuePanel(page)
   await queue.open()
+  const rows = queue.jobAssetsList.locator('[data-job-id]')
   await expect(queue.jobRow('prior-job')).toBeVisible()
-  await expect(queue.jobAssetsList.locator('[data-job-id]')).toHaveCount(
-    scenario === 'approve' ? 2 : 1,
-  )
+  await expect(rows).toHaveCount(1)
+
+  // Independent backend snapshot. Even Cancel must render the unrelated
+  // completion so a stale one-row panel cannot pass the negative check.
+  const history = [createRouteMockJob({ id: 'background-job' }), prior]
+  if (scenario === 'approve')
+    history.unshift(createRouteMockJob({ id: 'approved-run' }))
+  await jobs.mockJobsScenario({ history })
+  notify()
+  await expect(queue.jobRow('background-job')).toBeVisible()
+  await expect(queue.jobRow('prior-job')).toBeVisible()
+  await expect(rows).toHaveCount(scenario === 'approve' ? 3 : 2)
   return queue
 }
 
@@ -525,7 +531,7 @@ test.describe(
     })
 
     // https://linear.app/comfyorg/issue/FRONT-5440
-    test('FRONT-5440: approving Run shows the synthetic completed job', async ({
+    test('FRONT-5440: Run refreshes synthetic history in the open queue', async ({
       page,
       getAgentSocket,
       getWebSocket,
@@ -556,8 +562,9 @@ test.describe(
         await expect(seedInput).toHaveValue(String(SEED_VALUE))
         await expect(vueNodes.nodes).toHaveCount(6)
         const topbar = new Topbar(page)
-        const { file, graph } = await exportGraph(page, 'refusal')
+        const { file, id, graph } = await exportGraph(page, 'refusal')
         expect(accepted?.graph.links).toHaveLength(4)
+        expect(id).toEqual(accepted?.id)
         expect(graph).toEqual(accepted?.graph)
         await topbar.newWorkflowButton.click()
         await expect(vueNodes.nodes).toHaveCount(0)
@@ -567,6 +574,7 @@ test.describe(
           .getByRole('button', { name: 'Fit View (.)', exact: true })
           .click()
         await expect(seedInput).toHaveValue(String(SEED_VALUE))
+        await expect(seedInput).toBeEditable()
         expect((await exportGraph(page, 'reopened')).graph).toEqual(graph)
         expect(prompts).toEqual([])
       })
