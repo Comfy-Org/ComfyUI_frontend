@@ -155,6 +155,28 @@ describe('useOutputStacks', () => {
     ])
   })
 
+  it('lists a file that has the same name as the file shown on the card', async () => {
+    const [job] = unflattenOutputAssets(
+      ['other', 'cover'].map((id, second) =>
+        createAsset({
+          id,
+          name: 'same.png',
+          job_id: 'job-1',
+          created_at: `2025-01-01T00:00:0${second}.000Z`,
+          user_metadata: {},
+        }),
+      ),
+    )
+    const { assetItems, toggleStack } = useOutputStacks({ assets: ref([job]) })
+
+    await toggleStack(job)
+
+    expect(assetItems.value.map(({ asset }) => asset.id)).toEqual([
+      job.id,
+      'other',
+    ])
+  })
+
   describe('when the search changes', () => {
     const file = (id: string) =>
       createAsset({ id, name: `${id}.png`, user_metadata: undefined })
