@@ -1,12 +1,13 @@
 import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import type { BaseDOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import { forEachNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
+import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+
 function domWidgetsOf(node: LGraphNode): BaseDOMWidget[] {
   return (node.widgets ?? []).filter(
-    (w) => w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl
+    (w) => w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl,
   )
 }
 

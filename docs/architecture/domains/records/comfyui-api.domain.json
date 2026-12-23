@@ -20,6 +20,9 @@
     },
     {
       "path": "packages/api-client/src/types.ts"
+    },
+    {
+      "path": "packages/api-client/src/mediaRoute.ts"
     }
   ],
   "publicEntryPoints": [
@@ -43,6 +46,10 @@
     {
       "name": "Annotated result paths round-trip folder type and subfolder",
       "checks": ["src/utils/createAnnotatedPath.test.ts"]
+    },
+    {
+      "name": "Media routes are recognised by path, with or without the /api prefix",
+      "checks": ["packages/api-client/src/mediaRoute.test.ts"]
     }
   ],
   "adrs": [],

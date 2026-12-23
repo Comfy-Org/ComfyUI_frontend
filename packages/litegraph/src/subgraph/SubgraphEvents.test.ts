@@ -19,12 +19,12 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(addedEvents[0].detail).toEqual({
         input: expect.objectContaining({
           name: 'test_input',
-          type: 'number'
-        })
+          type: 'number',
+        }),
       })
 
       expect(addedEvents[0].detail.input).toBe(input)
-    }
+    },
   )
 
   subgraphTest(
@@ -40,12 +40,12 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(addedEvents[0].detail).toEqual({
         output: expect.objectContaining({
           name: 'test_output',
-          type: 'string'
-        })
+          type: 'string',
+        }),
       })
 
       expect(addedEvents[0].detail.output).toBe(output)
-    }
+    },
   )
 
   subgraphTest(
@@ -65,13 +65,13 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(removingEvents[0].detail).toEqual({
         input: expect.objectContaining({
           name: 'to_remove',
-          type: 'boolean'
+          type: 'boolean',
         }),
-        index: 0
+        index: 0,
       })
 
       expect(removingEvents[0].detail.input).toBe(input)
-    }
+    },
   )
 
   subgraphTest(
@@ -91,13 +91,13 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(removingEvents[0].detail).toEqual({
         output: expect.objectContaining({
           name: 'to_remove',
-          type: 'number'
+          type: 'number',
         }),
-        index: 0
+        index: 0,
       })
 
       expect(removingEvents[0].detail.output).toBe(output)
-    }
+    },
   )
 
   subgraphTest(
@@ -116,11 +116,11 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(renamingEvents[0].detail).toEqual({
         input: expect.objectContaining({
-          type: 'string'
+          type: 'string',
         }),
         index: 0,
         oldName: 'old_name',
-        newName: 'new_name'
+        newName: 'new_name',
       })
 
       expect(renamingEvents[0].detail.input).toBe(input)
@@ -129,7 +129,7 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(input.label).toBe('new_name')
       expect(input.displayName).toBe('new_name')
       expect(input.name).toBe('old_name')
-    }
+    },
   )
 
   subgraphTest(
@@ -149,11 +149,11 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(renamingEvents[0].detail).toEqual({
         output: expect.objectContaining({
           name: 'old_name', // Should still have the old name when event is dispatched
-          type: 'number'
+          type: 'number',
         }),
         index: 0,
         oldName: 'old_name',
-        newName: 'new_name'
+        newName: 'new_name',
       })
 
       expect(renamingEvents[0].detail.output).toBe(output)
@@ -162,7 +162,7 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       expect(output.label).toBe('new_name')
       expect(output.displayName).toBe('new_name')
       expect(output.name).toBe('old_name')
-    }
+    },
   )
 
   subgraphTest(
@@ -177,9 +177,9 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(addingEvents[0].detail).toEqual({
         name: 'test_input',
-        type: 'number'
+        type: 'number',
       })
-    }
+    },
   )
 
   subgraphTest(
@@ -194,9 +194,9 @@ describe('SubgraphEvents - Event Payload Verification', () => {
 
       expect(addingEvents[0].detail).toEqual({
         name: 'test_output',
-        type: 'string'
+        type: 'string',
       })
-    }
+    },
   )
 })
 
@@ -227,10 +227,10 @@ describe('SubgraphEvents - Event Handler Isolation', () => {
       // Verify the throwing handler actually received the event
       expect(handler1).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'input-added'
-        })
+          type: 'input-added',
+        }),
       )
-    }
+    },
   )
 
   subgraphTest('maintains handler execution order', ({ emptySubgraph }) => {
@@ -264,7 +264,7 @@ describe('SubgraphEvents - Event Handler Isolation', () => {
       emptySubgraph.addInput('test', 'number')
 
       expect(handler).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   subgraphTest(
@@ -284,7 +284,7 @@ describe('SubgraphEvents - Event Handler Isolation', () => {
 
       emptySubgraph.addInput('test2', 'number')
       expect(handler).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 })
 
@@ -297,7 +297,7 @@ describe('SubgraphEvents - Event Sequence Testing', () => {
       subgraph.addInput('input1', 'number')
 
       verifyEventSequence(capture.events, ['adding-input', 'input-added'])
-    }
+    },
   )
 
   subgraphTest(
@@ -308,7 +308,7 @@ describe('SubgraphEvents - Event Sequence Testing', () => {
       subgraph.addOutput('output1', 'string')
 
       verifyEventSequence(capture.events, ['adding-output', 'output-added'])
-    }
+    },
   )
 
   subgraphTest(
@@ -329,9 +329,9 @@ describe('SubgraphEvents - Event Sequence Testing', () => {
         'adding-output',
         'output-added',
         'adding-output',
-        'output-added'
+        'output-added',
       ])
-    }
+    },
   )
 
   subgraphTest('fires all listeners synchronously', ({ eventCapture }) => {
@@ -369,10 +369,10 @@ describe('SubgraphEvents - Event Sequence Testing', () => {
 
       for (let i = 1; i < capture.events.length; i++) {
         expect(capture.events[i].timestamp).toBeGreaterThanOrEqual(
-          capture.events[i - 1].timestamp
+          capture.events[i - 1].timestamp,
         )
       }
-    }
+    },
   )
 })
 
@@ -392,7 +392,7 @@ describe('SubgraphEvents - Event Cancellation', () => {
 
       expect(emptySubgraph.inputs).toContain(input)
       expect(preventHandler).toHaveBeenCalled()
-    }
+    },
   )
 
   subgraphTest(
@@ -410,7 +410,7 @@ describe('SubgraphEvents - Event Cancellation', () => {
 
       expect(emptySubgraph.outputs).toContain(output)
       expect(preventHandler).toHaveBeenCalled()
-    }
+    },
   )
 
   subgraphTest('allows removal when not prevented', ({ emptySubgraph }) => {
@@ -481,7 +481,7 @@ describe('SubgraphEvents - Event Cancellation', () => {
 
       expect(input.label).toBe('new_name')
       expect(preventHandler).toHaveBeenCalled()
-    }
+    },
   )
 
   subgraphTest(
@@ -498,6 +498,6 @@ describe('SubgraphEvents - Event Cancellation', () => {
 
       expect(output.label).toBe('new_name')
       expect(preventHandler).toHaveBeenCalled()
-    }
+    },
   )
 })

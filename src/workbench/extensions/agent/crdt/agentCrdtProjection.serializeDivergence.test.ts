@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, vi } from 'vitest'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 vi.mock(import('@/services/litegraphService'))
 
@@ -23,21 +22,21 @@ describe('LGraph serialize when the node data store has already diverged', () =>
     graph.add(kept)
     graph.add(divergent)
     expect(
-      useNodeDataStore().deleteNode(graphScopeOf(graph), divergent._state)
+      useNodeDataStore().deleteNode(graphScopeOf(graph), divergent._state),
     ).toBe(true)
 
     const snapshot = graph.serialize()
 
     expect(snapshot.nodes.map((node) => String(node.id))).toEqual([
       String(kept.id),
-      String(divergent.id)
+      String(divergent.id),
     ])
     expect(mockReportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         surface: 'graph',
-        errorType: 'graph_serialization_state_mismatch'
-      })
+        errorType: 'graph_serialization_state_mismatch',
+      }),
     )
   })
 })

@@ -490,6 +490,7 @@
   "EmptyLatentImagePresets": 16,
   "CFGGuider": 16,
   "OpenAIGPTImage1": 16,
+  "OpenAIGPTImageNodeV3": 16,
   "WanVideoImageResizeToClosest": 16,
   "WanVideoVACEEncode": 16,
   "Yoloworld_ModelLoader_Zho": 15.677643331423372,

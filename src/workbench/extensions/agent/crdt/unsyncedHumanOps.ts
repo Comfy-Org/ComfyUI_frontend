@@ -9,7 +9,7 @@ const pendingByRecorder = new Map<string, ReadonlySet<string>>()
 function readStored(): string[] {
   try {
     const parsed: unknown = JSON.parse(
-      safeSessionStorage.getItem(STORAGE_KEY) ?? '[]'
+      safeSessionStorage.getItem(STORAGE_KEY) ?? '[]',
     )
     return Array.isArray(parsed)
       ? parsed.filter((id): id is string => typeof id === 'string')
@@ -33,14 +33,14 @@ function unsyncedNow(): Set<string> {
   return new Set([
     ...loadOnce(),
     ...[...unsyncedByRecorder.values()].flatMap((ids) => [...ids]),
-    ...[...pendingByRecorder.values()].flatMap((ids) => [...ids])
+    ...[...pendingByRecorder.values()].flatMap((ids) => [...ids]),
   ])
 }
 
 function setRecorderWorkflows(
   map: Map<string, ReadonlySet<string>>,
   recorder: string,
-  workflowIds: Iterable<string>
+  workflowIds: Iterable<string>,
 ): void {
   const ids = new Set(workflowIds)
   if (ids.size === 0) map.delete(recorder)
@@ -51,7 +51,7 @@ function setRecorderWorkflows(
 export function recordUnsyncedHumanOps(
   recorder: string,
   workflowIds: Iterable<string>,
-  pendingWorkflowIds?: Iterable<string>
+  pendingWorkflowIds?: Iterable<string>,
 ): void {
   setRecorderWorkflows(unsyncedByRecorder, recorder, workflowIds)
   if (pendingWorkflowIds !== undefined)
@@ -79,7 +79,7 @@ export function hasUnsyncedHumanOps(workflowId: string): boolean {
 /** Whether `workflowId` holds unsynced intent outside `heldByRecorder`'s live pending batches. */
 export function hasBlockingUnsyncedHumanOps(
   workflowId: string,
-  heldByRecorder?: string
+  heldByRecorder?: string,
 ): boolean {
   if (loadOnce().has(workflowId)) return true
   for (const ids of unsyncedByRecorder.values()) {

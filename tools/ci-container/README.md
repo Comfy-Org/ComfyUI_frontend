@@ -55,7 +55,7 @@ and does not log in to a registry.
 The Dockerfile verifies the ComfyUI release tag against `COMFYUI_COMMIT` and
 pins the Playwright release tag. Update `COMFYUI_VERSION` and `COMFYUI_COMMIT`
 together when upgrading the backend. It supplies Python 3.12, CPU PyTorch,
-Node 26.10.0, Corepack 0.36.0, fonts, and `wait-for-it`.
+Node 26.15.1, Corepack 0.36.0, fonts, and `wait-for-it`.
 The supported release platform is Linux amd64. The Python lock targets that
 platform; arm64 builds fail before dependency installation.
 ComfyUI lives at `/ComfyUI`, the Python environment at `/opt/venv`, and the
@@ -64,7 +64,7 @@ default working directory is `/app`. The image runs as `pwuser`.
 Node installs directly from the official release archive, verified against
 committed SHA-256 checksums for amd64 and arm64 before extraction. Update
 `NODE_VERSION` and both checksums together using the release's
-[SHASUMS256.txt](https://nodejs.org/dist/v26.10.0/SHASUMS256.txt).
+[SHASUMS256.txt](https://nodejs.org/dist/v26.15.1/SHASUMS256.txt).
 The image has no version manager. GitHub jobs use `actions/setup-node` with
 `.nvmrc`; offline runs use the image's pinned Node.
 
@@ -170,7 +170,7 @@ a new version when a rebuild is needed. To pause releases, set
 
 Publishing and consumer adoption remain separate stages of
 [FE-3237](https://linear.app/comfyorg/issue/FE-3237). Consumers use
-`ghcr.io/comfy-org/comfyui-ci-container:0.0.28`, the first monorepo release. Changing the updater to discover
+`ghcr.io/comfy-org/comfyui-ci-container:0.0.29` (ComfyUI v0.48.0). Changing the updater to discover
 monorepo source tags, updating consumers, and archiving the old repository
 belong to FE-3240. Keep the old package versions available for rollback.
 Keep the archived repository readable: every publication checks that its

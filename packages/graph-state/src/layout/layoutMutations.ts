@@ -1,16 +1,17 @@
-import type { OwnerGraph } from '#/graphOwner'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@comfyorg/graph-model/uuid'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { OwnerGraph } from '#/graphOwner'
 
 import { layoutStore } from './layoutStore'
 import type { LayoutSource } from './types'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 export function useLayoutMutations(source: LayoutSource) {
   const moveNode = (
     rootGraphId: UUID,
     nodeId: NodeId,
-    position: Point
+    position: Point,
   ): void => {
     const existing = layoutStore.getNodeLayout(rootGraphId, nodeId)
     if (!existing) return
@@ -21,13 +22,13 @@ export function useLayoutMutations(source: LayoutSource) {
       nodeId,
       position,
       timestamp: Date.now(),
-      source
+      source,
     })
   }
 
   function batchMoveNodes(
     rootGraphId: UUID,
-    updates: Array<{ nodeId: NodeId; position: Point }>
+    updates: Array<{ nodeId: NodeId; position: Point }>,
   ): void {
     if (updates.length === 0) return
 
@@ -42,22 +43,22 @@ export function useLayoutMutations(source: LayoutSource) {
             x: position.x,
             y: position.y,
             width: existing.size.width,
-            height: existing.size.height
-          }
-        }
+            height: existing.size.height,
+          },
+        },
       ]
     })
 
     if (nodeBoundsUpdates.length === 0) return
     layoutStore.batchUpdateNodeBounds(rootGraphId, nodeBoundsUpdates, {
-      source
+      source,
     })
   }
 
   const setNodeZIndex = (
     rootGraphId: UUID,
     nodeId: NodeId,
-    zIndex: number
+    zIndex: number,
   ): void => {
     const existing = layoutStore.getNodeLayout(rootGraphId, nodeId)
     if (!existing) return
@@ -68,7 +69,7 @@ export function useLayoutMutations(source: LayoutSource) {
       nodeId,
       zIndex,
       timestamp: Date.now(),
-      source
+      source,
     })
   }
 
@@ -81,7 +82,7 @@ export function useLayoutMutations(source: LayoutSource) {
       readonly _nodes: readonly { readonly id: NodeId }[]
     },
     nodeId: NodeId,
-    order: 'front' | 'back'
+    order: 'front' | 'back',
   ): void => {
     const rootGraphId = graph.rootGraph.id
     if (!graph._nodes.some((node) => node.id === nodeId)) return
@@ -94,9 +95,9 @@ export function useLayoutMutations(source: LayoutSource) {
             (lowest, node) =>
               Math.min(
                 lowest,
-                layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex ?? 0
+                layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex ?? 0,
               ),
-            0
+            0,
           ) - 1
     setNodeZIndex(rootGraphId, nodeId, zIndex)
   }
@@ -106,6 +107,6 @@ export function useLayoutMutations(source: LayoutSource) {
     batchMoveNodes,
     setNodeZIndex,
     bringNodeToFront,
-    setNodeOrder
+    setNodeOrder,
   }
 }

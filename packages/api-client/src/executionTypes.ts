@@ -1,15 +1,17 @@
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { zOutputs } from '@comfyorg/graph-model/nodeOutput'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
+import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
 import type {
   BillingStatusResponse,
   ExecutionError,
-  PromptInfo
+  PromptInfo,
 } from '@comfyorg/ingest-types'
 import { zPromptOutputsSkippedNodeError } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
+
 import type { TaskStatus } from './taskSchema'
-import { zOutputs } from '@comfyorg/graph-model/nodeOutput'
-import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
 
 export type JobId = string
 
@@ -103,7 +105,7 @@ const zRelayedValidationErrors = z
     errors.flatMap((error) => {
       const item = zRelayedValidationError.safeParse(error)
       return item.success ? [item.data] : []
-    })
+    }),
   )
 
 const zRelayedNodeError = z
@@ -111,16 +113,21 @@ const zRelayedNodeError = z
     class_type: zPromptOutputsSkippedNodeError.shape.class_type.catch(''),
     dependent_outputs:
       zPromptOutputsSkippedNodeError.shape.dependent_outputs.catch([]),
-    errors: zRelayedValidationErrors
+    errors: zRelayedValidationErrors,
   })
   .catch({ class_type: '', dependent_outputs: [], errors: [] })
 
 /** Relayed `node_errors` with every node kept and each part outside the contract emptied. */
 export const zRelayedNodeErrors = z.record(
   z.string(),
-  zRelayedNodeError
+  zRelayedNodeError,
 ) satisfies z.ZodType<NonNullable<ExecutionError['node_errors']>>
 
+export interface ExecutionWarningWsMessage extends StampedWorkflowId {
+  node: NodeExecutionId
+  text: string
+  prompt_id: JobId
+}
 export interface ProgressTextWsMessage {
   nodeId: NodeId
   text: string

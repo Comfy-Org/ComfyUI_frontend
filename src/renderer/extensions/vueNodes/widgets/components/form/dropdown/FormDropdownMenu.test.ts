@@ -1,11 +1,12 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { useElementSize } from '@vueuse/core'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
+
 import FormDropdownMenu from './FormDropdownMenu.vue'
 import type { FormDropdownItem, LayoutMode } from './types'
 
@@ -15,7 +16,7 @@ beforeEach(() => {
   vi.mocked(useElementSize).mockReturnValue({
     width: ref(400),
     height: ref(200),
-    stop: vi.fn()
+    stop: vi.fn(),
   })
 })
 
@@ -24,7 +25,7 @@ function createItem(id: string, name: string): FormDropdownItem {
     id,
     preview_url: '',
     name,
-    label: name
+    label: name,
   }
 }
 
@@ -34,29 +35,29 @@ describe('FormDropdownMenu', () => {
     isSelected: () => false,
     uploadable: false,
     filterOptions: [],
-    sortOptions: []
+    sortOptions: [],
   }
 
   const globalConfig = {
     plugins: [
-      createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
+      createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
     ],
     stubs: {
       FormDropdownMenuFilter: true,
-      FormDropdownMenuActions: true
+      FormDropdownMenuActions: true,
     },
     mocks: {
-      $t: (key: string) => key
-    }
+      $t: (key: string) => key,
+    },
   }
 
   it('renders empty state when no items', () => {
     render(FormDropdownMenu, {
       props: {
         ...defaultProps,
-        items: []
+        items: [],
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     expect(screen.getByLabelText('g.noItems')).toBeVisible()
@@ -67,12 +68,12 @@ describe('FormDropdownMenu', () => {
     async (layoutMode) => {
       const { emitted } = render(FormDropdownMenu, {
         props: { ...defaultProps, layoutMode },
-        global: globalConfig
+        global: globalConfig,
       })
 
       await userEvent.click(screen.getByText('Item 2'))
       expect(emitted('item-click')).toEqual([[defaultProps.items[1], 1]])
-    }
+    },
   )
 
   it('renders later pages loaded by the real grid', async () => {
@@ -93,13 +94,13 @@ describe('FormDropdownMenu', () => {
                 intersectionRatio: 1,
                 boundingClientRect: new DOMRect(),
                 intersectionRect: new DOMRect(),
-                rootBounds: null
-              }
+                rootBounds: null,
+              },
             ],
-            this
+            this,
           )
         }
-      }
+      },
     )
     const items = ref<FormDropdownItem[]>([])
     const hasMore = ref(true)
@@ -113,10 +114,10 @@ describe('FormDropdownMenu', () => {
             items.value = [createItem('later', 'Later page')]
             hasMore.value = false
             return true
-          }
-        })
+          },
+        }),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     await waitFor(() => expect(screen.getByText('Later page')).toBeVisible())
@@ -128,10 +129,10 @@ describe('FormDropdownMenu', () => {
         ...defaultProps,
         items: mockPagedList<FormDropdownItem>({
           isLoading: true,
-          hasMore: true
-        })
+          hasMore: true,
+        }),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     expect(screen.getByTestId('form-dropdown-loading-more')).toBeTruthy()
@@ -141,8 +142,8 @@ describe('FormDropdownMenu', () => {
       items: mockPagedList({
         isLoading: true,
         hasMore: true,
-        items: defaultProps.items
-      })
+        items: defaultProps.items,
+      }),
     })
 
     expect(screen.getByText('Item 2')).toBeVisible()
@@ -152,8 +153,8 @@ describe('FormDropdownMenu', () => {
       ...defaultProps,
       items: mockPagedList<FormDropdownItem>({
         isLoading: false,
-        items: defaultProps.items
-      })
+        items: defaultProps.items,
+      }),
     })
 
     expect(screen.queryByTestId('form-dropdown-loading-more')).toBeNull()
@@ -162,25 +163,25 @@ describe('FormDropdownMenu', () => {
   it('has data-capture-wheel="true" on the root element', () => {
     render(FormDropdownMenu, {
       props: defaultProps,
-      global: globalConfig
+      global: globalConfig,
     })
 
     expect(
       screen
         .getByTestId('form-dropdown-menu')
-        .getAttribute('data-capture-wheel')
+        .getAttribute('data-capture-wheel'),
     ).toBe('true')
   })
 
   it.for([
     { name: 'ctrlKey', modifier: 'ctrlKey' as const },
-    { name: 'metaKey', modifier: 'metaKey' as const }
+    { name: 'metaKey', modifier: 'metaKey' as const },
   ])(
     'suppresses browser default for pinch-zoom ($name)',
     async ({ modifier }) => {
       render(FormDropdownMenu, {
         props: defaultProps,
-        global: globalConfig
+        global: globalConfig,
       })
       await nextTick()
 
@@ -191,7 +192,7 @@ describe('FormDropdownMenu', () => {
       root.dispatchEvent(event)
 
       expect(event.defaultPrevented).toBe(true)
-    }
+    },
   )
 
   /** Stub that surfaces `uploadable` as a data attribute and exposes a button
@@ -202,7 +203,7 @@ describe('FormDropdownMenu', () => {
     props: ['uploadable', 'filterOptions'],
     emits: ['show-picker'],
     template:
-      '<button data-testid="filter-stub" :data-uploadable="String(uploadable)" @click="$emit(\'show-picker\')" />'
+      '<button data-testid="filter-stub" :data-uploadable="String(uploadable)" @click="$emit(\'show-picker\')" />',
   }
 
   it('forwards uploadable prop to FormDropdownMenuFilter', () => {
@@ -210,16 +211,16 @@ describe('FormDropdownMenu', () => {
       props: {
         ...defaultProps,
         uploadable: true,
-        filterOptions: [{ name: 'All', value: 'all' }]
+        filterOptions: [{ name: 'All', value: 'all' }],
       },
       global: {
         plugins: globalConfig.plugins,
         stubs: {
           FormDropdownMenuFilter: FormDropdownMenuFilterStub,
-          FormDropdownMenuActions: true
+          FormDropdownMenuActions: true,
         },
-        mocks: { $t: (key: string) => key }
-      }
+        mocks: { $t: (key: string) => key },
+      },
     })
 
     expect(screen.getByTestId('filter-stub').dataset.uploadable).toBe('true')
@@ -230,16 +231,16 @@ describe('FormDropdownMenu', () => {
       props: {
         ...defaultProps,
         uploadable: true,
-        filterOptions: [{ name: 'All', value: 'all' }]
+        filterOptions: [{ name: 'All', value: 'all' }],
       },
       global: {
         plugins: globalConfig.plugins,
         stubs: {
           FormDropdownMenuFilter: FormDropdownMenuFilterStub,
-          FormDropdownMenuActions: true
+          FormDropdownMenuActions: true,
         },
-        mocks: { $t: (key: string) => key }
-      }
+        mocks: { $t: (key: string) => key },
+      },
     })
 
     await userEvent.click(screen.getByTestId('filter-stub'))
@@ -248,7 +249,7 @@ describe('FormDropdownMenu', () => {
 
   /** Regression: slow trackpad vertical scrolls emit small-delta frames with
    *  stray horizontal jitter (`|deltaX| > |deltaY|`). preventDefault-ing those
-   *  cancelled the native scroll and starved the VirtualGrid's `useScroll`,
+   *  canceled the native scroll and starved the VirtualGrid's `useScroll`,
    *  leaving rows blank. Horizontal-swipe-to-navigate is blocked at the page
    *  boundary by `overscroll-behavior: none` on `html, body`, so the local
    *  handler must NOT preventDefault these events. The `pure vertical` case
@@ -257,16 +258,16 @@ describe('FormDropdownMenu', () => {
     { name: 'pure vertical', overrides: { deltaY: 30 } },
     {
       name: 'slow scroll with horizontal jitter',
-      overrides: { deltaX: 1.5, deltaY: 1.2 }
+      overrides: { deltaX: 1.5, deltaY: 1.2 },
     },
     {
       name: 'pronounced horizontal swipe',
-      overrides: { deltaX: 30, deltaY: 5 }
-    }
+      overrides: { deltaX: 30, deltaY: 5 },
+    },
   ])('does not suppress $name wheel', ({ overrides }) => {
     render(FormDropdownMenu, {
       props: defaultProps,
-      global: globalConfig
+      global: globalConfig,
     })
 
     const root = screen.getByTestId('form-dropdown-menu')

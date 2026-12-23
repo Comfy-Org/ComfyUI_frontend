@@ -1,7 +1,7 @@
-import { effectScope, nextTick } from 'vue'
-import { expect, it, vi } from 'vitest'
-
 import { LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 // oxlint-disable-next-line comfy/no-restricted-paths -- Settings adapter verifies legacy canvas synchronization.
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -13,7 +13,7 @@ const createCanvas = (draw: () => void) => {
   element.getContext = vi.fn().mockReturnValue({})
   const canvas = new LGraphCanvas(element, new LGraph(), {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   vi.spyOn(canvas, 'draw').mockImplementation(draw)
   return canvas

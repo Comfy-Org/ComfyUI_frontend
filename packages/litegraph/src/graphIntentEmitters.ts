@@ -1,7 +1,7 @@
 import type {
   LGraph,
   LGraphNode,
-  LLink
+  LLink,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { emitGraphIntent } from '@comfyorg/graph-state/graphIntents'
@@ -38,13 +38,13 @@ export function emitLinkDisconnect(graph: LGraph, link: LLink): void {
  */
 export function emitNodeFieldWrite(
   node: LGraphNode,
-  write: NodeFieldWrite
+  write: NodeFieldWrite,
 ): void {
   if (node.graph?.getNodeById(node.id) !== node) return
   emitGraphIntent({
     type: 'set_node_field',
     graph: node.graph,
     nodeId: node.id,
-    ...write
+    ...write,
   })
 }

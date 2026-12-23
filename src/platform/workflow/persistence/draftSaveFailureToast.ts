@@ -1,4 +1,5 @@
 import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 
@@ -11,6 +12,6 @@ export function showDraftSaveFailedToast(): void {
     memoryOnlyFailureShown = true
   }
   useToast().error(t('g.error'), {
-    description: t('toastMessages.failedToSaveDraft')
+    description: t('toastMessages.failedToSaveDraft'),
   })
 }

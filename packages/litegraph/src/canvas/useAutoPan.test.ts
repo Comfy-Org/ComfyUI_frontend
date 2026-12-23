@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createTestCanvasElement } from '#/__fixtures__/canvasTestUtils'
 import type { DragAndScale } from '#/DragAndScale'
 import { LGraph, LGraphCanvas } from '#/litegraph'
-import { createTestCanvasElement } from '#/__fixtures__/canvasTestUtils'
+
 import { runCanvasFramePhase } from './canvasFrame'
 import { AutoPanController, calculateEdgePanSpeed } from './useAutoPan'
 
@@ -73,10 +74,10 @@ describe('AutoPanController', () => {
   beforeEach(() => {
     mockCanvas = new LGraphCanvas(createTestCanvasElement(), new LGraph(), {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     vi.spyOn(mockCanvas.canvas, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 800, 600)
+      new DOMRect(0, 0, 800, 600),
     )
     mockDs = mockCanvas.ds
 
@@ -84,7 +85,7 @@ describe('AutoPanController', () => {
     controller = new AutoPanController({
       canvas: mockCanvas,
       maxPanSpeed: 15,
-      onPan: onPanMock
+      onPan: onPanMock,
     })
   })
 
@@ -108,7 +109,7 @@ describe('AutoPanController', () => {
 
     const replacement = createTestCanvasElement()
     vi.spyOn(replacement, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 600, 600)
+      new DOMRect(0, 0, 600, 600),
     )
     mockCanvas.setCanvas(replacement, true)
     vi.advanceTimersByTime(16)
@@ -152,7 +153,7 @@ describe('AutoPanController', () => {
     [200, 200, 180],
     [1000, 100, 90],
     [1000, 1000, 900],
-    [2000, 1000, 900]
+    [2000, 1000, 900],
   ])(
     'pans %s ms at a %s ms frame interval by %s pixels, bounding stalls',
     ([elapsed, frameInterval, distance]) => {
@@ -164,7 +165,7 @@ describe('AutoPanController', () => {
 
       expect(mockDs.offset[0]).toBeCloseTo(distance)
       expect(mockDs.offset[1]).toBe(0)
-    }
+    },
   )
 
   it('accounts for zoom level in offset changes', () => {
@@ -207,7 +208,7 @@ describe('AutoPanController', () => {
     const disabledController = new AutoPanController({
       canvas: mockCanvas,
       maxPanSpeed: 0,
-      onPan: onPanMock
+      onPan: onPanMock,
     })
 
     disabledController.updatePointer(0, 0)

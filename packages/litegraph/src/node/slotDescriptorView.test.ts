@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { toRaw } from 'vue'
 
 import { LGraphNode } from '#/litegraph'
+
 import { NodeInputSlot } from './NodeInputSlot'
 import { NodeOutputSlot } from './NodeOutputSlot'
 
@@ -17,8 +18,8 @@ describe('slot identity', () => {
     const sourceSlot = source.inputs[0]
     expect(targetSlot).toBeInstanceOf(NodeInputSlot)
     expect(sourceSlot).toBeInstanceOf(NodeInputSlot)
-    if (!(targetSlot instanceof NodeInputSlot)) throw new Error('Expected slot')
-    if (!(sourceSlot instanceof NodeInputSlot)) throw new Error('Expected slot')
+    assert.instanceOf(targetSlot, NodeInputSlot, 'Expected slot')
+    assert.instanceOf(sourceSlot, NodeInputSlot, 'Expected slot')
     expect(targetSlot).toBe(sourceSlot)
     expect(targetSlot.node).toBe(source)
     expect(sourceSlot.node).toBe(source)
@@ -35,10 +36,8 @@ describe('slot identity', () => {
     const sourceSlot = source.outputs[0]
     expect(targetSlot).toBeInstanceOf(NodeOutputSlot)
     expect(sourceSlot).toBeInstanceOf(NodeOutputSlot)
-    if (!(targetSlot instanceof NodeOutputSlot))
-      throw new Error('Expected slot')
-    if (!(sourceSlot instanceof NodeOutputSlot))
-      throw new Error('Expected slot')
+    assert.instanceOf(targetSlot, NodeOutputSlot, 'Expected slot')
+    assert.instanceOf(sourceSlot, NodeOutputSlot, 'Expected slot')
     expect(targetSlot).toBe(sourceSlot)
     expect(targetSlot.node).toBe(source)
     expect(sourceSlot.node).toBe(source)
@@ -50,7 +49,7 @@ describe('slot identity', () => {
       name: 'input',
       type: 'INT',
       link: null,
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
 
     node.inputs = [input]
@@ -66,7 +65,7 @@ describe('slot identity', () => {
       name: 'output',
       type: 'INT',
       links: [],
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
 
     node.outputs = [output]

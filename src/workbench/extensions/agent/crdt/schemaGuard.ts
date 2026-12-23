@@ -21,19 +21,23 @@
  * write the shared doc (KA-6 / FORECLOSE #5).
  */
 import { SCHEMA_VERSION, readSchemaVersion } from '@comfyorg/comfy-multi-player'
-import type * as Y from 'yjs'
-
 import { assert } from '@comfyorg/shared-frontend-utils/assert'
+import type * as Y from 'yjs'
 
 /** Thrown by {@link assertReadableSchema}; carries the version actually found. */
 export class FollowerSchemaError extends Error {
   constructor(
     readonly found: unknown,
-    message: string
+    message: string,
   ) {
     super(message)
     this.name = 'FollowerSchemaError'
   }
+}
+
+/** True when the doc declares the schema version this build reads. */
+export function hasReadableSchema(doc: Y.Doc): boolean {
+  return readSchemaVersion(doc) === SCHEMA_VERSION
 }
 
 /**
@@ -62,7 +66,7 @@ export function assertReadableSchema(doc: Y.Doc): void {
     assert(
       false,
       'CRDT follower: doc meta.schema_version is not the layout this build reads — refusing to project it (fail-closed, keep-alive invariant KA-11)',
-      { found }
+      { found },
     )
   } catch {
     // Swallowed on purpose. `assert` throws only under DEV, so it is NOT a

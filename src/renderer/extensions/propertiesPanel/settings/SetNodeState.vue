@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import LayoutField from '@comfyorg/design-system/field/LayoutField'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
-import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
 import FormSelectButton from './FormSelectButton.vue'
-
-import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
 /**
  * Good design limits dependencies and simplifies the interface of the abstraction layer.
@@ -43,7 +42,7 @@ const nodeState = computed({
       node.mode = value
     })
     emit('changed')
-  }
+  },
 })
 </script>
 
@@ -55,16 +54,16 @@ const nodeState = computed({
       :options="[
         {
           label: t('rightSidePanel.normal'),
-          value: LGraphEventMode.ALWAYS
+          value: LGraphEventMode.ALWAYS,
         },
         {
           label: t('rightSidePanel.bypass'),
-          value: LGraphEventMode.BYPASS
+          value: LGraphEventMode.BYPASS,
         },
         {
           label: t('rightSidePanel.mute'),
-          value: LGraphEventMode.NEVER
-        }
+          value: LGraphEventMode.NEVER,
+        },
       ]"
     />
   </LayoutField>

@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphCanvas } from './litegraph'
 import {
   createMockCanvasPointerEvent,
-  createMockCanvasRenderingContext2D
+  createMockCanvasRenderingContext2D,
 } from './__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas } from './litegraph'
 
 function createCanvas(
   rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> = {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
-  }
+    height: 600,
+  },
 ) {
   const parent = document.createElement('div')
   const element = document.createElement('canvas')
@@ -25,7 +25,7 @@ function createCanvas(
   parent.append(element)
 
   const canvas = new LGraphCanvas(element, new LGraph(), {
-    skip_render: true
+    skip_render: true,
   })
   return { canvas, element, parent }
 }
@@ -36,7 +36,7 @@ describe('LGraphCanvas.prompt', () => {
       left: 100,
       top: 200,
       width: 800,
-      height: 600
+      height: 600,
     })
     const active = createCanvas()
     owner.canvas.ds.scale = 2
@@ -45,7 +45,7 @@ describe('LGraphCanvas.prompt', () => {
       'Rename Slot',
       'slot',
       vi.fn(),
-      createMockCanvasPointerEvent(0, 0, { clientX: 150, clientY: 260 })
+      createMockCanvasPointerEvent(0, 0, { clientX: 150, clientY: 260 }),
     )
 
     expect(dialog.parentElement).toBe(owner.parent)
@@ -64,7 +64,7 @@ describe('LGraphCanvas.prompt', () => {
       'Rename Slot',
       'slot',
       vi.fn(),
-      createMockCanvasPointerEvent(0, 0)
+      createMockCanvasPointerEvent(0, 0),
     )
     vi.advanceTimersByTime(267)
 

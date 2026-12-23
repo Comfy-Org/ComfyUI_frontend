@@ -1,7 +1,6 @@
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import log from 'loglevel'
-
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import log from 'loglevel'
 
 const logger = log.getLogger('arrangeForLegacyRender')
 
@@ -19,10 +18,10 @@ function sortByZIndex<T extends { zIndex: number }>(nodes: readonly T[]): T[] {
 
 export function nodesInRenderOrder(graph: LGraph): LGraphNode[]
 export function nodesInRenderOrder<T extends { zIndex: number }>(
-  nodes: readonly T[]
+  nodes: readonly T[],
 ): T[]
 export function nodesInRenderOrder<T extends { zIndex: number }>(
-  source: LGraph | readonly T[]
+  source: LGraph | readonly T[],
 ): LGraphNode[] | T[] {
   if (!('_nodes' in source)) return sortByZIndex(source)
 
@@ -40,13 +39,13 @@ export function nodesInRenderOrder<T extends { zIndex: number }>(
   const nodes = sortByZIndex(
     graph._nodes.map((node) => ({
       node,
-      zIndex: layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex ?? 0
-    }))
+      zIndex: layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex ?? 0,
+    })),
   ).map(({ node }) => node)
   renderOrderCache.set(graph, {
     graphVersion: graph._version,
     layoutVersion,
-    nodes
+    nodes,
   })
   return nodes
 }

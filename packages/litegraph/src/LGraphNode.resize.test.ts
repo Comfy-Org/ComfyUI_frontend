@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect } from 'vitest'
 
-import { LGraphNode, LiteGraph } from './litegraph'
-
 import { test } from './__fixtures__/testExtensions'
+import { LGraphNode, LiteGraph } from './litegraph'
 
 describe('LGraphNode resize functionality', () => {
   let node: LGraphNode

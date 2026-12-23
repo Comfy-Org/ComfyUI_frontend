@@ -16,6 +16,6 @@ export function createLGraphState(): LGraphState {
     lastGroupId: 0,
     lastNodeId: 0,
     lastLinkId: toLinkId(0),
-    lastRerouteId: toRerouteId(0)
+    lastRerouteId: toRerouteId(0),
   }
 }

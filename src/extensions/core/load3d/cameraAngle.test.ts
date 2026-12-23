@@ -1,13 +1,13 @@
+import {
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface,
+} from '@comfyorg/graph-model/widgetVisibility'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { ComfyApp } from '@/scripts/app'
 import { graphToPrompt } from '@/utils/executionUtil'
-import {
-  deriveWidgetVisibility,
-  isWidgetVisibleOnSurface
-} from '@comfyorg/graph-model/widgetVisibility'
 
 import { cameraAngleExtension as extension } from './cameraAngle'
 import { load3dWidgets } from './load3dWidgets'
@@ -31,7 +31,7 @@ async function addCameraAngleNode(graph: LGraph) {
     node,
     'view',
     ['CAMERA_ANGLE_VIEW', {}],
-    fromPartial({})
+    fromPartial({}),
   )
 
   const view = node.widgets?.find((widget) => widget.name === 'view')
@@ -48,7 +48,7 @@ describe('Comfy.CameraAngle extension', () => {
 
     expect(node.serialize().widgets_values_named).toEqual({
       horizontal: 45,
-      view: 'object'
+      view: 'object',
     })
     const { output } = await graphToPrompt(graph)
     expect(output[String(node.id)].inputs).toEqual({ horizontal: 45 })
@@ -69,7 +69,7 @@ describe('Comfy.CameraAngle extension', () => {
     const visibility = view.visibility ?? deriveWidgetVisibility(view)
 
     expect(
-      isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true })
+      isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true }),
     ).toBe(false)
   })
 

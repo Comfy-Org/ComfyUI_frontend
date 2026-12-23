@@ -1,4 +1,5 @@
 import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+
 import type { ComfyExtension } from '@/types/comfy'
 
 const NODE_CLASS = 'CameraAngle'
@@ -12,5 +13,5 @@ export const cameraAngleExtension: ComfyExtension = {
     if (node.constructor.comfyClass !== NODE_CLASS) return
     const [width, height] = node.size
     node.setSize([Math.max(width, MIN_WIDTH), Math.max(height, MIN_HEIGHT)])
-  }
+  },
 }

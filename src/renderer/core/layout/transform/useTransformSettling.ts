@@ -1,8 +1,7 @@
+import { isMiddleButtonEvent } from '@comfyorg/shared-frontend-utils/pointerUtils'
 import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { ref } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-
-import { isMiddleButtonEvent } from '@comfyorg/shared-frontend-utils/pointerUtils'
 
 interface TransformSettlingOptions {
   /**
@@ -46,7 +45,7 @@ interface TransformSettlingOptions {
  */
 export function useTransformSettling(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
-  options: TransformSettlingOptions = {}
+  options: TransformSettlingOptions = {},
 ) {
   const { settleDelay = 256, passive = true } = options
 
@@ -67,7 +66,7 @@ export function useTransformSettling(
   usePointerDrag(target, markInteracting, eventOptions)
 
   return {
-    isTransforming
+    isTransforming,
   }
 }
 
@@ -77,7 +76,7 @@ export function useTransformSettling(
 function usePointerDrag(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   onDrag: () => void,
-  eventOptions: AddEventListenerOptions
+  eventOptions: AddEventListenerOptions,
 ) {
   /** Number of active pointers (supports multi-touch correctly). */
   const pointerCount = ref(0)
@@ -89,7 +88,7 @@ function usePointerDrag(
       // Only primary (0) and middle (1) buttons trigger canvas pan.
       if (e.button === 0 || isMiddleButtonEvent(e)) pointerCount.value++
     },
-    eventOptions
+    eventOptions,
   )
 
   useEventListener(
@@ -98,7 +97,7 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) onDrag()
     },
-    eventOptions
+    eventOptions,
   )
 
   // Listen on window so the release is caught even if the pointer
@@ -109,7 +108,7 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) pointerCount.value--
     },
-    eventOptions
+    eventOptions,
   )
 
   useEventListener(
@@ -118,6 +117,6 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) pointerCount.value--
     },
-    eventOptions
+    eventOptions,
   )
 }

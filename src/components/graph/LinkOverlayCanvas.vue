@@ -6,11 +6,9 @@
 </template>
 
 <script setup lang="ts">
-import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
-
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
 import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const { canvas } = defineProps<{
   canvas: LGraphCanvas
@@ -37,10 +35,10 @@ watch(
   () => canvas,
   (canvas, _, onCleanup) => {
     onCleanup(
-      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas.canvas))
+      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas.canvas)),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onMounted(() => {

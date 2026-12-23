@@ -1,14 +1,14 @@
-import { computed, shallowRef, toValue, watch } from 'vue'
-import type { ComputedRef, MaybeRefOrGetter } from 'vue'
-
-import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { NodeLayout } from '@comfyorg/graph-model/layout'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import type { NodeLayout } from '@comfyorg/graph-model/layout'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { computed, shallowRef, toValue, watch } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter } from 'vue'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
   const nodeId = toValue(nodeIdMaybe)
@@ -26,7 +26,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
 
       layoutRef.value = layoutStore.getNodeLayoutRef(rootGraphId, nodeId)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const layout = computed(() => layoutRef.value?.value ?? null)
@@ -36,7 +36,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
     [
       () => layout.value?.position.x ?? 0,
       () => layout.value?.position.y ?? 0,
-      () => canvasStore.canvas
+      () => canvasStore.canvas,
     ],
     ([x, y, canvas], _, onCleanup) => {
       if (!canvas) {
@@ -49,7 +49,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
       })
       onCleanup(stop)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   const size = computed(() => layout.value?.size ?? { width: 200, height: 100 })
 
@@ -67,6 +67,6 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
     size,
     zIndex,
 
-    moveNodeTo
+    moveNodeTo,
   }
 }

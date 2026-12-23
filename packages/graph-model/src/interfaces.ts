@@ -2,15 +2,15 @@ import type {
   HasBoundingRect,
   PointTuple as Point,
   SizeTuple as Size,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LinkDirection, RenderShape } from './globalEnums'
 import type { GroupId } from './groupId'
 import type { LinkId } from './linkId'
 import type { NodeId } from './nodeId'
 import type { RerouteId } from './rerouteId'
 import type { SlotIndex } from './slotId'
-
-import type { LinkDirection, RenderShape } from './globalEnums'
 
 export type Dictionary<T> = { [key: string]: T }
 
@@ -68,7 +68,7 @@ export interface Positionable extends Parent<Positionable>, HasBoundingRect {
   readonly id: NodeId | RerouteId | GroupId
   /**
    * Position in graph coordinates. This may be the top-left corner,
-   * the centre, or another point depending on concrete type.
+   * the center, or another point depending on concrete type.
    * @default 0,0
    */
   readonly pos: Point
@@ -137,7 +137,7 @@ export interface IPinnable {
   unpin(): void
 }
 
-/** Contains a cached 2D canvas path and a centre point, with an optional forward angle. */
+/** Contains a cached 2D canvas path and a center point, with an optional forward angle. */
 export interface LinkSegment {
   /** Link / reroute ID */
   readonly id: LinkId | RerouteId
@@ -146,11 +146,11 @@ export interface LinkSegment {
 
   /** The last canvas 2D path that was used to render this segment */
   path?: Path2D
-  /** Centre point of the {@link path}.  Calculated during render only - can be inaccurate */
+  /** Center point of the {@link path}.  Calculated during render only - can be inaccurate */
   readonly _pos: Point
   /**
-   * Y-forward along the {@link path} from its centre point, in radians.
-   * `undefined` if using circles for link centres.
+   * Y-forward along the {@link path} from its center point, in radians.
+   * `undefined` if using circles for link centers.
    * Calculated during render only - can be inaccurate.
    */
   _centreAngle?: number
@@ -178,7 +178,7 @@ export type MethodNames<T> = KeysOfType<
 
 export type {
   RectSide as Direction,
-  CompassCorners
+  CompassCorners,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**
@@ -217,7 +217,7 @@ export interface INodeSlot extends HasBoundingRect {
   nameLocked?: boolean
   pos?: Point
   slot_index?: SlotIndex
-  /** @remarks Automatically calculated; not included in serialisation. */
+  /** @remarks Automatically calculated; not included in serialization. */
   boundingRect: ReadOnlyRect
   /**
    * Whether the slot has errors. It is **not** serialized.

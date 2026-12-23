@@ -15,7 +15,7 @@ describe('LGraphCanvas.renderInfo', () => {
       font: '',
       fillStyle: '',
       textAlign: 'left' as CanvasTextAlign,
-      fillText: vi.fn()
+      fillText: vi.fn(),
     } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
     canvasElement.getContext = vi.fn().mockReturnValue(ctx)
@@ -23,7 +23,7 @@ describe('LGraphCanvas.renderInfo', () => {
     const graph = new LGraph()
     lgCanvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
   })
 

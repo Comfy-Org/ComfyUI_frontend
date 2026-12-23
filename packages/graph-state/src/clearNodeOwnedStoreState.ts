@@ -1,11 +1,10 @@
-import type { OwnedNode } from './graphOwner'
-
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
+import type { OwnedNode } from './graphOwner'
 import { usePreviewExposureStore } from './previewExposureStore'
-import { useWidgetValueStore } from './widgetValueStore'
 import { useWidgetComponents } from './widgetComponents'
+import { useWidgetValueStore } from './widgetValueStore'
 
 export function clearNodeOwnedStoreState(node: OwnedNode): void {
   const graph = node.graph
@@ -19,7 +18,7 @@ export function clearNodeOwnedStoreState(node: OwnedNode): void {
     rootGraphId,
     createNodeLocatorId(
       graph.isRootGraph || graph.id === rootGraphId ? null : graph.id,
-      nodeId
-    )
+      nodeId,
+    ),
   )
 }

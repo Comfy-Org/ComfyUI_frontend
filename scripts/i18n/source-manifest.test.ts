@@ -12,10 +12,10 @@ it('serializes manifest files in stable order after a partial failure', () => {
     serializeManifest({
       version: 1,
       files: { 'z.json': sha256, 'a.json': sha1 },
-      knownViolations: { 'z.json': ['["title"]'] }
-    })
+      knownViolations: { 'z.json': ['["title"]'] },
+    }),
   ).toBe(
-    `${JSON.stringify({ files: { 'a.json': sha1, 'z.json': sha256 }, knownViolations: { 'z.json': ['["title"]'] }, version: 1 }, null, 2)}\n`
+    `${JSON.stringify({ files: { 'a.json': sha1, 'z.json': sha256 }, knownViolations: { 'z.json': ['["title"]'] }, version: 1 }, null, 2)}\n`,
   )
 })
 
@@ -23,16 +23,16 @@ describe('loadManifest', () => {
   it.for<{ label: string; manifest: SourceManifest }>([
     {
       label: 'blob IDs without known violations',
-      manifest: { version: 1, files: { 'main.json': sha1 } }
+      manifest: { version: 1, files: { 'main.json': sha1 } },
     },
     {
       label: 'SHA-1 and SHA-256 blob IDs with known violation paths',
       manifest: {
         version: 1,
         files: { 'main.json': sha1, 'nodeDefs.json': sha256 },
-        knownViolations: { 'main.json': ['["hero","title"]'] }
-      }
-    }
+        knownViolations: { 'main.json': ['["hero","title"]'] },
+      },
+    },
   ])('parses $label', ({ manifest }) => {
     expect(loadManifest(filename, JSON.stringify(manifest))).toEqual(manifest)
   })
@@ -42,54 +42,54 @@ describe('loadManifest', () => {
     {
       label: 'a version 3 manifest',
       content: JSON.stringify({ version: 3, files: {} }),
-      detail: '["version"]'
+      detail: '["version"]',
     },
     {
       label: 'a truncated blob ID',
       content: JSON.stringify({ version: 1, files: { 'main.json': 'abc' } }),
-      detail: '["files","main.json"]'
+      detail: '["files","main.json"]',
     },
     {
       label: 'an uppercase blob ID',
       content: JSON.stringify({
         version: 1,
-        files: { 'main.json': 'A'.repeat(40) }
+        files: { 'main.json': 'A'.repeat(40) },
       }),
-      detail: '["files","main.json"]'
+      detail: '["files","main.json"]',
     },
     {
       label: 'per-file fingerprint objects',
       content: JSON.stringify({
         version: 1,
-        files: { 'main.json': { source: {}, locales: {} } }
+        files: { 'main.json': { source: {}, locales: {} } },
       }),
-      detail: '["files","main.json"]'
+      detail: '["files","main.json"]',
     },
     {
       label: 'known violations that are not path lists',
       content: JSON.stringify({
         version: 1,
         files: { 'main.json': sha1 },
-        knownViolations: { 'main.json': '["title"]' }
+        knownViolations: { 'main.json': '["title"]' },
       }),
-      detail: '["knownViolations","main.json"]'
+      detail: '["knownViolations","main.json"]',
     },
     {
       label: 'an unknown top-level field',
       content: JSON.stringify({
         version: 1,
         files: { 'main.json': sha1 },
-        reviewNeeded: {}
+        reviewNeeded: {},
       }),
-      detail: 'reviewNeeded'
-    }
+      detail: 'reviewNeeded',
+    },
   ])(
     'fails closed on $label, naming the file and field',
     ({ content, detail }) => {
       expect(() => loadManifest(filename, content)).toThrow(
-        `Cannot load source manifest ${filename}`
+        `Cannot load source manifest ${filename}`,
       )
       expect(() => loadManifest(filename, content)).toThrow(detail)
-    }
+    },
   )
 })

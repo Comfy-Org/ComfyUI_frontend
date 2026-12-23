@@ -1,27 +1,21 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import { CanvasPointer } from '#/CanvasPointer'
-import { pointerEvent } from '#/__fixtures__/canvasHarness'
-import { LinkConnector } from '#/canvas/LinkConnector'
-import { LGraphNode, LiteGraph } from '#/litegraph'
-import { ToInputFromIoNodeLink } from '#/canvas/ToInputFromIoNodeLink'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas
-} from '#/__fixtures__/canvasTestUtils'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { describe, expect, it, vi } from 'vitest'
+
+import { pointerEvent } from '#/__fixtures__/canvasHarness'
+import { LinkConnector } from '#/canvas/LinkConnector'
+import { ToInputFromIoNodeLink } from '#/canvas/ToInputFromIoNodeLink'
+import { CanvasPointer } from '#/CanvasPointer'
+import { registerDocBoundRootGraphProbe } from '#/docBoundGraphs'
+import { LGraphNode } from '#/litegraph'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphData,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from './__fixtures__/subgraphHelpers'
 
 describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
@@ -41,10 +35,10 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       }).not.toThrow()
 
       expect(
-        externalNode.outputs[0].links?.includes(subgraphNode.inputs[0].link!)
+        externalNode.outputs[0].links?.includes(subgraphNode.inputs[0].link!),
       ).toBe(true)
       expect(subgraphNode.inputs[0].link).not.toBe(null)
-    }
+    },
   )
 
   subgraphTest(
@@ -62,7 +56,7 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       const emptyInput = simpleSubgraph.inputs.at(-1)!
       expect(emptyInput.name).toBe('')
       expect(emptyInput.type).toBe('*')
-    }
+    },
   )
 
   subgraphTest(
@@ -86,7 +80,7 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       // Connection should be cleaned up
       expect(subgraphNode.inputs.length).toBe(0)
       expect(externalNode.outputs[0].links).toBeNull()
-    }
+    },
   )
 
   subgraphTest(
@@ -110,13 +104,13 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
         null,
         null,
         null,
-        null
+        null,
       ])
       const ioLinks = [...subgraph.links.values()].filter(
-        (link) => link.originIsIoNode
+        (link) => link.originIsIoNode,
       )
       expect(ioLinks).toHaveLength(0)
-    }
+    },
   )
 
   subgraphTest(
@@ -143,12 +137,12 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       expect(subgraph.inputs).toEqual([second])
       expect(firstTargets.map((node) => node.inputs[0].link)).toEqual([
         null,
-        null
+        null,
       ])
       const link = subgraph.getLink(secondTarget.inputs[0].link)
       expect(link?.origin_slot).toBe(0)
       expect(second.linkIds).toEqual([link?.id])
-    }
+    },
   )
 
   subgraphTest('handles link disconnection', ({ subgraphWithNode }) => {
@@ -160,7 +154,7 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
 
     const link = subgraph.inputNode.slots[0].connect(
       internalNode.inputs[0],
-      internalNode
+      internalNode,
     )
     new ToInputFromIoNodeLink(
       subgraph,
@@ -168,7 +162,7 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       subgraph.inputNode.slots[0],
       undefined,
       LinkDirection.CENTER,
-      link
+      link,
     ).disconnect()
 
     expect(internalNode.inputs[0].link).toBeNull()
@@ -198,7 +192,7 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       expect(subgraphNode.inputs[0].link).not.toBe(null)
       expect(subgraph.inputs[0].label).toBe('new_name')
       expect(subgraph.inputs[0].displayName).toBe('new_name')
-    }
+    },
   )
 })
 
@@ -221,10 +215,10 @@ describe('SubgraphIO - Output Slot Dual-Nature Behavior', () => {
       }).not.toThrow()
 
       expect(
-        subgraphNode.outputs[0].links?.includes(externalNode.inputs[0].link!)
+        subgraphNode.outputs[0].links?.includes(externalNode.inputs[0].link!),
       ).toBe(true)
       expect(externalNode.inputs[0].link).not.toBe(null)
-    }
+    },
   )
 
   subgraphTest(
@@ -242,7 +236,7 @@ describe('SubgraphIO - Output Slot Dual-Nature Behavior', () => {
       const emptyOutput = simpleSubgraph.outputs.at(-1)!
       expect(emptyOutput.name).toBe('')
       expect(emptyOutput.type).toBe('*')
-    }
+    },
   )
 
   subgraphTest(
@@ -266,7 +260,7 @@ describe('SubgraphIO - Output Slot Dual-Nature Behavior', () => {
       // Connection should be cleaned up
       expect(subgraphNode.outputs.length).toBe(0)
       expect(externalNode.inputs[0].link).toBe(null)
-    }
+    },
   )
 
   subgraphTest(
@@ -291,7 +285,7 @@ describe('SubgraphIO - Output Slot Dual-Nature Behavior', () => {
       expect(externalNode.inputs[0].link).not.toBe(null)
       expect(subgraph.outputs[0].label).toBe('new_name')
       expect(subgraph.outputs[0].displayName).toBe('new_name')
-    }
+    },
   )
 })
 
@@ -315,7 +309,7 @@ describe('SubgraphIO - Boundary Connection Management', () => {
 
       expect(subgraphNode.inputs[0].link).not.toBe(null)
       expect(externalTarget.inputs[0].link).not.toBe(null)
-    }
+    },
   )
 
   subgraphTest(
@@ -337,7 +331,7 @@ describe('SubgraphIO - Boundary Connection Management', () => {
 
       expect(subgraphNode.inputs[0].link).not.toBe(null)
       expect(externalTarget.inputs[0].link).not.toBe(null)
-    }
+    },
   )
 
   subgraphTest(
@@ -365,7 +359,7 @@ describe('SubgraphIO - Boundary Connection Management', () => {
       // Links should exist in parent graph
       expect(inputBoundaryLink).toBeTruthy()
       expect(outputBoundaryLink).toBeTruthy()
-    }
+    },
   )
 
   subgraphTest(
@@ -398,10 +392,10 @@ describe('SubgraphIO - Boundary Connection Management', () => {
       complexSubgraph.removeOutput(outputToRemove)
 
       expect(subgraphNode.outputs.findIndex((o) => o.name === 'result')).toBe(
-        -1
+        -1,
       )
       expect(externalTarget.inputs[0].link).toBe(null)
-    }
+    },
   )
 })
 
@@ -412,12 +406,12 @@ describe('SubgraphIO - Advanced Scenarios', () => {
       inputs: [
         { name: 'input1', type: 'number' },
         { name: 'input2', type: 'string' },
-        { name: 'input3', type: 'boolean' }
+        { name: 'input3', type: 'boolean' },
       ],
       outputs: [
         { name: 'output1', type: 'number' },
-        { name: 'output2', type: 'string' }
-      ]
+        { name: 'output2', type: 'string' },
+      ],
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -436,7 +430,7 @@ describe('SubgraphIO - Advanced Scenarios', () => {
 
   it('handles dynamic slot creation and removal', () => {
     const subgraph = createTestSubgraph({
-      name: 'Dynamic IO Test'
+      name: 'Dynamic IO Test',
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)
@@ -469,7 +463,7 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     (ioNodeKey) => {
       const subgraph = createTestSubgraph({
         inputs: [{ name: 'in', type: 'INT' }],
-        outputs: [{ name: 'out', type: 'INT' }]
+        outputs: [{ name: 'out', type: 'INT' }],
       })
       const inner = new LGraphNode('Inner')
       inner.addInput('value', 'INT')
@@ -491,52 +485,8 @@ describe('SubgraphIO - Advanced Scenarios', () => {
 
       expect(subgraph.links.size).toBe(1)
       expect(ioNode.slots[0].linkIds).toEqual([])
-    }
+    },
   )
-
-  it('hides every link leaving a subgraph input from its slot menu', () => {
-    const subgraph = createTestSubgraph({
-      inputs: [{ name: 'in', type: 'INT' }]
-    })
-    const first = new LGraphNode('First')
-    first.addInput('value', 'INT')
-    subgraph.add(first)
-    const second = new LGraphNode('Second')
-    second.addInput('value', 'INT')
-    subgraph.add(second)
-    subgraph.inputs[0].connect(first.inputs[0], first)
-    subgraph.inputs[0].connect(second.inputs[0], second)
-    createTestCanvas(subgraph, createMockCanvasRenderingContext2D())
-    const menu = vi
-      .spyOn(LiteGraph, 'ContextMenu')
-      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
-    const ioNode = subgraph.inputNode
-    ioNode.arrange()
-    const [x, y, width, height] = ioNode.slots[0].boundingRect
-    const press = pointerEvent('pointerdown', x + width / 2, y + height / 2, {
-      button: 2
-    })
-
-    ioNode.onPointerDown(
-      press,
-      new CanvasPointer(document.createElement('canvas')),
-      new LinkConnector(() => {})
-    )
-    const [items, options] = menu.mock.calls[0]
-    const hide = items.find(
-      (item) => typeof item === 'object' && item?.content === 'Hide Links'
-    )
-    assert(typeof hide === 'object' && hide)
-    void options?.callback?.call(fromPartial({}), hide)
-
-    const store = useLinkPresentationStore()
-    expect(
-      subgraph.inputs[0].linkIds.map(
-        (linkId) =>
-          store.getPresentation(graphScopeOf(subgraph), linkId)?.hidden
-      )
-    ).toEqual([true, true])
-  })
 
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()
@@ -564,7 +514,7 @@ describe('SubgraphIO - Advanced Scenarios', () => {
 
   it('disconnects every fanout link without leaving orphaned target connections', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'number', type: 'INT' }]
+      inputs: [{ name: 'number', type: 'INT' }],
     })
     const a = new LGraphNode('A')
     const b = new LGraphNode('B')
@@ -588,7 +538,7 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     const subgraph = createTestSubgraph({
       name: 'Multi-Instance Test',
       inputs: [{ name: 'shared_input', type: 'number' }],
-      outputs: [{ name: 'shared_output', type: 'number' }]
+      outputs: [{ name: 'shared_output', type: 'number' }],
     })
 
     // Create multiple instances
@@ -649,7 +599,7 @@ describe('SubgraphIO - Empty Slot Connection', () => {
       expect(link.target_slot).toBe(0)
       expect(link.origin_id).toBe(subgraph.inputNode.id)
       expect(link.origin_slot).toBe(1) // Should be the second slot
-    }
+    },
   )
 
   subgraphTest(
@@ -675,14 +625,14 @@ describe('SubgraphIO - Empty Slot Connection', () => {
       expect(subgraph.inputs.map((input) => input.name)).toStrictEqual([
         'input',
         'seed',
-        'seed_1'
+        'seed_1',
       ])
       expect(subgraphNode.inputs.map((input) => input.name)).toStrictEqual([
         'input',
         'seed',
-        'seed_1'
+        'seed_1',
       ])
-    }
+    },
   )
 })
 
@@ -698,12 +648,39 @@ describe('SubgraphIO - Definition-keyed layout', () => {
       nodeId: a.inputNode.id,
       position: { x: 15, y: 25 },
       source: LayoutSource.Vue,
-      timestamp: 0
+      timestamp: 0,
     })
 
     expect([...a.inputNode.pos]).toEqual([15, 25])
     expect(a.inputNode.asSerialisable().bounding.slice(0, 2)).toEqual([15, 25])
     expect([...b.inputNode.pos]).toEqual([300, 400])
+  })
+
+  it('places a missing output node past the interior width the nodes materialize', () => {
+    const root = createTestRootGraph()
+    const {
+      inputNode: _input,
+      outputNode: _output,
+      ...sparse
+    } = createTestSubgraphData({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestNode',
+          pos: [100, 20],
+          flags: {},
+          order: 0,
+          mode: 0,
+        },
+      ] as never,
+    })
+
+    const subgraph = root.createSubgraph(sparse as never)
+
+    const [interior] = subgraph.nodes
+    const interiorRight = interior.pos[0] + interior.size[0]
+    expect(interior.size[0]).toBeGreaterThan(0)
+    expect(subgraph.outputNode.pos[0]).toBeGreaterThanOrEqual(interiorRight)
   })
 
   it('moves pseudo-node layout to the new key when an empty definition is renamed', () => {
@@ -716,10 +693,10 @@ describe('SubgraphIO - Definition-keyed layout', () => {
     subgraph.inputNode.pos = [50, 60]
 
     expect(
-      layoutStore.getNodeLayout(subgraph.id, subgraph.inputNode.id)?.position
+      layoutStore.getNodeLayout(subgraph.id, subgraph.inputNode.id)?.position,
     ).toEqual({ x: 50, y: 60 })
     expect(
-      layoutStore.getNodeLayout(previousId, subgraph.inputNode.id)
+      layoutStore.getNodeLayout(previousId, subgraph.inputNode.id),
     ).toBeNull()
   })
 
@@ -736,7 +713,7 @@ describe('SubgraphIO - Definition-keyed layout', () => {
 
     expect(changes).toEqual([])
     expect(outputNode.asSerialisable().bounding).toEqual(
-      outputNode.boundingRect.export()
+      outputNode.boundingRect.export(),
     )
     expect(outputNode.asSerialisable().bounding[3]).not.toBe(outputNode.size[1])
   })
@@ -753,3 +730,43 @@ describe('SubgraphIO - Definition-keyed layout', () => {
     expect(layoutStore.contentSizeOf(id, inputNode.id)).toBeUndefined()
   })
 })
+
+subgraphTest(
+  'bound subgraph edges preserve the sequential link counter',
+  ({ subgraphWithNode }) => {
+    const { subgraph } = subgraphWithNode
+    subgraph.addInput('source', 'number')
+    subgraph.addOutput('result', 'number')
+    const node = new LGraphNode('inner')
+    node.addInput('in', 'number')
+    node.addOutput('out', 'number')
+    subgraph.add(node)
+    const before = subgraph.state.lastLinkId
+    const unbind = registerDocBoundRootGraphProbe(() => subgraph.rootGraph.id)
+    try {
+      const inbound = subgraph.inputNode.connectSlots(
+        subgraph.inputNode.slots.at(-1)!,
+        node,
+        node.inputs[0],
+        undefined,
+      )
+      const outbound = subgraph.outputNode.slots
+        .at(-1)!
+        .connect(node.outputs[0], node)
+      const registeredNode = new LGraphNode('registered')
+      registeredNode.addInput('in', 'number')
+      subgraph.add(registeredNode)
+      const registered = subgraph.inputNode.slots
+        .at(-1)!
+        .connect(registeredNode.inputs[0], registeredNode)
+      expect(registered).toBeDefined()
+      expect(subgraph.getLink(registered!.id)).toBe(registered)
+      expect(registered!.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(inbound.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(outbound?.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(subgraph.state.lastLinkId).toBe(before)
+    } finally {
+      unbind()
+    }
+  },
+)

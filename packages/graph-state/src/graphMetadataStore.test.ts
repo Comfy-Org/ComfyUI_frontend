@@ -1,7 +1,6 @@
-import { computed } from 'vue'
-import { describe, expect, it } from 'vitest'
-
 import type { UUID } from '@comfyorg/graph-model/uuid'
+import { describe, expect, it } from 'vitest'
+import { computed } from 'vue'
 
 import { useGraphMetadataStore } from './graphMetadataStore'
 
@@ -22,7 +21,7 @@ describe(useGraphMetadataStore, () => {
     expect(store.get(second)).toMatchObject({
       revision: 3,
       config: { links_ontop: true },
-      extra: { workflowRendererVersion: 'Vue' }
+      extra: { workflowRendererVersion: 'Vue' },
     })
     expect(store.get(first)).not.toBe(metadata)
   })

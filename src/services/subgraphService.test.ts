@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraphData,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { describe, expect, it, vi } from 'vitest'
+
 import { useSubgraphService } from '@/services/subgraphService'
 
 vi.mock(import('@/services/litegraphService'))

@@ -1,7 +1,7 @@
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { effectScope, nextTick, watch } from 'vue'
 
-import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { app } from '@/scripts/app'
 
 const setGraph = (graph: LGraph | undefined) => {
@@ -23,7 +23,7 @@ describe('ComfyApp graph-readiness reactivity', () => {
     scope.run(() => {
       watch(
         () => app.isGraphReady,
-        (value) => seen.push(value)
+        (value) => seen.push(value),
       )
     })
 
@@ -42,7 +42,7 @@ describe('ComfyApp graph-readiness reactivity', () => {
       watch(
         () => (app.isGraphReady ? app.rootGraph.events : undefined),
         (target) => resolved.push(target),
-        { immediate: true }
+        { immediate: true },
       )
     })
 

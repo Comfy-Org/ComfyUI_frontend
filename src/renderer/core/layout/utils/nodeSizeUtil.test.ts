@@ -1,6 +1,6 @@
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
-import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 
 describe('removeNodeTitleHeight', () => {
@@ -15,12 +15,12 @@ describe('removeNodeTitleHeight', () => {
   it('leaves the height unchanged when the title height is undefined', () => {
     const descriptor = Object.getOwnPropertyDescriptor(
       LiteGraph,
-      'NODE_TITLE_HEIGHT'
+      'NODE_TITLE_HEIGHT',
     )
     Object.defineProperty(LiteGraph, 'NODE_TITLE_HEIGHT', {
       configurable: true,
       value: undefined,
-      writable: true
+      writable: true,
     })
     onTestFinished(() => {
       if (descriptor)

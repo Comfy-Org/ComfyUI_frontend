@@ -1,21 +1,20 @@
-import { describe, expect, it } from 'vitest'
-
-import { Rectangle } from '@comfyorg/litegraph/infrastructure/Rectangle'
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createMockLGraphGroup,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { Rectangle } from '@comfyorg/litegraph/infrastructure/Rectangle'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it } from 'vitest'
 
 import { findParentGroup } from './parentGroup'
 
 const node: LGraphNode = Object.assign(createMockLGraphNode(), {
-  boundingRect: new Rectangle(100, 100, 50, 50)
+  boundingRect: new Rectangle(100, 100, 50, 50),
 })
 
 function group(x: number, y: number, width: number, height: number) {
   return createMockLGraphGroup({
-    boundingRect: new Rectangle(x, y, width, height)
+    boundingRect: new Rectangle(x, y, width, height),
   })
 }
 
@@ -35,13 +34,13 @@ describe('findParentGroup', () => {
     {
       name: 'overlapping, larger first',
       groups: [wide, overlapping],
-      expected: overlapping
+      expected: overlapping,
     },
     {
       name: 'overlapping, smaller first',
       groups: [overlapping, wide],
-      expected: overlapping
-    }
+      expected: overlapping,
+    },
   ])('picks the parent group for $name', ({ groups, expected }) => {
     expect(findParentGroup(groups, node)).toBe(expected)
   })

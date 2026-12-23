@@ -1,13 +1,13 @@
-import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
-
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toSelectableKey } from '@comfyorg/graph-state/selection/selectionState'
 import { isSelectedIn } from '@comfyorg/graph-state/selection/selectionStore'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { registerNodeEmphasisQuery } from '@comfyorg/litegraph/nodeEmphasis'
+import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
+
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const referenceSources = shallowReactive(new Set<() => NodeId | undefined>())
 
@@ -35,7 +35,7 @@ export function useNodeEmphasisSource(source: () => NodeId | undefined): void {
  */
 export function isNodeEmphasized(
   scope: GraphScope | undefined,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): boolean {
   return (
     isSelectedIn(scope, toSelectableKey('node', nodeId)) ||

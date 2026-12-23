@@ -17,29 +17,35 @@
         <span class="text-sm text-foreground">{{ $t(paused.titleKey) }}</span>
       </div>
       <p class="m-0 pl-6 text-sm text-muted-foreground">
-        {{ $t(paused.bodyKey) }}
+        {{
+          invoiceAmount
+            ? $t('workspacePanel.billingStatus.paused.invoiceBody', {
+                amount: invoiceAmount,
+              })
+            : $t(paused.bodyKey)
+        }}
       </p>
     </div>
-    <Button
+    <div
       v-if="paused.action === 'updatePayment'"
-      variant="inverted"
-      size="md"
-      class="shrink-0"
-      :loading="isUpdatingPayment"
-      @click="updatePayment"
+      class="flex shrink-0 flex-wrap items-center gap-2"
     >
-      {{ $t('workspacePanel.billingStatus.updatePayment') }}
-    </Button>
+      <PaymentRecoveryActions
+        surface="billing_tab_banner"
+        :offers-invoice="invoiceAmount !== null"
+        size="md"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   pausedBannerCopy,
-  usePausedBanner
+  usePausedBanner,
 } from '@/platform/billing/composables/usePausedBanner'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 
@@ -49,5 +55,9 @@ const { canManageBilling } = defineProps<{
 
 const { isPaused } = usePausedBanner()
 const paused = computed(() => pausedBannerCopy(canManageBilling))
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
+const invoiceAmount = computed(() =>
+  paused.value.action === 'updatePayment' ? payInvoiceAmount.value : null,
+)
+reportShownWhile('billing_tab_banner', isPaused)
 </script>

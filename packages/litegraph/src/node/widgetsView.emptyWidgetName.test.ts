@@ -1,8 +1,8 @@
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '#/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
 function createNode(): LGraphNode {
   const graph = new LGraph()

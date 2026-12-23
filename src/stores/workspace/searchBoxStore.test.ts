@@ -1,12 +1,12 @@
+import { createMockMinimapCanvas } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type NodeSearchBoxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
-import { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
-import { createMockMinimapCanvas } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 
 function createMockPopover(): Pick<
   InstanceType<typeof NodeSearchBoxPopover>,
@@ -18,12 +18,12 @@ function createMockPopover(): Pick<
 describe('useSearchBoxStore', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      createMockMinimapCanvas().getContext
+      createMockMinimapCanvas().getContext,
     )
     const canvas = new LGraphCanvas(
       document.createElement('canvas'),
       new LGraph(),
-      { skip_render: true }
+      { skip_render: true },
     )
     canvas.ds.scale = 2
     canvas.ds.offset = [0, 25]
@@ -70,10 +70,10 @@ describe('useSearchBoxStore', () => {
       store.setPopoverRef(mockPopover)
       const adjustMouseEvent = vi.spyOn(
         useCanvasStore().getCanvas(),
-        'adjustMouseEvent'
+        'adjustMouseEvent',
       )
       window.dispatchEvent(
-        new MouseEvent('mousemove', { clientX: 100, clientY: 200 })
+        new MouseEvent('mousemove', { clientX: 100, clientY: 200 }),
       )
       await nextTick()
 
@@ -88,8 +88,8 @@ describe('useSearchBoxStore', () => {
           clientX: 100,
           clientY: 200,
           canvasX: 50,
-          canvasY: 75
-        })
+          canvasY: 75,
+        }),
       )
       expect(adjustMouseEvent).toHaveBeenCalledOnce()
     })

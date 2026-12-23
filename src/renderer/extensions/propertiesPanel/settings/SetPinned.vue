@@ -1,10 +1,8 @@
 <script setup lang="ts">
+import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
-
-import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
 
 type PickedNode = Pick<LGraphNode, 'pinned' | 'pin'>
 
@@ -26,7 +24,7 @@ const isPinned = computed<boolean>({
   set(value) {
     nodes.forEach((node) => node.pin(value))
     emit('changed')
-  }
+  },
 })
 </script>
 

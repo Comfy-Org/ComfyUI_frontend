@@ -1,3 +1,4 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -10,14 +11,14 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { searchPlaceholder: 'Search', clear: 'Clear' },
-      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' }
-    }
-  }
+      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' },
+    },
+  },
 })
 
 const CollapseToggleButtonStub = {
   props: ['modelValue', 'show'],
-  template: '<button data-testid="collapse-toggle" />'
+  template: '<button data-testid="collapse-toggle" />',
 }
 
 function renderTab() {
@@ -27,9 +28,9 @@ function renderTab() {
       plugins: [i18n],
       stubs: {
         SectionWidgets: true,
-        CollapseToggleButton: CollapseToggleButtonStub
-      }
-    }
+        CollapseToggleButton: CollapseToggleButtonStub,
+      },
+    },
   })
 }
 
@@ -39,5 +40,35 @@ describe('TabNormalInputs', () => {
 
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     expect(screen.getByTestId('collapse-toggle')).toBeInTheDocument()
+  })
+
+  it('keeps a user-hidden advanced input out of the multi-select advanced section', () => {
+    const SectionWidgetsStub = {
+      props: ['widgets'],
+      template:
+        '<ul><li v-for="{ widget } in widgets" :key="widget.name">{{ widget.name }}</li></ul>',
+    }
+    const nodes = ['First', 'Second'].map((title) => {
+      const node = new LGraphNode(title)
+      node.addWidget('number', `${title} seed`, 1, () => {}, {
+        advanced: true,
+      })
+      return node
+    })
+    nodes[0].widgets![0].visibility!.suppression.byUser = true
+
+    render(TabNormalInputs, {
+      props: { nodes },
+      global: {
+        plugins: [i18n],
+        stubs: {
+          SectionWidgets: SectionWidgetsStub,
+          CollapseToggleButton: CollapseToggleButtonStub,
+        },
+      },
+    })
+
+    expect(screen.getByText('Second seed')).toBeInTheDocument()
+    expect(screen.queryByText('First seed')).not.toBeInTheDocument()
   })
 })

@@ -1,6 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-
-import { parseProxyWidgets } from './subgraph/promotion/promotionSchema'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
   ISerialisedGroup,
@@ -8,17 +6,18 @@ import type {
   ISerialisedNode,
   SerialisableGraph,
   SerialisableLLink,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
+import { beforeEach, describe, expect, it } from 'vitest'
+
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 import type { Subgraph } from './litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { registerTestSubgraphNodeTypes } from './subgraph/__fixtures__/subgraphHelpers'
+import { parseProxyWidgets } from './subgraph/promotion/promotionSchema'
 
 /**
- * Characterises a workflow assembled from several copies of the same subgraph
+ * Characterizes a workflow assembled from several copies of the same subgraph
  * definition, where node, link, reroute and group IDs collide simultaneously
  * across the root graph and three nested/shared definitions.
  *
@@ -27,10 +26,10 @@ import { registerTestSubgraphNodeTypes } from './subgraph/__fixtures__/subgraphH
  * patching that follows it (links, promoted widgets, proxyWidgets), so this
  * file only adds what those tests do not reach: identity-preserving reference
  * remapping under a *simultaneous* collision, the scoping rule for the three
- * non-node ID spaces, and idempotence of the whole normalisation under a
+ * non-node ID spaces, and idempotence of the whole normalization under a
  * second save/load.
  *
- * Normalisation is value-idempotent but not byte-stable on the first re-save:
+ * Normalization is value-idempotent but not byte-stable on the first re-save:
  * every ID and reference is reproduced exactly, while the root `extra` object's
  * key order flips once and then settles. The last two tests pin both halves.
  */
@@ -71,7 +70,7 @@ function sourceNode(scope: string): ISerialisedNode {
     mode: 0,
     inputs: [{ name: 'in', type: 'number', link: null }],
     outputs: [{ name: 'out', type: 'number', links: [COLLIDING_ENTITY_ID] }],
-    properties: {}
+    properties: {},
   }
 }
 
@@ -87,14 +86,14 @@ function targetNode(scope: string): ISerialisedNode {
     mode: 0,
     inputs: [{ name: 'in', type: 'number', link: COLLIDING_ENTITY_ID }],
     outputs: [{ name: 'out', type: 'number', links: [] }],
-    properties: {}
+    properties: {},
   }
 }
 
 function instanceNode(
   id: number,
   definitionId: string,
-  scope: string
+  scope: string,
 ): ISerialisedNode {
   return {
     id,
@@ -105,7 +104,7 @@ function instanceNode(
     flags: {},
     order: 2,
     mode: 0,
-    properties: { proxyWidgets: [['7', 'seed']] }
+    properties: { proxyWidgets: [['7', 'seed']] },
   }
 }
 
@@ -117,7 +116,7 @@ function collidingLink(): SerialisableLLink {
     target_id: 8,
     target_slot: 0,
     type: 'number',
-    parentId: COLLIDING_ENTITY_ID
+    parentId: COLLIDING_ENTITY_ID,
   }
 }
 
@@ -125,7 +124,7 @@ function collidingReroute(): SerialisableReroute {
   return {
     id: COLLIDING_ENTITY_ID,
     pos: [200, 30],
-    linkIds: [COLLIDING_ENTITY_ID]
+    linkIds: [COLLIDING_ENTITY_ID],
   }
 }
 
@@ -135,14 +134,14 @@ function collidingGroup(scope: string): ISerialisedGroup {
     title: `${scope} group`,
     bounding: [0, 0, 800, 200],
     color: '#3f789e',
-    flags: {}
+    flags: {},
   }
 }
 
 function definition(
   id: string,
   scope: string,
-  nestedDefinitionId?: string
+  nestedDefinitionId?: string,
 ): ExportedSubgraph {
   const nodes = [sourceNode(scope), targetNode(scope)]
   if (nestedDefinitionId) {
@@ -157,7 +156,7 @@ function definition(
       lastNodeId: 9,
       lastLinkId: COLLIDING_ENTITY_ID,
       lastGroupId: COLLIDING_ENTITY_ID,
-      lastRerouteId: COLLIDING_ENTITY_ID
+      lastRerouteId: COLLIDING_ENTITY_ID,
     },
     name: scope,
     config: {},
@@ -170,7 +169,7 @@ function definition(
     links: [collidingLink()],
     reroutes: [collidingReroute()],
     groups: [collidingGroup(scope)],
-    extra: {}
+    extra: {},
   }
 }
 
@@ -188,14 +187,14 @@ function collidingWorkflow(): SerialisableGraph {
       lastNodeId: 103,
       lastLinkId: COLLIDING_ENTITY_ID,
       lastGroupId: COLLIDING_ENTITY_ID,
-      lastRerouteId: COLLIDING_ENTITY_ID
+      lastRerouteId: COLLIDING_ENTITY_ID,
     },
     nodes: [
       sourceNode('root'),
       targetNode('root'),
       instanceNode(101, DEF_A, 'root'),
       instanceNode(102, DEF_A, 'root'),
-      instanceNode(103, DEF_B, 'root')
+      instanceNode(103, DEF_B, 'root'),
     ],
     links: [collidingLink()],
     reroutes: [collidingReroute()],
@@ -204,10 +203,10 @@ function collidingWorkflow(): SerialisableGraph {
       subgraphs: [
         definition(DEF_A, 'A', DEF_C),
         definition(DEF_B, 'B', DEF_C),
-        definition(DEF_C, 'C')
-      ]
+        definition(DEF_C, 'C'),
+      ],
     },
-    extra: {}
+    extra: {},
   }
 }
 
@@ -227,7 +226,7 @@ function scopesOf(graph: LGraph): { name: string; graph: LGraph | Subgraph }[] {
     { name: 'root', graph },
     { name: 'A', graph: graph.subgraphs.get(DEF_A)! },
     { name: 'B', graph: graph.subgraphs.get(DEF_B)! },
-    { name: 'C', graph: graph.subgraphs.get(DEF_C)! }
+    { name: 'C', graph: graph.subgraphs.get(DEF_C)! },
   ]
 }
 
@@ -241,7 +240,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     const scopes = scopesOf(graph)
 
     const allIds = scopes.flatMap((scope) =>
-      scope.graph.nodes.map((node) => node.id)
+      scope.graph.nodes.map((node) => node.id),
     )
     expect(allIds).toHaveLength(13)
     expect(new Set(allIds).size).toBe(allIds.length)
@@ -276,7 +275,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       const subgraph = graph.subgraphs.get(definitionId)!
       const [promoted] = subgraph.widgets
       expect(subgraph.getNodeById(toNodeId(promoted.id))?.title).toBe(
-        `${subgraph.name}#7`
+        `${subgraph.name}#7`,
       )
     }
 
@@ -291,7 +290,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       expect(proxyWidgets).toHaveLength(1)
       for (const entry of proxyWidgets) {
         expect(subgraph.getNodeById(toNodeId(entry[0]))?.title).toBe(
-          `${subgraph.name}#7`
+          `${subgraph.name}#7`,
         )
       }
     }
@@ -300,17 +299,17 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   it('remints link, reroute and group ids so no id collides across scopes, because all scopes share the root graph store', () => {
     // The dedicated stores are keyed by root graph id, so ids colliding across
     // scopes are identity collisions the stores refuse to merge: the later
-    // registration remints a fresh id (see ADR-CRDT-LAYOUT-0003). Each scope still owns
+    // registration remints a fresh id (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement). Each scope still owns
     // exactly one link, reroute and group, and every reference is patched.
     const graph = configureColliding()
     const scopes = scopesOf(graph)
 
     const linkIds = scopes.map(({ graph: scope }) => [...scope.links.keys()])
     const rerouteIds = scopes.map(({ graph: scope }) => [
-      ...scope.reroutes.keys()
+      ...scope.reroutes.keys(),
     ])
     const groupIds = scopes.map(({ graph: scope }) =>
-      scope.groups.map((group) => group.id)
+      scope.groups.map((group) => group.id),
     )
 
     for (const ids of [...linkIds, ...rerouteIds, ...groupIds]) {
@@ -321,7 +320,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(new Set(groupIds.flat()).size).toBe(scopes.length)
 
     for (const { graph: scope } of scopes) {
-      // The reroute survives normalisation attached to its own scope's link,
+      // The reroute survives normalization attached to its own scope's link,
       // rather than being dropped as broken.
       const [linkId] = [...scope.links.keys()]
       const [rerouteId] = [...scope.reroutes.keys()]
@@ -333,7 +332,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   it('normalisation is value-idempotent: the second save reproduces every id, reference and entity of the first', () => {
     // Release each instance's store entities (graph.clear()) before loading
     // the same root graph id again: two live claimants of one root id are an
-    // identity collision the store resolves by reminting (ADR-CRDT-LAYOUT-0003), which is
+    // identity collision the store resolves by reminting (ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement), which is
     // correct in the app (one live graph per id) but would skew this harness.
     const graph = configureColliding()
     const first = graph.serialize()
@@ -361,11 +360,11 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(second.extra).toBeDefined()
     expect(Object.keys(first.extra ?? {})).toEqual([
       'linkExtensions',
-      'reroutes'
+      'reroutes',
     ])
     expect(Object.keys(second.extra ?? {})).toEqual([
       'reroutes',
-      'linkExtensions'
+      'linkExtensions',
     ])
 
     const withoutExtra = (data: ISerialisedGraph) =>

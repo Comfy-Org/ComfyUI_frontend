@@ -1,9 +1,8 @@
-import { defineStore } from 'pinia'
-import { shallowReactive } from 'vue'
-
 import { createLGraphState } from '@comfyorg/graph-model/lgraphState'
 import type { LGraphState } from '@comfyorg/graph-model/lgraphState'
 import type { UUID } from '@comfyorg/graph-model/uuid'
+import { defineStore } from 'pinia'
+import { shallowReactive } from 'vue'
 
 export const useEntityIdStore = defineStore('entityId', () => {
   const states = shallowReactive(new Map<UUID, LGraphState>())

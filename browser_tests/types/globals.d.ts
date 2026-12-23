@@ -1,11 +1,12 @@
 import '@/types'
-
 import type { LGraph } from '@comfyorg/litegraph/LGraph'
 import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { LiteGraphGlobal } from '@comfyorg/litegraph/LiteGraphGlobal'
+import type { App } from 'vue'
+
 import type { ComfyApp } from '@/scripts/app'
 import type { useWorkspaceStore } from '@/stores/workspaceStore'
-import type { App } from 'vue'
+import type { ExtensionManager } from '@/types/extensionTypes'
 
 /**
  * Helper type for accessing nodes by ID in browser tests.
@@ -167,4 +168,5 @@ declare global {
  * })
  * ```
  */
-export type WorkspaceStore = ReturnType<typeof useWorkspaceStore>
+export type WorkspaceStore = ReturnType<typeof useWorkspaceStore> &
+  ExtensionManager

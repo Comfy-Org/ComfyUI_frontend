@@ -1,10 +1,10 @@
-import { effect, stop } from 'vue'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
-
-import { LGraph, LGraphCanvas, LGraphNode, LiteGraph } from '#/litegraph'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { effect, stop } from 'vue'
+
 import { createMockCanvasRenderingContext2D } from '#/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas, LGraphNode, LiteGraph } from '#/litegraph'
 
 type GeometryCounts = {
   contentLookups: number
@@ -36,7 +36,7 @@ describe('renderer geometry boundary complexity', () => {
       expect(smaller.background).toEqual({ contentLookups: 0, rectReads: 0 })
       expect(larger.foreground).toEqual({ contentLookups: 0, rectReads: 0 })
       expect(larger.background).toEqual({ contentLookups: 0, rectReads: 0 })
-    }
+    },
   )
 
   test('refreshes exactly once after a real geometry revision', () => {
@@ -48,10 +48,10 @@ describe('renderer geometry boundary complexity', () => {
       [
         {
           nodeId: target.id,
-          bounds: { x: 75, y: 80, width: 240, height: 100 }
-        }
+          bounds: { x: 75, y: 80, width: 240, height: 100 },
+        },
       ],
-      { source: LayoutSource.Canvas }
+      { source: LayoutSource.Canvas },
     )
 
     const counts = countGeometryCalls(() => {
@@ -70,11 +70,11 @@ describe('renderer geometry boundary complexity', () => {
 
     layoutStore.reportContentSize(graphId, node.id, {
       width: 260,
-      height: 120
+      height: 120,
     })
     expect(countGeometryCalls(() => void node.renderingSize[0])).toEqual({
       contentLookups: 0,
-      rectReads: 0
+      rectReads: 0,
     })
   })
 
@@ -133,10 +133,10 @@ describe('renderer geometry boundary complexity', () => {
     expect([...node.pos]).toEqual([70, 70])
     expect([...node.size]).toEqual([150, 150])
     expect(
-      layoutStore.getNodeLayoutRef(node.graph!.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(node.graph!.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 70, y: 70 },
-      size: { width: 150, height: 150 }
+      size: { width: 150, height: 150 },
     })
 
     pos.forEach((_value, index, array) => {
@@ -144,7 +144,7 @@ describe('renderer geometry boundary complexity', () => {
     })
     expect(
       layoutStore.getNodeLayoutRef(node.graph!.rootGraph.id, node.id).value
-        ?.position
+        ?.position,
     ).toEqual({ x: 90, y: 90 })
 
     const readX = pos.at
@@ -155,7 +155,7 @@ describe('renderer geometry boundary complexity', () => {
       position: { x: 15, y: 25 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
     expect(readX(0)).toBe(15)
   })
@@ -208,7 +208,7 @@ function measureRenderCounts(nodeCount: number): RenderCounts {
   return {
     background,
     foreground,
-    visibleNodes: canvas.visible_nodes.length
+    visibleNodes: canvas.visible_nodes.length,
   }
 }
 
@@ -232,7 +232,7 @@ function createRenderer(nodeCount: number): {
     scale: vi.fn(),
     setLineDash: vi.fn(),
     setTransform: vi.fn(),
-    translate: vi.fn()
+    translate: vi.fn(),
   })
   const canvasElement = document.createElement('canvas')
   canvasElement.width = 800
@@ -266,7 +266,7 @@ function countGeometryCalls(run: () => void): GeometryCounts {
     run()
     return {
       contentLookups: contentSizeOf.mock.calls.length,
-      rectReads: readNodeRect.mock.calls.length
+      rectReads: readNodeRect.mock.calls.length,
     }
   } finally {
     contentSizeOf.mockRestore()

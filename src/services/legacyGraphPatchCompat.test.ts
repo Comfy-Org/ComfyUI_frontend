@@ -1,16 +1,15 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
 import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   applyLegacyGraphPatches,
-  captureLegacyGraphPatches
+  captureLegacyGraphPatches,
 } from './legacyGraphPatchCompat'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -34,7 +33,7 @@ describe('legacy graph patch compatibility', () => {
           previous?.call(this, node)
           calls.push('defaults')
         }
-      }
+      },
     )
     const firstHook = first.onNodeAdded
     first.onNodeAdded = function (node) {
@@ -54,7 +53,7 @@ describe('legacy graph patch compatibility', () => {
       'defaults',
       'first predecessor',
       'defaults',
-      'first local'
+      'first local',
     ])
   })
 
@@ -71,7 +70,7 @@ describe('legacy graph patch compatibility', () => {
       const original = first.serialize
       first.serialize = function (...args) {
         exported.push(
-          original.apply(third, args).nodes.map((node) => node.title)
+          original.apply(third, args).nodes.map((node) => node.title),
         )
         return original.apply(this, args)
       }
@@ -84,7 +83,7 @@ describe('legacy graph patch compatibility', () => {
 
     expect({ own, exported }).toEqual({
       own: ['second node'],
-      exported: [['third node']]
+      exported: [['third node']],
     })
   })
 
@@ -97,12 +96,12 @@ describe('legacy graph patch compatibility', () => {
       host,
       { name: 'saves.serialize' },
       'setup',
-      () => first.serialize
+      () => first.serialize,
     )
     host.rootGraphOrUndefined = second
 
     expect(saved.call(second).nodes.map((node) => node.title)).toEqual([
-      'second node'
+      'second node',
     ])
   })
 
@@ -125,7 +124,7 @@ describe('legacy graph patch compatibility', () => {
           calls.push('load components')
         }
         await Promise.resolve()
-      }
+      },
     )
     applyLegacyGraphPatches(host, second)
     host.rootGraphOrUndefined = second
@@ -152,7 +151,7 @@ describe('legacy graph patch compatibility', () => {
           converted.push(this)
           return previous.call(this, items)
         }
-      }
+      },
     )
     applyLegacyGraphPatches(host, second)
     host.rootGraphOrUndefined = second
@@ -162,7 +161,7 @@ describe('legacy graph patch compatibility', () => {
     expect(converted).toEqual([second])
     expect(result.node.graph).toBe(second)
     expect(result.subgraph.nodes).toMatchObject([
-      { type: node.type, outputs: [{ type: 'number' }] }
+      { type: node.type, outputs: [{ type: 'number' }] },
     ])
     expect(first.nodes).toEqual([])
   })
@@ -178,13 +177,13 @@ describe('legacy graph patch compatibility', () => {
       host,
       { name: 'Comfy.ManagerMenu' },
       'setup',
-      installManager
+      installManager,
     )
     captureLegacyGraphPatches(
       host,
       { name: 'Comfy.ManagerMenu' },
       'setup',
-      installManager
+      installManager,
     )
     captureLegacyGraphPatches(
       host,
@@ -193,7 +192,7 @@ describe('legacy graph patch compatibility', () => {
       () => {
         first.beforeChange = () => {}
         first.afterChange = () => {}
-      }
+      },
     )
     applyLegacyGraphPatches(host, new LGraph())
     applyLegacyGraphPatches(host, new LGraph())
@@ -201,15 +200,16 @@ describe('legacy graph patch compatibility', () => {
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('Update the extension')
+        message: expect.stringContaining('Update the extension'),
       }),
       expect.objectContaining({
         errorType: 'deprecated_extension_graph_patch',
         surface: 'graph',
         level: 'warning',
+        sentryMode: 'never',
         tags: { extension: 'cg.customnodes.use_everywhere' },
-        context: { hook: 'init', members: ['beforeChange', 'afterChange'] }
-      })
+        context: { hook: 'init', members: ['beforeChange', 'afterChange'] },
+      }),
     )
   })
 
@@ -233,7 +233,7 @@ describe('legacy graph patch compatibility', () => {
     expect(second.serialize()).toMatchObject({
       id: second.id,
       nodes: [],
-      extra: { exporter: 'halxp' }
+      extra: { exporter: 'halxp' },
     })
     expect(first.serialize().nodes).toHaveLength(1)
   })
@@ -242,18 +242,18 @@ describe('legacy graph patch compatibility', () => {
     {
       label: 'a load hook',
       extension: { name: 'legacy.extension' },
-      hook: 'afterLoadGraph'
+      hook: 'afterLoadGraph',
     },
     {
       label: 'an extension with beforeConfigureGraph',
       extension: { name: 'legacy.extension', beforeConfigureGraph() {} },
-      hook: 'setup'
+      hook: 'setup',
     },
     {
       label: 'an extension with afterLoadGraph',
       extension: { name: 'legacy.extension', afterLoadGraph() {} },
-      hook: 'setup'
-    }
+      hook: 'setup',
+    },
   ])('leaves patches from $label outside the bridge', ({ extension, hook }) => {
     const first = new LGraph()
     const second = new LGraph()
@@ -279,7 +279,7 @@ describe('legacy graph patch compatibility', () => {
       host,
       { name: 'Comfy.ManagerMenu' },
       'setup',
-      () => 'unchanged'
+      () => 'unchanged',
     )
 
     expect(result).toBe('unchanged')

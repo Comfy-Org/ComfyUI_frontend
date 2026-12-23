@@ -94,7 +94,7 @@ describe('SafeStorage', () => {
 
     expect(storage.write('k', 'v')).toEqual({
       result: 'quota-exceeded',
-      error: quota
+      error: quota,
     })
   })
 

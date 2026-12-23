@@ -1,14 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode, LiteGraph } from '#/litegraph'
-import {
-  arrangeForLegacyRender,
-  nodesInRenderOrder
-} from './arrangeForLegacyRender'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { LGraph, LGraphNode, LiteGraph } from '#/litegraph'
+
+import {
+  arrangeForLegacyRender,
+  nodesInRenderOrder,
+} from './arrangeForLegacyRender'
 
 function addedNode(graph: LGraph, id?: number) {
   const node = new LGraphNode('widgets')
@@ -103,10 +104,10 @@ describe('arrangeForLegacyRender', () => {
         size: { width: 140, height: 80 },
         bounds: { x: 0, y: 0, width: 140, height: 80 },
         zIndex: layoutStore.allocateZIndex(),
-        visible: true
+        visible: true,
       },
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
     const layoutVersion = layoutStore.layoutVersion
     const graphVersion = graph._version

@@ -21,11 +21,10 @@
  */
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-
-import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -55,8 +54,8 @@ function addNodePayload(id: number): GraphOperation {
       pos: [0, 0],
       size: [100, 80],
       inputs: [],
-      outputs: []
-    }
+      outputs: [],
+    },
   }
 }
 
@@ -105,7 +104,7 @@ function setupRaceUntilReturn() {
     actor: () => 'human:test-user:tab-1',
     baseVersion: () => frameSeq,
     observedCounter: () => undefined,
-    onBatchSettled: (outcome) => settled.push(outcome)
+    onBatchSettled: (outcome) => settled.push(outcome),
   })
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind(WORKFLOW, follower)
@@ -115,7 +114,7 @@ function setupRaceUntilReturn() {
   const applyToHost = (ops: Op[]) => {
     const result = applyOps(host, ops, CATALOG)
     expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
-      ops.map(() => 'applied')
+      ops.map(() => 'applied'),
     )
   }
   const deliverFromHost = (payload?: GraphOperation) => {
@@ -124,7 +123,7 @@ function setupRaceUntilReturn() {
     if (payload) {
       const ops = mintWireOps([payload], {
         actor: 'agent:test',
-        baseVersion: ++opSequence
+        baseVersion: ++opSequence,
       })
       opId = ops[0].op_id
       applyToHost(ops)
@@ -139,14 +138,14 @@ function setupRaceUntilReturn() {
       seq: ++frameSeq,
       update,
       actor: 'agent:test',
-      opIds: opId ? [opId] : []
+      opIds: opId ? [opId] : [],
     })
   }
   const acknowledge = (ops: Op[]) => {
     listenerBox.resultListener?.({
       ok: true,
       applied: ops.map((op) => op.op_id),
-      skipped: []
+      skipped: [],
     })
   }
 
@@ -206,7 +205,7 @@ function setupRaceUntilReturn() {
     applyToHost,
     deliverFromHost,
     acknowledge,
-    teardown
+    teardown,
   }
 }
 

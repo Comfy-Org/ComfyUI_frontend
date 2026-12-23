@@ -1,22 +1,23 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { resolveSubgraphInputLink } from './resolveSubgraphInputLink'
 import { LGraphNode } from '#/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '#/subgraph/__fixtures__/subgraphHelpers'
 import type { Subgraph } from '#/subgraph/Subgraph'
 import type { SubgraphNode } from '#/subgraph/SubgraphNode'
+
+import { resolveSubgraphInputLink } from './resolveSubgraphInputLink'
 
 function createSubgraphSetup(inputName: string): {
   subgraph: Subgraph
   subgraphNode: SubgraphNode
 } {
   const subgraph = createTestSubgraph({
-    inputs: [{ name: inputName, type: '*' }]
+    inputs: [{ name: inputName, type: '*' }],
   })
   const subgraphNode = createTestSubgraphNode(subgraph, { id: 1 })
   return { subgraph, subgraphNode }
@@ -26,13 +27,13 @@ function addLinkedInteriorInput(
   subgraph: Subgraph,
   inputName: string,
   linkedInputName: string,
-  widgetName: string
+  widgetName: string,
 ): {
   node: LGraphNode
   linkId: number
 } {
   const inputSlot = subgraph.inputNode.slots.find(
-    (slot) => slot.name === inputName
+    (slot) => slot.name === inputName,
   )
   if (!inputSlot) throw new Error(`Missing subgraph input slot: ${inputName}`)
 
@@ -68,7 +69,7 @@ describe('resolveSubgraphInputLink', () => {
     const result = resolveSubgraphInputLink(
       subgraphNode,
       'missing',
-      () => 'resolved'
+      () => 'resolved',
     )
 
     expect(result).toBeUndefined()
@@ -81,7 +82,7 @@ describe('resolveSubgraphInputLink', () => {
       subgraph,
       'prompt',
       'stale_input',
-      'stale'
+      'stale',
     )
 
     const originalGetLink = subgraph.getLink.bind(subgraph)
@@ -92,9 +93,9 @@ describe('resolveSubgraphInputLink', () => {
           resolve: () => ({
             inputNode: {
               inputs: undefined,
-              getWidgetFromSlot: () => ({ name: 'ignored' })
-            }
-          })
+              getWidgetFromSlot: () => ({ name: 'ignored' }),
+            },
+          }),
         })
       }
 
@@ -104,7 +105,7 @@ describe('resolveSubgraphInputLink', () => {
     const result = resolveSubgraphInputLink(
       subgraphNode,
       'prompt',
-      ({ targetInput }) => targetInput.name
+      ({ targetInput }) => targetInput.name,
     )
 
     expect(result).toBe('seed_input')
@@ -118,7 +119,7 @@ describe('resolveSubgraphInputLink', () => {
     const result = resolveSubgraphInputLink(
       subgraphNode,
       'prompt',
-      ({ targetInput }) => targetInput.name
+      ({ targetInput }) => targetInput.name,
     )
 
     // First connected wins — consistent with SubgraphNode._resolveLinkedPromotionBySubgraphInput
@@ -131,7 +132,7 @@ describe('resolveSubgraphInputLink', () => {
       subgraph,
       'model',
       'model_input',
-      'modelWidget'
+      'modelWidget',
     )
     const getWidgetFromSlot = vi.spyOn(linked.node, 'getWidgetFromSlot')
 
@@ -142,7 +143,7 @@ describe('resolveSubgraphInputLink', () => {
         expect(getTargetWidget()?.name).toBe('modelWidget')
         expect(getTargetWidget()?.name).toBe('modelWidget')
         return 'ok'
-      }
+      },
     )
 
     expect(result).toBe('ok')
@@ -158,7 +159,7 @@ describe('resolveSubgraphInputLink', () => {
     const result = resolveSubgraphInputLink(
       subgraphNode,
       'prompt',
-      ({ targetInput }) => targetInput.name
+      ({ targetInput }) => targetInput.name,
     )
 
     expect(result).toBe('first_input')
@@ -172,7 +173,7 @@ describe('resolveSubgraphInputLink', () => {
     const result = resolveSubgraphInputLink(
       subgraphNode,
       'prompt',
-      () => undefined
+      () => undefined,
     )
 
     expect(result).toBeUndefined()

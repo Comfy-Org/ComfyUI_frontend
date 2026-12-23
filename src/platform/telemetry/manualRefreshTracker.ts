@@ -1,7 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 // oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
 import { datadogRum } from '@datadog/browser-rum'
-
-import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
 const REFRESH_COUNT_KEY = 'Comfy.ManualRefreshCount'
 
@@ -23,7 +22,7 @@ function nextRefreshCount(sessionId: string): number {
  */
 export function trackUserManualRefresh(): void {
   const [navigationEntry] = performance.getEntriesByType(
-    'navigation'
+    'navigation',
   ) as PerformanceNavigationTiming[]
   if (navigationEntry.type !== 'reload') return
 
@@ -31,6 +30,6 @@ export function trackUserManualRefresh(): void {
   if (!sessionId) return
 
   datadogRum.addAction('user_manual_refresh', {
-    refresh_count: nextRefreshCount(sessionId)
+    refresh_count: nextRefreshCount(sessionId),
   })
 }

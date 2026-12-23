@@ -1,15 +1,16 @@
-import { t } from '@/i18n'
 import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { LGraphBadge, LiteGraph } from '@comfyorg/litegraph/litegraph'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import { forEachNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+
+import { t } from '@/i18n'
+import { useThemeStore } from '@/platform/theme/themeStore'
 
 function waitingBadge(): LGraphBadge {
   const colors = useThemeStore().activeTheme.canvas
   return new LGraphBadge({
     text: t('lateCustomNodes.waitingBadge'),
     fgColor: colors.badgeForegroundColor,
-    bgColor: colors.badgeBackgroundColor
+    bgColor: colors.badgeBackgroundColor,
   })
 }
 

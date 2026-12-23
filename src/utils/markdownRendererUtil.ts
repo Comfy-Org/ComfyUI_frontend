@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -9,7 +9,7 @@ const ALLOWED_ATTRS = [
   'loop',
   'muted',
   'preload',
-  'poster'
+  'poster',
 ]
 
 type RuntimeLinkToken = Omit<Tokens.Link, 'tokens'> & {
@@ -56,9 +56,14 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
+interface MarkdownOverrides {
+  table?: Renderer['table']
+  tokenizer?: Tokenizer
+}
+
 function createMarkdownRenderer(
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  renderTable?: Renderer['table'],
 ): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
@@ -85,24 +90,25 @@ function createMarkdownRenderer(
 export function renderMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  { table, tokenizer }: MarkdownOverrides = {},
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl, renderTable),
-    gfm: true
+    renderer: createMarkdownRenderer(baseUrl, table),
+    ...(tokenizer && { tokenizer }),
+    gfm: true,
   }) as string
 
   if (baseUrl) {
     html = html.replace(
       MEDIA_SRC_REGEX,
-      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`
+      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`,
     )
   }
 
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ALLOWED_TAGS,
-    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel']
+    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel'],
   })
 }

@@ -1,3 +1,6 @@
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '#/litegraph'
@@ -5,12 +8,9 @@ import type { Subgraph } from '#/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '#/subgraph/__fixtures__/subgraphHelpers'
 import { getWidgetIds } from '#/utils/widget'
-import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
-import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
 describe('node shell registration', () => {
   it('remints a colliding node id and warns with both ids', () => {
@@ -28,17 +28,17 @@ describe('node shell registration', () => {
     expect(
       useNodeDataStore()
         .getGraphNodesFor(graph.id, graph.id)
-        .map(({ id }) => id)
+        .map(({ id }) => id),
     ).toEqual([first.id, duplicate.id])
     expect(console.warn).toHaveBeenCalledOnce()
     expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
-      `Node id ${first.id} `
+      `Node id ${first.id} `,
     )
     expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
-      `reminted as ${duplicate.id}`
+      `reminted as ${duplicate.id}`,
     )
     expect(vi.mocked(console.warn).mock.calls[0][0]).toContain(
-      `root graph ${graph.rootGraph.id}`
+      `root graph ${graph.rootGraph.id}`,
     )
   })
 })
@@ -63,7 +63,7 @@ describe('node shell teardown', () => {
     const widgetValueStore = useWidgetValueStore()
 
     expect(widgetValueStore.getNodeWidgetIds(rootGraphId, node.id)).toEqual([
-      widgetId
+      widgetId,
     ])
 
     subgraph.remove(node)
@@ -81,13 +81,13 @@ describe('node shell teardown', () => {
     const previewExposureStore = usePreviewExposureStore()
     previewExposureStore.addExposure(rootGraph.id, hostLocator, {
       sourceNodeId: 1,
-      sourcePreviewName: 'images'
+      sourcePreviewName: 'images',
     })
 
     rootGraph.remove(hostNode)
 
     expect(
-      previewExposureStore.getExposures(rootGraph.id, hostLocator)
+      previewExposureStore.getExposures(rootGraph.id, hostLocator),
     ).toEqual([])
   })
 
@@ -101,7 +101,7 @@ describe('node shell teardown', () => {
     const previewExposureStore = usePreviewExposureStore()
     previewExposureStore.addExposure(graphId, hostLocator, {
       sourceNodeId: 1,
-      sourcePreviewName: 'images'
+      sourcePreviewName: 'images',
     })
     const widgetValueStore = useWidgetValueStore()
 

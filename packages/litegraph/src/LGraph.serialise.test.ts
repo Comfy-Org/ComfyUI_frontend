@@ -1,17 +1,16 @@
-import { describe } from 'vitest'
-
-import { LGraph, LGraphGroup, LGraphNode, LiteGraph } from './litegraph'
-import type { ISerialisedGraph } from './litegraph'
-import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createTestSubgraph } from './subgraph/__fixtures__/subgraphHelpers'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { describe } from 'vitest'
 
 import { test } from './__fixtures__/testExtensions'
+import { LGraph, LGraphGroup, LGraphNode, LiteGraph } from './litegraph'
+import type { ISerialisedGraph } from './litegraph'
+import { createTestSubgraph } from './subgraph/__fixtures__/subgraphHelpers'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 describe('LGraph Serialisation', () => {
@@ -28,11 +27,11 @@ describe('LGraph Serialisation', () => {
     expect(minimalGraph.groups.length).toBe(1)
     expect(minimalGraph.groups[0].title).toEqual(groupTitle)
 
-    const serialised = JSON.stringify(minimalGraph.serialize())
-    const deserialised = JSON.parse(serialised) as ISerialisedGraph
+    const serialized = JSON.stringify(minimalGraph.serialize())
+    const deserialized = JSON.parse(serialized) as ISerialisedGraph
     minimalGraph.clear()
 
-    const copied = new LGraph(deserialised)
+    const copied = new LGraph(deserialized)
     expect(copied.nodes.length).toBe(1)
     expect(copied.groups.length).toBe(1)
   })
@@ -59,23 +58,23 @@ describe('LGraph Serialisation', () => {
       originNodeId: source.id,
       originSlot: 0,
       targetNodeId: target.id,
-      targetSlot: 0
+      targetSlot: 0,
     }
-    const serialised = JSON.stringify(graph.serialize())
+    const serialized = JSON.stringify(graph.serialize())
     graph.clear()
 
-    const copied = new LGraph(JSON.parse(serialised) as ISerialisedGraph)
+    const copied = new LGraph(JSON.parse(serialized) as ISerialisedGraph)
     const copiedLink = useLinkStore().getInputSlotLink(
       graphScopeOf(copied),
       expectedLink.targetNodeId,
-      expectedLink.targetSlot
+      expectedLink.targetSlot,
     )
 
     expect(copiedLink).toMatchObject(expectedLink)
   })
 
   test('falls back to live adapters when a node is missing from the store', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const registered = new LGraphNode('Registered')
@@ -91,17 +90,20 @@ describe('LGraph Serialisation', () => {
 
     expect(serialized.nodes.map(({ title }) => title)).toEqual([
       'Registered',
-      'Adapter only'
+      'Adapter only',
     ])
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Graph serialization state mismatch'
+        message: 'Graph serialization state mismatch',
       }),
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state',
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -111,14 +113,114 @@ describe('LGraph Serialisation', () => {
           nodeGraphId: graph.id,
           stateGraphId: graph.id,
           registrationRootGraphId: graph.rootGraph.id,
-          registrationOwningGraphId: graph.id
-        }
-      }
+          registrationOwningGraphId: graph.id,
+        },
+      },
     )
   })
 
+  test('reports each distinct mismatch once while the graph keeps serialising', ({
+    expect,
+  }) => {
+    const graph = new LGraph()
+    graph.add(new LGraphNode('Registered'))
+    const detach = (id: number) => {
+      const node = new LGraphNode(`Detached ${id}`)
+      node.id = toNodeId(id)
+      graph._nodes.push(node)
+    }
+    detach(99)
+
+    graph.serialize()
+    graph.serialize()
+    graph.serialize()
+    expect(mockReportError).toHaveBeenCalledOnce()
+
+    graph._nodes.pop()
+    detach(100)
+    graph.serialize()
+    const serialized = graph.serialize()
+
+    expect(serialized.nodes.map(({ title }) => title)).toEqual([
+      'Registered',
+      'Detached 100',
+    ])
+    expect(mockReportError).toHaveBeenCalledTimes(2)
+    expect(mockReportError).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state',
+        },
+        context: expect.objectContaining({ nodeId: toNodeId(100) }),
+      }),
+    )
+  })
+
+  test.for([
+    {
+      scope: 'owning graph',
+      createPair: () => {
+        const rootGraph = new LGraph()
+        return [
+          createTestSubgraph({ rootGraph }),
+          createTestSubgraph({ rootGraph }),
+        ] as const
+      },
+    },
+    {
+      scope: 'root graph',
+      createPair: () => {
+        const first = createTestSubgraph({ rootGraph: new LGraph() })
+        return [
+          first,
+          createTestSubgraph({ rootGraph: new LGraph(), id: first.id }),
+        ] as const
+      },
+    },
+  ])(
+    'reports the same node mismatch independently across $scope',
+    ({ createPair }, { expect }) => {
+      const [first, second] = createPair()
+      const firstDetached = new LGraphNode('Detached')
+      firstDetached.id = toNodeId(99)
+      first._nodes.push(firstDetached)
+      first.asSerialisable()
+
+      const secondDetached = new LGraphNode('Detached')
+      secondDetached.id = toNodeId(99)
+      second._nodes.push(secondDetached)
+      second.asSerialisable()
+
+      expect(mockReportError).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  test('reports a different mismatch kind for the same graph and node', ({
+    expect,
+  }) => {
+    const graph = createTestSubgraph({ rootGraph: new LGraph() })
+    const node = new LGraphNode('Node')
+    node.id = toNodeId(99)
+    graph._nodes.push(node)
+    graph.asSerialisable()
+
+    graph._nodes.pop()
+    graph.add(node)
+    expect(node.id).toBe(toNodeId(99))
+    graph._nodes.pop()
+    graph.asSerialisable()
+
+    expect(
+      mockReportError.mock.calls.map(
+        ([, payload]) => payload.tags.mismatch_kind,
+      ),
+    ).toEqual(['live_without_stored_state', 'stored_without_live_adapter'])
+  })
+
   test('reports absent graph provenance for a detached live node', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const registered = new LGraphNode('Registered')
@@ -131,17 +233,20 @@ describe('LGraph Serialisation', () => {
 
     expect(serialized.nodes.map(({ title }) => title)).toEqual([
       'Registered',
-      'Detached'
+      'Detached',
     ])
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Graph serialization state mismatch'
+        message: 'Graph serialization state mismatch',
       }),
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state',
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -151,14 +256,14 @@ describe('LGraph Serialisation', () => {
           nodeGraphId: null,
           stateGraphId: detached._state.graphId,
           registrationRootGraphId: null,
-          registrationOwningGraphId: null
-        }
-      }
+          registrationOwningGraphId: null,
+        },
+      },
     )
   })
 
   test('reports both sides of mixed stored and live divergence', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const storedOnly = new LGraphNode('Stored only')
@@ -171,7 +276,7 @@ describe('LGraph Serialisation', () => {
     liveOnly._state.graphId = 'live-only-state-graph-id'
     liveOnly._graphScope = graphScopeOf({
       id: 'live-only-registration-owning-graph-id',
-      rootGraph: { id: 'live-only-registration-root-graph-id' }
+      rootGraph: { id: 'live-only-registration-root-graph-id' },
     })
     graph._nodes.push(liveOnly)
 
@@ -180,13 +285,16 @@ describe('LGraph Serialisation', () => {
     expect(serialized.nodes.map(({ title }) => title)).toEqual(['Live only'])
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Graph serialization state mismatch'
+        message: 'Graph serialization state mismatch',
       }),
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_and_live_diverged',
+        },
         context: {
           graphId: graph.id,
           rootGraphId: graph.rootGraph.id,
@@ -200,14 +308,14 @@ describe('LGraph Serialisation', () => {
           liveOnlyRegistrationRootGraphId:
             'live-only-registration-root-graph-id',
           liveOnlyRegistrationOwningGraphId:
-            'live-only-registration-owning-graph-id'
-        }
-      }
+            'live-only-registration-owning-graph-id',
+        },
+      },
     )
   })
 
   test('reports the owning, node-state, and registration graph ids separately', ({
-    expect
+    expect,
   }) => {
     const rootGraph = new LGraph()
     const subgraph = createTestSubgraph({ rootGraph })
@@ -220,7 +328,7 @@ describe('LGraph Serialisation', () => {
     staleScope._state.graphId = 'state-graph-id'
     staleScope._graphScope = graphScopeOf({
       id: 'registration-owning-graph-id',
-      rootGraph: { id: 'registration-root-graph-id' }
+      rootGraph: { id: 'registration-root-graph-id' },
     })
     subgraph._nodes.push(staleScope)
 
@@ -231,21 +339,24 @@ describe('LGraph Serialisation', () => {
         attachedGraph.id,
         'state-graph-id',
         'registration-owning-graph-id',
-        'registration-root-graph-id'
-      ]).size
+        'registration-root-graph-id',
+      ]).size,
     ).toBe(6)
 
     subgraph.asSerialisable()
 
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: 'Graph serialization state mismatch'
+        message: 'Graph serialization state mismatch',
       }),
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'live_without_stored_state',
+        },
         context: {
           graphId: subgraph.id,
           rootGraphId: rootGraph.id,
@@ -255,14 +366,14 @@ describe('LGraph Serialisation', () => {
           nodeGraphId: attachedGraph.id,
           stateGraphId: 'state-graph-id',
           registrationRootGraphId: 'registration-root-graph-id',
-          registrationOwningGraphId: 'registration-owning-graph-id'
-        }
-      }
+          registrationOwningGraphId: 'registration-owning-graph-id',
+        },
+      },
     )
   })
 
   test('serialises a node held twice in the live array only once', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const node = new LGraphNode('Doubled')
@@ -276,7 +387,7 @@ describe('LGraph Serialisation', () => {
   })
 
   test('serialises stored state when a default adapter has a duplicate id', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const registered = new LGraphNode('Registered')
@@ -286,13 +397,13 @@ describe('LGraph Serialisation', () => {
     graph._nodes.push(impostor)
 
     expect(graph.serialize().nodes.map(({ title }) => title)).toEqual([
-      'Registered'
+      'Registered',
     ])
     expect(mockReportError).not.toHaveBeenCalled()
   })
 
   test('serialises a duplicated live node once through the fallback', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const node = new LGraphNode('Doubled')
@@ -306,13 +417,13 @@ describe('LGraph Serialisation', () => {
 
     expect(serialized.nodes.map(({ title }) => title)).toEqual([
       'Doubled',
-      'Adapter only'
+      'Adapter only',
     ])
     expect(mockReportError).toHaveBeenCalledOnce()
   })
 
   test('serialises one entry per id when distinct live nodes share an id', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const registered = new LGraphNode('Registered')
@@ -330,14 +441,14 @@ describe('LGraph Serialisation', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids).toHaveLength(2)
     expect(new Set(ids)).toEqual(
-      new Set([registered.id, adapterOnly.id].map(Number))
+      new Set([registered.id, adapterOnly.id].map(Number)),
     )
     expect(mockReportError).toHaveBeenCalledOnce()
   })
 
   test('round trips namespaced node and graph extension payloads', ({
     expect,
-    minimalGraph
+    minimalGraph,
   }) => {
     const node = new LGraphNode('Extended')
     minimalGraph.add(node)
@@ -356,15 +467,15 @@ describe('LGraph Serialisation', () => {
     copied.configure(saved)
 
     expect(copied.asSerialisable().extensions).toEqual({
-      'example.graph': { version: 1 }
+      'example.graph': { version: 1 },
     })
     expect(copied.nodes[0].serialize().extensions).toEqual({
-      'example.node': { enabled: true }
+      'example.node': { enabled: true },
     })
   })
 
   test('binds serialization hooks to live instances with plain data arguments', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const node = new LGraphNode('Before serialize')
@@ -391,7 +502,7 @@ describe('LGraph Serialisation', () => {
   })
 
   test('binds configure hooks to live instances with plain data arguments', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     const node = new LGraphNode('Before configure')
@@ -420,7 +531,7 @@ describe('LGraph Serialisation', () => {
 
   test('preserves canonical hook mutations while isolating legacy payloads', ({
     expect,
-    minimalGraph
+    minimalGraph,
   }) => {
     const node = new LGraphNode('Canonical')
     minimalGraph.add(node)
@@ -445,11 +556,11 @@ describe('LGraph Serialisation', () => {
   })
 
   test('passes a shallow copy, not the caller live serialized object, to configure hooks', ({
-    expect
+    expect,
   }) => {
     const node = new LGraphNode('Extended')
     const saved = Object.assign(node.serialize(), {
-      legacyData: { retained: true }
+      legacyData: { retained: true },
     })
     let configuredData: object | undefined
     node.onConfigure = (data) => {
@@ -465,7 +576,7 @@ describe('LGraph Serialisation', () => {
   })
 
   test('does not apply unsafe extension keys to the configure view', ({
-    expect
+    expect,
   }) => {
     const node = new LGraphNode('Extended')
     const saved = node.serialize()
@@ -482,7 +593,7 @@ describe('LGraph Serialisation', () => {
   })
 
   test('isolates graph extension payloads from graph properties', ({
-    expect
+    expect,
   }) => {
     const graph = new LGraph()
     let configuredData: object | undefined
@@ -493,17 +604,17 @@ describe('LGraph Serialisation', () => {
     graph.configure(
       Object.assign(graph.asSerialisable(), {
         extensions: { namespaced: { enabled: true } },
-        legacyData: { retained: true }
-      })
+        legacyData: { retained: true },
+      }),
     )
 
     expect(configuredData).toMatchObject({
       namespaced: { enabled: true },
-      legacyData: { retained: true }
+      legacyData: { retained: true },
     })
     expect(graph.asSerialisable().extensions).toEqual({
       namespaced: { enabled: true },
-      legacyData: { retained: true }
+      legacyData: { retained: true },
     })
     expect(Object.hasOwn(graph, 'extensions')).toBe(false)
     expect(Reflect.get(graph, 'legacyData')).toEqual({ retained: true })
@@ -520,7 +631,7 @@ describe('LGraph Serialisation', () => {
 
   test('removes namespaced extension payload keys across serializations', ({
     expect,
-    minimalGraph
+    minimalGraph,
   }) => {
     const node = new LGraphNode('Extended')
     minimalGraph.add(node)
@@ -533,7 +644,7 @@ describe('LGraph Serialisation', () => {
 
     expect(node.serialize().extensions).toHaveProperty('example.node')
     expect(minimalGraph.asSerialisable().extensions).toHaveProperty(
-      'example.graph'
+      'example.graph',
     )
 
     node.onSerialize = (data) => {
@@ -549,7 +660,7 @@ describe('LGraph Serialisation', () => {
 
   test('retains legacy flat payload updates across serializations', ({
     expect,
-    minimalGraph
+    minimalGraph,
   }) => {
     const node = new LGraphNode('Extended')
     minimalGraph.add(node)
@@ -557,19 +668,19 @@ describe('LGraph Serialisation', () => {
       Object.assign(data, { legacyData: { version: 1 } })
     }
     expect(node.serialize().extensions).toEqual({
-      legacyData: { version: 1 }
+      legacyData: { version: 1 },
     })
 
     node.onSerialize = (data) => {
       Object.assign(data, { legacyData: { version: 2 } })
     }
     expect(node.serialize().extensions).toEqual({
-      legacyData: { version: 2 }
+      legacyData: { version: 2 },
     })
   })
 
   test('drops cyclic extension payloads without aborting serialization', ({
-    expect
+    expect,
   }) => {
     const node = new LGraphNode('Extended')
     const cyclic: Record<string, unknown> = {}
@@ -581,7 +692,7 @@ describe('LGraph Serialisation', () => {
     expect(() => node.serialize()).not.toThrow()
     expect(node.serialize()).not.toHaveProperty('extensions.cyclic')
     expect(console.warn).toHaveBeenCalledWith(
-      'LiteGraph: ignoring non-serializable extension payload'
+      'LiteGraph: ignoring non-serializable extension payload',
     )
   })
 })

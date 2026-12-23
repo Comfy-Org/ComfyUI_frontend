@@ -9,9 +9,9 @@ describe('truncateText', () => {
       measureText: vi.fn(
         (text: string) =>
           ({
-            width: text.length * charWidth
-          }) as TextMetrics
-      )
+            width: text.length * charWidth,
+          }) as TextMetrics,
+      ),
     } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
   }
 

@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import { describe, expect, it } from 'vitest'
 
-import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import { isSubgraphIoNode } from './graphTypeGuards'
 
 type NodeConstructor = { comfyClass?: string }

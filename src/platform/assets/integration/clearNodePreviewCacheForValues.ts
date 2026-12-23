@@ -1,10 +1,11 @@
 import type {
   LGraph,
   LGraphNode,
-  Subgraph
+  Subgraph,
 } from '@comfyorg/litegraph/litegraph'
-import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+
+import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 const LONGEST_ANNOTATION = '[output]'
 
@@ -28,7 +29,7 @@ function indexRootsByPath(deletedValues: ReadonlySet<string>) {
 
 /** Matches widget values naming the same root folder and path as a deleted value. */
 export function createDeletedValueMatcher(
-  deletedValues: ReadonlySet<string>
+  deletedValues: ReadonlySet<string>,
 ): (value: unknown) => boolean {
   const rootsByPath = indexRootsByPath(deletedValues)
   const hasRoot = (filepath: string, rootFolder: string | undefined) =>
@@ -51,7 +52,7 @@ export function createDeletedValueMatcher(
 export function clearNodePreviewCacheForValues(
   rootGraph: LGraph | Subgraph,
   deletedValues: ReadonlySet<string>,
-  removeOutputsForNode: (node: LGraphNode) => void
+  removeOutputsForNode: (node: LGraphNode) => void,
 ): void {
   if (deletedValues.size === 0) return
   for (const node of findNodesReferencingValues(rootGraph, deletedValues)) {
@@ -66,7 +67,7 @@ export function clearNodePreviewCacheForValues(
 export function findNodesReferencingValues(
   rootGraph: LGraph | Subgraph,
   deletedValues: ReadonlySet<string>,
-  { includeSubgraphNodes = false }: { includeSubgraphNodes?: boolean } = {}
+  { includeSubgraphNodes = false }: { includeSubgraphNodes?: boolean } = {},
 ): LGraphNode[] {
   if (deletedValues.size === 0) return []
   const isDeleted = createDeletedValueMatcher(deletedValues)

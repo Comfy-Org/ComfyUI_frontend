@@ -1,47 +1,43 @@
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { watchDebounced } from '@vueuse/core'
-import { computed, ref, shallowRef } from 'vue'
-
-import {
-  useCanvasViewportObserver,
-  visibleCanvasViewport
-} from '@/composables/canvas/visibleCanvasViewport'
-import { LiteGraph } from '@comfyorg/litegraph/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { nodesInRenderOrder } from '@comfyorg/litegraph/canvas/arrangeForLegacyRender'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import {
   mountedNodeSizeRevision,
-  readMountedNodeSize
+  readMountedNodeSize,
 } from '@comfyorg/graph-state/layout/mountedNodeSizes'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { nodesInRenderOrder } from '@comfyorg/litegraph/canvas/arrangeForLegacyRender'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { watchDebounced } from '@vueuse/core'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import { findViewportPreviewNode } from './viewportPreview'
+import {
+  useCanvasViewportObserver,
+  visibleCanvasViewport,
+} from '@/composables/canvas/visibleCanvasViewport'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 
 export function useViewportPreview({
   canvasElement,
   enabled,
-  nodes
+  nodes,
 }: {
   canvasElement: () => HTMLCanvasElement | null
   enabled: () => boolean
   nodes: () => readonly NodeState[]
 }) {
   const canvasStore = useCanvasStore()
+  const imagePreviewStore = useImagePreviewStore()
   const { camera, screenToCanvas } = useTransformState()
   const viewportRevision = ref(0)
   const layoutRevision = layoutStore.getVersion()
   const nodeFlags = computed(() =>
-    nodes().map(({ id, flags }) => [id, flags.collapsed, flags.ghost])
+    nodes().map(({ id, flags }) => [id, flags.collapsed, flags.ghost]),
   )
-  const preview = shallowRef<{
-    graph: typeof canvasStore.currentGraph
-    id: ReturnType<typeof findViewportPreviewNode>
-  }>()
 
   useCanvasViewportObserver(
     () => (enabled() ? canvasElement() : null),
-    () => viewportRevision.value++
+    () => viewportRevision.value++,
   )
 
   watchDebounced(
@@ -55,12 +51,13 @@ export function useViewportPreview({
         viewportRevision.value,
         camera.x,
         camera.y,
-        camera.z
+        camera.z,
+        imagePreviewStore.budgetImages,
       ],
     () => {
       const { rootGraphId, currentGraph: graph, canvas } = canvasStore
       if (!enabled() || !rootGraphId || !graph || !canvas) {
-        preview.value = undefined
+        imagePreviewStore.clearBudget()
         return
       }
       const [left, top, width, height] = visibleCanvasViewport(canvas)
@@ -85,28 +82,26 @@ export function useViewportPreview({
                 left: x,
                 top: y - LiteGraph.NODE_TITLE_HEIGHT,
                 right: x + width,
-                bottom: y + height
-              }
-            }
+                bottom: y + height,
+              },
+            },
           ]
-        })
+        }),
       ).reverse()
-      preview.value = {
-        graph,
-        id: findViewportPreviewNode(frontToBack, {
-          left: topLeft.x,
-          top: topLeft.y,
-          right: bottomRight.x,
-          bottom: bottomRight.y
-        })
-      }
+      imagePreviewStore.evaluateBudget(frontToBack, {
+        left: topLeft.x,
+        top: topLeft.y,
+        right: bottomRight.x,
+        bottom: bottomRight.y,
+      })
     },
-    { debounce: 150, maxWait: 300, immediate: true }
+    { debounce: 150, maxWait: 300, immediate: true },
   )
 
-  return computed(() =>
-    enabled() && preview.value?.graph === canvasStore.currentGraph
-      ? preview.value.id
-      : undefined
+  watch(
+    () => canvasStore.currentGraph,
+    () => imagePreviewStore.clearBudget(),
+    { flush: 'sync' },
   )
+  onScopeDispose(() => imagePreviewStore.clearBudget())
 }

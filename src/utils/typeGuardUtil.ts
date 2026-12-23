@@ -4,15 +4,15 @@ import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 
 /**
  * Check if an error is an AbortError triggered by `AbortController#abort`
- * when cancelling a request.
+ * when canceling a request.
  */
 export const isAbortError = (
-  err: unknown
+  err: unknown,
 ): err is DOMException & { name: 'AbortError' } =>
   err instanceof DOMException && err.name === 'AbortError'
 
 export const isSubgraph = (
-  item: LGraph | Subgraph | undefined | null
+  item: LGraph | Subgraph | undefined | null,
 ): item is Subgraph => item?.isRootGraph === false
 
 /**
@@ -39,7 +39,7 @@ export const isSlotObject = (obj: unknown): obj is INodeSlot => {
  * ResultItemType is used for asset categorization (input/output/temp)
  */
 export const isResultItemType = (
-  value: string | undefined
+  value: string | undefined,
 ): value is ResultItemType => {
   return value === 'input' || value === 'output' || value === 'temp'
 }

@@ -1,8 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { flatAndCategorizeSelectedItems } from './selectedItems'
 
@@ -81,7 +80,7 @@ describe('flatAndCategorizeSelectedItems', () => {
     const result = flatAndCategorizeSelectedItems([
       testNode1,
       testGroup1,
-      testNode3
+      testNode3,
     ])
 
     expect(result.all).toContain(testNode1)
@@ -113,13 +112,13 @@ describe('flatAndCategorizeSelectedItems', () => {
       pos: [0, 0],
       boundingRect: [0, 0, 100, 100],
       move: vi.fn(),
-      snapToGrid: () => false
+      snapToGrid: () => false,
     }
 
     const result = flatAndCategorizeSelectedItems([
       testNode1,
       unknownItem,
-      testGroup1
+      testGroup1,
     ])
 
     expect(result.nodes).toEqual([testNode1])

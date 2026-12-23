@@ -9,7 +9,7 @@ import type { ChangeTracker } from '@/scripts/changeTracker'
  * The ChangeTracker requires a proper ComfyWorkflowJSON structure
  */
 export function createMockChangeTracker(
-  overrides: Partial<ChangeTracker> = {}
+  overrides: Partial<ChangeTracker> = {},
 ): ChangeTracker {
   const partial = {
     initialState: {
@@ -19,7 +19,7 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     activeState: {
       last_node_id: 0,
@@ -28,7 +28,7 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     undoQueue: [],
     redoQueue: [],
@@ -42,7 +42,7 @@ export function createMockChangeTracker(
     reset: vi.fn(),
     restore: vi.fn(),
     store: vi.fn(),
-    ...overrides
+    ...overrides,
   }
   return partial as Partial<ChangeTracker> as ChangeTracker
 }
@@ -51,13 +51,13 @@ export function createMockChangeTracker(
  * Creates a mock LoadedComfyWorkflow with sensible defaults
  */
 export function createMockLoadedWorkflow(
-  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {}
+  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {},
 ): LoadedComfyWorkflow {
   return fromPartial<LoadedComfyWorkflow>({
     changeTracker: createMockChangeTracker(),
     graph: null,
     adoptGraph: vi.fn(),
     releaseGraph: vi.fn(),
-    ...overrides
+    ...overrides,
   })
 }

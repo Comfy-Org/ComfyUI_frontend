@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { describe, expect, it } from 'vitest'
 
 import { isUuidShapedSubgraphId, zSubgraphId } from './subgraphIdSchema'
 
@@ -13,14 +12,14 @@ const INVALID_STRING_CASES: Array<[label: string, value: string]> = [
   ['hash leftover', '#abc'],
   ['hex but not UUID-shaped', 'abcdef0123456789'],
   ['UUID with leading hash', `#${CANONICAL_UUID}`],
-  ['UUID with whitespace', ` ${CANONICAL_UUID} `]
+  ['UUID with whitespace', ` ${CANONICAL_UUID} `],
 ]
 
 const NON_STRING_CASES: Array<[label: string, value: unknown]> = [
   ['number', 123],
   ['undefined', undefined],
   ['null', null],
-  ['object', { id: 'abc' }]
+  ['object', { id: 'abc' }],
 ]
 
 describe('subgraphIdSchema', () => {

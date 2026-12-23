@@ -1,10 +1,11 @@
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { ITextareaWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { isTextareaInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type {
   InputSpec as InputSpecV2,
-  TextareaInputSpec
+  TextareaInputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 export const useTextareaWidget = (): ComfyWidgetConstructorV2 => {
@@ -23,7 +24,7 @@ export const useTextareaWidget = (): ComfyWidgetConstructorV2 => {
 
     const widget = node.addWidget('textarea', name, defaultValue, () => {}, {
       serialize: true,
-      ...widgetOptions
+      ...widgetOptions,
     }) as ITextareaWidget
 
     return widget

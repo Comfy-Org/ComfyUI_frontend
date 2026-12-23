@@ -1,15 +1,15 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
-
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import {
   addNode,
   createCanvas,
-  selectedTitles
+  selectedTitles,
 } from '@comfyorg/litegraph/__fixtures__/canvasHarness'
 import { LGraph } from '@comfyorg/litegraph/litegraph'
 import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
+
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
@@ -57,13 +57,13 @@ describe('useNodeEventHandlers', () => {
     {
       node: 'a selected node',
       arrange: (canvas, node) => canvas.select(node),
-      raised: false
+      raised: false,
     },
     {
       node: 'an unselected pinned node',
       arrange: (_, node) => node.pin(true),
-      raised: false
-    }
+      raised: false,
+    },
   ])(
     'right click on $node puts it above the other node: $raised',
     async ({ arrange, raised }) => {
@@ -74,7 +74,7 @@ describe('useNodeEventHandlers', () => {
       handlers.handleNodeRightClick(rightClick(), first.id)
 
       expect(zIndexOf(graph, first) > zIndexOf(graph, second)).toBe(raised)
-    }
+    },
   )
 
   it('right click on a selected node keeps the multi-selection', async () => {

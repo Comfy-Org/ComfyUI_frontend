@@ -1,8 +1,7 @@
 import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import { clearGraphSelection, updateGraphSelection } from './selectionAdapter'
-
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 /**
  * Snapshot of the selection store exposed through the legacy
@@ -14,7 +13,7 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 export class SelectedItemsView extends Set<Positionable> {
   constructor(
     items: Iterable<Positionable>,
-    private readonly graph: LGraph | null
+    private readonly graph: LGraph | null,
   ) {
     super()
     for (const item of items) super.add(item)

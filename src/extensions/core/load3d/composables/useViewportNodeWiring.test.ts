@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   createSceneHoverHandlers,
-  useViewportNodeWiring
+  useViewportNodeWiring,
 } from './useViewportNodeWiring'
 import type { WirableWidget } from './useViewportNodeWiring'
 
@@ -59,14 +58,14 @@ describe('useViewportNodeWiring', () => {
     node.onMouseEnter = existingEnter
     const viewport = {
       updateStatusMouseOnNode: vi.fn(),
-      refreshViewport: vi.fn()
+      refreshViewport: vi.fn(),
     }
     const onConnectionsChange = vi.fn()
     const wiring = useViewportNodeWiring()
 
     wiring.wireNode(asGraphNode(node), {
       viewport: () => viewport,
-      onConnectionsChange
+      onConnectionsChange,
     })
     node.onMouseEnter()
     node.onMouseLeave?.()
@@ -102,10 +101,10 @@ describe('createSceneHoverHandlers', () => {
   it('routes scene hover into the current viewport status', () => {
     const viewport = {
       updateStatusMouseOnScene: vi.fn(),
-      refreshViewport: vi.fn()
+      refreshViewport: vi.fn(),
     }
     const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-      () => viewport
+      () => viewport,
     )
 
     handleMouseEnter()
@@ -118,7 +117,7 @@ describe('createSceneHoverHandlers', () => {
 
   it('does nothing without a viewport', () => {
     const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-      () => null
+      () => null,
     )
 
     expect(() => {

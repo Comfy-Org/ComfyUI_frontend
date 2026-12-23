@@ -1,6 +1,7 @@
-import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import type { LGraphCanvas, Rectangle } from '@comfyorg/litegraph/litegraph'
 import { createBounds } from '@comfyorg/litegraph/litegraph'
+
+import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -10,7 +11,7 @@ import type { ComfyExtension } from '@/types/comfy'
  */
 function drawSelectionBorder(
   ctx: CanvasRenderingContext2D,
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ) {
   const selectedItems = canvas.selectedItems
 
@@ -59,7 +60,7 @@ export const selectionBorderExtension: ComfyExtension = {
 
     useApp().canvas.onDrawForeground = function (
       ctx: CanvasRenderingContext2D,
-      visibleArea: Rectangle
+      visibleArea: Rectangle,
     ) {
       // Call original if it exists
       originalDrawForeground?.call(this, ctx, visibleArea)
@@ -67,5 +68,5 @@ export const selectionBorderExtension: ComfyExtension = {
       // Draw our selection border
       drawSelectionBorder(ctx, useApp().canvas)
     }
-  }
+  },
 }

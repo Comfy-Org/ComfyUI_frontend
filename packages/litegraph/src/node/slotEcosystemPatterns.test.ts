@@ -1,7 +1,8 @@
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { LGraph, LGraphNode } from '#/litegraph'
+
 import { NodeInputSlot } from './NodeInputSlot'
 
 function duckInputSlot(): INodeInputSlot {
@@ -27,7 +28,7 @@ function mockCanvasContext() {
     lineTo: vi.fn(),
     rect: vi.fn(),
     arc: vi.fn(),
-    fill: vi.fn()
+    fill: vi.fn(),
   }
 }
 
@@ -83,7 +84,7 @@ describe('ecosystem slot patterns', () => {
       const linkless: Omit<INodeInputSlot, 'link'> = {
         name: 'extra',
         type: 'INT',
-        boundingRect: [0, 0, 0, 0]
+        boundingRect: [0, 0, 0, 0],
       }
       source.inputs.push(linkless)
 
@@ -96,7 +97,7 @@ describe('ecosystem slot patterns', () => {
       const linkless: Omit<INodeInputSlot, 'link'> = {
         name: 'in',
         type: 'INT',
-        boundingRect: [0, 0, 0, 0]
+        boundingRect: [0, 0, 0, 0],
       }
       target.inputs.push(linkless)
       source.connect(0, target, 0)
@@ -118,7 +119,7 @@ describe('ecosystem slot patterns', () => {
       const node = new LGraphNode('n')
 
       expect(() =>
-        node.addOutput('out', 'INT', { links: null, label: 'Out' })
+        node.addOutput('out', 'INT', { links: null, label: 'Out' }),
       ).not.toThrow()
       expect(node.outputs).toHaveLength(1)
       expect(node.outputs[0].label).toBe('Out')

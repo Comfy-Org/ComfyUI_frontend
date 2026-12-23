@@ -1,29 +1,27 @@
+import {
+  ASSERTION_FAILURE_PREFIX,
+  hasRumAssertReporter,
+} from '@comfyorg/shared-frontend-utils/assert'
+import { isRumErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
+import {
+  redactTelemetryUrls,
+  redactTelemetryValues,
+} from '@comfyorg/telemetry/redactTelemetryUrls'
 import type {
   RumActionEvent,
   RumBeforeSend,
   RumErrorEvent,
   RumLongTaskEvent,
-  RumViewEvent
+  RumViewEvent,
 } from '@datadog/browser-rum'
-
-import { isRumErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
-
-import {
-  ASSERTION_FAILURE_PREFIX,
-  hasRumAssertReporter
-} from '@comfyorg/shared-frontend-utils/assert'
 
 import {
   CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
   CUSTOM_NODE_LOAD_ERROR_TYPE,
-  getCustomNodeFailureSignals
+  getCustomNodeFailureSignals,
 } from './customNodeLoadTelemetry'
 import type { TelemetryErrorOrigin } from './errorOrigin'
 import { classifyTelemetryErrorOrigin } from './errorOrigin'
-import {
-  redactTelemetryUrls,
-  redactTelemetryValues
-} from '@comfyorg/telemetry/redactTelemetryUrls'
 
 const FIREBASE_PENDING_PROMISE_ASSERTION =
   'INTERNAL ASSERTION FAILED: Pending promise was never set'
@@ -60,11 +58,12 @@ function hasUnmodifiableUrlMetadata(event: RumErrorEvent): boolean {
     ...(event.error.causes ?? []).flatMap((cause) => [
       cause.type,
       cause.message,
-      cause.stack
-    ])
+      cause.stack,
+    ]),
   ]
   return values.some(
-    (value) => typeof value === 'string' && redactTelemetryUrls(value) !== value
+    (value) =>
+      typeof value === 'string' && redactTelemetryUrls(value) !== value,
   )
 }
 
@@ -82,7 +81,7 @@ function tagRumErrorOrigin(event: RumErrorEvent): void {
 
     event.context = {
       ...event.context,
-      error: { ...errorContext, ...errorOrigin }
+      error: { ...errorContext, ...errorOrigin },
     }
   } catch {
     return
@@ -117,13 +116,13 @@ function redactRumLongTask(event: RumLongTaskEvent): void {
 function redactRumViewPerformance(event: RumViewEvent): void {
   if (event.view.performance?.lcp?.resource_url) {
     event.view.performance.lcp.resource_url = redactTelemetryUrls(
-      event.view.performance.lcp.resource_url
+      event.view.performance.lcp.resource_url,
     )
   }
 }
 
 function getCustomNodeFailureOrigins(
-  context: Record<string, unknown>
+  context: Record<string, unknown>,
 ): TelemetryErrorOrigin[] {
   const failures = context.failures
   if (!Array.isArray(failures)) return []
@@ -134,7 +133,7 @@ function getCustomNodeFailureOrigins(
     return (
       origins.find((origin) => origin.origin === 'extension') ??
       origins.find((origin) => origin.origin === 'first_party') ?? {
-        origin: 'third_party'
+        origin: 'third_party',
       }
     )
   })
@@ -142,7 +141,7 @@ function getCustomNodeFailureOrigins(
 
 function classifyCustomNodeLoadReport(
   context: Record<string, unknown>,
-  stack?: string
+  stack?: string,
 ): TelemetryErrorOrigin {
   if (context[CUSTOM_NODE_FAILURES_TRUNCATED_FIELD] === true) {
     return { origin: 'first_party' }
@@ -151,9 +150,9 @@ function classifyCustomNodeLoadReport(
   const origins = getCustomNodeFailureOrigins(context)
   const extensionOrigin = origins.find(
     (
-      origin
+      origin,
     ): origin is Extract<TelemetryErrorOrigin, { origin: 'extension' }> =>
-      origin.origin === 'extension'
+      origin.origin === 'extension',
   )
 
   if (
@@ -161,7 +160,7 @@ function classifyCustomNodeLoadReport(
     origins.every(
       (origin) =>
         origin.origin === 'extension' &&
-        origin.extension === extensionOrigin.extension
+        origin.extension === extensionOrigin.extension,
     )
   ) {
     return extensionOrigin
@@ -190,7 +189,7 @@ export const rumBeforeSend: RumBeforeSend = (event) => {
     }
     if (event.error.handling_stack) {
       event.error.handling_stack = redactTelemetryUrls(
-        event.error.handling_stack
+        event.error.handling_stack,
       )
     }
     if (event.error.resource?.url) {

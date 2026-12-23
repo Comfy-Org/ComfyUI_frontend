@@ -1,13 +1,13 @@
 import type {
   LoosePositionedRect as PositionableItem,
   Extents as PositionExtents,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 export type { Extents as PositionExtents } from '@comfyorg/shared-frontend-utils/geometry'
 
 export function calculatePositionExtents(
-  items: Iterable<PositionableItem>
+  items: Iterable<PositionableItem>,
 ): PositionExtents | null {
   let minX = Infinity
   let minY = Infinity
@@ -30,7 +30,7 @@ export function calculatePositionExtents(
 
 export function createPositionBounds(
   items: Iterable<PositionableItem>,
-  padding: number
+  padding: number,
 ): ReadOnlyRect | null {
   if (!Number.isFinite(padding)) return null
   const extents = calculatePositionExtents(items)
@@ -40,6 +40,6 @@ export function createPositionBounds(
     minX - padding,
     minY - padding,
     maxX - minX + padding * 2,
-    maxY - minY + padding * 2
+    maxY - minY + padding * 2,
   ]
 }

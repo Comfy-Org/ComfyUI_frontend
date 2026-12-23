@@ -52,14 +52,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 import ErrorGroupList from './ErrorGroupList.vue'
 import { useErrorActions } from './useErrorActions'
@@ -75,7 +75,7 @@ const emit = defineEmits<{
 const ErrorPanelSurveyCta =
   isNightly && !isCloud && !isDesktop
     ? defineAsyncComponent(
-        () => import('@/platform/surveys/ErrorPanelSurveyCta.vue')
+        () => import('@/platform/surveys/ErrorPanelSurveyCta.vue'),
       )
     : undefined
 

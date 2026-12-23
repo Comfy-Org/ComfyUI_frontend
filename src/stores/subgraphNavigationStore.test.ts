@@ -1,10 +1,9 @@
+import type { Subgraph } from '@comfyorg/litegraph/LGraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
 import type * as VueRouter from 'vue-router'
 
-import type { Subgraph } from '@comfyorg/litegraph/LGraph'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -21,7 +20,7 @@ const { routeHash, routerPush, routerReplace, routerHistory } =
       routeHash: ref(''),
       routerPush: vi.fn(),
       routerReplace: vi.fn(),
-      routerHistory: { state: {} }
+      routerHistory: { state: {} },
     }
   })
 
@@ -30,7 +29,7 @@ function createMockSubgraph(id: string, rootGraph = app.rootGraph): Subgraph {
     id,
     rootGraph,
     _nodes: [],
-    nodes: []
+    nodes: [],
   } satisfies MockSubgraph
 
   return fromPartial<Subgraph>(mockSubgraph)
@@ -54,11 +53,11 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       offset: [0, 0],
       state: {
         scale: 1,
-        offset: [0, 0]
-      }
+        offset: [0, 0],
+      },
     },
     setDirty: vi.fn(),
-    setGraph: vi.fn()
+    setGraph: vi.fn(),
   }
 
   const mockGraph = {
@@ -68,7 +67,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     getNodeById: vi.fn(),
     get rootGraph() {
       return mockGraph
-    }
+    },
   }
 
   return {
@@ -77,13 +76,13 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       rootGraph: mockGraph,
       rootGraphOrUndefined: mockGraph,
       canvas: mockCanvas,
-      canvasOrUndefined: mockCanvas
-    }
+      canvasOrUndefined: mockCanvas,
+    },
   }
 })
 
 vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
-  findSubgraphPathById: vi.fn()
+  findSubgraphPathById: vi.fn(),
 }))
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => routeHash }))
 vi.mock<unknown>(import('vue-router'), () => ({
@@ -92,8 +91,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: routerPush,
     replace: routerReplace,
-    options: { history: routerHistory }
-  })
+    options: { history: routerHistory },
+  }),
 }))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
@@ -128,7 +127,7 @@ describe('useSubgraphNavigationStore', () => {
     const mockWorkflow = fromPartial<ComfyWorkflow>({
       path: 'test-workflow.json',
       filename: 'test-workflow.json',
-      changeTracker: null
+      changeTracker: null,
     })
 
     // Set the active workflow (cast to bypass TypeScript check in test)
@@ -143,7 +142,7 @@ describe('useSubgraphNavigationStore', () => {
     // Simulate a change to the workflow's internal state
     // (e.g., changeTracker.activeState being reassigned)
     mockWorkflow.changeTracker = {
-      activeState: {}
+      activeState: {},
     } as typeof mockWorkflow.changeTracker
 
     // The navigation stack should NOT be cleared because the path hasn't changed
@@ -159,12 +158,12 @@ describe('useSubgraphNavigationStore', () => {
 
     const workflow1 = fromPartial<ComfyWorkflow>({
       path: 'workflow1.json',
-      filename: 'workflow1.json'
+      filename: 'workflow1.json',
     })
 
     const workflow2 = fromPartial<ComfyWorkflow>({
       path: 'workflow2.json',
-      filename: 'workflow2.json'
+      filename: 'workflow2.json',
     })
 
     const sub1 = createMockSubgraph('sub-1')
@@ -212,14 +211,14 @@ describe('useSubgraphNavigationStore', () => {
 
     const workflow1 = fromPartial<ComfyWorkflow>({
       path: 'workflow1.json',
-      filename: 'workflow1.json'
+      filename: 'workflow1.json',
     })
 
     const workflow1Subgraph = createMockSubgraph('sub-1')
 
     app.rootGraph.subgraphs.set(workflow1Subgraph.id, workflow1Subgraph)
     vi.mocked(findSubgraphPathById).mockImplementation((_rootGraph, id) =>
-      id === workflow1Subgraph.id ? [workflow1Subgraph.id] : null
+      id === workflow1Subgraph.id ? [workflow1Subgraph.id] : null,
     )
 
     app.canvas.subgraph = workflow1Subgraph
@@ -232,7 +231,7 @@ describe('useSubgraphNavigationStore', () => {
 
     const workflow2 = fromPartial<ComfyWorkflow>({
       path: 'workflow2.json',
-      filename: 'workflow2.json'
+      filename: 'workflow2.json',
     })
 
     app.canvas.subgraph = undefined
@@ -274,7 +273,7 @@ describe('useSubgraphNavigationStore', () => {
 
     const mockWorkflow = fromPartial<ComfyWorkflow>({
       path: 'test-workflow.json',
-      filename: 'test-workflow.json'
+      filename: 'test-workflow.json',
     })
 
     workflowStore.activeWorkflow =
@@ -303,7 +302,7 @@ describe('useSubgraphNavigationStore', () => {
     // First set an active workflow
     const mockWorkflow = fromPartial<ComfyWorkflow>({
       path: 'test-workflow.json',
-      filename: 'test-workflow.json'
+      filename: 'test-workflow.json',
     })
 
     workflowStore.activeWorkflow =
@@ -341,7 +340,7 @@ describe('useSubgraphNavigationStore', () => {
     const nextWorkflow = fromPartial<ComfyWorkflow>({
       path: 'next-workflow.json',
       filename: 'next-workflow.json',
-      activeState: { id: 'next-root' }
+      activeState: { id: 'next-root' },
     })
     workflowStore.attachWorkflow(nextWorkflow, 0)
 
@@ -351,10 +350,10 @@ describe('useSubgraphNavigationStore', () => {
     await nextTick()
 
     expect(routerReplace).toHaveBeenCalledWith(
-      expect.objectContaining({ hash: '#current-root' })
+      expect.objectContaining({ hash: '#current-root' }),
     )
     expect(routerPush).toHaveBeenCalledWith(
-      expect.objectContaining({ hash: '#next-root' })
+      expect.objectContaining({ hash: '#next-root' }),
     )
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })
@@ -386,7 +385,7 @@ describe('useSubgraphNavigationStore', () => {
     const firstUpdate = navigationStore.updateHash()
     await vi.waitFor(() => {
       expect(routerPush).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: '#' + firstId })
+        expect.objectContaining({ hash: '#' + firstId }),
       )
     })
 
@@ -398,7 +397,7 @@ describe('useSubgraphNavigationStore', () => {
     await Promise.all([firstUpdate, secondUpdate])
 
     expect(
-      routerPush.mock.calls.map(([target]) => getRouteTargetHash(target))
+      routerPush.mock.calls.map(([target]) => getRouteTargetHash(target)),
     ).toEqual(['#' + firstId, '#' + secondId])
     expect(routeHash.value).toBe('#' + secondId)
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
@@ -426,7 +425,7 @@ describe('useSubgraphNavigationStore', () => {
     const internalUpdate = navigationStore.updateHash()
     await vi.waitFor(() => {
       expect(routerPush).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: '#next-root' })
+        expect.objectContaining({ hash: '#next-root' }),
       )
     })
 
@@ -434,7 +433,7 @@ describe('useSubgraphNavigationStore', () => {
     routeHash.value = '#' + externalId
 
     await vi.waitFor(() =>
-      expect(app.canvas.setGraph).toHaveBeenCalledWith(externalGraph)
+      expect(app.canvas.setGraph).toHaveBeenCalledWith(externalGraph),
     )
     resolvePush?.()
     await internalUpdate
@@ -464,20 +463,20 @@ describe('useSubgraphNavigationStore', () => {
     const internalUpdate = navigationStore.updateHash()
     await vi.waitFor(() => {
       expect(routerPush).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: '#' + firstId })
+        expect.objectContaining({ hash: '#' + firstId }),
       )
     })
 
     routerHistory.state = {}
     routeHash.value = '#' + secondId
     await vi.waitFor(() =>
-      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(secondGraph)
+      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(secondGraph),
     )
     routerHistory.state = {}
     routeHash.value = '#' + firstId
 
     await vi.waitFor(() =>
-      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(firstGraph)
+      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(firstGraph),
     )
     expect(app.canvas.graph).toBe(firstGraph)
     expect(routeHash.value).toBe('#' + firstId)
@@ -499,7 +498,7 @@ describe('useSubgraphNavigationStore', () => {
       () =>
         new Promise<void>((resolve) => {
           resolvePush = resolve
-        })
+        }),
     )
     vi.mocked(app.canvas.setGraph).mockImplementation((graph) => {
       app.canvas.graph = graph
@@ -510,8 +509,8 @@ describe('useSubgraphNavigationStore', () => {
     const firstUpdate = navigationStore.updateHash()
     await vi.waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: '#' + firstId })
-      )
+        expect.objectContaining({ hash: '#' + firstId }),
+      ),
     )
 
     app.canvas.graph = secondGraph
@@ -537,13 +536,13 @@ describe('useSubgraphNavigationStore', () => {
     })
 
     await expect(navigationStore.navigateToGraph(targetGraph)).resolves.toBe(
-      true
+      true,
     )
 
     expect(app.canvas.setGraph).toHaveBeenCalledWith(targetGraph)
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(routerPush).toHaveBeenCalledWith(
-      expect.objectContaining({ hash: '#' + targetId })
+      expect.objectContaining({ hash: '#' + targetId }),
     )
   })
 
@@ -560,7 +559,7 @@ describe('useSubgraphNavigationStore', () => {
     })
 
     await expect(navigationStore.navigateToGraph(targetGraph)).resolves.toBe(
-      false
+      false,
     )
 
     expect(app.canvas.graph).toBe(originalGraph)
@@ -584,7 +583,7 @@ describe('useSubgraphNavigationStore', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveFirstPush = resolve
-        })
+        }),
     )
 
     const firstNavigation = navigationStore.navigateToGraph(firstGraph)
@@ -603,15 +602,15 @@ describe('useSubgraphNavigationStore', () => {
     const originalGraph = app.canvas.graph
     const staleRoot = fromPartial<typeof app.rootGraph>({
       id: 'stale-root',
-      subgraphs: new Map()
+      subgraphs: new Map(),
     })
     const staleGraph = createMockSubgraph(
       '22222222-2222-4222-8222-222222222222',
-      staleRoot
+      staleRoot,
     )
 
     await expect(navigationStore.navigateToGraph(staleGraph)).resolves.toBe(
-      false
+      false,
     )
 
     expect(app.canvas.graph).toBe(originalGraph)
@@ -625,7 +624,7 @@ describe('useSubgraphNavigationStore', () => {
     const workflowNavigationId = navigationStore.beginWorkflowNavigation()
 
     await expect(navigationStore.navigateToGraph(app.rootGraph)).resolves.toBe(
-      true
+      true,
     )
     navigationStore.endWorkflowNavigation(workflowNavigationId)
     await nextTick()

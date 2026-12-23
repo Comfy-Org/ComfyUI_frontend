@@ -1,5 +1,5 @@
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 interface ResolvedHostWidget {
   node: LGraphNode
@@ -8,7 +8,7 @@ interface ResolvedHostWidget {
 
 export function resolveWidgetFromHostNode(
   hostNode: LGraphNode | undefined,
-  widgetName: string
+  widgetName: string,
 ): ResolvedHostWidget | undefined {
   if (!hostNode) return undefined
 

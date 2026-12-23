@@ -1,8 +1,7 @@
 import type { LGraphNode } from './entityRegistry'
-
-import type { IBaseWidget } from './widgets'
 import type { NodeId } from './nodeId'
 import type { NodeExecutionId } from './nodeIdentification'
+import type { IBaseWidget } from './widgets'
 
 /** Matches interior node-level errors that are not lifted to the host. */
 export interface PromotedWidgetExecutionSource {

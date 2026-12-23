@@ -1,8 +1,8 @@
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
 import { describe, expect, test } from 'vitest'
 
 import { LGraph, LGraphNode } from './litegraph'
-import { TitleMode } from '@comfyorg/graph-model/globalEnums'
-import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
 
 describe('execution order projection', () => {
   test('writes attached node order to the canonical store', () => {
@@ -27,7 +27,7 @@ describe('titleMode in node state', () => {
     graph.add(node)
 
     expect(
-      useNodeDataStore().getGraphNodesFor(graph.id, graph.id)[0]?.titleMode
+      useNodeDataStore().getGraphNodesFor(graph.id, graph.id)[0]?.titleMode,
     ).toBe(TitleMode.NO_TITLE)
   })
 })

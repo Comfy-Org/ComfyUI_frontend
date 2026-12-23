@@ -1,21 +1,27 @@
 <script setup lang="ts">
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  formatNumericWidgetValue,
+  precisionOption,
+  snapSteppedValue,
+} from '@comfyorg/litegraph/utils/numericWidget'
+import { evaluateInput } from '@comfyorg/litegraph/utils/widget'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import { evaluateInput } from '@comfyorg/litegraph/utils/widget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 import WidgetLayoutFieldLabel from './layout/WidgetLayoutFieldLabel.vue'
@@ -32,31 +38,24 @@ const { widgetId, displayLabel, rootClass } = defineProps<{
 const options = computed(() => widgetOptions(widgetId))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 
-function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
-  return new Intl.NumberFormat(locale.value, options).format(value)
-}
-
 const modelValue = defineModel<number>({ default: 0 })
 
 const displayValue = computed(() => {
   const value = modelValue.value
   if ((value as unknown) === '' || !isFinite(value)) return `${value}`
 
-  const options: Intl.NumberFormatOptions = {
-    useGrouping: useGrouping.value
-  }
-  if (precision.value !== undefined) {
-    options.minimumFractionDigits = precision.value
-    options.maximumFractionDigits = precision.value
-  }
-  return formatNumber(value, options)
+  return formatNumericWidgetValue(value, precision.value, {
+    locale: locale.value,
+    useGrouping: useGrouping.value,
+    trimZeros: trimZeros.value,
+  })
 })
 
 const displayGroupSeparator = computed(
   () =>
     new Intl.NumberFormat(locale.value)
       .formatToParts(1111111)
-      .find(({ type }) => type === 'group')?.value
+      .find(({ type }) => type === 'group')?.value,
 )
 
 function parseValue(raw: string): number | undefined {
@@ -84,12 +83,16 @@ const filteredProps = computed(() => {
 
 const disabled = computed(() => options.value.disabled ?? false)
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
+)
 
 const step = useNumberStepCalculation(options, precision)
+
+function snapStep(value: number) {
+  return snapSteppedValue(value, step.value, options.value)
+}
 
 const useGrouping = computed(() => {
   return options.value.useGrouping === true
@@ -115,7 +118,7 @@ const inputAttrs = computed(() => ({
   'aria-valuemin': filteredProps.value.min,
   'aria-valuemax': filteredProps.value.max,
   role: 'spinbutton',
-  tabindex: 0
+  tabindex: 0,
 }))
 </script>
 
@@ -129,6 +132,7 @@ const inputAttrs = computed(() => ({
     :display-value
     :disabled
     :parse-value
+    :snap-step
     :input-attrs
     :class="cn('cursor-ew-resize touch-pan-y', borderStyle, rootClass)"
     @pointerdown.stop

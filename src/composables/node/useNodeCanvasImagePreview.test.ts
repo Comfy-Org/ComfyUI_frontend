@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useNodeCanvasImagePreview } from './useNodeCanvasImagePreview'
 
@@ -14,8 +13,8 @@ vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/useImagePreviewWidget'),
 
   () => ({
-    useImagePreviewWidget: () => imagePreviewWidget
-  })
+    useImagePreviewWidget: () => imagePreviewWidget,
+  }),
 )
 
 describe('useNodeCanvasImagePreview', () => {
@@ -36,7 +35,7 @@ describe('useNodeCanvasImagePreview', () => {
     expect(imagePreviewWidget).toHaveBeenCalledTimes(1)
     expect(imagePreviewWidget).toHaveBeenCalledWith(node, {
       type: 'IMAGE_PREVIEW',
-      name: '$$canvas-image-preview'
+      name: '$$canvas-image-preview',
     })
   })
 

@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { nextTick } from 'vue'
 
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { ComfyExtension } from '@/types/comfy'
 
 export const cameraInfoExtension: ComfyExtension = {
@@ -13,5 +13,5 @@ export const cameraInfoExtension: ComfyExtension = {
     node.setSize([Math.max(oldWidth, 360), Math.max(oldHeight, 480)])
 
     await nextTick()
-  }
+  },
 }

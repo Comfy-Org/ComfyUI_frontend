@@ -29,11 +29,10 @@ See `docs/WIDGET_SERIALIZATION.md` for the distinction between `widget.serialize
 **CRITICAL**: Always import from the barrel export for subgraph code:
 
 ```typescript
-// ✅ Correct - barrel import
-import { LGraph, Subgraph, SubgraphNode } from '#/litegraph'
-
 // ❌ Wrong - causes circular dependency
 import { LGraph } from '#/LGraph'
+// ✅ Correct - barrel import
+import { LGraph, Subgraph, SubgraphNode } from '#/litegraph'
 ```
 
 **Root cause**: `LGraph` ↔ `Subgraph` circular dependency (Subgraph extends LGraph, LGraph creates Subgraph instances).
@@ -47,7 +46,7 @@ import { LGraph } from '#/LGraph'
 ```typescript
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from './__fixtures__/subgraphHelpers'
 
 function createTestSetup() {

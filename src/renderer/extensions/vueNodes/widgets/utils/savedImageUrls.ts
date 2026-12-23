@@ -1,6 +1,6 @@
+import { zResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { z } from 'zod'
 
-import { zResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 

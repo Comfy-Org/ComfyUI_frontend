@@ -1,13 +1,13 @@
-import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+
+import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
-import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
-
-import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import { createTargetAwareAgentNavigation } from '@/workbench/extensions/agent/services/agent/targetAwareAgentNavigation'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 export function useAgentTargetNavigation() {
   const bindingStore = useAgentWorkflowTabBindingStore()
@@ -31,6 +31,6 @@ export function useAgentTargetNavigation() {
         ? (getNodeByLocatorId(rootGraph, locatorId) ?? undefined)
         : undefined
     },
-    focus: focusNodeInstance
+    focus: focusNodeInstance,
   })
 }

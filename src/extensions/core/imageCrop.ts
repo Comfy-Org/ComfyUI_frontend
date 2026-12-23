@@ -1,4 +1,5 @@
 import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+
 import type { ComfyExtension } from '@/types/comfy'
 
 export const imageCropExtension: ComfyExtension = {
@@ -10,5 +11,5 @@ export const imageCropExtension: ComfyExtension = {
     node.hideOutputImages = true
     const [oldWidth, oldHeight] = node.size
     node.setSize([Math.max(oldWidth, 300), Math.max(oldHeight, 450)])
-  }
+  },
 }

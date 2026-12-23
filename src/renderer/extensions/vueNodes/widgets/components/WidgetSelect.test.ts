@@ -1,21 +1,30 @@
-import { getActivePinia } from 'pinia'
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { createNodeState } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { render, screen, fireEvent, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { assetService } from '@/platform/assets/services/assetService'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
 import { app } from '@/scripts/app'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
 import { addControlledWidget } from './controlledWidgetFixture'
 import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 vi.mock(import('@/platform/assets/services/assetService'), { spy: true })
@@ -32,21 +41,21 @@ const WidgetSelectDropdownStub = defineComponent({
     uploadFolder: { type: String, default: '' },
     uploadSubfolder: { type: String, default: '' },
     isAssetMode: { type: Boolean, default: false },
-    defaultLayoutMode: { type: String, default: '' }
+    defaultLayoutMode: { type: String, default: '' },
   },
   template:
-    '<div data-testid="widget-select-dropdown" :data-node-type="nodeType" :data-asset-kind="assetKind" :data-allow-upload="String(allowUpload)" :data-upload-folder="uploadFolder" :data-upload-subfolder="uploadSubfolder || \'\'" />'
+    '<div data-testid="widget-select-dropdown" :data-node-type="nodeType" :data-asset-kind="assetKind" :data-allow-upload="String(allowUpload)" :data-upload-folder="uploadFolder" :data-upload-subfolder="uploadSubfolder || \'\'" />',
 })
 
 const WidgetSelectDefaultStub = defineComponent({
   name: 'WidgetSelectDefault',
   props: {
     widgetId: { type: String, required: true },
-    modelValue: { type: String, default: undefined }
+    modelValue: { type: String, default: undefined },
   },
   emits: ['update:modelValue'],
   template:
-    '<div data-testid="widget-select-default"><input data-testid="select-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /></div>'
+    '<div data-testid="widget-select-default"><input data-testid="select-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /></div>',
 })
 
 const globalConfig = {
@@ -56,42 +65,90 @@ const globalConfig = {
     WidgetWithControl: {
       props: { widgetId: String, component: Object },
       template:
-        '<div data-testid="widget-with-control" :data-widget-id="widgetId"><component :is="component" :widget-id="widgetId" /></div>'
-    }
-  }
+        '<div data-testid="widget-with-control" :data-widget-id="widgetId"><component :is="component" :widget-id="widgetId" /></div>',
+    },
+  },
 }
 
 it.for([
   {
     name: 'model',
-    eligible: true,
     value: 'studio/model.safetensors',
-    expected: 'model.safetensors'
+    expected: 'model.safetensors',
   },
   {
     name: 'schedule',
-    eligible: false,
     value: 'schedule/custom',
-    expected: 'schedule/custom'
-  }
-])('summarizes $name', ({ name, eligible, value, expected }) => {
-  vi.mocked(assetService.isAssetBrowserEligible).mockReturnValue(eligible)
+    expected: 'schedule/custom',
+  },
+])('summarizes $name', ({ name, value, expected }) => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, widgetName) =>
+      nodeType === 'ModelLoader' && widgetName === 'model',
+  )
   render(WidgetSelect, {
     props: {
       widgetId: registerTestWidget({
         name,
         type: 'combo',
         value,
-        options: { values: [value] }
+        options: { values: [value] },
       }),
       nodeType: 'ModelLoader',
-      modelValue: value
+      modelValue: value,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+})
+
+it('summarizes a model widget promoted from a subgraph by its interior node', () => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, name) =>
+      nodeType === 'CheckpointLoaderSimple' && name === 'ckpt_name',
+  )
+  const value = 'studio/model.safetensors'
+  const sourceWidgetId = registerTestWidget({
+    name: 'ckpt_name',
+    nodeId: toNodeId(2),
+    type: 'combo',
+    value,
+    options: { values: [value] },
+  })
+  const { graphId } = parseWidgetId(sourceWidgetId)
+  useNodeDataStore().registerNode(
+    {
+      rootGraphId: toRootGraphId(graphId),
+      owningGraphId: toOwningGraphId(graphId),
+    },
+    createNodeState({
+      id: toNodeId(2),
+      graphId,
+      type: 'CheckpointLoaderSimple',
+    }),
+  )
+
+  render(WidgetSelect, {
+    props: {
+      widgetId: registerTestWidget(
+        {
+          name: 'checkpoint',
+          type: 'combo',
+          value,
+          options: { values: [value] },
+        },
+        { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } },
+      ),
+      modelValue: value,
+    },
+    global: { plugins: [i18n] },
+  })
+
+  expect(screen.getByRole('combobox').textContent.trim()).toBe(
+    'model.safetensors',
+  )
 })
 
 describe('WidgetSelect Value Binding', () => {
@@ -103,7 +160,7 @@ describe('WidgetSelect Value Binding', () => {
   const createSelectWidget = (
     value: string = 'option1',
     options: SelectWidgetOptions = {},
-    spec?: ComboInputSpec
+    spec?: ComboInputSpec,
   ) =>
     registerTestWidget(
       {
@@ -112,16 +169,16 @@ describe('WidgetSelect Value Binding', () => {
         type: 'combo',
         options: {
           values: ['option1', 'option2', 'option3'],
-          ...options
-        }
+          ...options,
+        },
       },
-      { spec }
+      { spec },
     )
 
   const renderComponent = (
     widgetId: WidgetId,
     modelValue: string | undefined,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) => {
     const onModelUpdate = vi.fn()
     render(WidgetSelect, {
@@ -129,9 +186,9 @@ describe('WidgetSelect Value Binding', () => {
         widgetId,
         modelValue,
         'onUpdate:modelValue': onModelUpdate,
-        ...extraProps
+        ...extraProps,
       },
-      global: { ...globalConfig, plugins: [getActivePinia()!, i18n] }
+      global: { ...globalConfig, plugins: [getActivePinia()!, i18n] },
     })
     return onModelUpdate
   }
@@ -153,7 +210,7 @@ describe('WidgetSelect Value Binding', () => {
       const { graph, widgetId } = addControlledWidget({
         type: 'combo',
         value: 'option1',
-        options: { values: ['option1', 'option2'] }
+        options: { values: ['option1', 'option2'] },
       })
       vi.mocked(app).rootGraph = graph
       renderComponent(widgetId, 'option1')
@@ -161,7 +218,7 @@ describe('WidgetSelect Value Binding', () => {
       const wrapper = screen.getByTestId('widget-with-control')
       expect(wrapper).toHaveAttribute('data-widget-id', widgetId)
       expect(
-        within(wrapper).getByTestId('widget-select-default')
+        within(wrapper).getByTestId('widget-select-default'),
       ).toBeInTheDocument()
       expect(screen.getAllByTestId('widget-select-default')).toHaveLength(1)
     })
@@ -173,7 +230,7 @@ describe('WidgetSelect Value Binding', () => {
 
       const widget = createSelectWidget('test.safetensors')
       renderComponent(widget, 'test.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       })
 
       expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
@@ -184,7 +241,7 @@ describe('WidgetSelect Value Binding', () => {
 
       const widget = createSelectWidget('test.safetensors')
       renderComponent(widget, 'test.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       })
 
       expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
@@ -196,14 +253,14 @@ describe('WidgetSelect Value Binding', () => {
       const spec: ComboInputSpec = {
         type: 'COMBO',
         name: 'test_select',
-        image_upload: true
+        image_upload: true,
       }
       const widget = createSelectWidget('option1', {}, spec)
       renderComponent(widget, 'option1')
 
       expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('widget-select-default')
+        screen.queryByTestId('widget-select-default'),
       ).not.toBeInTheDocument()
     })
 
@@ -211,7 +268,7 @@ describe('WidgetSelect Value Binding', () => {
       const spec: ComboInputSpec = {
         type: 'COMBO',
         name: 'test_select',
-        audio_upload: true
+        audio_upload: true,
       }
       const widget = createSelectWidget('clip.wav', {}, spec)
       renderComponent(widget, 'clip.wav')
@@ -224,7 +281,7 @@ describe('WidgetSelect Value Binding', () => {
         type: 'COMBO',
         name: 'model_file',
         mesh_upload: true,
-        upload_subfolder: '3d'
+        upload_subfolder: '3d',
       }
       const widget = createSelectWidget('model.glb', {}, spec)
       renderComponent(widget, 'model.glb')
@@ -234,13 +291,13 @@ describe('WidgetSelect Value Binding', () => {
 
     it('keeps default select when no spec or media hints are present', () => {
       const widget = createSelectWidget('plain', {
-        values: ['plain', 'text']
+        values: ['plain', 'text'],
       })
       renderComponent(widget, 'plain')
 
       expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('widget-select-dropdown')
+        screen.queryByTestId('widget-select-dropdown'),
       ).not.toBeInTheDocument()
     })
   })

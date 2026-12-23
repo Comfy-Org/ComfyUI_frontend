@@ -1,3 +1,5 @@
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 /**
  * Spatial Index Manager
  *
@@ -5,10 +7,8 @@
  * Uses QuadTree for fast spatial lookups with caching for performance.
  */
 import { PERFORMANCE_CONFIG, QUADTREE_CONFIG } from './constants'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from './types'
-
 import { QuadTree } from './QuadTree'
+import type { NodeId } from './types'
 
 /**
  * Cache entry for spatial queries
@@ -31,8 +31,8 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
       bounds ?? QUADTREE_CONFIG.DEFAULT_BOUNDS,
       {
         maxDepth: QUADTREE_CONFIG.MAX_DEPTH,
-        maxItemsPerNode: QUADTREE_CONFIG.MAX_ITEMS_PER_NODE
-      }
+        maxItemsPerNode: QUADTREE_CONFIG.MAX_ITEMS_PER_NODE,
+      },
     )
     this.queryCache = new Map()
   }
@@ -121,7 +121,7 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
     return {
       quadTreeInfo: this.quadTree.getDebugInfo(),
       cacheSize: this.cacheSize,
-      cacheEntries: this.queryCache.size
+      cacheEntries: this.queryCache.size,
     }
   }
 
@@ -147,7 +147,7 @@ export class SpatialIndexManager<TId extends string | number = NodeId> {
 
     this.queryCache.set(key, {
       result,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
     this.cacheSize++
   }

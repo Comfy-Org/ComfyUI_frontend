@@ -1,10 +1,9 @@
-import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-utils/geometry'
-import { clamp } from 'es-toolkit'
-
 import {
   DEFAULT_MAX_SCALE,
-  DEFAULT_MIN_SCALE
+  DEFAULT_MIN_SCALE,
 } from '@comfyorg/litegraph/DragAndScale'
+import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-utils/geometry'
+import { clamp } from 'es-toolkit'
 
 interface CameraScaleRange {
   readonly minScale: number
@@ -13,12 +12,12 @@ interface CameraScaleRange {
 
 const defaultScaleRange: CameraScaleRange = {
   minScale: DEFAULT_MIN_SCALE,
-  maxScale: DEFAULT_MAX_SCALE
+  maxScale: DEFAULT_MAX_SCALE,
 }
 
 export function normalizeCameraState(
   value: unknown,
-  { minScale, maxScale }: CameraScaleRange = defaultScaleRange
+  { minScale, maxScale }: CameraScaleRange = defaultScaleRange,
 ): DragAndScaleState | null {
   if (
     !value ||
@@ -44,7 +43,7 @@ export function normalizeCameraState(
   ) {
     return {
       offset: [value.offset[0], value.offset[1]],
-      scale: clamp(value.scale, minScale, maxScale)
+      scale: clamp(value.scale, minScale, maxScale),
     }
   }
 

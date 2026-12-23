@@ -1,4 +1,5 @@
 import { resolve } from 'path'
+
 import { defineConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 
@@ -10,10 +11,10 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/types/index.ts'),
       name: 'comfyui-frontend-types',
       formats: ['es'],
-      fileName: 'index'
+      fileName: 'index',
     },
     copyPublicDir: false,
-    minify: false
+    minify: false,
   },
 
   plugins: [
@@ -25,13 +26,13 @@ export default defineConfig({
       aliases: [
         {
           find: /^#\/(.*)$/,
-          replacement: resolve(__dirname, 'packages/litegraph/src/$1')
-        }
+          replacement: resolve(__dirname, 'packages/litegraph/src/$1'),
+        },
       ],
       beforeWriteFile: createLitegraphDeclarationTransform(
         resolve(__dirname, 'packages/litegraph/src'),
-        resolve(__dirname, 'packages/graph-model/src')
-      )
-    })
-  ]
+        resolve(__dirname, 'packages/graph-model/src'),
+      ),
+    }),
+  ],
 })

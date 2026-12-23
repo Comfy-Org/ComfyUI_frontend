@@ -20,7 +20,6 @@
         <div
           :data-testid="row.testId"
           :data-widget-name="row.widget.name"
-          :data-autogrow-group="row.autogrowGroup"
           :data-part="row.part"
           :data-widget-type="row.widget.type"
           :data-linked="row.linked"
@@ -32,7 +31,6 @@
               row.flexClass,
               rowSpacingClass(row.showsControl),
               rowEdgeClass(sectionIndex, rowIndex),
-              row.highlightClass
             )
           "
         >
@@ -49,13 +47,12 @@
                 label: row.widget.label,
                 type: row.widget.slotMetadata.type,
                 shape: row.widget.slotMetadata.shape,
-                boundingRect: [0, 0, 0, 0]
+                boundingRect: [0, 0, 0, 0],
               }"
               :node-id
               :has-error="row.widget.hasError"
               :index="row.widget.slotMetadata.index"
               :connected="row.widget.slotMetadata.linked"
-              :compatible="row.inHoveredGroup"
               :socketless="row.widget.spec?.socketless"
               :standalone="row.standalone"
               :dot-only="row.showsControl"
@@ -97,9 +94,9 @@
               $t(
                 'g.resizeWidgetHeight',
                 {
-                  name: row.widget.label || row.widget.name
+                  name: row.widget.label || row.widget.name,
                 },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             :min-height="row.floorHeight"
@@ -112,6 +109,10 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useResizeObserver } from '@vueuse/core'
 import {
   computed,
   inject,
@@ -121,30 +122,20 @@ import {
   provide,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import type { FunctionalComponent } from 'vue'
 
-import { useResizeObserver } from '@vueuse/core'
-
-import { LiteGraph } from '@comfyorg/litegraph/litegraph'
-import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
-import {
-  autogrowIoInputDragType,
-  hoveredAutogrowGroup
-} from '@comfyorg/litegraph/canvas/autogrowGroupDropState'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,
-  userHeightTrack
+  userHeightTrack,
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
@@ -173,14 +164,14 @@ function rowEdgeClass(sectionIndex: number, rowIndex: number) {
     sectionIndex === 0 && rowIndex === 0 && 'mt-0',
     sectionIndex === lastSection &&
       rowIndex === sections.value[lastSection].rows.length - 1 &&
-      'mb-0'
+      'mb-0',
   )
 }
 
 function rowSizing(
   name: string,
   growable: boolean,
-  sizing: WidgetGridItem['sizing']
+  sizing: WidgetGridItem['sizing'],
 ) {
   const minHeight = sizing ? `${minRowHeight(sizing)}px` : undefined
   if (!growable)
@@ -191,7 +182,7 @@ function rowSizing(
       fills: false,
       flexClass: 'flex-none',
       style: { minHeight },
-      controlClass: 'grid min-w-0 grid-cols-1 self-center'
+      controlClass: 'grid min-w-0 grid-cols-1 self-center',
     }
   const maxHeight = sizing?.kind === 'growable' ? sizing.maxHeight : undefined
   const userHeight = growableRegions?.heightOf(name)
@@ -207,10 +198,10 @@ function rowSizing(
     style: fills
       ? {
           minHeight,
-          maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px`
+          maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px`,
         }
       : { minHeight, gridTemplateRows: userHeightTrack(userHeight) },
-    controlClass: 'grid min-w-0 grid-cols-1'
+    controlClass: 'grid min-w-0 grid-cols-1',
   }
 }
 
@@ -220,7 +211,7 @@ const {
   canSelectInputs = false,
   nodeId,
   nodeTitle,
-  syncLayout = true
+  syncLayout = true,
 } = defineProps<{
   processedWidgets: WidgetGridItem[]
   nodeType: string
@@ -232,30 +223,11 @@ const {
 
 const body =
   syncLayout && nodeId ? inject(vueNodeBodyKey, undefined) : undefined
-const hoveredGroupName = computed(() => {
-  const hovered = hoveredAutogrowGroup.value
-  return hovered && hovered.nodeId === nodeId ? hovered.groupName : undefined
-})
-
-function revealedAutogrowGroup(widget: WidgetGridItem) {
-  const slot = widget.slotMetadata
-  if (widget.inputRole !== 'autogrowGroup' || !slot) return undefined
-  const dragType = autogrowIoInputDragType.value
-  const accepts =
-    dragType !== undefined && LiteGraph.isValidConnection(dragType, slot.type)
-  return slot.linked || accepts ? widget.name : undefined
-}
-
-function isInHoveredGroup(name: string) {
-  const group = hoveredGroupName.value
-  return !!group && (name === group || name.startsWith(`${group}.`))
-}
-
 const socketRow = {
   showsControl: false,
   part: 'socket-row',
   testId: undefined,
-  slotClass: 'col-span-full'
+  slotClass: 'col-span-full',
 }
 const rowKinds = {
   control: {
@@ -264,22 +236,21 @@ const rowKinds = {
     standalone: false,
     testId: 'node-widget',
     slotClass:
-      'h-(--node-widget-height) min-h-full w-3 **:data-[part=slot-dot]:after:inset-[0_-6px_0_-9px] **:data-[part=slot-dot]:after:w-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 has-[.lg-slot--compatible,.lg-slot--connected]:opacity-100'
+      'h-(--node-widget-height) min-h-full w-3 **:data-[part=slot-dot]:after:inset-[0_-6px_0_-9px] **:data-[part=slot-dot]:after:w-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 has-[.lg-slot--compatible,.lg-slot--connected]:opacity-100',
   },
   socket: { ...socketRow, standalone: true },
-  convertedSocket: { ...socketRow, standalone: false }
+  convertedSocket: { ...socketRow, standalone: false },
 }
 
-function rowKind(widget: WidgetGridItem, autogrowGroup?: string) {
+function rowKind(widget: WidgetGridItem) {
   const { slotMetadata, suppressedByConnection } = widget
   if (isConvertedWidgetType(widget.type)) {
     if (!slotMetadata) return undefined
-    return suppressedByConnection ? 'socket' : 'convertedSocket'
+    if (suppressedByConnection) return 'socket'
+    return widget.visible ? 'convertedSocket' : undefined
   }
-  if (widget.visible)
-    return widget.inputRole === 'socket' ? 'socket' : 'control'
-  const revealed = suppressedByConnection || autogrowGroup
-  return revealed && slotMetadata ? 'socket' : undefined
+  if (widget.visible) return 'control'
+  return suppressedByConnection && slotMetadata ? 'socket' : undefined
 }
 
 type RawRow = (typeof rawRows.value)[number]
@@ -298,7 +269,7 @@ function bodyItem(row: RawRow): BodyItem {
     input,
     growable: fillsSpace(row),
     sizing: row.sizing,
-    userHeight: row.userHeight
+    userHeight: row.userHeight,
   }
 }
 
@@ -313,7 +284,7 @@ function contentKeys(key: string, measure: ReturnType<typeof measureOf>) {
     key,
     measure,
     rowContentKey: measure === 'row' ? key : undefined,
-    controlContentKey: measure === 'control' ? key : undefined
+    controlContentKey: measure === 'control' ? key : undefined,
   }
 }
 
@@ -334,12 +305,12 @@ function placed(row: RawRow) {
     controlClass:
       row.growable || row.widget.vueComponent === WidgetLegacy
         ? 'grid min-w-0 grid-cols-1'
-        : 'grid min-w-0 grid-cols-1 self-center'
+        : 'grid min-w-0 grid-cols-1 self-center',
   }
 }
 
 const renderedRows = computed(() =>
-  fillWithLastLegacyRow(rawRows.value).map(placed)
+  fillWithLastLegacyRow(rawRows.value).map(placed),
 )
 
 function widgetItems() {
@@ -364,19 +335,17 @@ function fillWithLastLegacyRow(rows: typeof rawRows.value) {
     {
       ...last,
       flexClass: 'grow shrink-0',
-      controlClass: 'grid min-w-0 grid-cols-1'
-    }
+      controlClass: 'grid min-w-0 grid-cols-1',
+    },
   ]
 }
 
 const rawRows = computed(() =>
   processedWidgets.flatMap((widget) => {
-    const autogrowGroup = revealedAutogrowGroup(widget)
-    const kind = rowKind(widget, autogrowGroup)
+    const kind = rowKind(widget)
     if (!kind) return []
     const { showsControl } = rowKinds[kind]
     const sizing = showsControl ? widget.sizing : undefined
-    const inHoveredGroup = isInHoveredGroup(widget.name)
     return [
       {
         ...rowKinds[kind],
@@ -386,20 +355,17 @@ const rawRows = computed(() =>
         ...rowSizing(
           widget.name,
           showsControl && shouldExpand(widget.type, sizing),
-          sizing
+          sizing,
         ),
-        autogrowGroup,
-        inHoveredGroup,
-        highlightClass: inHoveredGroup && 'rounded-sm ring-1 ring-primary'
-      }
+      },
     ]
-  })
+  }),
 )
 
 function shortFieldLabel(
   widget: WidgetGridItem,
   groupName: string,
-  groupLabel?: string
+  groupLabel?: string,
 ) {
   const field =
     widget.spec?.display_name ?? widget.name.slice(groupName.length + 1)
@@ -424,7 +390,7 @@ const sections = computed(() => {
         name,
         label,
         role: label ? 'group' : undefined,
-        rows: [row]
+        rows: [row],
       })
       continue
     }
@@ -433,13 +399,13 @@ const sections = computed(() => {
       result.push({
         key: row.widget.renderKey,
         element: SectionContents,
-        rows: [row]
+        rows: [row],
       })
       continue
     }
     section.rows.push({
       ...row,
-      displayLabel: shortFieldLabel(row.widget, section.name, section.label)
+      displayLabel: shortFieldLabel(row.widget, section.name, section.label),
     })
   }
   return result
@@ -449,17 +415,17 @@ async function restoreRowFocus(name: string) {
   const group = name.slice(0, name.lastIndexOf('.'))
   await nextTick()
   const remaining = sections.value.filter((section) =>
-    section.name?.startsWith(`${group}.`)
+    section.name?.startsWith(`${group}.`),
   )
   const candidates = [
     name,
     ...remaining.map((section) => section.name).reverse(),
-    `${group}.$add`
+    `${group}.$add`,
   ]
   for (const candidate of candidates) {
     if (!candidate) continue
     const button = grid.value?.querySelector<HTMLButtonElement>(
-      `[data-widget-name="${CSS.escape(candidate)}"] button:not(:disabled)`
+      `[data-widget-name="${CSS.escape(candidate)}"] button:not(:disabled)`,
     )
     if (button) {
       button.focus()
@@ -469,11 +435,11 @@ async function restoreRowFocus(name: string) {
 }
 
 const expands = computed(
-  () => renderedRows.value.some((row) => row.fills) || undefined
+  () => renderedRows.value.some((row) => row.fills) || undefined,
 )
 
 const layoutKey = computed(() =>
-  renderedRows.value.map(({ key, measure }) => `${key}:${measure}`).join('|')
+  renderedRows.value.map(({ key, measure }) => `${key}:${measure}`).join('|'),
 )
 
 const measured = shallowRef<HTMLElement[]>([])

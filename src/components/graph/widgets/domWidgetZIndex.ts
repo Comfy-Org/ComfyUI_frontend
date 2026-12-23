@@ -2,7 +2,7 @@ import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 
 export function getDomWidgetZIndex(
   node: LGraphNode,
-  currentGraph: LGraphNode['graph'] | undefined
+  currentGraph: LGraphNode['graph'] | undefined,
 ): number {
   if (!currentGraph) return node.order
 

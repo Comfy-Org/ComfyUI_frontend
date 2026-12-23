@@ -1,7 +1,8 @@
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphGroup, LGraphNode } from '#/litegraph'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
+
 import { getDraggedItems } from './collections'
 
 class TestNode extends LGraphNode {
@@ -24,9 +25,9 @@ describe('getDraggedItems', () => {
     group._bounding.set([0, 0, 500, 500])
     graph.add(group)
 
-    // Give the nodes an explicit size so their bounding-box centres are
+    // Give the nodes an explicit size so their bounding-box centers are
     // deterministically inside the group's bounds — recomputeInsideNodes()
-    // selects by centre point, not by pos alone.
+    // selects by center point, not by pos alone.
     nodeA = new TestNode()
     nodeA.pos = [50, 50]
     nodeA.size = [100, 100]

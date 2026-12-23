@@ -1,5 +1,6 @@
-import { useApp } from '@/scripts/appInstance'
 import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
+
+import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 
 export const layerEditorExtension: ComfyExtension = {
@@ -17,7 +18,7 @@ export const layerEditorExtension: ComfyExtension = {
         const { useLayerEditor } =
           await import('@/renderer/extensions/layerEditor/composables/useLayerEditor')
         useLayerEditor().openLayerEditor(selectedNode)
-      }
-    }
-  ]
+      },
+    },
+  ],
 }

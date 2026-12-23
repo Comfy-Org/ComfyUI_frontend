@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useVideoEditWidget } from './useVideoEditWidget'
 
@@ -11,13 +10,13 @@ function createNode(widgetType = 'videoedit') {
       name: string,
       value: unknown,
       _cb: unknown,
-      options: unknown
+      options: unknown,
     ) => ({
       type: widgetType === 'videoedit' ? type : widgetType,
       name,
       value,
-      options
-    })
+      options,
+    }),
   )
   return { node: { addWidget } as unknown as LGraphNode, addWidget }
 }
@@ -33,12 +32,12 @@ describe('useVideoEditWidget', () => {
     expect(name).toBe('edit')
     expect(value).toEqual({
       trim: { start_time: 0, duration: 0 },
-      crop: { x: 0, y: 0, width: 0, height: 0 }
+      crop: { x: 0, y: 0, width: 0, height: 0 },
     })
     expect(options).toMatchObject({
       features: ['trim', 'crop'],
       serialize: true,
-      hideInPanel: true
+      hideInPanel: true,
     })
   })
 
@@ -48,7 +47,7 @@ describe('useVideoEditWidget', () => {
     useVideoEditWidget()(node, {
       type: 'VIDEO_EDIT',
       name: 'trim',
-      features: ['trim']
+      features: ['trim'],
     })
 
     const [, , value, , options] = addWidget.mock.calls[0]
@@ -62,7 +61,7 @@ describe('useVideoEditWidget', () => {
     useVideoEditWidget()(node, {
       type: 'VIDEO_EDIT',
       name: 'edit',
-      default: { trim: { start_time: 1.5, duration: 2 } }
+      default: { trim: { start_time: 1.5, duration: 2 } },
     })
 
     const [, , value] = addWidget.mock.calls[0]
@@ -73,7 +72,7 @@ describe('useVideoEditWidget', () => {
     const { node } = createNode('number')
 
     expect(() =>
-      useVideoEditWidget()(node, { type: 'VIDEO_EDIT', name: 'edit' })
+      useVideoEditWidget()(node, { type: 'VIDEO_EDIT', name: 'edit' }),
     ).toThrow('Unexpected widget type')
   })
 })

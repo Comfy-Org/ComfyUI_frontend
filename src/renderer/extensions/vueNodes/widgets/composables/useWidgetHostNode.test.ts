@@ -1,13 +1,13 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, ref } from 'vue'
-
-import { LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, ref } from 'vue'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
 
 import { useWidgetHostNode } from './useWidgetHostNode'
 
@@ -45,7 +45,7 @@ describe('useWidgetHostNode', () => {
 
     const node = scopedOwner(
       canvasNode.id,
-      createNodeLocatorId(null, locatedNode.id)
+      createNodeLocatorId(null, locatedNode.id),
     )
 
     expect(node.value).toBe(locatedNode)

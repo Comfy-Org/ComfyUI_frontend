@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { legacyMenuCompat } from '@comfyorg/litegraph/contextMenuCompat'
 import type {
   IContextMenuValue,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/litegraph/litegraph'
 import { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, vi } from 'vitest'
 
 /**
  * Test that demonstrates the extension name appearing in deprecation warnings

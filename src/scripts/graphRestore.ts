@@ -1,7 +1,7 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { LGraph } from '@comfyorg/litegraph/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 /** A workflow's own graph after an undo/redo restore, with its serialized state before and after. */
@@ -28,7 +28,7 @@ export function emitGraphRestored(restore: GraphRestore): void {
     } catch (error) {
       reportError(error, {
         surface: 'graph',
-        errorType: 'error_notifying_graph_restore_listener'
+        errorType: 'error_notifying_graph_restore_listener',
       })
     }
   }

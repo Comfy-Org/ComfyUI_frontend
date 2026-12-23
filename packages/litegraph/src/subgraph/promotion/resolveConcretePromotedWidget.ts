@@ -1,21 +1,20 @@
 import type {
   LGraphNode,
   SubgraphNode,
-  SubgraphInput
+  SubgraphInput,
 } from '@comfyorg/graph-model/entityRegistry'
-import type {
-  PromotedWidgetExecutionSource,
-  ResolvedPromotedWidget
-} from '@comfyorg/graph-model/promotedWidgetTypes'
-import { resolveSubgraphInputTarget } from './resolveSubgraphInputTarget'
-
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type {
+  PromotedWidgetExecutionSource,
+  ResolvedPromotedWidget,
+} from '@comfyorg/graph-model/promotedWidgetTypes'
 
 import { hasPromotedWidgetTarget } from './hasPromotedWidgetTarget'
+import { resolveSubgraphInputTarget } from './resolveSubgraphInputTarget'
 
 type PromotedWidgetResolutionFailure =
   | 'invalid-host'
@@ -38,7 +37,7 @@ function isNodeActive(node: LGraphNode): boolean {
 
 export function resolveActivePromotedWidgetConsumers(
   hostNode: LGraphNode,
-  inputName: string
+  inputName: string,
 ): ResolvedPromotedWidget[] {
   if (!hostNode.isSubgraphNode()) return []
 
@@ -54,7 +53,7 @@ export function resolveActivePromotedWidgetConsumers(
     const { host, inputName, nodePath, visited } = entry
     if (nodePath.length >= MAX_PROMOTED_WIDGET_CHAIN_DEPTH) continue
     const input = host.subgraph.inputNode.slots.find(
-      (slot) => slot.name === inputName
+      (slot) => slot.name === inputName,
     )
     if (!input || visited.has(input)) continue
     const nextVisited = new Set(visited).add(input)
@@ -72,7 +71,7 @@ export function resolveActivePromotedWidgetConsumers(
             host: inputNode,
             inputName: targetInput.name,
             nodePath: nextPath,
-            visited: nextVisited
+            visited: nextVisited,
           })
         }
         continue
@@ -89,12 +88,12 @@ export function resolveActivePromotedWidgetConsumers(
 
 export function buildPromotedWidgetExecutionSources(
   executionId: NodeExecutionId,
-  consumers: readonly ResolvedPromotedWidget[]
+  consumers: readonly ResolvedPromotedWidget[],
 ): PromotedWidgetExecutionSource[] {
   return consumers.flatMap(({ nodePath, widget }) => {
     const sourceExecutionId = buildPromotedSourceExecutionId(
       executionId,
-      nodePath
+      nodePath,
     )
     return sourceExecutionId
       ? [{ executionId: sourceExecutionId, widgetName: widget.name }]
@@ -104,11 +103,11 @@ export function buildPromotedWidgetExecutionSources(
 
 export function hasActivePromotedWidgetConsumer(
   hostNode: LGraphNode,
-  inputName: string
+  inputName: string,
 ): boolean {
   if (!hostNode.isSubgraphNode()) return false
   const input = hostNode.subgraph.inputNode.slots.find(
-    (slot) => slot.name === inputName
+    (slot) => slot.name === inputName,
   )
   if (!input) return false
   const root = { host: hostNode, input }
@@ -126,7 +125,7 @@ export function hasActivePromotedWidgetConsumer(
         const { inputNode } = link.resolve(host.subgraph)
         if (!inputNode || !isNodeActive(inputNode)) continue
         const targetInput = inputNode.inputs.find(
-          (entry) => entry.link === linkId
+          (entry) => entry.link === linkId,
         )
         if (!targetInput) continue
         if (!inputNode.isSubgraphNode()) {
@@ -134,21 +133,21 @@ export function hasActivePromotedWidgetConsumer(
           continue
         }
         const nestedInput = inputNode.subgraph.inputNode.slots.find(
-          (slot) => slot.name === targetInput.name
+          (slot) => slot.name === targetInput.name,
         )
         if (targetInput.widgetId && nestedInput) {
           nested.push({ host: inputNode, input: nestedInput })
         }
       }
       return { hasWidget, nested }
-    }
+    },
   )
 }
 
 function traversePromotedWidgetChain(
   hostNode: SubgraphNode,
   nodeId: NodeId,
-  widgetName: string
+  widgetName: string,
 ): PromotedWidgetResolutionResult {
   const visitedByHost = new WeakMap<SubgraphNode, Set<string>>()
   let currentHost = hostNode
@@ -183,7 +182,7 @@ function traversePromotedWidgetChain(
     }
 
     const sourceWidget = sourceNode.widgets?.find(
-      (entry) => entry.name === currentWidgetName
+      (entry) => entry.name === currentWidgetName,
     )
     if (!sourceWidget) {
       return { status: 'failure', failure: 'missing-widget' }
@@ -191,7 +190,7 @@ function traversePromotedWidgetChain(
 
     return {
       status: 'resolved',
-      resolved: { node: sourceNode, nodePath, widget: sourceWidget }
+      resolved: { node: sourceNode, nodePath, widget: sourceWidget },
     }
   }
 
@@ -201,7 +200,7 @@ function traversePromotedWidgetChain(
 export function resolveConcretePromotedWidget(
   hostNode: LGraphNode,
   rawNodeId: SerializedNodeId,
-  widgetName: string
+  widgetName: string,
 ): PromotedWidgetResolutionResult {
   if (!hostNode.isSubgraphNode()) {
     return { status: 'failure', failure: 'invalid-host' }
@@ -212,7 +211,7 @@ export function resolveConcretePromotedWidget(
 
 export function buildPromotedSourceExecutionId(
   hostExecutionId: NodeExecutionId,
-  nodePath: readonly NodeId[]
+  nodePath: readonly NodeId[],
 ): NodeExecutionId | undefined {
   const hostNodeIds = hostExecutionId.split(':').map(toNodeId)
   return nodePath.length

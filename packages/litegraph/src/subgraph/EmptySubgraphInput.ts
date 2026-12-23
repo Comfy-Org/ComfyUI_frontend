@@ -1,14 +1,13 @@
 import type {
   LGraphNode,
   LLink,
-  SubgraphInputNode
+  SubgraphInputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { nextUniqueName } from '@comfyorg/graph-state/strings'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { nextUniqueName } from '@comfyorg/graph-state/strings'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { SubgraphInput } from './SubgraphInput'
 
@@ -23,16 +22,16 @@ export class EmptySubgraphInput extends SubgraphInput {
       {
         id: zeroUuid,
         name: '',
-        type: ''
+        type: '',
       },
-      parent
+      parent,
     )
   }
 
   override connect(
     slot: INodeInputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
     const existingNames = subgraph.inputs.map((x) => x.name)

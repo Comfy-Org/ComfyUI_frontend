@@ -7,7 +7,7 @@ import {
   LGraphGroup,
   LGraphNode,
   LLink,
-  LiteGraph
+  LiteGraph,
 } from '@comfyorg/litegraph/litegraph'
 
 /**

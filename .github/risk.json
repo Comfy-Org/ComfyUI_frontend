@@ -84,8 +84,8 @@
       "tier": "R3",
       "paths": [
         "src/config/comfyApi.ts",
-        "src/config/firebase.ts",
-        "src/config/turnstile.ts"
+        "src/platform/auth/config/firebase.ts",
+        "src/platform/auth/config/turnstile.ts"
       ],
       "why": "Baked in at build time: the api.comfy.org / platform.comfy.org base URLs, the Firebase project credentials and the Turnstile signup sitekey. Pointing a release at the wrong backend or shipping a bad key is not recoverable by a revert alone. Listed as exact files rather than src/config/** so clientFeatureFlags.json stays in the R2 flag lane."
     },

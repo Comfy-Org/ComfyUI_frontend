@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
@@ -15,21 +15,21 @@ const meta: Meta<ComponentPropsAndSlots<typeof Tag>> = {
     label: { control: 'text' },
     shape: {
       control: 'select',
-      options: ['square', 'rounded', 'overlay']
+      options: ['square', 'rounded', 'overlay'],
     },
     state: {
       control: 'select',
-      options: ['default', 'unselected', 'selected']
+      options: ['default', 'unselected', 'selected'],
     },
-    interactive: { control: 'boolean' }
+    interactive: { control: 'boolean' },
   },
   args: {
     label: 'Tag',
     shape: 'square',
     state: 'default',
     interactive: false,
-    onRemove: fn()
-  }
+    onRemove: fn(),
+  },
 }
 
 export default meta
@@ -40,31 +40,31 @@ export const Default: Story = {}
 export const Rounded: Story = {
   args: {
     label: 'Tag',
-    shape: 'rounded'
-  }
+    shape: 'rounded',
+  },
 }
 
 export const Unselected: Story = {
   args: {
     label: 'Tag',
-    state: 'unselected'
-  }
+    state: 'unselected',
+  },
 }
 
 export const Removable: Story = {
   args: {
     label: 'Tag',
     removable: true,
-    removeLabel: 'Remove'
-  }
+    removeLabel: 'Remove',
+  },
 }
 
 export const Interactive: Story = {
   args: {
     label: 'A workflow reference with a long descriptive name',
     interactive: true,
-    class: 'max-w-48'
-  }
+    class: 'max-w-48',
+  },
 }
 
 export const AllStates: Story = {
@@ -96,8 +96,8 @@ export const AllStates: Story = {
           </div>
         </div>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const TagList: Story = {
@@ -114,6 +114,6 @@ export const TagList: Story = {
         <Tag label="Docker" />
         <Tag label="Kubernetes" />
       </div>
-    `
-  })
+    `,
+  }),
 }

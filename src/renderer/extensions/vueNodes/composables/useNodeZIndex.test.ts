@@ -1,17 +1,17 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
-import { LayoutSource } from '@comfyorg/graph-state/layout/types'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 
 // Mock the layout mutations module
 vi.mock(import('@comfyorg/graph-state/layout/layoutMutations'), () => ({
-  useLayoutMutations: vi.fn()
+  useLayoutMutations: vi.fn(),
 }))
 
 const CURRENT_GRAPH = fromPartial<LGraph>({ id: createUuidv4() })
@@ -25,8 +25,8 @@ describe('useNodeZIndex', () => {
 
     mockedUseLayoutMutations.mockReturnValue(
       fromPartial({
-        setNodeOrder: mockSetNodeOrder
-      })
+        setNodeOrder: mockSetNodeOrder,
+      }),
     )
 
     const { bringNodeToFront } = useNodeZIndex()
@@ -37,7 +37,7 @@ describe('useNodeZIndex', () => {
     expect(mockSetNodeOrder).toHaveBeenCalledWith(
       CURRENT_GRAPH,
       'node1',
-      'front'
+      'front',
     )
   })
 })

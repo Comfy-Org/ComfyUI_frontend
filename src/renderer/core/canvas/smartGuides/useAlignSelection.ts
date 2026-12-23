@@ -1,31 +1,26 @@
-import { computed } from 'vue'
-
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   arrangePlacements,
   boxesOf,
-  lanesAlong
+  lanesAlong,
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
-import { placementsOf } from '@comfyorg/litegraph/utils/arrange'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { isResizable, placementsOf } from '@comfyorg/litegraph/utils/arrange'
+import { computed } from 'vue'
+
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
-import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
-import { LayoutSource } from '@comfyorg/graph-state/layout/types'
 
 const DISTRIBUTE_AXIS: Partial<Record<AlignAction, Axis>> = {
   distributeX: 'x',
-  distributeY: 'y'
+  distributeY: 'y',
 }
 
 function isMatchSize(action: AlignAction) {
   return action === 'matchWidth' || action === 'matchHeight'
-}
-
-function isResizable(node: LGraphNode) {
-  return !node.flags.collapsed && node.resizable !== false
 }
 
 export function useAlignSelection() {
@@ -35,7 +30,7 @@ export function useAlignSelection() {
   const canvasStore = useCanvasStore()
 
   const movableNodes = computed(() =>
-    selectedNodes.value.filter((node) => !node.pinned)
+    selectedNodes.value.filter((node) => !node.pinned),
   )
   const resizableNodes = computed(() => movableNodes.value.filter(isResizable))
 
@@ -66,7 +61,7 @@ export function useAlignSelection() {
         return was?.x === position.x && was.y === position.y
           ? []
           : [{ nodeId, position }]
-      })
+      }),
     )
     for (const node of nodes) {
       const box = after.get(node.id)?.box
@@ -86,7 +81,7 @@ export function useAlignSelection() {
             graph: canvas.graph,
             axis,
             lanes,
-            selectionSize: canvas.selectedItems.size
+            selectionSize: canvas.selectedItems.size,
           }
         : null
   }

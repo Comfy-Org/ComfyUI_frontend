@@ -1,6 +1,5 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
@@ -13,7 +12,7 @@ import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 export function adoptPromotedWidgetValue(
   hostInput: INodeInputSlot,
   targetNode: LGraphNode,
-  targetSlot: number
+  targetSlot: number,
 ): void {
   const { widgetId } = hostInput
   if (!widgetId) return

@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { computed } from 'vue'
 
 import NodeHelpContent from '@/components/node/NodeHelpContent.vue'
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const { nodes } = defineProps<{

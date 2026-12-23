@@ -1,9 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-
-import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { writeImageWidgetValue } from './imageWidgetAdapter'
 
@@ -12,7 +11,7 @@ const GRAPH_ID = 'image-widget-adapter-test'
 function makeNode({
   registered = true,
   widgetValue = 'original.png [input]',
-  hasWidget = true
+  hasWidget = true,
 } = {}): LGraphNode {
   const nodeId = toNodeId(1)
   if (registered) {
@@ -28,7 +27,7 @@ function makeNode({
     id: nodeId,
     graph: { rootGraph: { id: GRAPH_ID } },
     widgets: hasWidget ? [{ name: 'image', value: widgetValue }] : [],
-    properties: {}
+    properties: {},
   })
 }
 

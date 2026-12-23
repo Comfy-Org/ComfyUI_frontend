@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { GraphCanvasMenu } from '@e2e/fixtures/components/GraphCanvasMenu'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
@@ -9,7 +9,7 @@ test.describe('Design-system tooltip', { tag: '@canvas' }, () => {
   test.use({ initialSettings: { 'Comfy.Graph.CanvasMenu': true } })
 
   test('opens on hover without repeating the button name as a description, and closes when the pointer leaves', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const menu = new GraphCanvasMenu(comfyPage.page)
     const tooltip = new Tooltip(comfyPage.page).named(/^Fit View/)
@@ -24,7 +24,7 @@ test.describe('Design-system tooltip', { tag: '@canvas' }, () => {
   })
 
   test('portals its content outside the trigger subtree', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const menu = new GraphCanvasMenu(comfyPage.page)
     const tooltip = new Tooltip(comfyPage.page).named(/^Fit View/)
@@ -36,7 +36,7 @@ test.describe('Design-system tooltip', { tag: '@canvas' }, () => {
   })
 
   test('opens from keyboard focus and closes with Escape', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const menu = new GraphCanvasMenu(comfyPage.page)
     const tooltip = new Tooltip(comfyPage.page).named(/Minimap/)
@@ -57,7 +57,7 @@ test.describe('Design-system tooltip', { tag: '@canvas' }, () => {
   })
 
   test('waits for deliberate hover on neighbouring tooltips', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const menu = new GraphCanvasMenu(comfyPage.page)
     const tooltips = new Tooltip(comfyPage.page)
@@ -65,12 +65,12 @@ test.describe('Design-system tooltip', { tag: '@canvas' }, () => {
     await menu.fitViewButton.hover()
     await expect(tooltips.surface(tooltips.named(/^Fit View/))).toHaveAttribute(
       'data-state',
-      'delayed-open'
+      'delayed-open',
     )
 
     await menu.zoomControlsButton.hover()
     await expect(
-      tooltips.surface(tooltips.named('Zoom Controls'))
+      tooltips.surface(tooltips.named('Zoom Controls')),
     ).toHaveAttribute('data-state', 'delayed-open')
     await expect(tooltips.open).toHaveCount(1)
   })

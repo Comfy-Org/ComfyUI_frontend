@@ -1,3 +1,9 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from '#/constants'
@@ -6,24 +12,25 @@ import {
   LGraph,
   LGraphEventMode,
   LGraphNode,
-  LLink
+  LLink,
 } from '#/litegraph'
 import type { ExecutableLGraphNode } from '#/litegraph'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 
 import {
   createNestedSubgraphs,
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
+
+const mockReportError = vi.hoisted(() => vi.fn<typeof reportError>())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError,
+}))
 
 beforeEach(() => {
   resetSubgraphFixtureState()
+  mockReportError.mockClear()
 })
 
 describe('ExecutableNodeDTO Creation', () => {
@@ -201,7 +208,7 @@ describe('ExecutableNodeDTO Input Resolution', () => {
   it('should handle subgraph boundary inputs', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'input1', type: 'number' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -236,7 +243,7 @@ describe('ExecutableNodeDTO Output Resolution', () => {
   it('should resolve cross-boundary outputs in subgraphs', () => {
     const subgraph = createTestSubgraph({
       outputs: [{ name: 'output1', type: 'string' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -282,7 +289,7 @@ describe('Muted node output resolution', () => {
   it('should return undefined for muted subgraph nodes without throwing', () => {
     const subgraph = createTestSubgraph({
       outputs: [{ name: 'out', type: 'IMAGE' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -294,7 +301,7 @@ describe('Muted node output resolution', () => {
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(dto.id, dto)
 
@@ -324,7 +331,7 @@ describe('Muted node output resolution', () => {
       downstreamNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(downstreamDto.id, downstreamDto)
 
@@ -333,12 +340,64 @@ describe('Muted node output resolution', () => {
   })
 })
 
+describe('Input link whose origin node does not exist', () => {
+  function targetWithLinkFrom(originId: NodeId) {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    target.addInput('model', 'MODEL')
+    graph.add(target)
+    const link = new LLink(toLinkId(7), 'MODEL', originId, 0, target.id, 0)
+    graph._addLink(link)
+    target.inputs[0].link = link.id
+    const nodesByExecutionId = new Map<string, ExecutableLGraphNode>()
+    const dto = new ExecutableNodeDTO(target, [], nodesByExecutionId, undefined)
+    nodesByExecutionId.set(dto.id, dto)
+    return dto
+  }
+
+  it('skips a link from a node id that is not in the graph', () => {
+    const dto = targetWithLinkFrom(toNodeId(22))
+
+    expect(dto.resolveInput(0)).toBeUndefined()
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Input link has no origin node'),
+      expect.objectContaining({ linkId: toLinkId(7), originId: toNodeId(22) }),
+    )
+  })
+
+  it('reports a handled warning once per graph', () => {
+    const dto = targetWithLinkFrom(toNodeId(22))
+    dto.resolveInput(0)
+    dto.resolveInput(0)
+
+    expect(mockReportError).toHaveBeenCalledTimes(1)
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_resolving_input_link_origin',
+        level: 'warning',
+        context: expect.objectContaining({ linkId: toLinkId(7) }),
+      }),
+    )
+
+    targetWithLinkFrom(toNodeId(23)).resolveInput(0)
+    expect(mockReportError).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips a link whose origin id was minted from an object', () => {
+    const dto = targetWithLinkFrom(toNodeId(String({ id: 3 })))
+
+    expect(() => dto.resolveInput(0)).not.toThrow()
+    expect(dto.resolveInput(0)).toBeUndefined()
+  })
+})
+
 describe('Subgraph output whose inner link has no origin node', () => {
   function subgraphNodeWithInnerLink(originId: NodeId) {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'in', type: 'IMAGE' }],
       outputs: [{ name: 'images', type: 'IMAGE' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
     const subgraphNode = createTestSubgraphNode(subgraph)
     const innerLink = new LLink(
@@ -347,10 +406,10 @@ describe('Subgraph output whose inner link has no origin node', () => {
       originId,
       0,
       SUBGRAPH_OUTPUT_ID,
-      0
+      0,
     )
     vi.spyOn(subgraphNode, 'resolveSubgraphOutputLink').mockReturnValue(
-      innerLink.resolve(subgraph)
+      innerLink.resolve(subgraph),
     )
     return subgraphNode
   }
@@ -362,7 +421,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(dto.id, dto)
 
@@ -378,7 +437,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(dto.id, dto)
 
@@ -399,20 +458,20 @@ describe('Subgraph output whose inner link has no origin node', () => {
       source,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     const dto = new ExecutableNodeDTO(
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(sourceDto.id, sourceDto)
     nodesByExecutionId.set(dto.id, dto)
 
     expect(dto.resolveOutput(0, 'IMAGE', new Set())).toMatchObject({
       node: sourceDto,
-      origin_slot: 0
+      origin_slot: 0,
     })
   })
   it('returns the promoted widget value for an unlinked pass-through input', () => {
@@ -421,7 +480,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
     useWidgetValueStore().registerWidget(id, {
       type: 'number',
       value: 7,
-      options: {}
+      options: {},
     })
     subgraphNode.inputs[0].widgetId = id
     const nodesByExecutionId = new Map<string, ExecutableLGraphNode>()
@@ -429,13 +488,13 @@ describe('Subgraph output whose inner link has no origin node', () => {
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(dto.id, dto)
 
     expect(dto.resolveOutput(0, 'IMAGE', new Set())).toMatchObject({
       origin_slot: -1,
-      widgetInfo: { value: 7 }
+      widgetInfo: { value: 7 },
     })
   })
 
@@ -446,7 +505,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
       subgraphNode,
       [],
       nodesByExecutionId,
-      undefined
+      undefined,
     )
     nodesByExecutionId.set(dto.id, dto)
 
@@ -475,7 +534,7 @@ describe('Bypass node output resolution', () => {
       upstreamNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(upstreamDto.id, upstreamDto)
 
@@ -483,7 +542,7 @@ describe('Bypass node output resolution', () => {
       bypassedNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(bypassedDto.id, bypassedDto)
 
@@ -491,6 +550,30 @@ describe('Bypass node output resolution', () => {
     expect(resolved).toBeDefined()
     expect(resolved?.node).toBe(upstreamDto)
   })
+
+  it.for(['*', ''])(
+    'resolves to nothing for a bypassed node with no inputs (target type %j)',
+    (type) => {
+      const graph = new LGraph()
+      const bypassedNode = new LGraphNode('Bypassed loader')
+      bypassedNode.addOutput('out', 'IMAGE')
+      bypassedNode.mode = LGraphEventMode.BYPASS
+      graph.add(bypassedNode)
+
+      const bypassedDto = new ExecutableNodeDTO(
+        bypassedNode,
+        [],
+        new Map(),
+        undefined,
+      )
+
+      expect(bypassedDto.resolveOutput(0, type, new Set())).toBeUndefined()
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('No input types match'),
+        bypassedDto,
+      )
+    },
+  )
 })
 
 describe('ALWAYS mode node output resolution', () => {
@@ -531,7 +614,7 @@ describe('Virtual node resolveVirtualOutput', () => {
       sourceNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(sourceDto.id, sourceDto)
 
@@ -539,7 +622,7 @@ describe('Virtual node resolveVirtualOutput', () => {
       virtualNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(virtualDto.id, virtualDto)
 
@@ -561,7 +644,7 @@ describe('Virtual node resolveVirtualOutput', () => {
     virtualNode.isVirtualNode = true
     virtualNode.resolveVirtualOutput = () => ({
       node: unmappedNode,
-      slot: 0
+      slot: 0,
     })
     graph.add(virtualNode)
 
@@ -570,12 +653,12 @@ describe('Virtual node resolveVirtualOutput', () => {
       virtualNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(virtualDto.id, virtualDto)
 
     expect(() => virtualDto.resolveOutput(0, 'IMAGE', new Set())).toThrow(
-      'No DTO found for virtual source node'
+      'No DTO found for virtual source node',
     )
   })
 
@@ -593,7 +676,7 @@ describe('Virtual node resolveVirtualOutput', () => {
       virtualNode,
       [],
       nodeDtoMap,
-      undefined
+      undefined,
     )
     nodeDtoMap.set(virtualDto.id, virtualDto)
 
@@ -728,7 +811,7 @@ describe('ExecutableNodeDTO Integration', () => {
     // Skip for now - will implement in edge cases test file
     const nested = createNestedSubgraphs({
       depth: 2,
-      nodesPerLevel: 1
+      nodesPerLevel: 1,
     })
 
     const rootSubgraphNode = nested.subgraphNodes[0]
@@ -752,7 +835,7 @@ describe('ExecutableNodeDTO Integration', () => {
       originalNode,
       ['parent'],
       new Map(),
-      undefined
+      undefined,
     )
 
     // DTO should provide access to original node properties
@@ -775,7 +858,7 @@ describe('ExecutableNodeDTO Integration', () => {
       innerNode,
       ['99'],
       new Map(),
-      subgraphNode
+      subgraphNode,
     )
 
     // DTO provides execution context
@@ -819,12 +902,12 @@ describe('ExecutableNodeDTO Scale Testing', () => {
       { depth: 1, expectedId: '1:999' },
       { depth: 3, expectedId: '1:2:3:999' },
       { depth: 5, expectedId: '1:2:3:4:5:999' },
-      { depth: 10, expectedId: '1:2:3:4:5:6:7:8:9:10:999' }
+      { depth: 10, expectedId: '1:2:3:4:5:6:7:8:9:10:999' },
     ]
 
     for (const testCase of testCases) {
       const path = Array.from({ length: testCase.depth }, (_, i) =>
-        (i + 1).toString()
+        (i + 1).toString(),
       )
       const dto = new ExecutableNodeDTO(node, path, new Map(), undefined)
       expect(dto.id).toBe(testCase.expectedId)

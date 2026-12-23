@@ -1,6 +1,6 @@
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 interface PromotedHostInput {
   input: INodeInputSlot
@@ -16,7 +16,7 @@ export function promotedHostInputs(node: LGraphNode): PromotedHostInput[] {
     const id = input.widgetId
     if (id)
       return [
-        { input, readValue: () => useWidgetValueStore().getWidget(id)?.value }
+        { input, readValue: () => useWidgetValueStore().getWidget(id)?.value },
       ]
     if (!input.widget) return []
     const owned = node.getWidgetFromSlot(input)

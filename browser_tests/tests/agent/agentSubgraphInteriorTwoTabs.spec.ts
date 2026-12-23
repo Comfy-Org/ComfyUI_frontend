@@ -1,0 +1,385 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+  mockAgentTurnApi,
+  mockWorkflowPersistence,
+} from '@e2e/fixtures/agentPanelFixture'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import {
+  AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
+  AGENT_SUBGRAPH_WORKFLOW_ID,
+  agentSubgraphHostDoc,
+  agentSubgraphNodeDefs,
+} from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Browser, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
+const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
+const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+const SEED_INTERIOR_IDS = subgraphWorkflow.definitions.subgraphs[0].nodes.map(
+  (node) => String(node.id),
+)
+
+interface InteriorShape {
+  nodes: string[]
+  links: string[]
+}
+
+function isIoNode(id: string | number): boolean {
+  return Number(id) < 0
+}
+
+function nodeLabel(id: string, type: string): string {
+  return SEED_INTERIOR_IDS.includes(id) ? type : `new ${type}`
+}
+
+function documentShape(host: HostDoc): InteriorShape {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  if (!definition) throw new Error('Missing subgraph definition')
+  const labelOf = new Map(
+    definition.nodes.map((node) => [
+      String(node.id),
+      nodeLabel(String(node.id), node.type),
+    ]),
+  )
+  return {
+    nodes: [...labelOf.values()].sort((a, b) => a.localeCompare(b)),
+    links: (definition.links ?? [])
+      .filter((link) => !isIoNode(link.origin_id) && !isIoNode(link.target_id))
+      .map(
+        (link) =>
+          `${labelOf.get(String(link.origin_id))}:${link.origin_slot}->${labelOf.get(String(link.target_id))}:${link.target_slot}`,
+      )
+      .sort(),
+  }
+}
+
+function canvasShape(page: Page, seedIds: string[]): Promise<InteriorShape> {
+  return page.evaluate((seedIds) => {
+    const graph = window.app!.canvas.graph!
+    const labelOf = new Map<string, string>(
+      graph.nodes.map((node) => [
+        String(node.id),
+        seedIds.includes(String(node.id)) ? node.type : `new ${node.type}`,
+      ]),
+    )
+    return {
+      nodes: [...labelOf.values()].sort((a, b) => a.localeCompare(b)),
+      links: [...graph.links.values()]
+        .filter(
+          (link) => Number(link.origin_id) >= 0 && Number(link.target_id) >= 0,
+        )
+        .map(
+          (link) =>
+            `${labelOf.get(String(link.origin_id))}:${link.origin_slot}->${labelOf.get(String(link.target_id))}:${link.target_slot}`,
+        )
+        .sort(),
+    }
+  }, seedIds)
+}
+
+function rejectedHumanOps(tab: Tab) {
+  return tab.socket
+    .humanOpOutcomes()
+    .filter(({ outcome }) => outcome === 'rejected')
+}
+
+function humanAdd(
+  page: Page,
+  type: string,
+  pos: [number, number],
+): Promise<string> {
+  return page.evaluate(
+    ({ type, pos }) => {
+      const node = window.LiteGraph!.createNode(type)!
+      node.pos = pos
+      window.app!.canvas.graph!.add(node)
+      return String(node.id)
+    },
+    { type, pos },
+  )
+}
+
+function humanConnect(
+  page: Page,
+  from: string,
+  to: string,
+  toSlot: number,
+): Promise<void> {
+  return page.evaluate(
+    ({ from, to, toSlot }) => {
+      const graph = window.app!.canvas.graph!
+      graph.getNodeById(from)!.connect(0, graph.getNodeById(to), toSlot)
+    },
+    { from: toNodeId(from), to: toNodeId(to), toSlot },
+  )
+}
+
+interface Tab {
+  page: Page
+  socket: AgentFollowerHostSocket
+  nodes: VueNodeHelpers
+  seedIds: string[]
+}
+
+async function openTwoTabs(
+  browser: Browser,
+  agentFlagEnabled: boolean,
+  host: HostDoc,
+): Promise<{ tabs: [Tab, Tab]; close: () => Promise<void> }> {
+  const contexts = [await browser.newContext(), await browser.newContext()]
+  const sockets: AgentFollowerHostSocket[] = []
+  const broadcast = (frame: AgentWsEvent | HostFrame) => {
+    for (const socket of sockets) socket.send(frame)
+  }
+  const tabs: Tab[] = []
+  for (const [index, context] of contexts.entries()) {
+    const page = await context.newPage()
+    const socket = new AgentFollowerHostSocket(
+      page,
+      AGENT_SUBGRAPH_WORKFLOW_ID,
+      host,
+      'hold',
+      broadcast,
+    )
+    sockets.push(socket)
+    await socket.install()
+    await page.setViewportSize({ width: 1920, height: 1280 })
+    await bootAgentApp(page, agentFlagEnabled, {
+      onboardingCompleted: true,
+      settings: { 'Comfy.VueNodes.Enabled': true },
+      objectInfo: agentSubgraphNodeDefs,
+      beforeNavigate: async (page) => {
+        await mockAgentTurnApi(page, {
+          message_id: `25406300-0000-4000-8000-00000000000${index}`,
+          thread_id: `25406300-0000-4000-8000-00000000001${index}`,
+          workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+        })
+        await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+      },
+    })
+    await loadSeedIntoActiveTab(page, subgraphWorkflow)
+    const agentPanel = new AgentPanel(page)
+    await agentPanel.open()
+    await agentPanel.sendMessage('Edit inside the subgraph')
+    await socket.waitForSubscribe()
+    const nodes = new VueNodeHelpers(page)
+    await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+    await nodes.enterSubgraph(HOST_ID)
+    await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+    const seedIds = await page.evaluate(() =>
+      window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
+    )
+    tabs.push({ page, socket, nodes, seedIds })
+  }
+  return {
+    tabs: [tabs[0], tabs[1]],
+    close: async () => {
+      for (const context of contexts) await context.close()
+    },
+  }
+}
+
+function drain(tab: Tab): WireOpEnvelope[] {
+  const judged: WireOpEnvelope[] = []
+  while (tab.socket.heldClientOps().length > 0)
+    judged.push(...tab.socket.releaseHeldClientOps())
+  return judged
+}
+
+async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        for (const tab of tabs) drain(tab)
+        const doc = documentShape(host)
+        const expected = JSON.stringify(doc)
+        const canvases = await Promise.all(
+          tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+        )
+        return canvases.every((canvas) => JSON.stringify(canvas) === expected)
+          ? 'converged'
+          : { doc, canvases }
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('converged')
+}
+
+test.describe(
+  'Agent subgraph-interior creates and links across two tabs',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const [first, second] = tabs
+
+        await test.step('the first tab adds a prompt and a sampler and links them', async () => {
+          const prompt = await humanAdd(
+            first.page,
+            'CLIPTextEncode',
+            [100, 600],
+          )
+          const sampler = await humanAdd(first.page, 'KSampler', [500, 600])
+          await humanConnect(first.page, prompt, sampler, 1)
+        })
+
+        await test.step('the edits are sent routed through the host', async () => {
+          const sent: WireOpEnvelope[] = []
+          await expect
+            .poll(() => {
+              sent.push(...drain(first))
+              return documentShape(host).links
+            })
+            .toContain('new CLIPTextEncode:0->new KSampler:1')
+          const routed = sent.map((op) => ({
+            op: op.op,
+            path: 'path' in op ? op.path : undefined,
+          }))
+          expect(routed.filter(({ op }) => op === 'add_node')).toEqual([
+            { op: 'add_node', path: [HOST_ID] },
+            { op: 'add_node', path: [HOST_ID] },
+          ])
+          expect(routed).toContainEqual({ op: 'connect', path: [HOST_ID] })
+          expect(rejectedHumanOps(first)).toEqual([])
+        })
+
+        await test.step('the document and both canvases hold the same interior', async () => {
+          await expectConverged(host, tabs)
+          await expect
+            .poll(() =>
+              second.page.evaluate(
+                () => window.app!.canvas.graph!.nodes.length,
+              ),
+            )
+            .toBe(4)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('two tabs linking the same new nodes at once end with the same links', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const [first, second] = tabs
+        let prompt = ''
+        let sampler = ''
+
+        await test.step('the first tab adds a prompt and a sampler', async () => {
+          prompt = await humanAdd(first.page, 'CLIPTextEncode', [100, 600])
+          sampler = await humanAdd(first.page, 'KSampler', [500, 600])
+          await expectConverged(host, tabs)
+          expect(documentShape(host).nodes).toHaveLength(4)
+        })
+
+        await test.step('both tabs link the prompt to the sampler before either hears back', async () => {
+          const secondIds = await second.page.evaluate(() =>
+            window.app!.canvas.graph!.nodes.map((node) => ({
+              id: String(node.id),
+              type: node.type,
+              free: node.inputs.every((input) => input.link == null),
+            })),
+          )
+          const secondPrompt = secondIds.find(
+            (node) => node.type === 'CLIPTextEncode' && node.free,
+          )
+          const secondSampler = secondIds.find(
+            (node) => node.type === 'KSampler' && node.free,
+          )
+          expect(
+            secondPrompt,
+            'second tab shows the added prompt',
+          ).toBeDefined()
+          expect(
+            secondSampler,
+            'second tab shows the added sampler',
+          ).toBeDefined()
+          await humanConnect(first.page, prompt, sampler, 1)
+          await humanConnect(
+            second.page,
+            secondPrompt!.id,
+            secondSampler!.id,
+            2,
+          )
+          await expect
+            .poll(() => first.socket.heldClientOps().length)
+            .toBeGreaterThan(0)
+          await expect
+            .poll(() => second.socket.heldClientOps().length)
+            .toBeGreaterThan(0)
+        })
+
+        await test.step('the host judges the first tab, then the second; both links survive on the document and both canvases', async () => {
+          await expectConverged(host, tabs)
+          expect(documentShape(host).links).toEqual([
+            'new CLIPTextEncode:0->new KSampler:1',
+            'new CLIPTextEncode:0->new KSampler:2',
+          ])
+          expect(rejectedHumanOps(first)).toEqual([])
+          expect(rejectedHumanOps(second)).toEqual([])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('two tabs adding different nodes inside the subgraph at once both keep both', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const [first, second] = tabs
+
+        await test.step('each tab adds a node of another type before either hears back', async () => {
+          await humanAdd(first.page, 'CLIPTextEncode', [100, 600])
+          await humanAdd(second.page, 'KSampler', [500, 600])
+          await expect
+            .poll(() => first.socket.heldClientOps().length)
+            .toBeGreaterThan(0)
+          await expect
+            .poll(() => second.socket.heldClientOps().length)
+            .toBeGreaterThan(0)
+        })
+
+        await test.step('the host judges the first tab, then the second; the document and both canvases hold both nodes', async () => {
+          await expectConverged(host, tabs)
+          expect(documentShape(host).nodes).toEqual([
+            'CLIPTextEncode',
+            'KSampler',
+            'new CLIPTextEncode',
+            'new KSampler',
+          ])
+        })
+      } finally {
+        await close()
+      }
+    })
+  },
+)

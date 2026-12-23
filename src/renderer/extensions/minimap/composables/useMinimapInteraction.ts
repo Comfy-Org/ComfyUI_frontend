@@ -1,11 +1,11 @@
+import {
+  DEFAULT_MAX_SCALE,
+  DEFAULT_MIN_SCALE,
+} from '@comfyorg/litegraph/DragAndScale'
 import type { MinBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { ref } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
 
-import {
-  DEFAULT_MAX_SCALE,
-  DEFAULT_MIN_SCALE
-} from '@comfyorg/litegraph/DragAndScale'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapInteraction(
@@ -15,14 +15,14 @@ export function useMinimapInteraction(
   width: number,
   height: number,
   centerViewOn: (worldX: number, worldY: number) => void,
-  canvas: Ref<MinimapCanvas | null>
+  canvas: Ref<MinimapCanvas | null>,
 ) {
   const isDragging = ref(false)
   const containerRect = ref({
     left: 0,
     top: 0,
     width: width,
-    height: height
+    height: height,
   })
 
   const updateContainerRect = () => {
@@ -33,7 +33,7 @@ export function useMinimapInteraction(
       left: rect.left,
       top: rect.top,
       width: rect.width,
-      height: rect.height
+      height: rect.height,
     }
   }
 
@@ -122,6 +122,6 @@ export function useMinimapInteraction(
     handlePointerMove,
     handlePointerUp,
     handlePointerCancel,
-    handleWheel
+    handleWheel,
   }
 }

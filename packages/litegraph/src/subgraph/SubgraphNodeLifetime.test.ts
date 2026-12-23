@@ -6,7 +6,7 @@ import type { LGraph } from '#/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 beforeEach(() => {
@@ -15,7 +15,7 @@ beforeEach(() => {
 
 function createPromotedHost() {
   const subgraph = createTestSubgraph({
-    inputs: [{ name: 'value', type: 'INT' }]
+    inputs: [{ name: 'value', type: 'INT' }],
   })
   const interior = new LGraphNode('Interior')
   const input = interior.addInput('value', 'INT')
@@ -25,7 +25,7 @@ function createPromotedHost() {
     value: 17,
     y: 0,
     options: {},
-    node: interior
+    node: interior,
   })
   interior.widgets = [widget]
   input.widget = { name: widget.name }
@@ -42,13 +42,13 @@ function createPromotedHost() {
 it.for([
   {
     retirement: 'reconfiguration',
-    retire: (node: SubgraphNode) => node.configure(node.serialize())
+    retire: (node: SubgraphNode) => node.configure(node.serialize()),
   },
   {
     retirement: 'normal removal',
     retire: (node: SubgraphNode) =>
-      node.rootGraph.remove(node, { preserveSubgraphDefinitions: true })
-  }
+      node.rootGraph.remove(node, { preserveSubgraphDefinitions: true }),
+  },
 ])(
   'does not dispose a promoted widget twice after $retirement',
   async ({ retire }) => {
@@ -61,7 +61,7 @@ it.for([
     await Promise.resolve()
 
     expect(onRemove).toHaveBeenCalledOnce()
-  }
+  },
 )
 
 it('stops a retired definition input from disposing its former host widget', async () => {
@@ -81,17 +81,17 @@ it.for([
   {
     removal: 'node removal',
     remove: (graph: LGraph, node: SubgraphNode) =>
-      graph.remove(node, { preserveSubgraphDefinitions: true })
+      graph.remove(node, { preserveSubgraphDefinitions: true }),
   },
   {
     removal: 'graph teardown',
-    remove: (graph: LGraph) => graph.clear()
-  }
+    remove: (graph: LGraph) => graph.clear(),
+  },
 ])(
   'ends core observation during $removal despite an overridden removal hook',
   ({ remove }) => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'value', type: 'INT' }]
+      inputs: [{ name: 'value', type: 'INT' }],
     })
     const removed = vi.fn()
     class ExtensionHost extends SubgraphNode {
@@ -108,7 +108,7 @@ it.for([
       outputs: [],
       flags: {},
       order: 0,
-      mode: 0
+      mode: 0,
     })
     subgraph.rootGraph.add(host)
 
@@ -118,7 +118,7 @@ it.for([
     expect(removed).toHaveBeenCalledOnce()
     expect(host.graph).toBeNull()
     expect(host.inputs.map(({ name }) => name)).toEqual(['value'])
-  }
+  },
 )
 
 it.for([
@@ -126,18 +126,18 @@ it.for([
     removal: 'node removal',
     remove: (graph: LGraph, node: SubgraphNode) =>
       graph.remove(node, { preserveSubgraphDefinitions: true }),
-    siblingInputs: ['value', 'after-removal']
+    siblingInputs: ['value', 'after-removal'],
   },
   {
     removal: 'graph teardown',
     remove: (graph: LGraph) => graph.clear(),
-    siblingInputs: ['value']
-  }
+    siblingInputs: ['value'],
+  },
 ])(
   'closes the removed lifetimes when a hook throws during $removal',
   ({ remove, siblingInputs }) => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'value', type: 'INT' }]
+      inputs: [{ name: 'value', type: 'INT' }],
     })
     const first = createTestSubgraphNode(subgraph)
     const sibling = createTestSubgraphNode(subgraph)
@@ -154,12 +154,12 @@ it.for([
     expect(first.graph).toBeNull()
     expect(first.inputs.map(({ name }) => name)).toEqual(['value'])
     expect(sibling.inputs.map(({ name }) => name)).toEqual(siblingInputs)
-  }
+  },
 )
 
 it('closes a node added by a removal hook before graph teardown detaches it', () => {
   const subgraph = createTestSubgraph({
-    inputs: [{ name: 'value', type: 'INT' }]
+    inputs: [{ name: 'value', type: 'INT' }],
   })
   const first = createTestSubgraphNode(subgraph)
   const late = createTestSubgraphNode(subgraph)

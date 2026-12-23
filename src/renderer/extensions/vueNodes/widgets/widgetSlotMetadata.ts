@@ -1,16 +1,17 @@
-import type { LGraph } from '@comfyorg/litegraph/litegraph'
-import type { WidgetSlotMetadata } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 
-export function createSlotMetadata(
+import type { WidgetSlotMetadata } from '@/renderer/extensions/vueNodes/types/widgetGrid'
+
+function createSlotMetadata(
   input: INodeInputSlot,
   index: number,
   link: LinkTopology | undefined,
-  graphRef: LGraph | null | undefined
+  graphRef: LGraph | null | undefined,
 ): WidgetSlotMetadata {
   const originNode = link ? graphRef?.getNodeById(link.originNodeId) : null
   return {
@@ -22,7 +23,7 @@ export function createSlotMetadata(
       : undefined,
     promoted: input.widgetId !== undefined,
     shape: input.shape,
-    type: String(input.type)
+    type: String(input.type),
   }
 }
 
@@ -36,7 +37,7 @@ function getSlotWidgetName(input: INodeInputSlot): string | undefined {
 export function buildSlotMetadata(
   inputs: INodeInputSlot[] | undefined,
   graphRef: LGraph | null | undefined,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Map<string, WidgetSlotMetadata> {
   const linkStore = useLinkStore()
   const scope = graphRef ? graphScopeOf(graphRef) : undefined

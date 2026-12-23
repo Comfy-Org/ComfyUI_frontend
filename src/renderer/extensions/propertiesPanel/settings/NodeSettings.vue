@@ -11,9 +11,9 @@
 </template>
 
 <script setup lang="ts">
+import type { LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { shallowRef, watchEffect } from 'vue'
 
-import type { LGraphGroup, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
 

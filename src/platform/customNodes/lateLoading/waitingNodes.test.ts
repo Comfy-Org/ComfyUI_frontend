@@ -1,13 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { showPlaceholdersAsWaiting } from './waitingNodes'
 
@@ -16,7 +15,7 @@ class KnownNode extends LGraphNode {
 }
 
 function graphWith(types: string[], title?: string): LGraph {
-  const serialised: ISerialisedGraph = {
+  const serialized: ISerialisedGraph = {
     id: createUuidv4(),
     revision: 0,
     version: 0.4,
@@ -31,13 +30,13 @@ function graphWith(types: string[], title?: string): LGraph {
       flags: {},
       order: i,
       mode: 0,
-      properties: {}
+      properties: {},
     })),
     links: [],
-    groups: []
+    groups: [],
   }
   const graph = new LGraph()
-  graph.configure(serialised)
+  graph.configure(serialized)
   return graph
 }
 
@@ -49,7 +48,7 @@ function nodeOfType(graph: LGraph, type: string): LGraphNode {
 
 function badgeTexts(node: LGraphNode): string[] {
   return node.badges.map((badge) =>
-    typeof badge === 'function' ? badge().text : badge.text
+    typeof badge === 'function' ? badge().text : badge.text,
   )
 }
 

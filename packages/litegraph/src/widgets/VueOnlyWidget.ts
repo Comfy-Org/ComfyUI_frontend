@@ -1,11 +1,12 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { translate } from '#/translate'
 
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
 export abstract class VueOnlyWidget<
-  TWidget extends IBaseWidget
+  TWidget extends IBaseWidget,
 > extends BaseWidget<TWidget> {
   protected abstract get vueOnlyLabel(): string
 
@@ -13,7 +14,7 @@ export abstract class VueOnlyWidget<
     this.drawVueOnlyWarning(
       ctx,
       options,
-      translate(`widgets.vueOnly.${this.vueOnlyLabel}`, this.vueOnlyLabel)
+      translate(`widgets.vueOnly.${this.vueOnlyLabel}`, this.vueOnlyLabel),
     )
   }
 

@@ -1,33 +1,34 @@
-import TextPreviewWidget from '@/components/graph/widgets/TextPreviewWidget.vue'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { resolveNodeRootGraphId } from '@comfyorg/litegraph/litegraph'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
+
+import TextPreviewWidget from '@/components/graph/widgets/TextPreviewWidget.vue'
 import { useApp } from '@/scripts/appInstance'
+import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const PADDING = 16
 
 export function useTextPreviewWidget(
   options: {
     minHeight?: number
-  } = {}
+  } = {},
 ): ComfyWidgetConstructorV2 {
   function widgetConstructor(
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ): IBaseWidget {
     function storedWidget() {
       const graphId = resolveNodeRootGraphId(
         node,
-        useApp().rootGraphOrUndefined?.id
+        useApp().rootGraphOrUndefined?.id,
       )
       return graphId
         ? useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputSpec.name)
+            widgetId(graphId, node.id, inputSpec.name),
           )
         : undefined
     }
@@ -52,9 +53,9 @@ export function useTextPreviewWidget(
         },
         getMinHeight: () => options.minHeight ?? 42 + PADDING,
         serialize: false,
-        read_only: true
+        read_only: true,
       },
-      type: inputSpec.type
+      type: inputSpec.type,
     })
     widget.serialize = false
     addWidget(node, widget)

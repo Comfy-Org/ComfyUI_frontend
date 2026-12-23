@@ -1,11 +1,10 @@
-import { effectScope } from 'vue'
-import { describe, expect, it, onTestFinished } from 'vitest'
-
-import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { effectScope } from 'vue'
 
 import { useNodeEmphasis, useNodeEmphasisSource } from './nodeEmphasisSystem'
 

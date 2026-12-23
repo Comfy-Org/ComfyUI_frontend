@@ -1,59 +1,72 @@
-import { fromPartial, fromAny } from '@total-typescript/shoehorn'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { st, t } from '@/i18n'
-import { CustomEventTarget } from '@comfyorg/litegraph/infrastructure/CustomEventTarget'
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import {
-  canTransferReplacementOwnership,
-  transferReplacementOwnership
-} from '@comfyorg/litegraph/node/nodeShell/nodeShellState'
-import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
-import { inputLink, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import { useLinkStore } from '@comfyorg/graph-state/linkStore'
-import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
-import { useWidgetHeightStore } from '@comfyorg/graph-state/widgetHeightStore'
 import {
   graphScopeOf,
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import type { UUID } from '@comfyorg/graph-model/uuid'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  outputKeys,
+  useOutputNameStore,
+} from '@comfyorg/graph-state/outputNameStore'
+import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
+import { useWidgetHeightStore } from '@comfyorg/graph-state/widgetHeightStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { CustomEventTarget } from '@comfyorg/litegraph/infrastructure/CustomEventTarget'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  canTransferReplacementOwnership,
+  transferReplacementOwnership,
+} from '@comfyorg/litegraph/node/nodeShell/nodeShellState'
+import { inputLink, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { st, t } from '@/i18n'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { app } from '@/scripts/app'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+
+import { useNodeReplacementStore } from './nodeReplacementStore'
 import type { MissingNodeType, NodeReplacement } from './types'
+import { useNodeReplacement } from './useNodeReplacement'
 
 vi.mock(import('@comfyorg/litegraph/litegraph'), { spy: true })
 LiteGraph.createNode = vi.fn()
 LiteGraph.registered_node_types = {}
 
 vi.mock(import('@comfyorg/litegraph/node/nodeShell/nodeShellState'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { rootGraph: null },
-  sanitizeNodeName: (name: string) => name.replace(/[&<>"'`=]/g, '')
 }))
 
-vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
-  collectAllNodes: vi.fn()
-}))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
-
-import { app } from '@/scripts/app'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
-import { useNodeReplacement } from './useNodeReplacement'
 
 beforeEach(() => {
   vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
@@ -62,18 +75,18 @@ beforeEach(() => {
       replacement.pos = [...node.pos]
       replacement.size = [...node.size]
       return true
-    }
+    },
   )
   vi.mocked(st).mockImplementation((_key, fallback) => fallback)
   vi.mocked(t).mockImplementation((key: unknown, params?: unknown) =>
-    params ? `${String(key)}:${JSON.stringify(params)}` : String(key)
+    params ? `${String(key)}:${JSON.stringify(params)}` : String(key),
   )
   useWorkflowStore().activeWorkflow = fromPartial({
     pendingWarnings: null,
     changeTracker: {
       beforeChange: vi.fn(),
-      afterChange: vi.fn()
-    }
+      afterChange: vi.fn(),
+    },
   })
 })
 
@@ -82,7 +95,7 @@ function createMockLink(
   originId: number,
   originSlot: number,
   targetId: number,
-  targetSlot: number
+  targetSlot: number,
 ) {
   return {
     id,
@@ -91,19 +104,19 @@ function createMockLink(
     target_id: targetId,
     target_slot: targetSlot,
     type: 'IMAGE',
-    disconnect: vi.fn()
+    disconnect: vi.fn(),
   }
 }
 
 const GRAPH_ID: UUID = 'node-replacement-graph'
 const GRAPH_SCOPE = {
   rootGraphId: toRootGraphId(GRAPH_ID),
-  owningGraphId: toOwningGraphId(GRAPH_ID)
+  owningGraphId: toOwningGraphId(GRAPH_ID),
 }
 
 function createMockGraph(
   nodes: LGraphNode[],
-  links: ReturnType<typeof createMockLink>[] = []
+  links: ReturnType<typeof createMockLink>[] = [],
 ): LGraph {
   const linksMap = new Map(links.map((l) => [l.id, l]))
   const linkStore = useLinkStore()
@@ -115,14 +128,14 @@ function createMockGraph(
       originSlot: l.origin_slot,
       targetNodeId: toNodeId(l.target_id),
       targetSlot: l.target_slot,
-      type: l.type
+      type: l.type,
     })
     if (!topology) throw new Error('expected registered link')
     Object.defineProperties(l, {
       origin_id: { get: () => topology.originNodeId },
       origin_slot: { get: () => topology.originSlot },
       target_id: { get: () => topology.targetNodeId },
-      target_slot: { get: () => topology.targetSlot }
+      target_slot: { get: () => topology.targetSlot },
     })
     l.disconnect.mockImplementation(() => {
       linksMap.delete(l.id)
@@ -137,17 +150,19 @@ function createMockGraph(
       nodes.find((node) => String(node.id) === String(id)),
     removeLink: (id: number) => {
       const topology = [...linkStore.graphTopologies(GRAPH_SCOPE)].find(
-        (link) => link.id === id
+        (link) => link.id === id,
       )
       if (topology) linkStore.deleteLink(GRAPH_SCOPE, topology)
       linksMap.delete(id)
     },
     id: GRAPH_ID,
-    rootGraph: { id: GRAPH_ID },
+    get rootGraph() {
+      return this
+    },
     events: new CustomEventTarget<LGraphEventMap>(),
     incrementVersion: vi.fn(),
     updateExecutionOrder: vi.fn(),
-    setDirtyCanvas: vi.fn()
+    setDirtyCanvas: vi.fn(),
   })
 }
 
@@ -156,7 +171,7 @@ function createPlaceholderNode(
   type: string,
   inputs: { name: string; link: number | null }[] = [],
   outputs: { name: string; links: number[] | null }[] = [],
-  graph?: LGraph
+  graph?: LGraph,
 ): LGraphNode {
   return fromAny<LGraphNode, unknown>({
     id,
@@ -178,7 +193,7 @@ function createPlaceholderNode(
       mode: 0,
       inputs: inputs.map((i) => ({ ...i, type: 'IMAGE' })),
       outputs: outputs.map((o) => ({ ...o, type: 'IMAGE' })),
-      widgets_values: []
+      widgets_values: [],
     },
     inputs: inputs.map((i) => ({ ...i, type: 'IMAGE' })),
     outputs: outputs.map((o) => ({ ...o, type: 'IMAGE' })),
@@ -193,15 +208,15 @@ function createPlaceholderNode(
       mode: 0,
       inputs: inputs.map((i) => ({ ...i, type: 'IMAGE' })),
       outputs: outputs.map((o) => ({ ...o, type: 'IMAGE' })),
-      widgets_values: []
-    }))
+      widgets_values: [],
+    })),
   })
 }
 
 function createNewNode(
   inputs: { name: string; link: number | null }[] = [],
   outputs: { name: string; links: number[] | null }[] = [],
-  widgets: { name: string; value: unknown }[] = []
+  widgets: { name: string; value: unknown }[] = [],
 ): LGraphNode {
   return fromAny<LGraphNode, unknown>({
     id: 0,
@@ -217,20 +232,25 @@ function createNewNode(
     outputs: outputs.map((o) => ({ ...o, type: 'IMAGE' })),
     widgets: widgets.map((w) => ({ ...w, type: 'combo', options: {} })),
     configure: vi.fn(),
-    serialize: vi.fn()
+    serialize: vi.fn(),
   })
+}
+
+function showRootGraph(graph: LGraph) {
+  Object.assign(app, { rootGraph: graph })
+  showGraphOnCanvas(graph)
 }
 
 function createReplacementGraph(): LGraph {
   const graph = new LGraph()
-  Object.assign(app, { rootGraph: graph })
+  showRootGraph(graph)
   return graph
 }
 
 function createSlottedNode(
   type: string,
   inputs: string[] = [],
-  outputs: string[] = []
+  outputs: string[] = [],
 ): LGraphNode {
   const node = new LGraphNode(type, type)
   for (const name of inputs) node.addInput(name, 'IMAGE')
@@ -242,7 +262,7 @@ function addSlottedNode(
   graph: LGraph,
   type: string,
   inputs: string[] = [],
-  outputs: string[] = []
+  outputs: string[] = [],
 ): LGraphNode {
   const node = createSlottedNode(type, inputs, outputs)
   graph.add(node)
@@ -266,12 +286,12 @@ function topologyLinkIds(graph: LGraph) {
 
 function makeMissingNodeType(
   type: string,
-  replacement: NodeReplacement
+  replacement: NodeReplacement,
 ): MissingNodeType {
   return {
     type,
     isReplaceable: true,
-    replacement
+    replacement,
   }
 }
 
@@ -281,16 +301,199 @@ function getActiveWorkflowMock() {
   return activeWorkflow
 }
 
-function seedMissingNodeTypes(types: MissingNodeType[]): void {
-  getActiveWorkflowMock().pendingWarnings = { missingNodeTypes: types }
-  useMissingNodesErrorStore().setMissingNodeTypes(types)
+function seedMissingNodeTypes(
+  rootGraph: LGraph,
+  types: MissingNodeType[],
+): void {
+  const workflow = getActiveWorkflowMock()
+  Object.assign(workflow, {
+    graph: rootGraph,
+    pendingWarnings: { missingNodeTypes: types },
+  })
+  Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+  useMissingNodesErrorStore().setMissingNodeTypes(
+    toRootGraphId(rootGraph.id),
+    types,
+  )
+}
+
+function registerStringFixture(type: string, module: string, widget: string) {
+  class StringNode extends LGraphNode {
+    static override nodeData = new ComfyNodeDefImpl({
+      name: type,
+      display_name: type,
+      description: '',
+      category: 'utils',
+      python_module: module,
+      input: { required: { [widget]: ['STRING', {}] } },
+      output: ['STRING'],
+      output_is_list: [false],
+      output_name: ['STRING'],
+      output_node: false,
+    })
+
+    constructor() {
+      super(type, type)
+      this.serialize_widgets = true
+      this.addWidget('text', widget, '', () => {})
+      this.addOutput('STRING', 'STRING')
+    }
+  }
+  LiteGraph.registered_node_types[type] = StringNode
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[type]
+  })
+  return StringNode
 }
 
 describe('useNodeReplacement', () => {
+  it.for([
+    { readOnly: false, type: 'PrimitiveString', widget: 'value' },
+    { readOnly: true, type: 'JWString', widget: 'text' },
+  ])(
+    'preserves the installed node value and link when readOnly is $readOnly',
+    ({ readOnly, type, widget }) => {
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      const SourceNode = registerStringFixture(
+        'JWString',
+        'custom_nodes.comfyui-various',
+        'text',
+      )
+      const TargetNode = registerStringFixture(
+        'PrimitiveString',
+        'comfy_extras.nodes_primitive',
+        'value',
+      )
+      const graph = createReplacementGraph()
+      const previousCanvas = app.canvas
+      Object.assign(app, {
+        canvas: { graph, state: { readOnly }, selectedItems: new Set() },
+      })
+      onTestFinished(() => {
+        Object.assign(app, { canvas: previousCanvas })
+      })
+      const source = new SourceNode()
+      const savedWidget = source.widgets?.[0]
+      assert.exists(savedWidget)
+      savedWidget.value = '  keep me  '
+      graph.add(source)
+      const consumer = new LGraphNode('Consumer')
+      consumer.addInput('text', 'STRING')
+      graph.add(consumer)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+      useNodeReplacement().replaceInstalledNodes([source])
+
+      expect(graph.getNodeById(source.id)?.serialize()).toMatchObject({
+        type,
+        widgets_values_named: { [widget]: '  keep me  ' },
+      })
+      expect(inputLink(graph, consumer.id, 0)).toBe(link)
+    },
+  )
+
+  it('replaces two eligible installed nodes and leaves an ineligible node alone', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const SourceNode = registerStringFixture(
+      'JWString',
+      'custom_nodes.comfyui-various',
+      'text',
+    )
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value',
+    )
+    const graph = createReplacementGraph()
+    const previousCanvas = app.canvas
+    Object.assign(app, {
+      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() },
+    })
+    onTestFinished(() => {
+      Object.assign(app, { canvas: previousCanvas })
+    })
+    const first = new SourceNode()
+    const second = new SourceNode()
+    const other = new LGraphNode('Other')
+    graph.add(first)
+    graph.add(other)
+    graph.add(second)
+    vi.mocked(LiteGraph.createNode).mockImplementation(() => new TargetNode())
+
+    useNodeReplacement().replaceInstalledNodes([first, other, second])
+
+    expect(graph.getNodeById(first.id)?.type).toBe('PrimitiveString')
+    expect(graph.getNodeById(second.id)?.type).toBe('PrimitiveString')
+    expect(graph.getNodeById(other.id)).toBe(other)
+  })
+
+  it('keeps the other pack’s missing-node warning when its node type is the same', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value',
+    )
+    const graph = createReplacementGraph()
+    const known = new LGraphNode('JWString', 'JWString')
+    known.addOutput('STRING', 'STRING')
+    known.properties.aux_id = 'jameswalker55/comfyui-various'
+    graph.add(known)
+    markPlaceholder(known)
+    assert.exists(known.last_serialization)
+    known.last_serialization.widgets_values = ['known value']
+    const other = new LGraphNode('JWString', 'JWString')
+    other.addOutput('STRING', 'STRING')
+    other.properties.aux_id = 'other-pack'
+    graph.add(other)
+    markPlaceholder(other)
+    assert.exists(other.last_serialization)
+    other.last_serialization.widgets_values = ['other value']
+    vi.mocked(collectAllNodes).mockReturnValue([other, known])
+
+    const replacement = useNodeReplacementStore().getMissingNodeReplacement(
+      known.last_serialization,
+    )
+    assert.exists(replacement)
+    const knownWarning = {
+      type: 'JWString',
+      nodeId: String(known.id),
+      isReplaceable: true,
+      replacement,
+    }
+    const otherWarning = {
+      type: 'JWString',
+      nodeId: String(other.id),
+      cnrId: 'other-pack',
+    }
+    seedMissingNodeTypes(graph, [otherWarning, knownWarning])
+    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+    useNodeReplacement().replaceAllGroups([
+      { type: 'JWString', nodeTypes: [otherWarning, knownWarning] },
+    ])
+
+    expect(graph.getNodeById(known.id)?.serialize()).toMatchObject({
+      type: 'PrimitiveString',
+      widgets_values_named: { value: 'known value' },
+    })
+    expect(graph.getNodeById(other.id)).toBe(other)
+    expect(getActiveWorkflowMock().pendingWarnings?.missingNodeTypes).toEqual([
+      otherWarning,
+    ])
+    expect(
+      useMissingNodesErrorStore().visibleMissingNodesErrorFor(
+        toRootGraphId(graph.id),
+      )?.nodeTypes,
+    ).toEqual([otherWarning])
+  })
+
   describe('replaceNodesInPlace', () => {
     it('should return empty array when no placeholders exist', () => {
       const graph = createMockGraph([])
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       const { replaceNodesInPlace } = useNodeReplacement()
@@ -303,7 +506,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'Load3DAnimation')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -317,8 +520,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'Load3DAnimation',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['Load3DAnimation'])
@@ -332,17 +535,17 @@ describe('useNodeReplacement', () => {
       assert.exists(placeholder.last_serialization)
       placeholder.last_serialization.properties = {
         precision: 'fp16',
-        'Node name for S&R': 'OldNode'
+        'Node name for S&R': 'OldNode',
       }
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode()
       newNode.properties = {
         precision: 'fp32',
         device: 'auto',
-        'Node name for S&R': 'Replacement'
+        'Node name for S&R': 'Replacement',
       }
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -352,15 +555,15 @@ describe('useNodeReplacement', () => {
           new_node_id: 'Replacement',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['OldNode'])
       expect(newNode.properties).toEqual({
         precision: 'fp16',
         device: 'auto',
-        'Node name for S&R': 'Replacement'
+        'Node name for S&R': 'Replacement',
       })
     })
 
@@ -371,8 +574,8 @@ describe('useNodeReplacement', () => {
         ...placeholder.serialize(),
         properties: {
           widget_folder_locks: { model: ['old'] },
-          widgetHeights: { notes: 101, keep: 137 }
-        }
+          widgetHeights: { notes: 101, keep: 137 },
+        },
       })
       markPlaceholder(placeholder)
       const modelId = widgetId(graph.id, placeholder.id, 'model')
@@ -381,7 +584,7 @@ describe('useNodeReplacement', () => {
       useWidgetHeightStore().set(notesId, undefined)
       const newNode = createSlottedNode('Replacement')
       newNode.addWidget('combo', 'model', 'live/a.safetensors', () => {}, {
-        values: ['live/a.safetensors']
+        values: ['live/a.safetensors'],
       })
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -391,19 +594,19 @@ describe('useNodeReplacement', () => {
           new_node_id: 'Replacement',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['MissingNode'])
       expect(graph.nodes).toContain(newNode)
       expect(useWidgetFolderLockStore().get(modelId)).toEqual({
-        directory: ['live']
+        directory: ['live'],
       })
       expect(useWidgetHeightStore().get(notesId)).toBeUndefined()
       expect(newNode.serialize().properties).toEqual({
         widget_folder_locks: { model: ['live'] },
-        widgetHeights: { keep: 137 }
+        widgetHeights: { keep: 137 },
       })
     })
 
@@ -411,18 +614,18 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'MissingNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
       const id = widgetId(GRAPH_ID, toNodeId(1), 'stale')
       useWidgetValueStore().registerWidget(id, {
         type: 'number',
         value: 1,
-        options: {}
+        options: {},
       })
       usePreviewExposureStore().addExposure(GRAPH_ID, '1', {
         sourceNodeId: '2',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
 
       useNodeReplacement().replaceNodesInPlace([
@@ -431,8 +634,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'MissingNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(useWidgetValueStore().getWidget(id)).toBeUndefined()
@@ -444,12 +647,12 @@ describe('useNodeReplacement', () => {
       const source = addSlottedNode(graph, 'Source', [], ['IMAGE'])
       const placeholder = addSlottedNode(graph, 'T2IAdapterLoader', [
         'unmapped',
-        't2i_adapter_name'
+        't2i_adapter_name',
       ])
       const link = createTestLink(graph, source, 0, placeholder, 1)
       markPlaceholder(placeholder)
       const newNode = createSlottedNode('ControlNetLoader', [
-        'control_net_name'
+        'control_net_name',
       ])
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -460,10 +663,10 @@ describe('useNodeReplacement', () => {
           old_node_id: 'T2IAdapterLoader',
           old_widget_ids: null,
           input_mapping: [
-            { new_id: 'control_net_name', old_id: 't2i_adapter_name' }
+            { new_id: 'control_net_name', old_id: 't2i_adapter_name' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['T2IAdapterLoader'])
@@ -473,21 +676,26 @@ describe('useNodeReplacement', () => {
       expect(inputLink(graph, newNode.id, 0)).toBe(link)
     })
 
-    it('should transfer output connections using output_mapping', () => {
+    it('should transfer output connections and output names using output_mapping, dropping the names of unmapped outputs', () => {
       const graph = createReplacementGraph()
       const placeholder = addSlottedNode(
         graph,
         'ResizeImagesByLongerEdge',
         [],
-        ['unmapped', 'IMAGE']
+        ['unmapped', 'IMAGE'],
       )
       const target = addSlottedNode(graph, 'Target', ['image'])
       const link = createTestLink(graph, placeholder, 1, target, 0)
       markPlaceholder(placeholder)
+      const [unmappedKey, imageKey] = outputKeys(graph, placeholder)
+      useOutputNameStore().set(unmappedKey, [{ name: 'lost', label: 'lost' }])
+      useOutputNameStore().set(imageKey, [
+        { name: 'picture', label: 'picture' },
+      ])
       const newNode = createSlottedNode(
         'ImageScaleToMaxDimension',
         ['image'],
-        ['IMAGE']
+        ['IMAGE'],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -500,16 +708,19 @@ describe('useNodeReplacement', () => {
           input_mapping: [
             { new_id: 'image', old_id: 'images' },
             { new_id: 'largest_size', old_id: 'longer_edge' },
-            { new_id: 'upscale_method', set_value: 'lanczos' }
+            { new_id: 'upscale_method', set_value: 'lanczos' },
           ],
-          output_mapping: [{ new_idx: 0, old_idx: 1 }]
-        })
+          output_mapping: [{ new_idx: 0, old_idx: 1 }],
+        }),
       ])
 
       expect(link.origin_id).toBe(placeholder.id)
       expect(link.origin_slot).toBe(0)
       expect(graph.getNodeById(placeholder.id)).toBe(newNode)
       expect(outputLinks(graph, newNode.id, 0)).toEqual([link])
+      expect(newNode.serialize().properties?.outputNames).toEqual({
+        [newNode.outputs[0].name]: [{ name: 'picture', label: 'picture' }],
+      })
     })
 
     it('removes unmapped links without removing mapped links', () => {
@@ -518,7 +729,7 @@ describe('useNodeReplacement', () => {
         graph,
         'OldNode',
         [],
-        ['kept', 'removed']
+        ['kept', 'removed'],
       )
       const keptTarget = addSlottedNode(graph, 'KeptTarget', ['in'])
       const removedTarget = addSlottedNode(graph, 'RemovedTarget', ['in'])
@@ -526,7 +737,7 @@ describe('useNodeReplacement', () => {
       createTestLink(graph, placeholder, 1, removedTarget, 0)
       markPlaceholder(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode', [], ['kept'])
+        createSlottedNode('NewNode', [], ['kept']),
       )
 
       useNodeReplacement().replaceNodesInPlace([
@@ -535,8 +746,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: [{ new_idx: 0, old_idx: 0 }]
-        })
+          output_mapping: [{ new_idx: 0, old_idx: 0 }],
+        }),
       ])
 
       expect(graphLinkIds(graph)).toEqual([mapped.id])
@@ -552,7 +763,7 @@ describe('useNodeReplacement', () => {
       const outgoing = createTestLink(graph, placeholder, 0, target, 0)
       markPlaceholder(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode', ['in'], ['out'])
+        createSlottedNode('NewNode', ['in'], ['out']),
       )
 
       useNodeReplacement().replaceNodesInPlace([
@@ -561,8 +772,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: [{ old_id: 'in', new_id: 'in' }],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(graphLinkIds(graph)).toEqual([incoming.id, outgoing.id])
@@ -578,7 +789,7 @@ describe('useNodeReplacement', () => {
       const outgoing = createTestLink(graph, placeholder, 0, target, 0)
       markPlaceholder(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode', ['in'], ['out'])
+        createSlottedNode('NewNode', ['in'], ['out']),
       )
 
       useNodeReplacement().replaceNodesInPlace([
@@ -587,8 +798,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: [{ old_idx: 0, new_idx: 0 }]
-        })
+          output_mapping: [{ old_idx: 0, new_idx: 0 }],
+        }),
       ])
 
       expect(graphLinkIds(graph)).toEqual([incoming.id, outgoing.id])
@@ -602,7 +813,7 @@ describe('useNodeReplacement', () => {
       const outgoing = createTestLink(graph, placeholder, 0, target, 0)
       markPlaceholder(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode', ['in'])
+        createSlottedNode('NewNode', ['in']),
       )
 
       const result = useNodeReplacement().replaceNodesInPlace([
@@ -611,8 +822,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: [{ old_id: 'in', new_id: 'in' }],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual([])
@@ -630,7 +841,7 @@ describe('useNodeReplacement', () => {
       placeholder.onConnectionsChange = vi.fn()
       peer.onConnectionsChange = vi.fn()
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode')
+        createSlottedNode('NewNode'),
       )
 
       useNodeReplacement().replaceNodesInPlace([
@@ -639,8 +850,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: []
-        })
+          output_mapping: [],
+        }),
       ])
 
       expect(graphLinkIds(graph)).toEqual([])
@@ -650,14 +861,14 @@ describe('useNodeReplacement', () => {
         0,
         false,
         link,
-        peer.inputs[0]
+        peer.inputs[0],
       )
       expect(placeholder.onConnectionsChange).toHaveBeenCalledWith(
         NodeSlotType.OUTPUT,
         0,
         false,
         link,
-        placeholder.outputs[0]
+        placeholder.outputs[0],
       )
     })
 
@@ -667,7 +878,7 @@ describe('useNodeReplacement', () => {
       markPlaceholder(placeholder)
       const versionBefore = graph._version
       vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode')
+        createSlottedNode('NewNode'),
       )
 
       useNodeReplacement().replaceNodesInPlace([
@@ -676,8 +887,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(graph._nodes.map((node) => node.type)).toEqual(['NewNode'])
@@ -690,12 +901,12 @@ describe('useNodeReplacement', () => {
         1,
         'OldNode',
         [],
-        [{ name: 'removed', links: [21] }]
+        [{ name: 'removed', links: [21] }],
       )
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [], [{ name: 'value', value: 0 }])
       const callback = vi.fn()
@@ -703,7 +914,7 @@ describe('useNodeReplacement', () => {
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
       vi.spyOn(useLinkStore(), 'validateEndpointUpdates').mockReturnValue({
         code: 'duplicate-target',
-        message: 'forced'
+        message: 'forced',
       })
 
       const result = useNodeReplacement().replaceNodesInPlace([
@@ -712,8 +923,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: [{ new_id: 'value', set_value: 1 }],
-          output_mapping: []
-        })
+          output_mapping: [],
+        }),
       ])
 
       expect(result).toEqual([])
@@ -729,14 +940,14 @@ describe('useNodeReplacement', () => {
         1,
         'OldNode',
         [],
-        [{ name: 'removed', links: [21] }]
+        [{ name: 'removed', links: [21] }],
       )
       placeholder.onRemoved = vi.fn(() => {
         throw new Error('removal failed')
       })
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [{ name: 'removed', links: null }])
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
@@ -744,7 +955,7 @@ describe('useNodeReplacement', () => {
       useWidgetValueStore().registerWidget(staleWidgetId, {
         type: 'number',
         value: 1,
-        options: {}
+        options: {},
       })
 
       const result = useNodeReplacement().replaceNodesInPlace([
@@ -753,8 +964,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['OldNode'])
@@ -768,7 +979,7 @@ describe('useNodeReplacement', () => {
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -777,8 +988,8 @@ describe('useNodeReplacement', () => {
         [],
         [
           { name: 'resize_type', value: '' },
-          { name: 'scale_method', value: '' }
-        ]
+          { name: 'scale_method', value: '' },
+        ],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -792,17 +1003,17 @@ describe('useNodeReplacement', () => {
             { new_id: 'input', old_id: 'image' },
             { new_id: 'resize_type', set_value: 'scale by multiplier' },
             { new_id: 'resize_type.multiplier', old_id: 'scale_by' },
-            { new_id: 'scale_method', old_id: 'upscale_method' }
+            { new_id: 'scale_method', old_id: 'upscale_method' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       // set_value should be applied to the widget
       expect(newNode.widgets![0].value).toBe('scale by multiplier')
       expect(
         placeholder.onRemoved,
-        'call onRemoved on old node'
+        'call onRemoved on old node',
       ).toHaveBeenCalledTimes(1)
     })
 
@@ -811,13 +1022,13 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = [1.5, 'multiplier']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
         [],
         [],
-        [{ name: 'resize_type', value: '' }]
+        [{ name: 'resize_type', value: '' }],
       )
       const resizeType = newNode.widgets![0]
       let resizeTypeValue: unknown = ''
@@ -828,9 +1039,9 @@ describe('useNodeReplacement', () => {
           newNode.widgets!.splice(1, Infinity, {
             ...resizeType,
             name: 'resize_type.multiplier',
-            value: 1
+            value: 1,
           })
-        }
+        },
       })
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -841,14 +1052,14 @@ describe('useNodeReplacement', () => {
           old_widget_ids: ['scale_by', 'mode'],
           input_mapping: [
             { new_id: 'resize_type.multiplier', old_id: 'scale_by' },
-            { new_id: 'resize_type', old_id: 'mode' }
+            { new_id: 'resize_type', old_id: 'mode' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(
-        graph.getNodeById(toNodeId(1))!.widgets!.map((widget) => widget.value)
+        graph.getNodeById(toNodeId(1))!.widgets!.map((widget) => widget.value),
       ).toEqual(['multiplier', 1.5])
     })
 
@@ -860,11 +1071,11 @@ describe('useNodeReplacement', () => {
       >(undefined)
       vi.mocked(installedNode.serialize).mockReturnValue({
         ...installedNode.serialize(),
-        widgets_values: [1.5]
+        widgets_values: [1.5],
       })
       const graph = createMockGraph([installedNode])
       installedNode.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([installedNode])
 
       const newNode = createNewNode([], [], [{ name: 'scale', value: 1 }])
@@ -876,13 +1087,49 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldScaler',
           old_widget_ids: ['scale_by'],
           input_mapping: [{ new_id: 'scale', old_id: 'scale_by' }],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(graph._nodes[0].widgets?.map((widget) => widget.value)).toEqual([
-        1.5
+        1.5,
       ])
+    })
+
+    it('restores and notifies the value widgets of a swap, not its buttons', () => {
+      const placeholder = createPlaceholderNode(1, 'OldGradient')
+      placeholder.last_serialization!.widgets_values = [1.5, 'stale']
+      const graph = createMockGraph([placeholder])
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode(
+        [],
+        [],
+        [
+          { name: 'scale', value: 1 },
+          { name: '+', value: undefined },
+        ],
+      )
+      const [scale, button] = newNode.widgets!
+      scale.callback = vi.fn()
+      button.type = 'button'
+      button.callback = vi.fn()
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldGradient', {
+          new_node_id: 'NewGradient',
+          old_node_id: 'OldGradient',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect([scale.value, button.value]).toEqual([1.5, undefined])
+      expect(scale.callback).toHaveBeenCalledWith(1.5)
+      expect(button.callback).not.toHaveBeenCalled()
     })
 
     it('lets the later mapping win when two mappings target one widget', () => {
@@ -890,7 +1137,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['saved']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode([], [], [{ name: 'mode', value: '' }])
@@ -903,10 +1150,10 @@ describe('useNodeReplacement', () => {
           old_widget_ids: ['mode'],
           input_mapping: [
             { new_id: 'mode', old_id: 'mode' },
-            { new_id: 'mode', set_value: 'forced' }
+            { new_id: 'mode', set_value: 'forced' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(graph.getNodeById(toNodeId(1))!.widgets![0].value).toBe('forced')
@@ -917,7 +1164,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['portrait', 7]
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
@@ -925,8 +1172,8 @@ describe('useNodeReplacement', () => {
         [],
         [
           { name: 'preset', value: '' },
-          { name: 'steps', value: 0 }
-        ]
+          { name: 'steps', value: 0 },
+        ],
       )
       newNode.widgets![0].callback = () => {
         newNode.widgets![1].value = 20
@@ -940,14 +1187,14 @@ describe('useNodeReplacement', () => {
           old_widget_ids: ['preset', 'steps'],
           input_mapping: [
             { new_id: 'preset', old_id: 'preset' },
-            { new_id: 'steps', old_id: 'steps' }
+            { new_id: 'steps', old_id: 'steps' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(
-        graph.getNodeById(toNodeId(1))!.widgets!.map((widget) => widget.value)
+        graph.getNodeById(toNodeId(1))!.widgets!.map((widget) => widget.value),
       ).toEqual(['portrait', 7])
     })
 
@@ -955,7 +1202,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldType')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder, placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
 
@@ -965,8 +1212,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldType',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['OldType'])
@@ -980,20 +1227,20 @@ describe('useNodeReplacement', () => {
 
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
         [
           { name: 'image', link: null },
-          { name: 'largest_size', link: null }
+          { name: 'largest_size', link: null },
         ],
         [{ name: 'IMAGE', links: null }],
         [
           { name: 'largest_size', value: 0 },
-          { name: 'face_point_size', value: 1 }
-        ]
+          { name: 'face_point_size', value: 1 },
+        ],
       )
       const setNodeId = vi.fn()
       Object.assign(newNode.widgets![1], { setNodeId })
@@ -1008,10 +1255,10 @@ describe('useNodeReplacement', () => {
           input_mapping: [
             { new_id: 'image', old_id: 'images' },
             { new_id: 'largest_size', old_id: 'longer_edge' },
-            { new_id: 'upscale_method', set_value: 'lanczos' }
+            { new_id: 'upscale_method', set_value: 'lanczos' },
           ],
-          output_mapping: [{ new_idx: 0, old_idx: 0 }]
-        })
+          output_mapping: [{ new_idx: 0, old_idx: 0 }],
+        }),
       ])
 
       expect(newNode.widgets![0].value).toBe(512)
@@ -1022,7 +1269,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'UnknownNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(null)
@@ -1034,8 +1281,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'UnknownNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual([])
@@ -1043,7 +1290,7 @@ describe('useNodeReplacement', () => {
 
     it.for([
       ['preflight', false, true],
-      ['transfer', true, false]
+      ['transfer', true, false],
     ] as const)(
       'reports an ownership %s refusal',
       ([_stage, canTransfer, didTransfer]) => {
@@ -1051,7 +1298,7 @@ describe('useNodeReplacement', () => {
         placeholder.onRemoved = vi.fn()
         const graph = createMockGraph([placeholder])
         placeholder.graph = graph
-        Object.assign(app, { rootGraph: graph })
+        showRootGraph(graph)
         vi.mocked(collectAllNodes).mockReturnValue([placeholder])
         vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
         vi.mocked(canTransferReplacementOwnership).mockReturnValue(canTransfer)
@@ -1063,15 +1310,15 @@ describe('useNodeReplacement', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          })
+            output_mapping: null,
+          }),
         ])
 
         expect(result).toEqual([])
         expect(graph._nodes[0]).toBe(placeholder)
         expect(placeholder.onRemoved).not.toHaveBeenCalled()
         expect(useToast().error).toHaveBeenCalled()
-      }
+      },
     )
 
     it('should replace multiple different node types at once', () => {
@@ -1080,13 +1327,13 @@ describe('useNodeReplacement', () => {
         2,
         'ConditioningAverage',
         [],
-        []
+        [],
       )
 
       const graph = createMockGraph([placeholder1, placeholder2])
       placeholder1.graph = graph
       placeholder2.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder1, placeholder2])
 
@@ -1103,15 +1350,15 @@ describe('useNodeReplacement', () => {
           old_node_id: 'Load3DAnimation',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
+          output_mapping: null,
         }),
         makeMissingNodeType('ConditioningAverage&', {
           new_node_id: 'ConditioningAverage',
           old_node_id: 'ConditioningAverage&',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toHaveLength(2)
@@ -1125,7 +1372,7 @@ describe('useNodeReplacement', () => {
         42,
         'T2IAdapterLoader',
         [{ name: 't2i_adapter_name', link: 10 }],
-        []
+        [],
       )
       placeholder.pos = [300, 400]
       placeholder.size = [250, 150]
@@ -1134,13 +1381,13 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
       placeholder.order = 6
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
         [{ name: 'control_net_name', link: null }],
-        []
+        [],
       )
       const replacementGeometryBeforeTransfer: Array<{
         pos: LGraphNode['pos']
@@ -1150,12 +1397,12 @@ describe('useNodeReplacement', () => {
         (node, replacement) => {
           replacementGeometryBeforeTransfer.push({
             pos: [...replacement.pos],
-            size: [...replacement.size]
+            size: [...replacement.size],
           })
           replacement.pos = [...node.pos]
           replacement.size = [...node.size]
           return true
-        }
+        },
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -1166,15 +1413,15 @@ describe('useNodeReplacement', () => {
           old_node_id: 'T2IAdapterLoader',
           old_widget_ids: null,
           input_mapping: [
-            { new_id: 'control_net_name', old_id: 't2i_adapter_name' }
+            { new_id: 'control_net_name', old_id: 't2i_adapter_name' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(newNode.id).toBe(42)
       expect(replacementGeometryBeforeTransfer).toEqual([
-        { pos: [0, 0], size: [100, 50] }
+        { pos: [0, 0], size: [100, 50] },
       ])
       expect(newNode.pos).toEqual([300, 400])
       expect(newNode.size).toEqual([250, 150])
@@ -1189,14 +1436,14 @@ describe('useNodeReplacement', () => {
         12,
         'ImageScaleBy',
         [{ name: 'image', link: 2 }],
-        [{ name: 'IMAGE', links: [3, 4] }]
+        [{ name: 'IMAGE', links: [3, 4] }],
       )
       // Real workflow data: widgets_values: ["lanczos", 2.0]
       placeholder.last_serialization!.widgets_values = ['lanczos', 2.0]
 
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1205,8 +1452,8 @@ describe('useNodeReplacement', () => {
         [],
         [
           { name: 'resize_type', value: '' },
-          { name: 'scale_method', value: '' }
-        ]
+          { name: 'scale_method', value: '' },
+        ],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -1220,10 +1467,10 @@ describe('useNodeReplacement', () => {
             { new_id: 'input', old_id: 'image' },
             { new_id: 'resize_type', set_value: 'scale by multiplier' },
             { new_id: 'resize_type.multiplier', old_id: 'scale_by' },
-            { new_id: 'scale_method', old_id: 'upscale_method' }
+            { new_id: 'scale_method', old_id: 'upscale_method' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       // set_value should be applied
@@ -1238,27 +1485,27 @@ describe('useNodeReplacement', () => {
         8,
         'ResizeImagesByLongerEdge',
         [{ name: 'images', link: 1 }],
-        [{ name: 'IMAGE', links: [2] }]
+        [{ name: 'IMAGE', links: [2] }],
       )
       // Real workflow data: widgets_values: [1024]
       placeholder.last_serialization!.widgets_values = [1024]
 
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
         [
           { name: 'image', link: null },
-          { name: 'largest_size', link: null }
+          { name: 'largest_size', link: null },
         ],
         [{ name: 'IMAGE', links: null }],
         [
           { name: 'largest_size', value: 0 },
-          { name: 'upscale_method', value: '' }
-        ]
+          { name: 'upscale_method', value: '' },
+        ],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -1271,10 +1518,10 @@ describe('useNodeReplacement', () => {
           input_mapping: [
             { new_id: 'image', old_id: 'images' },
             { new_id: 'largest_size', old_id: 'longer_edge' },
-            { new_id: 'upscale_method', set_value: 'lanczos' }
+            { new_id: 'upscale_method', set_value: 'lanczos' },
           ],
-          output_mapping: [{ new_idx: 0, old_idx: 0 }]
-        })
+          output_mapping: [{ new_idx: 0, old_idx: 0 }],
+        }),
       ])
 
       // longer_edge (idx 0, value 1024) → largest_size widget
@@ -1292,25 +1539,25 @@ describe('useNodeReplacement', () => {
         'ConditioningAverage ',
         [
           { name: 'conditioning_to', link: 4 },
-          { name: 'conditioning_from', link: null }
+          { name: 'conditioning_from', link: null },
         ],
-        [{ name: 'CONDITIONING', links: [6] }]
+        [{ name: 'CONDITIONING', links: [6] }],
       )
       placeholder.last_serialization!.widgets_values = [0.75]
 
       const graph = createMockGraph([placeholder], [link, outLink])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
         [
           { name: 'conditioning_to', link: null },
-          { name: 'conditioning_from', link: null }
+          { name: 'conditioning_from', link: null },
         ],
         [{ name: 'CONDITIONING', links: null }],
-        [{ name: 'conditioning_average', value: 0 }]
+        [{ name: 'conditioning_average', value: 0 }],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -1321,8 +1568,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'ConditioningAverage ',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       // Default mapping transfers connections and widget values by name
@@ -1339,17 +1586,17 @@ describe('useNodeReplacement', () => {
       const secondLink = createMockLink(31, 6, 0, 1, 1)
       const placeholder = createPlaceholderNode(1, 'ImageBatch', [
         { name: 'image1', link: 30 },
-        { name: 'image2', link: 31 }
+        { name: 'image2', link: 31 },
       ])
       const graph = createMockGraph([placeholder], [firstLink, secondLink])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode([
         { name: 'images.image1', link: null },
-        { name: 'images.image0', link: null }
+        { name: 'images.image0', link: null },
       ])
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -1360,10 +1607,10 @@ describe('useNodeReplacement', () => {
           old_widget_ids: null,
           input_mapping: [
             { new_id: 'images.image0', old_id: 'image1' },
-            { new_id: 'images.image1', old_id: 'image2' }
+            { new_id: 'images.image1', old_id: 'image2' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['ImageBatch'])
@@ -1393,7 +1640,7 @@ describe('useNodeReplacement', () => {
       placeholder.has_errors = false
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1404,8 +1651,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1420,7 +1667,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1431,8 +1678,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1448,7 +1695,7 @@ describe('useNodeReplacement', () => {
       const unrelatedNode = createPlaceholderNode(1, 'UnrelatedNode')
       const graph = createMockGraph([unrelatedNode])
       unrelatedNode.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1459,8 +1706,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'SomeOtherNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1474,7 +1721,7 @@ describe('useNodeReplacement', () => {
         unknown
       >(undefined)
       const graph = createMockGraph([freshNode])
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1485,8 +1732,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1500,9 +1747,9 @@ describe('useNodeReplacement', () => {
         unknown
       >(undefined)
       installedNode.constructor = Object.assign({}, installedNode.constructor, {
-        nodeData: { deprecated: true }
+        nodeData: { deprecated: true },
       })
-      Object.assign(app, { rootGraph: createMockGraph([installedNode]) })
+      showRootGraph(createMockGraph([installedNode]))
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       useNodeReplacement().replaceNodesInPlace([
@@ -1511,8 +1758,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(capturedPredicate()(installedNode)).toBe(true)
@@ -1522,7 +1769,7 @@ describe('useNodeReplacement', () => {
       const node = createPlaceholderNode(1, 'FallbackType')
       node.last_serialization!.type = fromAny<string, unknown>(undefined)
       const graph = createMockGraph([node])
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1533,8 +1780,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'FallbackType',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1550,7 +1797,7 @@ describe('useNodeReplacement', () => {
       const node = createPlaceholderNode(1, 'OldNodeSpecial')
       node.last_serialization!.type = fromAny<string, unknown>(undefined)
       const graph = createMockGraph([node])
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1562,8 +1809,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldNode&Special',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       const predicate = capturedPredicate()
@@ -1577,7 +1824,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1588,21 +1835,23 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType, 'OtherNode'])
+      seedMissingNodeTypes(graph, [oldNodeType, 'OtherNode'])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual(['OtherNode'])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual(['OtherNode'])
     })
 
@@ -1610,7 +1859,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1621,18 +1870,22 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(getActiveWorkflowMock().pendingWarnings).toBeNull()
-      expect(useMissingNodesErrorStore().missingNodesError).toBeNull()
+      expect(
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        ),
+      ).toBeNull()
     })
 
     it('keeps missing node state when only some nodes of a type are replaced', () => {
@@ -1641,11 +1894,11 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
-        secondPlaceholder
+        secondPlaceholder,
       ])
       const firstReplacement = createNewNode()
       vi.mocked(LiteGraph.createNode)
@@ -1661,21 +1914,23 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(graph._nodes).toStrictEqual([firstReplacement, secondPlaceholder])
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual([oldNodeType])
       expect(graph.updateExecutionOrder).toHaveBeenCalledOnce()
       expect(graph.setDirtyCanvas).toHaveBeenCalledWith(true, true)
@@ -1687,11 +1942,11 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
-        secondPlaceholder
+        secondPlaceholder,
       ])
       const secondReplacement = createNewNode()
       vi.mocked(LiteGraph.createNode)
@@ -1707,21 +1962,23 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(graph._nodes).toStrictEqual([firstPlaceholder, secondReplacement])
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual([oldNodeType])
     })
 
@@ -1731,11 +1988,11 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
-        secondPlaceholder
+        secondPlaceholder,
       ])
       const firstReplacement = createNewNode()
       vi.mocked(LiteGraph.createNode)
@@ -1748,21 +2005,23 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       useNodeReplacement().replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(graph._nodes).toStrictEqual([firstReplacement, secondPlaceholder])
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual([oldNodeType])
     })
 
@@ -1770,7 +2029,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1781,30 +2040,32 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
       // Surfaced by a rescan (e.g. missing_node_type prompt failure): the
       // rendered store has both types but the workflow cache saw neither.
-      useMissingNodesErrorStore().setMissingNodeTypes([
+      useMissingNodesErrorStore().setMissingNodeTypes(GRAPH_SCOPE.rootGraphId, [
         oldNodeType,
-        'RescanOnly'
+        'RescanOnly',
       ])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual(['RescanOnly'])
       expect(getActiveWorkflowMock().pendingWarnings).toBeNull()
     })
 
     it('keeps missing node state when no nodes are replaced', () => {
       const graph = createMockGraph([])
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       const oldNodeType = makeMissingNodeType('OldNode', {
@@ -1812,21 +2073,23 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([oldNodeType])
+      seedMissingNodeTypes(graph, [oldNodeType])
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual([oldNodeType])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual([oldNodeType])
     })
 
@@ -1834,7 +2097,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1845,22 +2108,24 @@ describe('useNodeReplacement', () => {
         old_node_id: 'OldNode',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      useMissingNodesErrorStore().setMissingNodeTypes([
+      useMissingNodesErrorStore().setMissingNodeTypes(GRAPH_SCOPE.rootGraphId, [
         oldNodeType,
-        'OtherNode'
+        'OtherNode',
       ])
       useWorkflowStore().activeWorkflow = null
 
       const { replaceGroup } = useNodeReplacement()
       replaceGroup({
         type: 'OldNode',
-        nodeTypes: [oldNodeType]
+        nodeTypes: [oldNodeType],
       })
 
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual(['OtherNode'])
     })
   })
@@ -1872,7 +2137,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([p1, p2])
       p1.graph = graph
       p2.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([p1, p2])
       vi.mocked(LiteGraph.createNode)
@@ -1884,34 +2149,36 @@ describe('useNodeReplacement', () => {
         old_node_id: 'TypeA',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
       const typeB = makeMissingNodeType('TypeB', {
         new_node_id: 'NewB',
         old_node_id: 'TypeB',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([typeA, typeB, 'OtherNode'])
+      seedMissingNodeTypes(graph, [typeA, typeB, 'OtherNode'])
 
       const { replaceAllGroups } = useNodeReplacement()
       replaceAllGroups([
         {
           type: 'TypeA',
-          nodeTypes: [typeA]
+          nodeTypes: [typeA],
         },
         {
           type: 'TypeB',
-          nodeTypes: [typeB]
-        }
+          nodeTypes: [typeB],
+        },
       ])
 
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual(['OtherNode'])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual(['OtherNode'])
     })
 
@@ -1919,7 +2186,7 @@ describe('useNodeReplacement', () => {
       const p1 = createPlaceholderNode(1, 'TypeA')
       const graph = createMockGraph([p1])
       p1.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([p1])
       vi.mocked(LiteGraph.createNode).mockReturnValueOnce(createNewNode())
@@ -1929,34 +2196,36 @@ describe('useNodeReplacement', () => {
         old_node_id: 'TypeA',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
       const typeB = makeMissingNodeType('TypeB', {
         new_node_id: 'NewB',
         old_node_id: 'TypeB',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       })
-      seedMissingNodeTypes([typeA, typeB])
+      seedMissingNodeTypes(graph, [typeA, typeB])
 
       const { replaceAllGroups } = useNodeReplacement()
       replaceAllGroups([
         {
           type: 'TypeA',
-          nodeTypes: [typeA]
+          nodeTypes: [typeA],
         },
         {
           type: 'TypeB',
-          nodeTypes: [typeB]
-        }
+          nodeTypes: [typeB],
+        },
       ])
 
       expect(
-        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes
+        getActiveWorkflowMock().pendingWarnings?.missingNodeTypes,
       ).toStrictEqual([typeB])
       expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          GRAPH_SCOPE.rootGraphId,
+        )?.nodeTypes,
       ).toStrictEqual([typeB])
     })
   })
@@ -1964,11 +2233,11 @@ describe('useNodeReplacement', () => {
   describe('transfer edge cases', () => {
     it('skips input transfer when the old node has no matching input slot', () => {
       const placeholder = createPlaceholderNode(1, 'OldType', [
-        { name: 'present_input', link: null }
+        { name: 'present_input', link: null },
       ])
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1983,10 +2252,10 @@ describe('useNodeReplacement', () => {
           old_widget_ids: null,
           // old_id refers to an input that does not exist on the placeholder.
           input_mapping: [
-            { new_id: 'new_input', old_id: 'missing_input_name' }
+            { new_id: 'new_input', old_id: 'missing_input_name' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       // Replacement still completes; the missing-old-slot transfer is a no-op.
@@ -2007,11 +2276,11 @@ describe('useNodeReplacement', () => {
         1,
         'OldType',
         [],
-        [{ name: 'IMAGE', links: [20] }]
+        [{ name: 'IMAGE', links: [20] }],
       )
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2027,20 +2296,20 @@ describe('useNodeReplacement', () => {
             old_node_id: 'OldType',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: [{ new_idx: 0, old_idx: 0 }]
-          })
-        ])
+            output_mapping: [{ new_idx: 0, old_idx: 0 }],
+          }),
+        ]),
       ).not.toThrow()
     })
 
     it('is a no-op when set_value targets a widget that does not exist on the new node', () => {
       const placeholder = createPlaceholderNode(1, 'OldType', [
-        { name: 'image', link: null }
+        { name: 'image', link: null },
       ])
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2048,7 +2317,7 @@ describe('useNodeReplacement', () => {
       const newNode = createNewNode(
         [{ name: 'image', link: null }],
         [],
-        [{ name: 'resize_method', value: 'bilinear' }]
+        [{ name: 'resize_method', value: 'bilinear' }],
       )
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -2059,10 +2328,10 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldType',
           old_widget_ids: null,
           input_mapping: [
-            { new_id: 'nonexistent_widget', set_value: 'should-not-stick' }
+            { new_id: 'nonexistent_widget', set_value: 'should-not-stick' },
           ],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(result).toEqual(['OldType'])
@@ -2078,7 +2347,7 @@ describe('useNodeReplacement', () => {
         widgetsValues: ['a.safetensors', 0.4],
         widgetsValuesNamed: { model_name: 'a.safetensors', strength: 0.4 },
         oldWidgetIds: null,
-        expected: ['a.safetensors', 0.4]
+        expected: ['a.safetensors', 0.4],
       },
       {
         name: 'saved names over disagreeing old_widget_ids',
@@ -2086,7 +2355,7 @@ describe('useNodeReplacement', () => {
         widgetsValues: ['a.safetensors', 0.4],
         widgetsValuesNamed: { model_name: 'a.safetensors', strength: 0.4 },
         oldWidgetIds: ['strength', 'model_name'],
-        expected: ['a.safetensors', 0.4]
+        expected: ['a.safetensors', 0.4],
       },
       {
         name: 'a lone positional value for the lone mapped widget',
@@ -2094,7 +2363,7 @@ describe('useNodeReplacement', () => {
         widgetsValues: ['a.safetensors'],
         widgetsValuesNamed: undefined,
         oldWidgetIds: null,
-        expected: ['a.safetensors', 1]
+        expected: ['a.safetensors', 1],
       },
       {
         name: 'no values when positional values are ambiguous',
@@ -2102,8 +2371,8 @@ describe('useNodeReplacement', () => {
         widgetsValues: ['a.safetensors', 0.4],
         widgetsValuesNamed: undefined,
         oldWidgetIds: null,
-        expected: ['', 1]
-      }
+        expected: ['', 1],
+      },
     ])(
       'transfers widget values from $name',
       ({
@@ -2111,16 +2380,16 @@ describe('useNodeReplacement', () => {
         widgetsValues,
         widgetsValuesNamed,
         oldWidgetIds,
-        expected
+        expected,
       }) => {
         const placeholder = createPlaceholderNode(1, 'OldLoader', inputs)
         Object.assign(placeholder.last_serialization!, {
           widgets_values: widgetsValues,
-          widgets_values_named: widgetsValuesNamed
+          widgets_values_named: widgetsValuesNamed,
         })
         const graph = createMockGraph([placeholder])
         placeholder.graph = graph
-        Object.assign(app, { rootGraph: graph })
+        showRootGraph(graph)
         vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
         const newNode = createNewNode(
@@ -2128,8 +2397,8 @@ describe('useNodeReplacement', () => {
           [],
           [
             { name: 'model', value: '' },
-            { name: 'strength', value: 1 }
-          ]
+            { name: 'strength', value: 1 },
+          ],
         )
         vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
@@ -2140,16 +2409,18 @@ describe('useNodeReplacement', () => {
             old_widget_ids: oldWidgetIds,
             input_mapping: [
               { new_id: 'model', old_id: 'model_name' },
-              { new_id: 'strength', old_id: 'strength' }
+              { new_id: 'strength', old_id: 'strength' },
             ],
-            output_mapping: null
-          })
+            output_mapping: null,
+          }),
         ])
 
         expect(
-          graph.getNodeById(toNodeId(1))!.widgets!.map((widget) => widget.value)
+          graph
+            .getNodeById(toNodeId(1))!
+            .widgets!.map((widget) => widget.value),
         ).toEqual(expected)
-      }
+      },
     )
 
     it('invokes nodeGraph.onNodeAdded for each replaced node so VueNode data refreshes', () => {
@@ -2159,7 +2430,7 @@ describe('useNodeReplacement', () => {
       ;(graph as { onNodeAdded?: (n: LGraphNode) => void }).onNodeAdded =
         onNodeAdded
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2173,8 +2444,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldType',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(onNodeAdded).toHaveBeenCalledTimes(1)
@@ -2186,7 +2457,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['a.safetensors']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [], [{ name: 'model', value: '' }])
       newNode.widgets![0].callback = () => {
@@ -2200,17 +2471,127 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldLoader',
           old_widget_ids: ['model_name'],
           input_mapping: [{ new_id: 'model', old_id: 'model_name' }],
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(graph.getNodeById(toNodeId(1))).toBe(newNode)
       expect(reportError).toHaveBeenCalledWith(
         expect.objectContaining({ message: 'callback failed' }),
         expect.objectContaining({
-          errorType: 'failure_invoking_replacement_widget_callback'
-        })
+          errorType: 'failure_invoking_replacement_widget_callback',
+        }),
       )
+    })
+
+    it('reports a mapped widget assignment failure and still replaces the node', () => {
+      const placeholder = createPlaceholderNode(1, 'OldLoader')
+      placeholder.last_serialization!.widgets_values = ['a.safetensors']
+      const graph = createMockGraph([placeholder])
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode([], [], [{ name: 'model', value: '' }])
+      const assignmentError = new Error('assignment failed')
+      Object.defineProperty(newNode.widgets![0], 'value', {
+        get: () => '',
+        set: () => {
+          throw assignmentError
+        },
+      })
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      const result = useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldLoader', {
+          new_node_id: 'NewLoader',
+          old_node_id: 'OldLoader',
+          old_widget_ids: ['model_name'],
+          input_mapping: [{ new_id: 'model', old_id: 'model_name' }],
+          output_mapping: null,
+        }),
+      ])
+
+      expect(result).toEqual(['OldLoader'])
+      expect(graph.getNodeById(toNodeId(1))).toBe(newNode)
+      expect(vi.mocked(reportError).mock.calls).toEqual([
+        [
+          assignmentError,
+          {
+            surface: 'graph',
+            errorType: 'failure_assigning_replacement_widget_value',
+            tags: { node_type: 'NewLoader', widget_name: 'model' },
+          },
+        ],
+      ])
+    })
+
+    it('reports an input notification failure after preserving the moved link', () => {
+      const link = createMockLink(21, 6, 0, 1, 0)
+      const placeholder = createPlaceholderNode(1, 'OldNode', [
+        { name: 'old_input', link: 21 },
+      ])
+      const upstream = createPlaceholderNode(
+        6,
+        'Upstream',
+        [],
+        [{ name: 'output', links: [21] }],
+      )
+      const graph = createMockGraph([placeholder, upstream], [link])
+      placeholder.graph = graph
+      upstream.graph = graph
+      const onNodeAdded = vi.fn()
+      graph.onNodeAdded = onNodeAdded
+      const dispatch = vi.spyOn(graph.events, 'dispatch')
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode([
+        { name: 'unused', link: null },
+        { name: 'new_input', link: null },
+      ])
+      const notificationError = new Error('input notification failed')
+      newNode.onConnectionsChange = vi.fn(() => {
+        throw notificationError
+      })
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      const result = useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldNode', {
+          new_node_id: 'NewNode',
+          old_node_id: 'OldNode',
+          old_widget_ids: null,
+          input_mapping: [{ old_id: 'old_input', new_id: 'new_input' }],
+          output_mapping: null,
+        }),
+      ])
+
+      expect(result).toEqual(['OldNode'])
+      expect(graph.getNodeById(toNodeId(1))).toBe(newNode)
+      expect(graph.getLink(toLinkId(21))).toBe(link)
+      expect(link).toMatchObject({
+        origin_id: toNodeId(6),
+        origin_slot: 0,
+        target_id: toNodeId(1),
+        target_slot: 1,
+      })
+      expect(newNode.onConnectionsChange).toHaveBeenCalledWith(
+        NodeSlotType.INPUT,
+        1,
+        true,
+        link,
+        newNode.inputs[1],
+      )
+      expect(vi.mocked(reportError).mock.calls).toEqual([
+        [
+          notificationError,
+          {
+            surface: 'graph',
+            errorType: 'failure_notifying_replacement_input_connection',
+            tags: { node_type: 'NewNode', input_name: 'new_input' },
+          },
+        ],
+      ])
+      expect(onNodeAdded).toHaveBeenCalledWith(newNode)
+      expect(dispatch).toHaveBeenCalledWith('node:added', { node: newNode })
     })
 
     it('dispatches node:added when onNodeAdded throws', () => {
@@ -2221,7 +2602,7 @@ describe('useNodeReplacement', () => {
       })
       const dispatch = vi.spyOn(graph.events, 'dispatch')
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      showRootGraph(graph)
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode()
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
@@ -2232,8 +2613,8 @@ describe('useNodeReplacement', () => {
           old_node_id: 'OldType',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        })
+          output_mapping: null,
+        }),
       ])
 
       expect(dispatch).toHaveBeenCalledWith('node:added', { node: newNode })

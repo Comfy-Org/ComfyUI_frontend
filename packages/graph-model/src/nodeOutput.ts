@@ -8,7 +8,7 @@ export const zResultItem = z.object({
   type: resultItemType.optional(),
   display_name: z.string().optional(),
   id: z.string().optional(),
-  preview_id: z.string().optional()
+  preview_id: z.string().optional(),
 })
 export type ResultItem = z.infer<typeof zResultItem>
 export const zOutputs = z
@@ -17,7 +17,7 @@ export const zOutputs = z
     images: z.array(zResultItem).optional(),
     video: z.array(zResultItem).optional(),
     animated: z.array(z.boolean()).optional(),
-    text: z.union([z.string(), z.array(z.string())]).optional()
+    text: z.union([z.string(), z.array(z.string())]).optional(),
   })
   .passthrough()
 

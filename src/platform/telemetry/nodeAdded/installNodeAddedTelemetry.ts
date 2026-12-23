@@ -1,7 +1,8 @@
 import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { useTelemetry } from '@comfyorg/telemetry'
+
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { getCurrentNodeAddSource } from './nodeAddSource'
 
 /**
@@ -13,7 +14,7 @@ export function installNodeAddedTelemetry(graph: LGraph): void {
     if (isGraphLoading(graph)) return
     useTelemetry()?.trackNodeAdded({
       node_type: node.type,
-      source: getCurrentNodeAddSource()
+      source: getCurrentNodeAddSource(),
     })
   })
 }

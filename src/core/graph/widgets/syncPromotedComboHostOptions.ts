@@ -1,7 +1,7 @@
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { promotedInputSource } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
 import { resolveConcretePromotedWidget } from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
-import type { LGraph } from '@comfyorg/litegraph/litegraph'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { forEachNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
 /** Copies each promoted combo source's current options onto its subgraph host. */
@@ -18,7 +18,7 @@ export function syncPromotedComboHostOptions(rootGraph: LGraph): void {
       const resolution = resolveConcretePromotedWidget(
         node,
         source.nodeId,
-        source.widgetName
+        source.widgetName,
       )
       if (resolution.status !== 'resolved') continue
 

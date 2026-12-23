@@ -5,7 +5,7 @@ import { needsFormButHasNone, proveWidgetForm } from './widgetFormProof'
 const serializing = {
   serializeWidgets: true,
   replayed: false,
-  coreIsLastWriter: true
+  coreIsLastWriter: true,
 }
 
 describe('proveWidgetForm', () => {
@@ -17,13 +17,13 @@ describe('proveWidgetForm', () => {
       widgets,
       { widgets_values: values },
       values,
-      serializing
+      serializing,
     )
 
     expect(proof).toEqual({
       provable: true,
       refusal: null,
-      order: ['seed', 'steps']
+      order: ['seed', 'steps'],
     })
   })
 
@@ -35,13 +35,13 @@ describe('proveWidgetForm', () => {
         widgets,
         { widgets_values: [1, 2] },
         [1, 2],
-        serializing
+        serializing,
       )
 
       expect(proof).toEqual({
         provable: false,
         refusal: 'values_replaced',
-        order: null
+        order: null,
       })
     })
 
@@ -56,16 +56,16 @@ describe('proveWidgetForm', () => {
     it('when an extension replaced the array with a name-keyed object', () => {
       const widgets = [
         { name: 'video' },
-        { name: 'vhslatentpreview', serialize: false }
+        { name: 'vhslatentpreview', serialize: false },
       ]
 
       const proof = proveWidgetForm(
         widgets,
         {
-          widgets_values: { video: 'clip.mp4', vhslatentpreview: {}, crf: 23 }
+          widgets_values: { video: 'clip.mp4', vhslatentpreview: {}, crf: 23 },
         },
         ['clip.mp4'],
-        serializing
+        serializing,
       )
 
       expect(proof.refusal).toBe('values_not_positional')
@@ -83,8 +83,8 @@ describe('proveWidgetForm', () => {
         values,
         {
           ...serializing,
-          replayed: true
-        }
+          replayed: true,
+        },
       )
 
       expect(proof.refusal).toBe('replayed_serialization')
@@ -97,7 +97,7 @@ describe('proveWidgetForm', () => {
         [{ name: 'mode' }, { name: 'filter' }],
         {},
         undefined,
-        { ...serializing, serializeWidgets: false }
+        { ...serializing, serializeWidgets: false },
       )
 
       expect(proof.refusal).toBe('widgets_not_serialized')
@@ -110,13 +110,13 @@ describe('proveWidgetForm', () => {
         [{ name: 'preview', serialize: false }],
         { widgets_values: values },
         values,
-        serializing
+        serializing,
       )
 
       expect(proof).toEqual({
         provable: false,
         refusal: 'widgets_not_serialized',
-        order: null
+        order: null,
       })
     })
 
@@ -127,7 +127,7 @@ describe('proveWidgetForm', () => {
         [{ name: 'preview', serialize: false }],
         { widgets_values: values },
         values,
-        serializing
+        serializing,
       )
 
       expect(proof.refusal).toBe('length_mismatch')
@@ -140,7 +140,7 @@ describe('proveWidgetForm', () => {
         [{ name: 'a' }],
         { widgets_values: values },
         values,
-        serializing
+        serializing,
       )
 
       expect(proof.refusal).toBe('length_mismatch')
@@ -153,7 +153,7 @@ describe('proveWidgetForm', () => {
         [{ name: 'audio' }, { name: 'audio' }],
         { widgets_values: values },
         values,
-        serializing
+        serializing,
       )
 
       expect(proof.refusal).toBe('duplicate_widget_name')
@@ -166,7 +166,7 @@ describe('proveWidgetForm', () => {
         [{ name: 'ok' }, { name: '' }],
         { widgets_values: values },
         values,
-        serializing
+        serializing,
       )
 
       expect(proof.refusal).toBe('unnameable_widget')
@@ -180,13 +180,13 @@ describe('proveWidgetForm', () => {
       [{ name: 'promoted_a' }, { name: 'promoted_b' }],
       { widgets_values: values },
       values,
-      { ...serializing, coreIsLastWriter: false }
+      { ...serializing, coreIsLastWriter: false },
     )
 
     expect(proof).toEqual({
       provable: false,
       refusal: 'class_may_rewrite_payload',
-      order: null
+      order: null,
     })
   })
 
@@ -197,7 +197,7 @@ describe('proveWidgetForm', () => {
       [{ name: 'dup' }, { name: 'dup' }],
       { widgets_values: values },
       values,
-      { serializeWidgets: true, replayed: true, coreIsLastWriter: false }
+      { serializeWidgets: true, replayed: true, coreIsLastWriter: false },
     )
 
     expect(proof.refusal).toBe('class_may_rewrite_payload')
@@ -207,7 +207,7 @@ describe('proveWidgetForm', () => {
 describe('needsFormButHasNone', () => {
   it('flags an object-shaped payload with no form', () => {
     expect(needsFormButHasNone({ widgets_values: { video: 'clip.mp4' } })).toBe(
-      true
+      true,
     )
   })
 
@@ -215,8 +215,8 @@ describe('needsFormButHasNone', () => {
     expect(
       needsFormButHasNone({
         widgets_values: { video: 'clip.mp4' },
-        widgets_values_form: null
-      })
+        widgets_values_form: null,
+      }),
     ).toBe(true)
   })
 
@@ -224,8 +224,8 @@ describe('needsFormButHasNone', () => {
     expect(
       needsFormButHasNone({
         widgets_values: { video: 'clip.mp4' },
-        widgets_values_form: { order: ['video'] }
-      })
+        widgets_values_form: { order: ['video'] },
+      }),
     ).toBe(false)
   })
 
@@ -233,8 +233,8 @@ describe('needsFormButHasNone', () => {
     { name: 'positional values', serialised: { widgets_values: [1, 2] } },
     { name: 'absent payload', serialised: {} },
     { name: 'null payload', serialised: { widgets_values: null } },
-    { name: 'scalar payload', serialised: { widgets_values: 'clip.mp4' } }
-  ])('does not flag $name', ({ serialised }) => {
-    expect(needsFormButHasNone(serialised)).toBe(false)
+    { name: 'scalar payload', serialised: { widgets_values: 'clip.mp4' } },
+  ])('does not flag $name', ({ serialised: serialized }) => {
+    expect(needsFormButHasNone(serialized)).toBe(false)
   })
 })

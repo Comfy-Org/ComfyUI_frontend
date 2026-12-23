@@ -5,19 +5,20 @@ import {
   mkdtempSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ChangedRange } from './server-fact-gate-core'
-import { lintSnapshot } from './server-fact-oxlint'
 import {
   changedRanges,
   findingsOnChangedLines,
-  isGatedPath
+  isGatedPath,
 } from './server-fact-gate-core'
+import { lintSnapshot } from './server-fact-oxlint'
 
 const fileText = [
   "const label = '역할'",
@@ -26,7 +27,7 @@ const fileText = [
   '    canInviteMembers.value ||',
   '    isPlanEnded.value',
   ')',
-  "const isOwner = role === 'owner'"
+  "const isOwner = role === 'owner'",
 ].join('\n')
 
 function diagnosticCovering(snippet: string, line: number) {
@@ -39,16 +40,16 @@ function diagnosticCovering(snippet: string, line: number) {
         span: {
           offset: Buffer.byteLength(fileText.slice(0, index)),
           length: Buffer.byteLength(snippet),
-          line
-        }
-      }
-    ]
+          line,
+        },
+      },
+    ],
   }
 }
 
 const recombination = diagnosticCovering(
   'canInviteMembers.value ||\n    isPlanEnded.value',
-  4
+  4,
 )
 const roleLiteral = diagnosticCovering("role === 'owner'", 7)
 
@@ -59,21 +60,78 @@ describe('changedRanges', () => {
       '--- a/src/a.ts',
       '+++ b/src/a.ts',
       '@@ -10,2 +10,3 @@ function a() {',
+      "-  const role = 'member'",
+      '-  return role',
+      "+  const role = 'owner'",
+      '+  log(role)',
+      '+  return role',
       '@@ -20 +21 @@',
+      '-  a: 1',
+      '+  a: 2',
       '@@ -30,2 +31,0 @@',
+      '-  b,',
+      '-  c',
       'diff --git a/src/new.vue b/src/new.vue',
       '--- /dev/null',
       '+++ b/src/new.vue',
-      '@@ -0,0 +1,4 @@'
+      '@@ -0,0 +1,4 @@',
+      '+<template>',
+      '+  <div />',
+      '+</template>',
+      '+',
     ].join('\n')
 
     expect(Object.fromEntries(changedRanges(diff))).toEqual({
       'src/a.ts': [
         { kind: 'added', start: 10, end: 12 },
         { kind: 'added', start: 21, end: 21 },
-        { kind: 'deleted', after: 31 }
+        { kind: 'deleted', after: 31 },
       ],
-      'src/new.vue': [{ kind: 'added', start: 1, end: 4 }]
+      'src/new.vue': [{ kind: 'added', start: 1, end: 4 }],
+    })
+  })
+
+  it('ignores hunks that only add trailing commas or re-wrap lines', () => {
+    const diff = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -5 +5 @@',
+      "-  isOwner: role === 'owner'",
+      "+  isOwner: role === 'owner',",
+      '@@ -9,2 +9 @@',
+      '-  canInvite(a, b',
+      '-  )',
+      '+  canInvite(a, b,)',
+      '@@ -14 +13 @@',
+      "-  isOwner: role === 'owner'",
+      "+  isOwner: role === 'admin',",
+      '@@ -20 +19 @@',
+      "-  isAdmin: role === 'team admin'",
+      "+  isAdmin: role === 'teamadmin',",
+      '@@ -25 +24 @@',
+      '-  isLead: /team lead/.test(role)',
+      '+  isLead: /teamlead/.test(role),',
+      '@@ -30 +29 @@',
+      "-  n = total / count + '/team lead'",
+      "+  n = total / count + '/teamlead',",
+      '@@ -35 +34 @@',
+      `-  </a><a v-if="role === 'team/x lead'">`,
+      `+  </a><a v-if="role === 'team/xlead'">`,
+      '@@ -40 +39 @@',
+      '-  return /team lead/.test(role)',
+      '+  return /teamlead/.test(role)',
+    ].join('\n')
+
+    expect(Object.fromEntries(changedRanges(diff))).toEqual({
+      'src/a.ts': [
+        { kind: 'added', start: 13, end: 13 },
+        { kind: 'added', start: 19, end: 19 },
+        { kind: 'added', start: 24, end: 24 },
+        { kind: 'added', start: 29, end: 29 },
+        { kind: 'added', start: 34, end: 34 },
+        { kind: 'added', start: 39, end: 39 },
+      ],
     })
   })
 })
@@ -83,43 +141,43 @@ describe('findingsOnChangedLines', () => {
     [
       'a finding that starts on an unchanged line but covers a changed one',
       [{ kind: 'added', start: 5, end: 5 }],
-      [4]
+      [4],
     ],
     [
       'a finding whose first line changed',
       [{ kind: 'added', start: 7, end: 7 }],
-      [7]
+      [7],
     ],
     [
       'findings entirely on unchanged lines',
       [{ kind: 'added', start: 1, end: 3 }],
-      []
+      [],
     ],
     [
       'a deletion inside a multi-line finding',
       [{ kind: 'deleted', after: 4 }],
-      [4]
+      [4],
     ],
     [
       'a deletion on the boundary just before a finding starts',
       [{ kind: 'deleted', after: 3 }],
-      [4]
+      [4],
     ],
     [
       'a deletion on the boundary just after a finding ends, even when the finding already existed',
       [{ kind: 'deleted', after: 5 }],
-      [4]
+      [4],
     ],
     [
       'no finding for a deletion one line away from either boundary',
       [{ kind: 'deleted', after: 2 }],
-      []
-    ]
+      [],
+    ],
   ])('reports %s', ([, ranges, expectedLines]) => {
     const findings = findingsOnChangedLines(
       [recombination, roleLiteral],
       ranges,
-      fileText
+      fileText,
     )
 
     expect(findings.map(({ line }) => line)).toEqual(expectedLines)
@@ -138,12 +196,12 @@ describe('isGatedPath', () => {
     ['browser_tests/fixtures/billing.ts', false],
     [
       'packages/account-core/src/core/billing/billingTab/autoTopUpCard.ts',
-      true
+      true,
     ],
     ['packages/account-ui/src/billing/AutoTopUpCard.vue', true],
     [
       'packages/account-core/src/core/billing/billingTab/autoTopUpCard.test.ts',
-      false
+      false,
     ],
     ['packages/account-core/scripts/verify-publish.ts', false],
     ['packages/design-system/src/index.ts', false],
@@ -152,7 +210,7 @@ describe('isGatedPath', () => {
     ['src/../../outside.ts', false],
     ['src/a/../../../outside.vue', false],
     ['apps/website/src/../../../outside.ts', false],
-    ['/src/outside.ts', false]
+    ['/src/outside.ts', false],
   ] as const)('gates %s: %s', ([file, gated]) => {
     expect(isGatedPath(file)).toBe(gated)
   })
@@ -169,9 +227,9 @@ describe('lintSnapshot', () => {
   it.for([
     [
       'a relative path that climbs out',
-      (dir: string) => `src/../../${path.basename(dir)}/escaped.ts`
+      (dir: string) => `src/../../${path.basename(dir)}/escaped.ts`,
     ],
-    ['an absolute path', (dir: string) => path.join(dir, 'escaped.ts')]
+    ['an absolute path', (dir: string) => path.join(dir, 'escaped.ts')],
   ] as const)('refuses %s without writing it', ([, fileIn]) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'server-fact-outside-'))
     outsideDir = dir
@@ -181,7 +239,7 @@ describe('lintSnapshot', () => {
 
     expect(outcome).toEqual({
       ok: false,
-      detail: `${file} resolves outside the snapshot`
+      detail: `${file} resolves outside the snapshot`,
     })
     expect(existsSync(path.join(dir, 'escaped.ts'))).toBe(false)
   })
@@ -192,19 +250,19 @@ describe('lintSnapshot', () => {
       '<script setup lang="ts">',
       "import { receiveServerFact } from '@/platform/serverFacts/serverFact'",
       "const canInvite = receiveServerFact('can_invite_members', true)",
-      '</script>'
+      '</script>',
     ].join('\n')
 
     const outcome = lintSnapshot(
-      new Map([['src/components/InviteButton.vue', component]])
+      new Map([['src/components/InviteButton.vue', component]]),
     )
 
     expect(outcome.ok && outcome.diagnostics).toEqual([
       expect.objectContaining({
         filename: 'src/components/InviteButton.vue',
         message: expect.stringContaining('`receiveServerFact` is used outside'),
-        labels: [{ span: expect.objectContaining({ line: 3 }) }]
-      })
+        labels: [{ span: expect.objectContaining({ line: 3 }) }],
+      }),
     ])
   })
 })
@@ -248,9 +306,9 @@ describe('server-fact gate on a real diff', () => {
         '--import',
         'tsx',
         path.join(repoRoot, 'scripts/server-fact-gate.ts'),
-        ...args
+        ...args,
       ],
-      { cwd: dir, encoding: 'utf8' }
+      { cwd: dir, encoding: 'utf8' },
     )
   }
 
@@ -264,7 +322,7 @@ describe('server-fact gate on a real diff', () => {
     'const { canInviteMembers } = useBillingCapabilities()',
     'export const canInvite =',
     '  canInviteMembers.value || isPlanEnded.value',
-    ''
+    '',
   ]
   const clean = ['export const ready = true', '']
 
@@ -273,20 +331,20 @@ describe('server-fact gate on a real diff', () => {
       name: 'passes a finding the merged branch brings in',
       incoming: recombinationLines,
       ours: clean,
-      status: 0
+      status: 0,
     },
     {
       name: 'reports a finding this branch adds',
       incoming: clean,
       ours: recombinationLines,
-      status: 1
-    }
+      status: 1,
+    },
   ])('$name when staging a merge', ({ incoming, ours, status }) => {
     const otherFile = 'src/other.ts'
     const base = ['export const base = true', '']
     const { dir, git, write } = createRepo({
       [gatedFile]: base,
-      [otherFile]: base
+      [otherFile]: base,
     })
     git('checkout', '-q', '-b', 'incoming')
     write(gatedFile, incoming)
@@ -301,7 +359,7 @@ describe('server-fact gate on a real diff', () => {
 
   it('reports a finding introduced by a staged conflict resolution', () => {
     const { dir, git, write } = createRepo({
-      [gatedFile]: ['export const base = true', '']
+      [gatedFile]: ['export const base = true', ''],
     })
     git('checkout', '-q', '-b', 'incoming')
     write(gatedFile, ['export const incoming = true', ''])
@@ -310,7 +368,7 @@ describe('server-fact gate on a real diff', () => {
     write(gatedFile, clean)
     git('commit', '-q', '-am', 'ours')
     const merge = spawnSync('git', ['merge', '-q', '--no-ff', 'incoming'], {
-      cwd: dir
+      cwd: dir,
     })
     expect(merge.status).not.toBe(0)
     write(gatedFile, recombinationLines)
@@ -328,10 +386,10 @@ describe('server-fact gate on a real diff', () => {
       '    canInviteMembers.value || isPlanEnded.value',
       '  )',
       'export const ready = true',
-      ''
+      '',
     ]
     const unwrapped = wrapped.filter(
-      (line) => !/pendingServerFact|BE-1|^ {2}\)$/.test(line)
+      (line) => !/pendingServerFact|BE-1|^ {2}\)$/.test(line),
     )
 
     const result = runGateAfterEdit(wrapped, unwrapped)
@@ -347,7 +405,7 @@ describe('server-fact gate on a real diff', () => {
       '  canInviteMembers.value || isPlanEnded.value',
       'export const ready = true',
       'export const unused = false',
-      ''
+      '',
     ]
     const after = before.filter((line) => !line.includes('unused'))
 

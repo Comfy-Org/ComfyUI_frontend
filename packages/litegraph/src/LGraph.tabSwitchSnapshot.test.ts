@@ -1,18 +1,18 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import type {
+  ExportedSubgraph,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { createMockCanvasRenderingContext2D } from './__fixtures__/canvasTestUtils'
+import { reloadSerializedGraph } from './__fixtures__/litegraphTestUtils'
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { LGraphCanvas, LGraphNode, LiteGraph, createUuidv4 } from './litegraph'
 import type { LGraph } from './litegraph'
 import {
   createTestRootGraph,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from './subgraph/__fixtures__/subgraphHelpers'
-import type {
-  ExportedSubgraph,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
-import { reloadSerializedGraph } from './__fixtures__/litegraphTestUtils'
-import { createMockCanvasRenderingContext2D } from './__fixtures__/canvasTestUtils'
 
 const INTERIOR_TYPE = 'Fixture/BlueprintInterior'
 
@@ -49,10 +49,10 @@ function blueprintItems() {
     inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 10, 10] },
     outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 10, 10] },
     inputs: [
-      { id: createUuidv4(), name: 'image', type: 'IMAGE', linkIds: [1] }
+      { id: createUuidv4(), name: 'image', type: 'IMAGE', linkIds: [1] },
     ],
     outputs: [
-      { id: createUuidv4(), name: 'IMAGE', type: 'IMAGE', linkIds: [2] }
+      { id: createUuidv4(), name: 'IMAGE', type: 'IMAGE', linkIds: [2] },
     ],
     widgets: [],
     nodes: [
@@ -66,8 +66,8 @@ function blueprintItems() {
         mode: 0,
         inputs: [{ name: 'image', type: 'IMAGE', link: 1 }],
         outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }],
-        properties: {}
-      }
+        properties: {},
+      },
     ],
     links: [
       {
@@ -76,7 +76,7 @@ function blueprintItems() {
         origin_slot: 0,
         target_id: 1,
         target_slot: 0,
-        type: 'IMAGE'
+        type: 'IMAGE',
       },
       {
         id: 2,
@@ -84,10 +84,10 @@ function blueprintItems() {
         origin_slot: 0,
         target_id: SUBGRAPH_OUTPUT_ID,
         target_slot: 0,
-        type: 'IMAGE'
-      }
+        type: 'IMAGE',
+      },
     ],
-    groups: []
+    groups: [],
   }
   const host: ISerialisedNode = {
     id: 2,
@@ -101,7 +101,7 @@ function blueprintItems() {
     inputs: [{ name: 'image', type: 'IMAGE', link: null }],
     outputs: [{ name: 'IMAGE', type: 'IMAGE', links: null }],
     properties: { proxyWidgets: [] },
-    widgets_values: []
+    widgets_values: [],
   }
   return { nodes: [host], subgraphs: [definition] }
 }
@@ -114,14 +114,14 @@ describe('LGraph serialize as the workflow tab-switch snapshot', () => {
     const canvas = createCanvas(rootGraph)
 
     const results = canvas._deserializeItems(blueprintItems(), {
-      position: [300, 300]
+      position: [300, 300],
     })
     const pasted = results?.nodes.values().next().value
-    if (!pasted) throw new Error('the blueprint paste produced no node')
+    assert.exists(pasted, 'the blueprint paste produced no node')
     const snapshot = rootGraph.serialize()
 
     expect(snapshot.definitions?.subgraphs?.map(({ id }) => id)).toEqual([
-      pasted.type
+      pasted.type,
     ])
     expect(snapshot.nodes.map(({ type }) => type)).toEqual([pasted.type])
 
@@ -131,7 +131,7 @@ describe('LGraph serialize as the workflow tab-switch snapshot', () => {
       return graph
     })
     expect(
-      reloaded.nodes.map((node) => [node.type, node.isSubgraphNode()])
+      reloaded.nodes.map((node) => [node.type, node.isSubgraphNode()]),
     ).toEqual([[pasted.type, true]])
   })
 })

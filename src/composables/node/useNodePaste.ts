@@ -1,6 +1,7 @@
-import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { partition } from 'es-toolkit'
 import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { partition } from 'es-toolkit'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 
 type PasteHandler<T> = (files: File[]) => Promise<T>
 
@@ -16,7 +17,7 @@ interface NodePasteOptions<T> {
  */
 export const useNodePaste = <T>(
   node: LGraphNode,
-  options: NodePasteOptions<T>
+  options: NodePasteOptions<T>,
 ) => {
   const { onPaste, fileFilter = () => true, allow_batch = false } = options
 

@@ -15,13 +15,13 @@
 </template>
 
 <script setup lang="ts">
+import { findFirstNode } from '@comfyorg/litegraph/utils/collections'
 import { whenever } from '@vueuse/core'
 import { computed } from 'vue'
 
 import DomWidget from '@/components/graph/widgets/DomWidget.vue'
 import { getDomWidgetZIndex } from '@/components/graph/widgets/domWidgetZIndex'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { findFirstNode } from '@comfyorg/litegraph/utils/collections'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
@@ -35,14 +35,14 @@ const widgetStates = computed(() => [...domWidgetStore.widgetStates.values()])
 const lastViewport = {
   offsetX: Number.NaN,
   offsetY: Number.NaN,
-  scale: Number.NaN
+  scale: Number.NaN,
 }
 const lastSelected = {
   id: undefined as string | number | undefined,
   x: 0,
   y: 0,
   width: 0,
-  height: 0
+  height: 0,
 }
 
 const updateWidgets = () => {
@@ -131,8 +131,8 @@ whenever(
   (canvas) =>
     (canvas.onDrawForeground = useChainCallback(
       canvas.onDrawForeground,
-      updateWidgets
+      updateWidgets,
     )),
-  { immediate: true }
+  { immediate: true },
 )
 </script>

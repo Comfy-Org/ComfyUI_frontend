@@ -11,11 +11,11 @@
 </template>
 
 <script setup lang="ts">
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import EditorCanvas from '@comfyorg/mask-editor/ui/EditorCanvas'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
-import EditorCanvas from '@comfyorg/mask-editor/ui/EditorCanvas'
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useBrushPersistence } from '@/renderer/extensions/maskEditor/composables/useBrushPersistence'
 import { useMaskEditorLoader } from '@/renderer/extensions/maskEditor/composables/useMaskEditorLoader'
@@ -32,7 +32,7 @@ const loadController = new AbortController()
 const loaded = ref(false)
 const brushAdjustment = {
   useDominantAxis: settings.get('Comfy.MaskEditor.UseDominantAxis'),
-  brushAdjustmentSpeed: settings.get('Comfy.MaskEditor.BrushAdjustmentSpeed')
+  brushAdjustmentSpeed: settings.get('Comfy.MaskEditor.BrushAdjustmentSpeed'),
 }
 
 brushPersistence.loadAndApply()

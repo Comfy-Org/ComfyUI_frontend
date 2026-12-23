@@ -1,27 +1,28 @@
 import type {
   LGraphNode,
   SubgraphInputNode,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { inputLink } from '#/node/slotLinks'
-
-import { LLink, replaceLinkTopology } from '#/LLink'
-import { linkIdReservations, mintLinkId } from '#/idAllocation'
-import { anchorRerouteChain } from '#/Reroute'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { CustomEventTarget } from '#/infrastructure/CustomEventTarget'
-import type { SubgraphInputEventMap } from '#/infrastructure/SubgraphInputEventMap'
-import type {
-  PointTuple as Point,
-  ReadOnlyRect
-} from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
-import { LiteGraph } from '#/litegraphInstance'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  PointTuple as Point,
+  ReadOnlyRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+import { idMintModeFor } from '#/docBoundGraphs'
+import { linkIdReservations, mintLinkId } from '#/idAllocation'
+import { CustomEventTarget } from '#/infrastructure/CustomEventTarget'
+import type { SubgraphInputEventMap } from '#/infrastructure/SubgraphInputEventMap'
+import { LiteGraph } from '#/litegraphInstance'
+import { LLink, replaceLinkTopology } from '#/LLink'
+import { inputLink } from '#/node/slotLinks'
+import { anchorRerouteChain } from '#/Reroute'
 
 import { SubgraphSlot } from './SubgraphSlotBase'
 import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
@@ -32,7 +33,7 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.
@@ -56,7 +57,7 @@ export class SubgraphInput extends SubgraphSlot {
   override connect(
     slot: INodeInputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
 
@@ -79,7 +80,8 @@ export class SubgraphInput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
     )
 
     const link = new LLink(
@@ -89,7 +91,7 @@ export class SubgraphInput extends SubgraphSlot {
       this.parent.slots.indexOf(this),
       node.id,
       inputIndex,
-      afterRerouteId
+      afterRerouteId,
     )
 
     if (!replaceLinkTopology(subgraph, existingLink, link)) {
@@ -112,7 +114,7 @@ export class SubgraphInput extends SubgraphSlot {
       this.events.dispatch('input-connected', {
         input: slot,
         widget: inputWidget,
-        node
+        node,
       })
       if (subgraph.getLink(link.id) !== link) return
 
@@ -121,7 +123,7 @@ export class SubgraphInput extends SubgraphSlot {
         inputIndex,
         true,
         link,
-        slot
+        slot,
       )
       if (subgraph.getLink(link.id) !== link) return
 
@@ -160,7 +162,7 @@ export class SubgraphInput extends SubgraphSlot {
         }
 
         const widget = resolved.inputNode.widgets.find(
-          (w) => w.name === widgetNamePojo.name
+          (w) => w.name === widgetNamePojo.name,
         )
         if (!widget) {
           console.warn('Widget not found', widgetNamePojo)
@@ -173,14 +175,7 @@ export class SubgraphInput extends SubgraphSlot {
     return widgets
   }
 
-  /**
-   * Validates that the connection between the new slot and the existing widget is valid.
-   * Used to prevent connections between widgets that are not of the same type.
-   * @param otherWidget The widget to compare to.
-   * @returns `true` if the connection is valid, otherwise `false`.
-   */
-  matchesWidget(otherWidget: IBaseWidget): boolean {
-    const widget = this._widgetRef?.deref()
+  matchesWidget(otherWidget: IBaseWidget, widget = this._widget): boolean {
     if (!widget) return true
 
     if (
@@ -225,7 +220,7 @@ export class SubgraphInput extends SubgraphSlot {
    * the fromSlot should be an input slot.
    */
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if (isNodeSlot(fromSlot) && 'link' in fromSlot) {
       return LiteGraph.isValidConnection(this.type, fromSlot.type)

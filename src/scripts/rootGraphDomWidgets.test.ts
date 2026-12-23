@@ -1,20 +1,20 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
-
 import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { LGraphCanvas, Subgraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { ComfyApp } from '@/scripts/app'
 import {
   registerDomWidgets,
-  unregisterDomWidgets
+  unregisterDomWidgets,
 } from '@/scripts/rootGraphDomWidgets'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 

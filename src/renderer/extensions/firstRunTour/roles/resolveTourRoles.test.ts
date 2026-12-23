@@ -1,13 +1,12 @@
-import { describe, expect, it } from 'vitest'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { LGraph, Subgraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { describe, expect, it } from 'vitest'
 
 import { resolveTourRoles } from './resolveTourRoles'
 import { TOUR_ROLE_PINS } from './tourRolePins'
@@ -18,7 +17,7 @@ const { source, prompt, sink, mediaKind } = TOUR_ROLE_PINS[TEMPLATE_ID]
 
 if (!source || !prompt) {
   throw new Error(
-    `${TEMPLATE_ID} must pin a source and a prompt for this suite`
+    `${TEMPLATE_ID} must pin a source and a prompt for this suite`,
   )
 }
 
@@ -54,7 +53,7 @@ describe('resolveTourRoles', () => {
       source: toNodeId(source.id),
       promptHost: host.id,
       sink: toNodeId(sink.id),
-      mediaKind
+      mediaKind,
     })
   })
 
@@ -88,7 +87,7 @@ describe('resolveTourRoles', () => {
       source: null,
       promptHost: null,
       sink: toNodeId(sink.id),
-      mediaKind
+      mediaKind,
     })
   })
 
@@ -100,7 +99,7 @@ describe('resolveTourRoles', () => {
 
     expect(
       resolveTourRoles(root, TEMPLATE_ID)?.sink,
-      'ids are plain numbers, so another workflow can hold this one'
+      'ids are plain numbers, so another workflow can hold this one',
     ).toBeNull()
   })
 
@@ -111,12 +110,12 @@ describe('resolveTourRoles', () => {
 
     expect(
       resolveTourRoles(root, 'image_krea2_turbo_t2i'),
-      'text to image has nothing to upload, so the tour offers no upload step'
+      'text to image has nothing to upload, so the tour offers no upload step',
     ).toEqual({
       source: null,
       promptHost: null,
       sink: toNodeId(t2i.sink.id),
-      mediaKind: t2i.mediaKind
+      mediaKind: t2i.mediaKind,
     })
   })
 
@@ -126,7 +125,7 @@ describe('resolveTourRoles', () => {
 
     expect(
       resolveTourRoles(root, 'some_shared_workflow'),
-      'a bare node is not an output node, so there is nowhere to show a result'
+      'a bare node is not an output node, so there is nowhere to show a result',
     ).toBeNull()
   })
 
@@ -143,7 +142,7 @@ describe('resolveTourRoles', () => {
 
     expect(
       resolveTourRoles(root, 'some_shared_workflow')?.sink,
-      'a share URL gets its roles from the graph, spotlit through the root host'
+      'a share URL gets its roles from the graph, spotlit through the root host',
     ).toBe(host.id)
   })
 })

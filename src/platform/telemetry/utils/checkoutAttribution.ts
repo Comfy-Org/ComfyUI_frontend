@@ -1,8 +1,7 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+import type { CheckoutAttributionMetadata } from '@comfyorg/telemetry/types'
 import { isPlainObject } from 'es-toolkit'
 import { withTimeout } from 'es-toolkit/promise'
-
-import type { CheckoutAttributionMetadata } from '@comfyorg/telemetry/types'
-import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
 type GaIdentity = {
   client_id?: string
@@ -13,7 +12,7 @@ type GaIdentity = {
 const GA_IDENTITY_FIELDS = [
   'client_id',
   'session_id',
-  'session_number'
+  'session_number',
 ] as const satisfies ReadonlyArray<GtagGetFieldName>
 type GaIdentityField = GtagGetFieldName
 
@@ -26,7 +25,7 @@ const ATTRIBUTION_QUERY_KEYS = [
   'utm_content',
   'gclid',
   'gbraid',
-  'wbraid'
+  'wbraid',
 ] as const
 type AttributionQueryKey = (typeof ATTRIBUTION_QUERY_KEYS)[number]
 const ATTRIBUTION_STORAGE_KEY = 'comfy_checkout_attribution'
@@ -60,7 +59,7 @@ function readStoredAttribution(): Partial<Record<AttributionQueryKey, string>> {
 }
 
 function persistAttribution(
-  payload: Partial<Record<AttributionQueryKey, string>>
+  payload: Partial<Record<AttributionQueryKey, string>>,
 ): void {
   if (typeof window === 'undefined') return
 
@@ -68,7 +67,7 @@ function persistAttribution(
 }
 
 function readAttributionFromUrl(
-  search: string
+  search: string,
 ): Partial<Record<AttributionQueryKey, string>> {
   const params = new URLSearchParams(search)
 
@@ -86,7 +85,7 @@ function readAttributionFromUrl(
 
 function hasAttributionChanges(
   existing: Partial<Record<AttributionQueryKey, string>>,
-  incoming: Partial<Record<AttributionQueryKey, string>>
+  incoming: Partial<Record<AttributionQueryKey, string>>,
 ): boolean {
   for (const key of ATTRIBUTION_QUERY_KEYS) {
     const value = incoming[key]
@@ -108,7 +107,7 @@ function asNonEmptyString(value: unknown): string | undefined {
 
 async function getGaIdentityField(
   measurementId: string,
-  fieldName: GaIdentityField
+  fieldName: GaIdentityField,
 ): Promise<string | undefined> {
   if (typeof window === 'undefined' || typeof window.gtag !== 'function') {
     return undefined
@@ -122,7 +121,7 @@ async function getGaIdentityField(
           resolve(asNonEmptyString(value))
         })
       }),
-    GET_GA_IDENTITY_TIMEOUT_MS
+    GET_GA_IDENTITY_TIMEOUT_MS,
   ).catch(() => undefined)
 }
 
@@ -134,8 +133,8 @@ async function getGaIdentity(): Promise<GaIdentity | undefined> {
 
   const [clientId, sessionId, sessionNumber] = await Promise.all(
     GA_IDENTITY_FIELDS.map((fieldName) =>
-      getGaIdentityField(measurementId, fieldName)
-    )
+      getGaIdentityField(measurementId, fieldName),
+    ),
   )
 
   if (!clientId && !sessionId && !sessionNumber) {
@@ -145,7 +144,7 @@ async function getGaIdentity(): Promise<GaIdentity | undefined> {
   return {
     client_id: clientId,
     session_id: sessionId,
-    session_number: sessionNumber
+    session_number: sessionNumber,
   }
 }
 
@@ -171,7 +170,7 @@ async function getGeneratedClickId(): Promise<string | undefined> {
             reject(error)
           }
         }),
-      GENERATE_CLICK_ID_TIMEOUT_MS
+      GENERATE_CLICK_ID_TIMEOUT_MS,
     )
   } catch {
     return undefined
@@ -198,7 +197,7 @@ async function getRewardfulReferral(): Promise<string | undefined> {
           reject(error)
         }
       }),
-    GET_REWARDFUL_REFERRAL_TIMEOUT_MS
+    GET_REWARDFUL_REFERRAL_TIMEOUT_MS,
   ).catch(() => undefined)
 }
 
@@ -211,7 +210,7 @@ export function captureCheckoutAttributionFromSearch(search: string): void {
 
   persistAttribution({
     ...storedAttribution,
-    ...fromUrl
+    ...fromUrl,
   })
 }
 
@@ -224,7 +223,7 @@ export async function getCheckoutAttribution(): Promise<CheckoutAttributionMetad
   const generatedClickId = await getGeneratedClickId()
   const attribution: Partial<Record<AttributionQueryKey, string>> = {
     ...storedAttribution,
-    ...fromUrl
+    ...fromUrl,
   }
 
   if (generatedClickId) {
@@ -237,7 +236,7 @@ export async function getCheckoutAttribution(): Promise<CheckoutAttributionMetad
 
   const [gaIdentity, rewardfulReferral] = await Promise.all([
     getGaIdentity(),
-    rewardfulReferralPromise
+    rewardfulReferralPromise,
   ])
 
   return {
@@ -245,6 +244,6 @@ export async function getCheckoutAttribution(): Promise<CheckoutAttributionMetad
     ga_client_id: gaIdentity?.client_id,
     ga_session_id: gaIdentity?.session_id,
     ga_session_number: gaIdentity?.session_number,
-    rewardful_referral: rewardfulReferral
+    rewardful_referral: rewardfulReferral,
   }
 }

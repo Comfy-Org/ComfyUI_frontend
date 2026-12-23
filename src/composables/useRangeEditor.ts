@@ -1,10 +1,11 @@
+import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import {
+  denormalize,
+  normalize,
+} from '@comfyorg/shared-frontend-utils/mathUtil'
+import { clamp } from 'es-toolkit'
 import { onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { clamp } from 'es-toolkit'
-
-import { denormalize, normalize } from '@/utils/mathUtil'
-import type { RangeValue } from '@comfyorg/graph-model/widgets'
 
 type HandleType = 'min' | 'max' | 'midpoint'
 
@@ -27,7 +28,7 @@ export function useRangeEditor({
   showMidpoint,
   contentInsetX,
   handleCenterOffsetX,
-  onEditEnd
+  onEditEnd,
 }: UseRangeEditorOptions) {
   const activeHandle = ref<HandleType | null>(null)
   let cleanupDrag: (() => void) | null = null
@@ -42,7 +43,7 @@ export function useRangeEditor({
 
   function pointerToValue(
     e: PointerEvent,
-    handle: HandleType | null = null
+    handle: HandleType | null = null,
   ): number {
     const el = trackRef.value
     if (!el) return valueMin.value
@@ -55,7 +56,7 @@ export function useRangeEditor({
     const normalized = clamp(
       (e.clientX + grabShiftFor(handle) - rect.left - inset) / contentWidth,
       0,
-      1
+      1,
     )
     return denormalize(normalized, valueMin.value, valueMax.value)
   }
@@ -136,6 +137,6 @@ export function useRangeEditor({
   return {
     handleTrackPointerDown,
     startDrag,
-    activeHandle
+    activeHandle,
   }
 }

@@ -1,16 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
-
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@comfyorg/litegraph/litegraph'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
+
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 
 const PROGRESS_EVENTS = 100
 
@@ -54,7 +54,7 @@ function createMockCtx(owner: HTMLCanvasElement): CanvasRenderingContext2D {
     shadowBlur: 0,
     shadowOffsetX: 0,
     shadowOffsetY: 0,
-    imageSmoothingEnabled: true
+    imageSmoothingEnabled: true,
   })
 }
 
@@ -88,7 +88,7 @@ describe('canvas redraw budget while progress events stream in', () => {
       left: 0,
       top: 0,
       width: 1200,
-      height: 800
+      height: 800,
     })
 
     graph = new LGraph()

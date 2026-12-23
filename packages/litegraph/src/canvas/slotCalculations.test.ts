@@ -1,28 +1,28 @@
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { LiteGraph } from '#/litegraph'
 import type { LGraph } from '#/LGraph'
 import type { LGraphNode } from '#/LGraphNode'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@comfyorg/graph-model/slots'
-import { TitleMode } from '@comfyorg/graph-model/globalEnums'
-import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
-import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
-import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LiteGraph } from '#/litegraph'
+import { provideThemeTokens } from '#/themeTokens'
 
 import {
   calculateInputSlotPosFromSlot,
   getSlotLayout,
   getSlotLayoutAtPoint,
-  getSlotPosition
+  getSlotPosition,
 } from './slotCalculations'
 import type { SlotPositionContext } from './slotCalculations'
-import { provideThemeTokens } from '#/themeTokens'
 
 const SLOT_HEIGHT = 20
 const TITLE_HEIGHT = 30
@@ -41,7 +41,7 @@ function useClassicTheme() {
 }
 
 function makeContext(
-  overrides: Partial<SlotPositionContext> = {}
+  overrides: Partial<SlotPositionContext> = {},
 ): SlotPositionContext {
   return {
     nodeX: 100,
@@ -51,7 +51,7 @@ function makeContext(
     collapsed: false,
     inputs: [],
     outputs: [],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -60,11 +60,11 @@ function publishAnchors(
   anchors: {
     input?: [number, { x: number; y: number }][]
     output?: [number, { x: number; y: number }][]
-  }
+  },
 ) {
   layoutStore.setDerivedSlotAnchors('root-graph', node.id, {
     input: new Map(anchors.input),
-    output: new Map(anchors.output)
+    output: new Map(anchors.output),
   })
 }
 
@@ -87,7 +87,7 @@ function makeNode(
     position: [number, number]
     size: [number, number]
     renderingSize: [number, number]
-  }> = {}
+  }> = {},
 ): LGraphNode {
   const position = overrides.position ?? [100, 200]
   const size = overrides.size ?? [180, 120]
@@ -104,7 +104,7 @@ function makeNode(
     inputs: overrides.inputs ?? [],
     outputs: overrides.outputs ?? [],
     widgets: [],
-    graph: { rootGraph: { id: 'root-graph' } }
+    graph: { rootGraph: { id: 'root-graph' } },
   })
 }
 
@@ -161,7 +161,7 @@ describe('calculateInputSlotPosFromSlot', () => {
       const regular = makeInput({ name: 'regular' })
       const ctx = makeContext({
         inputs: [widget, regular],
-        widgets: [{ name: 'widget' }]
+        widgets: [{ name: 'widget' }],
       })
       const [, yRegular] = calculateInputSlotPosFromSlot(ctx, regular)
       expect(yRegular).toBeCloseTo(200 + 0.7 * SLOT_HEIGHT)
@@ -171,7 +171,7 @@ describe('calculateInputSlotPosFromSlot', () => {
       const widget = makeInput({ name: 'widget', widget: { name: 'widget' } })
       const ctx = makeContext({
         inputs: [makeInput(), widget],
-        widgets: [{ name: 'widget' }]
+        widgets: [{ name: 'widget' }],
       })
 
       const [, y] = calculateInputSlotPosFromSlot(ctx, widget)
@@ -204,7 +204,7 @@ describe('calculateInputSlotPosFromSlot', () => {
       const inputs = [
         undefined as unknown as INodeInputSlot,
         makeInput({ name: 'second' }),
-        regular
+        regular,
       ]
       const ctx = makeContext({ inputs })
 
@@ -277,17 +277,17 @@ describe('Vue slot geometry', () => {
   it('combines derived slot anchors with the current node position', () => {
     const node = makeNode({
       inputs: [makeInput()],
-      position: [300, 400]
+      position: [300, 400],
     })
     publishAnchors(node, { input: [[0, { x: 0, y: 73 }]] })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 473])
     const graph = fromPartial<LGraph>({
       _nodes: [node],
-      rootGraph: { id: 'root-graph' }
+      rootGraph: { id: 'root-graph' },
     })
     expect(getSlotLayoutAtPoint(graph, { x: 300, y: 473 }, node)).toEqual(
-      getSlotLayout(node, 0, true)
+      getSlotLayout(node, 0, true),
     )
 
     node.pos[0] = 450
@@ -299,19 +299,19 @@ describe('Vue slot geometry', () => {
     const inputs = [
       undefined as unknown as INodeInputSlot,
       makeInput({ name: 'a' }),
-      makeInput({ name: 'b' })
+      makeInput({ name: 'b' }),
     ]
     const node = makeNode({ inputs, position: [300, 400] })
     const dense = makeNode({
       inputs: [makeInput({ name: 'a' }), makeInput({ name: 'b' })],
-      position: [300, 400]
+      position: [300, 400],
     })
 
     expect(getSlotPosition(node, 1, true)).toEqual(
-      getSlotPosition(dense, 0, true)
+      getSlotPosition(dense, 0, true),
     )
     expect(getSlotPosition(node, 2, true)).toEqual(
-      getSlotPosition(dense, 1, true)
+      getSlotPosition(dense, 1, true),
     )
   })
 
@@ -320,7 +320,7 @@ describe('Vue slot geometry', () => {
       inputs: [makeInput()],
       outputs: [makeOutput()],
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 412])
@@ -339,11 +339,11 @@ describe('Vue slot geometry', () => {
     publishAnchors(node, { input: [[0, { x: -6, y: 14 }]] })
     const graph = fromPartial<LGraph>({
       _nodes: [node],
-      rootGraph: { id: 'root-graph' }
+      rootGraph: { id: 'root-graph' },
     })
 
     expect(getSlotLayoutAtPoint(graph, { x: 284, y: 414 })).toEqual(
-      getSlotLayout(node, 0, true)
+      getSlotLayout(node, 0, true),
     )
   })
 
@@ -353,11 +353,11 @@ describe('Vue slot geometry', () => {
     const overlappingNode = makeNode({ position: [280, 390] })
     const graph = fromPartial<LGraph>({
       _nodes: [node, overlappingNode],
-      rootGraph: { id: 'root-graph' }
+      rootGraph: { id: 'root-graph' },
     })
 
     expect(getSlotLayoutAtPoint(graph, { x: 284, y: 414 })).toEqual(
-      getSlotLayout(node, 0, true)
+      getSlotLayout(node, 0, true),
     )
   })
 
@@ -366,11 +366,11 @@ describe('Vue slot geometry', () => {
     const laterNode = makeNode({ id: 2, inputs: [makeInput()] })
     const graph = fromPartial<LGraph>({
       _nodes: [topNode, laterNode],
-      rootGraph: { id: 'root-graph' }
+      rootGraph: { id: 'root-graph' },
     })
     for (const [node, zIndex] of [
       [topNode, 2],
-      [laterNode, 1]
+      [laterNode, 1],
     ] as const) {
       layoutStore.applyOperation({
         type: 'createNode',
@@ -382,33 +382,33 @@ describe('Vue slot geometry', () => {
           size: { width: 180, height: 120 },
           zIndex,
           visible: true,
-          bounds: { x: 100, y: 200, width: 180, height: 120 }
+          bounds: { x: 100, y: 200, width: 180, height: 120 },
         },
         timestamp: 0,
-        source: LayoutSource.Canvas
+        source: LayoutSource.Canvas,
       })
     }
 
     expect(getSlotLayoutAtPoint(graph, { x: 100, y: 214 })?.nodeId).toBe(
-      topNode.id
+      topNode.id,
     )
   })
 
   it('uses widget slot visual positions for connected and unconnected inputs', () => {
     const widgetInput = makeInput({
       widget: { name: 'widget' },
-      pos: [10, 88]
+      pos: [10, 88],
     })
     const node = makeNode({
       inputs: [widgetInput],
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
     const graph = fromPartial<LGraph>({ nodes: [node] })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 486])
     expect(getSlotLayoutAtPoint(graph, { x: 300, y: 486 }, node)).toEqual(
-      getSlotLayout(node, 0, true)
+      getSlotLayout(node, 0, true),
     )
   })
 
@@ -418,7 +418,7 @@ describe('Vue slot geometry', () => {
       outputs: [makeOutput()],
       collapsed: true,
       position: [300, 400],
-      renderingSize: [80, 28]
+      renderingSize: [80, 28],
     })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
@@ -431,12 +431,12 @@ describe('Vue slot geometry', () => {
       inputs: [makeInput()],
       collapsed: true,
       position: [300, 400],
-      renderingSize: [80, 30]
+      renderingSize: [80, 30],
     })
     const unanchored = makeNode({
       inputs: [makeInput()],
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
 
     expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
@@ -451,7 +451,7 @@ describe('Vue slot geometry', () => {
       titleMode: TitleMode.NO_TITLE,
       type: 'Reroute',
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
 
     expect(getSlotPosition(reroute, 0, true)).toEqual([310, 380])
@@ -464,11 +464,11 @@ describe('Vue slot geometry', () => {
       outputs: [makeOutput()],
       collapsed: true,
       position: [300, 400],
-      renderingSize: [80, 28]
+      renderingSize: [80, 28],
     })
     publishAnchors(node, {
       input: [[0, { x: 0, y: 73 }]],
-      output: [[0, { x: 180, y: 73 }]]
+      output: [[0, { x: 180, y: 73 }]],
     })
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
@@ -480,14 +480,14 @@ describe('Vue slot geometry', () => {
       inputs: [makeInput()],
       titleMode: TitleMode.NO_TITLE,
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
     const reroute = makeNode({
       outputs: [makeOutput()],
       titleMode: TitleMode.NO_TITLE,
       type: 'Reroute',
       position: [300, 400],
-      size: [240, 160]
+      size: [240, 160],
     })
 
     expect(getSlotPosition(headerless, 0, true)).toEqual([300, 384])

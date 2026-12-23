@@ -1,12 +1,13 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+
+import { toClass } from '#/utils/type'
+
 import { NodeInputSlot } from './NodeInputSlot'
 import { NodeOutputSlot } from './NodeOutputSlot'
-import { toClass } from '#/utils/type'
 
 const assignedInputViews = new WeakMap<
   INodeInputSlot[],
@@ -15,7 +16,7 @@ const assignedInputViews = new WeakMap<
 
 export function createInputSlotView(
   node: LGraphNode,
-  inputs: INodeInputSlot[]
+  inputs: INodeInputSlot[],
 ): INodeInputSlot[] {
   const assignedViews = new WeakMap<INodeInputSlot, INodeInputSlot>()
   const view = new Proxy(inputs, {
@@ -27,7 +28,7 @@ export function createInputSlotView(
       if (isInputSlot(value) && isInputSlot(input) && value !== input)
         assignedViews.set(value, input)
       return Reflect.set(target, property, input, receiver)
-    }
+    },
   })
   assignedInputViews.set(view, assignedViews)
   return view
@@ -35,7 +36,7 @@ export function createInputSlotView(
 
 export function createOutputSlotView(
   node: LGraphNode,
-  outputs: INodeOutputSlot[]
+  outputs: INodeOutputSlot[],
 ): INodeOutputSlot[] {
   return new Proxy(outputs, {
     set(target, property, value: unknown, receiver) {
@@ -44,13 +45,13 @@ export function createOutputSlotView(
           ? toClass(NodeOutputSlot, value, node)
           : value
       return Reflect.set(target, property, output, receiver)
-    }
+    },
   })
 }
 
 export function resolveInputSlotView(
   inputs: INodeInputSlot[],
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): INodeInputSlot {
   return assignedInputViews.get(inputs)?.get(input) ?? input
 }

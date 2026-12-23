@@ -1,8 +1,10 @@
 import type {
   LGraph,
   LGraphNode,
-  LLink
+  LLink,
 } from '@comfyorg/graph-model/entityRegistry'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 /**
  * Graph mutations announced as commands from the graph-API funnel they run
  * through (`LGraph.add/remove/_addLink/_removeLink/clear`, the widget value
@@ -14,8 +16,6 @@ import type {
  * every other caller is `local` by default.
  */
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { OwnerGraph } from './graphOwner'
 
@@ -78,7 +78,7 @@ export function onGraphIntent(listener: GraphIntentListener): () => void {
 
 export function withGraphIntentSource<T>(
   source: GraphIntentSource,
-  fn: () => T
+  fn: () => T,
 ): T {
   const previousSource = activeSource
   const previousScope = rootScopedSource
@@ -96,7 +96,7 @@ export function withGraphIntentSource<T>(
 export function withGraphIntentSourceForRootGraph<T>(
   source: GraphIntentSource,
   rootGraph: OwnerGraph,
-  fn: () => T
+  fn: () => T,
 ): T {
   const enclosing = rootScopedSource
   rootScopedSource = { source, rootGraph, enclosing }
@@ -130,7 +130,7 @@ export function emitGraphIntent(intent: GraphIntent): void {
       reportError(error, {
         surface: 'graph',
         errorType: 'graph_intent_listener_failed',
-        context: { intent: intent.type, source }
+        context: { intent: intent.type, source },
       })
     }
   }

@@ -102,6 +102,8 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { onBeforeUnmount, onMounted, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -112,10 +114,8 @@ import GizmoControls from '@/extensions/core/load3d/components/controls/viewer/V
 import LightControls from '@/extensions/core/load3d/components/controls/viewer/ViewerLightControls.vue'
 import ModelControls from '@/extensions/core/load3d/components/controls/viewer/ViewerModelControls.vue'
 import SceneControls from '@/extensions/core/load3d/components/controls/viewer/ViewerSceneControls.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import { useLoad3dDrag } from '@/extensions/core/load3d/composables/useLoad3dDrag'
 import { useLoad3dViewer } from '@/extensions/core/load3d/composables/useLoad3dViewer'
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -141,7 +141,7 @@ const { isDragging, dragMessage, handleDragOver, handleDragLeave, handleDrop } =
     onModelDrop: async (file) => {
       await viewer.handleModelDrop(file)
     },
-    disabled: viewer.isPreview.value || !!isStandaloneMode
+    disabled: viewer.isPreview.value || !!isStandaloneMode,
   })
 
 onMounted(async () => {
@@ -172,7 +172,7 @@ onMounted(async () => {
 
     mutationObserver.value.observe(viewerContentRef.value, {
       attributes: true,
-      attributeFilter: ['maximized']
+      attributeFilter: ['maximized'],
     })
   }
 

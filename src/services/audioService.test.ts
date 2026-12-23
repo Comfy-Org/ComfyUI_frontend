@@ -1,6 +1,6 @@
-import { useToast } from '@/components/ui/toast/toastStore'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useAudioService } from '@/services/audioService'
 
@@ -8,11 +8,11 @@ const mockRegister = vi.hoisted(() => vi.fn())
 const mockConnect = vi.hoisted(() => vi.fn())
 
 vi.mock(import('extendable-media-recorder'), () => ({
-  register: mockRegister
+  register: mockRegister,
 }))
 
 vi.mock(import('extendable-media-recorder-wav-encoder'), () => ({
-  connect: mockConnect
+  connect: mockConnect,
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -22,14 +22,14 @@ describe('useAudioService', () => {
 
   const mockBlob = new Blob(['test audio data'], { type: 'audio/wav' })
   const mockUploadResponse = {
-    name: 'test-audio-123.wav'
+    name: 'test-audio-123.wav',
   }
 
   beforeEach(() => {
     mockConnect.mockResolvedValue('mock-encoder')
     mockRegister.mockResolvedValue(undefined)
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(JSON.stringify(mockUploadResponse), { status: 200 })
+      new Response(JSON.stringify(mockUploadResponse), { status: 200 }),
     )
 
     service = useAudioService()
@@ -61,8 +61,8 @@ describe('useAudioService', () => {
     it('treats an encoder that is already stored as registered', async () => {
       mockRegister.mockRejectedValueOnce(
         new Error(
-          'There is already an encoder stored which handles exactly the same mime types.'
-        )
+          'There is already an encoder stored which handles exactly the same mime types.',
+        ),
       )
 
       await registerWavEncoder()
@@ -84,7 +84,7 @@ describe('useAudioService', () => {
       expect(console.error).toHaveBeenCalledExactlyOnceWith(
         'Audio Service Error (encoder):',
         'Failed to register WAV encoder',
-        failure
+        failure,
       )
 
       await registerWavEncoder()
@@ -100,7 +100,7 @@ describe('useAudioService', () => {
       const mockTrack1 = { stop: vi.fn() }
       const mockTrack2 = { stop: vi.fn() }
       const mockStream = {
-        getTracks: vi.fn().mockReturnValue([mockTrack1, mockTrack2])
+        getTracks: vi.fn().mockReturnValue([mockTrack1, mockTrack2]),
       } as Partial<MediaStream> as MediaStream
 
       service.stopAllTracks(mockStream)
@@ -116,7 +116,7 @@ describe('useAudioService', () => {
 
     it('should handle stream with no tracks', () => {
       const mockStream = {
-        getTracks: vi.fn().mockReturnValue([])
+        getTracks: vi.fn().mockReturnValue([]),
       } as Partial<MediaStream> as MediaStream
 
       expect(() => service.stopAllTracks(mockStream)).not.toThrow()
@@ -128,10 +128,10 @@ describe('useAudioService', () => {
       const mockTrack2 = {
         stop: vi.fn().mockImplementation(() => {
           throw new Error('Stop failed')
-        })
+        }),
       }
       const mockStream = {
-        getTracks: vi.fn().mockReturnValue([mockTrack1, mockTrack2])
+        getTracks: vi.fn().mockReturnValue([mockTrack1, mockTrack2]),
       } as Partial<MediaStream> as MediaStream
 
       expect(() => service.stopAllTracks(mockStream)).toThrow()
@@ -146,7 +146,7 @@ describe('useAudioService', () => {
 
       expect(api.fetchApi).toHaveBeenCalledWith('/upload/image', {
         method: 'POST',
-        body: expect.any(FormData)
+        body: expect.any(FormData),
       })
 
       expect(result).toBe('audio/test-audio-123.wav [temp]')
@@ -209,21 +209,21 @@ describe('useAudioService', () => {
       vi.mocked(api.fetchApi).mockResolvedValueOnce(
         new Response(null, {
           status: 500,
-          statusText: 'Internal Server Error'
-        })
+          statusText: 'Internal Server Error',
+        }),
       )
 
       await expect(
-        service.convertBlobToFileAndSubmit(mockBlob)
+        service.convertBlobToFileAndSubmit(mockBlob),
       ).rejects.toThrow(
-        'Error uploading temp file: 500 - Internal Server Error'
+        'Error uploading temp file: 500 - Internal Server Error',
       )
 
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'Upload failed: 500 - Internal Server Error'
-        })
+          title: 'Upload failed: 500 - Internal Server Error',
+        }),
       ])
     })
 
@@ -232,7 +232,7 @@ describe('useAudioService', () => {
       vi.mocked(api.fetchApi).mockRejectedValueOnce(networkError)
 
       await expect(
-        service.convertBlobToFileAndSubmit(mockBlob)
+        service.convertBlobToFileAndSubmit(mockBlob),
       ).rejects.toThrow('Network Error')
     })
 
@@ -241,25 +241,25 @@ describe('useAudioService', () => {
         { status: 400, statusText: 'Bad Request' },
         { status: 403, statusText: 'Forbidden' },
         { status: 404, statusText: 'Not Found' },
-        { status: 413, statusText: 'Payload Too Large' }
+        { status: 413, statusText: 'Payload Too Large' },
       ]
 
       for (const testCase of testCases) {
         vi.mocked(api.fetchApi).mockResolvedValueOnce(
-          new Response(null, testCase)
+          new Response(null, testCase),
         )
 
         await expect(
-          service.convertBlobToFileAndSubmit(mockBlob)
+          service.convertBlobToFileAndSubmit(mockBlob),
         ).rejects.toThrow(
-          `Error uploading temp file: ${testCase.status} - ${testCase.statusText}`
+          `Error uploading temp file: ${testCase.status} - ${testCase.statusText}`,
         )
 
         expect(useToast().toasts.at(-1)).toEqual(
           expect.objectContaining({
             kind: 'warning',
-            title: `Upload failed: ${testCase.status} - ${testCase.statusText}`
-          })
+            title: `Upload failed: ${testCase.status} - ${testCase.statusText}`,
+          }),
         )
       }
     })
@@ -270,13 +270,13 @@ describe('useAudioService', () => {
       vi.mocked(api.fetchApi).mockResolvedValueOnce(response)
 
       await expect(
-        service.convertBlobToFileAndSubmit(mockBlob)
+        service.convertBlobToFileAndSubmit(mockBlob),
       ).rejects.toThrow('Invalid JSON')
     })
 
     it('should handle empty response', async () => {
       vi.mocked(api.fetchApi).mockResolvedValueOnce(
-        new Response(JSON.stringify({}), { status: 200 })
+        new Response(JSON.stringify({}), { status: 200 }),
       )
 
       const result = await service.convertBlobToFileAndSubmit(mockBlob)

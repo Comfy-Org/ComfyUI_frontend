@@ -1,7 +1,7 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { LGraph, LGraphCanvas, LGraphGroup, LGraphNode } from './litegraph'
 
 vi.mock(import('@comfyorg/graph-state/layout/layoutStore'))
@@ -41,7 +41,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     lineWidth: 1,
     globalAlpha: 1,
     textAlign: 'left' as CanvasTextAlign,
-    textBaseline: 'alphabetic' as CanvasTextBaseline
+    textBaseline: 'alphabetic' as CanvasTextBaseline,
   } satisfies Partial<CanvasRenderingContext2D>
 
   el.getContext = vi
@@ -51,7 +51,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
+    height: 600,
   })
 
   return new LGraphCanvas(el, graph, { skip_render: true })
@@ -284,7 +284,7 @@ describe('LGraphCanvas group selection', () => {
 
     it.for<Parameters<LGraphCanvas['processSelect']>[1]>([
       { shiftKey: true, ctrlKey: false, metaKey: false },
-      { shiftKey: false, ctrlKey: true, metaKey: false }
+      { shiftKey: false, ctrlKey: true, metaKey: false },
     ])(
       'modifier-click %o deselects the group and its cascaded children',
       (modifiers) => {
@@ -299,7 +299,7 @@ describe('LGraphCanvas group selection', () => {
         expect(group.selected).toBe(false)
         expect(nodeA.selected).toBe(false)
         expect(nodeB.selected).toBe(false)
-      }
+      },
     )
 
     it('ignores a foreign group with the same id', () => {

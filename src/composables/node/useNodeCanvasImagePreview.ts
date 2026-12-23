@@ -1,7 +1,7 @@
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { useImagePreviewWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImagePreviewWidget'
-
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@comfyorg/graph-state/mediaPreviewName'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+
+import { useImagePreviewWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImagePreviewWidget'
 
 /**
  * Composable for handling canvas image previews in nodes
@@ -20,7 +20,7 @@ export function useNodeCanvasImagePreview() {
     if (!node.widgets?.find((w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET)) {
       imagePreviewWidget(node, {
         type: 'IMAGE_PREVIEW',
-        name: CANVAS_IMAGE_PREVIEW_WIDGET
+        name: CANVAS_IMAGE_PREVIEW_WIDGET,
       })
     }
   }
@@ -33,7 +33,7 @@ export function useNodeCanvasImagePreview() {
     if (!node.widgets) return
 
     const widgetIdx = node.widgets.findIndex(
-      (w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET
+      (w) => w.name === CANVAS_IMAGE_PREVIEW_WIDGET,
     )
 
     if (widgetIdx > -1) {
@@ -44,6 +44,6 @@ export function useNodeCanvasImagePreview() {
 
   return {
     showCanvasImagePreview,
-    removeCanvasImagePreview
+    removeCanvasImagePreview,
   }
 }

@@ -1,14 +1,15 @@
-import { expect, it, vi } from 'vitest'
-
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
-  createTestSubgraph
+  createTestSubgraph,
 } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { expect, it, vi } from 'vitest'
+
 import { app } from '@/scripts/app'
 import { useSubgraphService } from '@/services/subgraphService'
 
-import { deserialiseIntoGraph } from './vintageClipboard'
+import { deserializeIntoGraph } from './vintageClipboard'
 
 vi.mock(import('@/scripts/app'))
 
@@ -45,24 +46,24 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
     size: [100, 80],
     flags: {},
     order: id,
-    mode: 0
+    mode: 0,
   })
 
-  const createdNodes = deserialiseIntoGraph(
+  const createdNodes = deserializeIntoGraph(
     JSON.stringify({
       nodes: [
         node(0, sourceType, 0),
         node(1, foreignDefinition.id, 120),
-        node(2, sinkType, 240)
+        node(2, sinkType, 240),
       ],
       links: [
         [0, 0, 2, 0, '*'],
         [0, 0, 1, 0, '*'],
-        [1, 0, 2, 0, '*']
-      ]
+        [1, 0, 2, 0, '*'],
+      ],
     }),
     graph,
-    [0, 0]
+    [0, 0],
   )
 
   expect(createdNodes.map(({ type }) => type)).toEqual([sourceType, sinkType])
@@ -74,6 +75,56 @@ it('keeps clipboard indices stable when a target graph refuses a node', () => {
   expect(survivingLink.origin_slot).toBe(0)
   expect(survivingLink.target_id).toBe(sinkNode.id)
   expect(survivingLink.target_slot).toBe(0)
+})
+
+it('connects each link by slot name when its node definition reordered both ends', () => {
+  const type = 'test/vintage-definition-slots'
+  class DefinitionSlotsNode extends LGraphNode {
+    constructor() {
+      super('Definition Slots Node')
+      this.addInput('first', '*')
+      this.addInput('second', '*')
+      this.addOutput('first', '*')
+      this.addOutput('second', '*')
+    }
+
+    override configure(info: ISerialisedNode): void {
+      super.configure({ ...info, inputs: undefined, outputs: undefined })
+    }
+  }
+  LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+  const savedNode = (x: number) => ({
+    type,
+    pos: [x, 0],
+    inputs: [
+      { name: 'second', type: '*', link: null },
+      { name: 'first', type: '*', link: null },
+    ],
+    outputs: [
+      { name: 'second', type: '*', links: null },
+      { name: 'first', type: '*', links: null },
+    ],
+  })
+  const graph = new LGraph()
+
+  const [, target] = deserializeIntoGraph(
+    JSON.stringify({
+      nodes: [savedNode(0), savedNode(200)],
+      links: [[0, 0, 1, 0, '*']],
+    }),
+    graph,
+    [0, 0],
+  )
+
+  expect(
+    target.inputs.map(({ link }) => {
+      const pasted = link == null ? undefined : graph.links.get(link)
+      return (
+        pasted &&
+        graph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot].name
+      )
+    }),
+  ).toEqual([undefined, 'second'])
 })
 
 it('configures actual extension nodes before adding them and preserves relative placement', () => {
@@ -89,27 +140,27 @@ it('configures actual extension nodes before adding them and preserves relative 
   const type = 'test/vintage-configure-before-add'
   LiteGraph.registerNodeType(type, ExtensionNode)
   const graph = new LGraph()
-  const createdNodes = deserialiseIntoGraph(
+  const createdNodes = deserializeIntoGraph(
     JSON.stringify({
       nodes: [
         { type, pos: [10, 20] },
-        { type, pos: [130, 70] }
+        { type, pos: [130, 70] },
       ],
-      links: []
+      links: [],
     }),
     graph,
-    [60, 90]
+    [60, 90],
   )
 
   expect(createdNodes.map((node) => node instanceof ExtensionNode)).toEqual([
     true,
-    true
+    true,
   ])
   expect(
-    createdNodes.map((node) => node.properties.observedConfiguration)
+    createdNodes.map((node) => node.properties.observedConfiguration),
   ).toEqual([true, true])
   expect(createdNodes.map((node) => [...node.pos])).toEqual([
     [60, 90],
-    [180, 140]
+    [180, 140],
   ])
 })

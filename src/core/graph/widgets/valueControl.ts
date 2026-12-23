@@ -1,9 +1,12 @@
-import { isComboWidget } from '@comfyorg/litegraph/litegraph'
-import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { findComboValueIndex } from '@comfyorg/litegraph/utils/widget'
-import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
-
 import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
+import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
+import { snapSteppedValue } from '@comfyorg/litegraph/utils/numericWidget'
+import { findComboValueIndex } from '@comfyorg/litegraph/utils/widget'
+
+import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 export function nextValueForLinkedTarget(params: {
   target: IBaseWidget
@@ -17,7 +20,7 @@ export function nextValueForLinkedTarget(params: {
   if (!controlWidget) return undefined
 
   const comboFilter = linked.find(
-    (w) => w !== controlWidget && w.type === 'string'
+    (w) => w !== controlWidget && w.type === 'string',
   )
   const filterValue =
     typeof comboFilter?.value === 'string' ? comboFilter.value : undefined
@@ -25,7 +28,7 @@ export function nextValueForLinkedTarget(params: {
   const mode = controlWidget.value as ValueControlMode
   return computeNextControlledValue(params.target, mode, {
     comboFilter: filterValue,
-    nodeId: params.nodeId
+    nodeId: params.nodeId,
   })
 }
 
@@ -42,7 +45,7 @@ export function isValueControlWidget(widget: IBaseWidget): boolean {
 
 function buildComboFilter(
   filter: string | undefined,
-  nodeId?: unknown
+  nodeId?: unknown,
 ): ((item: string) => boolean) | undefined {
   if (!filter) return undefined
 
@@ -54,7 +57,7 @@ function buildComboFilter(
       console.error(
         'Error constructing RegExp filter for node ' + String(nodeId),
         filter,
-        error
+        error,
       )
     }
   }
@@ -66,7 +69,7 @@ function buildComboFilter(
 export function computeNextControlledValue(
   target: IBaseWidget,
   mode: ValueControlMode,
-  options: { comboFilter?: string; nodeId?: unknown } = {}
+  options: { comboFilter?: string; nodeId?: unknown } = {},
 ): IBaseWidget['value'] | undefined {
   if (mode === 'fixed') return undefined
 
@@ -80,14 +83,16 @@ export function computeNextControlledValue(
 function computeNextComboValue(
   target: IComboWidget,
   mode: ValueControlMode,
-  { comboFilter, nodeId }: { comboFilter?: string; nodeId?: unknown }
+  { comboFilter, nodeId }: { comboFilter?: string; nodeId?: unknown },
 ): IBaseWidget['value'] | undefined {
   const rawValues = target.options.values
   if (!Array.isArray(rawValues)) return undefined
 
-  const allValues = rawValues.filter(
-    (value): value is string | number =>
-      typeof value === 'string' || typeof value === 'number'
+  const allValues = orderLikeComboWidget(
+    rawValues.filter(
+      (value): value is string | number =>
+        typeof value === 'string' || typeof value === 'number',
+    ),
   )
   const check = buildComboFilter(comboFilter, nodeId)
   const values = check
@@ -98,7 +103,7 @@ function computeNextComboValue(
     if (allValues.length) {
       console.warn(
         'Filter for node ' + String(nodeId) + ' has filtered out all items',
-        comboFilter
+        comboFilter,
       )
     }
     return undefined
@@ -127,9 +132,17 @@ function computeNextComboValue(
   return values[currentIndex]
 }
 
+function orderLikeComboWidget(values: (string | number)[]) {
+  const settings = useSettingStore()
+  return settings.get('Comfy.VueNodes.Enabled') &&
+    settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
+    ? sortFilenamesCaseInsensitive(values)
+    : values
+}
+
 function computeNextNumberValue(
   target: IBaseWidget,
-  mode: ValueControlMode
+  mode: ValueControlMode,
 ): number | undefined {
   if (typeof target.value !== 'number') return undefined
 
@@ -152,5 +165,8 @@ function computeNextNumberValue(
       break
   }
 
-  return Math.min(Math.max(next, min), max)
+  return Math.min(
+    Math.max(snapSteppedValue(next, step2, target.options), min),
+    max,
+  )
 }

@@ -1,10 +1,11 @@
-import type { SelectableKey } from '@comfyorg/graph-state/selection/selectionState'
-import type { LGraph } from '@comfyorg/litegraph/LGraph'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { selectableKeyOf } from '@comfyorg/litegraph/canvas/selectionAdapter'
-import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { SelectableKey } from '@comfyorg/graph-state/selection/selectionState'
+import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
+import { selectableKeyOf } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 /**
  * Overrides the derived `canvasStore.selectedItems` for tests whose items

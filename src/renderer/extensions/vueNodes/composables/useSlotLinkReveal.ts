@@ -1,15 +1,15 @@
-import { onScopeDispose } from 'vue'
-
-import {
-  clearRevealedLinks,
-  setRevealedLinks
-} from '@comfyorg/litegraph/canvas/linkRevealState'
-import type { LinkRevealKind } from '@comfyorg/litegraph/canvas/linkRevealState'
-import { useApp } from '@/scripts/appInstance'
-import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
-import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  clearRevealedLinks,
+  setRevealedLinks,
+} from '@comfyorg/litegraph/canvas/linkRevealState'
+import type { LinkRevealKind } from '@comfyorg/litegraph/canvas/linkRevealState'
+import { onScopeDispose } from 'vue'
+
+import { useApp } from '@/scripts/appInstance'
 
 interface SlotLinkRevealOptions {
   nodeId?: NodeId
@@ -34,14 +34,14 @@ export function useSlotLinkReveal(options: SlotLinkRevealOptions) {
             ...linkStore.getOutputSlotLinks(
               scope,
               options.nodeId,
-              options.index
-            )
+              options.index,
+            ),
           ]
         : [linkStore.getInputSlotLink(scope, options.nodeId, options.index)]
     const linkIds = links.flatMap((link) =>
       link && presentationStore.getPresentation(scope, link.id)?.hidden
         ? [link.id]
-        : []
+        : [],
     )
     if (setRevealedLinks(scope.rootGraphId, linkIds, owner, options.kind)) {
       useApp().canvas.setDirty(false, true)

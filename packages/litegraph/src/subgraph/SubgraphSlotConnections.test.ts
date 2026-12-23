@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -6,16 +7,15 @@ import {
   ToInputFromIoNodeLink,
   LGraphNode,
   isSubgraphInput,
-  isSubgraphOutput
+  isSubgraphOutput,
 } from '#/litegraph'
 import type { NodeInputSlot, NodeOutputSlot } from '#/litegraph'
 
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 beforeEach(() => {
   resetSubgraphFixtureState()
@@ -25,7 +25,7 @@ describe('Subgraph slot connections', () => {
   describe('SubgraphInput connections', () => {
     it('should connect to compatible regular input slots', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'test_input', type: 'number' }]
+        inputs: [{ name: 'test_input', type: 'number' }],
       })
 
       const subgraphInput = subgraph.inputs[0]
@@ -59,8 +59,8 @@ describe('Subgraph slot connections', () => {
       const subgraph = createTestSubgraph({
         inputs: [
           { name: 'input1', type: 'number' },
-          { name: 'input2', type: 'number' }
-        ]
+          { name: 'input2', type: 'number' },
+        ],
       })
 
       const subgraphInput1 = subgraph.inputs[0]
@@ -71,7 +71,7 @@ describe('Subgraph slot connections', () => {
 
     it('should not connect to output slots', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'test_input', type: 'number' }]
+        inputs: [{ name: 'test_input', type: 'number' }],
       })
 
       const subgraphInput = subgraph.inputs[0]
@@ -88,8 +88,8 @@ describe('Subgraph slot connections', () => {
       const subgraph = createTestSubgraph({
         inputs: [
           { name: 'first', type: 'number' },
-          { name: 'second', type: 'number' }
-        ]
+          { name: 'second', type: 'number' },
+        ],
       })
       const node = new LGraphNode('Target')
       node.addInput('in', 'number')
@@ -162,7 +162,7 @@ describe('Subgraph slot connections', () => {
     it('should drag existing link when dragging from input slot connected to subgraph input node', () => {
       // Create a subgraph with one input
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'input1', type: 'number' }]
+        inputs: [{ name: 'input1', type: 'number' }],
       })
 
       // Create a node inside the subgraph
@@ -174,7 +174,7 @@ describe('Subgraph slot connections', () => {
       // Connect the subgraph input to the internal node's input
       const link = subgraph.inputNode.slots[0].connect(
         internalNode.inputs[0],
-        internalNode
+        internalNode,
       )
       expect(link).toBeDefined()
       expect(link!.origin_id).toBe(SUBGRAPH_INPUT_ID)
@@ -213,7 +213,7 @@ describe('Subgraph slot connections', () => {
   describe('Type compatibility', () => {
     it('should respect type compatibility for SubgraphInput connections', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const subgraphInput = subgraph.inputs[0]
@@ -250,7 +250,7 @@ describe('Subgraph slot connections', () => {
 
     it('should handle wildcard SubgraphInput', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'any_input', type: '*' }]
+        inputs: [{ name: 'any_input', type: '*' }],
       })
 
       const subgraphInput = subgraph.inputs[0]
@@ -297,12 +297,12 @@ describe('Subgraph slot connections', () => {
     it('should handle dragging from SubgraphInput in nested subgraphs', () => {
       const parentSubgraph = createTestSubgraph({
         inputs: [{ name: 'parent_input', type: 'number' }],
-        outputs: [{ name: 'parent_output', type: 'number' }]
+        outputs: [{ name: 'parent_output', type: 'number' }],
       })
 
       const nestedSubgraph = createTestSubgraph({
         inputs: [{ name: 'nested_input', type: 'number' }],
-        outputs: [{ name: 'nested_output', type: 'number' }]
+        outputs: [{ name: 'nested_output', type: 'number' }],
       })
 
       const nestedSubgraphNode = createTestSubgraphNode(nestedSubgraph)
@@ -320,16 +320,16 @@ describe('Subgraph slot connections', () => {
 
     it('should handle multiple levels of nesting', () => {
       const level1 = createTestSubgraph({
-        inputs: [{ name: 'level1_input', type: 'string' }]
+        inputs: [{ name: 'level1_input', type: 'string' }],
       })
 
       const level2 = createTestSubgraph({
-        inputs: [{ name: 'level2_input', type: 'string' }]
+        inputs: [{ name: 'level2_input', type: 'string' }],
       })
 
       const level3 = createTestSubgraph({
         inputs: [{ name: 'level3_input', type: 'string' }],
-        outputs: [{ name: 'level3_output', type: 'string' }]
+        outputs: [{ name: 'level3_output', type: 'string' }],
       })
 
       const level2Node = createTestSubgraphNode(level2)
@@ -353,14 +353,14 @@ describe('Subgraph slot connections', () => {
 
     it('should maintain type checking across nesting levels', () => {
       const outer = createTestSubgraph({
-        inputs: [{ name: 'outer_number', type: 'number' }]
+        inputs: [{ name: 'outer_number', type: 'number' }],
       })
 
       const inner = createTestSubgraph({
         inputs: [
           { name: 'inner_number', type: 'number' },
-          { name: 'inner_string', type: 'string' }
-        ]
+          { name: 'inner_string', type: 'string' },
+        ],
       })
 
       const innerNode = createTestSubgraphNode(inner)

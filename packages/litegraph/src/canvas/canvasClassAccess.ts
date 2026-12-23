@@ -1,13 +1,7 @@
-import type {
-  ContextMenu,
-  LGraphNode
-} from '@comfyorg/graph-model/entityRegistry'
-
+import type { ContextMenu } from '@comfyorg/graph-model/entityRegistry'
 import type { ColorOption } from '@comfyorg/graph-model/interfaces'
-import type {
-  IContextMenuOptions,
-  IContextMenuValue
-} from '#/types/contextMenu'
+
+import type { IContextMenuOptions } from '#/types/contextMenu'
 
 interface CanvasClassAccess {
   [Symbol.hasInstance](value: unknown): boolean
@@ -18,15 +12,8 @@ interface CanvasClassAccess {
     options: IContextMenuOptions<string>,
     event: MouseEvent,
     menu: ContextMenu<string>,
-    node: { title: string; font_size?: number }
+    node: { title: string; font_size?: number },
   ): void
-  onMenuNodeColors(
-    value: IContextMenuValue<string | null>,
-    options: IContextMenuOptions,
-    event: MouseEvent,
-    menu: ContextMenu<string | null>,
-    node: LGraphNode
-  ): boolean
   onMenuNodeRemove(): void
 }
 

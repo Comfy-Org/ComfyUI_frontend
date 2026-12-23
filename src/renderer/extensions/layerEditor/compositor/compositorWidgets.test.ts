@@ -1,17 +1,16 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
-import type { ICompositorWidget } from '@comfyorg/graph-model/widgets'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ICompositorWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
 
 import {
   getCompositorWidgetValue,
   resetCompositorStateWidgets,
-  setCompositorWidgetValue
+  setCompositorWidgetValue,
 } from './compositorWidgets'
 
 const GRAPH_ID = 'compositor-test-graph'
@@ -24,18 +23,18 @@ function makeNode({ registered = true } = {}): LGraphNode {
   if (registered) {
     useWidgetValueStore().registerWidget(
       widgetId(GRAPH_ID, nodeId, 'compositor'),
-      { type: 'compositor', value: { layers: [] }, options: {} }
+      { type: 'compositor', value: { layers: [] }, options: {} },
     )
   }
   return createMockLGraphNode({
     id: nodeId,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
 }
 
 function storedValue(node: LGraphNode): unknown {
   return useWidgetValueStore().getWidget(
-    widgetId(GRAPH_ID, node.id, 'compositor')
+    widgetId(GRAPH_ID, node.id, 'compositor'),
   )?.value
 }
 
@@ -54,7 +53,7 @@ describe('setCompositorWidgetValue', () => {
     const widget = fromPartial<ICompositorWidget>({
       name: 'compositor',
       type: 'compositor',
-      value: { layers: [] }
+      value: { layers: [] },
     })
     node.widgets = [widget]
     const next = { canvas: { w: 4, h: 4 }, layers: [] }
@@ -85,7 +84,7 @@ describe('getCompositorWidgetValue', () => {
     const node = makeNode()
     useWidgetValueStore().setValue(
       widgetId(GRAPH_ID, node.id, 'compositor'),
-      'legacy-string'
+      'legacy-string',
     )
     expect(getCompositorWidgetValue(node)).toBeNull()
 
@@ -98,12 +97,12 @@ describe('getCompositorWidgetValue', () => {
       fromPartial<ICompositorWidget>({
         name: 'compositor',
         type: 'compositor',
-        value: { layers: [] }
-      })
+        value: { layers: [] },
+      }),
     ]
     useWidgetValueStore().setValue(
       widgetId(GRAPH_ID, node.id, 'compositor'),
-      null
+      null,
     )
 
     expect(getCompositorWidgetValue(node)).toBeNull()

@@ -1,27 +1,27 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
+import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { Positionable } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+} from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
-import type { Positionable } from '@comfyorg/litegraph/litegraph'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphGroup
-} from '@comfyorg/litegraph/litegraph'
-import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas
-} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 
 function createMockPositionable(): Positionable {
   return fromPartial<Positionable>({ id: toGroupId(1), pos: [0, 0] })
@@ -40,10 +40,10 @@ describe('ColorPickerButton', () => {
           noColor: 'No Color',
           red: 'Red',
           green: 'Green',
-          blue: 'Blue'
-        }
-      }
-    }
+          blue: 'Blue',
+        },
+      },
+    },
   })
 
   function renderComponent() {
@@ -51,8 +51,8 @@ describe('ColorPickerButton', () => {
 
     render(ColorPickerButton, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     return { user }
@@ -92,7 +92,20 @@ describe('ColorPickerButton', () => {
 
     expect(screen.getByRole('button', { name: 'No Color' })).toHaveFocus()
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'No Color'
+      'No Color',
+    )
+  })
+
+  it('names the selected group color in the picker tooltip', async () => {
+    const group = new LGraphGroup()
+    group.color = LGraphCanvas.node_colors.red.groupcolor
+    setCanvasSelection([group])
+    const { user } = renderComponent()
+
+    await user.hover(screen.getByRole('button', { name: 'Color' }))
+
+    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+      'Red',
     )
   })
 
@@ -116,7 +129,7 @@ describe('ColorPickerButton', () => {
 
   it.for([
     { subType: 'after-change', color: '#533' },
-    { subType: 'before-change', color: '#335' }
+    { subType: 'before-change', color: '#335' },
   ] as const)(
     'shows $color after $subType without reselection',
     async ({ subType, color }) => {
@@ -126,7 +139,7 @@ describe('ColorPickerButton', () => {
       graph.add(group)
       const canvas = createTestCanvas(
         graph,
-        createMockCanvasRenderingContext2D()
+        createMockCanvasRenderingContext2D(),
       )
       document.body.append(canvas.canvas)
       onTestFinished(() => {
@@ -143,26 +156,26 @@ describe('ColorPickerButton', () => {
       group.color = LGraphCanvas.node_colors.red.groupcolor
       document.dispatchEvent(
         new CustomEvent<CanvasEventDetail>('litegraph:canvas', {
-          detail: { subType }
-        })
+          detail: { subType },
+        }),
       )
       await nextTick()
 
       expect(screen.getByTestId('color-picker-current-color')).toHaveStyle({
-        color
+        color,
       })
       expect({
         keys: useSelectionStore().selectedKeys(graphScopeOf(graph)),
         legacyItems: [...canvas.selectedItems],
         vueItems: store.selectedItems,
-        selected: group.selected
+        selected: group.selected,
       }).toEqual({
         keys: [`group:${group.id}`],
         legacyItems: [group],
         vueItems: [group],
-        selected: true
+        selected: true,
       })
       expect(canvas.onSelectionChange).not.toHaveBeenCalled()
-    }
+    },
   )
 })

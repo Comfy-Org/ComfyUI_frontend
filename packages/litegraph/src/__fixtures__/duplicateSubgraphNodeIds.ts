@@ -1,5 +1,6 @@
-import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from '#/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+
+import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from '#/constants'
 
 /**
  * Workflow with two subgraph definitions whose internal nodes share
@@ -17,7 +18,7 @@ export const duplicateSubgraphNodeIds = {
     lastNodeId: 100,
     lastLinkId: 10,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -28,7 +29,7 @@ export const duplicateSubgraphNodeIds = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: { proxyWidgets: [['3', 'seed']] }
+      properties: { proxyWidgets: [['3', 'seed']] },
     },
     {
       id: 103,
@@ -38,8 +39,8 @@ export const duplicateSubgraphNodeIds = {
       flags: {},
       order: 1,
       mode: 0,
-      properties: { proxyWidgets: [['8', 'prompt']] }
-    }
+      properties: { proxyWidgets: [['8', 'prompt']] },
+    },
   ],
   definitions: {
     subgraphs: [
@@ -51,7 +52,7 @@ export const duplicateSubgraphNodeIds = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphA',
         config: {},
@@ -68,7 +69,7 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 8,
@@ -77,7 +78,7 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 37,
@@ -86,8 +87,8 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -96,10 +97,10 @@ export const duplicateSubgraphNodeIds = {
             origin_slot: 0,
             target_id: 8,
             target_slot: 0,
-            type: 'number'
-          }
+            type: 'number',
+          },
         ],
-        groups: []
+        groups: [],
       },
       {
         id: '22222222-2222-4222-8222-222222222222',
@@ -109,7 +110,7 @@ export const duplicateSubgraphNodeIds = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphB',
         config: {},
@@ -126,7 +127,7 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 8,
@@ -135,7 +136,7 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 37,
@@ -144,8 +145,8 @@ export const duplicateSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -154,11 +155,11 @@ export const duplicateSubgraphNodeIds = {
             origin_slot: 0,
             target_id: 37,
             target_slot: 0,
-            type: 'string'
-          }
+            type: 'string',
+          },
         ],
-        groups: []
-      }
-    ]
-  }
+        groups: [],
+      },
+    ],
+  },
 } as const satisfies SerialisableGraph

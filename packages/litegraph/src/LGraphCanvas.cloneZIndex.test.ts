@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
+import type { NodeLayout } from '@comfyorg/graph-model/layout'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@comfyorg/graph-model/uuid'
-
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import type { NodeLayout } from '@comfyorg/graph-model/layout'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphCanvas, LGraphNode, LiteGraph } from './litegraph'
 
@@ -54,7 +52,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     lineWidth: 1,
     globalAlpha: 1,
     textAlign: 'left' as CanvasTextAlign,
-    textBaseline: 'alphabetic' as CanvasTextBaseline
+    textBaseline: 'alphabetic' as CanvasTextBaseline,
   } satisfies Partial<CanvasRenderingContext2D>
 
   el.getContext = vi.fn().mockReturnValue(ctx)
@@ -62,7 +60,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
+    height: 600,
   })
 
   return new LGraphCanvas(el, graph, { skip_render: true })
@@ -71,7 +69,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
 function createLayoutEntry(
   rootGraphId: UUID,
   node: LGraphNode,
-  zIndex: number
+  zIndex: number,
 ) {
   const nodeId = node.id
   const layout: NodeLayout = {
@@ -84,8 +82,8 @@ function createLayoutEntry(
       x: node.pos[0],
       y: node.pos[1],
       width: node.size[0],
-      height: node.size[1]
-    }
+      height: node.size[1],
+    },
   }
   layoutStore.applyOperation({
     type: 'createNode',
@@ -94,7 +92,7 @@ function createLayoutEntry(
     layout,
     timestamp: Date.now(),
     source: LayoutSource.Canvas,
-    actor: 'test'
+    actor: 'test',
   })
 }
 
@@ -106,7 +104,7 @@ function setZIndex(rootGraphId: UUID, nodeId: NodeId, zIndex: number) {
     zIndex,
     timestamp: Date.now(),
     source: LayoutSource.Canvas,
-    actor: 'test'
+    actor: 'test',
   })
 }
 
@@ -152,7 +150,7 @@ describe('cloned node z-index in Vue renderer', () => {
 
     const originalLayout = layoutStore.getNodeLayoutRef(
       graph.rootGraph.id,
-      originalNodeId
+      originalNodeId,
     ).value
     expect(originalLayout?.zIndex).toBe(5)
 
@@ -167,7 +165,7 @@ describe('cloned node z-index in Vue renderer', () => {
     // The cloned node should have a z-index higher than the original
     const clonedLayout = layoutStore.getNodeLayoutRef(
       graph.rootGraph.id,
-      clonedNodeId
+      clonedNodeId,
     ).value
     expect(clonedLayout).toBeDefined()
     expect(clonedLayout!.zIndex).toBeGreaterThan(originalLayout!.zIndex)

@@ -1,7 +1,7 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { ComfyApp } from '@/scripts/app'
 
 import { dynamicPromptsExtension as extension } from './dynamicPrompts'
@@ -9,7 +9,7 @@ import { dynamicPromptsExtension as extension } from './dynamicPrompts'
 function createPromptWidget(
   type: 'text' | 'number',
   value: string | number,
-  dynamicPrompts: boolean
+  dynamicPrompts: boolean,
 ) {
   const node = new LGraphNode('CLIPTextEncode')
   const widget = node.addWidget(type, 'prompt', value, () => {})

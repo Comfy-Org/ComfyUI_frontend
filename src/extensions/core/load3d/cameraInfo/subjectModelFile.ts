@@ -1,10 +1,10 @@
-import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
-import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
+import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
+
 import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 const MESH_INPUT = 'mesh'
@@ -19,24 +19,17 @@ function modelFileOf(node: LGraphNode): string | undefined {
     : undefined
 }
 
-function inputSource(
-  node: LGraphNode,
-  inputName: string,
-  renderedNodeId: NodeId
-): LGraphNode | undefined {
-  const slot = node.findInputSlot(inputName)
-  return slot < 0
-    ? undefined
-    : resolveWidgetInputSource(node, slot, renderedNodeId)
-}
-
 export function resolveSubjectModelFile(
   node: LGraphNode,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): string | undefined {
-  const components = inputSource(node, MESH_INPUT, renderedNodeId)
+  const components = resolveWidgetInputSource(node, MESH_INPUT, renderedNodeId)
   if (components?.type !== COMPONENTS_NODE_TYPE) return undefined
-  const loader = inputSource(components, MODEL_3D_INPUT, renderedNodeId)
+  const loader = resolveWidgetInputSource(
+    components,
+    MODEL_3D_INPUT,
+    renderedNodeId,
+  )
   return loader && modelFileOf(loader)
 }
 

@@ -1,21 +1,22 @@
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import {
+  buildPromotedSourceExecutionId,
+  resolveConcretePromotedWidget,
+} from '#/subgraph/promotion/resolveConcretePromotedWidget'
 import { getExecutionIdByNode } from '#/utils/graphTraversalUtil'
 
 import { inputForWidget, promotedInputSource } from './promotedInputWidget'
-import {
-  buildPromotedSourceExecutionId,
-  resolveConcretePromotedWidget
-} from '#/subgraph/promotion/resolveConcretePromotedWidget'
 
 type PromotedWidgetInput = INodeInputSlot & {
   widgetId: NonNullable<INodeInputSlot['widgetId']>
 }
 
 function hasWidgetId(
-  input: INodeInputSlot | undefined
+  input: INodeInputSlot | undefined,
 ): input is PromotedWidgetInput {
   return input?.widgetId !== undefined
 }
@@ -31,7 +32,7 @@ interface ResolvedPromotedWidgetSource {
 export function resolvePromotedWidgetSource(
   rootGraph: LGraph | null | undefined,
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): ResolvedPromotedWidgetSource | undefined {
   if (!node.isSubgraphNode()) return undefined
 
@@ -44,7 +45,7 @@ export function resolvePromotedWidgetSource(
   const resolution = resolveConcretePromotedWidget(
     node,
     source.nodeId,
-    source.widgetName
+    source.widgetName,
   )
   if (resolution.status !== 'resolved') return undefined
 
@@ -57,11 +58,11 @@ export function resolvePromotedWidgetSource(
     sourceExecutionId: hostExecutionId
       ? buildPromotedSourceExecutionId(
           hostExecutionId,
-          resolution.resolved.nodePath
+          resolution.resolved.nodePath,
         )
       : undefined,
     sourceNode,
     sourceWidget,
-    sourceWidgetName: sourceWidget.name
+    sourceWidgetName: sourceWidget.name,
   }
 }

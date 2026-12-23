@@ -1,3 +1,4 @@
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 /**
  * Vue-related feature flags composable
  * Manages local settings-driven flags and LiteGraph integration
@@ -6,8 +7,6 @@ import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-
-import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 
 function useVueFeatureFlagsIndividual() {
   const settingStore = useSettingStore()
@@ -26,14 +25,14 @@ function useVueFeatureFlagsIndividual() {
     () => {
       LiteGraph.vueNodesMode = shouldRenderVueNodes.value
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
-    shouldRenderVueNodes
+    shouldRenderVueNodes,
   }
 }
 
 export const useVueFeatureFlags = createSharedComposable(
-  useVueFeatureFlagsIndividual
+  useVueFeatureFlagsIndividual,
 )

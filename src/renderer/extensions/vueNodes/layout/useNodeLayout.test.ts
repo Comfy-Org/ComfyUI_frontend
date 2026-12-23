@@ -1,18 +1,18 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvasElement,
+  stubCanvasGetContext,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
-import { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
-import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
-import { LayoutSource } from '@comfyorg/graph-state/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { UUID } from '@comfyorg/graph-model/uuid'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvasElement,
-  stubCanvasGetContext
-} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useNodeLayout } from './useNodeLayout'
 
@@ -31,11 +31,11 @@ function createNode(graphId: UUID, x: number): void {
       size: { width: 200, height: 100 },
       zIndex: 0,
       visible: true,
-      bounds: { x, y: 0, width: 200, height: 100 }
+      bounds: { x, y: 0, width: 200, height: 100 },
     },
     timestamp: 1,
     source: LayoutSource.Canvas,
-    actor: 'test'
+    actor: 'test',
   })
 }
 
@@ -43,7 +43,7 @@ const NodeLayoutHost = defineComponent({
   setup() {
     const { position } = useNodeLayout(NODE)
     return () => position.value.x
-  }
+  },
 })
 
 describe('useNodeLayout', () => {
@@ -69,7 +69,7 @@ describe('useNodeLayout', () => {
       position: { x: 300, y: 0 },
       timestamp: 2,
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
     await nextTick()
     expect(container.textContent).toBe('300')
@@ -79,10 +79,10 @@ describe('useNodeLayout', () => {
     stubCanvasGetContext()
     const canvas = new LGraphCanvas(
       createTestCanvasElement({
-        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() })
+        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() }),
       }),
       new LGraph(),
-      { skip_render: true, skip_events: true }
+      { skip_render: true, skip_events: true },
     )
     useCanvasStore().canvas = canvas
     const { container } = render(NodeLayoutHost)
@@ -93,16 +93,16 @@ describe('useNodeLayout', () => {
       nodeId: NODE,
       position: { x: 137, y: 59 },
       timestamp: 2,
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
     await nextTick()
     expect(container.textContent).toBe('100')
 
     canvas.setCanvas(
       createTestCanvasElement({
-        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() })
+        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() }),
       }),
-      true
+      true,
     )
     canvas.draw()
     await nextTick()
@@ -114,7 +114,7 @@ describe('useNodeLayout', () => {
       nodeId: NODE,
       position: { x: 174, y: 71 },
       timestamp: 3,
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
     canvas.draw()
     await nextTick()

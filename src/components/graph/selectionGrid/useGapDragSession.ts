@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { tryOnScopeDispose } from '@vueuse/core'
 import { readonly, shallowRef, watch } from 'vue'
 
@@ -5,15 +6,14 @@ import {
   computeGapBars,
   computeGapLayout,
   detectSelectionGrid,
-  minimumBarGap
+  minimumBarGap,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   BoxPosition,
   GapBar,
-  SelectionGrid
+  SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
@@ -30,7 +30,7 @@ interface GapDrag {
 function layoutAtGap(
   grid: SelectionGrid,
   bar: GapBar,
-  gap: number
+  gap: number,
 ): BoxPosition[] {
   return computeGapLayout(grid, bar.axis, bar.boundary, gap - bar.gap)
 }
@@ -93,7 +93,7 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
       finish:
         workflowStore.activeWorkflow?.changeTracker.beginPreview(cancel) ??
         recordUndoStep,
-      previewed: false
+      previewed: false,
     }
   }
 
@@ -102,7 +102,7 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
     if (!current || !Number.isFinite(delta)) return
     const gap = Math.max(
       minimumBarGap(current.bar),
-      Math.round(current.bar.gap) + Math.round(delta)
+      Math.round(current.bar.gap) + Math.round(delta),
     )
     if (gap === current.gap) return
     const updated = { ...current, gap }
@@ -114,8 +114,8 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
         current.nodes,
         layoutAtGap(current.grid, current.bar, gap),
         {
-          captureUndo: false
-        }
+          captureUndo: false,
+        },
       )
       if (moved) updated.previewed = true
     })
@@ -132,8 +132,8 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
       current.nodes,
       layoutAtGap(current.grid, current.bar, current.gap),
       {
-        captureUndo: false
-      }
+        captureUndo: false,
+      },
     )
     if (moved) end('commit')
     else cancel()
@@ -155,7 +155,7 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
           () => {
             restore()
             commitNudges()
-          }
+          },
         ) ?? recordUndoStep
       finishNudges = () => {
         restore('commit')
@@ -166,8 +166,8 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
       nodes,
       layoutAtGap(current.grid, current.bar, gap),
       {
-        captureUndo: false
-      }
+        captureUndo: false,
+      },
     )
     if (!moved) commitNudges()
   }
@@ -188,6 +188,6 @@ export function useGapDragSession(onNudgesSettled?: () => void) {
     commit,
     cancel,
     nudge,
-    commitNudges
+    commitNudges,
   }
 }

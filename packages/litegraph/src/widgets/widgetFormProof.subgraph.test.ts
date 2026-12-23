@@ -5,12 +5,13 @@ import type { Subgraph, SubgraphNode } from '#/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '#/subgraph/__fixtures__/subgraphHelpers'
+
 import type { CapturedSerialization } from './__fixtures__/widgetFormProofHarness'
 import {
   coreIsLastWriter,
-  serializeWithCapture
+  serializeWithCapture,
 } from './__fixtures__/widgetFormProofHarness'
 import { proveWidgetForm } from './widgetFormProof'
 import type { WidgetFormProof } from './widgetFormProof'
@@ -18,18 +19,18 @@ import type { WidgetFormProof } from './widgetFormProof'
 function proveAgainstFinalPayload(
   node: LGraphNode,
   captured: CapturedSerialization,
-  claimedLastWriter = coreIsLastWriter(node)
+  claimedLastWriter = coreIsLastWriter(node),
 ) {
   return proveWidgetForm(node.widgets, captured.final, captured.atCoreSite, {
     serializeWidgets: node.serialize_widgets,
     replayed: false,
-    coreIsLastWriter: claimedLastWriter
+    coreIsLastWriter: claimedLastWriter,
   })
 }
 
 function proveAgainstCoreSitePayload(
   node: LGraphNode,
-  captured: CapturedSerialization
+  captured: CapturedSerialization,
 ) {
   return proveWidgetForm(
     captured.widgetsAtCoreSite,
@@ -38,8 +39,8 @@ function proveAgainstCoreSitePayload(
     {
       serializeWidgets: node.serialize_widgets,
       replayed: false,
-      coreIsLastWriter: coreIsLastWriter(node)
-    }
+      coreIsLastWriter: coreIsLastWriter(node),
+    },
   )
 }
 
@@ -49,7 +50,7 @@ function interiorNode(widgetName: string, value: number): LGraphNode {
   node.addOutput('out', 'number')
   const widget: LegacyWidget = new LegacyWidget(
     { name: widgetName, type: 'number', value, y: 0, options: {}, node },
-    node
+    node,
   )
   node.widgets = [widget]
   input.widget = { name: widget.name }
@@ -57,10 +58,10 @@ function interiorNode(widgetName: string, value: number): LGraphNode {
 }
 
 function subgraphHostWithPromotedInputs(
-  names: readonly string[]
+  names: readonly string[],
 ): SubgraphNode {
   const subgraph: Subgraph = createTestSubgraph({
-    inputs: names.map((name) => ({ name, type: 'number' as const }))
+    inputs: names.map((name) => ({ name, type: 'number' as const })),
   })
   for (const [index, input] of [...subgraph.inputs].entries()) {
     const interior = interiorNode(input.name, index + 1)
@@ -97,7 +98,7 @@ describe('the capture harness itself', () => {
     expect(proveAgainstFinalPayload(node, captured)).toEqual({
       provable: true,
       refusal: null,
-      order: ['seed', 'prompt']
+      order: ['seed', 'prompt'],
     })
   })
 })
@@ -111,7 +112,7 @@ describe('case 1 — subgraph nodes', () => {
     expect(captured.final.widgets_values).toEqual([1, 2])
     expect(captured.final.widgets_values).not.toBe(captured.atCoreSite)
     expect(proveAgainstFinalPayload(host, captured)).toEqual(
-      refusal('class_may_rewrite_payload')
+      refusal('class_may_rewrite_payload'),
     )
   })
 
@@ -121,7 +122,7 @@ describe('case 1 — subgraph nodes', () => {
     const captured = serializeWithCapture(host)
 
     expect(proveAgainstFinalPayload(host, captured, true)).toEqual(
-      refusal('values_replaced')
+      refusal('values_replaced'),
     )
   })
 
@@ -133,7 +134,7 @@ describe('case 1 — subgraph nodes', () => {
 
     expect('widgets_values' in captured.final).toBe(false)
     expect(proveAgainstFinalPayload(host, captured)).toEqual(
-      refusal('class_may_rewrite_payload')
+      refusal('class_may_rewrite_payload'),
     )
   })
 })
@@ -144,7 +145,7 @@ describe('case 2 — promoted widgets', () => {
 
     expect(host.widgets.map((widget) => widget.name)).toEqual(['alpha', 'beta'])
     expect(
-      host.widgets.some((widget) => Object.hasOwn(widget, 'serialize'))
+      host.widgets.some((widget) => Object.hasOwn(widget, 'serialize')),
     ).toBe(false)
 
     const captured = serializeWithCapture(host)
@@ -160,7 +161,7 @@ describe('case 2 — promoted widgets', () => {
     expect(captured.atCoreSite).toEqual([1, 'hello'])
     expect(captured.final.widgets_values).toEqual([1])
     expect(proveAgainstFinalPayload(host, captured)).toEqual(
-      refusal('class_may_rewrite_payload')
+      refusal('class_may_rewrite_payload'),
     )
   })
 })
@@ -175,7 +176,7 @@ describe('the last writer', () => {
     expect(captured.atCoreSite).toEqual([1, 'hello'])
     expect(captured.final.widgets_values).toEqual([1])
     expect(proveAgainstCoreSitePayload(host, captured)).toEqual(
-      refusal('class_may_rewrite_payload')
+      refusal('class_may_rewrite_payload'),
     )
   })
 })

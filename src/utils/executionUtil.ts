@@ -1,18 +1,18 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
 } from '@comfyorg/litegraph/litegraph'
 import {
   ExecutableNodeDTO,
-  LGraphEventMode
+  LGraphEventMode,
 } from '@comfyorg/litegraph/litegraph'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON
-} from '@comfyorg/graph-model/workflowSchema'
-
-import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -22,7 +22,7 @@ type ExportedWidgetValueWrapper = {
 }
 
 function isExportedWidgetValueWrapper(
-  value: unknown
+  value: unknown,
 ): value is ExportedWidgetValueWrapper {
   return (
     typeof value === 'object' &&
@@ -58,7 +58,7 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: { sortNodes?: boolean } = {},
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
 
@@ -94,7 +94,7 @@ export const graphToPrompt = async (
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
       [],
-      nodeDtoMap
+      nodeDtoMap,
     )
 
     nodeDtoMap.set(dto.id, dto)
@@ -131,7 +131,9 @@ export const graphToPrompt = async (
     // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        if (!widget.name || widget.options.serialize === false) continue
+        // Custom-node widgets can arrive without an options object.
+        const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
+        if (!widget.name || options?.serialize === false) continue
 
         const widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
@@ -166,13 +168,13 @@ export const graphToPrompt = async (
     }
 
     const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
-      node.properties.cnr_id
+      node.properties.cnr_id,
     ).data
     const auxId = zNodePackMetadata.shape.aux_id.safeParse(
-      node.properties.aux_id
+      node.properties.aux_id,
     ).data
     const packVersion = zNodePackMetadata.shape.ver.safeParse(
-      node.properties.ver
+      node.properties.ver,
     ).data
     output[node.id] = {
       inputs,
@@ -185,8 +187,8 @@ export const graphToPrompt = async (
         title: node.title,
         ...(cnrId && { cnr_id: cnrId }),
         ...(auxId && { aux_id: auxId }),
-        ...(packVersion && { ver: packVersion })
-      }
+        ...(packVersion && { ver: packVersion }),
+      },
     }
   }
 

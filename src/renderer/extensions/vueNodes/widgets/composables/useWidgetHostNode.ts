@@ -1,19 +1,19 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import {
+  getNodeByLocatorId,
+  getNodeByState,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import {
-  getNodeByLocatorId,
-  getNodeByState
-} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 export function useWidgetHostNode(
   nodeId: MaybeRefOrGetter<NodeId>,
-  nodeLocatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>
+  nodeLocatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>,
 ) {
   const canvasStore = useCanvasStore()
   const nodeDataStore = useNodeDataStore()

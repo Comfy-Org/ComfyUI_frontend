@@ -1,6 +1,6 @@
+import type * as SafeStorageModule from '@comfyorg/shared-frontend-utils/safeStorage'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type * as SafeStorageModule from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 
@@ -42,8 +42,8 @@ describe('altDropHint', () => {
       expect.objectContaining({
         kind: 'info',
         title: t('toastMessages.altDropHint'),
-        duration: 6000
-      })
+        duration: 6000,
+      }),
     ])
   })
 

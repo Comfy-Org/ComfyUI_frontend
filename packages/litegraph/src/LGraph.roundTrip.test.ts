@@ -1,22 +1,21 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, test } from 'vitest'
 
-import { LGraph, LGraphNode, LiteGraph } from './litegraph'
-import type { ISerialisedGraph } from './litegraph'
-
 import floatingLink from './__fixtures__/assets/floatingLink.json' with { type: 'json' }
 import linkedNodes from './__fixtures__/assets/linkedNodes.json' with { type: 'json' }
 import reroutesComplex from './__fixtures__/assets/reroutesComplex.json' with { type: 'json' }
+import { LGraph, LGraphNode, LiteGraph } from './litegraph'
+import type { ISerialisedGraph } from './litegraph'
 
 /**
  * Loading a workflow and saving it again must not lose entities.
  *
- * The existing round-trip tests compare a second serialisation to the first,
+ * The existing round-trip tests compare a second serialization to the first,
  * which proves the output is a fixed point but says nothing about whether the
  * *input* survived. These assert the property users actually depend on: open a
  * workflow, save it, and everything you had is still there.
  *
- * Serialisation deliberately normalises — schema version is rewritten and
+ * Serialization deliberately normalizes — schema version is rewritten and
  * conflicting ids are reassigned — so this compares entity sets rather than
  * bytes. It compares them whole: a count survives an entity being renumbered,
  * repointed at a different slot, or replaced outright.
@@ -32,21 +31,21 @@ const FIXTURE_NODE_TYPES = {
   VAEDecode: {
     inputs: [
       ['samples', 'LATENT'],
-      ['vae', 'VAE']
+      ['vae', 'VAE'],
     ],
     outputs: [['IMAGE', 'IMAGE']],
-    widgets: []
+    widgets: [],
   },
   SaveImage: {
     inputs: [['images', 'IMAGE']],
     outputs: [],
-    widgets: [['filename_prefix', 'ComfyUI']]
+    widgets: [['filename_prefix', 'ComfyUI']],
   },
   InvertMask: {
     inputs: [['mask', 'MASK']],
     outputs: [['MASK', 'MASK']],
-    widgets: []
-  }
+    widgets: [],
+  },
 } as const satisfies Record<
   string,
   {
@@ -82,16 +81,16 @@ interface RoundTripFixture {
 const fixtures: RoundTripFixture[] = [
   {
     name: 'linked nodes',
-    graph: fromAny<ISerialisedGraph, unknown>(linkedNodes)
+    graph: fromAny<ISerialisedGraph, unknown>(linkedNodes),
   },
   {
     name: 'floating link',
-    graph: fromAny<ISerialisedGraph, unknown>(floatingLink)
+    graph: fromAny<ISerialisedGraph, unknown>(floatingLink),
   },
   {
     name: 'complex reroutes',
-    graph: fromAny<ISerialisedGraph, unknown>(reroutesComplex)
-  }
+    graph: fromAny<ISerialisedGraph, unknown>(reroutesComplex),
+  },
 ]
 
 function roundTrip(source: ISerialisedGraph) {
@@ -115,15 +114,17 @@ function nodeKeys(graph: Pick<ISerialisedGraph, 'nodes'>) {
         inputs: (node.inputs ?? []).map((i) => [
           i.name,
           i.type,
-          i.link ?? null
+          i.link ?? null,
         ]),
         outputs: (node.outputs ?? []).map((o) => [
           o.name,
           o.type,
-          [...(o.links ?? [])].sort(ascending)
+          [...(o.links ?? [])].sort(ascending),
         ]),
-        widgets_values: node.widgets_values?.length ? node.widgets_values : null
-      })
+        widgets_values: node.widgets_values?.length
+          ? node.widgets_values
+          : null,
+      }),
     )
     .sort()
 }
@@ -145,8 +146,8 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
         parentId: reroute.parentId ?? null,
         pos: reroute.pos,
         linkIds: [...reroute.linkIds].sort(ascending),
-        floating: reroute.floating ?? null
-      })
+        floating: reroute.floating ?? null,
+      }),
     )
     .sort()
 }
@@ -158,7 +159,7 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
 function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
   return (graph.extra?.linkExtensions ?? [])
     .map((ext) =>
-      JSON.stringify({ id: ext.id, parentId: ext.parentId ?? null })
+      JSON.stringify({ id: ext.id, parentId: ext.parentId ?? null }),
     )
     .sort()
 }
@@ -196,8 +197,8 @@ function withGroups(graph: ISerialisedGraph): ISerialisedGraph {
     ...structuredClone(graph),
     groups: [
       { id: 1, title: 'first', bounding: [0, 0, 140, 90] },
-      { id: 2, title: 'second', bounding: [200, 40, 180, 120] }
-    ]
+      { id: 2, title: 'second', bounding: [200, 40, 180, 120] },
+    ],
   }
 }
 
@@ -215,7 +216,7 @@ describe('LGraph round trip preserves the input', () => {
         'keeps every link, with its endpoints',
         () => {
           expectPreserved(linkKeys(graph), linkKeys(roundTrip(graph)))
-        }
+        },
       )
 
       test.skipIf(floatingLinkKeys(graph).length === 0)(
@@ -223,24 +224,25 @@ describe('LGraph round trip preserves the input', () => {
         () => {
           expectPreserved(
             floatingLinkKeys(graph),
-            floatingLinkKeys(roundTrip(graph))
+            floatingLinkKeys(roundTrip(graph)),
           )
-        }
+        },
       )
 
       test.skipIf(rerouteKeys(graph).length === 0)(
         'keeps every reroute, with its parent, position and links',
         () => {
           expectPreserved(rerouteKeys(graph), rerouteKeys(roundTrip(graph)))
-        }
+        },
       )
 
       test.skipIf(
-        linkExtensionKeys(graph).length === 0 || rerouteKeys(graph).length === 0
+        linkExtensionKeys(graph).length === 0 ||
+          rerouteKeys(graph).length === 0,
       )('keeps the reroute-to-link association in extra.linkExtensions', () => {
         expectPreserved(
           linkExtensionKeys(graph),
-          linkExtensionKeys(roundTrip(graph))
+          linkExtensionKeys(roundTrip(graph)),
         )
       })
 

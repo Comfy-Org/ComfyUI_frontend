@@ -1,20 +1,24 @@
-import { usePreferredReducedMotion } from '@vueuse/core'
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import {
+  selectLinkDestination,
+  selectSocketLinks,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import type { LinkArrival } from '@comfyorg/litegraph/canvas/linkSelection'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+import { createSharedComposable, usePreferredReducedMotion } from '@vueuse/core'
 import log from 'loglevel'
 
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import { selectLinkDestination } from '@comfyorg/litegraph/canvas/linkSelection'
-import type { LinkArrival } from '@comfyorg/litegraph/canvas/linkSelection'
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const ARRIVAL_TOOLBOX_CLEARANCE = 64
 
 const logger = log.getLogger('LinkDestinationNavigation')
 
-export function useLinkDestinationNavigation() {
+export const useLinkDestinationNavigation = createSharedComposable(() => {
   const canvasStore = useCanvasStore()
   const settingStore = useSettingStore()
   const motionPreference = usePreferredReducedMotion()
@@ -48,13 +52,23 @@ export function useLinkDestinationNavigation() {
     }
   }
 
-  return { goToLinkDestination }
-}
+  function goToSocketLinkDestination(
+    socket: { nodeId: NodeId; slot: number; direction: SlotDirection },
+    nodeId: NodeId,
+  ): boolean {
+    const graph = canvasStore.canvas?.graph
+    if (!graph) return false
+    selectSocketLinks(graph, socket)
+    return goToLinkDestination(nodeId)
+  }
+
+  return { goToLinkDestination, goToSocketLinkDestination }
+})
 
 function fitsInView(
   scale: number,
   [, , width, height]: ReadOnlyRect,
-  [, , viewWidth, viewHeight]: ReadOnlyRect
+  [, , viewWidth, viewHeight]: ReadOnlyRect,
 ): boolean {
   const clearance = 2 * ARRIVAL_TOOLBOX_CLEARANCE
   return (

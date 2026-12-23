@@ -1,7 +1,9 @@
-import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { t } from '@/i18n'
+import { onceNodeSizesMounted } from '@comfyorg/graph-state/layout/mountedNodeSizes'
 import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { t } from '@/i18n'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -34,16 +36,24 @@ export function useSubgraphOperations() {
 
   const doUnpack = (
     subgraphNodes: SubgraphNode[],
-    skipMissingNodes: boolean
+    skipMissingNodes: boolean,
   ) => {
     const canvas = canvasStore.getCanvas()
     const graph = canvas.subgraph ?? canvas.graph
     if (!graph) return
 
+    const changeTracker = workflowStore.activeWorkflow?.changeTracker
     let changed = false
     let refused = false
     for (const subgraphNode of subgraphNodes) {
-      if (!graph.unpackSubgraph(subgraphNode, { skipMissingNodes })) {
+      const unpacked = graph.unpackSubgraph(subgraphNode, {
+        skipMissingNodes,
+        onceMounted: (unpackedInto, nodeIds, correct) =>
+          onceNodeSizesMounted(unpackedInto, nodeIds, () => {
+            if (correct()) void changeTracker?.squashState()
+          }),
+      })
+      if (!unpacked) {
         refused = true
         continue
       }
@@ -52,12 +62,10 @@ export function useSubgraphOperations() {
     }
     if (refused) {
       toast.error(t('g.error'), {
-        description: t('g.subgraphUnpackFailed')
+        description: t('g.subgraphUnpackFailed'),
       })
     }
-    if (changed) {
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    if (changed) changeTracker?.captureCanvasState()
   }
 
   const unpackSubgraph = () => {
@@ -70,7 +78,7 @@ export function useSubgraphOperations() {
 
     const selectedItems = Array.from(canvas.selectedItems)
     const subgraphNodes = selectedItems.filter(
-      (item): item is SubgraphNode => item instanceof SubgraphNode
+      (item): item is SubgraphNode => item instanceof SubgraphNode,
     )
 
     if (subgraphNodes.length === 0) {
@@ -82,7 +90,7 @@ export function useSubgraphOperations() {
   const addSubgraphToLibrary = async () => {
     const selectedItems = Array.from(canvasStore.selectedItems)
     const subgraphNodes = selectedItems.filter(
-      (item): item is SubgraphNode => item instanceof SubgraphNode
+      (item): item is SubgraphNode => item instanceof SubgraphNode,
     )
     if (subgraphNodes.length !== 1) {
       return
@@ -104,6 +112,6 @@ export function useSubgraphOperations() {
     unpackSubgraph,
     addSubgraphToLibrary,
     isSubgraphSelected,
-    hasSelectableNodes
+    hasSelectableNodes,
   }
 }

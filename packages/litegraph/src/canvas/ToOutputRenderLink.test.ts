@@ -1,14 +1,14 @@
+import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LinkDirection, ToOutputRenderLink } from '#/litegraph'
-import type { CustomEventTarget } from '#/infrastructure/CustomEventTarget'
-import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
 import {
   createMockLGraphNode,
   createMockLinkNetwork,
   createMockNodeInputSlot,
-  createMockNodeOutputSlot
+  createMockNodeOutputSlot,
 } from '#/__fixtures__/litegraphTestUtils'
+import type { CustomEventTarget } from '#/infrastructure/CustomEventTarget'
+import { LinkDirection, ToOutputRenderLink } from '#/litegraph'
 
 describe('ToOutputRenderLink', () => {
   describe('connectToOutput', () => {
@@ -18,7 +18,7 @@ describe('ToOutputRenderLink', () => {
       const mockFromSlot = createMockNodeInputSlot()
       const mockNode = createMockLGraphNode({
         inputs: [mockFromSlot],
-        getInputPos: vi.fn().mockReturnValue([0, 0])
+        getInputPos: vi.fn().mockReturnValue([0, 0]),
       })
 
       const renderLink = new ToOutputRenderLink(
@@ -26,25 +26,25 @@ describe('ToOutputRenderLink', () => {
         mockNode,
         mockFromSlot,
         undefined,
-        LinkDirection.CENTER
+        LinkDirection.CENTER,
       )
 
       const mockNewLink = { id: 'new-link' }
       const mockTargetNode = createMockLGraphNode({
-        connectSlots: vi.fn().mockReturnValue(mockNewLink)
+        connectSlots: vi.fn().mockReturnValue(mockNewLink),
       })
       const mockEvents: Partial<CustomEventTarget<LinkConnectorEventMap>> = {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
         dispatchEvent: vi.fn(),
-        dispatch: vi.fn()
+        dispatch: vi.fn(),
       }
 
       // Act
       renderLink.connectToOutput(
         mockTargetNode,
         createMockNodeOutputSlot(),
-        mockEvents as CustomEventTarget<LinkConnectorEventMap>
+        mockEvents as CustomEventTarget<LinkConnectorEventMap>,
       )
 
       // Assert
@@ -52,11 +52,11 @@ describe('ToOutputRenderLink', () => {
         expect.anything(),
         mockNode,
         mockFromSlot,
-        undefined
+        undefined,
       )
       expect(mockEvents.dispatch).toHaveBeenCalledWith(
         'link-created',
-        mockNewLink
+        mockNewLink,
       )
     })
   })

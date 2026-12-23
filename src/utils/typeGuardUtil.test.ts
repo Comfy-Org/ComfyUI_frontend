@@ -7,18 +7,18 @@ describe('isAbortError', () => {
     {
       name: 'DOMException AbortError',
       error: new DOMException('', 'AbortError'),
-      expected: true
+      expected: true,
     },
     {
       name: 'DOMException of another name',
       error: new DOMException('', 'TimeoutError'),
-      expected: false
+      expected: false,
     },
     {
       name: 'plain Error named AbortError',
       error: Object.assign(new Error(), { name: 'AbortError' }),
-      expected: false
-    }
+      expected: false,
+    },
   ])('$name -> $expected', ({ error, expected }) => {
     expect(isAbortError(error)).toBe(expected)
   })
@@ -31,7 +31,7 @@ describe('isResultItemType', () => {
     { value: 'temp', expected: true },
     { value: 'Output', expected: false },
     { value: '', expected: false },
-    { value: undefined, expected: false }
+    { value: undefined, expected: false },
   ])('$value -> $expected', ({ value, expected }) => {
     expect(isResultItemType(value)).toBe(expected)
   })

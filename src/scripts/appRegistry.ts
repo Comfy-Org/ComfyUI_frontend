@@ -1,5 +1,5 @@
-import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import type { LGraph } from '@comfyorg/litegraph/LGraph'
+
 import type { ComfyApp } from '@/types/comfy'
 
 interface InternalComfyApp extends ComfyApp {
@@ -14,6 +14,7 @@ export function registerApp(app: InternalComfyApp) {
 }
 
 export function useApp(): InternalComfyApp {
-  assert(instance, 'ComfyApp accessed before registerApp')
+  // oxlint-disable-next-line comfy/no-new-error-throw
+  if (!instance) throw new Error('ComfyApp accessed before registerApp')
   return instance
 }

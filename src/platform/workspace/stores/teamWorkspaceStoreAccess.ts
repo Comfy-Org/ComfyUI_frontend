@@ -9,7 +9,7 @@ let providedUseTeamWorkspaceStore: (() => TeamWorkspaceStoreAccess) | undefined
 
 /** Called by `teamWorkspaceStore` when it loads. */
 export function provideTeamWorkspaceStore(
-  useStore: () => TeamWorkspaceStoreAccess
+  useStore: () => TeamWorkspaceStoreAccess,
 ): void {
   providedUseTeamWorkspaceStore = useStore
 }
@@ -18,7 +18,7 @@ export function provideTeamWorkspaceStore(
 export function useTeamWorkspaceStoreAccess(): TeamWorkspaceStoreAccess {
   assert(
     providedUseTeamWorkspaceStore,
-    'teamWorkspaceStore has not provided itself'
+    'teamWorkspaceStore has not provided itself',
   )
   return providedUseTeamWorkspaceStore()
 }

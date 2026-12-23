@@ -1,9 +1,7 @@
+import { denormalize } from '@comfyorg/shared-frontend-utils/mathUtil'
+import { clamp } from 'es-toolkit'
 import { onScopeDispose, ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { clamp } from 'es-toolkit'
-
-import { denormalize } from '@/utils/mathUtil'
 
 interface UseTimelineScrubOptions {
   trackRef: Ref<HTMLElement | null>
@@ -17,7 +15,7 @@ interface UseTimelineScrubOptions {
 
 export function useTimelineScrub(
   playheadFrame: Ref<number>,
-  options: UseTimelineScrubOptions
+  options: UseTimelineScrubOptions,
 ) {
   const {
     trackRef,
@@ -26,7 +24,7 @@ export function useTimelineScrub(
     scrubMax,
     contentInsetX,
     isDisabled,
-    onScrub
+    onScrub,
   } = options
 
   const isScrubDragging = ref(false)
@@ -40,7 +38,7 @@ export function useTimelineScrub(
     const normalized = clamp(
       (event.clientX - rect.left - contentInsetX) / contentWidth,
       0,
-      1
+      1,
     )
     return Math.round(denormalize(normalized, 0, frameMax.value))
   }

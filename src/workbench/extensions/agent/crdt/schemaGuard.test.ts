@@ -1,8 +1,7 @@
 import { SCHEMA_VERSION, mint } from '@comfyorg/comfy-multi-player'
+import { setAssertReporter } from '@comfyorg/shared-frontend-utils/assert'
 import { describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
-
-import { setAssertReporter } from '@comfyorg/shared-frontend-utils/assert'
 
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
@@ -47,13 +46,13 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
 
   it('routes the refusal through the central invariant channel', () => {
     expect(() => assertReadableSchema(docAtVersion(99))).toThrow(
-      FollowerSchemaError
+      FollowerSchemaError,
     )
     expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('meta.schema_version is not the layout')
+      expect.stringContaining('meta.schema_version is not the layout'),
     )
     expect(console.error).not.toHaveBeenCalledWith(
-      expect.stringContaining('99')
+      expect.stringContaining('99'),
     )
   })
 
@@ -63,11 +62,11 @@ describe('assertReadableSchema (KA-11, fail-closed on read)', () => {
     setAssertReporter(reporter)
 
     expect(() => assertReadableSchema(docAtVersion(99))).toThrow(
-      FollowerSchemaError
+      FollowerSchemaError,
     )
     expect(reporter).toHaveBeenCalledWith(
       expect.stringContaining('meta.schema_version is not the layout'),
-      { found: 99 }
+      { found: 99 },
     )
     setAssertReporter(null)
   })

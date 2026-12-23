@@ -1,31 +1,31 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import { registerBadgeRowsProvider } from '@comfyorg/litegraph/nodeBadgeDraw'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import { CORE_PART_ORDER } from '@comfyorg/litegraph/types/badgeData'
+import type {
+  BadgeData,
+  CoreBadgePart,
+} from '@comfyorg/litegraph/types/badgeData'
+import { mapUniqueNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { useNodePricing } from '@/composables/node/useNodePricing'
 import { t } from '@/i18n'
-import type {
-  LGraph,
-  LGraphNode,
-  SubgraphNode
-} from '@comfyorg/litegraph/litegraph'
-import { registerBadgeRowsProvider } from '@comfyorg/litegraph/nodeBadgeDraw'
-import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useLinkStore } from '@comfyorg/graph-state/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { CORE_PART_ORDER } from '@comfyorg/litegraph/types/badgeData'
-import type {
-  BadgeData,
-  CoreBadgePart
-} from '@comfyorg/litegraph/types/badgeData'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeBadgeMode } from '@/types/nodeSource'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { mapUniqueNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
-import type { UUID } from '@comfyorg/graph-model/uuid'
 
 /** The badge-relevant projection of a node's definition. */
 interface NodeDefBadgeSources {
@@ -59,7 +59,7 @@ export interface BadgeSources {
 
 function badgeTextVisible(
   nodeDef: NodeDefBadgeSources | null,
-  badgeMode: NodeBadgeMode
+  badgeMode: NodeBadgeMode,
 ): boolean {
   return !(
     badgeMode === NodeBadgeMode.None ||
@@ -73,24 +73,24 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
   const corePartsByPart: Record<CoreBadgePart, [NodeBadgeMode, string]> = {
     id: [badgeModes.id, `#${nodeId}`],
     lifecycle: [badgeModes.lifecycle, nodeDef?.lifecycleText ?? ''],
-    source: [badgeModes.source, nodeDef?.sourceText ?? '']
+    source: [badgeModes.source, nodeDef?.sourceText ?? ''],
   }
   const coreParts = CORE_PART_ORDER.map(
     (part): [CoreBadgePart, NodeBadgeMode, string] => [
       part,
-      ...corePartsByPart[part]
-    ]
+      ...corePartsByPart[part],
+    ],
   )
   const rows: BadgeData[] = coreParts
     .filter(
-      ([, mode, text]) => badgeTextVisible(nodeDef, mode) && text.length > 0
+      ([, mode, text]) => badgeTextVisible(nodeDef, mode) && text.length > 0,
     )
     .map(([part, , text]) => ({
       kind: 'core',
       part,
       text,
       fgColor: colors.fgColor,
-      bgColor: colors.bgColor
+      bgColor: colors.bgColor,
     }))
 
   const creditsText = computeCreditsText(pricing)
@@ -99,7 +99,7 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
       kind: 'credits',
       text: creditsText,
       fgColor: colors.fgColor,
-      bgColor: colors.creditsBgColor
+      bgColor: colors.creditsBgColor,
     })
   }
   return rows
@@ -114,7 +114,7 @@ function computeCreditsText(pricing: PricingBadgeSources): string {
     case 'subgraph':
       if (pricing.apiNodeCount > 1) {
         return t('nodeBadge.partnerNodesCount', {
-          count: pricing.apiNodeCount
+          count: pricing.apiNodeCount,
         })
       }
       return pricing.apiNodeCount === 1 ? pricing.singleLabel : ''
@@ -156,7 +156,7 @@ function touchPricingSources(graphId: UUID, node: LGraphNode): void {
 /** Promoted widget values on the wrapper override the inner node's own. */
 function collectPromotedOverrides(
   wrapper: SubgraphNode,
-  innerNode: LGraphNode
+  innerNode: LGraphNode,
 ): ReadonlyMap<string, unknown> {
   const overrides = new Map<string, unknown>()
   for (const input of wrapper.inputs) {
@@ -168,7 +168,7 @@ function collectPromotedOverrides(
       if (!widgetName) continue
       overrides.set(
         widgetName,
-        useWidgetValueStore().getWidget(input.widgetId)?.value
+        useWidgetValueStore().getWidget(input.widgetId)?.value,
       )
     }
   }
@@ -178,7 +178,7 @@ function collectPromotedOverrides(
 function gatherSubgraphCredits(wrapper: SubgraphNode): PricingBadgeSources {
   const pricing = useNodePricing()
   const apiLeaves = mapUniqueNodes(wrapper.subgraph, (node) =>
-    !node.isSubgraphNode() && nodeDefinition(node)?.api_node ? node : undefined
+    !node.isSubgraphNode() && nodeDefinition(node)?.api_node ? node : undefined,
   )
   for (const leaf of apiLeaves) {
     const graphId = leaf.graph?.rootGraph.id
@@ -191,7 +191,7 @@ function gatherSubgraphCredits(wrapper: SubgraphNode): PricingBadgeSources {
   const leaf = apiLeaves[0]
   const singleLabel = pricing.getNodeDisplayPrice(
     leaf,
-    collectPromotedOverrides(wrapper, leaf)
+    collectPromotedOverrides(wrapper, leaf),
   )
   return { kind: 'subgraph', apiNodeCount: 1, singleLabel }
 }
@@ -217,20 +217,20 @@ function gatherSources(node: LGraphNode): BadgeSources {
       ? {
           isCoreNode: def.isCoreNode,
           lifecycleText: def.nodeLifeCycleBadgeText,
-          sourceText: def.nodeSource.badgeText
+          sourceText: def.nodeSource.badgeText,
         }
       : null,
     badgeModes: {
       id: settingStore.get('Comfy.NodeBadge.NodeIdBadgeMode'),
       lifecycle: settingStore.get('Comfy.NodeBadge.NodeLifeCycleBadgeMode'),
-      source: settingStore.get('Comfy.NodeBadge.NodeSourceBadgeMode')
+      source: settingStore.get('Comfy.NodeBadge.NodeSourceBadgeMode'),
     },
     colors: {
       fgColor: palette.canvas.badgeForegroundColor,
       bgColor: palette.canvas.badgeBackgroundColor,
-      creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR)
+      creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR),
     },
-    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' }
+    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' },
   }
 }
 
@@ -272,7 +272,7 @@ const creditsComputeds = new WeakMap<LGraph, ComputedRef<CreditsBadgeEntry[]>>()
  * memoized per graph instance like {@link nodeBadges}.
  */
 export function graphCreditsBadges(
-  rootGraph: LGraph
+  rootGraph: LGraph,
 ): readonly CreditsBadgeEntry[] {
   let entries = creditsComputeds.get(rootGraph)
   if (!entries) {
@@ -282,7 +282,7 @@ export function graphCreditsBadges(
         const priceRow = nodeBadges(node).find((row) => row.kind === 'credits')
         if (!priceRow) return
         return { nodeId: node.id, price: priceRow.text, title: node.title }
-      })
+      }),
     )
     creditsComputeds.set(rootGraph, entries)
   }

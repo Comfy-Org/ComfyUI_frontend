@@ -1,15 +1,19 @@
-import type { NodeReplacementResponse } from './types'
+import { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LGraph, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+
 import { fetchNodeReplacements } from './nodeReplacementService'
 import { useNodeReplacementStore } from './nodeReplacementStore'
+import type { NodeReplacementResponse } from './types'
 
 vi.mock(import('./nodeReplacementService'), () => ({
-  fetchNodeReplacements: vi.fn()
+  fetchNodeReplacements: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -24,9 +28,45 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
         return serverFeatureEnabled
       }
       return defaultValue
-    }
+    },
   )
   return useNodeReplacementStore()
+}
+
+function installBooleanFixture(source: string, target: string) {
+  const booleanDef = (name: string, python_module: string) =>
+    new ComfyNodeDefImpl({
+      name,
+      display_name: name,
+      description: '',
+      category: 'utils',
+      python_module,
+      input: {},
+      output: ['BOOLEAN'],
+      output_is_list: [false],
+      output_name: ['BOOLEAN'],
+      output_node: false,
+    })
+  class SourceNode extends LGraphNode {
+    static override nodeData = booleanDef('BooleanBasic', source)
+
+    constructor() {
+      super('BooleanBasic')
+      this.serialize_widgets = true
+      this.addOutput('BOOLEAN', 'BOOLEAN')
+      this.addWidget('toggle', 'boolean', false, () => {})
+    }
+  }
+  class TargetNode extends LGraphNode {
+    static override nodeData = booleanDef('PrimitiveBoolean', target)
+  }
+  LiteGraph.registerNodeType('BooleanBasic', SourceNode)
+  LiteGraph.registerNodeType('PrimitiveBoolean', TargetNode)
+  const node = LiteGraph.createNode('BooleanBasic')
+  assert.exists(node)
+  new LGraph().add(node)
+  node.properties.cnr_id = 'controlaltai-nodes'
+  return node
 }
 
 describe('useNodeReplacementStore', () => {
@@ -41,6 +81,83 @@ describe('useNodeReplacementStore', () => {
     expect(store.isLoaded).toBe(false)
   })
 
+  it.for([
+    [
+      'custom_nodes.ControlAltAI-Nodes@1.0.0',
+      'comfy_extras.nodes_primitive',
+      true,
+    ],
+    ['custom_nodes.lookalike', 'comfy_extras.nodes_primitive', false],
+    ['custom_nodes.ControlAltAI-Nodes', 'custom_nodes.lookalike', false],
+  ] as const)(
+    'offers installed swaps only for the expected live modules (%s, %s)',
+    ([source, target, eligible]) => {
+      const node = installBooleanFixture(source, target)
+      expect(store.getInstalledNodeReplacement(node)?.new_node_id).toBe(
+        eligible ? 'PrimitiveBoolean' : undefined,
+      )
+    },
+  )
+
+  it('omits the replacement and reports a custom serializer failure', () => {
+    const node = installBooleanFixture(
+      'custom_nodes.ControlAltAI-Nodes',
+      'comfy_extras.nodes_primitive',
+    )
+    const error = new Error('Custom node serialization failed')
+    node.onSerialize = () => {
+      throw error
+    }
+
+    expect(store.getInstalledNodeReplacement(node)).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      surface: 'graph',
+      errorType: 'failure_serializing_installed_node_for_replacement',
+    })
+  })
+
+  it('offers a known missing-node rule without a server feature, but not for another pack', () => {
+    const store = createStore(true, false)
+    const node = {
+      type: 'BooleanBasic',
+      properties: { cnr_id: 'controlaltai-nodes' },
+      outputs: [{ type: 'BOOLEAN' }],
+      widgets_values_named: { boolean: false },
+      widgets_values: [true],
+    }
+    expect(store.getMissingNodeReplacement(node)).toBeNull()
+    LiteGraph.registerNodeType('PrimitiveBoolean', class extends LGraphNode {})
+    try {
+      expect(store.getMissingNodeReplacement(node)).toMatchObject({
+        new_node_id: 'PrimitiveBoolean',
+        input_mapping: [{ old_id: 'boolean', new_id: 'value' }],
+      })
+      expect(
+        store.getMissingNodeReplacement({
+          ...node,
+          properties: { cnr_id: 'other-pack' },
+        }),
+      ).toBeNull()
+      expect(
+        store.getMissingNodeReplacement({
+          ...node,
+          outputs: [...node.outputs, { type: 'STRING' }],
+        }),
+      ).toBeNull()
+      const server = {
+        old_node_id: node.type,
+        new_node_id: 'ServerBoolean',
+        old_widget_ids: null,
+        input_mapping: null,
+        output_mapping: null,
+      }
+      store.replacements = { [node.type]: [server] }
+      expect(store.getMissingNodeReplacement(node)).toEqual(server)
+    } finally {
+      LiteGraph.unregisterNodeType('PrimitiveBoolean')
+    }
+  })
+
   describe('getReplacementFor', () => {
     it('should return first replacement for existing node type', () => {
       store.replacements = {
@@ -50,16 +167,16 @@ describe('useNodeReplacementStore', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
+            output_mapping: null,
           },
           {
             new_node_id: 'NewNodeB',
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        ]
+            output_mapping: null,
+          },
+        ],
       }
 
       const result = store.getReplacementFor('OldNode')
@@ -76,9 +193,9 @@ describe('useNodeReplacementStore', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        ]
+            output_mapping: null,
+          },
+        ],
       }
 
       const result = store.getReplacementFor('NonExistentNode')
@@ -88,7 +205,7 @@ describe('useNodeReplacementStore', () => {
 
     it('should return null for empty replacement array', () => {
       store.replacements = {
-        OldNode: []
+        OldNode: [],
       }
 
       const result = store.getReplacementFor('OldNode')
@@ -105,9 +222,9 @@ describe('useNodeReplacementStore', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        ]
+            output_mapping: null,
+          },
+        ],
       }
 
       const result = store.getReplacementFor('OldNode')
@@ -125,9 +242,9 @@ describe('useNodeReplacementStore', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        ]
+            output_mapping: null,
+          },
+        ],
       }
 
       expect(store.hasReplacement('OldNode')).toBe(true)
@@ -141,7 +258,7 @@ describe('useNodeReplacementStore', () => {
 
     it('should return false when replacement array is empty', () => {
       store.replacements = {
-        OldNode: []
+        OldNode: [],
       }
 
       expect(store.hasReplacement('OldNode')).toBe(false)
@@ -156,9 +273,9 @@ describe('useNodeReplacementStore', () => {
             old_node_id: 'OldNode',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
-        ]
+            output_mapping: null,
+          },
+        ],
       }
 
       expect(store.hasReplacement('OldNode')).toBe(false)
@@ -184,9 +301,9 @@ describe('useNodeReplacementStore', () => {
           old_node_id: 'OldNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        }
-      ]
+          output_mapping: null,
+        },
+      ],
     }
 
     it('should fetch and assign replacements on successful load', async () => {
@@ -209,7 +326,7 @@ describe('useNodeReplacementStore', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         'Failed to load node replacements:',
-        error
+        error,
       )
       expect(store.isLoaded).toBe(false)
     })

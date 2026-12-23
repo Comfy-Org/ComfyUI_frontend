@@ -1,7 +1,7 @@
+import { ContextMenu, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
-import { ContextMenu, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type { ComfyApp } from '@/scripts/app'
 
 import { contextMenuFilterExtension } from './contextMenuFilter'
@@ -13,9 +13,9 @@ describe('Comfy.ContextMenuFilter', () => {
   it.for([
     {
       via: 'call',
-      make: () => Reflect.apply(wrapped, {}, [['a'], { title: 'wrapped' }])
+      make: () => Reflect.apply(wrapped, {}, [['a'], { title: 'wrapped' }]),
     },
-    { via: 'new', make: () => new wrapped(['a'], { title: 'wrapped' }) }
+    { via: 'new', make: () => new wrapped(['a'], { title: 'wrapped' }) },
   ])('constructs a ContextMenu via $via', ({ make }) => {
     const menu = make()
     expect(menu).toBeInstanceOf(ContextMenu)

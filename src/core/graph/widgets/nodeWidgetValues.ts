@@ -1,8 +1,8 @@
-import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
-import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 function nodeWidgetId(node: LGraphNode, name: string): WidgetId | null {
   const graphId = node.graph?.rootGraph.id
@@ -19,7 +19,7 @@ export function getNodeWidgetValue(node: LGraphNode, name: string): unknown {
 export function setNodeWidgetValue(
   node: LGraphNode,
   name: string,
-  value: WidgetValue
+  value: WidgetValue,
 ): boolean {
   const id = nodeWidgetId(node, name)
   const widget = node.widgets?.find((w) => w.name === name)
