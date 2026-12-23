@@ -7,8 +7,8 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 
-import type { LLink } from './LLink'
 import { LiteGraph } from './litegraphInstance'
+import type { LLink } from './LLink'
 import { outputHasLinks } from './node/slotLinks'
 import { legacyArrayItem } from './utils/collections'
 
