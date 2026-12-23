@@ -185,7 +185,6 @@ export const useAuthActions = () => {
         return
       }
       if (isCloud && !(await clearAllWorkspaceStorage())) {
-        // Datadog only: shows how often sign-out leaves the page open.
         reportTelemetryError(
           new Error('Sign-out left saved workspace data in this browser'),
           {
