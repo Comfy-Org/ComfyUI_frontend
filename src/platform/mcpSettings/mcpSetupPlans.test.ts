@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
+import en from '@/locales/en/main.json'
+import { MCP_ASSISTANTS } from '@/platform/mcpSettings/mcpAssistants'
+import {
+  getMcpSetupPlan,
+  MCP_TARGETS,
+} from '@/platform/mcpSettings/mcpSetupPlans'
+
+function message(key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      en,
+    )
+}
 
 describe('getMcpSetupPlan', () => {
   it.each(['claude', 'chatgpt', 'other'] as const)(
@@ -43,5 +57,54 @@ describe('getMcpSetupPlan', () => {
     expect(plan.blocks).toEqual([])
     expect(plan.steps).toEqual([])
     expect(plan.address).toBeUndefined()
+  })
+
+  describe('disconnect line', () => {
+    const cases = MCP_ASSISTANTS.flatMap(({ id }) =>
+      MCP_TARGETS.map((targets) => [id, targets] as const),
+    )
+
+    it.each(cases)(
+      '%s on %s points at a message whose names are all filled',
+      (id, targets) => {
+        const { disconnect } = getMcpSetupPlan(id, targets)
+        if (id === 'chatgpt' && targets === 'local') {
+          expect(disconnect).toBeUndefined()
+          return
+        }
+        expect(disconnect).toBeDefined()
+        const text = message(disconnect!.key)
+        expect(typeof text).toBe('string')
+        const names = [...(text as string).matchAll(/\{(\w+)\}/g)].map(
+          (m) => m[1],
+        )
+        for (const name of names) expect(disconnect!.code[name]).toBeTruthy()
+      },
+    )
+
+    it.each([
+      ['claude', 'cloud', 'mcpSettings.disconnect.claude.cloud'],
+      ['claudeCode', 'both', 'mcpSettings.disconnect.claudeCode.both'],
+      ['cursor', 'local', 'mcpSettings.disconnect.cursor.local'],
+      ['chatgpt', 'both', 'mcpSettings.disconnect.chatgpt'],
+      ['other', 'cloud', 'mcpSettings.disconnect.other'],
+    ] as const)('%s on %s uses %s', (id, targets, key) => {
+      expect(getMcpSetupPlan(id, targets).disconnect?.key).toBe(key)
+    })
+
+    it('names the same servers the setup snippets create', () => {
+      const { code } = getMcpSetupPlan('cursor', 'both').disconnect!
+      const config = JSON.parse(
+        getMcpSetupPlan('cursor', 'both').blocks[0].code,
+      )
+      expect(Object.keys(config.mcpServers).sort()).toEqual(
+        [code.local, code.cloud].sort(),
+      )
+      const [command] = getMcpSetupPlan('claudeCode', 'local').blocks
+      expect(command.code).toContain(`claude mcp add ${code.local}`)
+      expect(code.command).toBe(`claude mcp remove ${code.local}`)
+      const [plugin] = getMcpSetupPlan('claudeCode', 'cloud').blocks
+      expect(plugin.code).toContain(`/plugin install ${code.cloud}@`)
+    })
   })
 })

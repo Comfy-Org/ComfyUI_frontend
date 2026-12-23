@@ -8104,6 +8104,25 @@
       "cloud": "List my Comfy workflows.",
       "local": "Is my local ComfyUI running?",
       "both": "Check my local ComfyUI and Comfy Cloud."
+    },
+    "disconnect": {
+      "claude": {
+        "cloud": "To disconnect, remove Comfy from Claude's connectors.",
+        "local": "To disconnect, remove {local} from the config file and restart Claude.",
+        "both": "To disconnect, remove Comfy from Claude's connectors and {local} from the config file."
+      },
+      "claudeCode": {
+        "cloud": "To disconnect, run {plugin} and uninstall comfy-cloud.",
+        "local": "To disconnect, run {command} in your terminal.",
+        "both": "To disconnect, run {command} in your terminal, then uninstall comfy-cloud in {plugin}."
+      },
+      "cursor": {
+        "cloud": "To disconnect, remove {cloud} from Cursor's mcp.json.",
+        "local": "To disconnect, remove {local} from Cursor's mcp.json.",
+        "both": "To disconnect, remove {local} and {cloud} from Cursor's mcp.json."
+      },
+      "chatgpt": "To disconnect, remove Comfy in ChatGPT's settings.",
+      "other": "To disconnect, remove Comfy from your assistant's MCP settings."
     }
   }
 }

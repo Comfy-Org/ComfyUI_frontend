@@ -159,6 +159,22 @@
           }}
         </li>
       </ol>
+
+      <i18n-t
+        v-if="plan.disconnect"
+        :keypath="plan.disconnect.key"
+        tag="p"
+        class="-mt-2 mb-0 text-sm text-muted-foreground"
+        data-testid="mcp-disconnect"
+      >
+        <template
+          v-for="(value, name) in plan.disconnect.code"
+          :key="name"
+          #[name]
+        >
+          <code class="font-mono text-xs">{{ value }}</code>
+        </template>
+      </i18n-t>
     </Card>
   </section>
 </template>

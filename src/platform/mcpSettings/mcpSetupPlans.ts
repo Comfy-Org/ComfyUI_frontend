@@ -42,6 +42,13 @@ export interface McpSetupPlan {
   readonly address?: { readonly labelKey?: string }
   readonly steps: readonly McpStep[]
   readonly noteKey?: string
+  readonly disconnect?: McpDisconnect
+}
+
+/** How to remove Comfy again. `code` fills the key's placeholders, shown in code font. */
+export interface McpDisconnect {
+  readonly key: string
+  readonly code: Readonly<Record<string, string>>
 }
 
 interface LocalContext {
@@ -171,6 +178,41 @@ export function getMcpSetupPlan(
   id: McpAssistantId,
   targets: McpTargets,
   local: LocalContext = {},
+): McpSetupPlan {
+  const plan = setupPlan(id, targets, local)
+  const disconnect = disconnectFor(id, targets)
+  return disconnect ? { ...plan, disconnect } : plan
+}
+
+const DISCONNECT = 'mcpSettings.disconnect'
+
+const DISCONNECT_CODE = {
+  local: LOCAL_SERVER,
+  cloud: CLOUD_SERVER,
+  plugin: '/plugin',
+  command: `claude mcp remove ${LOCAL_SERVER}`,
+}
+
+function disconnectFor(
+  id: McpAssistantId,
+  targets: McpTargets,
+): McpDisconnect | undefined {
+  switch (id) {
+    case 'chatgpt':
+      return targets === 'local'
+        ? undefined
+        : { key: `${DISCONNECT}.chatgpt`, code: {} }
+    case 'other':
+      return { key: `${DISCONNECT}.other`, code: {} }
+    default:
+      return { key: `${DISCONNECT}.${id}.${targets}`, code: DISCONNECT_CODE }
+  }
+}
+
+function setupPlan(
+  id: McpAssistantId,
+  targets: McpTargets,
+  local: LocalContext,
 ): McpSetupPlan {
   if (targets === 'cloud') return cloudPlan(id)
   const withCloud = targets === 'both'
