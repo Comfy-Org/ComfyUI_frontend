@@ -1623,6 +1623,130 @@ describe(assetService.getAssetsPageForNodeType, () => {
     expect(params.get('offset')).toBe('500')
     expect(params.has('after')).toBe(false)
   })
+
+  describe('total count', () => {
+    function requestedParams(): URLSearchParams[] {
+      return vi
+        .mocked(api.fetchApi)
+        .mock.calls.map(
+          ([url]) => new URL(url, 'http://localhost').searchParams,
+        )
+    }
+
+    beforeEach(() => {
+      mockDistributionState.isCloud = true
+      return () => {
+        mockDistributionState.isCloud = false
+      }
+    })
+
+    it.for([
+      { page: 'first', options: {} },
+      { page: 'cursor', options: { after: 'cursor-2' } },
+      { page: 'offset', options: { offset: 500 } },
+    ])('skips the count on the $page page on cloud', async ({ options }) => {
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(buildAssetListResponse([]))
+
+      await assetService.getAssetsPageForNodeType(
+        'CheckpointLoaderSimple',
+        options,
+      )
+
+      const [params] = requestedParams()
+      expect(params.get('include_total')).toBe('false')
+      expect(params.get('include_tags')).toBe('models,checkpoints')
+      expect(params.get('exclude_tags')).toBe(MISSING_TAG)
+      expect(params.get('include_public')).toBe('true')
+    })
+
+    it('leaves the local request unchanged', async () => {
+      mockDistributionState.isCloud = false
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(buildAssetListResponse([]))
+
+      await assetService.getAssetsPageForNodeType('CheckpointLoaderSimple')
+
+      expect(Object.fromEntries(requestedParams()[0])).toEqual({
+        include_tags: 'models,checkpoints',
+        limit: '500',
+        exclude_tags: MISSING_TAG,
+        include_public: 'true',
+      })
+    })
+
+    it('keeps the count on other cloud listings', async () => {
+      vi.mocked(api.fetchApi).mockImplementation(async () =>
+        buildAssetListResponse([]),
+      )
+
+      await assetService.getAssetsPageByTag('models')
+      await assetService.getWorkspaceLibraryAssetsPage()
+      await assetService.getWorkspaceLibraryModels('checkpoints')
+
+      const requests = requestedParams()
+      expect(requests.map((p) => p.get('include_total'))).toEqual([
+        null,
+        null,
+        null,
+      ])
+      expect(requests.map((p) => p.get('capped_total'))).toEqual([
+        'true',
+        'true',
+        'true',
+      ])
+    })
+
+    it.for([
+      {
+        paging: 'cursor',
+        nextCursor: 'cursor-2',
+        lastTotal: 1,
+        after: 'cursor-2',
+        offset: null,
+      },
+      {
+        paging: 'offset',
+        nextCursor: undefined,
+        lastTotal: 501,
+        after: null,
+        offset: '500',
+      },
+    ])(
+      'loads every model by $paging when totals are lower bounds',
+      async ({ nextCursor, lastTotal, after, offset }) => {
+        const firstPage = Array.from({ length: 500 }, (_, i) =>
+          validAsset({ id: `ckpt-${i}` }),
+        )
+        vi.mocked(api.fetchApi)
+          .mockResolvedValueOnce(
+            buildAssetListResponse(firstPage, {
+              hasMore: true,
+              total: 501,
+              nextCursor,
+            }),
+          )
+          .mockResolvedValueOnce(
+            buildAssetListResponse([validAsset({ id: 'ckpt-500' })], {
+              total: lastTotal,
+            }),
+          )
+
+        const store = useAssetsStore()
+        await store.updateModelsForNodeType('CheckpointLoaderSimple')
+
+        expect(
+          store.getAssets('CheckpointLoaderSimple').map(({ id }) => id),
+        ).toEqual([...firstPage.map(({ id }) => id), 'ckpt-500'])
+        expect(store.hasMore('CheckpointLoaderSimple')).toBe(false)
+        const requests = requestedParams()
+        expect(requests.map((p) => p.get('include_total'))).toEqual([
+          'false',
+          'false',
+        ])
+        expect(requests[1].get('after')).toBe(after)
+        expect(requests[1].get('offset')).toBe(offset)
+      },
+    )
+  })
 })
 
 describe(assetService.getAssetsForNodeType, () => {
