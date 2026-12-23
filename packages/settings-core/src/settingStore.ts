@@ -380,7 +380,10 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     await persistMany(settings)
   }
 
-  async function persistMany(settings: Partial<Settings>): Promise<unknown> {
+  async function persistMany(
+    settings: Partial<Settings>,
+    onPersist?: (key: keyof Settings) => void,
+  ): Promise<unknown> {
     const updatedSettings: Partial<Settings> = {}
     const telemetryEvents: SettingChangedMetadata[] = []
 
@@ -393,7 +396,9 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       }
     }
 
-    if (Object.keys(updatedSettings).length === 0) return undefined
+    const keys = Object.keys(updatedSettings) as (keyof Settings)[]
+    if (keys.length === 0) return undefined
+    onPersist?.(keys[0])
     const response = await persistence.storeSettings(updatedSettings)
     const telemetry = useTelemetry()
     for (const event of telemetryEvents) {
@@ -407,8 +412,11 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * reported like {@link setInBackground}.
    */
   function setManyInBackground(settings: Partial<Settings>): void {
-    const key = Object.keys(settings)[0] as keyof Settings
-    persistMany(settings).then(
+    // Local validation can fail before we know which settings will be sent.
+    let key = Object.keys(settings)[0] as keyof Settings
+    persistMany(settings, (firstKey) => {
+      key = firstKey
+    }).then(
       (response) => {
         if (!(response instanceof Response) || response.ok) return
         if (response.status === 401) return
