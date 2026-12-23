@@ -611,18 +611,23 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     this._stageHiddenInputNames(
       parseHiddenInputNames(info.properties?.[HIDDEN_INPUTS_PROPERTY]),
     )
-    const { restoreNamed } = createWidgetRestorationState(
+    const { restoreNamed, named } = createWidgetRestorationState(
       info,
       nodeDefinition(this)?.fallbackWidgetsValuesNames,
       options,
     )
+    const keepLegacyPositional =
+      !options?.restoreNamed &&
+      (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
     this._applyPromotedWidgetValues(
-      restoreNamed ? undefined : info.widgets_values,
+      !restoreNamed || keepLegacyPositional ? info.widgets_values : undefined,
+      restoreNamed ? named : undefined,
     )
   }
 
   private _applyPromotedWidgetValues(
     widgetValues: ExportedSubgraphInstance['widgets_values'],
+    namedValues: ExportedSubgraphInstance['widgets_values_named'],
   ): void {
     const quarantineValuesByInputName = this._readQuarantineHostValuesByName()
 
@@ -631,9 +636,13 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       { input },
     ] of this._serializedInputWidgets().entries()) {
       if (!input.widgetId) continue
+      const positionalValue =
+        namedValues && Object.hasOwn(namedValues, input.name)
+          ? undefined
+          : widgetValues?.[valueIndex]
       const value = quarantineValuesByInputName.has(input.name)
         ? quarantineValuesByInputName.get(input.name)
-        : widgetValues?.[valueIndex]
+        : positionalValue
       if (value !== undefined) {
         useWidgetValueStore().restoreValue(input.widgetId, value)
       }
