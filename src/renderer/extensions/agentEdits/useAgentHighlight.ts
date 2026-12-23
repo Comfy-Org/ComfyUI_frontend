@@ -76,6 +76,7 @@ export function useAgentHighlight() {
 
   let chrome: {
     measuredAt: number
+    canvasArea: ScreenRect
     visible: ScreenRect
     openAreas: ScreenRect[]
   } | null = null
@@ -93,9 +94,16 @@ export function useAgentHighlight() {
   function measureChrome(canvas: LGraphCanvas) {
     const now = performance.now()
     if (chrome && now - chrome.measuredAt <= CHROME_MAX_AGE_MS) return chrome
-    const visible = insideChrome(uncoveredViewport(canvas))
+    const viewport = uncoveredViewport(canvas)
+    const [x, y, width, height] = viewport
+    const visible = insideChrome(viewport)
     const openAreas = areasAround(visible, minimapRect(canvas))
-    chrome = { measuredAt: now, visible, openAreas }
+    chrome = {
+      measuredAt: now,
+      canvasArea: { x, y, width, height },
+      visible,
+      openAreas,
+    }
     return chrome
   }
 
@@ -156,12 +164,16 @@ export function useAgentHighlight() {
     edits: LocatedEdit[],
   ): HighlightView['highlight'] {
     const outlines = edits.filter(isDrawn)
+    const nodes = outlines.filter(({ place }) => place === 'inView')
+    const { canvasArea, openAreas } = measureChrome(canvas)
     const cursorView = cursor.advance({
       now: performance.now(),
       graph,
       camera: canvas.ds,
       update: run.latestNodes,
-      nodes: outlines.filter(({ place }) => place === 'inView'),
+      nodes,
+      awayNode: nodes.length === 0 ? (outlines.at(-1)?.rect ?? null) : null,
+      canvasArea,
       isWaitingForDraw: edits.some(isWaitingForDraw),
       isViewMoving: viewSettling.isPending.value,
       animates: animates(),
@@ -172,7 +184,7 @@ export function useAgentHighlight() {
       scale: canvas.ds.scale,
       outlines,
       cursor: cursorView,
-      openAreas: measureChrome(canvas).openAreas,
+      openAreas,
     }
   }
 

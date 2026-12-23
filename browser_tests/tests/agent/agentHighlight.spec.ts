@@ -165,6 +165,23 @@ async function moveNodeTo(
   await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
 }
 
+/** Watches every frame and returns a way to read the furthest right the cursor has been. */
+async function trackCursorRight(page: Page): Promise<() => Promise<number>> {
+  const furthest = await page.evaluateHandle(() => {
+    const seen = { x: 0 }
+    const look = () => {
+      const pointer = document.querySelector(
+        '[data-testid="agent-cursor-pointer"]',
+      )
+      seen.x = Math.max(seen.x, pointer?.getBoundingClientRect().x ?? 0)
+      requestAnimationFrame(look)
+    }
+    look()
+    return seen
+  })
+  return () => furthest.evaluate(({ x }) => x)
+}
+
 function cameraOf(page: Page) {
   return page.evaluate(() => {
     const { ds } = window.app!.canvas
@@ -287,6 +304,26 @@ test.describe(
         .poll(async () => (await cameraOf(page)).scale)
         .toBeLessThanOrEqual(1)
       await expect(banner).toBeVisible()
+    })
+
+    test('the cursor leaves past the edge toward an edit off screen, then comes back', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+      socket.send(editInteriorText(host, 'a lighthouse at dawn'))
+      const cursor = page.getByTestId('agent-cursor-pointer')
+      await expect(cursor).toBeVisible()
+      const canvas = (await page.locator('.graph-canvas-panel').boundingBox())!
+      const furthestRight = await trackCursorRight(page)
+
+      socket.send(addSourceNode(host, OFF_SCREEN))
+
+      await expect(cursor).toHaveCount(0)
+      await expect(page.getByTestId('agent-edits-banner')).toBeVisible()
+      expect(await furthestRight()).toBeGreaterThan(canvas.x + canvas.width)
+
+      socket.send(editInteriorText(host, 'a lighthouse at dusk'))
+      await expect(cursor).toBeVisible()
     })
 
     test('View leaves the subgraph for an edit made outside it', async ({

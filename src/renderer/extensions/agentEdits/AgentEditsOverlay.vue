@@ -20,6 +20,7 @@
         v-if="view.highlight.cursor?.tip"
         :agent="view.highlight.agent"
         :tip="view.highlight.cursor.tip"
+        :crossing="view.highlight.cursor.crossing"
         :areas="view.highlight.openAreas"
       />
     </div>

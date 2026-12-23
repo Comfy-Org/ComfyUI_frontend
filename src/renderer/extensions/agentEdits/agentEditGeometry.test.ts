@@ -8,7 +8,9 @@ import {
   framingFor,
   inReadingOrder,
   isInView,
+  placeCrossing,
   placeCursor,
+  pointPastEdge,
 } from './agentEditGeometry'
 
 const view = { x: 100, y: 100, width: 800, height: 600 }
@@ -113,5 +115,45 @@ describe(placeCursor, () => {
     const place = placeCursor(tip, label, areas)
     expect(place.pointer).toEqual(pointer)
     expect(place.label.x).toBe(labelX)
+  })
+})
+
+describe(placeCrossing, () => {
+  it('starts where the cursor was held inside the edge and then moves in a straight line', () => {
+    const label = { width: 110, height: 26 }
+    const inner = { x: 860, y: 300 }
+    const place = (x: number, pull: number) =>
+      placeCrossing({ x, y: 300 }, { inner, pull }, label, [view])
+
+    expect(placeCursor(inner, label, [view])).toMatchObject(place(860, 1))
+    expect(place(890, 0.5).label.x).toBe(863)
+    expect(place(920, 0)).toEqual({
+      pointer: { x: 920, y: 300 },
+      label: { x: 936, y: 319 },
+    })
+  })
+})
+
+describe(pointPastEdge, () => {
+  it.for([
+    { name: 'right', toward: { x: 90000, y: 400 }, x: 950, y: 400 },
+    { name: 'left', toward: { x: 400, y: 400 }, x: -100, y: 400 },
+    { name: 'bottom', toward: { x: 500, y: 9000 }, x: 500, y: 750 },
+    { name: 'top', toward: { x: 500, y: -9000 }, x: 500, y: 0 },
+    {
+      name: 'the edge it reaches first',
+      toward: { x: 1000, y: 800 },
+      x: 937.5,
+      y: 750,
+    },
+  ])('stops just past the edge: $name', ({ toward, x, y }) => {
+    const point = pointPastEdge(view, { x: 500, y: 400 }, toward)
+    expect(point.x).toBeCloseTo(x)
+    expect(point.y).toBeCloseTo(y)
+  })
+
+  it('stays put without a direction', () => {
+    const from = { x: 500, y: 400 }
+    expect(pointPastEdge(view, from, from)).toEqual(from)
   })
 })

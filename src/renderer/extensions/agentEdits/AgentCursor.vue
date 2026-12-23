@@ -1,6 +1,12 @@
 <template>
   <div
-    class="absolute top-0 left-0 animate-in duration-150 fade-in-0 motion-reduce:animate-none"
+    :class="
+      cn(
+        'absolute top-0 left-0',
+        !comesFromEdge &&
+          'animate-in duration-150 fade-in-0 motion-reduce:animate-none',
+      )
+    "
     data-testid="agent-cursor"
   >
     <div
@@ -42,23 +48,28 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import type { EditingAgent } from '@/stores/agentHighlightStore'
 
-import type { Point, ScreenRect } from './agentEditGeometry'
-import { placeCursor } from './agentEditGeometry'
+import type { CursorCrossing, Point, ScreenRect } from './agentEditGeometry'
+import { placeCrossing, placeCursor } from './agentEditGeometry'
 
-const { agent, tip, areas } = defineProps<{
+const { agent, tip, crossing, areas } = defineProps<{
   agent: EditingAgent
   tip: Point
+  crossing: CursorCrossing | null
   areas: readonly ScreenRect[]
 }>()
 
+const comesFromEdge = crossing !== null
 const pointer = useTemplateRef<HTMLElement>('pointer')
 const label = useTemplateRef<HTMLElement>('label')
 const { setTransform: movePointer } = useCompositedTransform(pointer)
 const { setTransform: moveLabel } = useCompositedTransform(label)
 const { width, height } = useElementSize(label)
-const place = computed(() =>
-  placeCursor(tip, { width: width.value, height: height.value }, areas),
-)
+const place = computed(() => {
+  const size = { width: width.value, height: height.value }
+  return crossing
+    ? placeCrossing(tip, crossing, size, areas)
+    : placeCursor(tip, size, areas)
+})
 
 watch(
   [place, pointer],

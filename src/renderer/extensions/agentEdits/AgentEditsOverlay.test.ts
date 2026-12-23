@@ -531,6 +531,169 @@ describe('AgentEditsOverlay', () => {
     })
   })
 
+  describe('cursor and edits off screen', () => {
+    async function setupOnNode() {
+      const context = setup()
+      const near = addNode(context.graph, 1, [300, 300])
+      await context.edit(at(1))
+      await context.settleView()
+      return { ...context, near }
+    }
+    type Context = Awaited<ReturnType<typeof setupOnNode>>
+
+    async function glideFor({ frame }: Context, ms: number) {
+      await vi.advanceTimersByTimeAsync(ms)
+      await frame()
+    }
+
+    it.for<{ side: string; far: [number, number]; x: number; y: number }>([
+      { side: 'right', far: [3000, 357], x: 1, y: 0 },
+      { side: 'left', far: [-3000, 357], x: -1, y: 0 },
+      { side: 'bottom', far: [392, 3000], x: 0, y: 1 },
+      { side: 'top', far: [392, -3000], x: 0, y: -1 },
+    ])('leaves past the $side edge toward the edit', async ({ far, x, y }) => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit } = context
+      addNode(graph, 2, far)
+
+      await edit(at(2))
+      expectCursorOn(canvas, near)
+      const start = cursorTip()!
+
+      await glideFor(context, 225)
+      const midway = cursorTip()!
+      expect(Math.sign(Math.round(midway.x - start.x))).toBe(x)
+      expect(Math.sign(Math.round(midway.y - start.y))).toBe(y)
+
+      await glideFor(context, 215)
+      const last = cursorTip()!
+      expect(last.x < 0 || last.x > 1000 || last.y < 0 || last.y > 800).toBe(
+        true,
+      )
+
+      await glideFor(context, 20)
+      expect(cursor()).toBeNull()
+      expect(banner()).toHaveTextContent('off screen')
+    })
+
+    it('keeps leaving when another update lands off screen', async () => {
+      const context = await setupOnNode()
+      const { graph, edit } = context
+      addNode(graph, 2, [3000, 300])
+      addNode(graph, 3, [-3000, 300])
+      await edit(at(2))
+      await glideFor(context, 300)
+      const leaving = cursorTip()!
+
+      await edit(at(3))
+      expect(cursorTip()).toEqual(leaving)
+      await glideFor(context, 160)
+      expect(cursor()).toBeNull()
+    })
+
+    it.for<{ side: string; far: [number, number]; x: number }>([
+      { side: 'right', far: [3000, 300], x: 1 },
+      { side: 'left', far: [-3000, 300], x: -1 },
+    ])('comes back in from the $side', async ({ far, x }) => {
+      const context = await setupOnNode()
+      const { graph, canvas, edit, arrive } = context
+      addNode(graph, 2, far)
+      const next = addNode(graph, 3, [400, 500])
+      await edit(at(2))
+      await arrive()
+
+      await edit(at(3))
+      const distance = () => (cursorTip()!.x - 500) * x
+      expect(distance()).toBeGreaterThan(500)
+      await glideFor(context, 225)
+      expect(distance()).toBeLessThan(500)
+      await arrive()
+      expectCursorOn(canvas, next)
+    })
+
+    it('turns back from where it is when an update in view interrupts it', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit, arrive } = context
+      addNode(graph, 2, [3000, 300])
+      await edit(at(2))
+      await glideFor(context, 225)
+      const midway = cursorTip()
+
+      await edit(at(1))
+      expect(cursorTip()).toEqual(midway)
+      await arrive()
+      expectCursorOn(canvas, near)
+    })
+
+    it('does not appear only to leave when the first edit is off screen', async () => {
+      const { graph, edit, settleView } = setup()
+      addNode(graph, 1, [3000, 300])
+
+      await edit(at(1))
+      expect(cursor()).toBeNull()
+      await settleView()
+      expect(cursor()).toBeNull()
+      expect(banner()).toHaveTextContent('off screen')
+    })
+
+    it('goes off with its node when the user pans, without gliding', async () => {
+      const context = await setupOnNode()
+      const { canvas, near, frame, arrive } = context
+
+      canvas.ds.offset = [450, 0]
+      await frame()
+      expectCursorOn(canvas, near)
+
+      canvas.ds.offset = [3000, 0]
+      await frame()
+      expect(cursor()).toBeNull()
+      await arrive()
+      expect(cursor()).toBeNull()
+    })
+
+    it('is on the node at once when the user goes to an edit it left for', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, edit, frame, settleView, arrive } = context
+      const far = addNode(graph, 2, [3000, 300])
+      await edit(at(2))
+      await arrive()
+
+      canvas.ds.offset = [-2700, 0]
+      await settleView()
+      await frame()
+      expectCursorOn(canvas, far)
+    })
+
+    it('hides and shows without gliding when animations are off', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit } = context
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      addNode(graph, 2, [3000, 300])
+
+      await edit(at(2))
+      expect(cursor()).toBeNull()
+      await edit(at(1))
+      expectCursorOn(canvas, near)
+    })
+
+    it('hides at once for an edit outside the open subgraph', async () => {
+      const root = createTestRootGraph()
+      const outer = createTestSubgraph({ rootGraph: root })
+      root.subgraphs.set(outer.id, outer)
+      addSubgraphHost(root, outer, 10, [300, 300])
+      addNode(outer, 21, [200, 500])
+      addNode(root, 1, [300, 600])
+      const { canvas, edit } = setup(root)
+      canvas.setGraph(outer)
+      await nextTick()
+      await edit(at(21, outer))
+      expect(cursor()).toBeInTheDocument()
+
+      await edit(at(1))
+      expect(cursor()).toBeNull()
+    })
+  })
+
   describe('subgraphs', () => {
     function nestedWorkflow() {
       const root = createTestRootGraph()

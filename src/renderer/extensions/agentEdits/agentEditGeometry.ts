@@ -4,6 +4,8 @@ const CHROME_INSET = { top: 88, right: 16, bottom: 72, left: 16 }
 const VIEW_ZOOM = 0.75
 const POINTER_SIZE = 24
 const LABEL_OFFSET = { x: 16, y: 19 }
+/** How far past each edge the tip goes, so that pointer and label are out of view before they disappear. */
+const EXIT_MARGIN = { top: 100, right: 50, bottom: 50, left: 200 }
 
 export interface ScreenRect {
   x: number
@@ -67,6 +69,41 @@ export function isInView(rect: ScreenRect, view: ScreenRect): boolean {
   return overlapX * overlapY >= smallerArea / 3
 }
 
+export function centerOf({ x, y, width, height }: ScreenRect): Point {
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+export function containsPoint(area: ScreenRect, { x, y }: Point): boolean {
+  return (
+    x >= area.x &&
+    x <= area.x + area.width &&
+    y >= area.y &&
+    y <= area.y + area.height
+  )
+}
+
+/** Where the line from `from` through `toward` has taken the whole cursor out of `area`. */
+export function pointPastEdge(
+  area: ScreenRect,
+  from: Point,
+  toward: Point,
+): Point {
+  const dx = toward.x - from.x
+  const dy = toward.y - from.y
+  const edgeX =
+    dx > 0 ? area.x + area.width + EXIT_MARGIN.right : area.x - EXIT_MARGIN.left
+  const edgeY =
+    dy > 0
+      ? area.y + area.height + EXIT_MARGIN.bottom
+      : area.y - EXIT_MARGIN.top
+  const reach = Math.min(
+    dx === 0 ? Infinity : (edgeX - from.x) / dx,
+    dy === 0 ? Infinity : (edgeY - from.y) / dy,
+  )
+  if (!Number.isFinite(reach) || reach <= 0) return from
+  return { x: from.x + dx * reach, y: from.y + dy * reach }
+}
+
 /** The parts of `visible` beside and above a panel in its bottom-right corner. */
 export function areasAround(
   visible: ScreenRect,
@@ -85,6 +122,12 @@ export interface CursorPlace {
   label: Point
 }
 
+/** A glide over the edge of the canvas. `pull` is how much the cursor keeps of the shift it has at the glide's `inner` end. */
+export interface CursorCrossing {
+  inner: Point
+  pull: number
+}
+
 interface Size {
   width: number
   height: number
@@ -100,6 +143,24 @@ export function placeCursor(
     .map((area) => placeWithin(area, tip, label))
     .sort((a, b) => a.moved - b.moved)
   return nearest
+}
+
+/** Places a cursor that passes the edge: a straight line that nothing holds back. */
+export function placeCrossing(
+  tip: Point,
+  { inner, pull }: CursorCrossing,
+  label: Size,
+  areas: readonly ScreenRect[],
+): CursorPlace {
+  const held = placeCursor(inner, label, areas)
+  const shift = (place: Point, offset: Point) => ({
+    x: tip.x + offset.x + (place.x - inner.x - offset.x) * pull,
+    y: tip.y + offset.y + (place.y - inner.y - offset.y) * pull,
+  })
+  return {
+    pointer: shift(held.pointer, { x: 0, y: 0 }),
+    label: shift(held.label, LABEL_OFFSET),
+  }
 }
 
 function placeWithin(area: ScreenRect, tip: Point, label: Size) {
