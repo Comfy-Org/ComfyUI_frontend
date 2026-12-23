@@ -41,9 +41,9 @@
     }
   ],
   "adrs": [
-    "docs/adr/BOOTSTRAP-DOMAIN-0081-startup-sequence-domain.md",
-    "docs/adr/TELEMETRY-STARTUP-0030-production-startup-telemetry.md",
-    "docs/adr/PERF-BENCHMARKS-0022-performance-evidence-and-regression-framework.md"
+    "docs/adr/BOOTSTRAP-DOMAIN-startup-sequence-domain.md",
+    "docs/adr/TELEMETRY-STARTUP-production-startup-telemetry.md",
+    "docs/adr/PERF-BENCHMARKS-performance-evidence-and-regression-framework.md"
   ],
   "compatibilityPromises": [
     "Phase names in BOOTSTRAP_PHASES keep their spelling because RUM timings and dashboards are keyed on them; adding a phase is compatible, renaming one is not.",

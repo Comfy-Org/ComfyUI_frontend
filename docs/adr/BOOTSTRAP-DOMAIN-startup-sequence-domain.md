@@ -1,4 +1,4 @@
-# ADR-BOOTSTRAP-DOMAIN-0081: Startup sequence domain
+# ADR-BOOTSTRAP-DOMAIN-startup-sequence-domain: Startup sequence domain
 
 Date: 2026-12-09
 
@@ -64,7 +64,7 @@ was shown, so skipped and failed operations omit it. A switch that cannot
 reuse its graph reports a skipped `workflow_switch` and then the
 `workflow_load` that reconfigures it. A later load or switch is a discrete
 operation inside a view, the case
-[ADR-TELEMETRY-STARTUP-0030](TELEMETRY-STARTUP-0030-production-startup-telemetry.md)
+[ADR-TELEMETRY-STARTUP-production-startup-telemetry](TELEMETRY-STARTUP-production-startup-telemetry.md)
 reserves duration vitals for, so it adds no phase and does not reopen the
 startup trace. Loads during startup stay inside `bootstrap/workflow-restore`.
 
