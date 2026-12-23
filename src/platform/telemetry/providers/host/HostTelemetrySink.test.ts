@@ -1111,6 +1111,18 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lineage events with their name and properties to the host bridge', () => {
+    new HostTelemetrySink().trackLineageEvent({
+      name: 'lineage:export_created',
+      properties: { outcome: 'downloaded' },
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'lineage:export_created',
+      withBuild({ outcome: 'downloaded' }),
+    )
+  })
+
   it('overwrites caller-supplied build properties with the running build', () => {
     const properties = {
       action: 'open_in_codex',

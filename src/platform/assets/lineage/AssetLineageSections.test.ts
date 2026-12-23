@@ -2,6 +2,7 @@ import type {
   AssetLineageResponse,
   LineageCapture,
 } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -12,12 +13,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
 import {
   ingestApiClient,
   setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
+
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
@@ -400,5 +405,86 @@ describe('AssetLineageSections', () => {
 
     expect(screen.getByText(/This file was uploaded/)).toBeInTheDocument()
     expect(screen.queryByText('Ran on')).not.toBeInTheDocument()
+  })
+
+  describe('telemetry', () => {
+    const sent = () =>
+      vi
+        .mocked(useTelemetry()!.trackLineageEvent)
+        .mock.calls.map(([event]) => event)
+
+    const opened = (isUpload: boolean) => ({
+      name: 'lineage:panel_opened',
+      properties: { is_upload: isUpload },
+    })
+    const noInputs = {
+      name: 'lineage:inputs_viewed',
+      properties: {
+        recorded: true,
+        ok_count: 0,
+        ambiguous_count: 0,
+        deleted_count: 0,
+        external_count: 0,
+        unavailable_count: 0,
+      },
+    }
+    const verifiedPin = {
+      name: 'lineage:pin_viewed',
+      properties: { pin: 'verified', has_version: true },
+    }
+
+    beforeEach(() => {
+      Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+    })
+
+    it('sends exactly the open, the input counts and the pin, with nothing that identifies the file', async () => {
+      answers.set('/assets/a-1/lineage', lineage('a-1'))
+      renderSections({ assetId: 'a-1' })
+      await screen.findByText('v3')
+
+      expect(sent()).toEqual([opened(false), noInputs, verifiedPin])
+    })
+
+    it('counts the open before the lineage answers and not again on a retry', async () => {
+      answers.set('/assets/a-1/lineage', refusal(500))
+      renderSections({ assetId: 'a-1' })
+      expect(sent()).toEqual([opened(false)])
+      const retry = await screen.findByRole('button', { name: 'Try again' })
+
+      answers.set('/assets/a-1/lineage', lineage('a-1'))
+      await userEvent.click(retry)
+      await screen.findByText('v3')
+
+      expect(sent()).toEqual([opened(false), noInputs, verifiedPin])
+    })
+
+    it('sends nothing again when the same file loses and regains its id', async () => {
+      answers.set('/assets/a-1/lineage', lineage('a-1'))
+      const { rerender } = renderSections({ assetId: 'a-1' })
+      await screen.findByText('v3')
+      await rerender({ assetId: undefined })
+      await rerender({ assetId: 'a-1' })
+      await screen.findByText('v3')
+
+      expect(sent()).toHaveLength(3)
+    })
+
+    it('reports only the open for an upload without a readable run', async () => {
+      answers.set(
+        '/assets/a-1/lineage',
+        lineage('a-1', { job: null, capture: null }),
+      )
+      renderSections({ assetId: 'a-1', isUpload: true })
+      await screen.findByText(/This file was uploaded/)
+
+      expect(sent()).toEqual([opened(true)])
+    })
+
+    it('sends nothing for a file without a cloud asset id', async () => {
+      renderSections({})
+      await nextTick()
+
+      expect(sent()).toEqual([])
+    })
   })
 })
