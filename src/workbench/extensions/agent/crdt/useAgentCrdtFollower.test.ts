@@ -2649,15 +2649,9 @@ describe('useAgentCrdtFollower', () => {
       })
       expect(
         useTelemetry()?.trackAgentGraphProjection,
-      ).toHaveBeenLastCalledWith({
-        op_id: null,
-        op_count: 0,
-        sequence: 9,
-        stage: 'applied_deferred',
-        added_count: 1,
-        removed_count: 0,
-        apply_failure_count: 1,
-      })
+      ).not.toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'applied_deferred' }),
+      )
       unmount()
     })
 
@@ -2700,6 +2694,19 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
 
       expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(onAppliedUpdate.mock.calls.flat()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
       unmount()
     })
 

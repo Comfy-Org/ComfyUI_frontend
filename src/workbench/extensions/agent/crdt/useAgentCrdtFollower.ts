@@ -1294,23 +1294,28 @@ function startAgentCrdtFollower(
     workflowId: string,
     outcome: Extract<FrameOutcome, { applied: true }>,
     pendingFrames: readonly ProjectionFrameId[],
-  ): void => {
+  ): boolean => {
     if (outcome.failureCount > 0 || projection.hasPendingFailure(workflowId)) {
       markProjectionStale(workflowId)
-      return
+      return false
     }
     notifyPendingFramesApplied(workflowId, pendingFrames)
     clearProjectionStaleness(workflowId)
+    return true
   }
   const applyCollected = (workflowId: string): void => {
     const pendingFrames = pendingProjectionFrames.get(workflowId) ?? []
     const outcome = projection.applyCollected(workflowId)
     if (!outcome.applied) return
     const settlesCatchUp = catchUpAwaitingProjectionFor === workflowId
-    settleCollectedProjection(workflowId, outcome, pendingFrames)
-    if (settlesCatchUp) clearSyncStaleness()
+    const settled = settleCollectedProjection(
+      workflowId,
+      outcome,
+      pendingFrames,
+    )
+    if (settled && settlesCatchUp) clearSyncStaleness()
     reportMaterialized(workflowId, outcome.createdNodeIds)
-    reportPendingFrames(workflowId, 'applied_deferred', outcome)
+    if (settled) reportPendingFrames(workflowId, 'applied_deferred', outcome)
   }
   const incrementOutcome = (
     key: 'received' | 'applied' | 'appliedLive' | 'skipped' | 'reset',
@@ -1433,6 +1438,19 @@ function startAgentCrdtFollower(
     }
     reportMaterialized(workflowId, outcome.createdNodeIds)
     if (outcome.failureCount === 0) {
+      const recovered: FrameOutcome = {
+        applied: true,
+        hadChanges: true,
+        nodes: { added: [], removed: [] },
+        createdNodeIds: outcome.createdNodeIds,
+        failureCount: 0,
+        failureKinds: {},
+      }
+      notifyPendingFramesApplied(
+        workflowId,
+        pendingProjectionFrames.get(workflowId) ?? [],
+      )
+      reportPendingFrames(workflowId, 'applied_deferred', recovered)
       clearProjectionStaleness(workflowId)
       return true
     }

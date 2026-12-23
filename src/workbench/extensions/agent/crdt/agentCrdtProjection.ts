@@ -386,19 +386,20 @@ export class AgentCrdtProjection {
       ),
       ownsInput,
     )
-    for (const [id, link] of graph.links) {
-      const key = String(id)
-      if (
-        !docLinks.has(key) &&
-        !ownsInput(String(link.target_id), link.target_slot)
-      )
-        links.add(key)
-    }
     if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
-    return this.apply(workflowId, target, linkChanges(links), {
-      actor: 'agent:reconcile',
-      opIds: [],
-    })
+    // Configure repair is valid only at this verified reload boundary. A
+    // failed repair must not enter the ordinary frame retry queue and replay
+    // against a later graph without repeating those eligibility checks.
+    return this.project(
+      workflowId,
+      target,
+      linkChanges(links),
+      {
+        actor: 'agent:reconcile',
+        opIds: [],
+      },
+      'merge',
+    )
   }
 
   /** Replays every failed frame oldest first; frames that fail again stay queued. */

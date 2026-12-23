@@ -239,7 +239,7 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(note.getInputLink(0)).toBeNull()
   })
 
-  it('removes a live link the retained document no longer carries', () => {
+  it('leaves a live-only workflow link alone during retained-link repair', () => {
     const { graph, note } = buildLiveGraph()
     const saved = structuredClone(graph.serialize())
     saved.links = []
@@ -248,9 +248,31 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
 
     expect(note.getInputLink(0)).not.toBeNull()
 
-    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
 
-    expect(note.getInputLink(0)).toBeNull()
+    expect(note.getInputLink(0)).not.toBeNull()
+  })
+
+  it('does not retain a failed configure repair for a later graph', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 1,
+    })
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
   })
 
   it('does not reapply matching links or an unreadable document', () => {
