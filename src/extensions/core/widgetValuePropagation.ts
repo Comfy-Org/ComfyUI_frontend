@@ -19,7 +19,7 @@ interface TargetEndpoint {
 }
 
 function isRerouteNode(node: LGraphNode): boolean {
-  return node.type === 'Reroute' || node.isVirtualNode === true
+  return node.type === 'Reroute'
 }
 
 /** Follow Reroute nodes to the widget-backed inputs they feed. */

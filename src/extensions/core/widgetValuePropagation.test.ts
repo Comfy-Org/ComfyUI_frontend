@@ -128,20 +128,14 @@ describe('applyFirstWidgetValueToGraph', () => {
   it('propagates through chained Reroute nodes to the downstream widget', () => {
     const targetWidget = createWidget('seed', 222222)
     const targetNode = createTargetNode(targetWidget, 7)
-    const firstReroute = fromPartial<LGraphNode>({
+    const firstReroute = fromPartial({
       id: toNodeId(3),
       type: 'Reroute',
-      isVirtualNode: true,
-      inputs: [{}],
-      outputs: [{}],
-    })
-    const secondReroute = fromPartial<LGraphNode>({
+    }) as unknown as LGraphNode
+    const secondReroute = fromPartial({
       id: toNodeId(4),
       type: 'Reroute',
-      isVirtualNode: true,
-      inputs: [{}],
-      outputs: [{}],
-    })
+    }) as unknown as LGraphNode
     const sourceNode = createSourceNode({
       targetNode: firstReroute,
       widgets: [createWidget('source', 888888)],
