@@ -53,10 +53,12 @@ import {
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import { useAssetLineage } from '@/platform/assets/lineage/useAssetLineage'
 
-const { assetId, isUpload } = defineProps<{
+const { assetId, isUpload, isHidden } = defineProps<{
   /** The asset's cloud id; without one nothing is requested or shown. */
   assetId?: string
   isUpload: boolean
+  /** The file is behind its list of copies, so nothing counts as viewed. */
+  isHidden?: boolean
 }>()
 
 const emit = defineEmits<{ open: [step: LineageStep] }>()
@@ -77,13 +79,13 @@ const sources = computed(() =>
 )
 
 whenever(
-  () => assetId,
+  () => !isHidden && assetId,
   () => trackLineagePanelOpened(isUpload),
   { immediate: true, once: true },
 )
 
 whenever(
-  lineage,
+  () => !isHidden && lineage.value,
   (loaded) => {
     if (sources.value) trackLineageInputsViewed(loaded)
     if (loaded.capture) trackLineagePinViewed(loaded.capture)
