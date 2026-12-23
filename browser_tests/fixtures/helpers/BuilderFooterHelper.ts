@@ -1,7 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 export class BuilderFooterHelper {
   public readonly nav: Locator

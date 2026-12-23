@@ -20,21 +20,21 @@
 </template>
 
 <script setup lang="ts">
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import {
   computed,
   onBeforeUnmount,
   onMounted,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 
 import {
   getWidgetState,
   getWidgetTextareaAttributes,
   isWidgetAttached,
-  isWidgetReadOnly
+  isWidgetReadOnly,
 } from '@/composables/graph/widgetValue'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -48,11 +48,11 @@ const textareaRef = useTemplateRef('textareaRef')
 
 const widgetState = computed(() => getWidgetState(target.node, target.widget))
 const widgetLabel = computed(
-  () => widgetState.value?.label || target.widget.label || target.widget.name
+  () => widgetState.value?.label || target.widget.label || target.widget.name,
 )
 const isReadOnly = computed(() => isWidgetReadOnly(target.node, target.widget))
 const textareaAttributes = computed(() =>
-  getWidgetTextareaAttributes(target.node, target.widget)
+  getWidgetTextareaAttributes(target.node, target.widget),
 )
 
 let isEdited = false
@@ -69,7 +69,7 @@ const text = computed({
     if (id) setWidgetValue(id, value)
     promptPanelStore.recordInput()
     useWorkflowStore().activeWorkflow?.changeTracker.markModified()
-  }
+  },
 })
 
 function endEditSession() {

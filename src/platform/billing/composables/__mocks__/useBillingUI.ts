@@ -10,9 +10,9 @@ function defaults(): ReturnType<typeof realUseBillingUI> {
       canManageSubscription: receiveServerFact('can_manage_subscription', true),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        true
+        true,
       ),
-      canDowngradeToPersonal: false
+      canDowngradeToPersonal: false,
     })),
     canReactivatePlan: computed(() => true),
     canOpenPricingSurface: computed(() => true),
@@ -21,7 +21,7 @@ function defaults(): ReturnType<typeof realUseBillingUI> {
     isWorkspaceSubscribed: computed(() => false),
     canAccessSubscriptionFeatures: computed(() => false),
     isSubscriptionCancelled: computed(() => false),
-    isTeamPlanCancelled: computed(() => false)
+    isTeamPlanCancelled: computed(() => false),
   }
 }
 

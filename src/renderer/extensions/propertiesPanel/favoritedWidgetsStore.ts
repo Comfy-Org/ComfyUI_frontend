@@ -1,16 +1,16 @@
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { z } from 'zod'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
+import { useApp } from '@/scripts/appInstance'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 interface FavoritedWidgetId {
   nodeLocatorId: NodeLocatorId
@@ -20,12 +20,12 @@ interface FavoritedWidgetId {
 const storedFavoriteSchema = z.union([
   z.object({
     nodeLocatorId: z.custom<NodeLocatorId>(isNodeLocatorId),
-    widgetName: z.string().min(1)
+    widgetName: z.string().min(1),
   }),
   z.object({
     nodeId: z.union([z.string(), z.number()]),
-    widgetName: z.string().min(1)
-  })
+    widgetName: z.string().min(1),
+  }),
 ])
 
 const storedFavoritesSchema = z.object({ favorites: z.array(z.unknown()) })
@@ -40,7 +40,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   function toFavoriteId(node: LGraphNode, widgetName: string) {
     return {
       nodeLocatorId: workflowStore.nodeToNodeLocatorId(node),
-      widgetName
+      widgetName,
     }
   }
 
@@ -48,7 +48,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     const { nodeLocatorId } = toFavoriteId(node, widgetName)
     return favorites.value.findIndex(
       (fav) =>
-        fav.nodeLocatorId === nodeLocatorId && fav.widgetName === widgetName
+        fav.nodeLocatorId === nodeLocatorId && fav.widgetName === widgetName,
     )
   }
 
@@ -61,7 +61,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     if (nodeId === null) return null
     return {
       nodeLocatorId: workflowStore.nodeIdToNodeLocatorId(nodeId),
-      widgetName: stored.widgetName
+      widgetName: stored.widgetName,
     }
   }
 
@@ -108,19 +108,19 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
 
   function reorderFavorites(reordered: NodeWidgetsList) {
     favorites.value = reordered.map(({ node, widget }) =>
-      toFavoriteId(node, widget.name)
+      toFavoriteId(node, widget.name),
     )
     saveToWorkflow()
   }
 
   watch(() => workflowStore.activeWorkflow?.path, loadFromWorkflow, {
-    immediate: true
+    immediate: true,
   })
 
   return {
     validFavoritedWidgets,
     isFavorited,
     toggleFavorite,
-    reorderFavorites
+    reorderFavorites,
   }
 })

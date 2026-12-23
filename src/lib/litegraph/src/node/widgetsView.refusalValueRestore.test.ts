@@ -5,7 +5,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   captureWidgetRestorationSlots,
   clearWidgetRestorationSlots,
-  getWidgetRestorationSlot
+  getWidgetRestorationSlot,
 } from './widgetsView'
 
 describe('restoring values onto a node that refused a widget', () => {
@@ -22,7 +22,7 @@ describe('restoring values onto a node that refused a widget', () => {
           value: 'a',
           writable: false,
           configurable: false,
-          enumerable: true
+          enumerable: true,
         })
         this.addWidget('number', 'b', 0, () => {})
       }
@@ -60,9 +60,9 @@ describe('restoring values onto a node that refused a widget', () => {
           order: 0,
           mode: 0,
           widgets_values: [1, 2, 3],
-          ...(named ? { widgets_values_named: named } : {})
-        }
-      ]
+          ...(named ? { widgets_values_named: named } : {}),
+        },
+      ],
     })
     const node = graph.nodes[0]
 
@@ -70,7 +70,7 @@ describe('restoring values onto a node that refused a widget', () => {
       graph,
       node,
       names: (node.widgets ?? []).map((widget) => widget.name),
-      values: (node.widgets ?? []).map((widget) => widget.value)
+      values: (node.widgets ?? []).map((widget) => widget.value),
     }
   }
 
@@ -79,7 +79,7 @@ describe('restoring values onto a node that refused a widget', () => {
 
     expect({ names, values }).toEqual({
       names: ['a', 'a#1', 'b'],
-      values: [1, 2, 3]
+      values: [1, 2, 3],
     })
   })
 
@@ -100,7 +100,7 @@ describe('restoring values onto a node that refused a widget', () => {
 
     expect({ names, values }).toEqual({
       names: ['a', 'b'],
-      values: [1, 3]
+      values: [1, 3],
     })
   })
 
@@ -110,7 +110,7 @@ describe('restoring values onto a node that refused a widget', () => {
 
     expect({ names, values }).toEqual({
       names: ['a', 'b'],
-      values: [1, 3]
+      values: [1, 3],
     })
   })
 
@@ -126,7 +126,7 @@ describe('restoring values onto a node that refused a widget', () => {
       flags: {},
       order: 0,
       mode: 0,
-      widgets_values: [4, 5]
+      widgets_values: [4, 5],
     })
 
     expect(node.widgets?.map((widget) => widget.value)).toEqual([4, 5])
@@ -140,7 +140,7 @@ describe('restoring values onto a node that refused a widget', () => {
     graph.configure(serialized)
 
     expect(graph.nodes[0].widgets?.map((widget) => widget.value)).toEqual([
-      1, 3
+      1, 3,
     ])
   })
 })

@@ -20,6 +20,6 @@ export function graphScopeOf(graph: {
 }): GraphScope {
   return {
     rootGraphId: toRootGraphId(graph.rootGraph.id),
-    owningGraphId: toOwningGraphId(graph.id)
+    owningGraphId: toOwningGraphId(graph.id),
   }
 }

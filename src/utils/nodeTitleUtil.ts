@@ -15,7 +15,7 @@ type ResolveNodeDisplayNameOptions = {
 
 export function resolveNodeDisplayName(
   node: NodeTitleInfo | null | undefined,
-  options: ResolveNodeDisplayNameOptions
+  options: ResolveNodeDisplayNameOptions,
 ): string {
   if (!node) return options.emptyLabel
 
@@ -29,7 +29,7 @@ export function resolveNodeDisplayName(
 /** Applies a trimmed, non-empty, changed title to a node or group; returns whether it changed. */
 export function renameGraphItem(
   item: LGraphNode | LGraphGroup,
-  title: string
+  title: string,
 ): boolean {
   const trimmedTitle = title.trim()
   if (!trimmedTitle || trimmedTitle === item.title) return false

@@ -11,7 +11,7 @@ export const assetService: Partial<typeof RealAssetService> = {
   getAssetsPageForNodeType: vi.fn(),
   getExportDownloadUrl: vi.fn(),
   isAssetBrowserEligible: vi.fn<typeof RealAssetService.isAssetBrowserEligible>(
-    () => false
+    () => false,
   ),
   isWidgetAssetPickerEnabled: vi.fn<
     typeof RealAssetService.isWidgetAssetPickerEnabled
@@ -20,5 +20,5 @@ export const assetService: Partial<typeof RealAssetService> = {
   shouldUseWidgetAssetPicker: vi.fn<
     typeof RealAssetService.shouldUseWidgetAssetPicker
   >(() => false),
-  updateAsset: vi.fn()
+  updateAsset: vi.fn(),
 }

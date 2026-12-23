@@ -1,7 +1,6 @@
 <script setup lang="ts" generic="T">
-import { onBeforeUnmount, ref, useTemplateRef, watchPostEffect } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { onBeforeUnmount, ref, useTemplateRef, watchPostEffect } from 'vue'
 
 import { DraggableList, draggableItemClass } from '@/scripts/ui/draggableList'
 
@@ -17,7 +16,7 @@ watchPostEffect(() => {
   if (!draggableItems.value?.children?.length) return
   draggableList.value = new DraggableList(
     draggableItems.value,
-    '.draggable-item'
+    '.draggable-item',
   )
   draggableList.value.applyNewItemsOrder = function () {
     if (!this.draggableItem) return

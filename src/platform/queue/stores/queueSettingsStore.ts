@@ -7,13 +7,13 @@ export type AutoQueueMode =
   | 'instant-running'
 
 export function isInstantMode(
-  mode: AutoQueueMode
+  mode: AutoQueueMode,
 ): mode is 'instant-idle' | 'instant-running' {
   return mode === 'instant-idle' || mode === 'instant-running'
 }
 
 export function isInstantRunningMode(
-  mode: AutoQueueMode
+  mode: AutoQueueMode,
 ): mode is 'instant-running' {
   return mode === 'instant-running'
 }
@@ -21,6 +21,6 @@ export function isInstantRunningMode(
 export const useQueueSettingsStore = defineStore('queueSettingsStore', {
   state: () => ({
     mode: 'disabled' as AutoQueueMode,
-    batchCount: 1
-  })
+    batchCount: 1,
+  }),
 })

@@ -31,7 +31,7 @@ describe('getTurnstileSiteKey', () => {
       vi.stubEnv('DEV', false)
       useRemoteConfigStore().acceptConfig(
         { turnstile_sitekey: '0xshould-not-be-used' },
-        false
+        false,
       )
 
       expect(getTurnstileSiteKey()).toBe('')
@@ -46,7 +46,7 @@ describe('getTurnstileSiteKey', () => {
     it('returns the sitekey delivered via remote config', () => {
       useRemoteConfigStore().acceptConfig(
         { turnstile_sitekey: '0x4AAAAAreal' },
-        false
+        false,
       )
 
       expect(getTurnstileSiteKey()).toBe('0x4AAAAAreal')

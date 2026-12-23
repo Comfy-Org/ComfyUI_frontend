@@ -1,23 +1,23 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { isEqual } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { inputForWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteWidget } from '@/core/graph/subgraph/promotionUtils'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import {
   setWidgetValue,
-  widgetValue
+  widgetValue,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 import { getWidgetDefaultValue, promptRenameWidget } from '@/utils/widgetUtil'
 
@@ -37,11 +37,11 @@ const isLinked = computed(() => {
 })
 const canShowInput = computed(() => host != null && !isLinked.value)
 const isFavorited = computed(() =>
-  favoritedWidgetsStore.isFavorited(node, widget.name)
+  favoritedWidgetsStore.isFavorited(node, widget.name),
 )
 
 const inputSpec = computed(() =>
-  nodeDefStore.getInputSpecForWidget(node, widget.name)
+  nodeDefStore.getInputSpecForWidget(node, widget.name),
 )
 
 const defaultValue = computed(() => getWidgetDefaultValue(inputSpec.value))
@@ -51,7 +51,7 @@ const hasDefault = computed(() => defaultValue.value !== undefined)
 const widgetId = computed(() => getWidgetIdForNode(node, widget))
 
 const currentValue = computed(() =>
-  widgetId.value ? widgetValue(widgetId.value) : widget.value
+  widgetId.value ? widgetValue(widgetId.value) : widget.value,
 )
 
 const isCurrentValueDefault = computed(() => {
@@ -74,7 +74,7 @@ function handleToggleFavorite() {
     widget_name: widget.name,
     widget_type: widget.type,
     is_favorited: !isFavorited.value,
-    source: 'right_side_panel'
+    source: 'right_side_panel',
   })
   favoritedWidgetsStore.toggleFavorite(node, widget.name)
 }
@@ -89,31 +89,31 @@ const menuItems = computed<MenuItem[]>(() => [
   {
     label: () => t('g.rename'),
     icon: 'icon-[lucide--edit]',
-    command: handleRename
+    command: handleRename,
   },
   {
     label: () => t('rightSidePanel.showInput'),
     icon: 'icon-[lucide--eye]',
     visible: () => canShowInput.value,
-    command: handleShowInput
+    command: handleShowInput,
   },
   {
     label: () =>
       t(
         isFavorited.value
           ? 'rightSidePanel.removeFavorite'
-          : 'rightSidePanel.addFavorite'
+          : 'rightSidePanel.addFavorite',
       ),
     icon: 'icon-[lucide--star]',
-    command: handleToggleFavorite
+    command: handleToggleFavorite,
   },
   {
     label: () => t('rightSidePanel.resetToDefault'),
     icon: 'icon-[lucide--rotate-ccw]',
     visible: () => hasDefault.value,
     disabled: () => isCurrentValueDefault.value,
-    command: handleResetToDefault
-  }
+    command: handleResetToDefault,
+  },
 ])
 </script>
 

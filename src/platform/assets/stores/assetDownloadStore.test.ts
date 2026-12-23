@@ -1,25 +1,25 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
+import {
+  isDownloadCanceled,
+  useAssetDownloadStore,
+} from '@/platform/assets/stores/assetDownloadStore'
 import type {
   CancelTaskOutcome,
-  TaskResult
+  TaskResult,
 } from '@/platform/tasks/services/taskService'
 import {
   TaskNotFoundError,
-  taskService
+  taskService,
 } from '@/platform/tasks/services/taskService'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import {
-  isDownloadCancelled,
-  useAssetDownloadStore
-} from '@/platform/assets/stores/assetDownloadStore'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 
 function createDownloadMessage(
-  overrides: Partial<AssetDownloadWsMessage> = {}
+  overrides: Partial<AssetDownloadWsMessage> = {},
 ): AssetDownloadWsMessage {
   return {
     task_id: 'task-123',
@@ -29,12 +29,12 @@ function createDownloadMessage(
     bytes_downloaded: 500,
     progress: 50,
     status: 'running',
-    ...overrides
+    ...overrides,
   }
 }
 
 function createTaskResponse(
-  overrides: Partial<TaskResponse> = {}
+  overrides: Partial<TaskResponse> = {},
 ): TaskResponse {
   return {
     id: 'task-123',
@@ -48,9 +48,9 @@ function createTaskResponse(
       success: true,
       asset_id: 'asset-456',
       filename: 'model.safetensors',
-      bytes_downloaded: 1000
+      bytes_downloaded: 1000,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -96,7 +96,7 @@ describe('useAssetDownloadStore', () => {
 
       dispatch(createDownloadMessage({ status: 'running' }))
       dispatch(
-        createDownloadMessage({ status: 'failed', error: 'Network error' })
+        createDownloadMessage({ status: 'failed', error: 'Network error' }),
       )
 
       expect(store.activeDownloads).toHaveLength(0)
@@ -121,14 +121,14 @@ describe('useAssetDownloadStore', () => {
       dispatch(
         createDownloadMessage({
           status: 'unknown' as AssetDownloadWsMessage['status'],
-          error: 'Unsupported status'
-        })
+          error: 'Unsupported status',
+        }),
       )
 
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
         progress: 100,
-        error: undefined
+        error: undefined,
       })
       expect(store.sessionDownloadCount).toBe(1)
       expect(store.isDownloadedThisSession('asset-456')).toBe(true)
@@ -138,7 +138,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -157,7 +157,7 @@ describe('useAssetDownloadStore', () => {
       expect(store.downloadList).toHaveLength(0)
       expect(store.lastCompletedDownload).toMatchObject({
         taskId: 'task-123',
-        modelType: 'checkpoints'
+        modelType: 'checkpoints',
       })
       const completionTimestamp = store.lastCompletedDownload?.timestamp
       await vi.advanceTimersByTimeAsync(1)
@@ -174,11 +174,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -195,7 +195,7 @@ describe('useAssetDownloadStore', () => {
       expect(store.downloadList).toHaveLength(0)
       expect(store.lastCompletedDownload).toMatchObject({
         taskId: 'task-123',
-        modelType: 'checkpoints'
+        modelType: 'checkpoints',
       })
     })
 
@@ -203,7 +203,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       store.trackDownload('task-123', 'checkpoints', 'first.safetensors')
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -214,16 +214,16 @@ describe('useAssetDownloadStore', () => {
       dispatch(
         createDownloadMessage({
           status: 'running',
-          asset_name: 'second.safetensors'
-        })
+          asset_name: 'second.safetensors',
+        }),
       )
 
       expect(store.downloadList).toEqual([
         expect.objectContaining({
           taskId: 'task-123',
           modelType: 'loras',
-          assetName: 'second.safetensors'
-        })
+          assetName: 'second.safetensors',
+        }),
       ])
     })
 
@@ -239,7 +239,7 @@ describe('useAssetDownloadStore', () => {
 
       // Backend reported a retryable error as a terminal failure...
       dispatch(
-        createDownloadMessage({ status: 'failed', error: 'Network error' })
+        createDownloadMessage({ status: 'failed', error: 'Network error' }),
       )
       // ...then silently retried and actually succeeded.
       dispatch(createDownloadMessage({ status: 'completed', progress: 100 }))
@@ -267,7 +267,7 @@ describe('useAssetDownloadStore', () => {
 
       dispatch(createDownloadMessage({ status: 'running' }))
       dispatch(
-        createDownloadMessage({ status: 'failed', error: 'Network error' })
+        createDownloadMessage({ status: 'failed', error: 'Network error' }),
       )
 
       // The task never actually stopped on the backend - it retried and
@@ -289,7 +289,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.lastCompletedDownload).toMatchObject({
         taskId: 'task-123',
-        modelType: 'checkpoints'
+        modelType: 'checkpoints',
       })
     })
 
@@ -297,14 +297,14 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
 
       store.trackDownload('task-123', 'loras', 'my_style_v2.safetensors', {
-        source: 'upload'
+        source: 'upload',
       })
       dispatch(createDownloadMessage({ status: 'running' }))
       dispatch(createDownloadMessage({ status: 'completed', progress: 100 }))
 
       expect(store.downloadList[0]).toMatchObject({
         status: 'completed',
-        source: 'upload'
+        source: 'upload',
       })
     })
 
@@ -327,7 +327,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'running', progress: 25 }))
 
@@ -337,7 +337,7 @@ describe('useAssetDownloadStore', () => {
       expect(store.downloadList[0]).toMatchObject({
         status: 'cancellation_pending',
         progress: 25,
-        cancellationReconcileAttempts: 0
+        cancellationReconcileAttempts: 0,
       })
     })
   })
@@ -347,7 +347,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -363,7 +363,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'created' }))
 
@@ -378,7 +378,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'failed' }))
 
@@ -398,7 +398,7 @@ describe('useAssetDownloadStore', () => {
 
       await expect(store.cancelDownload('task-123')).resolves.toEqual({
         ok: false,
-        error
+        error,
       })
       expect(store.activeDownloads).toHaveLength(1)
       expect(store.cancellingTaskIds.has('task-123')).toBe(false)
@@ -412,11 +412,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'not-cancellable'
+        value: 'not-cancellable',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -429,11 +429,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'not-cancellable'
+        value: 'not-cancellable',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse()
+        value: createTaskResponse(),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -444,7 +444,7 @@ describe('useAssetDownloadStore', () => {
       expect(taskService.getTask).toHaveBeenCalledWith('task-123')
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
-        assetId: 'asset-456'
+        assetId: 'asset-456',
       })
     })
 
@@ -455,12 +455,12 @@ describe('useAssetDownloadStore', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolvePoll = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce({ ok: true, value: createTaskResponse() })
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'not-cancellable'
+        value: 'not-cancellable',
       })
       dispatch(createDownloadMessage({ status: 'running' }))
       await vi.advanceTimersByTimeAsync(10_000)
@@ -469,14 +469,14 @@ describe('useAssetDownloadStore', () => {
       await vi.advanceTimersByTimeAsync(0)
       resolvePoll({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       await cancellation
 
       expect(taskService.getTask).toHaveBeenCalledTimes(2)
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
-        assetId: 'asset-456'
+        assetId: 'asset-456',
       })
     })
 
@@ -484,21 +484,21 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'missing'
+        value: 'missing',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new TaskNotFoundError('task-123')
+        error: new TaskNotFoundError('task-123'),
       })
       dispatch(
-        createDownloadMessage({ status: 'running', error: 'Source timeout' })
+        createDownloadMessage({ status: 'running', error: 'Source timeout' }),
       )
 
       await store.cancelDownload('task-123')
 
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'cancelled',
-        error: undefined
+        error: undefined,
       })
       expect(taskService.getTask).toHaveBeenCalledWith('task-123')
     })
@@ -507,11 +507,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'missing'
+        value: 'missing',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -525,7 +525,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'running' }))
       await store.cancelDownload('task-123')
@@ -542,7 +542,7 @@ describe('useAssetDownloadStore', () => {
         () =>
           new Promise<TaskResult<CancelTaskOutcome>>((resolve) => {
             resolveCancellation = resolve
-          })
+          }),
       )
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -561,7 +561,7 @@ describe('useAssetDownloadStore', () => {
         () =>
           new Promise<TaskResult<CancelTaskOutcome>>((resolve) => {
             resolveCancellation = resolve
-          })
+          }),
       )
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -580,24 +580,24 @@ describe('useAssetDownloadStore', () => {
       store.trackBuildModels('r-2', [
         'a.safetensors',
         'b.safetensors',
-        'a.safetensors'
+        'a.safetensors',
       ])
       await vi.advanceTimersByTimeAsync(45_000)
-      const cancelled = await store.cancelDownload('build:r-2:a.safetensors')
+      const canceled = await store.cancelDownload('build:r-2:a.safetensors')
 
       expect(
         store.downloadList.map((row) => [
           row.assetName,
           row.status,
-          row.buildStep
-        ])
+          row.buildStep,
+        ]),
       ).toEqual([
         ['a.safetensors', 'running', { kind: 'building' }],
-        ['b.safetensors', 'running', { kind: 'building' }]
+        ['b.safetensors', 'running', { kind: 'building' }],
       ])
       expect(taskService.getTask).not.toHaveBeenCalled()
       expect(taskService.cancelTask).not.toHaveBeenCalled()
-      expect(cancelled).toEqual({ ok: true, value: false })
+      expect(canceled).toEqual({ ok: true, value: false })
     })
 
     it('updates only the rows of its own release', () => {
@@ -608,10 +608,10 @@ describe('useAssetDownloadStore', () => {
       store.updateBuildModels('r-2', { status: 'failed', error: 'late' })
 
       expect(
-        store.downloadList.map((row) => [row.assetName, row.status, row.error])
+        store.downloadList.map((row) => [row.assetName, row.status, row.error]),
       ).toEqual([
         ['a.safetensors', 'failed', 'late'],
-        ['c.safetensors', 'running', undefined]
+        ['c.safetensors', 'running', undefined],
       ])
     })
 
@@ -625,7 +625,7 @@ describe('useAssetDownloadStore', () => {
       store.forgetBuildModels()
 
       expect(store.downloadList.every((row) => row.source !== 'build')).toBe(
-        true
+        true,
       )
       expect(store.downloadList).toHaveLength(1)
     })
@@ -638,7 +638,7 @@ describe('useAssetDownloadStore', () => {
       store.dropBuildModels('r-2')
 
       expect(store.downloadList.map((row) => row.assetName)).toEqual([
-        'c.safetensors'
+        'c.safetensors',
       ])
     })
   })
@@ -649,7 +649,7 @@ describe('useAssetDownloadStore', () => {
 
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse()
+        value: createTaskResponse(),
       })
 
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -667,10 +667,10 @@ describe('useAssetDownloadStore', () => {
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse()
+        value: createTaskResponse(),
       })
       dispatch(
-        createDownloadMessage({ status: 'failed', error: 'Network error' })
+        createDownloadMessage({ status: 'failed', error: 'Network error' }),
       )
 
       await vi.advanceTimersByTimeAsync(10_000)
@@ -678,7 +678,7 @@ describe('useAssetDownloadStore', () => {
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
         progress: 100,
-        error: undefined
+        error: undefined,
       })
       expect(store.sessionDownloadCount).toBe(1)
       expect(store.lastCompletedDownload?.modelType).toBe('checkpoints')
@@ -689,11 +689,11 @@ describe('useAssetDownloadStore', () => {
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse()
+        value: createTaskResponse(),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -703,7 +703,7 @@ describe('useAssetDownloadStore', () => {
       expect(taskService.getTask).toHaveBeenCalledWith('task-123')
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
-        assetId: 'asset-456'
+        assetId: 'asset-456',
       })
       expect(store.lastCompletedDownload?.modelType).toBe('checkpoints')
     })
@@ -713,19 +713,19 @@ describe('useAssetDownloadStore', () => {
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask)
         .mockResolvedValueOnce({
           ok: true,
           value: createTaskResponse({
             status: 'failed',
-            error_message: 'Cancellation failed'
-          })
+            error_message: 'Cancellation failed',
+          }),
         })
         .mockResolvedValueOnce({
           ok: true,
-          value: createTaskResponse()
+          value: createTaskResponse(),
         })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -734,7 +734,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'failed',
-        error: 'Cancellation failed'
+        error: 'Cancellation failed',
       })
 
       await vi.advanceTimersByTimeAsync(60_000)
@@ -742,7 +742,7 @@ describe('useAssetDownloadStore', () => {
       expect(taskService.getTask).toHaveBeenCalledTimes(2)
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
-        error: undefined
+        error: undefined,
       })
     })
 
@@ -750,11 +750,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse()
+        value: createTaskResponse(),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -767,7 +767,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'completed',
-        assetId: 'asset-456'
+        assetId: 'asset-456',
       })
     })
 
@@ -775,14 +775,14 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
         value: createTaskResponse({
           status: 'cancelled',
-          result: undefined
-        })
+          result: undefined,
+        }),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -797,13 +797,13 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       // An authoritative 404: the task row was purged after cancellation, so
       // no terminal status or successful poll will ever arrive.
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new TaskNotFoundError('task-123')
+        error: new TaskNotFoundError('task-123'),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -822,7 +822,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new TaskNotFoundError('task-123')
+        error: new TaskNotFoundError('task-123'),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -834,7 +834,7 @@ describe('useAssetDownloadStore', () => {
       expect(store.activeDownloads).toHaveLength(0)
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'failed',
-        error: 'The download task is no longer available.'
+        error: 'The download task is no longer available.',
       })
 
       await vi.advanceTimersByTimeAsync(60_000)
@@ -846,19 +846,19 @@ describe('useAssetDownloadStore', () => {
       vi.mocked(taskService.getTask)
         .mockResolvedValueOnce({
           ok: false,
-          error: new TaskNotFoundError('task-123')
+          error: new TaskNotFoundError('task-123'),
         })
         .mockResolvedValueOnce({
           ok: false,
-          error: new TaskNotFoundError('task-123')
+          error: new TaskNotFoundError('task-123'),
         })
         .mockResolvedValue({
           ok: true,
-          value: createTaskResponse({ status: 'running', result: undefined })
+          value: createTaskResponse({ status: 'running', result: undefined }),
         })
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       dispatch(createDownloadMessage({ status: 'running' }))
       await vi.advanceTimersByTimeAsync(20_000)
@@ -875,7 +875,7 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new TaskNotFoundError('task-123')
+        error: new TaskNotFoundError('task-123'),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
       await vi.advanceTimersByTimeAsync(20_000)
@@ -885,7 +885,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.activeDownloads[0]).toMatchObject({
         status: 'running',
-        progress: 75
+        progress: 75,
       })
     })
 
@@ -897,16 +897,16 @@ describe('useAssetDownloadStore', () => {
           value: createTaskResponse({
             status: 'failed',
             result: undefined,
-            error_message: 'Retrying download'
-          })
+            error_message: 'Retrying download',
+          }),
         })
         .mockResolvedValueOnce({
           ok: true,
-          value: createTaskResponse({ status: 'running', result: undefined })
+          value: createTaskResponse({ status: 'running', result: undefined }),
         })
         .mockResolvedValueOnce({
           ok: true,
-          value: createTaskResponse({ status: 'completed' })
+          value: createTaskResponse({ status: 'completed' }),
         })
       dispatch(createDownloadMessage({ status: 'failed' }))
 
@@ -923,8 +923,8 @@ describe('useAssetDownloadStore', () => {
         value: createTaskResponse({
           status: 'failed',
           result: undefined,
-          error_message: 'Download failed'
-        })
+          error_message: 'Download failed',
+        }),
       })
       dispatch(createDownloadMessage({ status: 'failed' }))
 
@@ -944,8 +944,8 @@ describe('useAssetDownloadStore', () => {
         value: createTaskResponse({
           status: 'failed',
           result: undefined,
-          error_message: 'Download failed'
-        })
+          error_message: 'Download failed',
+        }),
       })
       dispatch(createDownloadMessage({ status: 'failed' }))
       await vi.advanceTimersByTimeAsync(10_000)
@@ -954,7 +954,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.activeDownloads[0]).toMatchObject({
         status: 'running',
-        progress: 75
+        progress: 75,
       })
     })
 
@@ -963,19 +963,19 @@ describe('useAssetDownloadStore', () => {
       vi.mocked(taskService.getTask)
         .mockResolvedValueOnce({
           ok: false,
-          error: new TaskNotFoundError('task-123')
+          error: new TaskNotFoundError('task-123'),
         })
         .mockResolvedValueOnce({
           ok: false,
-          error: new Error('gateway unavailable')
+          error: new Error('gateway unavailable'),
         })
         .mockResolvedValueOnce({
           ok: false,
-          error: new TaskNotFoundError('task-123')
+          error: new TaskNotFoundError('task-123'),
         })
         .mockResolvedValueOnce({
           ok: true,
-          value: createTaskResponse({ status: 'running', result: undefined })
+          value: createTaskResponse({ status: 'running', result: undefined }),
         })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -989,12 +989,12 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       // The DELETE was accepted, but the task never leaves `running`.
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -1022,11 +1022,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new Error('gateway unavailable')
+        error: new Error('gateway unavailable'),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -1042,7 +1042,7 @@ describe('useAssetDownloadStore', () => {
       vi.mocked(taskService.getTask).mockReturnValue(
         new Promise((resolve) => {
           resolveResponse = resolve
-        })
+        }),
       )
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -1059,8 +1059,8 @@ describe('useAssetDownloadStore', () => {
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
         value: createTaskResponse({
-          result: { filename: 'model.safetensors' }
-        })
+          result: { filename: 'model.safetensors' },
+        }),
       })
 
       await vi.advanceTimersByTimeAsync(10_000)
@@ -1073,16 +1073,16 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
         value: createTaskResponse({
-          result: { filename: 'model.safetensors' }
-        })
+          result: { filename: 'model.safetensors' },
+        }),
       })
       dispatch(
-        createDownloadMessage({ status: 'running', asset_id: undefined })
+        createDownloadMessage({ status: 'running', asset_id: undefined }),
       )
 
       await store.cancelDownload('task-123')
@@ -1098,11 +1098,11 @@ describe('useAssetDownloadStore', () => {
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -1119,19 +1119,19 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'cancelled', result: undefined })
+        value: createTaskResponse({ status: 'cancelled', result: undefined }),
       })
       // The backend attached an error to a still-running download, then the
-      // user cancelled it.
+      // user canceled it.
       dispatch(
         createDownloadMessage({
           status: 'running',
-          error: 'Source server error'
-        })
+          error: 'Source server error',
+        }),
       )
 
       await store.cancelDownload('task-123')
@@ -1140,7 +1140,7 @@ describe('useAssetDownloadStore', () => {
 
       expect(store.finishedDownloads[0]).toMatchObject({
         status: 'cancelled',
-        error: undefined
+        error: undefined,
       })
     })
 
@@ -1152,7 +1152,7 @@ describe('useAssetDownloadStore', () => {
       })
       vi.mocked(taskService.getTask).mockReturnValue(response)
       dispatch(
-        createDownloadMessage({ status: 'failed', error: 'Network error' })
+        createDownloadMessage({ status: 'failed', error: 'Network error' }),
       )
       await vi.advanceTimersByTimeAsync(10_000)
       expect(taskService.getTask).toHaveBeenCalledWith('task-123')
@@ -1160,7 +1160,7 @@ describe('useAssetDownloadStore', () => {
       store.clearFinishedDownloads()
       resolveResponse({
         ok: true,
-        value: createTaskResponse({ status: 'failed' })
+        value: createTaskResponse({ status: 'failed' }),
       })
       await vi.advanceTimersByTimeAsync(0)
 
@@ -1185,8 +1185,8 @@ describe('useAssetDownloadStore', () => {
         value: createTaskResponse({
           status: 'failed',
           error_message: 'Download failed',
-          result: { success: false, error: 'Network error' }
-        })
+          result: { success: false, error: 'Network error' },
+        }),
       })
 
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -1202,7 +1202,7 @@ describe('useAssetDownloadStore', () => {
 
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
 
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -1217,7 +1217,7 @@ describe('useAssetDownloadStore', () => {
 
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: false,
-        error: new Error('Not found')
+        error: new Error('Not found'),
       })
       dispatch(createDownloadMessage({ status: 'running' }))
 
@@ -1243,11 +1243,11 @@ describe('useAssetDownloadStore', () => {
       const store = useAssetDownloadStore()
       vi.mocked(taskService.cancelTask).mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       vi.mocked(taskService.getTask).mockResolvedValue({
         ok: true,
-        value: createTaskResponse({ status: 'running', result: undefined })
+        value: createTaskResponse({ status: 'running', result: undefined }),
       })
       store.trackDownload('task-123', 'checkpoints', 'model.safetensors')
       dispatch(createDownloadMessage({ status: 'running' }))
@@ -1262,7 +1262,7 @@ describe('useAssetDownloadStore', () => {
   })
 
   it('classifies an unconfirmed cancellation as cancelled for the UI', () => {
-    expect(isDownloadCancelled('cancellation_unconfirmed')).toBe(true)
+    expect(isDownloadCanceled('cancellation_unconfirmed')).toBe(true)
   })
 
   describe('session download tracking', () => {
@@ -1273,8 +1273,8 @@ describe('useAssetDownloadStore', () => {
         createDownloadMessage({
           status: 'completed',
           progress: 100,
-          asset_id: undefined
-        })
+          asset_id: undefined,
+        }),
       )
 
       expect(store.sessionDownloadCount).toBe(0)
@@ -1286,8 +1286,8 @@ describe('useAssetDownloadStore', () => {
       dispatch(
         createDownloadMessage({
           status: 'failed',
-          asset_id: 'asset-456'
-        })
+          asset_id: 'asset-456',
+        }),
       )
 
       expect(store.sessionDownloadCount).toBe(0)
@@ -1300,8 +1300,8 @@ describe('useAssetDownloadStore', () => {
         createDownloadMessage({
           status: 'completed',
           progress: 100,
-          asset_id: 'asset-456'
-        })
+          asset_id: 'asset-456',
+        }),
       )
 
       expect(store.isDownloadedThisSession('asset-456')).toBe(true)
@@ -1315,8 +1315,8 @@ describe('useAssetDownloadStore', () => {
         createDownloadMessage({
           status: 'completed',
           progress: 100,
-          asset_id: 'asset-456'
-        })
+          asset_id: 'asset-456',
+        }),
       )
       expect(store.sessionDownloadCount).toBe(1)
 

@@ -39,7 +39,7 @@ describe('adoptClonedModel', () => {
     expect(cloneMesh.material).toBe(original)
     expect(cloneOriginals.get(cloneMesh)).toBe(original)
     expect(
-      cloneMesh.children.some((c) => c instanceof QuadWireframeOverlay)
+      cloneMesh.children.some((c) => c instanceof QuadWireframeOverlay),
     ).toBe(false)
   })
 
@@ -57,7 +57,7 @@ describe('adoptClonedModel', () => {
   it('keeps the displayed material when the source has no snapshot for a mesh', () => {
     const material = new THREE.MeshStandardMaterial()
     const source = new THREE.Group().add(
-      new THREE.Mesh(new THREE.BoxGeometry(), material)
+      new THREE.Mesh(new THREE.BoxGeometry(), material),
     )
     const clone = source.clone(true)
     const cloneOriginals = new WeakMap<

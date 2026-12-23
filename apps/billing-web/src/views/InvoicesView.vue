@@ -17,7 +17,7 @@ const {
   opening,
   refusal: failure,
   openPortal,
-  dropReturnMarker
+  dropReturnMarker,
 } = usePaymentPortal('invoices')
 
 if (returningFromPortal) void dropReturnMarker()

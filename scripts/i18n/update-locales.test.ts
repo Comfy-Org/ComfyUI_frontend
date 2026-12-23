@@ -8,7 +8,7 @@ import {
   diffLocaleSources,
   getLeaf,
   pathKey,
-  rebuildLocale
+  rebuildLocale,
 } from './locale-tree'
 import { leafTokensDiffer } from './protected-tokens'
 import type { TranslateBatch } from './translate'
@@ -18,7 +18,7 @@ import {
   buildTranslationItems,
   formatPruneSummary,
   formatUsageSummary,
-  parseOptions
+  parseOptions,
 } from './update-locales'
 
 const locale: OutputLocale = { code: 'xx', name: 'Test Language' }
@@ -28,31 +28,31 @@ const translationConfig = {
   maxSourceCharsPerRequest: 1000,
   requestConcurrency: 1,
   maxTranslationRounds: 3,
-  strictProtectedTokens: false
+  strictProtectedTokens: false,
 }
 
 const echoTranslator: TranslateBatch = (batchLocale, items) =>
   Promise.resolve(
     Object.fromEntries(
-      items.map((item) => [item.id, `${batchLocale.code}: ${item.source}`])
-    )
+      items.map((item) => [item.id, `${batchLocale.code}: ${item.source}`]),
+    ),
   )
 
 async function updateLocaleFile(
   source: LocaleObject,
   previous: LocaleObject,
   existing: LocaleObject,
-  translateBatch: TranslateBatch
+  translateBatch: TranslateBatch,
 ): Promise<{ output: LocaleObject; translatedCount: number }> {
   const changes = diffLocaleSources(previous, source)
   const invalidated = new Set(
-    [...changes.added, ...changes.modified].map(pathKey)
+    [...changes.added, ...changes.modified].map(pathKey),
   )
   const pendingLeaves = collectPendingLeaves(
     source,
     existing,
     invalidated,
-    leafTokensDiffer
+    leafTokensDiffer,
   )
   const plan = buildTranslationItems('main.json', pendingLeaves)
   const translations =
@@ -61,14 +61,14 @@ async function updateLocaleFile(
           locale,
           plan.items,
           translateBatch,
-          translationConfig
+          translationConfig,
         )
       : new Map<string, string>()
   const output = rebuildLocale(
     source,
     existing,
     invalidated,
-    assembleLeafTranslations(pendingLeaves, plan, translations)
+    assembleLeafTranslations(pendingLeaves, plan, translations),
   )
   return { output, translatedCount: plan.items.length }
 }
@@ -80,19 +80,19 @@ describe('diffLocaleSources', () => {
         changed: 'Old',
         deleted: 'Delete me',
         nested: { stable: 'Keep', count: 42 },
-        steps: ['Open', 'Save']
+        steps: ['Open', 'Save'],
       },
       {
         added: 'New',
         changed: 'New',
         nested: { stable: 'Keep', count: '42' },
-        steps: ['Open', 'Export']
-      }
+        steps: ['Open', 'Export'],
+      },
     )
     expect(changes).toEqual({
       added: [['added']],
       deleted: [['deleted']],
-      modified: [['changed'], ['nested', 'count'], ['steps']]
+      modified: [['changed'], ['nested', 'count'], ['steps']],
     })
   })
 })
@@ -102,7 +102,7 @@ describe('locale file update', () => {
     changed: 'Old {plan}',
     deleted: 'Delete me',
     nested: { count: 42, note: 'A note' },
-    stable: 'Keep me'
+    stable: 'Keep me',
   }
   const source = {
     added: 'New {from} and {to}',
@@ -111,14 +111,14 @@ describe('locale file update', () => {
     nested: { count: 42, note: 'A note' },
     protected:
       "Use <Picture i>, <Video k>, and <Audio j> with 17k+5, 'match', or 'max'.",
-    stable: 'Keep me'
+    stable: 'Keep me',
   }
   const existing = {
     changed: 'stale translation',
     deleted: 'old translation',
     nested: { count: 42, note: 'translated note' },
     stable: 'translated keep me',
-    stray: 'no longer in source'
+    stray: 'no longer in source',
   }
 
   it('translates added, modified, and missing values; prunes deleted and stray keys; keeps valid translations', async () => {
@@ -126,7 +126,7 @@ describe('locale file update', () => {
       source,
       previous,
       existing,
-      echoTranslator
+      echoTranslator,
     )
 
     expect(output).toEqual({
@@ -136,7 +136,7 @@ describe('locale file update', () => {
       nested: { count: 42, note: 'translated note' },
       protected:
         "xx: Use <Picture i>, <Video k>, and <Audio j> with 17k+5, 'match', or 'max'.",
-      stable: 'translated keep me'
+      stable: 'translated keep me',
     })
     expect(translatedCount).toBe(5)
     expect(Object.keys(output)).toEqual(Object.keys(output).sort())
@@ -147,38 +147,38 @@ describe('locale file update', () => {
       blanked: 'Save',
       farewell: 'Goodbye',
       greeting: 'Hello {name}',
-      intact: 'See {docs}'
+      intact: 'See {docs}',
     }
     const corrupted = {
       blanked: '',
       farewell: 'translated ({count})',
       greeting: 'Bonjour nom',
-      intact: 'translated {docs}'
+      intact: 'translated {docs}',
     }
     const { output, translatedCount } = await updateLocaleFile(
       parity,
       parity,
       corrupted,
-      echoTranslator
+      echoTranslator,
     )
     expect(output).toEqual({
       blanked: 'xx: Save',
       farewell: 'xx: Goodbye',
       greeting: 'xx: Hello {name}',
-      intact: 'translated {docs}'
+      intact: 'translated {docs}',
     })
     expect(translatedCount).toBe(3)
   })
 
   it('preserves keys named __proto__', async () => {
     const protoSource = JSON.parse(
-      '{"__proto__": {"label": "Hello"}, "normal": "World"}'
+      '{"__proto__": {"label": "Hello"}, "normal": "World"}',
     ) as LocaleObject
     const { output } = await updateLocaleFile(
       protoSource,
       {},
       {},
-      echoTranslator
+      echoTranslator,
     )
     expect(Object.keys(output)).toEqual(['__proto__', 'normal'])
     expect(getLeaf(output, ['__proto__', 'label'])).toBe('xx: Hello')
@@ -190,14 +190,14 @@ describe('locale file update', () => {
       source,
       previous,
       existing,
-      echoTranslator
+      echoTranslator,
     )
     const untouchedTranslator = vi.fn<TranslateBatch>()
     const rerun = await updateLocaleFile(
       source,
       source,
       output,
-      untouchedTranslator
+      untouchedTranslator,
     )
     expect(rerun.output).toEqual(output)
     expect(rerun.translatedCount).toBe(0)
@@ -212,18 +212,18 @@ describe('parseOptions', () => {
     {
       argv: ['--target', 'app'],
       config: translationTargets.app,
-      check: false
+      check: false,
     },
     {
       argv: ['--target=app', '--check'],
       config: translationTargets.app,
-      check: true
+      check: true,
     },
     {
       argv: ['--target=app', '--target=app'],
       config: translationTargets.app,
-      check: false
-    }
+      check: false,
+    },
   ])('selects the catalogs and mode for $argv', ({ argv, config, check }) => {
     const options = parseOptions(argv)
     expect(options.config).toBe(config)
@@ -234,7 +234,7 @@ describe('parseOptions', () => {
     { argv: ['--target', 'docs'], message: 'Unknown translation target' },
     { argv: ['--target', 'website'], message: 'Unknown translation target' },
     { argv: ['--target'], message: 'argument missing' },
-    { argv: ['--chek'], message: 'Unknown option' }
+    { argv: ['--chek'], message: 'Unknown option' },
   ])('rejects $argv', ({ argv, message }) => {
     expect(() => parseOptions(argv)).toThrow(message)
   })
@@ -244,10 +244,10 @@ describe('formatPruneSummary', () => {
   it('reports all source deletions without blocking on their size', () => {
     expect(formatPruneSummary('main.json', 0, 100)).toBeUndefined()
     expect(formatPruneSummary('main.json', 1, 100)).toBe(
-      'WARNING: main.json: 1 of 100 English keys deleted; matching locale keys will be pruned.'
+      'WARNING: main.json: 1 of 100 English keys deleted; matching locale keys will be pruned.',
     )
     expect(formatPruneSummary('nodeDefs.json', 387, 9082)).toBe(
-      'WARNING: nodeDefs.json: 387 of 9082 English keys deleted; matching locale keys will be pruned.'
+      'WARNING: nodeDefs.json: 387 of 9082 English keys deleted; matching locale keys will be pruned.',
     )
   })
 })
@@ -261,15 +261,15 @@ describe('formatUsageSummary', () => {
             input_tokens: 10,
             output_tokens: 4,
             total_tokens: 14,
-            output_tokens_details: { reasoning_tokens: 2 }
+            output_tokens_details: { reasoning_tokens: 2 },
           },
           undefined,
-          { total_tokens: 100 }
+          { total_tokens: 100 },
         ],
-        7
-      )
+        7,
+      ),
     ).toBe(
-      'OpenAI usage: 7 HTTP requests for 3 responses; 10 input, 4 output (2 reasoning), 114 total tokens.'
+      'OpenAI usage: 7 HTTP requests for 3 responses; 10 input, 4 output (2 reasoning), 114 total tokens.',
     )
   })
 })

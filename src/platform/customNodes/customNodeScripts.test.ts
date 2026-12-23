@@ -1,14 +1,14 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { CUSTOM_NODE_FAILURES_TRUNCATED_FIELD } from '@/platform/telemetry/customNodeLoadTelemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 import type { CustomNodeLoadFailure } from './customNodeScripts'
 import {
   loadCustomNodeScripts,
   reportCustomNodeLoadFailures,
-  shouldLoadCustomNodeScript
+  shouldLoadCustomNodeScript,
 } from './customNodeScripts'
 
 describe('shouldLoadCustomNodeScript', () => {
@@ -16,33 +16,33 @@ describe('shouldLoadCustomNodeScript', () => {
     'skips the inlined Cloud extension %s in cloud builds',
     (extension) => {
       expect(
-        shouldLoadCustomNodeScript(extension, { isCloudBuild: true })
+        shouldLoadCustomNodeScript(extension, { isCloudBuild: true }),
       ).toBe(false)
-    }
+    },
   )
 
   it.for(['/extensions/cloud/rum.js', '/extensions/cloud/sentry.js'])(
     'keeps the legacy path %s available outside cloud builds',
     (extension) => {
       expect(
-        shouldLoadCustomNodeScript(extension, { isCloudBuild: false })
+        shouldLoadCustomNodeScript(extension, { isCloudBuild: false }),
       ).toBe(true)
-    }
+    },
   )
 
   it('skips core extensions that load through the core entry point', () => {
     expect(
       shouldLoadCustomNodeScript('/extensions/core/foo.js', {
-        isCloudBuild: false
-      })
+        isCloudBuild: false,
+      }),
     ).toBe(false)
   })
 
   it('loads other extensions', () => {
     expect(
       shouldLoadCustomNodeScript('/extensions/comfyui-foo/main.js', {
-        isCloudBuild: true
-      })
+        isCloudBuild: true,
+      }),
     ).toBe(true)
   })
 
@@ -50,8 +50,8 @@ describe('shouldLoadCustomNodeScript', () => {
     expect(
       shouldLoadCustomNodeScript('http://', {
         isCloudBuild: false,
-        disabledExtensionPaths: ['/extensions/agent-cushions/']
-      })
+        disabledExtensionPaths: ['/extensions/agent-cushions/'],
+      }),
     ).toBe(true)
   })
 
@@ -59,27 +59,27 @@ describe('shouldLoadCustomNodeScript', () => {
     { extension: '/extensions/agent-cushions/main.js', expected: false },
     {
       extension: '/extensions/agent-cushions/nested/panel.js',
-      expected: false
+      expected: false,
     },
-    { extension: '/extensions/agent-cushions-extra/main.js', expected: true }
+    { extension: '/extensions/agent-cushions-extra/main.js', expected: true },
   ])(
     'admits $extension as $expected with a disabled extension path',
     ({ extension, expected }) => {
       expect(
         shouldLoadCustomNodeScript(extension, {
           isCloudBuild: false,
-          disabledExtensionPaths: ['/extensions/agent-cushions/']
-        })
+          disabledExtensionPaths: ['/extensions/agent-cushions/'],
+        }),
       ).toBe(expected)
-    }
+    },
   )
 
   it('skips every custom extension during a safe boot', () => {
     expect(
       shouldLoadCustomNodeScript('/extensions/comfyui-foo/main.js', {
         isCloudBuild: false,
-        disableAllCustomExtensions: true
-      })
+        disableAllCustomExtensions: true,
+      }),
     ).toBe(false)
   })
 })
@@ -91,14 +91,14 @@ describe('loadCustomNodeScripts', () => {
     const attempt = crypto.randomUUID()
     vi.spyOn(api, 'fileURL').mockImplementation(
       (script) =>
-        `data:text/javascript,globalThis.recordGateScript(${JSON.stringify(script)})#${attempt}`
+        `data:text/javascript,globalThis.recordGateScript(${JSON.stringify(script)})#${attempt}`,
     )
 
     await loadCustomNodeScripts(
       ['/extensions/blocked/main.js', '/extensions/enabled/main.js'],
       new AbortController().signal,
       Promise.resolve({ answer: 'none' }),
-      { disabledExtensionPaths: ['/extensions/blocked/'] }
+      { disabledExtensionPaths: ['/extensions/blocked/'] },
     )
 
     expect(executed).toEqual(['/extensions/enabled/main.js'])
@@ -109,7 +109,7 @@ const BROKEN = '/extensions/comfyui-broken/main.js'
 
 const failureFor = (ext: string): CustomNodeLoadFailure => ({
   ext,
-  error: new Error(`Cannot find module '${ext}'`)
+  error: new Error(`Cannot find module '${ext}'`),
 })
 
 describe('reportCustomNodeLoadFailures', () => {
@@ -124,7 +124,7 @@ describe('reportCustomNodeLoadFailures', () => {
     const secondError = new Error("Cannot find module '/extensions/b/b.js'")
     const failures = [
       { ext: BROKEN, error: firstError },
-      { ext: '/extensions/b/b.js', error: secondError }
+      { ext: '/extensions/b/b.js', error: secondError },
     ]
 
     reportCustomNodeLoadFailures(failures)
@@ -134,13 +134,13 @@ describe('reportCustomNodeLoadFailures', () => {
     assert(cause instanceof AggregateError)
     expect(cause.message).toBe('Error loading extensions')
     expect(cause.stack).toContain(
-      `Failed extensions: ${BROKEN}, /extensions/b/b.js\nFailed extension: ${BROKEN}: Cannot find module '${BROKEN}'\nFailed extension: /extensions/b/b.js: Cannot find module '/extensions/b/b.js'`
+      `Failed extensions: ${BROKEN}, /extensions/b/b.js\nFailed extension: ${BROKEN}: Cannot find module '${BROKEN}'\nFailed extension: /extensions/b/b.js: Cannot find module '/extensions/b/b.js'`,
     )
     expect(options).toMatchObject({
       errorType: 'error_loading_extension',
       surface: 'platform',
       level: 'warning',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
     expect(options.tags).toEqual({ failed_extension_count: 2 })
     expect(options.context).toEqual({
@@ -148,16 +148,16 @@ describe('reportCustomNodeLoadFailures', () => {
         {
           ext: BROKEN,
           message: `Cannot find module '${BROKEN}'`,
-          stack: expect.stringContaining(`Cannot find module '${BROKEN}'`)
+          stack: expect.stringContaining(`Cannot find module '${BROKEN}'`),
         },
         {
           ext: '/extensions/b/b.js',
           message: "Cannot find module '/extensions/b/b.js'",
           stack: expect.stringContaining(
-            "Cannot find module '/extensions/b/b.js'"
-          )
-        }
-      ]
+            "Cannot find module '/extensions/b/b.js'",
+          ),
+        },
+      ],
     })
   })
 
@@ -165,7 +165,7 @@ describe('reportCustomNodeLoadFailures', () => {
     "Unexpected token '}'",
     'Unexpected end of input',
     'Unexpected end of script',
-    'unexpected garbage after module'
+    'unexpected garbage after module',
   ])(
     'attributes a module that does not parse (%s) to its extension path',
     (message) => {
@@ -174,9 +174,9 @@ describe('reportCustomNodeLoadFailures', () => {
       reportCustomNodeLoadFailures([{ ext, error: new SyntaxError(message) }])
 
       expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual(
-        [{ ext, message, stack: expect.any(String) }]
+        [{ ext, message, stack: expect.any(String) }],
       )
-    }
+    },
   )
 
   it('strips query strings from a failure message before naming it in the stack', () => {
@@ -186,15 +186,15 @@ describe('reportCustomNodeLoadFailures', () => {
       {
         ext,
         error: new Error(
-          'Failed to load https://cdn.example.com/guide.js?token=secret'
-        )
-      }
+          'Failed to load https://cdn.example.com/guide.js?token=secret',
+        ),
+      },
     ])
 
     const [cause] = vi.mocked(reportError).mock.calls[0]
     assert(cause instanceof AggregateError)
     expect(cause.stack).toContain(
-      `Failed extension: ${ext}: Failed to load https://cdn.example.com/guide.js`
+      `Failed extension: ${ext}: Failed to load https://cdn.example.com/guide.js`,
     )
     expect(cause.stack).not.toContain('secret')
   })
@@ -202,18 +202,18 @@ describe('reportCustomNodeLoadFailures', () => {
   it('keeps a batch at the cap untruncated', () => {
     reportCustomNodeLoadFailures(
       Array.from({ length: 10 }, (_, i) =>
-        failureFor(`/extensions/pack-${i}/main.js`)
-      )
+        failureFor(`/extensions/pack-${i}/main.js`),
+      ),
     )
 
     expect(vi.mocked(reportError).mock.calls[0][1].context).not.toHaveProperty(
-      CUSTOM_NODE_FAILURES_TRUNCATED_FIELD
+      CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
     )
   })
 
   it('elides the tail once past the naming cap', () => {
     const failures = Array.from({ length: 13 }, (_, i) =>
-      failureFor(`/extensions/pack-${i}/main.js`)
+      failureFor(`/extensions/pack-${i}/main.js`),
     )
 
     reportCustomNodeLoadFailures(failures)
@@ -233,15 +233,15 @@ describe('reportCustomNodeLoadFailures', () => {
     error.stack = 's'.repeat(5000)
 
     reportCustomNodeLoadFailures([
-      { ext: `/extensions/comfyui-foo/${'a'.repeat(600)}.js`, error }
+      { ext: `/extensions/comfyui-foo/${'a'.repeat(600)}.js`, error },
     ])
 
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
       {
         ext: `/extensions/comfyui-foo/${'a'.repeat(488)}`,
         message: 'm'.repeat(2048),
-        stack: 's'.repeat(2048)
-      }
+        stack: 's'.repeat(2048),
+      },
     ])
   })
 
@@ -252,9 +252,9 @@ describe('reportCustomNodeLoadFailures', () => {
         toJSON: {
           value: () => {
             throw new Error('serialization failed')
-          }
-        }
-      })
+          },
+        },
+      }),
     },
     {
       name: 'an Error whose message and stack getters throw',
@@ -262,14 +262,14 @@ describe('reportCustomNodeLoadFailures', () => {
         message: {
           get: () => {
             throw new Error('message getter failed')
-          }
+          },
         },
         stack: {
           get: () => {
             throw new Error('stack getter failed')
-          }
-        }
-      })
+          },
+        },
+      }),
     },
     {
       name: 'a revoked proxy',
@@ -277,8 +277,8 @@ describe('reportCustomNodeLoadFailures', () => {
         const { proxy, revoke } = Proxy.revocable({}, {})
         revoke()
         return proxy
-      })()
-    }
+      })(),
+    },
   ])('reports $name as an unknown load failure', ({ error }) => {
     reportCustomNodeLoadFailures([{ ext: BROKEN, error }])
 
@@ -286,8 +286,8 @@ describe('reportCustomNodeLoadFailures', () => {
       {
         ext: BROKEN,
         message: 'Unknown extension load failure',
-        stack: undefined
-      }
+        stack: undefined,
+      },
     ])
   })
 
@@ -297,13 +297,13 @@ describe('reportCustomNodeLoadFailures', () => {
         ext: BROKEN,
         error: {
           message: 'thrown object',
-          stack: 'at run (/extensions/comfyui-other/main.js:1:1)'
-        }
-      }
+          stack: 'at run (/extensions/comfyui-other/main.js:1:1)',
+        },
+      },
     ])
 
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      { ext: BROKEN, message: 'thrown object', stack: undefined }
+      { ext: BROKEN, message: 'thrown object', stack: undefined },
     ])
   })
 

@@ -13,7 +13,7 @@ const taskResponse = {
   payload: {},
   status: 'cancelled',
   create_time: '2026-09-29T00:00:00.000Z',
-  update_time: '2026-09-29T00:00:01.000Z'
+  update_time: '2026-09-29T00:00:01.000Z',
 } as const
 
 describe('taskService.getTask', () => {
@@ -22,7 +22,7 @@ describe('taskService.getTask', () => {
 
     await expect(taskService.getTask(taskResponse.id)).resolves.toEqual({
       ok: true,
-      value: taskResponse
+      value: taskResponse,
     })
   })
 
@@ -31,7 +31,9 @@ describe('taskService.getTask', () => {
 
     await taskService.getTask('../task/123')
 
-    expect(api.fetchApi).toHaveBeenCalledWith('/tasks/..%2Ftask%2F123')
+    expect(api.fetchApi).toHaveBeenCalledWith('/tasks/..%2Ftask%2F123', {
+      signal: undefined,
+    })
   })
 
   it('returns malformed responses as failures', async () => {
@@ -50,19 +52,19 @@ describe('taskService.getTask', () => {
       ...taskResponse,
       status: 'completed',
       task_name: 'task:export_assets',
-      result: { export_name: 'bundle.zip', assets_total: 3 }
+      result: { export_name: 'bundle.zip', assets_total: 3 },
     }
     vi.mocked(api.fetchApi).mockResolvedValue(Response.json(exportTask))
 
     await expect(taskService.getTask(exportTask.id)).resolves.toEqual({
       ok: true,
-      value: exportTask
+      value: exportTask,
     })
   })
 
   it.for([
     { status: 404, message: 'Task not found: task-123' },
-    { status: 503, message: 'Failed to get task task-123: 503' }
+    { status: 503, message: 'Failed to get task task-123: 503' },
   ])('returns a $status response as a failure', async ({ status, message }) => {
     vi.mocked(api.fetchApi).mockResolvedValue(new Response(null, { status }))
 
@@ -76,12 +78,12 @@ describe('taskService.getTask', () => {
 
   it('distinguishes a missing task from a transient failure', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 404 })
+      new Response(null, { status: 404 }),
     )
     const missing = await taskService.getTask('task-123')
 
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 503 })
+      new Response(null, { status: 503 }),
     )
     const transient = await taskService.getTask('task-123')
 
@@ -97,7 +99,7 @@ describe('taskService.getTask', () => {
 
     await expect(taskService.getTask('task-123')).resolves.toEqual({
       ok: false,
-      error
+      error,
     })
   })
 })
@@ -105,22 +107,22 @@ describe('taskService.getTask', () => {
 describe('taskService.cancelTask', () => {
   it('requests cancellation through the owned task endpoint', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 204 })
+      new Response(null, { status: 204 }),
     )
 
     await expect(taskService.cancelTask('task-123')).resolves.toEqual({
       ok: true,
-      value: 'cancelling'
+      value: 'cancelling',
     })
 
     expect(api.fetchApi).toHaveBeenCalledWith('/tasks/task-123', {
-      method: 'DELETE'
+      method: 'DELETE',
     })
   })
 
   it.for([
     { status: 404, outcome: 'missing' },
-    { status: 409, outcome: 'not-cancellable' }
+    { status: 409, outcome: 'not-cancellable' },
   ])(
     'reports a $status terminal race as $outcome rather than a bare failure',
     async ({ status, outcome }) => {
@@ -128,9 +130,9 @@ describe('taskService.cancelTask', () => {
 
       await expect(taskService.cancelTask('task-123')).resolves.toEqual({
         ok: true,
-        value: outcome
+        value: outcome,
       })
-    }
+    },
   )
 
   it('keeps the response body out of rejected cancellation errors', async () => {
@@ -140,9 +142,9 @@ describe('taskService.cancelTask', () => {
       new Response(
         '<html><body>nginx: upstream 10.1.2.3 failed</body></html>',
         {
-          status: 503
-        }
-      )
+          status: 503,
+        },
+      ),
     )
 
     const result = await taskService.cancelTask('task-123')
@@ -156,13 +158,13 @@ describe('taskService.cancelTask', () => {
 
   it('encodes task ids before placing them in a request path', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 204 })
+      new Response(null, { status: 204 }),
     )
 
     await taskService.cancelTask('../task/123')
 
     expect(api.fetchApi).toHaveBeenCalledWith('/tasks/..%2Ftask%2F123', {
-      method: 'DELETE'
+      method: 'DELETE',
     })
   })
 
@@ -172,7 +174,7 @@ describe('taskService.cancelTask', () => {
 
     await expect(taskService.cancelTask('task-123')).resolves.toEqual({
       ok: false,
-      error
+      error,
     })
   })
 })

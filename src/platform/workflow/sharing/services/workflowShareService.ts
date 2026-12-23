@@ -1,42 +1,29 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { HubWorkflowDetail, AssetInfo } from '@comfyorg/ingest-types'
 import { zGetHubWorkflowResponse } from '@comfyorg/ingest-types/zod'
 
 import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
+import {
+  zPublishRecordResponse,
+  zSharedWorkflowResponse,
+} from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
+import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
+import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type {
   PublishPrefill,
   SharedWorkflowPayload,
   WorkflowPublishResult,
-  WorkflowPublishStatus
+  WorkflowPublishStatus,
 } from '@/platform/workflow/sharing/types/shareTypes'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import {
-  zPublishRecordResponse,
-  zSharedWorkflowResponse
-} from '@/platform/workflow/sharing/schemas/shareSchemas'
-import { t } from '@/i18n'
-import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-class SharedWorkflowLoadError extends Error {
-  readonly status: number | null
-
-  constructor(status: number | null, message?: string) {
-    super(message ?? `Failed to load shared workflow: ${status ?? 'unknown'}`)
-    this.name = 'SharedWorkflowLoadError'
-    this.status = status
-  }
-
-  get isRetryable(): boolean {
-    if (this.status === null) return true
-    return this.status >= 500 || this.status === 408 || this.status === 429
-  }
-}
-
 function mapApiThumbnailType(
-  value: 'image' | 'video' | 'image_comparison' | null | undefined
+  value: 'image' | 'video' | 'image_comparison' | null | undefined,
 ): ThumbnailType | undefined {
   if (!value) return undefined
   if (value === 'image_comparison') return 'imageComparison'
@@ -86,7 +73,7 @@ function extractPrefill(fields: HubWorkflowDetail): PublishPrefill | null {
     thumbnailComparisonUrl,
     sampleImageUrls,
     tutorialUrl,
-    metadata
+    metadata,
   }
 }
 
@@ -106,7 +93,7 @@ function decodePublishRecord(payload: unknown) {
     listed: r.listed,
     publishedAt: parsePublishedAt(r.publish_time),
     shareUrl: r.share_id ? normalizeShareUrl(r.share_id) : undefined,
-    prefill: null
+    prefill: null,
   }
 }
 
@@ -130,7 +117,7 @@ function normalizeShareUrl(shareId: string): string {
 }
 
 function decodeSharedWorkflowPayload(
-  payload: unknown
+  payload: unknown,
 ): SharedWorkflowPayload | null {
   const result = zSharedWorkflowResponse.safeParse(payload)
   if (!result.success) return null
@@ -142,7 +129,7 @@ function decodeSharedWorkflowPayload(
     listed: r.listed,
     publishedAt: r.publish_time ? parsePublishedAt(r.publish_time) : null,
     workflowJson: r.workflow_json as ComfyWorkflowJSON,
-    assets: r.assets
+    assets: r.assets,
   }
 }
 
@@ -151,23 +138,23 @@ const UNPUBLISHED = {
   shareId: null,
   shareUrl: null,
   publishedAt: null,
-  prefill: null
+  prefill: null,
 } as const satisfies WorkflowPublishStatus
 
 export type WorkflowPublishOutcome =
   | ({ ok: true } & WorkflowPublishResult)
-  | { ok: false; reason: 'project_content_not_publishable'; message: string }
+  | PublishRefusal
 
 export function useWorkflowShareService() {
   async function fetchHubWorkflowPrefill(
-    shareId: string
+    shareId: string,
   ): Promise<PublishPrefill | null> {
     const response = await api.fetchApi(
-      `/hub/workflows/${encodeURIComponent(shareId)}`
+      `/hub/workflows/${encodeURIComponent(shareId)}`,
     )
     if (!response.ok) {
       throw new Error(
-        `Failed to fetch hub workflow details: ${response.status}`
+        `Failed to fetch hub workflow details: ${response.status}`,
       )
     }
 
@@ -177,7 +164,7 @@ export function useWorkflowShareService() {
 
   async function publishWorkflow(
     workflowPath: string,
-    shareableAssets: AssetInfo[]
+    shareableAssets: AssetInfo[],
   ): Promise<WorkflowPublishOutcome> {
     const assetIds = shareableAssets.map((a) => a.id)
     const response = await api.fetchApi(
@@ -185,24 +172,19 @@ export function useWorkflowShareService() {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ asset_ids: assetIds })
-      }
+        body: JSON.stringify({ asset_ids: assetIds }),
+      },
     )
 
     if (!response.ok) {
       const body = await response.json().catch(() => null)
       const error = errorResponseFromBody(
         body,
-        `Failed to publish workflow: ${response.status}`
+        `Failed to publish workflow: ${response.status}`,
       )
-      if (error.code === 'project_content_not_publishable') {
-        return {
-          ok: false,
-          reason: 'project_content_not_publishable',
-          message: t('projects.errors.contentNotPublishable')
-        }
-      }
-      throw new Error(`Failed to publish workflow: ${response.status}`)
+      const refusal = publishRefusalFromError(error)
+      if (refusal) return refusal
+      throw new Error(error.message)
     }
 
     const record = decodePublishRecord(await response.json())
@@ -214,20 +196,20 @@ export function useWorkflowShareService() {
       ok: true,
       shareId: record.shareId,
       shareUrl: normalizeShareUrl(record.shareId),
-      publishedAt: record.publishedAt
+      publishedAt: record.publishedAt,
     }
   }
 
   async function getPublishStatus(
-    workflowPath: string
+    workflowPath: string,
   ): Promise<WorkflowPublishStatus> {
     const response = await api.fetchApi(
-      `/userdata/${encodeURIComponent(workflowPath)}/publish`
+      `/userdata/${encodeURIComponent(workflowPath)}/publish`,
     )
     if (!response.ok) {
       if (response.status === 404) return UNPUBLISHED
       throw new Error(
-        `Failed to fetch publish status: ${response.status} ${response.statusText}`
+        `Failed to fetch publish status: ${response.status} ${response.statusText}`,
       )
     }
 
@@ -249,12 +231,12 @@ export function useWorkflowShareService() {
       shareId: record.shareId,
       shareUrl: normalizeShareUrl(record.shareId),
       publishedAt: record.publishedAt,
-      prefill
+      prefill,
     }
   }
 
   async function getShareableAssets(
-    includingPublic = false
+    includingPublic = false,
   ): Promise<AssetInfo[]> {
     if (!useApp().isGraphReady) return []
 
@@ -266,25 +248,31 @@ export function useWorkflowShareService() {
   }
 
   async function getSharedWorkflow(
-    shareId: string
+    shareId: string,
   ): Promise<SharedWorkflowPayload> {
     let response: Response
+    let body: unknown
     try {
       response = await api.fetchApi(
-        `/workflows/published/${encodeURIComponent(shareId)}`
+        `/workflows/published/${encodeURIComponent(shareId)}`,
       )
-    } catch {
-      throw new SharedWorkflowLoadError(
-        null,
-        'Failed to load shared workflow: network error'
-      )
+      if (response.ok) body = await response.json()
+    } catch (readError) {
+      throw readError instanceof SyntaxError
+        ? new Error('Failed to load shared workflow: invalid response', {
+            cause: readError,
+          })
+        : new SharedWorkflowLoadError(
+            null,
+            'Failed to load shared workflow: network error',
+          )
     }
 
     if (!response.ok) {
       throw new SharedWorkflowLoadError(response.status)
     }
 
-    const workflow = decodeSharedWorkflowPayload(await response.json())
+    const workflow = decodeSharedWorkflowPayload(body)
     if (!workflow) {
       throw new Error('Failed to load shared workflow: invalid response')
     }
@@ -294,16 +282,16 @@ export function useWorkflowShareService() {
 
   async function importPublishedAssets(
     assetIds: string[],
-    shareId?: string
+    shareId?: string,
   ): Promise<void> {
     const result = await assetService.importPublishedAssets({
       published_asset_ids: assetIds,
-      ...(shareId ? { share_id: shareId } : {})
+      ...(shareId ? { share_id: shareId } : {}),
     })
 
     if (!result.ok) {
       throw new Error(
-        `Failed to import assets: ${result.status ?? 'network error'}`
+        `Failed to import assets: ${result.status ?? 'network error'}`,
       )
     }
 
@@ -315,7 +303,7 @@ export function useWorkflowShareService() {
     getPublishStatus,
     getShareableAssets,
     getSharedWorkflow,
-    importPublishedAssets
+    importPublishedAssets,
   }
 }
 

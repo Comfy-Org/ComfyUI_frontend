@@ -1,41 +1,45 @@
+import type { NodeError } from '@comfyorg/api-client/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
 
-import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type {
   WidgetGridItem,
-  WidgetSlotMetadata
+  WidgetSlotMetadata,
 } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
+import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import {
   setWidgetValue,
   widgetErrorTarget,
-  widgetSpec
+  widgetSpec,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
+import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   executionIdFromState,
-  getNodeByState
+  getNodeByState,
 } from '@/utils/graphTraversalUtil'
 
 type TooltipValueType = 'asset' | 'combo' | 'number' | 'text'
@@ -75,7 +79,7 @@ export interface ComputeProcessedWidgetsOptions {
 
 function getHostNode(
   rootGraph: LGraph | null,
-  nodeData: NodeState
+  nodeData: NodeState,
 ): LGraphNode | null {
   if (!rootGraph) return null
   return getNodeByState(rootGraph, nodeData)
@@ -84,43 +88,55 @@ function getHostNode(
 function isWidgetVisible(
   visibility: WidgetVisibilityComponent | undefined,
   showAdvanced: boolean,
-  ignoreAdvanced = false
+  ignoreAdvanced = false,
 ): boolean {
   if (!visibility) return true
   return isWidgetVisibleOnSurface(visibility, 'vueNode', {
-    showAdvanced: showAdvanced || ignoreAdvanced
+    showAdvanced: showAdvanced || ignoreAdvanced,
   })
 }
 
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
-  nodeExecId: NodeExecutionId | null,
-  nodeErrors:
-    | { errors: { extra_info?: { input_name?: string } }[] }
-    | undefined,
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>
+  {
+    nodeExecId,
+    rootGraphId,
+    nodeErrors: rootNodeErrors,
+    missingModelStore,
+    missingMediaStore,
+  }: WidgetProcessingContext,
 ): boolean {
+  if (!rootGraphId) return false
+  const nodeErrors = rootNodeErrors.value
+  const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
-    !!nodeErrors?.errors.some(
-      (e) => e.extra_info?.input_name === widget.name
+    !!hostErrors?.errors.some(
+      (e) => e.extra_info?.input_name === widget.name,
     ) ||
     (nodeExecId !== null &&
-      (missingModelStore.isWidgetMissingModel(nodeExecId, widget.name) ||
-        missingMediaStore.isWidgetMissingMedia(nodeExecId, widget.name)))
+      (missingModelStore.isWidgetMissingModel(
+        rootGraphId,
+        nodeExecId,
+        widget.name,
+      ) ||
+        missingMediaStore.isWidgetMissingMedia(
+          rootGraphId,
+          nodeExecId,
+          widget.name,
+        )))
   const target = widget.errorTarget
   if (!target) return hasHostError
 
-  const sourceErrors = executionErrorStore.lastNodeErrors?.[target.executionId]
+  const sourceErrors = nodeErrors?.[target.executionId]
   return (
     hasHostError ||
     !!sourceErrors?.errors.some(
-      (e) => e.extra_info?.input_name === target.widgetName
+      (e) => e.extra_info?.input_name === target.widgetName,
     ) ||
     missingModelStore.isWidgetMissingModel(
+      rootGraphId,
       target.executionId,
-      target.widgetName
+      target.widgetName,
     )
   )
 }
@@ -129,7 +145,7 @@ function resolveWidgetIds(
   graphId: string | undefined,
   nodeId: NodeId,
   explicitWidgetIds: readonly WidgetId[] | undefined,
-  widgetValueStore: ReturnType<typeof useWidgetValueStore>
+  widgetValueStore: ReturnType<typeof useWidgetValueStore>,
 ): readonly WidgetId[] {
   if (explicitWidgetIds) return explicitWidgetIds
   const bareNodeId = stripGraphPrefix(nodeId)
@@ -143,9 +159,9 @@ interface WidgetProcessingContext {
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
-  nodeErrors: Parameters<typeof hasWidgetError>[2]
+  rootGraphId: RootGraphId | undefined
+  nodeErrors: ComputedRef<Record<string, NodeError> | null>
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
@@ -155,7 +171,7 @@ interface WidgetProcessingContext {
 function resolveWidgetComponent(
   type: string,
   renderState: WidgetRenderState,
-  mountDomWidgets: boolean
+  mountDomWidgets: boolean,
 ): ProcessedWidget['vueComponent'] {
   const domComponent = mountDomWidgets ? WidgetDOM : WidgetLegacy
   if (renderState.renderer === 'dom') return domComponent
@@ -174,7 +190,7 @@ function widgetTooltipFullValue(type: string, value: WidgetValue) {
 
 function widgetContextMenu(
   ctx: WidgetProcessingContext,
-  widgetName: string
+  widgetName: string,
 ): ((e: PointerEvent) => void) | undefined {
   const { handleNodeRightClick } = ctx.ui
   if (!handleNodeRightClick) return undefined
@@ -188,7 +204,7 @@ function widgetContextMenu(
 
 function processWidget(
   id: WidgetId,
-  ctx: WidgetProcessingContext
+  ctx: WidgetProcessingContext,
 ): ProcessedWidget | null {
   const widgetState = ctx.widgetValueStore.getWidget(id)
   if (!widgetState?.type) return null
@@ -202,25 +218,16 @@ function processWidget(
   const tooltipText = computed(() =>
     ctx.ui.getTooltipText(
       { name, tooltip: renderState.tooltip },
-      widgetTooltipFullValue(type, widgetState.value)
-    )
+      widgetTooltipFullValue(type, widgetState.value),
+    ),
   )
 
-  const error = computed(() =>
-    hasWidgetError(
-      { name, errorTarget },
-      ctx.nodeExecId,
-      ctx.nodeErrors,
-      ctx.executionErrorStore,
-      ctx.missingModelStore,
-      ctx.missingMediaStore
-    )
-  )
+  const error = computed(() => hasWidgetError({ name, errorTarget }, ctx))
 
   const vueComponent = resolveWidgetComponent(
     type,
     renderState,
-    ctx.mountDomWidgets
+    ctx.mountDomWidgets,
   )
   const rendersTextarea = vueComponent === getComponent('textarea')
 
@@ -251,14 +258,14 @@ function processWidget(
     visible: isWidgetVisible(
       visibility,
       ctx.showAdvanced,
-      slotInfo?.linked || slotInfo?.promoted
+      slotInfo?.linked || slotInfo?.promoted,
     ),
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
     updateHandler: (next) => setWidgetValue(id, next),
     get tooltipText() {
       return tooltipText.value
     },
-    slotMetadata: slotInfo
+    slotMetadata: slotInfo,
   }
 }
 
@@ -270,7 +277,7 @@ export function computeProcessedWidgets({
   isGraphReady,
   rootGraph,
   ui,
-  mountDomWidgets = true
+  mountDomWidgets = true,
 }: ComputeProcessedWidgetsOptions): ProcessedWidget[] {
   if (!nodeData) return []
 
@@ -285,32 +292,33 @@ export function computeProcessedWidgets({
       : createNodeExecutionId([nodeData.id])
 
   const hostNode = getHostNode(rootGraph, nodeData)
+  const rootGraphId = rootGraph ? toRootGraphId(rootGraph.id) : undefined
   const ids = resolveWidgetIds(
     graphId,
     nodeData.id,
     widgetIds,
-    widgetValueStore
+    widgetValueStore,
   )
   const graphRef = hostNode?.graph ?? rootGraph
   const slotMetadata = buildSlotMetadata(
     hostNode?.inputs,
     graphRef,
-    nodeData.id
+    nodeData.id,
   )
   const ctx: WidgetProcessingContext = {
     nodeData,
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    nodeErrors: nodeExecId
-      ? executionErrorStore.lastNodeErrors?.[nodeExecId]
-      : undefined,
+    rootGraphId,
+    nodeErrors: computed(() =>
+      rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null,
+    ),
     widgetValueStore,
-    executionErrorStore,
     missingModelStore,
     missingMediaStore,
     ui,
-    mountDomWidgets
+    mountDomWidgets,
   }
 
   return Array.from(new Set(ids))

@@ -1,7 +1,6 @@
+import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-
-import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
 
 import { useColorPicker } from './useColorPicker'
 

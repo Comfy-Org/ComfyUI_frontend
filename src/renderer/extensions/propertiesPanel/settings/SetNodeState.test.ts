@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -17,10 +17,10 @@ function renderSetNodeState(modes: LGraphEventMode[]) {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
   return { nodes, emitted, user: userEvent.setup() }
 }
@@ -29,14 +29,14 @@ describe('SetNodeState', () => {
   it('sets every node to the chosen mode', async () => {
     const { nodes, emitted, user } = renderSetNodeState([
       LGraphEventMode.ALWAYS,
-      LGraphEventMode.NEVER
+      LGraphEventMode.NEVER,
     ])
 
     await user.click(screen.getByRole('button', { name: 'Bypass' }))
 
     expect(nodes.map((node) => node.mode)).toEqual([
       LGraphEventMode.BYPASS,
-      LGraphEventMode.BYPASS
+      LGraphEventMode.BYPASS,
     ])
     expect(emitted('changed')).toHaveLength(1)
   })
@@ -44,16 +44,16 @@ describe('SetNodeState', () => {
   it.for([
     {
       modes: [LGraphEventMode.BYPASS, LGraphEventMode.BYPASS],
-      pressed: ['Bypass']
+      pressed: ['Bypass'],
     },
-    { modes: [LGraphEventMode.ALWAYS, LGraphEventMode.BYPASS], pressed: [] }
+    { modes: [LGraphEventMode.ALWAYS, LGraphEventMode.BYPASS], pressed: [] },
   ])('presses the mode all nodes share: $pressed', ({ modes, pressed }) => {
     renderSetNodeState(modes)
 
     expect(
       screen
         .queryAllByRole('button', { pressed: true })
-        .map((button) => button.textContent.trim())
+        .map((button) => button.textContent.trim()),
     ).toEqual(pressed)
   })
 
@@ -64,7 +64,7 @@ describe('SetNodeState', () => {
 
     expect(nodes[0].mode).toBe(LGraphEventMode.NEVER)
     expect(
-      screen.getByRole('button', { name: 'Mute', pressed: true })
+      screen.getByRole('button', { name: 'Mute', pressed: true }),
     ).toBeInTheDocument()
   })
 })

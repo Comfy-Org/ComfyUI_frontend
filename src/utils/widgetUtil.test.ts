@@ -1,17 +1,17 @@
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   commitWidgetLabel,
   getWidgetDefaultValue,
-  renameWidget
+  renameWidget,
 } from '@/utils/widgetUtil'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 describe('getWidgetDefaultValue', () => {
   it('returns undefined for undefined spec', () => {
@@ -27,13 +27,13 @@ describe('getWidgetDefaultValue', () => {
     { type: 'INT', expected: 0 },
     { type: 'FLOAT', expected: 0 },
     { type: 'BOOLEAN', expected: false },
-    { type: 'STRING', expected: '' }
+    { type: 'STRING', expected: '' },
   ])(
     'returns $expected for $type type without default',
     ({ type, expected }) => {
       const spec = { type } as InputSpec
       expect(getWidgetDefaultValue(spec)).toBe(expected)
-    }
+    },
   )
 
   it('returns first option for array options without default', () => {
@@ -54,13 +54,13 @@ function makeWidget(overrides: Record<string, unknown> = {}): IBaseWidget {
     value: 0,
     label: undefined,
     options: {},
-    ...overrides
+    ...overrides,
   })
 }
 
 function makeNode({
   isSubgraph = false,
-  inputs = [] as INodeInputSlot[]
+  inputs = [] as INodeInputSlot[],
 }: {
   isSubgraph?: boolean
   inputs?: INodeInputSlot[]
@@ -68,7 +68,7 @@ function makeNode({
   return fromAny<LGraphNode, unknown>({
     id: 1,
     inputs,
-    isSubgraphNode: () => isSubgraph
+    isSubgraphNode: () => isSubgraph,
   })
 }
 
@@ -79,7 +79,7 @@ describe('commitWidgetLabel', () => {
       const widget = makeWidget({
         name: 'seed',
         label: 'Custom seed',
-        value: 13
+        value: 13,
       })
 
       expect(commitWidgetLabel(widget, makeNode(), rawLabel)).toBe('')
@@ -87,7 +87,7 @@ describe('commitWidgetLabel', () => {
       expect(widget.label).toBeUndefined()
       expect(widget.name).toBe('seed')
       expect(widget.value).toBe(13)
-    }
+    },
   )
 })
 
@@ -98,7 +98,7 @@ describe('renameWidget', () => {
     const input = {
       name: 'seed',
       widgetId: id,
-      widget: { name: 'seed' }
+      widget: { name: 'seed' },
     } as INodeInputSlot
     const node = makeNode({ inputs: [input] })
 
@@ -113,7 +113,7 @@ describe('renameWidget', () => {
     const widget = makeWidget({ name: 'seed' })
     const input = {
       name: 'seed',
-      widget: { name: 'seed' }
+      widget: { name: 'seed' },
     } as INodeInputSlot
     const node = makeNode({ inputs: [input] })
 
@@ -139,13 +139,13 @@ describe('renameWidget', () => {
       type: 'number',
       value: 12,
       options: {},
-      label: undefined
+      label: undefined,
     })
     const widget = makeWidget({ name: 'seed', widgetId: hostWidgetId })
     const input = {
       name: 'seed',
       widgetId: hostWidgetId,
-      widget: { name: 'seed' }
+      widget: { name: 'seed' },
     } as INodeInputSlot
     const subgraphNode = makeNode({ isSubgraph: true, inputs: [input] })
 
@@ -163,7 +163,7 @@ describe('renameWidget', () => {
     const input = {
       name: 'seed',
       widgetId: id,
-      widget: { name: 'seed' }
+      widget: { name: 'seed' },
     } as INodeInputSlot
     const subgraphNode = makeNode({ isSubgraph: true, inputs: [input] })
 

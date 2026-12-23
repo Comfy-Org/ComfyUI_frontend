@@ -1,42 +1,43 @@
-import cloneDeep from 'es-toolkit/compat/cloneDeep'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  INodeInputSlot,
+  ISubgraphInput,
+} from '@comfyorg/graph-model/slots'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { addBreadcrumb } from '@sentry/vue'
+import cloneDeep from 'es-toolkit/compat/cloneDeep'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
+import {
+  CANVAS_IMAGE_PREVIEW_WIDGET,
+  isMediaPreviewWidgetName,
+  previewSourceName,
+} from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import { t } from '@/i18n'
 import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import { nextUniqueName } from '@/lib/litegraph/src/strings'
+import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
 import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type {
-  INodeInputSlot,
-  ISubgraphInput
-} from '@comfyorg/graph-model/slots'
-import { nextUniqueName } from '@/lib/litegraph/src/strings'
-import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  CANVAS_IMAGE_PREVIEW_WIDGET,
-  isMediaPreviewWidgetName,
-  previewSourceName
-} from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   providePromoteRecommendedWidgets,
-  useCanvasStore
+  useCanvasStore,
 } from '@/renderer/core/canvas/canvasStore'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 type PartialNode = Pick<LGraphNode, 'title' | 'id' | 'type'>
@@ -49,7 +50,7 @@ export { CANVAS_IMAGE_PREVIEW_WIDGET }
 function isLinkedPromotion(
   subgraphNode: SubgraphNode,
   sourceNodeId: SerializedNodeId,
-  sourceWidgetName: string
+  sourceWidgetName: string,
 ): boolean {
   return (
     findHostInputForPromotion(subgraphNode, sourceNodeId, sourceWidgetName) !==
@@ -60,7 +61,7 @@ function isLinkedPromotion(
 export function findHostInputForPromotion(
   subgraphNode: SubgraphNode,
   rawSourceNodeId: SerializedNodeId,
-  sourceWidgetName: string
+  sourceWidgetName: string,
 ) {
   const sourceNodeId = toNodeId(rawSourceNodeId)
   return subgraphNode.inputs.find((input) => {
@@ -78,15 +79,15 @@ export function findHostInputForPromotion(
  * Host-first resolver for promoted widget value keys.
  *
  * Anchors on the host `SubgraphNode.inputs` (which own the promoted `widgetId`
- * per ADR-SUBGRAPH-PROMOTION-0009) and walks host -> interior only to key each host widget by the
+ * per ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs) and walks host -> interior only to key each host widget by the
  * interior source it projects. Consumers that discover an interior source can
  * then look up the host value key without a per-source reverse walk.
  */
 export function createPromotedHostWidgetIdLookup(
-  subgraphNode: SubgraphNode
+  subgraphNode: SubgraphNode,
 ): (
   sourceNodeId: SerializedNodeId,
-  sourceWidgetName: string
+  sourceWidgetName: string,
 ) => WidgetId | undefined {
   const key = (nodeId: SerializedNodeId, name: string): string =>
     `${toNodeId(nodeId)}\u0000${name}`
@@ -102,7 +103,7 @@ export function createPromotedHostWidgetIdLookup(
 
     hostWidgetIdBySource.set(
       key(source.sourceNodeId, source.sourceWidgetName),
-      hostWidgetId
+      hostWidgetId,
     )
   }
 
@@ -112,21 +113,21 @@ export function createPromotedHostWidgetIdLookup(
 
 function resolvePromotionSource(
   subgraphNode: SubgraphNode,
-  subgraphInput: { linkIds: readonly LinkId[] }
+  subgraphInput: { linkIds: readonly LinkId[] },
 ): PromotedWidgetSource | undefined {
   for (const linkId of subgraphInput.linkIds) {
     const link = subgraphNode.subgraph.getLink(linkId)
     if (!link) continue
 
     const { inputNode, input: targetInput } = link.resolve(
-      subgraphNode.subgraph
+      subgraphNode.subgraph,
     )
     if (!inputNode || !targetInput) continue
 
     if (inputNode.isSubgraphNode()) {
       return {
         sourceNodeId: inputNode.id,
-        sourceWidgetName: targetInput.name
+        sourceWidgetName: targetInput.name,
       }
     }
 
@@ -135,17 +136,17 @@ function resolvePromotionSource(
 
     return {
       sourceNodeId: inputNode.id,
-      sourceWidgetName: targetWidget.name
+      sourceWidgetName: targetWidget.name,
     }
   }
 }
 
 export function reorderSubgraphInputsByName(
   subgraphNode: SubgraphNode,
-  orderedInputNames: readonly string[]
+  orderedInputNames: readonly string[],
 ): void {
   const order = new Map(
-    orderedInputNames.map((name, index) => [name, index] as const)
+    orderedInputNames.map((name, index) => [name, index] as const),
   )
   const byOrder = <T extends { name: string }>(left: T, right: T) => {
     const leftOrder = order.get(left.name) ?? Number.MAX_SAFE_INTEGER
@@ -162,7 +163,7 @@ export function reorderSubgraphInputsByName(
 
 export function reorderSubgraphInputsByWidgetOrder(
   subgraphNode: SubgraphNode,
-  orderedWidgets: readonly Pick<IBaseWidget, 'widgetId'>[]
+  orderedWidgets: readonly Pick<IBaseWidget, 'widgetId'>[],
 ): void {
   const remainingIndices = new Set(subgraphNode.subgraph.inputs.keys())
   const orderedIndices = orderedWidgets.flatMap((orderedWidget) => {
@@ -182,7 +183,7 @@ export function reorderSubgraphInputsByWidgetOrder(
 
 function applySubgraphInputOrder(
   subgraphNode: SubgraphNode,
-  orderedIndices: readonly number[]
+  orderedIndices: readonly number[],
 ): void {
   const { subgraph } = subgraphNode
   const widgetIdOf = (input: SubgraphInput) =>
@@ -191,7 +192,7 @@ function applySubgraphInputOrder(
     subgraph.inputs.map((input) => {
       const id = widgetIdOf(input)
       return [input, id && useWidgetValueStore().getWidget(id)?.value] as const
-    })
+    }),
   )
 
   if (!reorderSubgraphInputs(subgraph, orderedIndices)) return
@@ -206,7 +207,7 @@ function applySubgraphInputOrder(
 function isSamePromotedInput(
   subgraphNode: SubgraphNode,
   inputIndex: number,
-  orderedWidget: Pick<IBaseWidget, 'widgetId'>
+  orderedWidget: Pick<IBaseWidget, 'widgetId'>,
 ): boolean {
   const linkedInput = subgraphNode.subgraph.inputs.at(inputIndex)
   const input = hostInputOf(subgraphNode, linkedInput)
@@ -217,7 +218,7 @@ function isSamePromotedInput(
     if (!link) continue
 
     const { inputNode, input: targetInput } = link.resolve(
-      subgraphNode.subgraph
+      subgraphNode.subgraph,
     )
     if (!inputNode || !targetInput) continue
 
@@ -232,7 +233,7 @@ function isSamePromotedInput(
 
 function isPreviewExposed(
   subgraphNode: SubgraphNode,
-  source: PromotedWidgetSource
+  source: PromotedWidgetSource,
 ): boolean {
   const hostLocator = getPreviewExposureHostLocator(subgraphNode)
   if (!hostLocator) return false
@@ -241,24 +242,24 @@ function isPreviewExposed(
     .some(
       (exposure) =>
         exposure.sourceNodeId === source.sourceNodeId &&
-        exposure.sourcePreviewName === exposedPreviewName(subgraphNode, source)
+        exposure.sourcePreviewName === exposedPreviewName(subgraphNode, source),
     )
 }
 
 function exposedPreviewName(
   subgraphNode: SubgraphNode,
-  source: PromotedWidgetSource
+  source: PromotedWidgetSource,
 ): string {
   return previewSourceName(
     subgraphNode.subgraph.getNodeById(source.sourceNodeId) ?? undefined,
-    source.sourceWidgetName
+    source.sourceWidgetName,
   )
 }
 
 export function isWidgetPromotedOnSubgraphNode(
   subgraphNode: SubgraphNode,
   source: PromotedWidgetSource,
-  widget?: IBaseWidget
+  widget?: IBaseWidget,
 ): boolean {
   if (widget && isPreviewPseudoWidget(widget))
     return isPreviewExposed(subgraphNode, source)
@@ -266,18 +267,18 @@ export function isWidgetPromotedOnSubgraphNode(
     isLinkedPromotion(
       subgraphNode,
       source.sourceNodeId,
-      source.sourceWidgetName
+      source.sourceWidgetName,
     ) || isPreviewExposed(subgraphNode, source)
   )
 }
 
 function toPromotionSource(
   node: PartialNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): PromotedWidgetSource {
   return {
     sourceNodeId: node.id,
-    sourceWidgetName: widget.name
+    sourceWidgetName: widget.name,
   }
 }
 
@@ -296,7 +297,7 @@ type CanonicalPromotionResult =
 export function promoteValueWidgetViaSubgraphInput(
   subgraphNode: SubgraphNode,
   sourceNode: LGraphNode,
-  sourceWidget: IBaseWidget
+  sourceWidget: IBaseWidget,
 ): CanonicalPromotionResult {
   const sourceWidgetName = sourceWidget.name
   if (isLinkedPromotion(subgraphNode, sourceNode.id, sourceWidgetName)) {
@@ -311,7 +312,7 @@ export function promoteValueWidgetViaSubgraphInput(
   const subgraphInput = subgraphNode.subgraph.addInput(
     inputName,
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- legacy extension slots may omit type at runtime
-    String(sourceSlot.type ?? '*')
+    String(sourceSlot.type ?? '*'),
   )
   subgraphInput.label = sourceSlot.label
   const link = subgraphInput.connect(sourceSlot, sourceNode)
@@ -321,7 +322,7 @@ export function promoteValueWidgetViaSubgraphInput(
   }
 
   const hostInput = subgraphNode.inputs.find(
-    (input) => input._subgraphSlot === subgraphInput
+    (input) => input._subgraphSlot === subgraphInput,
   )
   if (hostInput) {
     hostInput.label = sourceSlot.label
@@ -337,13 +338,13 @@ export function promoteValueWidgetViaSubgraphInput(
 export function seedNestedPromotedInputState(
   subgraphNode: SubgraphNode,
   inputName: string,
-  sourceSlot: { widgetId?: WidgetId; label?: string }
+  sourceSlot: { widgetId?: WidgetId; label?: string },
 ): void {
   if (!sourceSlot.widgetId) return
   if (subgraphNode.id === UNASSIGNED_NODE_ID) return
 
   const hostInput = subgraphNode.inputs.find(
-    (input) => input._subgraphSlot?.name === inputName
+    (input) => input._subgraphSlot?.name === inputName,
   )
   if (!hostInput || hostInput.widgetId) return
 
@@ -365,10 +366,10 @@ export function seedNestedPromotedInputState(
       options: cloneDeep(sourceState.options),
       label: hostInput.label ?? sourceSlot.label ?? inputName,
       serialize: sourceState.serialize,
-      disabled: sourceState.disabled
+      disabled: sourceState.disabled,
     },
     store.getWidgetRenderState(sourceSlot.widgetId) ?? {},
-    visibility
+    visibility,
   )
   if (!registered) {
     delete hostInput.widget
@@ -383,7 +384,7 @@ export function seedNestedPromotedInputState(
 function promotePreviewViaExposure(
   subgraphNode: SubgraphNode,
   sourceNode: LGraphNode,
-  previewName: string
+  previewName: string,
 ): void {
   const sourcePreviewName = previewSourceName(sourceNode, previewName)
   const store = usePreviewExposureStore()
@@ -395,13 +396,13 @@ function promotePreviewViaExposure(
     .some(
       (exposure) =>
         exposure.sourceNodeId === String(sourceNode.id) &&
-        exposure.sourcePreviewName === sourcePreviewName
+        exposure.sourcePreviewName === sourcePreviewName,
     )
   if (existing) return
 
   store.addExposure(rootGraphId, hostLocator, {
     sourceNodeId: sourceNode.id,
-    sourcePreviewName
+    sourcePreviewName,
   })
 }
 
@@ -419,7 +420,7 @@ export function isPreviewPseudoWidget(widget: RuntimeWidget): boolean {
 export function promoteWidget(
   node: PartialNode,
   widget: IBaseWidget,
-  parents: SubgraphNode[]
+  parents: SubgraphNode[],
 ) {
   const source = toPromotionSource(node, widget)
   if (!(node instanceof LGraphNode)) return
@@ -433,7 +434,7 @@ export function promoteWidget(
       addBreadcrumb({
         category: 'subgraph',
         level: 'warning',
-        message: `Failed to promote widget "${source.sourceWidgetName}" on node ${node.id}: ${result.reason}`
+        message: `Failed to promote widget "${source.sourceWidgetName}" on node ${node.id}: ${result.reason}`,
       })
     }
   }
@@ -441,13 +442,13 @@ export function promoteWidget(
   addBreadcrumb({
     category: 'subgraph',
     message: `Promoted widget "${source.sourceWidgetName}" on node ${node.id}`,
-    level: 'info'
+    level: 'info',
   })
 }
 
 export function demoteHostInput(
   subgraphNode: SubgraphNode,
-  hostInput: INodeInputSlot & Partial<ISubgraphInput>
+  hostInput: INodeInputSlot & Partial<ISubgraphInput>,
 ): boolean {
   const linkedInput = hostInput._subgraphSlot
   if (!linkedInput) return false
@@ -464,12 +465,12 @@ export function demoteHostInput(
 
 function demotePromotedInput(
   subgraphNode: SubgraphNode,
-  source: PromotedWidgetSource
+  source: PromotedWidgetSource,
 ): boolean {
   const hostInput = findHostInputForPromotion(
     subgraphNode,
     source.sourceNodeId,
-    source.sourceWidgetName
+    source.sourceWidgetName,
   )
   return hostInput ? demoteHostInput(subgraphNode, hostInput) : false
 }
@@ -485,7 +486,7 @@ export function removePreviewExposure(host: SubgraphNode, name: string): void {
 export function demoteWidget(
   node: PartialNode,
   widget: IBaseWidget,
-  parents: SubgraphNode[]
+  parents: SubgraphNode[],
 ) {
   const source = toPromotionSource(node, widget)
   for (const parent of parents) {
@@ -500,7 +501,7 @@ export function demoteWidget(
         .find(
           (entry) =>
             entry.sourceNodeId === source.sourceNodeId &&
-            entry.sourcePreviewName === exposedPreviewName(parent, source)
+            entry.sourcePreviewName === exposedPreviewName(parent, source),
         )
       if (exposure) {
         removePreviewExposure(parent, exposure.name)
@@ -512,7 +513,7 @@ export function demoteWidget(
   addBreadcrumb({
     category: 'subgraph',
     message: `Demoted widget "${source.sourceWidgetName}" on node ${node.id}`,
-    level: 'info'
+    level: 'info',
   })
 }
 
@@ -521,46 +522,46 @@ function getParentNodes(): SubgraphNode[] {
   const subgraph = navigationStack.at(-1)
   if (!subgraph) {
     useToast().error(t('g.error'), {
-      description: t('subgraphStore.promoteOutsideSubgraph')
+      description: t('subgraphStore.promoteOutsideSubgraph'),
     })
     return []
   }
   const parentGraph = navigationStack.at(-2) ?? subgraph.rootGraph
   return parentGraph.nodes.filter(
     (node): node is SubgraphNode =>
-      node.type === subgraph.id && node.isSubgraphNode()
+      node.type === subgraph.id && node.isSubgraphNode(),
   )
 }
 
 export function addWidgetPromotionOptions(
   options: (IContextMenuValue | null)[],
   widget: IBaseWidget,
-  node: LGraphNode
+  node: LGraphNode,
 ) {
   const parents = getParentNodes()
   const source = toPromotionSource(node, widget)
   const promotableParents = parents.filter(
-    (parent) => !isWidgetPromotedOnSubgraphNode(parent, source, widget)
+    (parent) => !isWidgetPromotedOnSubgraphNode(parent, source, widget),
   )
   if (promotableParents.length > 0)
     options.unshift({
       content: t('subgraphStore.promoteWidget', {
-        name: widget.label ?? widget.name
+        name: widget.label ?? widget.name,
       }),
       callback: markNodeMenuCallback(() => {
         promoteWidget(node, widget, promotableParents)
         widget.callback?.(widget.value)
-      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:promote`)
+      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:promote`),
     })
   else {
     options.unshift({
       content: t('subgraphStore.unpromoteWidget', {
-        name: widget.label ?? widget.name
+        name: widget.label ?? widget.name,
       }),
       callback: markNodeMenuCallback(() => {
         demoteWidget(node, widget, parents)
         widget.callback?.(widget.value)
-      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:promote`)
+      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:promote`),
     })
   }
 }
@@ -575,7 +576,7 @@ export function tryToggleWidgetPromotion() {
   if (!parents.length || !widget) return
   const source = toPromotionSource(node, widget)
   const promotableParents = parents.filter(
-    (parent) => !isWidgetPromotedOnSubgraphNode(parent, source, widget)
+    (parent) => !isWidgetPromotedOnSubgraphNode(parent, source, widget),
   )
   if (promotableParents.length > 0)
     promoteWidget(node, widget, promotableParents)
@@ -586,7 +587,7 @@ const recommendedNodes = [
   'CLIPTextEncode',
   'LoadImage',
   'SaveImage',
-  'PreviewImage'
+  'PreviewImage',
 ]
 const recommendedWidgetNames = ['seed']
 export function isRecommendedWidget([node, widget]: WidgetItem) {
@@ -608,14 +609,14 @@ function hasMediaPreview(node: LGraphNode): boolean {
 function mediaPreviewWidget(node: LGraphNode): IBaseWidget {
   return (
     node.widgets?.find(
-      (widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET
+      (widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET,
     ) ?? {
       name: CANVAS_IMAGE_PREVIEW_WIDGET,
       type: 'IMAGE_PREVIEW',
       options: { serialize: false },
       serialize: false,
       y: 0,
-      computedDisabled: false
+      computedDisabled: false,
     }
   )
 }
@@ -623,7 +624,7 @@ function mediaPreviewWidget(node: LGraphNode): IBaseWidget {
 /** A node's widgets with its image, animation, or video preview listed once under {@link CANVAS_IMAGE_PREVIEW_WIDGET}, even before the preview is drawn. */
 export function getPromotableWidgets(node: LGraphNode): IBaseWidget[] {
   const widgets = (node.widgets ?? []).filter(
-    (widget) => !isMediaPreviewWidgetName(widget.name)
+    (widget) => !isMediaPreviewWidgetName(widget.name),
   )
   return hasMediaPreview(node)
     ? [...widgets, mediaPreviewWidget(node)]
@@ -658,7 +659,7 @@ export function promoteRecommendedWidgets(subgraphNode: SubgraphNode) {
       addBreadcrumb({
         category: 'subgraph',
         level: 'warning',
-        message: `Failed to promote widget "${w.name}" on node ${n.id}: ${result.reason}`
+        message: `Failed to promote widget "${w.name}" on node ${n.id}: ${result.reason}`,
       })
     }
   }
@@ -674,13 +675,13 @@ export function pruneDisconnected(subgraphNode: SubgraphNode) {
     if (source) return false
 
     const hostInput = subgraphNode.inputs.find(
-      (entry) => entry._subgraphSlot === input
+      (entry) => entry._subgraphSlot === input,
     )
     if (!hostInput?.widgetId && !hostInput?._widget) return false
 
     removedEntries.push({
       sourceNodeId: subgraphNode.id,
-      sourceWidgetName: input.name
+      sourceWidgetName: input.name,
     })
     return true
   })
@@ -695,8 +696,8 @@ export function pruneDisconnected(subgraphNode: SubgraphNode) {
       removedEntries,
       {
         graphId: subgraphNode.rootGraph.id,
-        subgraphNodeId: subgraphNode.id
-      }
+        subgraphNodeId: subgraphNode.id,
+      },
     )
   }
 
@@ -704,7 +705,7 @@ export function pruneDisconnected(subgraphNode: SubgraphNode) {
   addBreadcrumb({
     category: 'subgraph',
     message: `Pruned ${removedEntries.length} disconnected promoted widget input(s) from subgraph node ${subgraphNode.id}`,
-    level: 'info'
+    level: 'info',
   })
 }
 
@@ -720,11 +721,11 @@ export function hasUnpromotedWidgets(subgraphNode: SubgraphNode): boolean {
           subgraphNode,
           {
             sourceNodeId: interiorNode.id,
-            sourceWidgetName: widget.name
+            sourceWidgetName: widget.name,
           },
-          widget
-        )
-    )
+          widget,
+        ),
+    ),
   )
 }
 

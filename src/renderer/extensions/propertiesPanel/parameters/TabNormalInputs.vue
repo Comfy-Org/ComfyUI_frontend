@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const { nodes, mustShowNodeTitle } = defineProps<{
   mustShowNodeTitle?: boolean
@@ -23,11 +23,11 @@ const { widgetsSectionDataList, advancedWidgetsSectionDataList } =
   computedSectionDataList(() => nodes)
 
 const isMultipleNodesSelected = computed(
-  () => widgetsSectionDataList.value.length > 1
+  () => widgetsSectionDataList.value.length > 1,
 )
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -54,10 +54,10 @@ const isAllCollapsed = computed({
   get() {
     return (
       searchedWidgetsSectionDataList.value.every(({ node }) =>
-        isSectionCollapsed(node.id)
+        isSectionCollapsed(node.id),
       ) &&
       advancedWidgetsSectionDataList.value.every(({ node }) =>
-        isAdvancedSectionCollapsed(node.id)
+        isAdvancedSectionCollapsed(node.id),
       )
     )
   },
@@ -68,7 +68,7 @@ const isAllCollapsed = computed({
     for (const { node } of advancedWidgetsSectionDataList.value) {
       setAdvancedSectionCollapsed(node.id, collapse)
     }
-  }
+  },
 })
 
 async function searcher(query: string) {

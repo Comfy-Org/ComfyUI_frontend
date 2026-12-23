@@ -12,7 +12,7 @@
         (email) =>
           cn(
             'rounded-full',
-            !isValidEmail(email) && 'bg-destructive/20 text-destructive'
+            !isValidEmail(email) && 'bg-destructive/20 text-destructive',
           )
       "
       @update:model-value="onEmailsUpdate"
@@ -70,25 +70,26 @@
 </template>
 
 <script setup lang="ts">
-import { useAsyncState } from '@vueuse/core'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { computed, ref, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
-import TagEditor from '@/components/common/TagEditor.vue'
-import TagsInputInput from '@comfyorg/design-system/tags-input/TagsInputInput'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { WorkspaceInviteMetadata } from '@comfyorg/telemetry/types'
-import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   EMAIL_DELIMITER,
   isValidEmail,
   normalizeEmail,
-  sanitizeInviteEmails
+  sanitizeInviteEmails,
 } from '@comfyorg/account-ui/billing/checkout'
+import Button from '@comfyorg/design-system/button/Button'
+import TagsInputInput from '@comfyorg/design-system/tags-input/TagsInputInput'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { WorkspaceInviteMetadata } from '@comfyorg/telemetry/types'
+import { useAsyncState } from '@vueuse/core'
+import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import TagEditor from '@/components/common/TagEditor.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const MAX_INVITES_PER_BATCH = 30
 
@@ -101,7 +102,7 @@ const {
   occupiedSeats = 0,
   showSubmit = true,
   autoFocus = false,
-  tagsInputClass = 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80'
+  tagsInputClass = 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80',
 } = defineProps<{
   submitLabel: string
   placeholder: string
@@ -142,7 +143,7 @@ const { state: pendingInvites, execute: refreshPendingInvites } = useAsyncState<
     }
   },
   workspaceStore.pendingInvites,
-  { immediate: false }
+  { immediate: false },
 )
 const pendingInvitesRequest = refreshPendingInvites()
 
@@ -151,17 +152,17 @@ const pendingInvitesHintId = useId()
 const seatLimitHintId = useId()
 
 const invalidEmails = computed(() =>
-  emails.value.filter((email) => !isValidEmail(email))
+  emails.value.filter((email) => !isValidEmail(email)),
 )
 const pendingInviteEmailSet = computed(
   () =>
-    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email)))
+    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email))),
 )
 const alreadyInvitedEmails = computed(() =>
-  emails.value.filter((email) => pendingInviteEmailSet.value.has(email))
+  emails.value.filter((email) => pendingInviteEmailSet.value.has(email)),
 )
 const newInviteEmails = computed(() =>
-  emails.value.filter((email) => !pendingInviteEmailSet.value.has(email))
+  emails.value.filter((email) => !pendingInviteEmailSet.value.has(email)),
 )
 const remainingSeats = computed(() => {
   if (maxSeats === null || occupiedSeats === null) return null
@@ -179,7 +180,7 @@ const canSubmit = computed(
     emails.value.length > 0 &&
     newInviteEmails.value.length > 0 &&
     invalidEmails.value.length === 0 &&
-    seatOverage.value === 0
+    seatOverage.value === 0,
 )
 
 const validationHints = computed(() =>
@@ -191,8 +192,8 @@ const validationHints = computed(() =>
           class: 'text-destructive',
           message: t(
             'workspacePanel.inviteMemberDialog.invalidEmailCount',
-            invalidEmails.value.length
-          )
+            invalidEmails.value.length,
+          ),
         }
       : null,
     alreadyInvitedEmails.value.length > 0
@@ -204,8 +205,8 @@ const validationHints = computed(() =>
             alreadyInvitedEmails.value.length === 1
               ? t('workspacePanel.inviteMemberDialog.pendingInviteSingle')
               : t('workspacePanel.inviteMemberDialog.pendingInviteCount', {
-                  count: alreadyInvitedEmails.value.length
-                })
+                  count: alreadyInvitedEmails.value.length,
+                }),
         }
       : null,
     seatOverage.value > 0
@@ -215,19 +216,27 @@ const validationHints = computed(() =>
           class: 'text-destructive',
           message: t('workspacePanel.inviteMemberDialog.seatLimitExceeded', {
             max: maxSeats,
-            overage: seatOverage.value
-          })
+            overage: seatOverage.value,
+          }),
         }
-      : null
-  ].filter((hint) => hint !== null)
+      : null,
+  ].filter((hint) => hint !== null),
 )
 
 const describedBy = computed(
-  () => validationHints.value.map((hint) => hint.id).join(' ') || undefined
+  () => validationHints.value.map((hint) => hint.id).join(' ') || undefined,
 )
 
 function onEmailsUpdate(value: string[]) {
   emails.value = sanitizeInviteEmails(value, MAX_INVITES_PER_BATCH)
+}
+
+function isInviteConflict(result: PromiseSettledResult<unknown>) {
+  return (
+    result.status === 'rejected' &&
+    result.reason instanceof WorkspaceApiError &&
+    result.reason.status === 409
+  )
 }
 
 async function onSubmit() {
@@ -240,44 +249,68 @@ async function onSubmit() {
     const emailSnapshot = [...newInviteEmails.value]
     if (emailSnapshot.length === 0) return
     const results = await Promise.allSettled(
-      emailSnapshot.map((email) => workspaceStore.createInvite(email))
+      emailSnapshot.map((email) => workspaceStore.createInvite(email)),
     )
     const failedEmails = emailSnapshot.filter(
-      (_, index) => results[index].status === 'rejected'
+      (_, index) => results[index].status === 'rejected',
     )
     const successfulEmails = emailSnapshot.filter(
-      (_, index) => results[index].status === 'fulfilled'
+      (_, index) => results[index].status === 'fulfilled',
     )
 
     const createdInvites = results.flatMap((result) =>
-      result.status === 'fulfilled' ? [result.value] : []
+      result.status === 'fulfilled' ? [result.value] : [],
     )
     if (successfulEmails.length > 0) {
       invitedEmails.value.push(...successfulEmails)
       invitedInvites.value.push(...createdInvites)
       telemetry?.trackWorkspaceInviteSent({
         source,
-        count: successfulEmails.length
+        count: successfulEmails.length,
       })
       emit('invitesCreated', createdInvites)
     }
 
-    if (failedEmails.length === 0) {
+    if (failedEmails.length > 0) {
+      telemetry?.trackWorkspaceInviteFailed({
+        source,
+        attempted_count: emailSnapshot.length,
+        failed_count: failedEmails.length,
+      })
+    }
+
+    const conflictingEmails = emailSnapshot.filter((_, index) =>
+      isInviteConflict(results[index]),
+    )
+    if (conflictingEmails.length > 0) {
+      toast.warning(
+        t(
+          'workspacePanel.inviteMemberDialog.alreadyInvitedOrMember',
+          { emails: conflictingEmails.join(', ') },
+          { plural: conflictingEmails.length, escapeParameter: false },
+        ),
+        { duration: 5000 },
+      )
+    }
+
+    const retryableEmails = failedEmails.filter(
+      (email) => !conflictingEmails.includes(email),
+    )
+    if (retryableEmails.length === 0 && invitedEmails.value.length > 0) {
       emit('submitted', [...invitedEmails.value], [...invitedInvites.value])
       return
     }
 
-    telemetry?.trackWorkspaceInviteFailed({
-      source,
-      attempted_count: emailSnapshot.length,
-      failed_count: failedEmails.length
-    })
-
-    emails.value = failedEmails
-    toast.error(
-      t('workspacePanel.inviteMemberDialog.failedCount', failedEmails.length),
-      { duration: 5000 }
-    )
+    emails.value = retryableEmails
+    if (retryableEmails.length > 0) {
+      toast.error(
+        t(
+          'workspacePanel.inviteMemberDialog.failedCount',
+          retryableEmails.length,
+        ),
+        { duration: 5000 },
+      )
+    }
   } finally {
     loading.value = false
   }
@@ -290,6 +323,6 @@ defineExpose({
   },
   get loading() {
     return loading.value
-  }
+  },
 })
 </script>

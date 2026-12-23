@@ -6,5 +6,5 @@ export const agentPendingPlacementTest = agentTest.extend<{
 }>({
   pendingPlacement: async ({ comfyPage, agentPanel }, use) => {
     await use(new AgentPendingPlacementHelper(comfyPage, agentPanel))
-  }
+  },
 })

@@ -19,9 +19,10 @@
 </template>
 
 <script setup lang="ts">
-import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
+
+import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 
 const { widget, displayLabel, nodeId, nodeType, nodeTitle } = defineProps<{
   widget: WidgetGridItem

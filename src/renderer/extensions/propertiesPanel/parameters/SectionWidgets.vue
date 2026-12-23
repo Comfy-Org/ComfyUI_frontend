@@ -1,31 +1,31 @@
 <script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, inject, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { useTelemetry } from '@comfyorg/telemetry'
 import DraggableList from '@/components/common/DraggableList.vue'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
+import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { getWidgetDefaultValue } from '@/utils/widgetUtil'
-import { getWidgetIdForNode } from '@/utils/litegraphUtil'
-import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
-
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
+import { getWidgetIdForNode } from '@/utils/litegraphUtil'
+import { getWidgetDefaultValue } from '@/utils/widgetUtil'
+
 import WidgetItem from './WidgetItem.vue'
 import type { NodeWidgetsList } from './widgetSections'
-import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 
 const {
   label,
@@ -37,7 +37,7 @@ const {
   showNodeName = false,
   host,
   enableEmptyState = false,
-  tooltip
+  tooltip,
 } = defineProps<{
   label?: string
   host?: SubgraphNode
@@ -74,7 +74,7 @@ const getNodeParentGroup = inject(GetNodeParentGroupKey, null)
 const isEmpty = computed(() => widgets.length === 0)
 
 const displayLabel = computed(
-  () => label ?? (node ? node.title : t('rightSidePanel.inputs'))
+  () => label ?? (node ? node.title : t('rightSidePanel.inputs')),
 )
 
 const targetNode = computed<LGraphNode | null>(() => {
@@ -87,18 +87,34 @@ const targetNode = computed<LGraphNode | null>(() => {
     : null
 })
 
+const errorTarget = computed(() => {
+  const node = targetNode.value
+  const graph = node?.graph
+  if (!node || !graph) return null
+  return {
+    node,
+    graph,
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph),
+  }
+})
+
 const hasDirectError = computed(() => {
-  if (!targetNode.value) return false
-  return executionErrorStore.activeGraphErrorNodeIds.has(
-    String(targetNode.value.id)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.diagnostics
+      .errorNodeIdsIn(toOwningGraphId(target.graph.id))
+      .has(String(target.node.id))
   )
 })
 
 const hasContainerInternalError = computed(() => {
-  if (!targetNode.value) return false
-  if (!(targetNode.value instanceof SubgraphNode)) return false
-
-  return executionErrorStore.isContainerWithInternalError(targetNode.value)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.node instanceof SubgraphNode &&
+    target.diagnostics.isContainerWithInternalError(target.node)
+  )
 })
 
 const nodeHasError = computed(() => {
@@ -110,7 +126,7 @@ const nodeHasError = computed(() => {
 const showSeeError = computed(
   () =>
     nodeHasError.value &&
-    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab'),
 )
 
 const parentGroup = computed<LGraphGroup | null>(() => {
@@ -119,7 +135,7 @@ const parentGroup = computed<LGraphGroup | null>(() => {
 })
 
 const canShowLocateButton = computed(
-  () => showLocateButton && targetNode.value !== null
+  () => showLocateButton && targetNode.value !== null,
 )
 
 const { focusNodeInstance } = useFocusNode()
@@ -129,7 +145,7 @@ async function handleLocateNode() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_locate_node_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   await focusNodeInstance(targetNode.value)
@@ -146,7 +162,7 @@ function navigateToErrorTab() {
 function handleResetAllWidgets() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_reset_all_parameters_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   for (const { widget, node: widgetNode } of widgets) {

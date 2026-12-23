@@ -1,35 +1,61 @@
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import {
-  canHoldOutputName,
-  convertOutputsToNamedLinks
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
+  ClipboardItems,
   ExportedSubgraphInstance,
   ISerialisableNodeInput,
   ISerialisableNodeOutput,
-  ISerialisedNode
+  ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyNodeDef as ComfyNodeDefV1,
+  InputSpec as InputSpecV1,
+} from '@comfyorg/object-info-parser'
+import {
+  getInputSpecType,
+  zDynamicGroupInputSpec,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import type {
+  ComfyNodeDef as ComfyNodeDefV2,
+  InputSpec,
+  OutputSpec,
+} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { pick, zip } from 'es-toolkit/compat'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
-import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
 import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   addWidgetPromotionOptions,
-  isPreviewPseudoWidget
+  isPreviewPseudoWidget,
 } from '@/core/graph/subgraph/promotionUtils'
 import {
   applyDynamicInputs,
   bindPromotedDynamicInput,
-  unbindPromotedDynamicInput
+  unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
 import { resolveNodeDefSlotText, st, t } from '@/i18n'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import {
   LGraphCanvas,
   LGraphEventMode,
@@ -38,8 +64,8 @@ import {
   RenderShape,
   SubgraphNode,
   createBounds,
-  inputAsSerialisable,
-  outputAsSerialisable
+  inputAsSerializable,
+  outputAsSerializable,
 } from '@/lib/litegraph/src/litegraph'
 import type {
   CreateNodeOptions,
@@ -47,78 +73,53 @@ import type {
   IContextMenuValue,
   INodeInputSlot,
   LGraph,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  NODE_CREATION_GRAPH_FACTORY,
+  nodeDefinition,
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
-import type {
-  ComfyNodeDef as ComfyNodeDefV2,
-  InputSpec,
-  OutputSpec
-} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type {
-  ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec as InputSpecV1
-} from '@comfyorg/object-info-parser'
-import {
-  getInputSpecType,
-  zDynamicGroupInputSpec
-} from '@comfyorg/object-info-parser'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
+import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useApp } from '@/scripts/appInstance'
-import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
 import {
   clipspace,
   copyToClipspace,
-  pasteFromClipspace
+  pasteFromClipspace,
 } from '@/scripts/clipspace'
+import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
+import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { isBlueprintType } from '@/utils/blueprintUtils'
-import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
-import { getImageFileUrl } from '@/utils/hdrFormatUtil'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-import { promptRenameWidget } from '@/utils/widgetUtil'
+import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import {
   isAnimatedOutput,
   isVideoNode,
   isVideoOutput,
-  migrateWidgetsValues
+  migrateWidgetsValues,
 } from '@/utils/litegraphUtil'
+import { promptRenameWidget } from '@/utils/widgetUtil'
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
-
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  NODE_CREATION_GRAPH_FACTORY,
-  nodeDefinition
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode
@@ -157,10 +158,10 @@ const RESERVED_SLOT_KEYS = ['name', 'type', 'shape', 'localized_name']
 function withDefinedSlots(
   node: LGraphNode,
   data: ISerialisedNode,
-  inputDefs: Record<string, InputSpec>
+  inputDefs: Record<string, InputSpec>,
 ): ISerialisedNode {
   const inputByName = new Map<string, ISerialisableNodeInput>(
-    data.inputs?.map((input) => [input.name, input]) ?? []
+    data.inputs?.map((input) => [input.name, input]) ?? [],
   )
   const definedInputNames = new Set(node.inputs.map((input) => input.name))
   const definedInputs = node.inputs.map(
@@ -171,15 +172,15 @@ function withDefinedSlots(
             ...inputData,
             ...pick(input, RESERVED_SLOT_KEYS),
             ...('widget' in input && {
-              widget: input.widget && { name: input.widget.name }
-            })
+              widget: input.widget && { name: input.widget.name },
+            }),
           }
         : {
-            ...inputAsSerialisable(input, node, index),
+            ...inputAsSerializable(input, node, index),
             ...(input.pos && { pos: [input.pos[0], input.pos[1]] }),
-            link: null
+            link: null,
           }
-    }
+    },
   )
   const extraInputs =
     data.inputs?.filter((input) => !definedInputNames.has(input.name)) ?? []
@@ -189,8 +190,8 @@ function withDefinedSlots(
       if (!output) return outputData as ISerialisableNodeOutput
       return outputData
         ? { ...outputData, ...pick(output, RESERVED_SLOT_KEYS) }
-        : outputAsSerialisable(output, node, index)
-    }
+        : outputAsSerializable(output, node, index)
+    },
   )
 
   return overridePayload(data, {
@@ -199,14 +200,14 @@ function withDefinedSlots(
     widgets_values: migrateWidgetsValues(
       inputDefs,
       node.widgets ?? [],
-      data.widgets_values ?? []
-    )
+      data.widgets_values ?? [],
+    ),
   })
 }
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
-  subgraphId: string
+  subgraphId: string,
 ): boolean {
   let reported = missingSubgraphTargetReports.get(rootGraph)
   if (!reported) {
@@ -231,13 +232,13 @@ function reportMissingSubgraphTarget(rootGraph: LGraph, subgraphId: string) {
       errorType: 'failure_creating_subgraph_node_target_missing',
       surface: 'graph',
       context: { subgraphId, rootGraphId: rootGraph.id },
-      sentryMode: 'once_per_page'
-    }
+      sentryMode: 'once_per_page',
+    },
   )
 }
 
 function subgraphNodeRegistration(
-  subgraph: Subgraph
+  subgraph: Subgraph,
 ): SubgraphNodeRegistration {
   const registered = subgraphNodeRegistrations.get(subgraph)
   if (registered) return registered
@@ -253,7 +254,7 @@ function subgraphNodeRegistration(
       description: subgraph.description || `Subgraph node for ${subgraph.name}`,
       category: 'subgraph',
       output_node: false,
-      python_module: 'nodes'
+      python_module: 'nodes',
     }),
     instanceData: {
       id: -1,
@@ -264,8 +265,8 @@ function subgraphNodeRegistration(
       outputs: [],
       flags: {},
       order: 0,
-      mode: 0
-    }
+      mode: 0,
+    },
   }
   subgraphNodeRegistrations.set(subgraph, fallback)
   return fallback
@@ -273,7 +274,7 @@ function subgraphNodeRegistration(
 
 export function getExtraOptionsForWidget(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ) {
   const options: IContextMenuValue[] = []
   const input = node.inputs.find((inp) => inp.widget?.name === widget.name)
@@ -283,7 +284,7 @@ export function getExtraOptionsForWidget(
       content: `${t('contextMenu.RenameWidget')}: ${widget.label ?? widget.name}`,
       callback: markNodeMenuCallback(async () => {
         await promptRenameWidget(widget, node, t)
-      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:rename`)
+      }, `widget:${node.graph?.id}:${node.id}:${widget.name}:rename`),
     })
   }
 
@@ -295,7 +296,7 @@ export function getExtraOptionsForWidget(
       : `${t('contextMenu.FavoriteWidget')}: ${widget.label ?? widget.name}`,
     callback: markNodeMenuCallback(() => {
       favoritedWidgetsStore.toggleFavorite(node, widget.name)
-    }, `widget:${node.graph?.id}:${node.id}:${widget.name}:favorite`)
+    }, `widget:${node.graph?.id}:${node.id}:${widget.name}:favorite`),
   })
 
   if (node.graph && !node.graph.isRootGraph) {
@@ -331,13 +332,13 @@ export const useLitegraphService = () => {
     if (!hostLocator) return []
     const promotions = usePreviewExposureStore().getExposuresAsPromotionShape(
       node.rootGraph.id,
-      hostLocator
+      hostLocator,
     )
     const resolved = resolveSubgraphPseudoWidgetCache({
       cache: subgraphPseudoWidgetCache.get(node) ?? null,
       promotions,
       getNodeById: (nodeId) => node.subgraph.getNodeById(nodeId) ?? undefined,
-      isPreviewPseudoWidget
+      isPreviewPseudoWidget,
     })
     subgraphPseudoWidgetCache.set(node, resolved.cache)
     return resolved.nodes
@@ -355,7 +356,7 @@ export const useLitegraphService = () => {
   function addInputSocket(node: LGraphNode, inputSpec: InputSpec) {
     const inputName = inputSpec.name
     const widgetConstructor = widgetStore.widgets.get(
-      inputSpec.widgetType ?? inputSpec.type
+      inputSpec.widgetType ?? inputSpec.type,
     )
     if (
       (widgetConstructor && !inputSpec.forceInput) ||
@@ -370,8 +371,8 @@ export const useLitegraphService = () => {
         nodeDefName(node),
         inputName,
         inputSpec.display_name,
-        inputName
-      )
+        inputName,
+      ),
     })
   }
   /**
@@ -414,7 +415,7 @@ export const useLitegraphService = () => {
         !widgetStore.widgets.has(spec[1]?.widgetType ?? getInputSpecType(spec))
       )
         throw new TypeError(
-          `DynamicGroup field '${name}.${field}' requires a registered widget`
+          `DynamicGroup field '${name}.${field}' requires a registered widget`,
         )
     }
   }
@@ -426,7 +427,7 @@ export const useLitegraphService = () => {
   function addInputWidget(
     node: LGraphNode,
     inputSpec: InputSpec,
-    { dynamic }: { dynamic?: boolean } = {}
+    { dynamic }: { dynamic?: boolean } = {},
   ) {
     const widgetInputSpec = { ...inputSpec }
     if (inputSpec.widgetType) {
@@ -439,7 +440,7 @@ export const useLitegraphService = () => {
         nodeDefName(node),
         inputName,
         widgetInputSpec.display_name,
-        fallback
+        fallback,
       )
     const widgetConstructor = widgetStore.widgets.get(widgetInputSpec.type)
     if (!widgetConstructor || inputSpec.forceInput) return
@@ -461,15 +462,15 @@ export const useLitegraphService = () => {
         (candidate) =>
           candidate === returnedWidget ||
           (!widgetsBefore.has(candidate) &&
-            (!returnedWidget || candidate.name === returnedWidget.name))
+            (!returnedWidget || candidate.name === returnedWidget.name)),
       ) ?? (returnedWidget ? toConcreteWidget(returnedWidget, node) : undefined)
     if (!widget) return
 
     widget.label = resolveLabel(
-      widget.label ?? widgetInputSpec.display_name ?? inputName
+      widget.label ?? widgetInputSpec.display_name ?? inputName,
     )
     Object.assign(widget.options, {
-      advanced: inputSpec.advanced
+      advanced: inputSpec.advanced,
     })
     if (inputSpec.hidden !== undefined) widget.hidden = inputSpec.hidden
     if (dynamic) widget.tooltip = inputSpec.tooltip
@@ -479,7 +480,7 @@ export const useLitegraphService = () => {
       node.addInput(inputName, inputSpec.type, {
         shape: inputSpec.isOptional ? RenderShape.HollowCircle : undefined,
         localized_name: resolveLabel(inputName),
-        widget: { name: inputName, [GET_CONFIG]: () => inputSpecV1 }
+        widget: { name: inputName, [GET_CONFIG]: () => inputSpecV1 },
       })
     }
     const minSize = getMinSize(node)
@@ -493,7 +494,7 @@ export const useLitegraphService = () => {
   function addInputs(node: LGraphNode, inputs: Record<string, InputSpec>) {
     const orderedInputSpecs = getOrderedInputSpecs(
       nodeDefinition(node) ?? {},
-      inputs
+      inputs,
     )
 
     for (const inputSpec of orderedInputSpecs) {
@@ -502,33 +503,22 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * @internal Add outputs to the node.
-   */
   function addOutputs(node: LGraphNode, outputs: OutputSpec[]) {
     for (const output of outputs) {
       const { name, is_list } = output
-      // TODO: Fix the typing at the node spec level
       const type = output.type === 'COMFY_MATCHTYPE_V3' ? '*' : output.type
       const shapeOptions = is_list ? { shape: LiteGraph.GRID_SHAPE } : {}
-      const typeKey = `dataTypes.${normalizeI18nKey(type)}`
-      const outputOptions = {
+      const defaultName =
+        name === type ? st(`dataTypes.${normalizeI18nKey(type)}`, name) : name
+      node.addOutput(name, type, {
         ...shapeOptions,
-        // If the output name is different from the output type, use the output name.
-        // e.g.
-        // - type ("INT"); name ("Positive") => translate name
-        // - type ("FLOAT"); name ("FLOAT") => translate type
-        localized_name:
-          type !== name
-            ? resolveNodeDefSlotText(
-                'name',
-                nodeDefName(node),
-                output.index,
-                name
-              )
-            : st(typeKey, name)
-      }
-      node.addOutput(name, type, outputOptions)
+        localized_name: resolveNodeDefSlotText(
+          'name',
+          nodeDefName(node),
+          output.index,
+          defaultName,
+        ),
+      })
     }
   }
 
@@ -550,7 +540,7 @@ export const useLitegraphService = () => {
   function registerSubgraphNodeDef(
     nodeDefV1: ComfyNodeDefV1,
     subgraph: Subgraph,
-    instanceData: ExportedSubgraphInstance
+    instanceData: ExportedSubgraphInstance,
   ) {
     const subgraphId = subgraph.id
     const nodeDef = new ComfyNodeDefImpl(nodeDefV1)
@@ -565,7 +555,7 @@ export const useLitegraphService = () => {
             registered,
             title,
             type,
-            graph = useApp().rootGraphOrUndefined ?? subgraph.rootGraph
+            graph = useApp().rootGraphOrUndefined ?? subgraph.rootGraph,
           }) => {
             const ownedSubgraph = graph.rootGraph.subgraphs.get(subgraphId)
             if (!ownedSubgraph) {
@@ -574,7 +564,7 @@ export const useLitegraphService = () => {
                 reason: 'missing-owned-definition',
                 type,
                 report: () =>
-                  reportMissingSubgraphTarget(graph.rootGraph, subgraphId)
+                  reportMissingSubgraphTarget(graph.rootGraph, subgraphId),
               }
             }
             const registration = subgraphNodeRegistration(ownedSubgraph)
@@ -582,7 +572,7 @@ export const useLitegraphService = () => {
               graph,
               subgraph: ownedSubgraph,
               registration,
-              controller: new AbortController()
+              controller: new AbortController(),
             }
             return {
               kind: 'ready',
@@ -598,20 +588,20 @@ export const useLitegraphService = () => {
                 subgraphConstructionContexts.push({
                   nodeType: registered,
                   input,
-                  consumed: false
+                  consumed: false,
                 })
                 try {
                   return new registered(title)
                 } finally {
                   subgraphConstructionContexts.pop()
                 }
-              }
+              },
             }
           },
           definitionFor: (instance) =>
             instance.isSubgraphNode()
               ? subgraphNodeRegistration(instance.subgraph).nodeDef
-              : instance.constructor.nodeData
+              : instance.constructor.nodeData,
         }
 
       constructor(titleOrInput?: string | SubgraphConstructionInput) {
@@ -635,7 +625,7 @@ export const useLitegraphService = () => {
         if (!ownedSubgraph) {
           reportMissingSubgraphTarget(targetGraph.rootGraph, subgraphId)
           throw new TypeError(
-            'Subgraph node type is missing from the target graph'
+            'Subgraph node type is missing from the target graph',
           )
         }
         const registration =
@@ -645,7 +635,7 @@ export const useLitegraphService = () => {
           targetGraph,
           ownedSubgraph,
           structuredClone(registration.instanceData),
-          controller
+          controller,
         )
 
         ownedSubgraph.events.addEventListener(
@@ -653,7 +643,7 @@ export const useLitegraphService = () => {
           () => {
             invalidateSubgraphPseudoWidgetCache(this)
           },
-          { signal: controller.signal }
+          { signal: controller.signal },
         )
 
         ownedSubgraph.events.addEventListener(
@@ -661,7 +651,7 @@ export const useLitegraphService = () => {
           () => {
             invalidateSubgraphPseudoWidgetCache(this)
           },
-          { signal: controller.signal }
+          { signal: controller.signal },
         )
 
         setupStrokeStyles(this)
@@ -675,26 +665,26 @@ export const useLitegraphService = () => {
       protected override createPromotedHostWidget(
         input: INodeInputSlot,
         widgetId: WidgetId,
-        sourceWidget: Readonly<IBaseWidget>
+        sourceWidget: Readonly<IBaseWidget>,
       ): IBaseWidget | undefined {
         return createPromotedMultilineWidget({
           subgraphNode: this,
           input,
           widgetId,
-          sourceWidget
+          sourceWidget,
         })
       }
 
       protected override bindDynamicInput(
         input: INodeInputSlot,
         interiorNode: LGraphNode,
-        interiorInput: INodeInputSlot
+        interiorInput: INodeInputSlot,
       ): boolean {
         return bindPromotedDynamicInput(
           this,
           input,
           interiorNode,
-          interiorInput
+          interiorInput,
         )
       }
 
@@ -707,8 +697,8 @@ export const useLitegraphService = () => {
           withDefinedSlots(
             this,
             data,
-            subgraphNodeRegistration(this.subgraph).nodeDef.inputs
-          )
+            subgraphNodeRegistration(this.subgraph).nodeDef.inputs,
+          ),
         )
       }
     }
@@ -723,7 +713,7 @@ export const useLitegraphService = () => {
     subgraphNodeRegistrations.set(subgraph, {
       nodeDef,
       instanceData: structuredClone(instanceData),
-      generated: node
+      generated: node,
     })
     LiteGraph.registerNodeType(subgraph.id, node)
     node.category = nodeDef.category
@@ -758,7 +748,7 @@ export const useLitegraphService = () => {
       }
 
       /**
-       * Configure the node from a serialised node. Keep 'name', 'type', 'shape',
+       * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
        * and 'localized_name' information from the original node definition.
        */
       override configure(data: ISerialisedNode): void {
@@ -776,7 +766,7 @@ export const useLitegraphService = () => {
     await extensionService.invokeExtensionsAsync(
       'beforeRegisterNodeDef',
       node,
-      nodeDefV1 // Receives V1 NodeDef, and potentially make modifications to it
+      nodeDefV1, // Receives V1 NodeDef, and potentially make modifications to it
     )
 
     if (latestNodeRegistrations.get(nodeId) !== registration) return
@@ -803,8 +793,8 @@ export const useLitegraphService = () => {
       return [
         {
           content: 'Copy Image',
-          callback: () => copyImageToClipboard(img)
-        }
+          callback: () => copyImageToClipboard(img),
+        },
       ]
     }
 
@@ -824,7 +814,7 @@ export const useLitegraphService = () => {
               callback: () => {
                 const url = getImageFileUrl(img)
                 void openFileInNewTab(url.toString())
-              }
+              },
             },
             ...getCopyImageOption(img),
             {
@@ -835,10 +825,10 @@ export const useLitegraphService = () => {
                 downloadFile(
                   url.toString(),
                   filename ?? undefined,
-                  'canvas_menu'
+                  'canvas_menu',
                 )
-              }
-            }
+              },
+            },
           )
         }
       }
@@ -848,7 +838,7 @@ export const useLitegraphService = () => {
         callback: () => {
           toggleSelectedNodesMode(LGraphEventMode.BYPASS)
           canvas.setDirty(true, true)
-        }
+        },
       })
 
       const { graph } = canvas
@@ -864,9 +854,9 @@ export const useLitegraphService = () => {
             convertOutputsToNamedLinks(
               canvas,
               graph,
-              selected.includes(this) ? selected : [this]
+              selected.includes(this) ? selected : [this],
             )
-          }
+          },
         })
       }
 
@@ -875,7 +865,7 @@ export const useLitegraphService = () => {
           content: 'Copy (Clipspace)',
           callback: () => {
             copyToClipspace(this)
-          }
+          },
         })
 
         if (clipspace.current != null) {
@@ -883,7 +873,7 @@ export const useLitegraphService = () => {
             content: 'Paste (Clipspace)',
             callback: () => {
               pasteFromClipspace(this)
-            }
+            },
           })
         }
       }
@@ -893,15 +883,15 @@ export const useLitegraphService = () => {
             content: 'Edit Subgraph Widgets',
             callback: () => {
               void useCommandStore().execute('Comfy.Graph.EditSubgraphWidgets')
-            }
+            },
           },
           {
             content: 'Unpack Subgraph',
             callback: () => {
               const { unpackSubgraph } = useSubgraphOperations()
               unpackSubgraph()
-            }
-          }
+            },
+          },
         )
       }
       const [x, y] = canvas.graph_mouse
@@ -963,7 +953,7 @@ export const useLitegraphService = () => {
     node.prototype.hideOutputImages = false
     node.prototype.setSizeForImage = function (this: LGraphNode) {
       console.warn(
-        'node.setSizeForImage is deprecated. Now it has no effect. Please remove the call to it.'
+        'node.setSizeForImage is deprecated. Now it has no effect. Please remove the call to it.',
       )
     }
     node.prototype.onDrawBackground = function () {
@@ -1022,56 +1012,126 @@ export const useLitegraphService = () => {
     }
   }
 
+  function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
+    if (!(type in LiteGraph.registered_node_types)) return undefined
+    const registered = LiteGraph.registered_node_types[type]
+    if (!(registered.prototype instanceof SubgraphNode)) return undefined
+
+    const owner = useWorkflowStore().openWorkflows.find((workflow) => {
+      const definition = workflow.graph?.subgraphs.get(type)
+      if (!definition) return false
+      const generated = subgraphNodeRegistrations.get(definition)?.generated
+      return (
+        generated &&
+        (generated === registered || registered.prototype instanceof generated)
+      )
+    })
+    return subgraphDefinitionCopyItems({
+      workflow: owner?.activeState,
+      subgraphId: type,
+      destination: rootGraph.subgraphs,
+    })
+  }
+
+  type InsertSubgraphOptions = {
+    items: ClipboardItems
+    options: CreateNodeOptions
+    addOptions?: GraphAddOptions
+    finalizeNode?: (node: LGraphNode) => void
+    insertFailure: [message: string, errorType: string]
+    resolveFailure: [message: string, errorType: string]
+  }
+
+  function insertSubgraphItems({
+    items,
+    options,
+    addOptions,
+    finalizeNode,
+    insertFailure,
+    resolveFailure,
+  }: InsertSubgraphOptions): LGraphNode | null {
+    const canvas = canvasStore.getCanvas()
+    let results: ReturnType<typeof insertItems>
+    let cause: unknown
+    try {
+      results = insertItems(canvas, items, {
+        position: options.pos,
+        finalizeNode,
+      })
+    } catch (error) {
+      cause = error
+    }
+    if (!results) {
+      reportError(new Error(insertFailure[0], { cause }), {
+        errorType: insertFailure[1],
+        surface: 'graph',
+      })
+      return null
+    }
+    const node = results.nodes.values().next().value
+    if (!node) {
+      reportError(new Error(resolveFailure[0]), {
+        errorType: resolveFailure[1],
+        surface: 'graph',
+      })
+      return null
+    }
+    if (addOptions?.ghost) {
+      node.flags.ghost = true
+      canvas.graph?.trigger('node:property:changed', {
+        nodeId: node.id,
+        property: 'flags.ghost',
+        oldValue: false,
+        newValue: true,
+      })
+      canvas.startGhostPlacement(node, addOptions.dragEvent)
+    }
+    return node
+  }
+
   function addNodeOnGraph(
     nodeDef: ComfyNodeDefV1 | ComfyNodeDefV2,
     options: CreateNodeOptions = {},
-    addOptions?: GraphAddOptions
+    addOptions?: GraphAddOptions,
   ): LGraphNode | null {
     if (isProjectSwitching()) return null
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {
-      const canvas = canvasStore.getCanvas()
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      const { nodes, subgraphs } = workflowToClipboardItems(bp)
-      const results = insertItems(
-        canvas,
-        { nodes, subgraphs },
-        {
-          position: options.pos
-        }
-      )
-      if (!results) {
-        reportError(new Error('Failed to add subgraph blueprint'), {
-          errorType: 'failure_adding_subgraph_blueprint',
-          surface: 'graph'
-        })
-        return null
-      }
-      const node = results.nodes.values().next().value
-      if (!node) {
-        reportError(
-          new Error(
-            'Subgraph blueprint was added, but failed to resolve a subgraph Node'
-          ),
-          {
-            errorType: 'failure_resolving_added_subgraph_blueprint',
-            surface: 'graph'
-          }
-        )
-        return null
-      }
-      if (addOptions?.ghost) {
-        node.flags.ghost = true
-        canvas.graph?.trigger('node:property:changed', {
-          nodeId: node.id,
-          property: 'flags.ghost',
-          oldValue: false,
-          newValue: true
-        })
-        canvas.startGhostPlacement(node, addOptions.dragEvent)
-      }
-      return node
+      return insertSubgraphItems({
+        items: workflowToClipboardItems(bp),
+        options,
+        addOptions,
+        insertFailure: [
+          'Failed to add subgraph blueprint',
+          'failure_adding_subgraph_blueprint',
+        ],
+        resolveFailure: [
+          'Subgraph blueprint was added, but failed to resolve a subgraph Node',
+          'failure_resolving_added_subgraph_blueprint',
+        ],
+      })
+    }
+
+    const copyItems = foreignSubgraphCopyItems(nodeDef.name)
+    if (copyItems) {
+      return insertSubgraphItems({
+        items: copyItems,
+        options,
+        finalizeNode: setInitialSize,
+        addOptions,
+        insertFailure: [
+          'Failed to copy subgraph from another workflow',
+          'failure_copying_foreign_subgraph',
+        ],
+        resolveFailure: [
+          'Subgraph copy was added, but failed to resolve a subgraph Node',
+          'failure_resolving_copied_foreign_subgraph',
+        ],
+      })
     }
 
     const graph =
@@ -1079,7 +1139,7 @@ export const useLitegraphService = () => {
     if (!graph) return null
     const node = LiteGraph.createNode(nodeDef.name, nodeDef.display_name, {
       ...options,
-      targetGraph: graph
+      targetGraph: graph,
     })
     if (!node) return null
 
@@ -1130,7 +1190,7 @@ export const useLitegraphService = () => {
     if (!bounds) return
 
     canvas.ds.fitToBounds(bounds, {
-      viewport: visibleCanvasViewport(canvas)
+      viewport: visibleCanvasViewport(canvas),
     })
     canvas.setDirty(true, true)
   }
@@ -1145,7 +1205,7 @@ export const useLitegraphService = () => {
     goToNode,
     resetView,
     fitView,
-    updatePreviews
+    updatePreviews,
   }
 }
 

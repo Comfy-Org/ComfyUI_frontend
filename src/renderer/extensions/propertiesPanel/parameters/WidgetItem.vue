@@ -1,20 +1,20 @@
 <script setup lang="ts">
+import EditableText from '@comfyorg/design-system/common/EditableText'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import EditableText from '@comfyorg/design-system/common/EditableText'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { draggableItemClass } from '@/scripts/ui/draggableList'
+import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import WidgetControl from '@/renderer/extensions/vueNodes/components/WidgetControl.vue'
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { widgetLabel } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
+import { draggableItemClass } from '@/scripts/ui/draggableList'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 import { commitWidgetLabel } from '@/utils/widgetUtil'
 
 import WidgetActions from './WidgetActions.vue'
@@ -25,7 +25,7 @@ const {
   isDraggable = false,
   hiddenFavoriteIndicator = false,
   showNodeName = false,
-  host
+  host,
 } = defineProps<{
   widget: IBaseWidget
   node: LGraphNode
@@ -44,7 +44,7 @@ const itemWidgetId = computed(() => getWidgetIdForNode(node, widget))
 const { processedWidgets } = useProcessedWidgets(
   () => node._state,
   () => (itemWidgetId.value ? [itemWidgetId.value] : []),
-  { contextMenu: false, mountDomWidgets: false }
+  { contextMenu: false, mountDomWidgets: false },
 )
 const control = computed(() => processedWidgets.value[0])
 
@@ -52,7 +52,7 @@ const displayNodeName = computed(() => {
   const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
   return resolveNodeDisplayName(node, {
     emptyLabel: fallbackNodeTitle,
-    untitledLabel: fallbackNodeTitle
+    untitledLabel: fallbackNodeTitle,
   })
 })
 
@@ -60,7 +60,7 @@ const displayLabel = computed(
   () =>
     (itemWidgetId.value && widgetLabel(itemWidgetId.value)) ||
     widget.label ||
-    widget.name
+    widget.name,
 )
 
 function commitLabel(rawLabel: string) {
@@ -76,8 +76,8 @@ function commitLabel(rawLabel: string) {
         'widget-item group col-span-full grid grid-cols-subgrid rounded-lg',
         isDraggable && [
           draggableItemClass,
-          'bg-background outline-background will-change-auto [&.is-draggable]:opacity-70 [&.is-draggable]:outline-4'
-        ]
+          'bg-background outline-background will-change-auto [&.is-draggable]:opacity-70 [&.is-draggable]:outline-4',
+        ],
       )
     "
   >
@@ -85,7 +85,7 @@ function commitLabel(rawLabel: string) {
       :class="
         cn(
           'mb-1.5 flex min-h-8 min-w-0 items-center justify-between gap-1',
-          isDraggable && 'pointer-events-none'
+          isDraggable && 'pointer-events-none',
         )
       "
     >
@@ -130,7 +130,7 @@ function commitLabel(rawLabel: string) {
       :class="
         cn(
           'col-span-1 grid min-w-0 grid-cols-1 text-xs text-node-foreground',
-          shouldExpand(control.type, control.sizing) && 'min-h-36'
+          shouldExpand(control.type, control.sizing) && 'min-h-36',
         )
       "
     />
@@ -139,7 +139,7 @@ function commitLabel(rawLabel: string) {
         cn(
           'pointer-events-none mx-auto mt-1.5 h-1 w-1/2 max-w-40 rounded-lg bg-transparent transition-colors duration-150',
           'group-hover:bg-border group-[.is-draggable]:bg-muted-foreground',
-          !isDraggable && 'opacity-0'
+          !isDraggable && 'opacity-0',
         )
       "
     />

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   ResolvedTabPrimaryStatus,
-  TabPrimaryStatus
+  TabPrimaryStatus,
 } from './workflowTabStatus'
 
 const { status, reserveSpace = true } = defineProps<{
@@ -17,12 +17,12 @@ const { t } = useI18n()
 const ICON_CLASSES: Partial<Record<TabPrimaryStatus, string>> = {
   failed: 'icon-[lucide--octagon-alert] text-destructive',
   busy: 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin',
-  completed: 'icon-[lucide--circle-check] text-success'
+  completed: 'icon-[lucide--circle-check] text-success',
 }
 
 const DOT_CLASSES: Partial<Record<TabPrimaryStatus, string>> = {
   waiting: 'bg-warning',
-  unseen: 'bg-primary'
+  unseen: 'bg-primary',
 }
 </script>
 

@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { metadataFixturePath } from '@e2e/fixtures/utils/paths'
 
@@ -22,7 +22,7 @@ const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.mp3', parser: 'mp3' },
   { fileName: 'with_metadata.opus', parser: 'ogg' },
   { fileName: 'with_metadata.mp4', parser: 'isobmff' },
-  { fileName: 'with_metadata.webm', parser: 'ebml (webm)' }
+  { fileName: 'with_metadata.webm', parser: 'ebml (webm)' },
 ] as const
 
 // NaN-variant fixtures embed only an API-format prompt containing bare
@@ -37,7 +37,7 @@ const NAN_FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_nan_metadata.mp3', parser: 'mp3' },
   { fileName: 'with_nan_metadata.opus', parser: 'ogg' },
   { fileName: 'with_nan_metadata.mp4', parser: 'isobmff' },
-  { fileName: 'with_nan_metadata.webm', parser: 'ebml (webm)' }
+  { fileName: 'with_nan_metadata.webm', parser: 'ebml (webm)' },
 ] as const
 
 test.describe(
@@ -51,11 +51,11 @@ test.describe(
 
     for (const { fileName, parser } of FIXTURES) {
       test(`loads embedded workflow from ${fileName} (${parser})`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step(`drop ${fileName} on canvas`, async () => {
           await comfyPage.dragDrop.dragAndDropFilePath(
-            metadataFixturePath(fileName)
+            metadataFixturePath(fileName),
           )
         })
 
@@ -66,7 +66,7 @@ test.describe(
             await comfyPage.nodeOps.getNodeRefsByType('KSampler')
           expect(
             ksamplers,
-            'exactly one KSampler should have been loaded from the fixture'
+            'exactly one KSampler should have been loaded from the fixture',
           ).toHaveLength(1)
         })
       })
@@ -74,11 +74,11 @@ test.describe(
 
     for (const { fileName, parser } of NAN_FIXTURES) {
       test(`loads Python JSON prompt with NaN/Infinity from ${fileName} (${parser})`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step(`drop ${fileName} on canvas`, async () => {
           await comfyPage.dragDrop.dragAndDropFilePath(
-            metadataFixturePath(fileName)
+            metadataFixturePath(fileName),
           )
         })
 
@@ -89,7 +89,7 @@ test.describe(
             await comfyPage.nodeOps.getNodeRefsByType('KSampler')
           expect(
             ksamplers,
-            'exactly one KSampler should have been loaded from the NaN-laden prompt'
+            'exactly one KSampler should have been loaded from the NaN-laden prompt',
           ).toHaveLength(1)
         })
 
@@ -100,7 +100,7 @@ test.describe(
             const widget = await ksampler.getWidgetByName(widgetName)
             expect(
               await widget.getValue(),
-              `${widgetName} should be 0 after NaN coercion to null`
+              `${widgetName} should be 0 after NaN coercion to null`,
             ).toBe(0)
           }
         })
@@ -115,7 +115,7 @@ test.describe(
             bubbles: true,
             cancelable: true,
             clientX: 0,
-            clientY: 0
+            clientY: 0,
           }
           const dragOverEvent = new DragEvent('dragover', eventOptions)
           el.dispatchEvent(dragOverEvent)
@@ -126,7 +126,7 @@ test.describe(
       await test.step('drop media on topbar', async () => {
         await comfyPage.dragDrop.dragAndDropFilePath(
           metadataFixturePath('with_metadata.png'),
-          { dropPosition: { x: 0, y: 0 }, preserveNativePropagation: true }
+          { dropPosition: { x: 0, y: 0 }, preserveNativePropagation: true },
         )
       })
 
@@ -136,7 +136,7 @@ test.describe(
         const ksamplers = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
         expect(
           ksamplers,
-          'exactly one KSampler should have been loaded from the fixture'
+          'exactly one KSampler should have been loaded from the fixture',
         ).toHaveLength(1)
       })
     })
@@ -144,20 +144,20 @@ test.describe(
     test(
       'uploads a PNG after skipping corrupt compressed metadata',
       {
-        tag: '@canvas'
+        tag: '@canvas',
       },
       async ({ comfyPage, page }) => {
         await comfyPage.dragDrop.dragAndDropFilePath(
           metadataFixturePath('corrupt_compressed_itxt.png'),
-          { waitForUpload: true }
+          { waitForUpload: true },
         )
 
         await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
         expect(
-          await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+          await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
         ).toHaveLength(1)
         expect(await page.pageErrors()).toEqual([])
-      }
+      },
     )
-  }
+  },
 )

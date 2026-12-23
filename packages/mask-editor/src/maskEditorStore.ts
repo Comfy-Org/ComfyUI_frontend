@@ -7,12 +7,12 @@ import {
   BrushShape,
   ColorComparisonMethod,
   MaskBlendMode,
-  Tools
+  Tools,
 } from './types'
 import type { Brush, ImageLayer } from './types'
 import type {
   Point2D as Offset,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { useCanvasHistory } from './useCanvasHistory'
 
@@ -22,7 +22,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
     size: 10,
     opacity: 0.7,
     hardness: 1,
-    stepSize: 10
+    stepSize: 10,
   })
 
   const maskBlendMode = ref<MaskBlendMode>(MaskBlendMode.Black)
@@ -38,7 +38,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
   const colorSelectTolerance = ref<number>(20)
   const colorSelectLivePreview = ref<boolean>(false)
   const colorComparisonMethod = ref<ColorComparisonMethod>(
-    ColorComparisonMethod.Simple
+    ColorComparisonMethod.Simple,
   )
   const applyWholeImage = ref<boolean>(false)
   const maskBoundary = ref<boolean>(false)
@@ -71,7 +71,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
 
   const canvasHistory = useCanvasHistory(
     reactive({ maskCanvas, maskCtx, rgbCanvas, rgbCtx, imgCanvas, imgCtx }),
-    20
+    20,
   )
 
   const tgpuRoot = shallowRef<TgpuRoot | null>(null)
@@ -206,7 +206,7 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
       size: 10,
       opacity: 0.7,
       hardness: 1,
-      stepSize: 5
+      stepSize: 5,
     }
     maskBlendMode.value = MaskBlendMode.Black
     activeLayer.value = 'mask'
@@ -305,6 +305,6 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
     triggerClear,
     clearTrigger,
     setMaskOpacity,
-    resetState
+    resetState,
   }
 })

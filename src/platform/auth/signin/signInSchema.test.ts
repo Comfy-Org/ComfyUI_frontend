@@ -9,7 +9,7 @@ afterEach(() => {
 
 it('reports validation messages in the locale active when the form validates', async () => {
   i18n.global.mergeLocaleMessage('fr', {
-    validation: { invalidEmail: 'Adresse e-mail invalide', required: 'Requis' }
+    validation: { invalidEmail: 'Adresse e-mail invalide', required: 'Requis' },
   })
 
   const english = await signInSchema.parse({ email: 'nope', password: '' })
@@ -18,10 +18,10 @@ it('reports validation messages in the locale active when the form validates', a
 
   expect(english.errors).toEqual([
     { path: 'email', errors: ['Invalid email address'] },
-    { path: 'password', errors: ['Required'] }
+    { path: 'password', errors: ['Required'] },
   ])
   expect(french.errors).toEqual([
     { path: 'email', errors: ['Adresse e-mail invalide'] },
-    { path: 'password', errors: ['Requis'] }
+    { path: 'password', errors: ['Requis'] },
   ])
 })
