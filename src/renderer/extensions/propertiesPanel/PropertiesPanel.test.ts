@@ -53,6 +53,7 @@ vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({
     focusNode: vi.fn(),
     focusNodeInstance: vi.fn(),
+    openGraphOf: vi.fn(),
   }),
 }))
 

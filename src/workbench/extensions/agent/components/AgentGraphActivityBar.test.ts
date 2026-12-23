@@ -8,6 +8,7 @@ import { markRaw, nextTick } from 'vue'
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { ComfyApp } from '@/scripts/app'
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
@@ -343,6 +344,18 @@ describe('AgentGraphActivityBar', () => {
     await vi.advanceTimersByTimeAsync(BATCH_SETTLED_MS)
 
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
+  })
+
+  it('leaves the report to the edit highlight when that is on', async () => {
+    useRemoteConfigStore().acceptConfig(
+      { agent_highlight_enabled: true },
+      false,
+    )
+    useAgentGraphActivityStore().recordMaterialized(TARGET, [toNodeId(1)])
+    mount()
+    await nextTick()
+
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('hides the report when it belongs to another graph', async () => {
