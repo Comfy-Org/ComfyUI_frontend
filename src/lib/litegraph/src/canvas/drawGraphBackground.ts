@@ -42,7 +42,7 @@ function drawBackgroundImage(
 function drawBackdrop(
   lgCanvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
-  backgroundPainted: boolean,
+  { backgroundPainted }: { backgroundPainted: boolean },
 ): void {
   const [x, y, width, height] = lgCanvas.visible_area
   if (
@@ -88,7 +88,7 @@ export function drawGraphBackground(
   if (!lgCanvas.graph) return
   ctx.save()
   lgCanvas.ds.toCanvasContext(ctx)
-  drawBackdrop(lgCanvas, ctx, backgroundPainted)
+  drawBackdrop(lgCanvas, ctx, { backgroundPainted })
   if (lgCanvas.graph._groups.length) lgCanvas.drawGroups(canvas, ctx)
   lgCanvas.onDrawBackground?.(ctx, lgCanvas.visible_area)
   if (lgCanvas.render_canvas_border) {

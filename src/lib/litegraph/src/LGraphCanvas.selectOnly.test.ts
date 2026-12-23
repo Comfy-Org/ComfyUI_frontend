@@ -259,7 +259,7 @@ describe('LGraphCanvas selectOnly', () => {
     const { canvas, firstNode } = createHarness()
     canvas.allow_dragnodes = true
 
-    canvas['_startDraggingItems'](firstNode, canvas.pointer, true)
+    canvas['_startDraggingItems'](firstNode, canvas.pointer, { sticky: true })
 
     expect(canvas.isDragging).toBe(true)
   })
