@@ -3649,53 +3649,86 @@ function pairInteriors(
   liveNodes: readonly LGraphNode[],
   { trustOrder = false }: { trustOrder?: boolean } = {},
 ): Map<string, NodeId> {
-  const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
-  const mapping = new Map<string, NodeId>()
-  let docs: DocInterior[] = []
-  for (const interior of docInteriors) {
-    const live = liveById.get(interior.id)
-    if (live && (interior.type === undefined || live.type === interior.type)) {
-      mapping.set(interior.id, live.id)
-    } else {
-      docs.push(interior)
+  const pairing = new InteriorPairing(docInteriors, liveNodes)
+  if (trustOrder) pairing.pairInOrder()
+  else {
+    pairing.pairByContent()
+    pairing.pairSoleSeeds()
+  }
+  return pairing.mapping
+}
+
+class InteriorPairing {
+  readonly mapping = new Map<string, NodeId>()
+  private docs: DocInterior[]
+  private lives: LGraphNode[]
+
+  constructor(
+    docInteriors: readonly DocInterior[],
+    liveNodes: readonly LGraphNode[],
+  ) {
+    const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
+    this.docs = []
+    for (const interior of docInteriors) {
+      const live = liveById.get(interior.id)
+      if (live && (interior.type === undefined || live.type === interior.type))
+        this.mapping.set(interior.id, live.id)
+      else this.docs.push(interior)
+    }
+    const claimed = new Set(this.mapping.values())
+    this.lives = liveNodes.filter((node) => !claimed.has(node.id))
+  }
+
+  pairInOrder(): void {
+    for (const [index, interior] of this.docs.entries()) {
+      const node = this.lives.at(index)
+      if (node) this.mapping.set(interior.id, node.id)
     }
   }
-  const claimed = new Set(mapping.values())
-  let lives = liveNodes.filter((node) => !claimed.has(node.id))
-  const pair = (interior: DocInterior, node: LGraphNode) => {
-    mapping.set(interior.id, node.id)
-    docs = docs.filter((d) => d !== interior)
-    lives = lives.filter((l) => l !== node)
+
+  /** Pairs every doc node whose content identifies one live node, and back. */
+  pairByContent(): void {
+    while (this.pairOneByContent());
   }
-  if (trustOrder) {
-    for (const [index, interior] of docs.entries()) {
-      const node = lives.at(index)
-      if (node) mapping.set(interior.id, node.id)
-    }
-    return mapping
-  }
-  const matches = (interior: DocInterior, node: LGraphNode) =>
-    interiorEvidence(interior, node) >= (interior.stamped ? 2 : 1)
-  for (let progress = true; progress;) {
-    progress = false
-    for (const interior of docs) {
-      const candidates = lives.filter((node) => matches(interior, node))
-      if (candidates.length !== 1) continue
-      const [node] = candidates
-      if (docs.filter((other) => matches(other, node)).length !== 1) continue
-      pair(interior, node)
-      progress = true
-      break
+
+  /** Pairs an unstamped seed that is the only unpaired node of its type. */
+  pairSoleSeeds(): void {
+    for (const interior of this.docs) {
+      if (interior.stamped || interior.type === undefined) continue
+      const sameType = (item: { type?: string }) => item.type === interior.type
+      const live = this.lives.filter(sameType)
+      if (live.length === 1 && this.docs.filter(sameType).length === 1)
+        this.pair(interior, live[0])
     }
   }
-  for (const interior of docs) {
-    if (interior.stamped || interior.type === undefined) continue
-    const sameType = (item: { type?: string }) => item.type === interior.type
-    const live = lives.filter(sameType)
-    if (live.length === 1 && docs.filter(sameType).length === 1)
-      pair(interior, live[0])
+
+  private pairOneByContent(): boolean {
+    for (const interior of this.docs) {
+      const node = only(
+        this.lives.filter((live) => hasEvidence(interior, live)),
+      )
+      if (node && only(this.docs.filter((doc) => hasEvidence(doc, node)))) {
+        this.pair(interior, node)
+        return true
+      }
+    }
+    return false
   }
-  return mapping
+
+  private pair(interior: DocInterior, node: LGraphNode): void {
+    this.mapping.set(interior.id, node.id)
+    this.docs = this.docs.filter((doc) => doc !== interior)
+    this.lives = this.lives.filter((live) => live !== node)
+  }
+}
+
+/** A stamped node may be a new peer, so it needs every piece of evidence. */
+function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
+  return interiorEvidence(interior, node) >= (interior.stamped ? 2 : 1)
+}
+
+function only<T>(items: readonly T[]): T | undefined {
+  return items.length === 1 ? items[0] : undefined
 }
 
 interface InteriorAdd<T> {

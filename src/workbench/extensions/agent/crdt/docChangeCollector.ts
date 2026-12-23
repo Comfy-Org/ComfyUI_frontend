@@ -182,31 +182,30 @@ export class DocChangeCollector {
       this.interiorDefinitions.add(definitionId)
       this.collectInteriorKeys(event, definitionId, path.at(-1))
     }
-    if (!(event instanceof Y.YMapEvent)) return
+    if (event instanceof Y.YMapEvent) this.collectDefinitionKeys(event, path)
+  }
+
+  /**
+   * Yjs reports a delivered or replaced subtree only at its parent, so a
+   * definition, a nested `definitions` container or its `subgraphs` map is
+   * scanned here. A replacement also removes what the new value lacks.
+   */
+  private collectDefinitionKeys(
+    event: Y.YMapEvent<unknown>,
+    path: string[],
+  ): void {
     const target = event.target
-    const last = path.at(-1)
-    const isDefinition = path.length === 1 || path.at(-2) === 'subgraphs'
-    // Yjs reports a delivered or replaced subtree only at its parent, so a
-    // definition, a nested `definitions` container or its `subgraphs` map
-    // is scanned here. A replacement also removes what the new value lacks.
+    const holdsDefinitions =
+      target === this.definitionsMap || path.at(-1) === 'subgraphs'
     for (const [key, change] of event.changes.keys) {
-      if (target === this.definitionsMap || last === 'subgraphs') {
-        this.interiorDefinitions.add(key)
-        if (change.action !== 'delete')
-          this.collectInitialAdditions(
-            key,
-            target.get(key),
-            change.action === 'update',
-          )
-      } else if (change.action !== 'delete') {
-        const container =
-          isDefinition && key === 'definitions'
-            ? target.get(key)
-            : last === 'definitions' && key === 'subgraphs'
-              ? target
-              : undefined
-        if (container instanceof Y.Map)
-          this.collectNestedAdditions(container, change.action === 'update')
+      if (holdsDefinitions) this.interiorDefinitions.add(key)
+      if (change.action === 'delete') continue
+      const replaced = change.action === 'update'
+      if (holdsDefinitions)
+        this.collectInitialAdditions(key, target.get(key), replaced)
+      else {
+        const container = nestedContainer(target, key, path)
+        if (container) this.collectNestedAdditions(container, replaced)
       }
     }
   }
@@ -361,6 +360,22 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+/** The nested `definitions` map that key `key` of `target` creates or replaces. */
+function nestedContainer(
+  target: Y.Map<unknown>,
+  key: string,
+  path: readonly string[],
+): Y.Map<unknown> | undefined {
+  const isDefinition = path.length === 1 || path.at(-2) === 'subgraphs'
+  const container =
+    isDefinition && key === 'definitions'
+      ? target.get(key)
+      : path.at(-1) === 'definitions' && key === 'subgraphs'
+        ? target
+        : undefined
+  return container instanceof Y.Map ? container : undefined
 }
 
 interface InteriorKeys {
