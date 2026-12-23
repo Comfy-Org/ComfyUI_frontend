@@ -7,7 +7,7 @@ import type { AccountCredential, SessionResult } from './sessionContracts'
 
 const ok = (session: AccountCredential): SessionResult => ({
   status: 'ok',
-  session
+  session,
 })
 
 describe('canJoin', () => {
@@ -16,7 +16,7 @@ describe('canJoin', () => {
     uid: 'uid-1',
     target: 'ws-1',
     forced: false,
-    mintId: 1
+    mintId: 1,
   }
 
   it.for<{
@@ -33,7 +33,7 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-1',
       forced: false,
-      joins: false
+      joins: false,
     },
     {
       name: 'same user and target, unforced',
@@ -41,7 +41,7 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-1',
       forced: false,
-      joins: true
+      joins: true,
     },
     {
       name: 'another user',
@@ -49,7 +49,7 @@ describe('canJoin', () => {
       uid: 'uid-2',
       target: 'ws-1',
       forced: false,
-      joins: false
+      joins: false,
     },
     {
       name: 'another target',
@@ -57,7 +57,7 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-9',
       forced: false,
-      joins: false
+      joins: false,
     },
     {
       name: 'a forced mint over an unforced one',
@@ -65,7 +65,7 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-1',
       forced: true,
-      joins: false
+      joins: false,
     },
     {
       name: 'a forced mint over a forced one',
@@ -73,7 +73,7 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-1',
       forced: true,
-      joins: true
+      joins: true,
     },
     {
       name: 'an unforced mint over a forced one',
@@ -81,8 +81,8 @@ describe('canJoin', () => {
       uid: 'uid-1',
       target: 'ws-1',
       forced: false,
-      joins: true
-    }
+      joins: true,
+    },
   ])('$name', ({ inFlight, uid, target, forced, joins }) => {
     expect(canJoin(inFlight, uid, target, forced)).toBe(joins)
   })
@@ -109,7 +109,7 @@ describe('createMintCoordinator', () => {
     let mintId = 0
     const start = vi.fn(() => ({
       mintId: (mintId += 1),
-      response: first.promise
+      response: first.promise,
     }))
 
     const owner = mints.dispatch('uid-1', undefined, false, start)
@@ -136,7 +136,7 @@ describe('createMintCoordinator', () => {
 
     expect(
       mints.dispatch('uid-1', undefined, true, start),
-      'the forced mint is still in flight and a forced caller joins it'
+      'the forced mint is still in flight and a forced caller joins it',
     ).toMatchObject({ mintId: 2, joined: true })
     expect(start).toHaveBeenCalledTimes(2)
   })
@@ -145,7 +145,7 @@ describe('createMintCoordinator', () => {
     const mints = createMintCoordinator()
     const start = vi.fn(() => ({
       mintId: 1,
-      response: deferred<SessionResult>().promise
+      response: deferred<SessionResult>().promise,
     }))
     mints.dispatch('uid-1', undefined, false, start)
 

@@ -4,7 +4,7 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertPrimitiveNodes,
   isPrimitiveNode,
-  planPrimitiveNodeConversion
+  planPrimitiveNodeConversion,
 } from '@/platform/graphRepair/primitiveNodeConversion'
 import type { PrimitiveNodeSkipReason } from '@/platform/graphRepair/primitiveNodeConversion'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -20,13 +20,13 @@ function unchangedSummary(unchanged: UnchangedReason[]): string | undefined {
   const reasons = [...counts]
     .map(
       ([reason, count]) =>
-        `${t(`primitiveConversion.reasons.${reason}`)} (${count})`
+        `${t(`primitiveConversion.reasons.${reason}`)} (${count})`,
     )
     .join(', ')
   return t(
     'primitiveConversion.leftUnchanged',
     { count: unchanged.length, reasons },
-    unchanged.length
+    unchanged.length,
   )
 }
 
@@ -40,7 +40,7 @@ function report(converted: number, unchanged: UnchangedReason[]) {
   }
   toast.success(
     t('primitiveConversion.converted', { count: converted }, converted),
-    { description, duration: description ? undefined : 3000 }
+    { description, duration: description ? undefined : 3000 },
   )
 }
 
@@ -51,11 +51,11 @@ function convertInOneUndoStep(graph: LGraph, nodes: readonly LGraphNode[]) {
   changeTracker?.beforeChange()
   try {
     const wasSelected = new Set(
-      plan.convertible.filter(({ node }) => canvas.selectedItems.has(node))
+      plan.convertible.filter(({ node }) => canvas.selectedItems.has(node)),
     )
     const converted = convertPrimitiveNodes(graph, plan.convertible)
     const selected = converted.filter((node) =>
-      [...wasSelected].some((entry) => entry.node.id === node.id)
+      [...wasSelected].some((entry) => entry.node.id === node.id),
     )
     if (selected.length) {
       for (const { node } of wasSelected) canvas.deselect(node)
@@ -64,8 +64,8 @@ function convertInOneUndoStep(graph: LGraph, nodes: readonly LGraphNode[]) {
     report(converted.length, [
       ...plan.skipped.map(({ reason }) => reason),
       ...Array<'failed'>(plan.convertible.length - converted.length).fill(
-        'failed'
-      )
+        'failed',
+      ),
     ])
   } finally {
     changeTracker?.afterChange()
@@ -76,23 +76,23 @@ function repairItem(
   id: string,
   graph: LGraph,
   nodes: readonly LGraphNode[],
-  label: (count: number) => string
+  label: (count: number) => string,
 ) {
   const { convertible } = planPrimitiveNodeConversion(graph, nodes)
   if (!convertible.length) return undefined
   return {
     id,
     label: label(convertible.length),
-    action: () => convertInOneUndoStep(graph, nodes)
+    action: () => convertInOneUndoStep(graph, nodes),
   }
 }
 
 export function nodePrimitiveRepair(
   graph: LGraph,
-  nodes: readonly LGraphNode[]
+  nodes: readonly LGraphNode[],
 ) {
   return repairItem('convertPrimitiveNodes', graph, nodes, (count) =>
-    t('primitiveConversion.convertSelected', { count }, count)
+    t('primitiveConversion.convertSelected', { count }, count),
   )
 }
 
@@ -101,6 +101,6 @@ export function canvasPrimitiveRepair(graph: LGraph) {
     'convertAllPrimitiveNodes',
     graph,
     graph.nodes.filter(isPrimitiveNode),
-    () => t('primitiveConversion.convertAll')
+    () => t('primitiveConversion.convertAll'),
   )
 }

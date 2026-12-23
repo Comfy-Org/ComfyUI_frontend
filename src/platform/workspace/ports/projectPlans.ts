@@ -3,7 +3,7 @@ interface ProjectPlansAccess {
 }
 
 export let useProjectPlans: () => ProjectPlansAccess = () => ({
-  showPricingTable: async () => false
+  showPricingTable: async () => false,
 })
 
 export function provideProjectPlans(usePlans: () => ProjectPlansAccess): void {

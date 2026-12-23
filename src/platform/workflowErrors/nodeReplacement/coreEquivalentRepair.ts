@@ -13,8 +13,8 @@ export function coreEquivalentRepair(nodes: readonly LGraphNode[]) {
     label: t(
       nodes.length > 1
         ? 'nodeReplacement.replaceSelectedWithCoreEquivalents'
-        : 'nodeReplacement.replaceWithCoreEquivalent'
+        : 'nodeReplacement.replaceWithCoreEquivalent',
     ),
-    action: () => useNodeReplacement().replaceInstalledNodes(nodes)
+    action: () => useNodeReplacement().replaceInstalledNodes(nodes),
   }
 }

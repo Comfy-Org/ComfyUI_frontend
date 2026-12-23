@@ -1,10 +1,9 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type {
   ComboInputOptions,
-  ComfyNodeDef
+  ComfyNodeDef,
 } from '@comfyorg/object-info-parser'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { nextValueForLinkedTarget } from '@/core/graph/widgets/valueControl'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
@@ -14,19 +13,19 @@ import { widgetInputsExtension } from '@/extensions/core/widgetInputs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useApp } from '@/scripts/appInstance'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { ComfyWidgets } from '@/scripts/widgets'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import {
   convertPrimitiveNodes,
-  planPrimitiveNodeConversion
+  planPrimitiveNodeConversion,
 } from './primitiveNodeConversion'
 
 vi.mock(import('@/scripts/app'))
 
 function registerCoreNode(
   type: string,
-  addWidgets: (node: LGraphNode) => void
+  addWidgets: (node: LGraphNode) => void,
 ) {
   const nodeClass = class extends LGraphNode {
     constructor() {
@@ -37,7 +36,7 @@ function registerCoreNode(
   void customWidgetsExtension.beforeRegisterNodeDef?.(
     nodeClass,
     { name: type } as ComfyNodeDef,
-    useApp()
+    useApp(),
   )
   LiteGraph.registerNodeType(type, nodeClass)
 }
@@ -49,12 +48,12 @@ beforeEach(() => {
       node,
       'value',
       ['FLOAT', { step: 0.1, round: 0.1 }],
-      useApp()
+      useApp(),
     )
   })
   for (const [type, name, min] of [
     ['PrimitiveInt', 'value', -Number.MAX_SAFE_INTEGER],
-    ['SeedNode', 'seed', 0]
+    ['SeedNode', 'seed', 0],
   ] as const)
     registerCoreNode(type, (node) => {
       node.addOutput('INT', 'INT')
@@ -63,9 +62,13 @@ beforeEach(() => {
         name,
         [
           'INT',
-          { min, max: Number.MAX_SAFE_INTEGER, control_after_generate: 'fixed' }
+          {
+            min,
+            max: Number.MAX_SAFE_INTEGER,
+            control_after_generate: 'fixed',
+          },
         ],
-        useApp()
+        useApp(),
       )
     })
 })
@@ -80,7 +83,7 @@ function legacyPrimitive(
     round?: number
     precision?: number
   },
-  mode: string
+  mode: string,
 ) {
   const graph = new LGraph()
   const target = new LGraphNode('Target')
@@ -89,7 +92,7 @@ function legacyPrimitive(
     'target',
     0,
     () => {},
-    options
+    options,
   )
   target.addInput('target', type, { widget: { name: targetWidget.name } })
   graph.add(target)
@@ -101,7 +104,7 @@ function legacyPrimitive(
     'value',
     value,
     () => {},
-    options
+    options,
   )
   addValueControlWidgets(primitive, source, mode)
   graph.add(primitive)
@@ -115,7 +118,7 @@ describe('planPrimitiveNodeConversion', () => {
       'INT',
       20,
       { min: 0, max: 100, step2: 1 },
-      'fixed'
+      'fixed',
     )
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -131,7 +134,7 @@ describe('planPrimitiveNodeConversion', () => {
       'INT',
       20,
       { min: 1, max: 10000, step2: 1 },
-      'increment'
+      'increment',
     )
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -139,7 +142,7 @@ describe('planPrimitiveNodeConversion', () => {
     expect(plan.skipped).toEqual([])
     expect(plan.convertible[0]).toMatchObject({
       replacement: { new_node_id: 'PrimitiveInt' },
-      properties: { min: 1, max: 10000, step: 1 }
+      properties: { min: 1, max: 10000, step: 1 },
     })
   })
 
@@ -149,28 +152,28 @@ describe('planPrimitiveNodeConversion', () => {
       value: 1,
       options: { min: 0, max: 1, step2: 0.01, round: 0.01, precision: 2 },
       mode: 'increment',
-      reason: 'controlMode'
+      reason: 'controlMode',
     },
     {
       case: 'an unrounded FLOAT the core primitive would round',
       value: 7.25,
       options: { min: 0, max: 100, step2: 0.01 },
       mode: 'fixed',
-      reason: 'rounding'
+      reason: 'rounding',
     },
     {
       case: 'a saved FLOAT outside its own range',
       value: 150,
       options: { min: 0, max: 100, step2: 0.01, round: 0.01, precision: 2 },
       mode: 'fixed',
-      reason: 'valueChanged'
-    }
+      reason: 'valueChanged',
+    },
   ])('leaves $case unchanged', ({ value, options, mode, reason }) => {
     const { graph, primitive, source } = legacyPrimitive(
       'FLOAT',
       value,
       options,
-      mode
+      mode,
     )
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -185,7 +188,7 @@ const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
 
 function connectedLegacyCombo(
   assetPicker: boolean,
-  controlOptions: ComboInputOptions = {}
+  controlOptions: ComboInputOptions = {},
 ) {
   const type = assetPicker ? 'CheckpointLoaderSimple' : 'KSampler'
   const name = assetPicker ? 'ckpt_name' : 'sampler_name'
@@ -201,7 +204,7 @@ function connectedLegacyCombo(
     output: [],
     output_is_list: [],
     output_name: [],
-    output_node: false
+    output_node: false,
   })
   void widgetInputsExtension.registerCustomNodes?.(useApp())
   void primitiveComboExtension.registerCustomNodes?.(useApp())
@@ -210,7 +213,7 @@ function connectedLegacyCombo(
   target.comfyClass = type
   target.addWidget('combo', name, values[0], () => {}, { values })
   target.addInput(name, 'COMBO', {
-    widget: { name, [GET_CONFIG]: () => [values, config] }
+    widget: { name, [GET_CONFIG]: () => [values, config] },
   })
   const primitive = LiteGraph.createNode('PrimitiveNode')
   if (!primitive) throw new Error('PrimitiveNode is not registered')
@@ -224,7 +227,7 @@ function legacyCombo({
   value = 'heun',
   mode = 'randomize',
   filter = '',
-  targets = [{ type: 'KSampler', name: 'sampler_name', values: SAMPLERS }]
+  targets = [{ type: 'KSampler', name: 'sampler_name', values: SAMPLERS }],
 }: {
   value?: string
   mode?: string
@@ -240,13 +243,13 @@ function legacyCombo({
     input: {
       required: {
         sampler_name: [SAMPLERS],
-        scheduler: [['normal', 'karras']]
-      }
+        scheduler: [['normal', 'karras']],
+      },
     },
     output: [],
     output_is_list: [],
     output_name: [],
-    output_node: false
+    output_node: false,
   })
   void primitiveComboExtension.registerCustomNodes?.(useApp())
   const graph = new LGraph()
@@ -254,12 +257,12 @@ function legacyCombo({
   primitive.addOutput('COMBO', 'COMBO')
   primitive.serialize_widgets = true
   const source = primitive.addWidget('combo', 'sampler_name', value, () => {}, {
-    values: targets[0].values
+    values: targets[0].values,
   })
   const [control, filterWidget] = addValueControlWidgets(
     primitive,
     source,
-    mode
+    mode,
   )
   source.linkedWidgets = [control]
   filterWidget.value = filter
@@ -267,7 +270,7 @@ function legacyCombo({
   const targetNodes = targets.map(({ type, name, values }) => {
     const target = new LGraphNode(type, type)
     const widget = target.addWidget('combo', name, values[0], () => {}, {
-      values
+      values,
     })
     target.addInput(name, 'COMBO', { widget: { name: widget.name } })
     graph.add(target)
@@ -280,12 +283,12 @@ function legacyCombo({
 describe('planPrimitiveNodeConversion for combos', () => {
   it('keeps a legacy Primitive that uses the Cloud asset picker', () => {
     vi.spyOn(assetService, 'shouldUseWidgetAssetPicker').mockImplementation(
-      (type, name) => type === 'CheckpointLoaderSimple' && name === 'ckpt_name'
+      (type, name) => type === 'CheckpointLoaderSimple' && name === 'ckpt_name',
     )
     const { graph, primitive, target } = connectedLegacyCombo(true)
     expect(primitive.widgets?.[0]).toMatchObject({
       type: 'asset',
-      value: 'a.safetensors'
+      value: 'a.safetensors',
     })
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -298,12 +301,12 @@ describe('planPrimitiveNodeConversion for combos', () => {
     { options: {}, name: 'control_filter_list' },
     {
       options: { control_filter_list: 'sampler_filter' },
-      name: 'sampler_filter'
+      name: 'sampler_filter',
     },
     {
       options: { control_prefix: 'sampler' },
-      name: 'sampler control_filter_list'
-    }
+      name: 'sampler control_filter_list',
+    },
   ])('preserves the linked queue filter $name', ({ options, name }) => {
     const { graph, primitive } = connectedLegacyCombo(false, options)
     const [source, control, filter] = primitive.widgets ?? []
@@ -319,8 +322,8 @@ describe('planPrimitiveNodeConversion for combos', () => {
       nextValueForLinkedTarget({
         target: source,
         linkedWidgets: source.linkedWidgets,
-        nodeId: primitive.id
-      })
+        nodeId: primitive.id,
+      }),
     ).toBe('dpmpp_2m')
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -335,14 +338,14 @@ describe('planPrimitiveNodeConversion for combos', () => {
       nextValueForLinkedTarget({
         target: value,
         linkedWidgets: value.linkedWidgets,
-        nodeId: converted.id
-      })
+        nodeId: converted.id,
+      }),
     ).toBe('dpmpp_2m')
   })
 
   it('leaves a fixed Combo with a saved unlinked filter unchanged', () => {
     const { graph, primitive, target } = connectedLegacyCombo(false, {
-      control_after_generate: false
+      control_after_generate: false,
     })
     const [source, control, filter] = primitive.widgets ?? []
     assert.exists(source)
@@ -364,8 +367,8 @@ describe('planPrimitiveNodeConversion for combos', () => {
     const { graph, primitive, targetNodes } = legacyCombo({
       targets: [
         { type: 'KSampler', name: 'sampler_name', values: SAMPLERS },
-        { type: 'Other', name: 'sampler', values: [...SAMPLERS, 'lcm'] }
-      ]
+        { type: 'Other', name: 'sampler', values: [...SAMPLERS, 'lcm'] },
+      ],
     })
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
@@ -374,15 +377,15 @@ describe('planPrimitiveNodeConversion for combos', () => {
     expect(plan.skipped).toEqual([])
     expect(converted.type).toBe('PrimitiveCombo')
     expect(
-      Object.fromEntries(converted.widgets!.map((w) => [w.name, w.value]))
+      Object.fromEntries(converted.widgets!.map((w) => [w.name, w.value])),
     ).toMatchObject({
       value: 'heun',
       source: 'KSampler.sampler_name',
-      control_after_generate: 'randomize'
+      control_after_generate: 'randomize',
     })
     expect(targetNodes.map((target) => target.getInputNode(0)?.id)).toEqual([
       converted.id,
-      converted.id
+      converted.id,
     ])
   })
 
@@ -390,26 +393,26 @@ describe('planPrimitiveNodeConversion for combos', () => {
     {
       case: 'a combo whose first input has no node definition',
       targets: [{ type: 'Unknown', name: 'sampler_name', values: SAMPLERS }],
-      reason: 'comboSource'
+      reason: 'comboSource',
     },
     {
       case: 'a combo driving an input missing one of its options',
       targets: [
         { type: 'KSampler', name: 'sampler_name', values: SAMPLERS },
-        { type: 'Other', name: 'sampler', values: ['euler', 'heun'] }
+        { type: 'Other', name: 'sampler', values: ['euler', 'heun'] },
       ],
-      reason: 'comboTargets'
+      reason: 'comboTargets',
     },
     {
       case: 'a saved value its source no longer offers',
       value: 'lcm',
-      reason: 'valueChanged'
+      reason: 'valueChanged',
     },
     {
       case: 'a randomized combo with a filter the legacy node ignored',
       filter: '/^heun$/',
-      reason: 'comboFilter'
-    }
+      reason: 'comboFilter',
+    },
   ])('leaves $case unchanged', ({ reason, ...options }) => {
     const { graph, primitive } = legacyCombo(options)
 

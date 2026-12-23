@@ -1,12 +1,11 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, templateApiFixture)
 
@@ -20,24 +19,26 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.ErrorSystem.AutoReplaceMissingModels': 'Exact name',
-        'Comfy.RightSidePanel.ShowErrorsTab': true
-      }
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+      },
     })
 
     test.beforeEach(async ({ templateApi }) => {
       templateApi.configure(
-        withTemplates([makeTemplate({ name: TEMPLATE, title: TEMPLATE_TITLE })])
+        withTemplates([
+          makeTemplate({ name: TEMPLATE, title: TEMPLATE_TITLE }),
+        ]),
       )
       await templateApi.mock()
       await templateApi.mockWorkflow(
         TEMPLATE,
-        'browser_tests/assets/missing/lora_moved_into_subfolder.json'
+        'browser_tests/assets/missing/lora_moved_into_subfolder.json',
       )
     })
 
     test('shows which installed LoRA a template will use, then uses it', async ({
       comfyPage,
-      templateApi
+      templateApi,
     }) => {
       const detail = comfyPage.templates.detail(TEMPLATE_TITLE)
 
@@ -45,10 +46,10 @@ test.describe(
         await templateApi.load(TEMPLATE)
 
         await expect(
-          detail.getByText('Will use native-lora-e2e/A.safetensors')
+          detail.getByText('Will use native-lora-e2e/A.safetensors'),
         ).toBeVisible()
         await expect(
-          detail.getByText('absent_lora.safetensors', { exact: true })
+          detail.getByText('absent_lora.safetensors', { exact: true }),
         ).toBeVisible()
       })
 
@@ -60,8 +61,8 @@ test.describe(
         await expect(detail).toBeHidden()
         await expect(
           comfyPage.toast.withText(
-            'A.safetensors → native-lora-e2e/A.safetensors'
-          )
+            'A.safetensors → native-lora-e2e/A.safetensors',
+          ),
         ).toBeVisible()
         const widget = await (
           await comfyPage.nodeOps.getNodeRefById(1)
@@ -71,5 +72,5 @@ test.describe(
           .toBe('native-lora-e2e/A.safetensors')
       })
     })
-  }
+  },
 )

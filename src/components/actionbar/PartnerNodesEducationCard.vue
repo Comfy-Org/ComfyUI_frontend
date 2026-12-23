@@ -37,7 +37,7 @@
                 :class="
                   cn(
                     'absolute bottom-2 z-20 size-7 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 hover:text-white',
-                    control.position
+                    control.position,
                   )
                 "
                 :aria-label="control.label"
@@ -125,12 +125,12 @@
                   v-for="column in [
                     {
                       label: t('partnerNodesEducation.openHeader'),
-                      status: row.open
+                      status: row.open,
                     },
                     {
                       label: t('partnerNodesEducation.partnerHeader'),
-                      status: row.partner
-                    }
+                      status: row.partner,
+                    },
                   ]"
                   :key="column.label"
                   class="flex w-15 justify-center"
@@ -169,21 +169,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import VideoCompareSlider from '@comfyorg/design-system/common/VideoCompareSlider'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import VideoCompareSlider from '@comfyorg/design-system/common/VideoCompareSlider'
-import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
 import { usePartnerNodesInGraph } from '@/composables/node/usePartnerNodesInGraph'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
+import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { cn } from '@comfyorg/tailwind-utils'
+import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
 
 interface ComparisonRow {
   key: string
@@ -200,12 +200,12 @@ const comparisonRows: ComparisonRow[] = [
   { key: 'noDownload', open: 'notIncluded', partner: 'included' },
   { key: 'noVram', open: 'notIncluded', partner: 'included' },
   { key: 'offline', open: 'included', partner: 'notIncluded' },
-  { key: 'free', open: 'included', partner: 'notIncluded' }
+  { key: 'free', open: 'included', partner: 'notIncluded' },
 ]
 
 const comparisonStatusClasses = {
   included: 'icon-[lucide--check] text-brand-yellow',
-  notIncluded: 'icon-[lucide--minus] text-muted-foreground'
+  notIncluded: 'icon-[lucide--minus] text-muted-foreground',
 }
 
 const { t } = useI18n()
@@ -220,14 +220,14 @@ const audioControls = computed(() =>
       side: 'open' as const,
       position: 'left-2',
       muteLabel: t('partnerNodesEducation.muteOpen'),
-      unmuteLabel: t('partnerNodesEducation.unmuteOpen')
+      unmuteLabel: t('partnerNodesEducation.unmuteOpen'),
     },
     {
       side: 'partner' as const,
       position: 'right-2',
       muteLabel: t('partnerNodesEducation.mutePartner'),
-      unmuteLabel: t('partnerNodesEducation.unmutePartner')
-    }
+      unmuteLabel: t('partnerNodesEducation.unmutePartner'),
+    },
   ].map((control) => ({
     ...control,
     label:
@@ -237,8 +237,8 @@ const audioControls = computed(() =>
     icon:
       audibleSide.value === control.side
         ? 'icon-[lucide--volume-2]'
-        : 'icon-[lucide--volume-x]'
-  }))
+        : 'icon-[lucide--volume-x]',
+  })),
 )
 
 function toggleAudio(side: 'open' | 'partner') {
@@ -255,19 +255,19 @@ const { showApiNodesSignInDialog } = useAuthDialogs()
 
 function openSignIn() {
   void showApiNodesSignInDialog(
-    partnerNodes.value.map((node) => node.displayName)
+    partnerNodes.value.map((node) => node.displayName),
   )
 }
 
 const isForRequestedWorkflow = computed(
-  () => activeWorkflow.value?.key === requestedForWorkflowKey.value
+  () => activeWorkflow.value?.key === requestedForWorkflowKey.value,
 )
 
 const isVisible = computed(
   () =>
     isCardRequested.value &&
     hasPartnerNodes.value &&
-    isForRequestedWorkflow.value
+    isForRequestedWorkflow.value,
 )
 
 // Retire the one-off request as soon as its workflow is no longer active, so it
@@ -276,6 +276,6 @@ watch(
   () => isCardRequested.value && !isForRequestedWorkflow.value,
   (stale) => {
     if (stale) educationStore.retireCard()
-  }
+  },
 )
 </script>

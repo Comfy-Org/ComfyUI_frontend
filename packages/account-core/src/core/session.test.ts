@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { makeClient } from './__fixtures__/sessionClientFixture'
 import {
@@ -8,25 +8,25 @@ import {
   memoryStorage,
   mintBody,
   okFetch,
-  testUser
+  testUser,
 } from './__fixtures__/sessionFakes'
 import type {
   AccountCredential,
   AccountUser,
   CredentialStorage,
-  SessionErrorCode
+  SessionErrorCode,
 } from './session'
 import {
   SESSION_ERROR_CODES,
   createSessionClient,
   isCredentialFresh,
-  isPermanentSessionError
+  isPermanentSessionError,
 } from './session'
 
 function seedCache(
   storage: CredentialStorage,
   overrides: Partial<AccountCredential> = {},
-  target?: string
+  target?: string,
 ): AccountCredential {
   const credential: AccountCredential = {
     token: 'cached-jwt',
@@ -35,7 +35,7 @@ function seedCache(
     uid: 'uid-1',
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
-    ...overrides
+    ...overrides,
   }
   storage.write(JSON.stringify({ ...credential, target }))
   return credential
@@ -50,16 +50,16 @@ function hangingFetch() {
           return
         }
         init?.signal?.addEventListener('abort', () =>
-          reject(new DOMException('Aborted', 'AbortError'))
+          reject(new DOMException('Aborted', 'AbortError')),
         )
-      })
+      }),
   )
 }
 
 describe('ensureFresh', () => {
   it('mints, caches, and returns the session on the happy path', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      jsonResponse(200, mintBody())
+      jsonResponse(200, mintBody()),
     )
     const { client, storage } = makeClient({ fetchImpl })
 
@@ -93,7 +93,7 @@ describe('ensureFresh', () => {
 
   it.for([
     ['expiring within the margin', 4 * 60 * 1000],
-    ['already expired', -1000]
+    ['already expired', -1000],
   ] as const)('re-mints a session %s', async ([, remaining]) => {
     const fetchImpl = okFetch()
     const { client, storage } = makeClient({ fetchImpl })
@@ -103,7 +103,7 @@ describe('ensureFresh', () => {
 
     expect(fetchImpl).toHaveBeenCalledOnce()
     expect(result?.status === 'ok' && result.session.token).toBe(
-      'workspace-jwt'
+      'workspace-jwt',
     )
   })
 
@@ -116,7 +116,7 @@ describe('ensureFresh', () => {
 
     expect(
       fetchImpl,
-      'a cross-user token reuse is the INV-6 breach'
+      'a cross-user token reuse is the INV-6 breach',
     ).toHaveBeenCalledOnce()
     expect(result?.status === 'ok' && result.session.uid).toBe('uid-1')
   })
@@ -139,37 +139,57 @@ describe('ensureFresh', () => {
       403,
       'ACCESS_DENIED',
       403,
-      { code: 'FORBIDDEN', message: 'x' }
+      { code: 'FORBIDDEN', message: 'x' },
     ],
     [
       'a 403 sso_required',
       403,
       'SSO_REQUIRED',
       403,
-      { code: 'sso_required', message: 'x' }
+      { code: 'sso_required', message: 'x' },
     ],
     [
       'a 401 sso_required',
       401,
       'INVALID_FIREBASE_TOKEN',
       401,
-      { code: 'sso_required', message: 'x' }
+      { code: 'sso_required', message: 'x' },
     ],
     ['a 404', 404, 'WORKSPACE_NOT_FOUND', 404, {}],
-    ['a 5xx', 503, 'TOKEN_EXCHANGE_FAILED', 503, {}]
+    ['a 5xx', 503, 'TOKEN_EXCHANGE_FAILED', 503, {}],
   ] as const)(
     'maps %s to the production error code and caches nothing',
     async ([, status, code, httpStatus, body]) => {
       const { client, storage } = makeClient({
-        fetchImpl: vi.fn<typeof fetch>(async () => jsonResponse(status, body))
+        fetchImpl: vi.fn<typeof fetch>(async () => jsonResponse(status, body)),
       })
 
       const result = await client.ensureFresh(testUser(), {})
 
       expect(result).toEqual({ status: 'error', code, httpStatus })
       expect(storage.raw()).toBeNull()
-    }
+    },
   )
+
+  it('marks a refusal for an account scheduled for deletion', async () => {
+    const { client } = makeClient({
+      fetchImpl: vi.fn<typeof fetch>(async () =>
+        jsonResponse(403, {
+          code: 'FORBIDDEN',
+          message: 'Account has been scheduled for deletion',
+        }),
+      ),
+    })
+
+    const result = await client.ensureFresh(testUser(), {})
+
+    expect(result).toStrictEqual({
+      status: 'error',
+      code: 'ACCESS_DENIED',
+      accountScheduledForDeletion: true,
+      httpStatus: 403,
+    })
+  })
 
   it('carries the organization an sso_required refusal names', async () => {
     const { client } = makeClient({
@@ -177,9 +197,9 @@ describe('ensureFresh', () => {
         jsonResponse(403, {
           code: 'sso_required',
           message: 'x',
-          organization_id: 'org_acme'
-        })
-      )
+          organization_id: 'org_acme',
+        }),
+      ),
     })
 
     const result = await client.ensureFresh(testUser(), {})
@@ -188,7 +208,7 @@ describe('ensureFresh', () => {
       status: 'error',
       code: 'SSO_REQUIRED',
       organizationId: 'org_acme',
-      httpStatus: 403
+      httpStatus: 403,
     })
   })
 
@@ -199,31 +219,31 @@ describe('ensureFresh', () => {
         throw new TypeError('failed to fetch')
       },
       undefined,
-      undefined
+      undefined,
     ],
     [
       'a non-JSON body',
       async () => new Response('<html>', { status: 200 }),
       200,
-      { reason: 'body_unreadable' }
+      { reason: 'body_unreadable' },
     ],
     [
       'an unparseable expires_at',
       async () => jsonResponse(200, mintBody({ expires_at: 'soon' })),
       200,
-      { reason: 'schema_mismatch', detail: 'expires_at' }
+      { reason: 'schema_mismatch', detail: 'expires_at' },
     ],
     [
       'a missing token',
       async () => jsonResponse(200, mintBody({ token: undefined })),
       200,
-      { reason: 'schema_mismatch', detail: 'token' }
+      { reason: 'schema_mismatch', detail: 'token' },
     ],
     [
       'an empty token',
       async () => jsonResponse(200, mintBody({ token: '' })),
       200,
-      { reason: 'empty_token' }
+      { reason: 'empty_token' },
     ],
     [
       'a token already expired on the local clock',
@@ -231,17 +251,17 @@ describe('ensureFresh', () => {
         jsonResponse(
           200,
           mintBody({
-            expires_at: new Date(Date.now() - 3_600_000).toISOString()
-          })
+            expires_at: new Date(Date.now() - 3_600_000).toISOString(),
+          }),
         ),
       200,
-      { reason: 'expired_on_arrival' }
-    ]
+      { reason: 'expired_on_arrival' },
+    ],
   ] as const)(
     'collapses %s into TOKEN_EXCHANGE_FAILED and caches nothing',
     async ([, respond, httpStatus, diagnosis]) => {
       const { client, storage } = makeClient({
-        fetchImpl: vi.fn<typeof fetch>(respond)
+        fetchImpl: vi.fn<typeof fetch>(respond),
       })
 
       const result = await client.ensureFresh(testUser(), {})
@@ -252,22 +272,22 @@ describe('ensureFresh', () => {
       expect(result.httpStatus).toBe(httpStatus)
       expect(
         result.reason,
-        'the 2xx failure reason is what tells a skewed clock from a contract drift'
+        'the 2xx failure reason is what tells a skewed clock from a contract drift',
       ).toBe(diagnosis?.reason)
       if (diagnosis && 'detail' in diagnosis) {
         expect(result.detail).toBe(diagnosis.detail)
       }
       expect(storage.raw()).toBeNull()
-    }
+    },
   )
 
   it('reports how far past expiry a token arrived on the local clock', async () => {
     const now = Date.parse('2026-11-05T12:00:00.000Z')
     const { client } = makeClient({
       fetchImpl: vi.fn<typeof fetch>(async () =>
-        jsonResponse(200, mintBody({ expires_at: '2026-11-05T10:30:00.000Z' }))
+        jsonResponse(200, mintBody({ expires_at: '2026-11-05T10:30:00.000Z' })),
       ),
-      now: () => now
+      now: () => now,
     })
 
     const result = await client.ensureFresh(testUser(), {})
@@ -277,7 +297,7 @@ describe('ensureFresh', () => {
       code: 'TOKEN_EXCHANGE_FAILED',
       httpStatus: 200,
       reason: 'expired_on_arrival',
-      detail: 'expires_in_ms=-5400000'
+      detail: 'expires_in_ms=-5400000',
     })
   })
 
@@ -296,17 +316,17 @@ describe('ensureFresh', () => {
       const localNow = serverNow + 5.5 * 3_600_000
       const { client } = makeClient({
         fetchImpl: mintedAt(serverNow),
-        now: () => localNow
+        now: () => localNow,
       })
 
       const result = await client.ensureFresh(testUser(), {})
 
       expect(
         result,
-        'the hour the server granted is an hour on the local clock'
+        'the hour the server granted is an hour on the local clock',
       ).toMatchObject({
         status: 'ok',
-        session: { expiresAt: localNow + 3_600_000 }
+        session: { expiresAt: localNow + 3_600_000 },
       })
     })
 
@@ -314,14 +334,14 @@ describe('ensureFresh', () => {
       const localNow = serverNow + 2_000
       const { client } = makeClient({
         fetchImpl: mintedAt(serverNow),
-        now: () => localNow
+        now: () => localNow,
       })
 
       const result = await client.ensureFresh(testUser(), {})
 
       expect(result).toMatchObject({
         status: 'ok',
-        session: { expiresAt: Date.parse(serverExpiry) }
+        session: { expiresAt: Date.parse(serverExpiry) },
       })
     })
 
@@ -329,7 +349,7 @@ describe('ensureFresh', () => {
       const localNow = serverNow + 3_600_000
       const { client } = makeClient({
         fetchImpl: mintedAt(serverNow, '2026-11-05T11:00:00.000Z'),
-        now: () => localNow
+        now: () => localNow,
       })
 
       const result = await client.ensureFresh(testUser(), {})
@@ -338,7 +358,7 @@ describe('ensureFresh', () => {
         status: 'error',
         code: 'TOKEN_EXCHANGE_FAILED',
         reason: 'expired_on_arrival',
-        detail: 'expires_in_ms=-3600000,clock_skew_ms=3600000'
+        detail: 'expires_in_ms=-3600000,clock_skew_ms=3600000',
       })
     })
 
@@ -346,17 +366,17 @@ describe('ensureFresh', () => {
       const localNow = serverNow
       const { client } = makeClient({
         fetchImpl: mintedAt(Date.parse('2000-01-01T00:00:00.000Z')),
-        now: () => localNow
+        now: () => localNow,
       })
 
       const result = await client.ensureFresh(testUser(), {})
 
       expect(
         result,
-        'a junk or replayed Date must not push the expiry years ahead'
+        'a junk or replayed Date must not push the expiry years ahead',
       ).toMatchObject({
         status: 'ok',
-        session: { expiresAt: Date.parse(serverExpiry) }
+        session: { expiresAt: Date.parse(serverExpiry) },
       })
     })
 
@@ -364,7 +384,7 @@ describe('ensureFresh', () => {
       let localNow = serverNow + 3_600_000
       let bodyReadStarted!: () => void
       const bodyRead = new Promise<void>(
-        (resolve) => (bodyReadStarted = resolve)
+        (resolve) => (bodyReadStarted = resolve),
       )
       let finishBody!: () => void
       const body = new ReadableStream<Uint8Array>(
@@ -376,17 +396,17 @@ describe('ensureFresh', () => {
                 controller.enqueue(
                   new TextEncoder().encode(
                     JSON.stringify(
-                      mintBody({ expires_at: '2026-11-05T12:00:05.000Z' })
-                    )
-                  )
+                      mintBody({ expires_at: '2026-11-05T12:00:05.000Z' }),
+                    ),
+                  ),
                 )
                 controller.close()
                 resolve()
               }
             })
-          }
+          },
         },
-        { highWaterMark: 0 }
+        { highWaterMark: 0 },
       )
       const fetchImpl = vi.fn<typeof fetch>(
         async () =>
@@ -394,13 +414,13 @@ describe('ensureFresh', () => {
             status: 200,
             headers: {
               'Content-Type': 'application/json',
-              Date: new Date(serverNow).toUTCString()
-            }
-          })
+              Date: new Date(serverNow).toUTCString(),
+            },
+          }),
       )
       const { client, storage } = makeClient({
         fetchImpl,
-        now: () => localNow
+        now: () => localNow,
       })
 
       const pending = client.ensureFresh(testUser(), {})
@@ -411,12 +431,12 @@ describe('ensureFresh', () => {
 
       expect(
         result,
-        'expiry is judged on the clock after the body is read, with the skew sampled at headers'
+        'expiry is judged on the clock after the body is read, with the skew sampled at headers',
       ).toMatchObject({
         status: 'error',
         code: 'TOKEN_EXCHANGE_FAILED',
         reason: 'expired_on_arrival',
-        detail: 'expires_in_ms=-5000,clock_skew_ms=3600000'
+        detail: 'expires_in_ms=-5000,clock_skew_ms=3600000',
       })
       expect(storage.raw()).toBeNull()
     })
@@ -425,7 +445,7 @@ describe('ensureFresh', () => {
   it('shares one in-flight mint between concurrent callers', async () => {
     let release!: (response: Response) => void
     const fetchImpl = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
     const { client } = makeClient({ fetchImpl })
     const user = testUser()
@@ -450,14 +470,14 @@ describe('ensureFresh', () => {
 
   it('aborts a response whose headers arrive but whose body stalls forever', async () => {
     const stalledBody = new ReadableStream<Uint8Array>({
-      start: () => undefined
+      start: () => undefined,
     })
     const fetchImpl = vi.fn<typeof fetch>(
       async () =>
         new Response(stalledBody, {
           status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        })
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
     const { client, storage } = makeClient({ fetchImpl })
 
@@ -465,12 +485,12 @@ describe('ensureFresh', () => {
 
     expect(
       result,
-      'clearing the timeout once headers arrive leaves the body read unbounded and the mint pending forever'
+      'clearing the timeout once headers arrive leaves the body read unbounded and the mint pending forever',
     ).toEqual({
       status: 'error',
       code: 'TOKEN_EXCHANGE_FAILED',
       httpStatus: 200,
-      reason: 'body_aborted'
+      reason: 'body_aborted',
     })
     expect(storage.raw()).toBeNull()
   })
@@ -480,7 +500,7 @@ describe('ensureFresh', () => {
     const { client } = makeClient({ fetchImpl })
     const slowUser: AccountUser = {
       uid: 'uid-1',
-      getIdToken: () => new Promise<string>(() => {})
+      getIdToken: () => new Promise<string>(() => {}),
     }
 
     const result = await client.ensureFresh(slowUser, { timeoutMs: 1 })
@@ -494,13 +514,13 @@ describe('ensureFresh', () => {
     const { client } = makeClient({ fetchImpl: hangingFetch() })
 
     const pending = client.ensureFresh(testUser(), {
-      signal: controller.signal
+      signal: controller.signal,
     })
     controller.abort()
 
     await expect(pending).resolves.toEqual({
       status: 'error',
-      code: 'TOKEN_EXCHANGE_FAILED'
+      code: 'TOKEN_EXCHANGE_FAILED',
     })
   })
 
@@ -509,10 +529,10 @@ describe('ensureFresh', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseFirst = resolve))
+        () => new Promise<Response>((resolve) => (releaseFirst = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'user-2-jwt' }))
+        jsonResponse(200, mintBody({ token: 'user-2-jwt' })),
       )
     const { client } = makeClient({ fetchImpl })
 
@@ -525,7 +545,7 @@ describe('ensureFresh', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(
       b?.status === 'ok' && b.session.uid,
-      'a second user must get their own mint, never the first user’s token'
+      'a second user must get their own mint, never the first user’s token',
     ).toBe('uid-2')
   })
 
@@ -538,7 +558,7 @@ describe('ensureFresh', () => {
     const [, init] = fetchImpl.mock.calls[0]
     expect(
       init?.body,
-      'the workspace mint body must match requestToken: workspace_id or empty'
+      'the workspace mint body must match requestToken: workspace_id or empty',
     ).toBe(JSON.stringify({ workspace_id: 'ws-9' }))
   })
 
@@ -546,19 +566,19 @@ describe('ensureFresh', () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
       jsonResponse(
         200,
-        mintBody({ workspace: { id: 'ws-9', name: 'Team', type: 'team' } })
-      )
+        mintBody({ workspace: { id: 'ws-9', name: 'Team', type: 'team' } }),
+      ),
     )
     const { client, storage } = makeClient({ fetchImpl })
     seedCache(storage)
 
     const result = await client.ensureFresh(testUser(), {
-      workspaceId: 'ws-9'
+      workspaceId: 'ws-9',
     })
 
     expect(
       fetchImpl,
-      'a personal credential authorizes the wrong workspace'
+      'a personal credential authorizes the wrong workspace',
     ).toHaveBeenCalledOnce()
     expect(result?.status === 'ok' && result.session.workspace.id).toBe('ws-9')
   })
@@ -569,11 +589,11 @@ describe('ensureFresh', () => {
     seedCache(
       storage,
       { workspace: { id: 'ws-9', name: 'Team', type: 'team' } },
-      'ws-9'
+      'ws-9',
     )
 
     const result = await client.ensureFresh(testUser(), {
-      workspaceId: 'ws-9'
+      workspaceId: 'ws-9',
     })
 
     expect(fetchImpl).not.toHaveBeenCalled()
@@ -588,11 +608,11 @@ describe('ensureFresh', () => {
 
     expect(result).toMatchObject({
       status: 'error',
-      code: 'WORKSPACE_NOT_FOUND'
+      code: 'WORKSPACE_NOT_FOUND',
     })
     expect(
       fetchImpl,
-      'an empty target must never reach the exchange as a personal mint'
+      'an empty target must never reach the exchange as a personal mint',
     ).not.toHaveBeenCalled()
   })
 
@@ -608,8 +628,8 @@ describe('ensureFresh', () => {
             200,
             mintBody({
               token: 'team-jwt',
-              workspace: { id: 'ws-9', name: 'Team', type: 'team' }
-            })
+              workspace: { id: 'ws-9', name: 'Team', type: 'team' },
+            }),
           )
         : jsonResponse(200, mintBody({ token: 'personal-jwt' }))
     })
@@ -617,13 +637,13 @@ describe('ensureFresh', () => {
     seedCache(
       storage,
       { workspace: { id: 'ws-9', name: 'Team', type: 'team' } },
-      'ws-9'
+      'ws-9',
     )
 
     const stored = await client.ensureFresh(testUser())
     expect(
       fetchImpl,
-      'a stored team credential must not answer a personal read; the next scheduled refresh would re-mint it as personal'
+      'a stored team credential must not answer a personal read; the next scheduled refresh would re-mint it as personal',
     ).toHaveBeenCalledOnce()
     expect(stored?.status === 'ok' && stored.session.token).toBe('personal-jwt')
 
@@ -633,7 +653,7 @@ describe('ensureFresh', () => {
     await client.ensureFresh(testUser())
     expect(
       fetchImpl,
-      'the in-memory tier follows the same rule'
+      'the in-memory tier follows the same rule',
     ).toHaveBeenCalledTimes(3)
   })
 
@@ -642,9 +662,9 @@ describe('ensureFresh', () => {
       jsonResponse(
         200,
         mintBody({
-          workspace: { id: 'ws-other', name: 'Other', type: 'team' }
-        })
-      )
+          workspace: { id: 'ws-other', name: 'Other', type: 'team' },
+        }),
+      ),
     )
     const { client, storage } = makeClient({ fetchImpl })
 
@@ -654,7 +674,7 @@ describe('ensureFresh', () => {
     expect(client.getToken()).toBeUndefined()
     expect(
       storage.raw(),
-      'a wrong-scope success must not become durable'
+      'a wrong-scope success must not become durable',
     ).toBeNull()
   })
 
@@ -663,13 +683,13 @@ describe('ensureFresh', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseFirst = resolve))
+        () => new Promise<Response>((resolve) => (releaseFirst = resolve)),
       )
       .mockImplementationOnce(async () =>
         jsonResponse(
           200,
-          mintBody({ workspace: { id: 'ws-9', name: 'Team', type: 'team' } })
-        )
+          mintBody({ workspace: { id: 'ws-9', name: 'Team', type: 'team' } }),
+        ),
       )
     const { client } = makeClient({ fetchImpl })
     const user = testUser()
@@ -683,7 +703,7 @@ describe('ensureFresh', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(
       teamResult?.status === 'ok' && teamResult.session.workspace.id,
-      'a workspace mint joining a personal mint would hand back the wrong scope'
+      'a workspace mint joining a personal mint would hand back the wrong scope',
     ).toBe('ws-9')
   })
 
@@ -692,21 +712,21 @@ describe('ensureFresh', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releasePersonal = resolve))
+        () => new Promise<Response>((resolve) => (releasePersonal = resolve)),
       )
       .mockImplementationOnce(async () =>
         jsonResponse(
           200,
           mintBody({
             token: 'team-jwt',
-            workspace: { id: 'ws-9', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-9', name: 'Team', type: 'team' },
+          }),
+        ),
       )
     const identity = manualIdentity()
     const { client, storage } = makeClient(
       { fetchImpl, autoMint: false },
-      identity.port
+      identity.port,
     )
     const user = testUser()
     identity.fire(user)
@@ -721,15 +741,15 @@ describe('ensureFresh', () => {
 
     expect(
       client.getToken(),
-      'a slower personal mint resolving after a workspace switch must not silently revert it'
+      'a slower personal mint resolving after a workspace switch must not silently revert it',
     ).toBe('team-jwt')
     expect(
       JSON.parse(storage.raw() ?? 'null'),
-      'storage must hold the winning team credential; a reload served the stale personal one before'
+      'storage must hold the winning team credential; a reload served the stale personal one before',
     ).toMatchObject({ token: 'team-jwt', target: 'ws-9' })
     expect(
       superseded,
-      'a superseded mint resolves undefined, like one outlived by an identity change'
+      'a superseded mint resolves undefined, like one outlived by an identity change',
     ).toBeUndefined()
   })
 
@@ -738,10 +758,10 @@ describe('ensureFresh', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseSlow = resolve))
+        () => new Promise<Response>((resolve) => (releaseSlow = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'newer-jwt' }))
+        jsonResponse(200, mintBody({ token: 'newer-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl, autoMint: false }, identity.port)
@@ -758,7 +778,7 @@ describe('ensureFresh', () => {
 
     expect(
       superseded?.status === 'ok' && superseded.session.token,
-      'the caller asked for a session this target already has; losing the mint race is not a failure'
+      'the caller asked for a session this target already has; losing the mint race is not a failure',
     ).toBe('newer-jwt')
     expect(client.getToken()).toBe('newer-jwt')
   })
@@ -766,7 +786,7 @@ describe('ensureFresh', () => {
   it('resolves an expired-cache read with the NEW token when the mint lands after the call', async () => {
     let release!: (response: Response) => void
     const fetchImpl = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
     const { client, storage } = makeClient({ fetchImpl })
     seedCache(storage, { expiresAt: Date.now() - 1000, token: 'expired-jwt' })
@@ -778,7 +798,7 @@ describe('ensureFresh', () => {
 
     expect(
       result?.status === 'ok' && result.session.token,
-      'the run path must carry the minted token, never the expired one (AUTH-CREDENTIALS-0011)'
+      'the run path must carry the minted token, never the expired one (AUTH-CREDENTIALS-cloud-credential-lifecycle-invariants)',
     ).toBe('workspace-jwt')
   })
 })
@@ -793,7 +813,7 @@ describe('remint', () => {
 
     expect(fetchImpl).toHaveBeenCalledOnce()
     expect(result?.status === 'ok' && result.session.token).toBe(
-      'workspace-jwt'
+      'workspace-jwt',
     )
   })
 
@@ -802,10 +822,10 @@ describe('remint', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseFirst = resolve))
+        () => new Promise<Response>((resolve) => (releaseFirst = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'forced-jwt' }))
+        jsonResponse(200, mintBody({ token: 'forced-jwt' })),
       )
     const { client } = makeClient({ fetchImpl })
     const user = testUser()
@@ -819,7 +839,7 @@ describe('remint', () => {
     await ensure
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(forcedResult?.status === 'ok' && forcedResult.session.token).toBe(
-      'forced-jwt'
+      'forced-jwt',
     )
   })
 
@@ -829,10 +849,10 @@ describe('remint', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseFirst = resolve))
+        () => new Promise<Response>((resolve) => (releaseFirst = resolve)),
       )
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseForced = resolve))
+        () => new Promise<Response>((resolve) => (releaseForced = resolve)),
       )
     const { client } = makeClient({ fetchImpl })
     const user = testUser()
@@ -856,10 +876,10 @@ describe('remint', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseOrdinary = resolve))
+        () => new Promise<Response>((resolve) => (releaseOrdinary = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'forced-jwt' }))
+        jsonResponse(200, mintBody({ token: 'forced-jwt' })),
       )
     const identity = manualIdentity()
     const { client, storage } = makeClient({ fetchImpl }, identity.port)
@@ -868,7 +888,7 @@ describe('remint', () => {
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce())
     const forcedResult = await client.remint()
     expect(forcedResult?.status === 'ok' && forcedResult.session.token).toBe(
-      'forced-jwt'
+      'forced-jwt',
     )
     expect(client.getToken()).toBe('forced-jwt')
 
@@ -877,11 +897,11 @@ describe('remint', () => {
 
     expect(
       client.getToken(),
-      'the older ordinary mint lost the race and must not republish its stale token'
+      'the older ordinary mint lost the race and must not republish its stale token',
     ).toBe('forced-jwt')
     expect(
       JSON.parse(storage.read() ?? '{}').token,
-      'nor persist it over the winning remint'
+      'nor persist it over the winning remint',
     ).toBe('forced-jwt')
   })
 })
@@ -891,7 +911,7 @@ describe('clearStoredCredential', () => {
     const identity = manualIdentity()
     const { client, storage } = makeClient(
       { fetchImpl: okFetch() },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => expect(client.getToken()).toBe('workspace-jwt'))
@@ -901,7 +921,7 @@ describe('clearStoredCredential', () => {
     expect(storage.raw()).toBeNull()
     expect(
       client.getToken(),
-      'storage is the reload cache, not the session; ending the session is invalidate() or dispose()'
+      'storage is the reload cache, not the session; ending the session is invalidate() or dispose()',
     ).toBe('workspace-jwt')
   })
 })
@@ -912,10 +932,10 @@ describe('invalidate() and an in-flight mint', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseFirst = resolve))
+        () => new Promise<Response>((resolve) => (releaseFirst = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' }))
+        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -930,7 +950,7 @@ describe('invalidate() and an in-flight mint', () => {
 
     expect(
       (await after)?.status === 'ok' && client.getToken(),
-      'the discarded scope must not be served to a caller that came after the invalidation'
+      'the discarded scope must not be served to a caller that came after the invalidation',
     ).toBe('post-invalidate-jwt')
   })
 
@@ -939,10 +959,10 @@ describe('invalidate() and an in-flight mint', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseOld = resolve))
+        () => new Promise<Response>((resolve) => (releaseOld = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'new-jwt' }))
+        jsonResponse(200, mintBody({ token: 'new-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -953,8 +973,8 @@ describe('invalidate() and an in-flight mint', () => {
     await vi.waitFor(() =>
       expect(
         fetchImpl,
-        'a same-uid re-auth must mint for itself, never adopt the prior in-flight mint'
-      ).toHaveBeenCalledTimes(2)
+        'a same-uid re-auth must mint for itself, never adopt the prior in-flight mint',
+      ).toHaveBeenCalledTimes(2),
     )
     await vi.waitFor(() => expect(client.getToken()).toBe('new-jwt'))
 
@@ -963,7 +983,7 @@ describe('invalidate() and an in-flight mint', () => {
 
     expect(
       client.getToken(),
-      'the pre-re-auth mint is from the prior identity event and must never win'
+      'the pre-re-auth mint is from the prior identity event and must never win',
     ).toBe('new-jwt')
   })
 })
@@ -982,10 +1002,10 @@ describe('storage outage', () => {
           write: () => {
             throw new Error('blocked')
           },
-          clear: () => undefined
-        }
+          clear: () => undefined,
+        },
       },
-      identity.port
+      identity.port,
     )
     const user = testUser()
     identity.fire(user)
@@ -996,7 +1016,7 @@ describe('storage outage', () => {
 
     expect(
       fetchImpl,
-      'a storage outage must degrade persistence only, never request volume'
+      'a storage outage must degrade persistence only, never request volume',
     ).toHaveBeenCalledOnce()
   })
 })
@@ -1008,7 +1028,7 @@ describe('stored credential reads', () => {
     const identity = manualIdentity()
     const { client } = makeClient(
       { fetchImpl: okFetch(), storage, autoMint: false },
-      identity.port
+      identity.port,
     )
     const user = testUser()
     identity.fire(user)
@@ -1019,7 +1039,7 @@ describe('stored credential reads', () => {
 
     expect(
       read,
-      'a fresh live credential must not cost a storage read, parse and schema check on every call'
+      'a fresh live credential must not cost a storage read, parse and schema check on every call',
     ).not.toHaveBeenCalled()
   })
 })
@@ -1033,13 +1053,13 @@ describe('stale storage', () => {
       write: () => {
         throw new Error('quota')
       },
-      clear: storage.clear
+      clear: storage.clear,
     }
     const fetchImpl = okFetch('fresh-jwt')
     const identity = manualIdentity()
     const { client } = makeClient(
       { fetchImpl, storage: failingWrites },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser('uid-1'))
     await vi.waitFor(() => expect(client.getToken()).toBe('fresh-jwt'))
@@ -1049,7 +1069,7 @@ describe('stale storage', () => {
 
     expect(
       fetchImpl,
-      'a readable-but-stale record must not shadow the live credential and re-mint on every read'
+      'a readable-but-stale record must not shadow the live credential and re-mint on every read',
     ).toHaveBeenCalledOnce()
   })
 
@@ -1063,13 +1083,13 @@ describe('stale storage', () => {
 
     seedCache(storage, {
       token: 'old-jwt',
-      expiresAt: Date.now() + 30 * 60 * 1000
+      expiresAt: Date.now() + 30 * 60 * 1000,
     })
     await client.ensureFresh()
 
     expect(
       client.getToken(),
-      'a fresh-but-older stored write must not downgrade the live, newer credential'
+      'a fresh-but-older stored write must not downgrade the live, newer credential',
     ).toBe('new-jwt')
     expect(JSON.parse(storage.read() ?? '{}').token).toBe('new-jwt')
   })
@@ -1083,9 +1103,9 @@ describe('stale storage', () => {
         200,
         mintBody({
           token: 'live-jwt',
-          expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
-        })
-      )
+          expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        }),
+      ),
     )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl, storage }, identity.port)
@@ -1094,13 +1114,13 @@ describe('stale storage', () => {
 
     seedCache(storage, {
       token: 'stale-jwt',
-      expiresAt: Date.now() + 90 * 60 * 1000
+      expiresAt: Date.now() + 90 * 60 * 1000,
     })
     await client.ensureFresh()
 
     expect(
       client.getToken(),
-      'a longer-lived stored record must not override the authoritative live credential'
+      'a longer-lived stored record must not override the authoritative live credential',
     ).toBe('live-jwt')
     expect(JSON.parse(storage.read() ?? '{}').token).toBe('live-jwt')
   })
@@ -1109,7 +1129,7 @@ describe('stale storage', () => {
 describe('exchange response contract', () => {
   it('rejects an expires_at outside the generated RFC 3339 form as an exchange failure', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      jsonResponse(200, mintBody({ expires_at: '2026-09-10T12:00:00+05:30' }))
+      jsonResponse(200, mintBody({ expires_at: '2026-09-10T12:00:00+05:30' })),
     )
     const { client } = makeClient({ fetchImpl })
 
@@ -1118,7 +1138,7 @@ describe('exchange response contract', () => {
       code: 'TOKEN_EXCHANGE_FAILED',
       httpStatus: 200,
       reason: 'schema_mismatch',
-      detail: 'expires_at'
+      detail: 'expires_at',
     })
   })
 })
@@ -1127,15 +1147,15 @@ describe('exchange boundary rejections', () => {
   it('refuses a 200 whose token is empty', async () => {
     const { client } = makeClient({
       fetchImpl: vi.fn<typeof fetch>(async () =>
-        jsonResponse(200, mintBody({ token: '' }))
-      )
+        jsonResponse(200, mintBody({ token: '' })),
+      ),
     })
 
     const result = await client.ensureFresh(testUser())
 
     expect(result).toMatchObject({
       status: 'error',
-      code: 'TOKEN_EXCHANGE_FAILED'
+      code: 'TOKEN_EXCHANGE_FAILED',
     })
     expect(client.getToken()).toBeUndefined()
   })
@@ -1145,16 +1165,16 @@ describe('exchange boundary rejections', () => {
       fetchImpl: vi.fn<typeof fetch>(async () =>
         jsonResponse(
           200,
-          mintBody({ expires_at: new Date(Date.now() - 60_000).toISOString() })
-        )
-      )
+          mintBody({ expires_at: new Date(Date.now() - 60_000).toISOString() }),
+        ),
+      ),
     })
 
     const result = await client.ensureFresh(testUser())
 
     expect(
       result,
-      'a token dead on arrival can never authorize anything'
+      'a token dead on arrival can never authorize anything',
     ).toMatchObject({ status: 'error', code: 'TOKEN_EXCHANGE_FAILED' })
     expect(client.getToken()).toBeUndefined()
   })
@@ -1166,10 +1186,10 @@ describe('identity epoch commits', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (releaseOld = resolve))
+        () => new Promise<Response>((resolve) => (releaseOld = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'new-jwt' }))
+        jsonResponse(200, mintBody({ token: 'new-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -1181,8 +1201,8 @@ describe('identity epoch commits', () => {
     await vi.waitFor(() =>
       expect(
         fetchImpl,
-        'a sign-in after a sign-out must mint for itself, never join the pre-sign-out request'
-      ).toHaveBeenCalledTimes(2)
+        'a sign-in after a sign-out must mint for itself, never join the pre-sign-out request',
+      ).toHaveBeenCalledTimes(2),
     )
     await vi.waitFor(() => expect(client.getToken()).toBe('new-jwt'))
 
@@ -1191,7 +1211,7 @@ describe('identity epoch commits', () => {
 
     expect(
       client.getToken(),
-      'the old fetch was minted from the signed-out identity and must never become the new session'
+      'the old fetch was minted from the signed-out identity and must never become the new session',
     ).toBe('new-jwt')
   })
 })
@@ -1202,7 +1222,7 @@ describe('identity delivery', () => {
     const { client } = makeClient({ fetchImpl: okFetch() }, identity.port)
     expect(
       client.getSnapshot().phase,
-      'constructed is not delivered; Firebase has not answered yet'
+      'constructed is not delivered; Firebase has not answered yet',
     ).toBe('pending')
 
     identity.fire(null)
@@ -1217,7 +1237,7 @@ describe('joined mint cancellation', () => {
   it('releases a joiner on its own signal without cancelling the shared mint', async () => {
     let release!: (response: Response) => void
     const fetchImpl = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
     const { client } = makeClient({ fetchImpl })
     const user = testUser()
@@ -1230,7 +1250,7 @@ describe('joined mint cancellation', () => {
 
     expect(await joiner).toEqual({
       status: 'error',
-      code: 'TOKEN_EXCHANGE_FAILED'
+      code: 'TOKEN_EXCHANGE_FAILED',
     })
     release(jsonResponse(200, mintBody()))
     expect((await first)?.status).toBe('ok')
@@ -1245,7 +1265,7 @@ describe('isCredentialFresh', () => {
       expiresAt: 1_000_000,
       uid: 'uid-1',
       workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-      role: 'owner'
+      role: 'owner',
     }
     expect(isCredentialFresh(session, 1_000_000 - 5 * 60 * 1000)).toBe(false)
     expect(isCredentialFresh(session, 1_000_000 - 5 * 60 * 1000 - 1)).toBe(true)
@@ -1258,12 +1278,12 @@ describe('isPermanentSessionError', () => {
     ['INVALID_FIREBASE_TOKEN', true],
     ['ACCESS_DENIED', true],
     ['WORKSPACE_NOT_FOUND', true],
-    ['TOKEN_EXCHANGE_FAILED', false]
+    ['TOKEN_EXCHANGE_FAILED', false],
   ] as const satisfies readonly (readonly [SessionErrorCode, boolean])[])(
     'classifies %s like the production store',
     ([code, permanent]) => {
       expect(isPermanentSessionError(code)).toBe(permanent)
-    }
+    },
   )
 })
 
@@ -1274,9 +1294,9 @@ describe('identity token failures', () => {
       uid: 'uid-1',
       getIdToken: async () => {
         throw Object.assign(new Error('no identity'), {
-          code: 'NOT_AUTHENTICATED'
+          code: 'NOT_AUTHENTICATED',
         })
-      }
+      },
     }
 
     const result = await client.ensureFresh(user, {})
@@ -1290,7 +1310,7 @@ describe('identity token failures', () => {
       uid: 'uid-1',
       getIdToken: async () => {
         throw new Error('identity provider re-initializing')
-      }
+      },
     }
 
     const result = await client.ensureFresh(user, {})
@@ -1309,7 +1329,7 @@ describe('construction without auto-mint', () => {
     identity.fire(user)
     expect(
       user.getIdToken,
-      'a host that mints explicitly must not get a second mint per identity event'
+      'a host that mints explicitly must not get a second mint per identity event',
     ).not.toHaveBeenCalled()
     expect(client.getSnapshot().phase).toBe('minting')
 
@@ -1329,10 +1349,10 @@ describe('host-driven invalidation', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => jsonResponse(200, mintBody()))
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (release = resolve))
+        () => new Promise<Response>((resolve) => (release = resolve)),
       )
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' }))
+        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -1346,7 +1366,7 @@ describe('host-driven invalidation', () => {
 
     expect(
       client.getToken(),
-      'a host failing closed must never serve the previous scope mid-switch'
+      'a host failing closed must never serve the previous scope mid-switch',
     ).toBeUndefined()
     release(jsonResponse(200, mintBody({ token: 'stale-jwt' })))
     expect(await inFlight).toBeUndefined()
@@ -1355,7 +1375,7 @@ describe('host-driven invalidation', () => {
     const after = await client.remint(user, {})
     expect(
       after?.status === 'ok' && after.session.token,
-      'the attachment survives invalidation, so a targeted re-mint commits normally'
+      'the attachment survives invalidation, so a targeted re-mint commits normally',
     ).toBe('post-invalidate-jwt')
   })
 
@@ -1363,7 +1383,7 @@ describe('host-driven invalidation', () => {
     const identity = manualIdentity()
     const { client, storage } = makeClient(
       { fetchImpl: okFetch() },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => expect(client.getToken()).toBe('workspace-jwt'))
@@ -1373,7 +1393,7 @@ describe('host-driven invalidation', () => {
 
     expect(
       storage.raw(),
-      'ensureCore reads storage before memory, so a revoked credential left cached is served straight back'
+      'ensureCore reads storage before memory, so a revoked credential left cached is served straight back',
     ).toBeNull()
   })
 
@@ -1382,7 +1402,7 @@ describe('host-driven invalidation', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => jsonResponse(200, mintBody()))
       .mockImplementationOnce(async () =>
-        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' }))
+        jsonResponse(200, mintBody({ token: 'post-invalidate-jwt' })),
       )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -1396,14 +1416,14 @@ describe('host-driven invalidation', () => {
     expect(snapshot.phase).toBe('minting')
     expect(
       snapshot.user?.uid,
-      'a real port never re-delivers an unchanged user, so nulling it here would leave the client signed-out for good'
+      'a real port never re-delivers an unchanged user, so nulling it here would leave the client signed-out for good',
     ).toBe(user.uid)
     expect(client.getToken()).toBeUndefined()
 
     const after = await client.ensureFresh()
     expect(
       after?.status === 'ok' && after.session.token,
-      'an implicit-user mint after invalidation must commit for the still attached user'
+      'an implicit-user mint after invalidation must commit for the still attached user',
     ).toBe('post-invalidate-jwt')
     expect(client.getToken()).toBe('post-invalidate-jwt')
   })
@@ -1411,7 +1431,7 @@ describe('host-driven invalidation', () => {
   it('a mint outliving invalidation must not write the credential cache', async () => {
     let release!: (response: Response) => void
     const fetchImpl = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
     const identity = manualIdentity()
     const { client, storage } = makeClient({ fetchImpl }, identity.port)
@@ -1427,7 +1447,7 @@ describe('host-driven invalidation', () => {
     expect(client.getToken()).toBeUndefined()
     expect(
       storage.raw(),
-      'a storage-backed host would resurrect the invalidated credential on the next reload'
+      'a storage-backed host would resurrect the invalidated credential on the next reload',
     ).toBeNull()
   })
 })
@@ -1447,21 +1467,21 @@ describe('transient-failure credential preservation', () => {
     await vi.waitFor(() => expect(client.getToken()).toBe('workspace-jwt'))
 
     const transient = await client.remint(user, {
-      preserveCredentialOnTransientFailure: true
+      preserveCredentialOnTransientFailure: true,
     })
     expect(transient?.status).toBe('error')
     expect(
       client.getToken(),
-      'a transient re-mint failure must not destroy a still-valid credential'
+      'a transient re-mint failure must not destroy a still-valid credential',
     ).toBe('workspace-jwt')
 
     const permanent = await client.remint(user, {
-      preserveCredentialOnTransientFailure: true
+      preserveCredentialOnTransientFailure: true,
     })
     expect(permanent?.status).toBe('error')
     expect(
       client.getToken(),
-      'preservation is transient-only; a permanent failure still commits'
+      'preservation is transient-only; a permanent failure still commits',
     ).toBeUndefined()
   })
 })
@@ -1470,7 +1490,7 @@ describe('re-mint observability', () => {
   it('publishes a fresh authenticated snapshot on every re-mint', async () => {
     let minted = 0
     const fetchImpl = vi.fn<typeof fetch>(async () =>
-      jsonResponse(200, mintBody({ token: `jwt-${(minted += 1)}` }))
+      jsonResponse(200, mintBody({ token: `jwt-${(minted += 1)}` })),
     )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -1487,7 +1507,7 @@ describe('re-mint observability', () => {
 
     expect(
       seenTokens,
-      'a host hook rotating cookies on re-mint needs a guaranteed snapshot per new token'
+      'a host hook rotating cookies on re-mint needs a guaranteed snapshot per new token',
     ).toEqual(['jwt-1', 'jwt-2'])
   })
 })
@@ -1497,9 +1517,9 @@ describe('sign-in state ownership', () => {
     const identity = manualIdentity()
     const { client } = makeClient(
       {
-        fetchImpl: vi.fn<typeof fetch>(async () => jsonResponse(503, {}))
+        fetchImpl: vi.fn<typeof fetch>(async () => jsonResponse(503, {})),
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1508,11 +1528,11 @@ describe('sign-in state ownership', () => {
       expect(client.getSnapshot().phase).toBe('error')
     })
     const snapshot = client.getSnapshot()
-    if (snapshot.phase !== 'error') throw new Error('unreachable')
+    assert(snapshot.phase === 'error', 'unreachable')
     expect(snapshot.failure).toEqual({
       status: 'error',
       code: 'TOKEN_EXCHANGE_FAILED',
-      httpStatus: 503
+      httpStatus: 503,
     })
   })
 
@@ -1520,7 +1540,7 @@ describe('sign-in state ownership', () => {
     const identity = manualIdentity()
     const { client, storage } = makeClient(
       { fetchImpl: okFetch() },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1547,7 +1567,7 @@ describe('sign-in state ownership', () => {
     const identity = manualIdentity()
     const { client } = makeClient(
       { fetchImpl: okFetch('jwt-sync') },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1563,7 +1583,7 @@ describe('sign-in state ownership', () => {
   it('invalidates an explicit-user mint that resolves after external sign-out', async () => {
     let release!: (response: Response) => void
     const fetchImpl = vi.fn<typeof fetch>(
-      () => new Promise<Response>((resolve) => (release = resolve))
+      () => new Promise<Response>((resolve) => (release = resolve)),
     )
     const identity = manualIdentity()
     const { client } = makeClient({ fetchImpl }, identity.port)
@@ -1577,7 +1597,7 @@ describe('sign-in state ownership', () => {
 
     expect(
       await explicit,
-      'resolving ok after sign-out is the AUTH-CREDENTIALS-0011 violation'
+      'resolving ok after sign-out is the AUTH-CREDENTIALS-cloud-credential-lifecycle-invariants violation',
     ).toBeUndefined()
     expect(client.getSnapshot().phase).toBe('signed-out')
     expect(client.getToken()).toBeUndefined()
@@ -1587,14 +1607,14 @@ describe('sign-in state ownership', () => {
     const identity = manualIdentity()
     const { client } = makeClient(
       { fetchImpl: okFetch('popup-jwt') },
-      identity.port
+      identity.port,
     )
 
     const result = await client.ensureFresh(testUser(), {})
 
     expect(
       result?.status === 'ok' && result.session.token,
-      'the popup path mints before the identity listener first fires'
+      'the popup path mints before the identity listener first fires',
     ).toBe('popup-jwt')
   })
 
@@ -1609,7 +1629,7 @@ describe('sign-in state ownership', () => {
     expect(result?.status).toBe('ok')
     expect(
       client.getSnapshot().phase,
-      'the snapshot user belongs to the identity port, which has not fired yet'
+      'the snapshot user belongs to the identity port, which has not fired yet',
     ).toBe('pending')
     expect(client.getToken()).toBeUndefined()
 
@@ -1621,7 +1641,7 @@ describe('sign-in state ownership', () => {
     expect(client.getToken()).toBe('popup-jwt')
     expect(
       fetchImpl,
-      'the listener settles from the cached popup credential, not a second mint'
+      'the listener settles from the cached popup credential, not a second mint',
     ).toHaveBeenCalledOnce()
   })
 })
@@ -1633,7 +1653,7 @@ describe('storage writes after identity changes', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => jsonResponse(200, mintBody()))
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (release = resolve))
+        () => new Promise<Response>((resolve) => (release = resolve)),
       )
     const identity = manualIdentity()
     const { client, storage } = makeClient({ fetchImpl }, identity.port)
@@ -1650,7 +1670,7 @@ describe('storage writes after identity changes', () => {
     expect(await late).toBeUndefined()
     expect(
       storage.raw(),
-      'the in-memory guard is not enough; a late mint must not resurrect a signed-out session in storage'
+      'the in-memory guard is not enough; a late mint must not resurrect a signed-out session in storage',
     ).toBeNull()
   })
 
@@ -1660,7 +1680,7 @@ describe('storage writes after identity changes', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => jsonResponse(200, mintBody()))
       .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (release = resolve))
+        () => new Promise<Response>((resolve) => (release = resolve)),
       )
     const identity = manualIdentity()
     const { client, storage } = makeClient({ fetchImpl }, identity.port)
@@ -1677,7 +1697,7 @@ describe('storage writes after identity changes', () => {
 
     expect(
       storage.raw(),
-      'a mint that outlives its attachment must not repopulate the cache the host cleared'
+      'a mint that outlives its attachment must not repopulate the cache the host cleared',
     ).toBeNull()
   })
 })
@@ -1693,8 +1713,8 @@ describe('storage resilience', () => {
           throw new Error('storage unavailable')
         },
         write: () => undefined,
-        clear: () => undefined
-      }
+        clear: () => undefined,
+      },
     })
 
     const result = await client.ensureFresh(testUser(), {})
@@ -1712,15 +1732,15 @@ describe('storage resilience', () => {
         write: () => {
           throw new Error('quota exceeded')
         },
-        clear: () => undefined
-      }
+        clear: () => undefined,
+      },
     })
 
     const result = await client.ensureFresh(testUser(), {})
 
     expect(
       result?.status,
-      'a failed cache write must not fail an already-fetched mint'
+      'a failed cache write must not fail an already-fetched mint',
     ).toBe('ok')
   })
 
@@ -1735,10 +1755,10 @@ describe('storage resilience', () => {
           write: () => undefined,
           clear: () => {
             throw new Error('storage unavailable')
-          }
-        }
+          },
+        },
       },
-      identity.port
+      identity.port,
     )
 
     identity.fire(testUser())
@@ -1759,14 +1779,14 @@ describe('getToken freshness', () => {
         200,
         mintBody({
           token: 'short-jwt',
-          expires_at: new Date(clock + 90 * 60 * 1000).toISOString()
-        })
-      )
+          expires_at: new Date(clock + 90 * 60 * 1000).toISOString(),
+        }),
+      ),
     )
     const identity = manualIdentity()
     const { client } = makeClient(
       { fetchImpl, now: () => clock, autoMint: false },
-      identity.port
+      identity.port,
     )
     const user = testUser()
     identity.fire(user)
@@ -1774,14 +1794,14 @@ describe('getToken freshness', () => {
     await client.ensureFresh(user, {})
     expect(
       client.getToken(),
-      'a still-valid token is served to synchronous consumers'
+      'a still-valid token is served to synchronous consumers',
     ).toBe('short-jwt')
 
     clock += 90 * 60 * 1000 + 1
 
     expect(
       client.getToken(),
-      'timer throttling must never let getToken expose a bearer past its expiry'
+      'timer throttling must never let getToken expose a bearer past its expiry',
     ).toBeUndefined()
   })
 })
@@ -1796,7 +1816,7 @@ describe('cached credential validation', () => {
 
     expect(
       fetchImpl,
-      'an empty stored token is not a credential and must not suppress the mint'
+      'an empty stored token is not a credential and must not suppress the mint',
     ).toHaveBeenCalledOnce()
     expect(result?.status === 'ok' && result.session.token).toBe('minted-jwt')
   })
@@ -1813,12 +1833,12 @@ describe('settled sign-out blocks an explicit remint', () => {
 
     expect(
       result,
-      'a settled null identity is nobody signed in; an explicit mint must not commit past it'
+      'a settled null identity is nobody signed in; an explicit mint must not commit past it',
     ).toBeUndefined()
     expect(client.getToken()).toBeUndefined()
     expect(
       storage.raw(),
-      'a stale explicit remint must never persist a JWT after a settled sign-out'
+      'a stale explicit remint must never persist a JWT after a settled sign-out',
     ).toBeNull()
   })
 })
@@ -1845,7 +1865,7 @@ describe('subscribe', () => {
 
     expect(
       flaky,
-      'a listener removed for throwing on replay is never called by a later commit'
+      'a listener removed for throwing on replay is never called by a later commit',
     ).toHaveBeenCalledTimes(1)
   })
 })

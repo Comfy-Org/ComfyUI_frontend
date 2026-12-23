@@ -41,6 +41,7 @@
       "label": "Automatisches Aufladen aktivieren",
       "limit": "Monatliches Limit",
       "limitHint": "Der höchste hier einstellbare Wert: {max} pro Monat.",
+      "limitIncludesTax": "Ihr monatliches Limit umfasst die Steuer. Sie erhalten Credits für den Preis vor Steuern.",
       "limitOff": "Bis zu {max} pro Monat, das Maximum. Aktivieren Sie dies, um ein niedrigeres Limit festzulegen.",
       "manage": "Verwalten",
       "target": "Aufladen bis",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "Ihre Credits wurden hinzugefügt. Richten Sie das automatische Aufladen unter „Abrechnung“ ein, um es erneut zu versuchen.",
+      "consentChanged": "Ihre Credits wurden hinzugefügt. Wir haben das automatische Aufladen nicht aktiviert, weil sich die Einstellungen, die Karte oder das Ausgabenlimit während des Bezahlvorgangs geändert haben.",
       "title": "Automatisches Aufladen wurde nicht aktiviert"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "Es wurde nichts belastet. Versuchen Sie es erneut.",
+      "enrollment": "Es wurde nichts berechnet. Versuchen Sie es erneut oder deaktivieren Sie die automatische Aufladung, um nur Guthaben zu kaufen.",
       "title": "Checkout konnte nicht geöffnet werden"
     },
     "choosePlan": "Plan auswählen",
@@ -109,12 +112,20 @@
       "amount": "Betrag",
       "body": "Credits werden diesem Workspace hinzugefügt, sobald Ihre Zahlung eingegangen ist.",
       "credits": "Credits",
+      "estimatedTax": "Voraussichtliche Steuer",
       "reopen": "Checkout erneut öffnen",
+      "subtotal": "Zwischensumme",
+      "taxNote": "Die Steuer hängt von Ihrer Rechnungsadresse ab. Stripe zeigt Ihnen den genauen Betrag, bevor Sie bezahlen.",
+      "taxShownOnStripe": "Bei Stripe angezeigt",
       "title": "Checkout wurde in einem neuen Tab geöffnet",
-      "titleBrowser": "Checkout wurde in Ihrem Browser geöffnet"
+      "titleBrowser": "Checkout wurde in Ihrem Browser geöffnet",
+      "topUpCredits": "Guthaben aufladen",
+      "totalDue": "Fälliger Gesamtbetrag",
+      "totalPlusTax": "{amount} + Steuer"
     },
     "opening": "Wird geöffnet …",
     "paidAtCheckout": "{amount}, beim Checkout bezahlt",
+    "paymentUnverified": "Diese Zahlung konnte nicht bestätigt werden. Überprüfen Sie Ihre Abrechnung, bevor Sie erneut zahlen.",
     "planLine": {
       "ended": "Durch den Kauf von Credits wird Ihr Plan nicht reaktiviert.",
       "ended_sales_managed": "Durch den Kauf von Credits wird Ihr Plan nicht reaktiviert. Kontaktieren Sie den Vertrieb, um ihn zu verlängern.",
@@ -128,11 +139,13 @@
       "no_plan": "Sie benötigen einen Cloud-Plan, um Workflows in der Cloud auszuführen"
     },
     "plansOpenFailed": "Pläne konnten nicht geöffnet werden. Versuchen Sie es erneut.",
+    "plusTaxAtCheckout": "{amount} zuzüglich Steuern beim Checkout",
     "processing": {
       "body": "Sie müssen nicht erneut bezahlen.",
       "title": "Eine Zahlung über {amount} wird noch verarbeitet",
       "titleNoAmount": "Eine Zahlung wird noch verarbeitet"
     },
+    "purchaseReplaced": "Ein neuerer Checkout hat diesen ersetzt. Überprüfen Sie Ihre Aufladung, bevor Sie fortfahren.",
     "purchasesPaused": {
       "body": "Versuchen Sie es später erneut oder {support}.",
       "title": "Der Kauf von Credits ist derzeit nicht verfügbar"
@@ -156,7 +169,6 @@
   "agent": {
     "addFromAssets": "Ziehen Sie ein Asset aus dem Asset-Panel hinein",
     "addNodesFromGraph": "Erwähnen Sie Nodes aus dem Graphen",
-    "addSkill": "Skill hinzufügen",
     "addToPrompt": "Zum Prompt hinzufügen",
     "agentCostNotice": "Comfy Agent verwendet die Credits Ihres Workspace. Die Kosten variieren je nach Modell und Anfrage.",
     "agentCostNoticeLabel": "Hinweis zu Agent-Kosten",
@@ -190,6 +202,7 @@
     "attachmentNamesOverflow": "{names} und {count} weitere",
     "attachmentTooLarge": "{name} ist größer als {limit}",
     "attachmentTypeNotAccepted": "{name} ist kein Dateityp, den der Agent akzeptiert | {name} sind keine Dateitypen, die der Agent akzeptiert",
+    "attachmentUnreadable": "{name} konnte nicht gelesen werden. Speichern Sie die Datei auf Ihrem Gerät und fügen Sie sie dann erneut an.",
     "attachmentUnsupportedType": "{name} ist kein Dateityp, den der Agent akzeptiert. Entfernen Sie die Datei und versuchen Sie es mit einer anderen.",
     "attachmentUploadFailed": "{name} konnte nicht hochgeladen werden",
     "attachmentsAlreadyAdded": "{name} befindet sich bereits in der Asset-Ablage | {count} doppelte Assets übersprungen",
@@ -197,6 +210,9 @@
     "backToPreviousChat": "Zum vorherigen Chat zurück",
     "backToSkills": "Zurück zu den Skills",
     "beta": "BETA",
+    "builtinSkillsDetailPrompt": "Bewegen Sie den Mauszeiger über einen Skill oder fokussieren Sie ihn, um zu sehen, was er tut.",
+    "builtinSkillsHeading": "Was der Agent mitbringt",
+    "builtinSkillsNote": "Im Agenten integrierte Skills. Er wählt einen aus, wenn er zu Ihrer Anfrage passt, und Sie können {command} im Composer eingeben, um einen direkt zu verwenden.",
     "canvasIsEmptyAfterTurn": "Dieses Canvas ist leer — es wurde nichts hinzugefügt. Es gibt noch nichts zum Ausführen, Speichern oder Exportieren.",
     "canvasNotReadyForSend": "Das Canvas dieses Tabs ist noch nicht bereit, daher wurde Ihre Nachricht nicht gesendet. Versuchen Sie es gleich noch einmal.",
     "chatOptions": "Chatoptionen",
@@ -245,6 +261,9 @@
     "copyMarkdown": "Als Markdown kopieren",
     "copyTable": "Tabelle kopieren",
     "copyUnavailable": "In dieser Version kann nur die aktuelle Unterhaltung kopiert werden",
+    "createSkillPrompt": "Erstellen Sie einen Skill, der ",
+    "createSkillWithAgent": "Einen Skill mit dem Agenten erstellen",
+    "createWithAgent": "Mit dem Agenten erstellen",
     "creditTransitionNotice": "Sie haben Ihre kostenlosen Agent-Credits verbraucht. Weitere Agent-Aktivitäten verwenden die Credits Ihres Workspaces, die kostenpflichtige Credits enthalten können.",
     "creditsUsed": "Agent hat {credits} Guthabenpunkt verwendet | Agent hat {credits} Guthabenpunkte verwendet",
     "delete": "Löschen",
@@ -278,6 +297,7 @@
     "dismiss": "Verwerfen",
     "downloadAssets": "Assets herunterladen",
     "dragAndDropAssets": "Assets hierher ziehen und ablegen",
+    "editManually": "Manuell bearbeiten",
     "editRejected": {
       "generic": "Ihre Änderung wurde abgelehnt und nicht gespeichert. Laden Sie den Workflow neu, wenn Ihr Canvas sie weiterhin anzeigt.",
       "genericPartial": "Ihre Änderung wurde abgelehnt und nicht gespeichert, obwohl einige vorherige Änderungen übernommen wurden. Laden Sie den Workflow neu, wenn Ihr Canvas weiterhin den abgelehnten Teil anzeigt.",
@@ -296,7 +316,9 @@
       "withReasonTarget": "{notice} Abgelehnt: {target}"
     },
     "editSkill": "Skill bearbeiten",
+    "editSkillPrompt": "Aktualisieren Sie den Skill {skill}, sodass er ",
     "editWhileWorking": "Sie können weiter bearbeiten, während er arbeitet",
+    "editWithAgent": "Mit dem Agenten bearbeiten",
     "entryButton": "Agent",
     "entryFailed": "Agent nicht verfügbar",
     "entryFailedReason": "ComfyUI konnte den Agenten nicht starten: {reason}",
@@ -353,13 +375,18 @@
     "greetingQuestion": "Was möchten Sie erstellen?",
     "helpful": "Hilfreich",
     "history": "Chatverlauf",
-    "historyCurrent": "Aktuell",
-    "historyEarlier": "Früher",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyEmpty": "Noch keine Unterhaltungen",
     "historyIncomplete": "Einige Chats konnten nicht geladen werden. Die verfügbaren werden angezeigt.",
     "historyOpenFailed": "Konnte nicht geöffnet werden. Wählen Sie diesen Chat aus, um es erneut zu versuchen.",
-    "historyToday": "Heute",
-    "historyYesterday": "Gestern",
+    "historyRecent": "Kürzlich",
+    "historyTimeDays": "{count} T.",
+    "historyTimeHours": "{count} Std.",
+    "historyTimeMinutes": "{count} Min.",
+    "historyTimeMonths": "{count} Mon.",
+    "historyTimeWeeks": "{count} Wo.",
+    "historyTimeYears": "{count} J.",
+    "historyUntitledWorkflow": "Unbenannter Workflow",
     "latest": "Neueste",
     "loadFailed": "Das Agent-Panel konnte nicht geladen werden.",
     "loadingWorkflowChats": "Chats für {workflowName} werden geladen",
@@ -391,7 +418,6 @@
     "noNodesToMention": "Keine Nodes in diesem Workflow",
     "noNodesToReference": "Keine Nodes zum Referenzieren verfügbar",
     "noSkillsFound": "Keine Skills gefunden",
-    "noSkillsHint": "Fügen Sie eine hinzu, um dem Agenten eine Präferenz beizubringen, die Sie immer wieder angeben.",
     "noSkillsYet": "Noch keine Fähigkeiten",
     "noWorkflowsToReference": "Keine Workflows zum Referenzieren verfügbar",
     "nodeAsk": {
@@ -562,16 +588,12 @@
     "showTarget": "Ziel anzeigen",
     "showTargetWorkflow": "Ziel-Workflow anzeigen: {workflowName}",
     "skillDraftChanges": "Entwurfsänderungen",
-    "skillDraftNote": "Entwurf · nur auf diesem Gerät gespeichert",
-    "skillDrafts": "Entwürfe",
     "skillInstructions": "Anweisungen",
     "skillInstructionsPlaceholder": "Die Anweisungen, denen der Agent folgt, sobald dieser Skill geladen ist.",
-    "skillLimitHint": "Entfernen Sie einen Skill, um Platz für diesen zu schaffen.",
-    "skillLimitTitle": "Sie haben Ihr Limit erreicht",
+    "skillLimitHint": "Kürzen Sie ihn oder löschen Sie einen anderen Skill, um Platz zu schaffen.",
+    "skillLimitTitle": "Diese Änderung kann nicht gespeichert werden",
     "skillName": "Name",
-    "skillNameHint": "Buchstaben, Ziffern, „.“ , „_“ und „-“. Unter diesem Namen lädt der Agent den Skill.",
     "skillNameLocked": "Der Name kann nicht geändert werden. Um ihn umzubenennen, löschen Sie diesen Skill und fügen Sie ihn erneut hinzu.",
-    "skillNamePlaceholder": "z. B. meine-render-standardwerte",
     "skillNotAvailable": "Nicht verfügbar",
     "skillOptions": "Optionen für {name}",
     "skillSize": "{bytes} Byte",
@@ -579,6 +601,8 @@
     "skillWhenToUseHint": "Eine Zeile, die angibt, wann dieser Skill geladen werden soll. Sie wird in jeden Prompt aufgenommen, unabhängig davon, ob der Skill verwendet wird. Halten Sie sie daher kurz.",
     "skillWhenToUsePlaceholder": "Lade mich, wenn der Benutzer nach Upscaling fragt",
     "skills": "Skills",
+    "skillsEmptyBody": "Skills sind Anweisungen, denen der Agent folgt, wenn sie zu Ihrer Anfrage passen. Beschreiben Sie, was Sie möchten, und der Agent erstellt den Skill für Sie.",
+    "skillsEmptyTitle": "Bringen Sie dem Agenten bei, wie Sie arbeiten",
     "skillsLoadError": "Skills konnten nicht geladen werden. Versuchen Sie es erneut.",
     "skillsLoading": "Skills werden geladen…",
     "skillsUnavailable": "Skills sind derzeit nicht verfügbar.",
@@ -652,9 +676,9 @@
     "turnWaitStarting": "Warten auf Start …",
     "typeToSearch": "Zum Suchen tippen",
     "unavailableWorkflowReference": "{name} (nicht verfügbar)",
+    "unknownNodeInstance": "Diese Node-Instanz kann nicht identifiziert werden. Rufen Sie ihren Subgraph erneut auf und wählen Sie sie erneut aus.",
     "unsavedWorkflow": "Ungespeichert",
     "untitledChat": "Ohne Titel",
-    "untitledSkill": "Unbenannter Skill",
     "updatingGraph": "Der Agent aktualisiert den Graphen",
     "uploading": "Wird hochgeladen",
     "uploadingAttachments": "{count} Anhang wird hochgeladen | {count} Anhänge werden hochgeladen",
@@ -739,7 +763,7 @@
     },
     "errorAccessForbidden": "Der Zugriff auf diese Ressource ist verboten.",
     "errorConnectionRefused": "Verbindung zur Quelle nicht möglich. Bitte versuchen Sie es später erneut.",
-    "errorDownloadCancelled": "Download wurde abgebrochen.",
+    "errorDownloadCancelled": "Der Download wurde abgebrochen.",
     "errorFileTooLarge": "Die Datei überschreitet die maximal zulässige Größe.",
     "errorFormatNotAllowed": "Nur das SafeTensor-Format ist zulässig.",
     "errorHttpError": "Beim Abrufen der Metadaten ist ein Fehler aufgetreten.",
@@ -753,7 +777,7 @@
     "errorNetworkError": "Ein Netzwerkfehler ist aufgetreten. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "errorNetworkTimeout": "Zeitüberschreitung bei der Anfrage. Bitte versuchen Sie es erneut.",
     "errorRateLimited": "Zu viele Anfragen. Bitte versuchen Sie es in einigen Minuten erneut.",
-    "errorRequestCancelled": "Anfrage wurde abgebrochen.",
+    "errorRequestCancelled": "Die Anfrage wurde abgebrochen.",
     "errorResourceNotFound": "Die Datei wurde nicht gefunden. Bitte prüfen Sie die URL und versuchen Sie es erneut.",
     "errorServiceUnavailable": "Dienst vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
     "errorSourceServerError": "Beim Quellserver treten Probleme auf. Bitte versuchen Sie es später erneut.",
@@ -840,7 +864,6 @@
     "missingModelImportUnknownType": "ein anderer Modelltyp",
     "missingModelImportWillReplace": "Dieser Import ersetzt {model} in:",
     "modelAssociatedWithLink": "Das mit dem von Ihnen angegebenen Link verknüpfte Modell:",
-    "modelAvailableInAllProjects": "In allen Projekten dieses Arbeitsbereichs verfügbar",
     "modelInfo": {
       "addBaseModel": "Basismodell hinzufügen...",
       "addTag": "Tag hinzufügen...",
@@ -870,6 +893,7 @@
     },
     "modelName": "Modellname",
     "modelNamePlaceholder": "Geben Sie einen Namen für dieses Modell ein",
+    "modelPrivateToProject": "Nur Sie können dieses Modell verwenden, und nur in diesem Projekt.",
     "modelTypeNotAddable": "Dieser Modelltyp kann nicht aus der Modellbibliothek zum Canvas hinzugefügt werden. Fügen Sie einen Node hinzu, der ihn lädt, und wählen Sie das Modell dort aus.",
     "modelTypeSelectorLabel": "Um welchen Modelltyp handelt es sich?",
     "modelTypeSelectorPlaceholder": "Modelltyp auswählen",
@@ -927,6 +951,38 @@
     "uploadingModel": "Modell wird importiert...",
     "useDisabledNoProvider": "Dieser Modelltyp wird noch nicht unterstützt"
   },
+  "assetDetails": {
+    "asNewNode": "Als neuer {nodeType}-Node",
+    "assetDetails": "Asset-Details",
+    "controls": "Steuerelemente",
+    "copyFileName": "Dateinamen kopieren",
+    "createdOn": "Erstellt am {date}",
+    "details": "Details",
+    "duration": "Dauer",
+    "fileFacts": "Dateiinformationen",
+    "filmstrip": "Assets in dieser Liste",
+    "fit": "Einpassen",
+    "fps": "{fps} fps",
+    "frameRate": "Bildrate",
+    "frames": "Frames",
+    "insertIntoWorkflow": "In Workflow einfügen",
+    "intoSelectedNode": "In den ausgewählten Node",
+    "kind": {
+      "audio": "Audio",
+      "file": "Datei",
+      "image": "Bild",
+      "model": "3D-Modell",
+      "text": "Text",
+      "video": "Video"
+    },
+    "loadMoreLookFurther": "Nach weiteren Assets suchen",
+    "loadMoreRetry": "Weitere Assets konnten nicht geladen werden. Versuchen Sie es erneut",
+    "loadingMore": "Weitere Assets werden geladen",
+    "openAsWorkflow": "Als Workflow öffnen",
+    "savedIn": "Gespeichert in",
+    "zoom": "Zoom",
+    "zoomLevel": "Zoom: {level}"
+  },
   "auth": {
     "accountChanged": {
       "detail": "In einem anderen Tab oder auf einer Comfy-Website wurde {email} angemeldet, daher wurde diese Seite zurückgesetzt.",
@@ -970,6 +1026,7 @@
       "contactSupport": "Um Ihr Konto zu löschen, kontaktieren Sie bitte {email}",
       "deletedMessage": "Wir haben Sie abgemeldet und mit dem Löschen Ihrer Daten begonnen. Sie können sich nicht erneut bei diesem Konto anmelden.",
       "deletedTitle": "Ihr Konto wird gelöscht",
+      "desktopApp": "Sie können Ihr Konto nicht in der Desktop-App löschen. Öffnen Sie cloud.comfy.org in Ihrem Webbrowser, melden Sie sich an und gehen Sie dann zu Einstellungen, Konto.",
       "emailMismatch": "Diese E-Mail-Adresse stimmt nicht mit Ihrem Konto überein.",
       "failed": "Wir konnten Ihr Konto nicht löschen",
       "irreversible": "Dies kann nicht rückgängig gemacht werden.",
@@ -1072,7 +1129,9 @@
     },
     "showPassword": "Passwort anzeigen",
     "signOut": {
-      "saveFailed": "Abmeldung abgebrochen, da das Speichern von \"{workflow}\" fehlgeschlagen ist.",
+      "cleanupFailed": "Sie sind abgemeldet, aber dieser Browser konnte Ihre lokalen Workflow-Entwürfe nicht löschen. Löschen Sie die Daten dieser Website, bevor Sie diesen Browser teilen.",
+      "continueToSignIn": "Weiter zur Anmeldung",
+      "saveFailed": "Abmeldung abgebrochen, weil das Speichern von „{workflow}“ fehlgeschlagen ist.",
       "signOut": "Abmelden",
       "signOutAnyway": "Trotzdem abmelden",
       "success": "Erfolgreich abgemeldet",
@@ -1616,6 +1675,7 @@
     "Add Group For Selected Nodes": "Gruppe für ausgewählte Nodes hinzufügen",
     "Add Node": "Node hinzufügen",
     "Add Subgraph to Library": "Subgraph zur Bibliothek hinzufügen",
+    "Advanced Node Search": "Erweiterte Node-Suche",
     "Align Selected To": "Auswahl ausrichten an",
     "Bottom": "Unten",
     "Bypass": "Umgehen",
@@ -1623,11 +1683,15 @@
     "Collapse": "Einklappen",
     "Color": "Farbe",
     "Colors": "Farben",
+    "Connect to Input": "Mit Input verbinden",
+    "Connect to Named Output": "Mit benanntem Output verbinden",
+    "Convert to Named Links": "In benannte Verbindungen umwandeln",
     "Convert to Subgraph": "In Subgraph umwandeln",
     "Copy": "Kopieren",
     "Copy (Clipspace)": "Kopieren (Clipspace)",
     "Copy Image": "Bild kopieren",
     "Delete": "Löschen",
+    "Disconnect Links": "Verbindungen trennen",
     "Distribute Nodes": "Nodes verteilen",
     "Download Images": "Bilder herunterladen",
     "Duplicate": "Duplizieren",
@@ -1637,15 +1701,19 @@
     "Extensions": "Erweiterungen",
     "FavoriteWidget": "Widget zu Favoriten hinzufügen",
     "Fit Height": "An Höhe anpassen",
+    "Getters": "Getter",
+    "Go to Setter": "Zum Setter wechseln",
     "Hide Advanced": "Erweiterte Optionen ausblenden",
     "Hide Link": "Verknüpfung ausblenden",
     "Hide Links": "Verbindungen ausblenden",
     "Horizontal": "Horizontal",
     "Inputs": "Eingänge",
     "Left": "Links",
+    "Make Setter": "Setter erstellen",
     "Manage": "Verwalten",
     "Minimize Node": "Node minimieren",
     "Mode": "Modus",
+    "Name Output": "Output benennen",
     "Node Info": "Node-Informationen",
     "Node Templates": "Node-Vorlagen",
     "Open Image": "Bild öffnen",
@@ -1659,8 +1727,12 @@
     "Properties Panel": "Eigenschaften-Panel",
     "Remove": "Entfernen",
     "Remove Bypass": "Bypass entfernen",
+    "Remove Name": "Name entfernen",
+    "Remove Slot": "Slot entfernen",
     "Rename": "Umbenennen",
+    "Rename Slot": "Slot umbenennen",
     "RenameWidget": "Widget umbenennen",
+    "Repair": "Reparieren",
     "Resize": "Größe ändern",
     "Right": "Rechts",
     "Run Branch": "Zweig ausführen",
@@ -1909,6 +1981,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "MASK",
     "MESH": "MESH",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -1932,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "RETARGET_TASK_ID",
     "RIG_TASK_ID": "RIG_TASK_ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -1977,7 +2051,7 @@
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
     "compatibleEnvironments": "Kompatible Builds",
-    "createCustomDeployment": "Custom Build erstellen",
+    "createCustomDeployment": "Eigenen Build erstellen",
     "currentTooltip": "Wird auf {deployment} ausgeführt",
     "customDeployment": {
       "body": "Ein Custom Build fügt die benutzerdefinierten Nodes und Modelle hinzu, die Comfy Cloud nicht bietet. Sie richten ihn auf der Plattform ein, und er erscheint unter „Ausführen auf“ für Ihren Workspace.",
@@ -1990,6 +2064,7 @@
     "defaultDeleted": "Gelöscht",
     "defaultGone": "Der Workspace-Standard wurde gelöscht, daher starten Mitglieder auf Comfy Cloud.",
     "defaultGoneOwner": "Der Workspace-Standard wurde gelöscht, daher starten Mitglieder auf Comfy Cloud. Wählen Sie unter „Workspace-Standard“ einen neuen aus.",
+    "defaultProjectPickGone": "Comfy Cloud wird verwendet, da die vorherige Umgebung nicht verfügbar ist.",
     "deployCustomNodes": {
       "body": "Erstellen Sie einen Custom Build, der Ihre benutzerdefinierten Nodes und Modelle auf Comfy Cloud ausführt und unter „Ausführen auf“ für Ihren Workspace erscheint.",
       "pointNodes": "Deployen Sie die benutzerdefinierten oder privaten Node-Pakete, die Ihre Workflows benötigen",
@@ -2029,7 +2104,19 @@
     "pickFailed": "{deployment} ist fehlgeschlagen, daher werden Jobs nicht ausgeführt. Starten Sie es erneut oder wählen Sie ein bereites Deployment.",
     "pickGone": "Das von Ihnen ausgewählte Deployment existiert nicht mehr.",
     "pickGoneDetail": "Dieser Browser wird jetzt auf Comfy Cloud ausgeführt. Wählen Sie erneut ein Deployment aus, um eines zu verwenden.",
+    "pickNeeded": "Wählen Sie aus, wo Sie Ihre Workflows in diesem Projekt ausführen möchten.",
     "pickStopped": "{deployment} ist gestoppt, daher werden Jobs nicht ausgeführt. Starten Sie es oder wählen Sie ein bereites Deployment.",
+    "projectNoDeployments": "Für dieses Projekt ist keine Bereitstellung verfügbar. Bitten Sie einen Workspace-Admin, eine hinzuzufügen.",
+    "projectNoTargets": "{project} hat noch keinen Ausführungsort. Bitten Sie einen Workspace-Admin, einen hinzuzufügen.",
+    "projectSwitchDialog": {
+      "body": "{project} führt Workflows an anderen Orten aus als Ihr letztes Projekt. Wählen Sie einen aus, um fortzufahren.",
+      "done": "Fertig",
+      "gotIt": "Verstanden",
+      "notNow": "Nicht jetzt",
+      "placeholder": "Ausführungsort auswählen",
+      "title": "Ausführungsort auswählen",
+      "unavailableTitle": "Hier kann noch nicht ausgeführt werden"
+    },
     "reason": {
       "failed": "{deployment} ist fehlgeschlagen. Starten Sie es erneut, um Jobs darauf auszuführen.",
       "notReady": "{deployment} ist nicht bereit. Wählen Sie es aus, sobald es bereit ist.",
@@ -2047,6 +2134,8 @@
     "retryLabel": "Starten von {deployment} erneut versuchen",
     "runBlocked": {
       "failed": "Diese Bereitstellung ist fehlgeschlagen. Klicken Sie hier, um zu wechseln.",
+      "noPick": "Wählen Sie aus, wo Sie Ihre Workflows in diesem Projekt ausführen möchten.",
+      "noTargets": "Für dieses Projekt ist keine Bereitstellung verfügbar. Bitten Sie einen Workspace-Admin, eine hinzuzufügen.",
       "notReady": "Diese Bereitstellung ist noch nicht bereit. Klicken Sie hier, um zu wechseln.",
       "starting": "Diese Bereitstellung wird gestartet. Klicken Sie hier, um zu wechseln.",
       "stopped": "Diese Bereitstellung wurde angehalten. Klicken Sie hier, um zu wechseln."
@@ -2142,7 +2231,7 @@
     "reinstall": "Neu installieren"
   },
   "desktopStart": {
-    "initialising": "Initialisierung..."
+    "initialising": "Wird initialisiert ..."
   },
   "desktopUpdate": {
     "description": "ComfyUI Desktop installiert neue Abhängigkeiten. Dies kann einige Minuten dauern.",
@@ -2329,6 +2418,13 @@
         "toastMessage": "Diese Anfrage wurde vom Inhaltsmoderationssystem blockiert. Versuchen Sie, den Prompt oder die Eingaben zu ändern.",
         "toastTitle": "Inhalt blockiert"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Ihr Datenträger ist voll. Geben Sie Speicherplatz frei und führen Sie es erneut aus.",
+        "title": "Datenträger voll",
+        "toastMessage": "Ihr Datenträger ist voll. Geben Sie Speicherplatz frei und führen Sie es erneut aus.",
+        "toastTitle": "Datenträger voll"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "Der Node hat während der Ausführung einen Fehler verursacht.",
@@ -2336,12 +2432,26 @@
         "toastMessage": "Dieser Node hat während der Ausführung einen Fehler verursacht. Prüfen Sie seine Eingaben oder versuchen Sie eine andere Konfiguration.",
         "toastTitle": "{nodeName} fehlgeschlagen"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "Eine für diesen Durchlauf benötigte Datei wurde nicht gefunden. Prüfen Sie den Dateipfad oder wählen Sie die Datei erneut aus.",
+        "title": "Datei nicht gefunden",
+        "toastMessage": "Eine für diesen Durchlauf benötigte Datei wurde nicht gefunden. Prüfen Sie den Dateipfad oder wählen Sie die Datei erneut aus.",
+        "toastTitle": "Datei nicht gefunden"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "Dieser Workflow macht keine Fortschritte mehr. Versuchen Sie, ihn erneut auszuführen.",
         "title": "Generierung angehalten",
         "toastMessage": "Dieser Workflow macht keine Fortschritte mehr. Versuchen Sie, ihn erneut auszuführen.",
         "toastTitle": "Generierung angehalten"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Die Grafikkarte oder ihr Treiber hat einen Fehler gemeldet. Aktualisieren Sie Ihren GPU-Treiber, starten Sie ComfyUI neu und führen Sie den Vorgang erneut aus.",
+        "title": "GPU-Fehler",
+        "toastMessage": "Die Grafikkarte oder ihr Treiber hat einen Fehler gemeldet. Aktualisieren Sie Ihren GPU-Treiber, starten Sie ComfyUI neu und führen Sie den Vorgang erneut aus.",
+        "toastTitle": "GPU-Fehler"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2481,33 @@
         "toastMessage": "Geben Sie einen Prompt ein, bevor Sie diesen Workflow ausführen.",
         "toastTitle": "Prompt ist leer"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "Der VAE-Input fehlt. Dieser Checkpoint enthält keine VAE: Laden Sie eine mit einem VAE-Loader und verbinden Sie sie.",
+        "title": "Ungültiger VAE-Input",
+        "toastMessage": "Bei {nodeName} fehlt ein VAE-Input.",
+        "toastTitle": "Ungültiger VAE-Input"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "Die Workflow-Anfrage ist ungültig. Überprüfen Sie den Workflow und versuchen Sie es erneut.",
         "title": "Ungültige Workflow-Anfrage",
         "toastMessage": "Die Workflow-Anfrage ist ungültig. Überprüfen Sie den Workflow und versuchen Sie es erneut.",
         "toastTitle": "Ungültige Workflow-Anfrage"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} konnte das benötigte Modell nicht finden. Laden Sie das Modell in den richtigen models-Ordner herunter und führen Sie es erneut aus.",
+        "title": "Modell nicht gefunden",
+        "toastMessage": "{nodeName} konnte das benötigte Modell nicht finden. Laden Sie das Modell in den richtigen models-Ordner herunter und führen Sie es erneut aus.",
+        "toastTitle": "Modell nicht gefunden"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} benötigt ein nicht installiertes Python-Paket. Installieren Sie die Abhängigkeiten des benutzerdefinierten Node-Pakets und starten Sie ComfyUI neu.",
+        "title": "Fehlendes Python-Paket",
+        "toastMessage": "{nodeName} benötigt ein nicht installiertes Python-Paket.",
+        "toastTitle": "Fehlendes Python-Paket"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2516,47 @@
         "toastMessage": "Auf ein oder mehrere erforderliche Modelle konnte nicht zugegriffen werden.",
         "toastTitle": "Modellzugriff erforderlich"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "Der Modell-Compiler von ComfyUI ist bei diesem Durchlauf fehlgeschlagen. Starten Sie ComfyUI mit der Option --disable-comfy-compiler und führen Sie den Vorgang erneut aus.",
+        "title": "Modell-Compiler fehlgeschlagen",
+        "toastMessage": "Der Modell-Compiler von ComfyUI ist bei diesem Durchlauf fehlgeschlagen. Starten Sie ComfyUI mit der Option --disable-comfy-compiler und führen Sie den Vorgang erneut aus.",
+        "toastTitle": "Modell-Compiler fehlgeschlagen"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "Ein Modell konnte nicht heruntergeladen werden. Versuchen Sie es erneut.",
         "title": "Modelldownload fehlgeschlagen",
         "toastMessage": "Ein Modell konnte nicht heruntergeladen werden. Versuchen Sie es erneut.",
         "toastTitle": "Modelldownload fehlgeschlagen"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "Eine Modelldatei ist beschädigt oder wurde nur teilweise heruntergeladen. Löschen Sie sie und laden Sie sie erneut herunter.",
+        "title": "Modelldatei beschädigt",
+        "toastMessage": "Eine Modelldatei ist beschädigt oder wurde nur teilweise heruntergeladen. Löschen Sie sie und laden Sie sie erneut herunter.",
+        "toastTitle": "Modelldatei beschädigt"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "Diese Modelldatei wurde geladen, ist aber der falsche Typ für diesen Node, oder diese Version von ComfyUI unterstützt sie nicht. Prüfen Sie den Modelltyp oder aktualisieren Sie ComfyUI und das Node-Paket.",
+        "title": "Modell nicht unterstützt",
+        "toastMessage": "Diese Modelldatei wurde geladen, ist aber der falsche Typ für diesen Node, oder diese Version von ComfyUI unterstützt sie nicht. Prüfen Sie den Modelltyp oder aktualisieren Sie ComfyUI und das Node-Paket.",
+        "toastTitle": "Modell nicht unterstützt"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI konnte über das Netzwerk keinen Server erreichen. Prüfen Sie Ihre Verbindung und führen Sie es erneut aus.",
+        "title": "Netzwerkfehler",
+        "toastMessage": "ComfyUI konnte über das Netzwerk keinen Server erreichen. Prüfen Sie Ihre Verbindung und führen Sie es erneut aus.",
+        "toastTitle": "Netzwerkfehler"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "In {nodeName} ist ein Fehler im eigenen Code aufgetreten. Aktualisieren Sie das Custom-Node-Pack des Nodes oder melden Sie den Fehler dem Autor.",
+        "title": "Node-Fehler",
+        "toastMessage": "In {nodeName} ist ein Fehler im eigenen Code aufgetreten. Aktualisieren Sie das Custom-Node-Pack oder melden Sie den Fehler dem Autor.",
+        "toastTitle": "Node-Fehler"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2600,13 @@
         "toastMessage": "Die Anfrage ist fehlgeschlagen, bevor der Durchlauf abgeschlossen werden konnte. Versuchen Sie es erneut.",
         "toastTitle": "Anfrage fehlgeschlagen"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "Die Ausführung wurde abgebrochen, bevor sie abgeschlossen war.",
+        "title": "Ausführung abgebrochen",
+        "toastMessage": "Die Ausführung wurde abgebrochen, bevor sie abgeschlossen war.",
+        "toastTitle": "Ausführung abgebrochen"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "Der Durchlauf wurde unerwartet beendet. Versuchen Sie es erneut.",
@@ -2447,6 +2620,13 @@
         "title": "Durchlauf konnte nicht gestartet werden",
         "toastMessage": "Der Durchlauf konnte nicht gestartet werden. Versuchen Sie es erneut.",
         "toastTitle": "Durchlauf konnte nicht gestartet werden"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} hat die Ausführung absichtlich gestoppt, beispielsweise weil ein Batch abgeschlossen ist.",
+        "title": "Ausführung von einem Node gestoppt",
+        "toastMessage": "{nodeName} hat die Ausführung absichtlich gestoppt, beispielsweise weil ein Batch abgeschlossen ist.",
+        "toastTitle": "Ausführung von einem Node gestoppt"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2670,13 @@
         "title": "Abonnement-Upgrade erforderlich",
         "toastMessage": "Führen Sie ein Upgrade Ihres Abonnements durch, um diese privaten Modelle zu verwenden: {modelNames}.",
         "toastTitle": "Abonnement-Upgrade erforderlich"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "Zwei Teile dieses Workflows passen nicht zusammen, üblicherweise ein Modell, LoRA oder Text-Encoder aus einer anderen Modellfamilie. Prüfen Sie, ob alle zum Checkpoint passen.",
+        "title": "Modelle stimmen nicht überein",
+        "toastMessage": "Zwei Teile dieses Workflows passen nicht zusammen, üblicherweise ein Modell, LoRA oder Text-Encoder aus einer anderen Modellfamilie. Prüfen Sie, ob alle zum Checkpoint passen.",
+        "toastTitle": "Modelle stimmen nicht überein"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -2952,6 +3139,7 @@
       "loadPresetFailed": "Voreinstellung „{name}“ konnte nicht geladen werden",
       "overwritePresetMessage": "Eine Voreinstellung namens „{name}“ existiert bereits. Überschreiben?",
       "overwritePresetTitle": "Voreinstellung überschreiben",
+      "presetConflict": "Die Voreinstellung „{name}“ wurde nicht angewendet, weil sie {key} mehr als einem Befehl zuweist. Ihre Tastenkürzel bleiben unverändert.",
       "presetDeleted": "Voreinstellung „{name}“ gelöscht",
       "presetImported": "Tastenkürzel-Voreinstellung importiert",
       "presetNamePrompt": "Geben Sie einen Namen für die Voreinstellung ein",
@@ -2963,6 +3151,7 @@
       "unsavedChangesMessage": "Sie haben ungespeicherte Änderungen, die verloren gehen, wenn Sie ohne Speichern wechseln.",
       "unsavedChangesTo": "Ungespeicherte Änderungen an {name}"
     },
+    "keybindingResetConflict": "Zurücksetzen nicht möglich: {key} ist {command} zugewiesen. Weisen Sie {key} diesem Befehl zu, um die Zuweisung zu überschreiben, oder entfernen Sie ihn zuerst aus {command}.",
     "keybindings": "Tastenkürzel",
     "learnMore": "Mehr erfahren",
     "listening": "Hört zu...",
@@ -3091,6 +3280,14 @@
     "resizeFromTopRight": "Größe an der oberen rechten Ecke ändern",
     "resizeNumberedPreviewHeight": "Höhe der Vorschau {index} ändern",
     "resizePreviewHeight": "Vorschauhöhe ändern",
+    "resizeSelectionFromBottom": "Auswahl von unten skalieren",
+    "resizeSelectionFromBottomLeft": "Auswahl von der unteren linken Ecke skalieren",
+    "resizeSelectionFromBottomRight": "Auswahl von der unteren rechten Ecke skalieren",
+    "resizeSelectionFromLeft": "Auswahl von links skalieren",
+    "resizeSelectionFromRight": "Auswahl von rechts skalieren",
+    "resizeSelectionFromTop": "Auswahl von oben skalieren",
+    "resizeSelectionFromTopLeft": "Auswahl von der oberen linken Ecke skalieren",
+    "resizeSelectionFromTopRight": "Auswahl von der oberen rechten Ecke skalieren",
     "resizeWidgetHeight": "Höhe von {name} ändern",
     "restart": "Neustarten",
     "restore": "Wiederherstellen",
@@ -3226,6 +3423,11 @@
     "focusMode": "Fokusmodus",
     "hand": "Hand",
     "hideLinks": "Verbindungen ausblenden",
+    "linkVisibility": {
+      "hideAll": "Verbindungen: alle werden ausgeblendet",
+      "hideHidden": "Verbindungen: ausgeblendete Verbindungen werden ausgeblendet",
+      "showAll": "Verbindungen: alle werden angezeigt"
+    },
     "panMode": "Verschiebemodus",
     "resetView": "Ansicht zurücksetzen",
     "select": "Auswählen",
@@ -3779,7 +3981,10 @@
     },
     "connected": "Verbunden: Ein Agent hat hier über Comfy MCP einen Workflow ausgeführt.",
     "copyConfig": "Kopieren",
+    "copyInstall": "Befehl kopieren",
     "description": "Lassen Sie einen KI-Agenten wie Claude oder Cursor über Comfy MCP Workflows auf diesem ComfyUI ausführen. Es wird auf Ihrem Computer ausgeführt.",
+    "desktopInstalled": "Comfy MCP ist in dieser App installiert. Es ist nichts weiter zu installieren.",
+    "desktopInstalling": "Comfy MCP wird in dieser App installiert…",
     "label": "Agent",
     "locations": {
       "claudeDesktop": "Zu claude_desktop_config.json hinzufügen (Einstellungen > Entwickler > Konfiguration bearbeiten), dann Claude Desktop neu starten.",
@@ -3957,6 +4162,7 @@
     "searchPlaceholder": "Suchen",
     "selectVersion": "Version auswählen",
     "selected": "Ausgewählt",
+    "someTasksFailed": "{count} Aufgabe fehlgeschlagen | {count} Aufgaben fehlgeschlagen",
     "sort": {
       "created": "Neueste",
       "downloads": "Am beliebtesten",
@@ -3971,7 +4177,9 @@
       "flagged": "Markiert",
       "importFailed": "Installationsfehler",
       "pending": "Ausstehend",
-      "unknown": "Unbekannt"
+      "unknown": "Unbekannt",
+      "verified": "Verifiziert",
+      "verifiedTooltip": "Verifiziert: in der Registry aktiv und keine Konflikte in dieser Umgebung"
     },
     "survey": {
       "error": "Diese Umfrage konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
@@ -4096,6 +4304,7 @@
     "deletionUnsupported": "Assets sind aktiviert, aber der Server unterstützt das Löschen nicht",
     "failedToCreateNode": "Node konnte nicht erstellt werden",
     "failedToExportWorkflow": "Workflow konnte nicht exportiert werden",
+    "fileSetOnSelectedNode": "Datei im ausgewählten {nodeType}-Node festgelegt",
     "jobIdToast": {
       "copied": "Kopiert",
       "error": "Fehler",
@@ -4104,6 +4313,7 @@
     },
     "jobsDeleted": "{n} / {total} Jobs wurden gelöscht",
     "noJobIdFound": "Keine Job-ID für dieses Asset gefunden",
+    "noLoaderNodeSelected": "Wählen Sie zuerst einen {nodeType}-Node auf dem Canvas aus",
     "noWorkflowDataFound": "Keine Workflow-Daten in diesem Asset gefunden",
     "nodeAddedToWorkflow": "{nodeType}-Node zum Workflow hinzugefügt",
     "nodeTypeNotFound": "Node-Typ {nodeType} nicht gefunden",
@@ -4137,6 +4347,7 @@
   },
   "menu": {
     "autoQueue": "Automatische Queue",
+    "backHome": "Zurück zur Startseite",
     "batchCount": "Batch-Anzahl",
     "batchCountTooltip": "Die Anzahl, wie oft die Workflow-Generierung in die Queue eingereiht werden soll",
     "clear": "Workflow leeren",
@@ -4177,6 +4388,7 @@
     "Bottom Panel": "Unteres Panel",
     "Browse Templates": "Vorlagen durchsuchen",
     "Bypass/Unbypass Selected Nodes": "Ausgewählte Nodes umgehen/Umgehung aufheben",
+    "Canvas Cycle Link Visibility": "Verbindungssichtbarkeit im Canvas durchschalten",
     "Canvas Performance": "Canvas-Leistung",
     "Canvas Toggle Lock": "Canvas-Sperre umschalten",
     "Check for Custom Node Updates": "Nach Updates für Custom Nodes suchen",
@@ -4191,7 +4403,9 @@
     "ComfyUI Forum": "ComfyUI-Forum",
     "ComfyUI Issues": "ComfyUI-Probleme",
     "Contact Support": "Support kontaktieren",
+    "Convert Outputs of Selected Nodes to Named Links": "Outputs ausgewählter Nodes in benannte Verbindungen umwandeln",
     "Convert Selection to Subgraph": "Auswahl in Subgraph konvertieren",
+    "Convert Set/Get Nodes to Named Links": "Set/Get-Nodes in benannte Links umwandeln",
     "Copy": "Kopieren",
     "Custom Nodes (Legacy)": "Custom Nodes (Legacy)",
     "Custom Nodes Manager": "Custom-Node-Manager",
@@ -4211,6 +4425,7 @@
     "File": "Datei",
     "Fit Group To Contents": "Gruppe an Inhalt anpassen",
     "Focus Mode": "Fokusmodus",
+    "Focus start screen search": "Suche auf dem Startbildschirm fokussieren",
     "Group Selected Nodes": "Ausgewählte Nodes gruppieren",
     "Help": "Hilfe",
     "Help Center": "Hilfe-Center",
@@ -4346,6 +4561,46 @@
       "findSimilar": "Agent bitten, ein ähnliches Modell zu finden"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} hat die neue Quelle abgelehnt, daher wurde der Getter getrennt. | {nodes} haben die neue Quelle abgelehnt, daher wurden {count} Getter getrennt.",
+    "takeoverRefused": "Ein oder mehrere Getter können keine Verbindung zu dieser Quelle herstellen. Überprüfen Sie die Widget-Einstellungen und Verbindungsbeschränkungen oder verwenden Sie einen anderen Namen."
+  },
+  "newTabStart": {
+    "addNodeHint": "Doppelklicken Sie irgendwo, um einen Node hinzuzufügen",
+    "askAgent": "Agent fragen",
+    "askAgentHint": "Beschreiben Sie, was Sie erstellen möchten",
+    "askTheAgentAbout": "Agent zu „{query}“ fragen",
+    "audioGeneration": "Audiogenerierung",
+    "clearSearch": "Suche löschen",
+    "downloadSize": "{size}-Download",
+    "editedAgo": "Bearbeitet {time}",
+    "emptyWorkflow": "Leerer Workflow",
+    "finding": "Suche läuft…",
+    "imageGeneration": "Bildgenerierung",
+    "justNow": "gerade eben",
+    "noMatches": "Keine Treffer",
+    "noMatchesAskAgent": "Keine Treffer. Sie können stattdessen den Agenten fragen.",
+    "openFile": "Datei öffnen",
+    "openFileHint": "Workflow aus einer .json-Datei, einem Bild oder Video laden",
+    "openInTab": "Öffnen",
+    "partner": "Partner",
+    "popularTemplates": "Beliebte Vorlagen",
+    "recent": "Zuletzt verwendet",
+    "resultCount": "{count} Ergebnis | {count} Ergebnisse",
+    "resultCountOrAskAgent": "{count} Ergebnis oder Agent fragen | {count} Ergebnisse oder Agent fragen",
+    "results": "Workflows und Vorlagen",
+    "screenLabel": "Startbildschirm",
+    "searchLabel": "Workflows und Vorlagen suchen",
+    "searchPlaceholder": "Workflows und Vorlagen suchen",
+    "seeAll": "Alle anzeigen",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "Von Grund auf starten",
+    "templates": "Vorlagen",
+    "templatesHint": "Fertige Workflows durchsuchen",
+    "threeDGeneration": "3D-Generierung",
+    "videoGeneration": "Videogenerierung"
+  },
   "nightly": {
     "badge": {
       "label": "Vorschauversion",
@@ -4378,6 +4633,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4386,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -4426,6 +4683,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "Kamera",
+    "chat": "Chat",
     "chroma radiance": "chroma radiance",
     "clip": "clip",
     "color": "Farbe",
@@ -4552,6 +4810,8 @@
     "hideDevOnlyDescription": "Blendet als Dev-Only markierte Nodes aus, sofern der Dev-Modus nicht aktiviert ist",
     "hideExperimental": "Experimentelle Nodes ausblenden",
     "hideExperimentalDescription": "Blendet als experimentell markierte Nodes aus, sofern sie nicht ausdrücklich aktiviert wurden",
+    "hideRerouteNode": "Reroute-Node ausblenden",
+    "hideRerouteNodeDescription": "Blendet den Reroute-Node aus, wenn Verbindungsumleitungen bevorzugt werden",
     "hideSubgraph": "Subgraph-Nodes ausblenden",
     "hideSubgraphDescription": "Blendet Subgraph-Nodes vorübergehend aus Node-Bibliothek und Suche aus"
   },
@@ -4585,7 +4845,9 @@
     "replaceFailed": "Nodes konnten nicht ersetzt werden",
     "replaceNode": "Node ersetzen",
     "replaceSelected": "Ausgewählte ersetzen ({count})",
+    "replaceSelectedWithCoreEquivalents": "Geeignete Auswahl durch Core-Nodes ersetzen",
     "replaceWarning": "Dadurch wird der Workflow dauerhaft geändert. Speichern Sie im Zweifel zuerst eine Kopie.",
+    "replaceWithCoreEquivalent": "Durch Core-Äquivalent ersetzen",
     "replaceable": "Ersetzbar",
     "replaced": "Ersetzt",
     "replacedAllNodes": "{count} Node-Typ(en) ersetzt",
@@ -4626,6 +4888,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "Fahren Sie nur fort, wenn Sie diese Anmeldung über {client} gestartet haben.",
+      "accountSignInTitle": "Weiter zu {client}",
       "allow": "Weiter",
       "appTypeNative": "Native App",
       "appTypeWeb": "Web-App",
@@ -4640,7 +4904,6 @@
       "loginRequired": "Melden Sie sich an, um fortzufahren.",
       "missingRequest": "Diese Autorisierungsanfrage fehlt. Bitte starten Sie die Client-App erneut.",
       "noWorkspaces": "Für diese Anfrage sind keine geeigneten Workspaces verfügbar.",
-      "notYou": "Nicht Sie?",
       "permissionsHeader": "Berechtigungen",
       "redirectNotice": "Sie werden weitergeleitet zu",
       "resourceFallback": "diese App",
@@ -5027,7 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "Dieses Element konnte nicht geöffnet werden",
-    "assetsVisibilityNotice": "Administratoren können hochgeladene und generierte Dateien in diesem Projekt sehen.",
+    "assetsVisibilityNotice": "Alle Personen mit Zugriff auf dieses Projekt können hier hochgeladene oder generierte Medien sehen.",
     "copy": {
       "copied": "In {project} kopiert",
       "copiedDescription": "{name} befindet sich jetzt in {project}. Das Original bleibt unverändert.",
@@ -5050,8 +5313,10 @@
       "title": "In Projekt kopieren"
     },
     "create": {
+      "buildNotAdded": "Projekt erstellt, aber der benutzerdefinierte Build konnte nicht hinzugefügt werden.",
       "created": "Projekt erstellt",
       "submit": "Projekt erstellen",
+      "switchFailed": "Ihr Projekt ist bereit, aber wir konnten nicht zu ihm wechseln. Wählen Sie es oben im Projektmenü aus.",
       "title": "Projekt erstellen"
     },
     "deleteWorkflow": {
@@ -5075,14 +5340,21 @@
       "unknown": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
     },
     "form": {
+      "customBuild": "Benutzerdefinierter Build",
+      "customBuildAdd": "Benutzerdefinierten Build hinzufügen",
+      "customBuildCloudHint": "Optional. Ausführungen können Comfy Cloud oder den Build dieses Projekts verwenden.",
+      "customBuildOwnHint": "Ausführungen in diesem Projekt verwenden nur die eigenen Builds des Projekts. Fügen Sie jetzt einen hinzu oder später über Deploy.",
+      "customBuildPending": "Ein benutzerdefinierter Build wird hinzugefügt, nachdem das Projekt erstellt wurde.",
+      "customBuildRemove": "Entfernen",
+      "customBuildRemoveLabel": "Benutzerdefinierten Build entfernen",
       "description": "Beschreibung",
       "descriptionPlaceholder": "Wofür ist dieses Projekt gedacht?",
       "members": "Mitglieder",
       "name": "Name",
       "namePlaceholder": "Ohne Titel",
       "runOn": "Ausführen auf",
-      "runOnOwn": "Nur auf eigenen Rechnern",
-      "runOnShared": "Comfy cloud",
+      "runOnOwn": "Nur Builds, die diesem Projekt hinzugefügt wurden",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "Ohne Titel {number}",
       "workspace": "Workspace"
     },
@@ -5103,10 +5375,9 @@
     "members": {
       "clearSearch": "Suche löschen",
       "invite": "Einladen",
-      "inviteRole": "Rolle für eingeladene Mitglieder",
       "noMatches": "Keine passenden Mitglieder",
       "owner": "Inhaber",
-      "ownersSeeOutputs": "Workspace-Inhaber können die Ausgaben der Mitglieder sehen",
+      "ownersSeeOutputs": "Workspace-Inhaber können Projekt-Assets sehen.",
       "remove": "{name} entfernen",
       "roleFor": "Rolle für {name}",
       "roles": {
@@ -5226,6 +5497,25 @@
     "skip": "Überspringen",
     "update": "Aktualisieren",
     "whatsNew": "Neuigkeiten ansehen"
+  },
+  "rerouteConversion": {
+    "convertAll": "Alle Reroute-Nodes in Link-Reroutes umwandeln",
+    "convertSelected": "In Link-Reroute umwandeln | {count} Reroute-Nodes in Link-Reroutes umwandeln",
+    "converted": "{count} Reroute-Node in einen Link-Reroute umgewandelt | {count} Reroute-Nodes in Link-Reroutes umgewandelt",
+    "leftUnchanged": "{count} Reroute-Node unverändert gelassen: {reasons} | {count} Reroute-Nodes unverändert gelassen: {reasons}",
+    "reasons": {
+      "bypassed": "umgangen oder stummgeschaltet",
+      "cycle": "Teil einer Schleife",
+      "failed": "konnte nicht umgewandelt werden",
+      "floatingLink": "hat einen nicht verbundenen Link-Reroute",
+      "locked": "kann nicht entfernt werden",
+      "noInput": "keine Eingabeverbindung",
+      "noOutput": "keine Ausgabeverbindung",
+      "subgraphInput": "wird von einer Subgraph-Eingabe gespeist",
+      "typeMismatch": "nachgelagerter Eingabetyp stimmt nicht überein",
+      "virtualSource": "wird von einem Node gespeist, der nur im Frontend vorhanden ist"
+    },
+    "title": "Reroute-Nodes"
   },
   "rightSidePanel": {
     "addFavorite": "Favorit",
@@ -5368,6 +5658,7 @@
     "noErrors": "Keine Probleme",
     "noSelection": "Wählen Sie einen Node aus, um seine Eigenschaften und Informationen anzuzeigen.",
     "nodeState": "Node-Status",
+    "nodeWarningsTitle": "Node-Warnung | Node-Warnungen",
     "nodes": "Nodes",
     "nodesAffected": "{count} Node betroffen | {count} Nodes betroffen",
     "nodesNoneDesc": "KEINE NODES",
@@ -5392,14 +5683,20 @@
     "setupNodesSummary": "{nodes} Nodes — {count} Element | {nodes} Nodes — {count} Elemente",
     "setupRequired": "Einrichtung erforderlich",
     "setupSummary": "{count} Element | {count} Elemente",
-    "severityCountsStatus": "{errors} blockierend, {setup} Einrichtung erforderlich",
+    "severityBlockingCount": "{count} blockierend",
     "severityErrorLabel": "Blockierende Fehler",
+    "severitySetupCount": "{count} Einrichtung erforderlich",
     "severitySetupLabel": "Einrichtung erforderlich",
+    "severityWarningCount": "{count} Warnung | {count} Warnungen",
+    "severityWarningLabel": "Warnungen",
     "showAdvancedInputsButton": "Erweiterte Eingaben anzeigen",
     "showAdvancedShort": "Erweitert anzeigen",
     "showInput": "Eingabe anzeigen",
     "title": "Keine Elemente ausgewählt | 1 Element ausgewählt | {count} Elemente ausgewählt",
     "togglePanel": "Eigenschaftenbereich ein-/ausblenden",
+    "warningsDetected": "Warnung erkannt | Warnungen erkannt",
+    "warningsFilter": "{count} Warnung | {count} Warnungen",
+    "warningsFromRun": "Nodes haben während der Ausführung Warnungen gemeldet",
     "workflowOverview": "Workflow-Übersicht"
   },
   "secrets": {
@@ -5620,6 +5917,9 @@
     "title": "ComfyUI wird gestartet",
     "troubleshoot": "Fehlerbehebung"
   },
+  "setGetConversion": {
+    "convertAll": "Set/Get-Nodes in benannte Links konvertieren"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3D-Viewer",
@@ -5724,6 +6024,7 @@
     "loadingTitle": "Workflow teilen",
     "mediaLabel": "{count} Mediendatei | {count} Mediendateien",
     "modelsLabel": "{count} Modell | {count} Modelle",
+    "noSavedVersion": "Dieser Workflow hat keine gespeicherte Version. Verwenden Sie „Speichern unter“, um ihn unter einem neuen Namen zu speichern, und versuchen Sie es dann erneut.",
     "privateAssetsDescription": "Ihr Workflow enthält private Modelle und/oder Mediendateien",
     "publishToHubTab": "Veröffentlichen",
     "publishedOn": "Veröffentlicht am {date}",
@@ -5940,6 +6241,8 @@
       "dirtyClose": "Die unten aufgeführten Dateien wurden geändert. Möchten Sie sie vor dem Schließen speichern?",
       "dirtyCloseAnyway": "Trotzdem schließen",
       "dirtyCloseHint": "Halten Sie Umschalt gedrückt, um ohne Nachfrage zu schließen",
+      "dirtyCloseReadOnly": "Sie haben keine Berechtigung, Änderungen an den untenstehenden Dateien zu speichern. Beim Schließen werden Ihre ungespeicherten Änderungen verworfen.",
+      "dirtyCloseReadOnlyTitle": "Ohne Speichern schließen?",
       "dirtyCloseTitle": "Änderungen speichern?",
       "renamedButBookmarksNotUpdated": "Workflow umbenannt, aber Ihre Lesezeichen konnten nicht aktualisiert werden",
       "status": {
@@ -5969,17 +6272,21 @@
       "title": "Workspace-Bibliothek"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "Anmelden, um auszuführen",
+    "bannerText": "Sie erkunden Comfy Cloud ohne Konto",
+    "body": "Erstellen Sie ein kostenloses Konto, um diesen Workflow auszuführen, Ihre eigenen Dateien hochzuladen, Ergebnisse herunterzuladen und zu teilen. Nach der Registrierung kehren Sie zu demselben Workflow zurück.",
+    "dialogTitle": "Registrieren Sie sich, um fortzufahren",
+    "heading": "Führen Sie diesen Workflow in Comfy Cloud aus",
+    "keepExploring": "Weiter erkunden",
+    "signUp": "Registrieren"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "Anweisungen sind erforderlich",
       "descriptionRequired": "„Wann verwenden“ ist erforderlich",
       "descriptionSingleLine": "„Wann verwenden“ muss eine einzelne Zeile ohne Steuerzeichen sein",
-      "descriptionTooLong": "„Wann verwenden“ darf höchstens {max} Zeichen enthalten",
-      "nameAlreadyExists": "Ein Skill mit dem Namen „{name}“ existiert bereits. Bearbeiten Sie stattdessen diesen Skill.",
-      "nameCharset": "Der Name darf nur Buchstaben, Ziffern, '.', '_' und '-' enthalten und muss mindestens ein Zeichen enthalten, das kein Punkt ist",
-      "nameRequired": "Name ist erforderlich",
-      "nameReserved": "„{name}“ ist ein integrierter Skill-Name und kann nicht verwendet werden",
-      "nameTooLong": "Der Name darf höchstens {max} Zeichen lang sein"
+      "descriptionTooLong": "„Wann verwenden“ darf höchstens {max} Zeichen enthalten"
     }
   },
   "subgraphInputValues": {
@@ -6046,7 +6353,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "Ihr Plan wurde gekündigt"
+        "title": "Ihr Plan ist gekündigt"
       },
       "confirm": {
         "cancelPlan": "Meinen Plan kündigen",
@@ -6074,7 +6381,7 @@
         "loseAccess": "Nach dem {date} verlieren Sie den Zugriff auf:",
         "title": "Ihren Plan kündigen?"
       },
-      "continueCancelling": "Kündigung fortsetzen",
+      "continueCancelling": "Mit Kündigung fortfahren",
       "done": "Fertig",
       "genericPlanName": "Comfy Cloud",
       "keepPlan": "Meinen Plan behalten",
@@ -6118,8 +6425,8 @@
     "descriptionWorkspace": "Plan wählen",
     "downgrade": {
       "body": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt.",
-      "bodyReactivation": "Ihr Abonnement wurde gekündigt. Wenn Sie Ihren Plan ändern, wird es wieder aktiviert und Ihnen werden heute {amount} berechnet.",
-      "bodyRemovalAndReactivation": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt. Ihr Abonnement wurde gekündigt. Wenn Sie Ihren Plan ändern, wird es ebenfalls wieder aktiviert und Ihnen werden heute {amount} berechnet.",
+      "bodyReactivation": "Ihr Abonnement ist gekündigt. Wenn Sie Ihren Plan ändern, wird es fortgesetzt, und Ihnen werden heute {amount} berechnet.",
+      "bodyRemovalAndReactivation": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt. Ihr Abonnement ist gekündigt, daher wird es durch eine Änderung Ihres Plans ebenfalls fortgesetzt, und Ihnen werden heute {amount} berechnet.",
       "confirm": "Plan ändern",
       "confirmationPhrase": "Ich verstehe",
       "confirmationPrompt": "Geben Sie „{phrase}“ ein, um zu bestätigen.",
@@ -6206,10 +6513,15 @@
       "memberDescription": "Bitten Sie den Workspace-Inhaber, das Abonnement des Workspace wiederherzustellen.",
       "memberRunLabel": "Ausführen",
       "memberRunTooltip": "Bitten Sie den Workspace-Inhaber, dieses Abonnement wiederherzustellen",
+      "outstandingPaymentDescription": "Aktualisieren Sie Ihre Zahlungsmethode, um den Tarif zu wechseln.",
+      "outstandingPaymentInvoiceDescription": "Bezahlen Sie die Rechnung über {amount}, um den Tarif zu wechseln, oder aktualisieren Sie Ihre Zahlungsmethode.",
+      "outstandingPaymentTitle": "Sie haben eine ausstehende Zahlung",
       "ownerCta": "Zahlung aktualisieren",
       "ownerDescription": "Aktualisieren Sie Ihre Zahlungsmethode, um das Abonnement des Workspace wiederherzustellen und Workflows auszuführen.",
+      "ownerInvoiceDescription": "Bezahlen Sie die Rechnung über {amount}, um das Abonnement des Workspace wiederherzustellen und Workflows auszuführen, oder aktualisieren Sie Ihre Zahlungsmethode.",
       "ownerRunLabel": "Zahlung zum Ausführen aktualisieren",
       "ownerRunTooltip": "Aktualisieren Sie die Zahlung, um dieses Abonnement wiederherzustellen",
+      "payInvoiceCta": "Rechnung bezahlen",
       "paymentFailedMemberDescription": "Bitten Sie den Workspace-Inhaber, die Zahlungsmethode des Workspace zu aktualisieren.",
       "paymentFailedMemberTitle": "Die Zahlung dieses Workspace konnte nicht verarbeitet werden",
       "paymentFailedOwnerDescription": "Aktualisieren Sie Ihre Zahlungsmethode, damit Sie weiterhin Workflows ausführen können.",
@@ -6443,11 +6755,11 @@
       "appliedBody": "{percent}% Rabatt werden ab {date} auf Ihre nächste Zahlung angewendet. | {percent}% Rabatt werden ab {date} auf Ihre nächsten {months} Zahlungen angewendet.",
       "appliedTitle": "Sie bleiben bei {plan}",
       "checkAgain": "Erneut prüfen",
-      "declinedBody": "Ihr {plan}-Plan wurde nicht geändert. Sie können ihn zum aktuellen Preis behalten oder die Kündigung fortsetzen.",
+      "declinedBody": "Ihr {plan}-Plan wurde nicht geändert. Sie können ihn zum aktuellen Preis behalten oder mit der Kündigung fortfahren.",
       "expiredBody": "Es ist abgelaufen oder Ihr Plan hat sich geändert, seit das Angebot erstellt wurde. Schließen Sie die Kündigung und öffnen Sie sie erneut, um Ihre aktuellen Optionen zu sehen.",
       "expiredTitle": "Dieses Angebot ist nicht mehr verfügbar",
       "failed": "Wir konnten dieses Angebot nicht anwenden und Ihr Plan wurde nicht geändert. Sie können weiterhin kündigen.",
-      "failedBody": "Bei uns ist ein Fehler aufgetreten und Ihr {plan}-Plan wurde nicht geändert. Versuchen Sie es erneut oder setzen Sie die Kündigung fort.",
+      "failedBody": "Auf unserer Seite ist ein Fehler aufgetreten und Ihr {plan}-Plan wurde nicht geändert. Versuchen Sie es erneut oder fahren Sie mit der Kündigung fort.",
       "failedTitle": "Wir konnten Ihren Rabatt nicht anwenden",
       "finePrint": "Einmaliges Angebot. Nach 1 Verlängerung kostet {plan} wieder {regular}/Monat. Jederzeit kündbar. | Einmaliges Angebot. Nach {months} Verlängerungen kostet {plan} wieder {regular}/Monat. Jederzeit kündbar.",
       "keepCredits": "Behalten Sie Ihre {credits} monatlichen Credits und alles andere in {plan}.",
@@ -6480,11 +6792,17 @@
     "scheduledChangeNotice": "Ihr Tarif wechselt am {date} zu {plan}.",
     "signupPaymentRecovery": {
       "body": "Schließen Sie die Zahlung ab, um Ihren Plan zu starten.",
+      "cancelPayment": "Zahlung abbrechen",
+      "cancelingPayment": "Zahlung wird abgebrochen…",
+      "completeVerification": "Verifizierung abschließen",
       "contactSupport": "Support kontaktieren",
       "finishPayment": "Zahlung abschließen",
+      "paymentDeclined": "Wählen Sie eine andere Zahlungsmethode, um Ihren Plan zu starten.",
       "title": "Die Zahlung für Ihren Plan {plan} ist fehlgeschlagen.",
       "titleNoPlan": "Die Zahlung für Ihren Plan ist fehlgeschlagen.",
-      "unavailable": "Die Zahlungsseite konnte nicht geöffnet werden. Versuchen Sie es erneut oder kontaktieren Sie den Support."
+      "tryAnotherPaymentMethod": "Andere Zahlungsmethode ausprobieren",
+      "unavailable": "Die Zahlungsseite konnte nicht geöffnet werden. Versuchen Sie es erneut oder kontaktieren Sie den Support.",
+      "waitingForCancellation": "Warten Sie, bis der Abbruch dieser Zahlung abgeschlossen ist, bevor Sie es erneut versuchen."
     },
     "subscribe": "Abonnieren",
     "subscribeFailed": "Abonnement konnte nicht abgeschlossen werden",
@@ -6699,7 +7017,8 @@
       "retryDownloadNamed": "Download für {model} erneut versuchen",
       "unavailable": "Nicht verfügbar",
       "unknown": "Unbekannt",
-      "usedBy": "Verwendet von {nodes}"
+      "usedBy": "Verwendet von {nodes}",
+      "willUse": "Wird {model} verwenden"
     },
     "error": {
       "loading": "Die Vorlage konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
@@ -6713,6 +7032,7 @@
     "loadingMore": "Weitere Vorlagen werden geladen...",
     "modelFilter": "Modellfilter",
     "modelsSelected": "{count} Modelle",
+    "moreTags": "+{count} weitere: {tags}",
     "noResults": "Keine Vorlagen gefunden",
     "noResultsAskAgent": "Versuchen Sie andere Begriffe oder {askAgent}",
     "noResultsHint": "Passen Sie Ihre Suche oder Filter an",
@@ -6814,6 +7134,7 @@
     "migrateToLitegraphReroute": "Reroute-Nodes werden in zukünftigen Versionen entfernt. Klicken Sie, um zu litegraph-nativen Reroute-Nodes zu migrieren.",
     "missingMediaVerificationFailed": "Fehlende Medien konnten nicht überprüft werden. Einige Eingaben werden möglicherweise nicht im Tab „Probleme“ angezeigt.",
     "missingModelVerificationFailed": "Fehlende Modelle konnten nicht überprüft werden. Einige Modelle werden möglicherweise nicht im Tab „Probleme“ angezeigt.",
+    "missingModelsReplaced": "{count} fehlendes Modell ersetzt | {count} fehlende Modelle ersetzt",
     "modelLoadedSuccessfully": "3D-Modell erfolgreich geladen",
     "modelsAndCacheCleared": "Modelle und Ausführungs-Cache wurden geleert.",
     "modelsUnloaded": "Modelle wurden entladen.",
@@ -6843,6 +7164,7 @@
     "updateRequested": "Update angefordert",
     "useApiKeyTip": "Tipp: Kein Zugriff auf die normale Anmeldung? Verwenden Sie die Option „Comfy API Key“.",
     "userNotAuthenticated": "Benutzer nicht authentifiziert",
+    "workflowImageMissingMedia": "Einige Bilder konnten nicht in das Workflow-Bild aufgenommen werden",
     "workflowLinksFixed": "{patched} Node-Verbindungen korrigiert und {deleted} ungültige Verknüpfungen entfernt.",
     "workflowLinksFixedTitle": "Workflow-Verknüpfungen korrigiert",
     "workflowValidationTitle": "Workflow-Validierung"
@@ -7036,6 +7358,7 @@
     "enterFilename": "Dateinamen eingeben",
     "enterFilenamePrompt": "Dateinamen eingeben:",
     "exportWorkflow": "Workflow exportieren",
+    "invalidWorkflowName": "Dieser Name kann nicht verwendet werden. Verwenden Sie Buchstaben oder Zahlen, nicht nur Punkte, Leerzeichen oder Schrägstriche.",
     "pathInUse": "„{path}“ wird bereits verwendet. Wählen Sie einen anderen Namen.",
     "saveWorkflow": "Workflow speichern",
     "savedAsApp": "In App-Workflow umgewandelt",
@@ -7043,7 +7366,8 @@
     "unreadableWorkflowMessage": "Die gespeicherte Datei für {name} ist leer oder beschädigt und kann daher nicht geöffnet werden. Sie können sie aus Ihren Workflows löschen.",
     "unreadableWorkflowTitle": "Dieser Workflow kann nicht geöffnet werden",
     "unsavedChangesLost": "Die ungespeicherten Änderungen an {name} waren nicht mehr verfügbar, daher blieb die gespeicherte Datei unverändert.",
-    "unsavedChangesLostTitle": "Ungespeicherte Änderungen wurden nicht gespeichert"
+    "unsavedChangesLostTitle": "Ungespeicherte Änderungen wurden nicht gespeichert",
+    "workflowNameAdjusted": "Name in „{name}“ geändert: Zeichen, die nicht in einem Dateinamen verwendet werden können, wurden entfernt oder ersetzt."
   },
   "workspace": {
     "addedToNamedWorkspace": "Sie wurden zu {workspaceName} hinzugefügt",
@@ -7059,6 +7383,8 @@
     "inviteSignIn": "Anmelden",
     "inviteSsoUnavailable": "Bitten Sie Ihren Administrator, Sie hinzuzufügen",
     "inviteSsoUnavailableDetail": "Einladungslinks können derzeit nicht über ein SSO-Konto angenommen werden. Bitten Sie einen Workspace-Administrator, Sie direkt zum Workspace hinzuzufügen.",
+    "openCloudChoose": "Arbeitsbereich auswählen",
+    "openCloudUnavailable": "Dieses Konto konnte den angeforderten Arbeitsbereich nicht öffnen.",
     "switchFailed": "Workspace konnte nicht gewechselt werden. Bitte versuchen Sie es erneut.",
     "viewWorkspace": "Workspace anzeigen"
   },
@@ -7089,6 +7415,24 @@
       "autoTopUpOff": {
         "body": "Ihre Zahlungsmethode wurde dreimal hintereinander abgelehnt. Aktualisieren Sie Ihre Zahlungsmethode und aktivieren Sie anschließend die automatische Aufladung wieder.",
         "title": "Automatisches Aufladen deaktiviert"
+      },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "Monatliches Limit ändern",
+        "noAddress": {
+          "body": "Ohne Rechnungsadresse können wir die Steuern nicht berechnen, daher wurde diese Aufladung übersprungen. Ihnen wurde nichts berechnet.",
+          "title": "Die automatische Aufladung benötigt Ihre Rechnungsadresse"
+        },
+        "overLimit": {
+          "body": "Diese Aufladung würde inklusive Steuern {attempted} kosten, was den verbleibenden Betrag von {remaining} Ihres monatlichen Limits übersteigt. Ihnen wurde nichts berechnet.",
+          "title": "Automatische Aufladung übersprungen"
+        }
+      },
+      "billingAddress": {
+        "action": "Rechnungsadresse aktualisieren",
+        "body": "Wir benötigen eine gültige Rechnungsadresse, um die Steuern auf Ihrer nächsten Rechnung zu berechnen.",
+        "openFailed": "Ihr Abrechnungsprofil konnte nicht geöffnet werden. Versuchen Sie es erneut.",
+        "title": "Ihre Rechnungsadresse aktualisieren",
+        "updated": "Ihre Rechnungsadresse wurde aktualisiert."
       },
       "ending": {
         "body": "Ihnen werden keine weiteren Kosten berechnet. Mitglieder behalten bis dahin vollen Zugriff. Setzen Sie Ihren Plan fort, um die gemeinsamen Credits Ihres Teams zu behalten.",
@@ -7135,7 +7479,8 @@
         "title": "Bei einer kürzlichen Zahlung ist etwas schiefgelaufen"
       },
       "paused": {
-        "body": "Das Abonnement dieses Workspace ist pausiert. Aktualisieren Sie die Zahlungsmethode, um es fortzusetzen."
+        "body": "Das Abonnement dieses Workspace ist pausiert. Aktualisieren Sie die Zahlungsmethode, um es fortzusetzen.",
+        "invoiceBody": "Das Abonnement dieses Workspace ist pausiert. Bezahlen Sie die Rechnung über {amount}, um es fortzusetzen, oder aktualisieren Sie Ihre Zahlungsmethode."
       },
       "planChange": {
         "body": "Ihr aktueller Plan bleibt bis dahin aktiv.",
@@ -7188,6 +7533,8 @@
         "limit": "Monatliches Limit: {spent} von {limit} verwendet",
         "limitTooltip": "Berücksichtigt nur Abbuchungen für automatische Aufladungen. Wird am {date} zurückgesetzt.",
         "limitTooltipNoDate": "Berücksichtigt nur Abbuchungen für automatische Aufladungen.",
+        "limitTooltipWithTax": "Zählt nur Gebühren für automatische Aufladungen einschließlich Steuern. Wird am {date} zurückgesetzt.",
+        "limitTooltipWithTaxNoDate": "Zählt nur Gebühren für automatische Aufladungen einschließlich Steuern.",
         "maximumReached": "Monatliches Maximum erreicht. Wird am {date} zurückgesetzt.",
         "maximumReachedNoDate": "Monatliches Maximum erreicht.",
         "member": "Credits können automatisch aufgeladen werden, wenn sie zur Neige gehen. Kontaktieren Sie einen Workspace-Inhaber, um dies zu verwalten.",
@@ -7311,6 +7658,49 @@
         "dismiss": "Schließen",
         "title": "Mitglieder sehen das Credit-Guthaben nicht mehr"
       },
+      "taxExemption": {
+        "approved": "Keine Steuer auf abgedeckte Käufe vom {from} bis {to}.",
+        "contactSupport": "Support kontaktieren",
+        "declined": "Wir konnten diese Bescheinigung nicht akzeptieren, daher fällt weiterhin Steuer an. Kontaktieren Sie den Support, falls Sie Fragen haben.",
+        "dialog": {
+          "billingAccount": "Abrechnungskonto",
+          "cancel": "Abbrechen",
+          "chooseFile": "Datei auswählen",
+          "description": "Laden Sie Ihre Steuerbefreiungsbescheinigung zur Prüfung hoch. Ihre derzeitige steuerliche Behandlung bleibt bestehen, bis wir die Befreiung verifiziert und angewendet haben.",
+          "dropOr": "Ziehen Sie eine PDF hierher oder",
+          "failed": "Der Upload wurde nicht abgeschlossen. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "Diese PDF konnte nicht gelesen werden. Sie ist möglicherweise beschädigt oder passwortgeschützt. Versuchen Sie eine andere Datei.",
+          "legalName": "Rechtlicher Name",
+          "ready": "Bereit",
+          "send": "Zur Überprüfung senden",
+          "title": "Steuerbefreiungsbescheinigung hochladen",
+          "tooLarge": "Diese Datei ist zu groß. Wählen Sie eine PDF unter 3 MB aus.",
+          "tryAgain": "Erneut versuchen",
+          "wrongType": "Diese Datei ist keine PDF. Wählen Sie stattdessen eine PDF aus."
+        },
+        "empty": "Haben Sie eine Steuerbefreiungsbescheinigung? Laden Sie sie hoch, und unser Finanzteam wird sie prüfen.",
+        "emptyReadOnly": "Noch keine Steuerbefreiungsbescheinigung. Bitten Sie einen Workspace-Inhaber, eine hochzuladen.",
+        "expired": "Diese Bescheinigung ist am {date} abgelaufen, daher fällt wieder Steuer an.",
+        "expiredRenew": "Diese Bescheinigung ist am {date} abgelaufen, daher fällt wieder Steuer an. Laden Sie eine neue Bescheinigung hoch, um sie zu erneuern.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} Laden Sie eine neue Version hoch, um fortzufahren.",
+        "received": "Wir haben Ihre Bescheinigung erhalten. Wir werden sie prüfen und ihren Status hier aktualisieren.",
+        "refusedAlreadyUnderReview": "Ein Zertifikat wird bereits überprüft. Der Status wird hier aktualisiert.",
+        "refusedForbidden": "Nur ein Workspace-Inhaber kann ein Zertifikat hochladen.",
+        "status": {
+          "approved": "Genehmigt",
+          "declined": "Abgelehnt",
+          "expired": "Abgelaufen",
+          "needs_changes": "Änderungen erforderlich",
+          "under_review": "Wird geprüft"
+        },
+        "title": "Steuerbefreiungen",
+        "underReview": "Gesendet am {date}. Ihre derzeitige Besteuerung bleibt bestehen, bis wir sie genehmigen.",
+        "uploadCertificate": "Bescheinigung hochladen",
+        "uploadNewCertificate": "Neue Bescheinigung hochladen",
+        "uploadNewVersion": "Neue Version hochladen"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Ihre Credits werden hinzugefügt. Ihnen wird nichts erneut berechnet.",
@@ -7382,6 +7772,7 @@
     },
     "inviteMember": "Mitglied einladen",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} ist bereits Mitglied oder hat eine ausstehende Einladung. | {emails} sind bereits Mitglieder oder haben ausstehende Einladungen.",
       "failedCount": "{count} Einladung konnte nicht gesendet werden. Versuchen Sie es erneut. | {count} Einladungen konnten nicht gesendet werden. Versuchen Sie es erneut.",
       "invalidEmailCount": "{count} ungültige E-Mail-Adresse | {count} ungültige E-Mail-Adressen",
       "invitedMessage": "Eine Einladung wurde an {emails} gesendet | Einladungen wurden an {emails} gesendet",
@@ -7587,10 +7978,12 @@
     "chooseAccount": "Wählen Sie ein Cloud-Konto aus",
     "continueWithAccount": "Als {email} fortfahren",
     "continueWithApiKey": "Mit Ihrem gespeicherten API-Schlüssel fortfahren",
+    "desktopAccountDetail": "Um Konten zu wechseln, melden Sie sich mit dem Konto an, das Sie in Desktop verwenden.",
     "failedDetail": "Cloud konnte Ihr Comfy Workspace-Konto nicht bestätigen.",
     "reload": "Laden Sie Cloud neu",
     "reloadDetail": "Die Workspace-Anmeldung hat zu lange gedauert. Laden Sie Cloud neu, um ein Konto sicher auszuwählen.",
-    "signIn": "Melden Sie sich mit Ihrem Workspace-Konto an"
+    "signIn": "Melden Sie sich mit Ihrem Workspace-Konto an",
+    "signInToAnotherAccount": "Bei einem anderen Konto anmelden"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "Sie können derzeit für dieses Konto keinen Workspace erstellen.",

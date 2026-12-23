@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 
@@ -17,7 +17,7 @@ test.describe(
     })
 
     test('Converts one Primitive node from its menu and undoes it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { links } = await comfyPage.workflow.getExportedWorkflow()
       const seed = comfyPage.vueNodes.getNodeLocator('10')
@@ -41,7 +41,7 @@ test.describe(
           .toMatchObject({
             type: 'PrimitiveInt',
             widgets_values: [123456, 'randomize'],
-            properties: { min: 0, step: 1 }
+            properties: { min: 0, step: 1 },
           })
         const converted = await comfyPage.workflow.getExportedWorkflow()
         expect(converted.links).toEqual(links)
@@ -59,7 +59,7 @@ test.describe(
     })
 
     test('Converts every eligible Primitive node from the canvas menu in one undo step', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const promptValues = () =>
         comfyPage.page.evaluate(async () => {
@@ -75,10 +75,10 @@ test.describe(
               Object.fromEntries(
                 Object.entries(output[id].inputs).map(([name, value]) => [
                   name,
-                  resolve(value)
-                ])
-              )
-            ])
+                  resolve(value),
+                ]),
+              ),
+            ]),
           )
         })
       const before = await promptValues()
@@ -96,15 +96,15 @@ test.describe(
       await test.step('Five convert, keeping values and links', async () => {
         await expect(
           comfyPage.toast.withText(
-            'Converted 5 Primitive nodes to core primitives'
-          )
+            'Converted 5 Primitive nodes to core primitives',
+          ),
         ).toBeVisible()
         const converted = await comfyPage.workflow.getExportedWorkflow()
         const byId = Object.fromEntries(
           converted.nodes.map((node) => [
             node.id,
-            { type: node.type, widgets_values: node.widgets_values }
-          ])
+            { type: node.type, widgets_values: node.widgets_values },
+          ]),
         )
         expect(byId).toMatchObject({
           10: { type: 'PrimitiveInt', widgets_values: [123456, 'randomize'] },
@@ -112,14 +112,14 @@ test.describe(
           12: { type: 'PrimitiveFloat', widgets_values: [7.5] },
           13: {
             type: 'PrimitiveCombo',
-            widgets_values: ['euler', 'KSampler.sampler_name', 'fixed', '']
+            widgets_values: ['euler', 'KSampler.sampler_name', 'fixed', ''],
           },
           14: {
             type: 'PrimitiveStringMultiline',
-            widgets_values: ['a red fox in snow']
+            widgets_values: ['a red fox in snow'],
           },
           15: { type: 'PrimitiveNode' },
-          16: { type: 'PrimitiveNode' }
+          16: { type: 'PrimitiveNode' },
         })
         expect(converted.links).toEqual(links)
         expect(await promptValues()).toEqual(before)
@@ -140,12 +140,12 @@ test.describe(
     })
 
     test('Keeps the downstream range, so an out-of-range edit clamps', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const steps = comfyPage.vueNodes.getNodeLocator('11')
       const value = steps.getByRole('spinbutton', {
         name: 'value',
-        exact: true
+        exact: true,
       })
 
       await test.step('Convert the Steps Primitive from its menu', async () => {
@@ -164,7 +164,7 @@ test.describe(
             comfyPage.page.evaluate(async () => {
               const { output } = await window.app!.graphToPrompt()
               return output['11'].inputs.value
-            })
+            }),
           )
           .toBe(10000)
       })
@@ -172,11 +172,11 @@ test.describe(
 
     for (const title of ['Denoise', 'Random prompt']) {
       test(`Omits the Repair action for the ${title} Primitive node`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step(`Open the node menu of the ${title} Primitive`, async () => {
           const { header } = await comfyPage.vueNodes.getFixtureByTitle(
-            new RegExp(`^${title}$`)
+            new RegExp(`^${title}$`),
           )
           await comfyPage.contextMenu.openForVueNode(header)
           await expect(comfyPage.contextMenu.menuItem('Delete')).toBeVisible()
@@ -187,7 +187,7 @@ test.describe(
         })
       })
     }
-  }
+  },
 )
 
 test.describe(
@@ -199,14 +199,14 @@ test.describe(
     })
 
     test('Converts the Sampler Primitive into a Combo primitive that drives both samplers', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const queuedSamplers = () =>
         comfyPage.page.evaluate(async () => {
           const { output } = await window.app!.graphToPrompt()
           return [
             output['2'].inputs.sampler_name,
-            output['3'].inputs.sampler_name
+            output['3'].inputs.sampler_name,
           ]
         })
       const nodeTypes = async () => {
@@ -226,17 +226,17 @@ test.describe(
       await test.step('The Sampler converts; the filtered Scheduler stays legacy', async () => {
         await expect(
           comfyPage.toast.withText(
-            'Converted 1 Primitive node to a core primitive'
-          )
+            'Converted 1 Primitive node to a core primitive',
+          ),
         ).toContainText('filters its combo control')
         await expect.poll(nodeTypes).toMatchObject({
           10: 'PrimitiveCombo',
-          11: 'PrimitiveNode'
+          11: 'PrimitiveNode',
         })
         const converted = await comfyPage.workflow.getExportedWorkflow()
         expect(converted.links).toEqual(links)
         expect(converted.nodes.find((node) => node.id === 10)).toMatchObject({
-          widgets_values: ['heun', 'KSampler.sampler_name', 'randomize', '']
+          widgets_values: ['heun', 'KSampler.sampler_name', 'randomize', ''],
         })
       })
 
@@ -244,7 +244,7 @@ test.describe(
         await comfyPage.keyboard.undo()
         await expect.poll(nodeTypes).toMatchObject({
           10: 'PrimitiveNode',
-          11: 'PrimitiveNode'
+          11: 'PrimitiveNode',
         })
         const restored = await comfyPage.workflow.getExportedWorkflow()
         expect(restored.links).toEqual(links)
@@ -255,7 +255,7 @@ test.describe(
       await test.step('The Combo keeps heun under the sampler_name label', async () => {
         await expect(samplerName.trigger).toHaveText('heun')
         await expect(
-          new WidgetSelectDefaultFixture(combo, 'source').trigger
+          new WidgetSelectDefaultFixture(combo, 'source').trigger,
         ).toBeHidden()
       })
 
@@ -264,5 +264,5 @@ test.describe(
         await expect.poll(queuedSamplers).toEqual(['dpmpp_2m', 'dpmpp_2m'])
       })
     })
-  }
+  },
 )

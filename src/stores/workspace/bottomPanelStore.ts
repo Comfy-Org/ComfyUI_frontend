@@ -17,14 +17,14 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   // Multi-panel state
   const panels = ref<Record<PanelType, PanelState>>({
     terminal: { tabs: [], activeTabId: '', visible: false },
-    shortcuts: { tabs: [], activeTabId: '', visible: false }
+    shortcuts: { tabs: [], activeTabId: '', visible: false },
   })
 
   const activePanel = ref<PanelType | null>(null)
 
   // Computed properties for active panel
   const activePanelState = computed(() =>
-    activePanel.value ? panels.value[activePanel.value] : null
+    activePanel.value ? panels.value[activePanel.value] : null,
   )
 
   const activeBottomPanelTab = computed<BottomPanelExtension | null>(() => {
@@ -39,7 +39,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
       if (!visible) {
         activePanel.value = null
       }
-    }
+    },
   })
   const bottomPanelTabs = computed(() => activePanelState.value?.tabs ?? [])
   const activeBottomPanelTabId = computed({
@@ -49,7 +49,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
       if (state) {
         state.activeTabId = tabId
       }
-    }
+    },
   })
 
   const togglePanel = (panelType: PanelType) => {
@@ -121,7 +121,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
       label: `Toggle ${tabName} Bottom Panel`,
       category: 'view-controls' as const,
       function: () => toggleBottomPanelTab(tab.id),
-      source: 'System'
+      source: 'System',
     })
   }
 
@@ -145,6 +145,6 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     setActiveTab,
     toggleBottomPanelTab,
     registerBottomPanelTab,
-    registerExtensionBottomPanelTabs
+    registerExtensionBottomPanelTabs,
   }
 })

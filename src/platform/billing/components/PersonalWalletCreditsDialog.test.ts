@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -24,32 +24,32 @@ const i18n = createI18n({
             'This key bills your personal account. Create a team API key or add personal credits.',
           switchTo: 'Switch to {workspaceName}',
           createTeamApiKey: 'Create a team API key',
-          addCredits: 'Add personal credits'
-        }
-      }
-    }
-  }
+          addCredits: 'Add personal credits',
+        },
+      },
+    },
+  },
 })
 
 const TEAM_API_KEYS_URL = 'https://platform.comfy.org/profile/api-keys'
 
 function renderDialog(
   credential: PersonalWalletCredential,
-  teamWorkspaces: { id: string; name: string }[]
+  teamWorkspaces: { id: string; name: string }[],
 ) {
   const handlers = {
     onSwitchWorkspace: vi.fn(),
     onAddCredits: vi.fn(),
-    onClose: vi.fn()
+    onClose: vi.fn(),
   }
   render(PersonalWalletCreditsDialog, {
     props: {
       credential,
       teamWorkspaces,
       teamApiKeysUrl: TEAM_API_KEYS_URL,
-      ...handlers
+      ...handlers,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return handlers
 }
@@ -59,19 +59,19 @@ describe('PersonalWalletCreditsDialog', () => {
     const user = userEvent.setup()
     const { onSwitchWorkspace } = renderDialog('session', [
       { id: 'ws-acme', name: 'Acme' },
-      { id: 'ws-beta', name: 'Beta' }
+      { id: 'ws-beta', name: 'Beta' },
     ])
 
     expect(
       screen.getByText(
-        'This session bills your personal account. To bill a team instead, switch to its workspace.'
-      )
+        'This session bills your personal account. To bill a team instead, switch to its workspace.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Switch to Acme' })
+      screen.getByRole('button', { name: 'Switch to Acme' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Add personal credits' })
+      screen.queryByRole('button', { name: 'Add personal credits' }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Switch to Beta' }))
@@ -85,15 +85,15 @@ describe('PersonalWalletCreditsDialog', () => {
 
     expect(
       screen.getByText(
-        'This session bills your personal account. Add personal credits to continue.'
-      )
+        'This session bills your personal account. Add personal credits to continue.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /Switch to/ })
+      screen.queryByRole('button', { name: /Switch to/ }),
     ).not.toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'Add personal credits' })
+      screen.getByRole('button', { name: 'Add personal credits' }),
     )
 
     expect(onAddCredits).toHaveBeenCalledOnce()
@@ -104,17 +104,17 @@ describe('PersonalWalletCreditsDialog', () => {
 
     expect(
       screen.getByText(
-        'This key bills your personal account. Create a team API key or add personal credits.'
-      )
+        'This key bills your personal account. Create a team API key or add personal credits.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Create a team API key' })
+      screen.getByRole('link', { name: 'Create a team API key' }),
     ).toHaveAttribute('href', TEAM_API_KEYS_URL)
     expect(
-      screen.getByRole('button', { name: 'Add personal credits' })
+      screen.getByRole('button', { name: 'Add personal credits' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /Switch to/ })
+      screen.queryByRole('button', { name: /Switch to/ }),
     ).not.toBeInTheDocument()
   })
 })

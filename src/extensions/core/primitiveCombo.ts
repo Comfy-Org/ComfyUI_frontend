@@ -1,42 +1,41 @@
+import type { SubgraphOutputNode } from '@comfyorg/graph-model/entityRegistry'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import {
   getComboSpecComboOptions,
   isComboInputSpec,
-  isMediaUploadComboInput
+  isMediaUploadComboInput,
 } from '@comfyorg/object-info-parser'
 import type {
   ComboInputSpec,
-  ComboInputSpecV2
+  ComboInputSpecV2,
 } from '@comfyorg/object-info-parser'
-import type { SubgraphOutputNode } from '@comfyorg/graph-model/entityRegistry'
-import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
-
 import {
   LGraphNode,
   LiteGraph,
-  isComboWidget
+  isComboWidget,
 } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
   ISlotType,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { ComfyExtension } from '@/types/comfy'
 import { resolveComboValues } from '@/utils/litegraphUtil'
-import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 
@@ -61,7 +60,7 @@ type SourceBinding =
 
 function comboSpec(
   nodeDef: ComfyNodeDefImpl,
-  inputName: string
+  inputName: string,
 ): ComboSpec | undefined {
   const spec =
     nodeDef.input.required?.[inputName] ?? nodeDef.input.optional?.[inputName]
@@ -86,7 +85,7 @@ function resolveBinding(source: unknown): SourceBinding {
 function bindableComboInputs(nodeDef: ComfyNodeDefImpl): string[] {
   return Object.keys({
     ...nodeDef.input.required,
-    ...nodeDef.input.optional
+    ...nodeDef.input.optional,
   }).filter((name) => {
     const spec = comboSpec(nodeDef, name)
     return spec !== undefined && !isMediaUploadComboInput(spec)
@@ -95,7 +94,7 @@ function bindableComboInputs(nodeDef: ComfyNodeDefImpl): string[] {
 
 function linkedComboSource(
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): string | undefined {
   if (!node.isSubgraphNode()) return node.type && `${node.type}.${inputName}`
   const inner = resolveSubgraphInputTarget(node, inputName)
@@ -106,7 +105,7 @@ function linkedComboSource(
 /** The `source` a Combo primitive binds to for a node's combo input, or undefined when that input cannot be one. */
 export function primitiveComboSourceOf(
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): string | undefined {
   const binding = resolveBinding(linkedComboSource(node, inputName))
   return binding.kind === 'bound' &&
@@ -126,7 +125,7 @@ function comboValues(widget: IBaseWidget | undefined): ComboValue[] {
   } catch (error) {
     reportError(error, {
       errorType: 'error_reading_combo_options',
-      surface: 'graph'
+      surface: 'graph',
     })
     return []
   }
@@ -155,7 +154,7 @@ function valueOptions(node: LGraphNode): IWidgetOptions {
     get values() {
       const binding = resolveBinding(findWidget(node, SOURCE)?.value)
       return binding.kind === 'bound' ? binding.options : linkedOptions(node)
-    }
+    },
   }
 }
 
@@ -182,7 +181,7 @@ function sourcePath(source: string): string[] {
     ? [
         packName(binding.nodeDef),
         binding.nodeDef.display_name,
-        binding.inputName
+        binding.inputName,
       ]
     : [source]
 }
@@ -192,8 +191,8 @@ function bindableSources(): string[] {
     .flatMap((nodeDef) =>
       bindableComboInputs(nodeDef).map((input) => ({
         source: `${nodeDef.name}.${input}`,
-        label: bindingLabel(nodeDef, input)
-      }))
+        label: bindingLabel(nodeDef, input),
+      })),
     )
     .sort((a, b) => a.label.localeCompare(b.label))
     .map(({ source }) => source)
@@ -217,7 +216,7 @@ export class PrimitiveComboNode extends LGraphNode {
       VALUE,
       '',
       () => {},
-      valueOptions(this)
+      valueOptions(this),
     )
     this.sourceWidget = this.addWidget(
       'combo',
@@ -228,17 +227,17 @@ export class PrimitiveComboNode extends LGraphNode {
         values: bindableSources,
         getOptionLabel: sourceLabel,
         getOptionPath: sourcePath,
-        placeholder: t('primitiveCombo.chooseSource')
-      }
+        placeholder: t('primitiveCombo.chooseSource'),
+      },
     )
     const controls = addValueControlWidgets(this, this.valueWidget, 'fixed', {
-      controlFilterListName: 'options_filter'
+      controlFilterListName: 'options_filter',
     })
     this.valueWidget.linkedWidgets = controls
     const filter = controls.at(1)
     if (filter) filter.label = t('g.options_filter')
     this.clearWidget = this.addWidget('button', CLEAR, CLEAR, () =>
-      this.clearSource()
+      this.clearSource(),
     )
     this.clearWidget.label = t('primitiveCombo.clearSource')
     this.clearWidget.serialize = false
@@ -252,7 +251,7 @@ export class PrimitiveComboNode extends LGraphNode {
   override canConnectTo(
     target: NodeLike,
     toSlot: INodeInputSlot | SubgraphIO,
-    fromSlot: INodeOutputSlot | SubgraphIO
+    fromSlot: INodeOutputSlot | SubgraphIO,
   ) {
     return (
       super.canConnectTo(target, toSlot, fromSlot) &&
@@ -265,7 +264,7 @@ export class PrimitiveComboNode extends LGraphNode {
     _slot: number,
     _type: unknown,
     input: INodeInputSlot | SubgraphIO,
-    target: number | LGraphNode | SubgraphOutputNode
+    target: number | LGraphNode | SubgraphOutputNode,
   ) {
     return this.acceptsTarget(target, input)
   }
@@ -290,7 +289,7 @@ export class PrimitiveComboNode extends LGraphNode {
 
   private acceptsTarget(
     target: unknown,
-    input: INodeInputSlot | SubgraphIO
+    input: INodeInputSlot | SubgraphIO,
   ): boolean {
     const widgetName = 'widget' in input ? input.widget?.name : undefined
     if (!(target instanceof LGraphNode) || !widgetName) return true
@@ -305,7 +304,7 @@ export class PrimitiveComboNode extends LGraphNode {
         ? binding.options
         : [...linkedOptions(this), this.valueWidget.value]
     const targetValues = new Set<unknown>(
-      comboValues(findWidget(target, widgetName))
+      comboValues(findWidget(target, widgetName)),
     )
     return required.every((option) => targetValues.has(option))
   }
@@ -314,11 +313,11 @@ export class PrimitiveComboNode extends LGraphNode {
     const binding = this.binding
     const linked = isLinked(this)
     this.syncValueLabel(
-      binding.kind === 'unbound' ? undefined : binding.inputName
+      binding.kind === 'unbound' ? undefined : binding.inputName,
     )
     for (const widget of [
       this.valueWidget,
-      ...(this.valueWidget.linkedWidgets ?? [])
+      ...(this.valueWidget.linkedWidgets ?? []),
     ])
       widget.hidden = binding.kind === 'unbound' && !linked
     this.sourceWidget.hidden = linked && binding.kind === 'bound'
@@ -370,8 +369,8 @@ export const primitiveComboExtension: ComfyExtension = {
   registerCustomNodes() {
     LiteGraph.registerNodeType(
       FrontendOnlyNodeType.PrimitiveCombo,
-      Object.assign(PrimitiveComboNode, { title: 'Combo' })
+      Object.assign(PrimitiveComboNode, { title: 'Combo' }),
     )
     PrimitiveComboNode.category = 'utilities/primitive'
-  }
+  },
 }

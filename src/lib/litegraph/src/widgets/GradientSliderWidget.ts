@@ -1,11 +1,13 @@
+import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
 import { clamp } from 'es-toolkit/compat'
 
-import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue
+  formatNumericWidgetValue,
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -16,7 +18,7 @@ export class GradientSliderWidget
 {
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    { width, showText = true }: DrawWidgetOptions
+    { width, showText = true }: DrawWidgetOptions,
   ) {
     ctx.save()
 
@@ -46,13 +48,13 @@ export class GradientSliderWidget
         value,
         this.options.precision,
         {
-          trimZeros: litegraph().trimNumericTrailingZeros
-        }
+          trimZeros: litegraph().trimNumericTrailingZeros,
+        },
       )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,
-        y + height * 0.7
+        y + height * 0.7,
       )
     }
 
@@ -62,14 +64,7 @@ export class GradientSliderWidget
   override onClick(options: WidgetEventOptions) {
     if (this.options.read_only) return
 
-    const { e, node } = options
-    const width = this.width || node.size[0]
-    const x = e.canvasX - node.pos[0]
-
-    const { margin } = BaseWidget
-    const slideFactor = clamp((x - margin) / (width - margin * 2), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = this.valueAtPointer(options)
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)
@@ -79,17 +74,26 @@ export class GradientSliderWidget
   override onDrag(options: WidgetEventOptions) {
     if (this.options.read_only) return false
 
-    const { e, node } = options
-    const width = this.width || node.size[0]
-    const x = e.canvasX - node.pos[0]
-
-    const { margin } = BaseWidget
-    const slideFactor = clamp((x - margin) / (width - margin * 2), 0, 1)
-    const newValue =
-      this.options.min + (this.options.max - this.options.min) * slideFactor
+    const newValue = this.valueAtPointer(options)
 
     if (newValue !== this.value) {
       this.setValue(newValue, options)
     }
+  }
+
+  private valueAtPointer({ e, node }: WidgetEventOptions) {
+    const width = this.width || node.size[0]
+    const x = e.canvasX - node.pos[0]
+    const { margin } = BaseWidget
+    const slideFactor = clamp((x - margin) / (width - margin * 2), 0, 1)
+    return clamp(
+      snapSteppedValue(
+        this.options.min + (this.options.max - this.options.min) * slideFactor,
+        getWidgetStep(this.options),
+        this.options,
+      ),
+      this.options.min,
+      this.options.max,
+    )
   }
 }

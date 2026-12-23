@@ -1,23 +1,23 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { primitiveComboSourceOf } from '@/extensions/core/primitiveCombo'
 import {
   isValueControlWidget,
-  numberControlRange
+  numberControlRange,
 } from '@/core/graph/widgets/valueControl'
+import { primitiveComboSourceOf } from '@/extensions/core/primitiveCombo'
 import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 import type {
   INodeInputSlot,
   LGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { processDynamicPrompt } from '@/utils/formatUtil'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { replacePlaceholder } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+import { processDynamicPrompt } from '@/utils/formatUtil'
 
 export type PrimitiveNodeSkipReason =
   | 'bypassed'
@@ -63,7 +63,7 @@ const textReplacementProperty = 'Run widget replace on values'
 
 const rangePropertiesByType: Record<string, readonly string[]> = {
   PrimitiveInt: ['min', 'max', 'step'],
-  PrimitiveFloat: ['min', 'max', 'step', 'precision', 'round']
+  PrimitiveFloat: ['min', 'max', 'step', 'precision', 'round'],
 }
 
 export function isPrimitiveNode(node: LGraphNode): boolean {
@@ -76,7 +76,7 @@ function skip(reason: PrimitiveNodeSkipReason): Planned {
 
 function drivenWidgets(
   graph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): DrivenWidget[] | PrimitiveNodeSkipReason {
   const driven: DrivenWidget[] = []
   for (const link of outputLinks(graph, node.id, 0)) {
@@ -84,7 +84,7 @@ function drivenWidgets(
     const target = graph.getNodeById(link.target_id)
     const input = target?.inputs.at(link.target_slot)
     const widget = target?.widgets?.find(
-      (candidate) => candidate.name === input?.widget?.name
+      (candidate) => candidate.name === input?.widget?.name,
     )
     if (
       !target ||
@@ -111,7 +111,7 @@ function candidateTypes(drivenType: string, source: IBaseWidget): string[] {
       return [
         source.type === 'customtext'
           ? 'PrimitiveStringMultiline'
-          : 'PrimitiveString'
+          : 'PrimitiveString',
       ]
     default:
       return []
@@ -143,7 +143,7 @@ function legacyRange(type: string, source: IBaseWidget): RangeProperties {
     max,
     step: step2,
     precision,
-    round
+    round,
   }
   return Object.fromEntries(
     (rangePropertiesByType[type] ?? []).flatMap((key) => {
@@ -151,7 +151,7 @@ function legacyRange(type: string, source: IBaseWidget): RangeProperties {
       return typeof value === 'number' && Number.isFinite(value)
         ? [[key, value]]
         : []
-    })
+    }),
   )
 }
 
@@ -168,7 +168,7 @@ function keepsValue(widget: IBaseWidget, value: IBaseWidget['value']) {
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'failure_probing_primitive_conversion_value'
+      errorType: 'failure_probing_primitive_conversion_value',
     })
     return false
   }
@@ -177,7 +177,7 @@ function keepsValue(widget: IBaseWidget, value: IBaseWidget['value']) {
 function planTarget(
   type: string,
   source: IBaseWidget,
-  sourceControl: IBaseWidget | undefined
+  sourceControl: IBaseWidget | undefined,
 ): Planned {
   const probe = LiteGraph.createNode(type)
   const valueWidget = probe?.widgets?.at(0)
@@ -193,7 +193,7 @@ function planTarget(
   if (!keepsValue(valueWidget, source.value)) return skip('valueChanged')
 
   const inputMapping: NonNullable<NodeReplacement['input_mapping']> = [
-    { old_id: source.name, new_id: valueWidget.name }
+    { old_id: source.name, new_id: valueWidget.name },
   ]
   if (control && sourceControl)
     inputMapping.push({ old_id: sourceControl.name, new_id: control.name })
@@ -205,13 +205,13 @@ function planTarget(
       new_node_id: type,
       old_widget_ids: [
         source.name,
-        ...(sourceControl ? [sourceControl.name] : [])
+        ...(sourceControl ? [sourceControl.name] : []),
       ],
       input_mapping: inputMapping,
       output_mapping: null,
-      editorOnly: true
+      editorOnly: true,
     },
-    properties
+    properties,
   }
 }
 
@@ -238,7 +238,7 @@ function comboMapping(
   widgets: IBaseWidget[],
   probe: NonNullable<ReturnType<typeof comboProbe>>,
   comboSource: string,
-  sourceFilter: IBaseWidget | undefined
+  sourceFilter: IBaseWidget | undefined,
 ): NonNullable<NodeReplacement['input_mapping']> {
   const [value, ...controls] = widgets
   const sourceControl = controls.find(isValueControlWidget)
@@ -250,14 +250,14 @@ function comboMapping(
       : { new_id: probe.control.name, set_value: 'fixed' },
     ...(sourceFilter
       ? [{ old_id: sourceFilter.name, new_id: probe.filter.name }]
-      : [])
+      : []),
   ]
 }
 
 function planCombo(
   graph: LGraph,
   node: LGraphNode,
-  source: IBaseWidget
+  source: IBaseWidget,
 ): Planned {
   const driven = drivenWidgets(graph, node)
   if (typeof driven === 'string') return skip(driven)
@@ -270,14 +270,14 @@ function planCombo(
   if (source.type !== probe.value.type) return skip('unsupportedTarget')
   if (
     !driven.every(({ node, input }) =>
-      probe.node.canConnectTo(node, input, probe.output)
+      probe.node.canConnectTo(node, input, probe.output),
     )
   )
     return skip('comboTargets')
   if (!comboOptions(probe.value).includes(source.value))
     return skip('valueChanged')
   const linkedFilter = source.linkedWidgets?.find(
-    ({ type }) => type === 'string'
+    ({ type }) => type === 'string',
   )
   if (
     !linkedFilter &&
@@ -292,9 +292,9 @@ function planCombo(
       old_widget_ids: widgets.map(({ name }) => name),
       input_mapping: comboMapping(widgets, probe, comboSource, linkedFilter),
       output_mapping: null,
-      editorOnly: true
+      editorOnly: true,
     },
-    properties: {}
+    properties: {},
   }
 }
 
@@ -314,7 +314,7 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
   if (typeof driven === 'string') return skip(driven)
   if (
     driven.some(
-      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType)
+      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType),
     )
   )
     return skip('unsupportedTarget')
@@ -324,7 +324,7 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
 
   const sourceControl = node.widgets?.slice(1).find(isValueControlWidget)
   const planned = candidates.map((type) =>
-    planTarget(type, source, sourceControl)
+    planTarget(type, source, sourceControl),
   )
   return planned.find((plan) => plan.ok) ?? planned[0]
 }
@@ -332,7 +332,7 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
 /** Splits legacy Primitive nodes into those that can become typed core primitives and those left unchanged, with the reason. */
 export function planPrimitiveNodeConversion(
   graph: LGraph,
-  nodes: Iterable<LGraphNode>
+  nodes: Iterable<LGraphNode>,
 ): PrimitiveNodeConversionPlan {
   const plan: PrimitiveNodeConversionPlan = { convertible: [], skipped: [] }
   for (const node of nodes) {
@@ -342,7 +342,7 @@ export function planPrimitiveNodeConversion(
       plan.convertible.push({
         node,
         replacement: planned.replacement,
-        properties: planned.properties
+        properties: planned.properties,
       })
     else plan.skipped.push({ node, reason: planned.reason })
   }
@@ -352,7 +352,7 @@ export function planPrimitiveNodeConversion(
 /** Replaces each planned Primitive node with its core primitive in place; returns the replacements. */
 export function convertPrimitiveNodes(
   graph: LGraph,
-  conversions: readonly PrimitiveNodeConversion[]
+  conversions: readonly PrimitiveNodeConversion[],
 ): LGraphNode[] {
   const converted = conversions.flatMap(({ node, replacement, properties }) => {
     if (node.graph !== graph || !replacePlaceholder(node, replacement))

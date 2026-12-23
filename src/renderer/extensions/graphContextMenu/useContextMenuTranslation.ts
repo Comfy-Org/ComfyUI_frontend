@@ -1,18 +1,18 @@
 import { resolveNodeDefText, st, te } from '@/i18n'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
   IWidget,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   getCanvasRepairItems,
   getNodeRepairItems,
-  toLitegraphRepairSection
+  toLitegraphRepairSection,
 } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
@@ -25,12 +25,12 @@ const translatedItems = new WeakSet<IContextMenuValue>()
 
 export function translateContextMenuItems(
   values: readonly (IContextMenuValue | string | null)[] | undefined,
-  options: IContextMenuOptions
+  options: IContextMenuOptions,
 ) {
   if (!values) return
   for (const value of values) {
-    if (!value || typeof value === 'string' || translatedItems.has(value))
-      continue
+    if (typeof value !== 'object' || value === null) continue
+    if (translatedItems.has(value)) continue
     translatedItems.add(value)
 
     translateContextMenuItems(value.submenu?.options, options)
@@ -76,17 +76,17 @@ function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 
-/** Installs the graph menu hooks: translation, extension menu items, and showing litegraph menus in the Vue menu. */
+/** Installs the graph menu hooks: translation, extension and Repair menu items, and showing litegraph menus in the Vue menu. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
   graphMenuHooks.canvasMenuItems = (canvas) => [
     ...useApp().collectCanvasMenuItems(canvas),
-    ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
+    ...toLitegraphRepairSection(getCanvasRepairItems(canvas)),
   ]
   graphMenuHooks.nodeMenuItems = (node) => [
     ...useApp().collectNodeMenuItems(node),
-    ...nodeRepairSection(node)
+    ...nodeRepairSection(node),
   ]
   graphMenuHooks.prepareMenu = (values, options) => {
     if (options.title)
@@ -98,6 +98,6 @@ export const useContextMenuTranslation = () => {
     showGraphMenuItems(
       projectLegacyMenu(withAddNodeSearch(values, options.event), options),
       options.event,
-      options.title
+      options.title,
     )
 }

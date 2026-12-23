@@ -10,11 +10,11 @@ import { faceSizesFor } from './quadWireframe/faceSizesRegistry'
 
 const stlLoaderStub = {
   setPath: vi.fn(),
-  parse: vi.fn<(bytes: ArrayBuffer) => THREE.BufferGeometry>()
+  parse: vi.fn<(bytes: ArrayBuffer) => THREE.BufferGeometry>(),
 }
 const fbxLoaderStub = {
   setPath: vi.fn(),
-  parse: vi.fn<(bytes: ArrayBuffer, path: string) => THREE.Object3D>()
+  parse: vi.fn<(bytes: ArrayBuffer, path: string) => THREE.Object3D>(),
 }
 vi.mock(import('@comfyorg/quad-wireframe-three'), { spy: true })
 const gltfLoaderStub = {
@@ -23,11 +23,11 @@ const gltfLoaderStub = {
   parseAsync:
     vi.fn<
       (bytes: ArrayBuffer, path: string) => Promise<{ scene: THREE.Object3D }>
-    >()
+    >(),
 }
 const mtlLoaderStub = {
   setPath: vi.fn(),
-  loadAsync: vi.fn<(filename: string) => Promise<{ preload: () => void }>>()
+  loadAsync: vi.fn<(filename: string) => Promise<{ preload: () => void }>>(),
 }
 
 type ObjLoaderDouble = {
@@ -43,8 +43,8 @@ const objLoaderStub = {
   setCallbackOnLoad:
     vi.fn<(callback: (model: THREE.Object3D) => void) => void>(),
   parse: vi.fn<(loader: ObjLoaderDouble, bytes: ArrayBuffer) => void>(
-    (loader) => loader.complete(makeFbxLikeGroup())
-  )
+    (loader) => loader.complete(makeFbxLikeGroup()),
+  ),
 }
 
 vi.mock(import('three/examples/jsm/loaders/STLLoader'), () => ({
@@ -52,8 +52,8 @@ vi.mock(import('three/examples/jsm/loaders/STLLoader'), () => ({
     class {
       setPath = stlLoaderStub.setPath
       parse = stlLoaderStub.parse
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('three/examples/jsm/loaders/FBXLoader'), () => ({
@@ -61,8 +61,8 @@ vi.mock(import('three/examples/jsm/loaders/FBXLoader'), () => ({
     class {
       setPath = fbxLoaderStub.setPath
       parse = fbxLoaderStub.parse
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('three/examples/jsm/loaders/GLTFLoader'), () => ({
@@ -74,8 +74,8 @@ vi.mock(import('three/examples/jsm/loaders/GLTFLoader'), () => ({
         gltfLoaderStub.register(plugin)
         return this
       }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('three/examples/jsm/loaders/MTLLoader'), () => ({
@@ -83,8 +83,8 @@ vi.mock(import('three/examples/jsm/loaders/MTLLoader'), () => ({
     class {
       setPath = mtlLoaderStub.setPath
       loadAsync = mtlLoaderStub.loadAsync
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('wwobjloader2'), () => ({
@@ -130,25 +130,25 @@ vi.mock(import('wwobjloader2'), () => ({
       complete(model: THREE.Object3D) {
         this.onLoad(model)
       }
-    }
+    },
   ),
   MtlObjBridge: fromAny({
-    addMaterialsFromMtlLoader: vi.fn().mockReturnValue([])
-  })
+    addMaterialsFromMtlLoader: vi.fn().mockReturnValue([]),
+  }),
 }))
 
 vi.mock(import('wwobjloader2/bundle/worker/module?url'), () => ({
-  default: 'mock-worker-url'
+  default: 'mock-worker-url',
 }))
 
 function makeContext(
-  materialMode: ModelLoadContext['materialMode'] = 'original'
+  materialMode: ModelLoadContext['materialMode'] = 'original',
 ): ModelLoadContext {
   return {
     setOriginalModel: vi.fn(),
     registerOriginalMaterial: vi.fn(),
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode
+    materialMode,
   }
 }
 
@@ -156,7 +156,7 @@ function makeFbxLikeGroup(): THREE.Group {
   const group = new THREE.Group()
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(),
-    new THREE.MeshStandardMaterial()
+    new THREE.MeshStandardMaterial(),
   )
   group.add(mesh)
   return group
@@ -182,7 +182,7 @@ describe('MeshModelAdapter', () => {
         'original',
         'clay',
         'normal',
-        'wireframe'
+        'wireframe',
       ])
     })
 
@@ -193,7 +193,7 @@ describe('MeshModelAdapter', () => {
         'fbx',
         'obj',
         'gltf',
-        'glb'
+        'glb',
       ])
     })
   })
@@ -205,7 +205,8 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/path/',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
+        'ply',
       )
       expect(result).toBeNull()
     })
@@ -216,21 +217,60 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/path/',
         'data.xyz',
-        fetchBytes
+        fetchBytes,
+        'xyz',
       )
       expect(result).toBeNull()
     })
 
-    it('returns null for a filename without an extension', async () => {
+    it('returns null when no extension was resolved', async () => {
       const adapter = new MeshModelAdapter()
       const result = await adapter.load(
         makeContext(),
         '/path/',
         'noextension',
-        fetchBytes
+        fetchBytes,
+        '',
       )
       expect(result).toBeNull()
     })
+  })
+
+  describe('dispatch by the resolved extension', () => {
+    it.for([
+      { filename: 'blake3:abc', extension: 'glb', parser: 'gltf' },
+      { filename: 'abc', extension: 'stl', parser: 'stl' },
+      { filename: 'abc', extension: 'fbx', parser: 'fbx' },
+      { filename: 'mislabelled.glb', extension: 'stl', parser: 'stl' },
+    ] as const)(
+      'parses $filename with the $parser loader when resolved as $extension',
+      async ({ filename, extension, parser }) => {
+        stlLoaderStub.parse.mockReturnValue(new THREE.BufferGeometry())
+        fbxLoaderStub.parse.mockReturnValue(new THREE.Group())
+        gltfLoaderStub.parseAsync.mockResolvedValue({
+          scene: new THREE.Group(),
+        })
+        const parsers = {
+          gltf: gltfLoaderStub.parseAsync,
+          stl: stlLoaderStub.parse,
+          fbx: fbxLoaderStub.parse,
+        }
+
+        const result = await new MeshModelAdapter().load(
+          makeContext(),
+          '/api/view/',
+          filename,
+          fetchBytes,
+          extension,
+        )
+
+        expect(result?.object).toBeInstanceOf(THREE.Object3D)
+        expect(parsers[parser]).toHaveBeenCalledOnce()
+        for (const [name, parse] of Object.entries(parsers)) {
+          if (name !== parser) expect(parse).not.toHaveBeenCalled()
+        }
+      },
+    )
   })
 
   describe('STL loader path', () => {
@@ -238,7 +278,7 @@ describe('MeshModelAdapter', () => {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
       )
       stlLoaderStub.parse.mockReturnValue(geometry)
 
@@ -249,7 +289,8 @@ describe('MeshModelAdapter', () => {
         ctx,
         '/api/view/',
         'model.stl',
-        fetchBytes
+        fetchBytes,
+        'stl',
       )
 
       expect(stlLoaderStub.setPath).toHaveBeenCalledWith('/api/view/')
@@ -270,7 +311,8 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/api/view/',
         'model.stl',
-        fetchBytes
+        fetchBytes,
+        'stl',
       )
 
       expect(fetchBytes).toHaveBeenCalledOnce()
@@ -291,13 +333,14 @@ describe('MeshModelAdapter', () => {
         ctx,
         '/api/view/',
         'rig.fbx',
-        fetchBytes
+        fetchBytes,
+        'fbx',
       )
 
       expect(fbxLoaderStub.setPath).toHaveBeenCalledWith('/api/view/')
       expect(fbxLoaderStub.parse).toHaveBeenCalledWith(
         expect.any(ArrayBuffer),
-        '/api/view/'
+        '/api/view/',
       )
       expect(ctx.setOriginalModel).toHaveBeenCalledWith(fbxModel)
       expect(ctx.registerOriginalMaterial).toHaveBeenCalledTimes(1)
@@ -312,7 +355,7 @@ describe('MeshModelAdapter', () => {
       fbxLoaderStub.parse.mockReturnValue(fbxModel)
       vi.mocked(isBinaryFbx).mockReturnValue(true)
       vi.mocked(readFbxPolygons).mockReturnValue([
-        { id: 1, name: mesh.geometry.name, faceSizes }
+        { id: 1, name: mesh.geometry.name, faceSizes },
       ])
       const fetchBytes = vi.fn(async () => bytes)
 
@@ -321,7 +364,8 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/api/view/',
         'quads.fbx',
-        fetchBytes
+        fetchBytes,
+        'fbx',
       )
 
       expect(fbxLoaderStub.parse).toHaveBeenCalledWith(bytes, '/api/view/')
@@ -340,12 +384,13 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/api/view/',
         'ascii.fbx',
-        async () => new ArrayBuffer(8)
+        async () => new ArrayBuffer(8),
+        'fbx',
       )
 
       expect(readFbxPolygons).not.toHaveBeenCalled()
       expect(
-        faceSizesFor((fbxModel.children[0] as THREE.Mesh).geometry)
+        faceSizesFor((fbxModel.children[0] as THREE.Mesh).geometry),
       ).toBeUndefined()
     })
 
@@ -353,7 +398,7 @@ describe('MeshModelAdapter', () => {
       const group = new THREE.Group()
       const skinned = new THREE.SkinnedMesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshStandardMaterial()
+        new THREE.MeshStandardMaterial(),
       )
       skinned.frustumCulled = true
       group.add(skinned)
@@ -364,7 +409,8 @@ describe('MeshModelAdapter', () => {
         makeContext(),
         '/api/view/',
         'animated.fbx',
-        fetchBytes
+        fetchBytes,
+        'fbx',
       )
 
       expect(skinned.frustumCulled).toBe(false)
@@ -380,7 +426,8 @@ describe('MeshModelAdapter', () => {
         makeContext('original'),
         '/api/view/',
         'cube.obj',
-        fetchBytes
+        fetchBytes,
+        'obj',
       )
 
       expect(mtlLoaderStub.setPath).toHaveBeenCalledWith('/api/view/')
@@ -388,7 +435,7 @@ describe('MeshModelAdapter', () => {
       expect(objLoaderStub.setMaterials).toHaveBeenCalled()
       expect(objLoaderStub.parse).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(ArrayBuffer)
+        expect.any(ArrayBuffer),
       )
     })
 
@@ -400,7 +447,8 @@ describe('MeshModelAdapter', () => {
         makeContext('original'),
         '/api/view/',
         'cube.obj',
-        fetchBytes
+        fetchBytes,
+        'obj',
       )
 
       expect(result!.object).toBeInstanceOf(THREE.Group)
@@ -413,20 +461,21 @@ describe('MeshModelAdapter', () => {
         makeContext('wireframe'),
         '/api/view/',
         'cube.obj',
-        fetchBytes
+        fetchBytes,
+        'obj',
       )
 
       expect(mtlLoaderStub.loadAsync).not.toHaveBeenCalled()
       expect(objLoaderStub.parse).toHaveBeenCalledWith(
         expect.anything(),
-        expect.any(ArrayBuffer)
+        expect.any(ArrayBuffer),
       )
     })
 
     it('registers materials for each mesh child', async () => {
       const adapter = new MeshModelAdapter()
       const ctx = makeContext('wireframe')
-      await adapter.load(ctx, '/api/view/', 'cube.obj', fetchBytes)
+      await adapter.load(ctx, '/api/view/', 'cube.obj', fetchBytes, 'obj')
 
       expect(ctx.registerOriginalMaterial).toHaveBeenCalledTimes(1)
     })
@@ -434,13 +483,13 @@ describe('MeshModelAdapter', () => {
     it('uses a fresh loader and base object for every load', async () => {
       const adapter = new MeshModelAdapter()
       const ctx = makeContext('wireframe')
-      await adapter.load(ctx, '/api/view/', 'first.obj', fetchBytes)
-      await adapter.load(ctx, '/api/view/', 'second.obj', fetchBytes)
+      await adapter.load(ctx, '/api/view/', 'first.obj', fetchBytes, 'obj')
+      await adapter.load(ctx, '/api/view/', 'second.obj', fetchBytes, 'obj')
 
       expect(objLoaderInstances).toHaveLength(2)
       expect(objLoaderStub.setBaseObject3d).toHaveBeenCalledTimes(2)
       const bases = objLoaderStub.setBaseObject3d.mock.calls.map(
-        ([base]) => base
+        ([base]) => base,
       )
       expect(bases[0]).toBeInstanceOf(THREE.Object3D)
       expect(bases[1]).toBeInstanceOf(THREE.Object3D)
@@ -455,16 +504,18 @@ describe('MeshModelAdapter', () => {
         makeContext('wireframe'),
         '/api/view/',
         'first.obj',
-        fetchBytes
+        fetchBytes,
+        'obj',
       )
       const secondLoad = adapter.load(
         makeContext('wireframe'),
         '/api/view/',
         'second.obj',
-        fetchBytes
+        fetchBytes,
+        'obj',
       )
       await vi.waitFor(() =>
-        expect(objLoaderStub.parse).toHaveBeenCalledTimes(2)
+        expect(objLoaderStub.parse).toHaveBeenCalledTimes(2),
       )
       const [firstLoader, secondLoader] = objLoaderInstances
       assert.exists(firstLoader)
@@ -485,12 +536,12 @@ describe('MeshModelAdapter', () => {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
       )
       if (normals) {
         geometry.setAttribute(
           'normal',
-          new THREE.Float32BufferAttribute(normals, 3)
+          new THREE.Float32BufferAttribute(normals, 3),
         )
       }
       return geometry
@@ -508,7 +559,8 @@ describe('MeshModelAdapter', () => {
         ctx,
         '/api/view/',
         'scene.glb',
-        fetchBytes
+        fetchBytes,
+        'glb',
       )
 
       return { ctx, gltf, scene, result }
@@ -520,7 +572,7 @@ describe('MeshModelAdapter', () => {
       new MeshModelAdapter()
 
       expect(gltfLoaderStub.register).toHaveBeenCalledWith(
-        previewTexturesPlugin
+        previewTexturesPlugin,
       )
     })
 
@@ -531,7 +583,7 @@ describe('MeshModelAdapter', () => {
       expect(gltfLoaderStub.setPath).toHaveBeenCalledWith('/api/view/')
       expect(gltfLoaderStub.parseAsync).toHaveBeenCalledWith(
         expect.any(ArrayBuffer),
-        '/api/view/'
+        '/api/view/',
       )
       expect(ctx.setOriginalModel).toHaveBeenCalledWith(gltf)
       expect(ctx.registerOriginalMaterial).toHaveBeenCalledTimes(1)
@@ -545,7 +597,7 @@ describe('MeshModelAdapter', () => {
       await loadGlbWithMesh(geometry)
 
       expect(Array.from(geometry.getAttribute('normal').array)).toEqual(
-        Array.from(new Float32Array(fileNormals))
+        Array.from(new Float32Array(fileNormals)),
       )
     })
 
@@ -555,7 +607,7 @@ describe('MeshModelAdapter', () => {
       await loadGlbWithMesh(geometry)
 
       expect(Array.from(geometry.getAttribute('normal').array)).toEqual([
-        0, 0, 1, 0, 0, 1, 0, 0, 1
+        0, 0, 1, 0, 0, 1, 0, 0, 1,
       ])
     })
 
@@ -565,21 +617,27 @@ describe('MeshModelAdapter', () => {
         'position',
         new THREE.Float32BufferAttribute(
           [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
-          3
-        )
+          3,
+        ),
       )
       quad.setIndex([0, 1, 2, 0, 2, 3])
       const flagged = new THREE.Mesh(quad, new THREE.MeshStandardMaterial())
       flagged.userData.gltfExtensions = { FB_ngon_encoding: {} }
       const plain = new THREE.Mesh(
         quad.clone(),
-        new THREE.MeshStandardMaterial()
+        new THREE.MeshStandardMaterial(),
       )
       const scene = new THREE.Group().add(flagged, plain)
       gltfLoaderStub.parseAsync.mockResolvedValue({ scene })
 
       const adapter = new MeshModelAdapter()
-      await adapter.load(makeContext(), '/api/view/', 'nomad.glb', fetchBytes)
+      await adapter.load(
+        makeContext(),
+        '/api/view/',
+        'nomad.glb',
+        fetchBytes,
+        'glb',
+      )
 
       expect(faceSizesFor(flagged.geometry)).toEqual(Uint32Array.from([4]))
       expect(faceSizesFor(plain.geometry)).toBeUndefined()
@@ -589,11 +647,17 @@ describe('MeshModelAdapter', () => {
       gltfLoaderStub.parseAsync.mockResolvedValue({ scene: new THREE.Group() })
 
       const adapter = new MeshModelAdapter()
-      await adapter.load(makeContext(), '/api/view/', 'scene.gltf', fetchBytes)
+      await adapter.load(
+        makeContext(),
+        '/api/view/',
+        'scene.gltf',
+        fetchBytes,
+        'gltf',
+      )
 
       expect(gltfLoaderStub.parseAsync).toHaveBeenCalledWith(
         expect.any(ArrayBuffer),
-        '/api/view/'
+        '/api/view/',
       )
     })
 
@@ -601,14 +665,20 @@ describe('MeshModelAdapter', () => {
       const scene = new THREE.Group()
       const skinned = new THREE.SkinnedMesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshStandardMaterial()
+        new THREE.MeshStandardMaterial(),
       )
       skinned.frustumCulled = true
       scene.add(skinned)
       gltfLoaderStub.parseAsync.mockResolvedValue({ scene })
 
       const adapter = new MeshModelAdapter()
-      await adapter.load(makeContext(), '/api/view/', 'rigged.glb', fetchBytes)
+      await adapter.load(
+        makeContext(),
+        '/api/view/',
+        'rigged.glb',
+        fetchBytes,
+        'glb',
+      )
 
       expect(skinned.frustumCulled).toBe(false)
     })

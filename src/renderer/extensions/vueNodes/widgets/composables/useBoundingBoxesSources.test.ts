@@ -1,17 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, computed } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 
-import { useBoundingBoxesSources } from './useBoundingBoxesSources'
+import { useBoundingBoxesSources as useBoundingBoxesSourcesUnscoped } from './useBoundingBoxesSources'
+
+const scopes: EffectScope[] = []
+
+afterEach(() => scopes.splice(0).forEach((scope) => scope.stop()))
+
+function useBoundingBoxesSources(
+  ...args: Parameters<typeof useBoundingBoxesSourcesUnscoped>
+) {
+  const scope = effectScope()
+  scopes.push(scope)
+  return scope.run(() => useBoundingBoxesSourcesUnscoped(...args))!
+}
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -40,7 +53,7 @@ const box = (x: number): BoundingBox => ({
   y: 0,
   width: 64,
   height: 64,
-  metadata: { type: 'obj', text: '', desc: '', palette: [] }
+  metadata: { type: 'obj', text: '', desc: '', palette: [] },
 })
 
 describe('useBoundingBoxesSources', () => {
@@ -53,7 +66,7 @@ describe('useBoundingBoxesSources', () => {
     const { target, image } = buildGraph()
     const { backgroundConnected } = useBoundingBoxesSources(
       computed(() => target),
-      target.id
+      target.id,
     )
     expect(backgroundConnected.value).toBe(false)
 
@@ -68,12 +81,12 @@ describe('useBoundingBoxesSources', () => {
     it('shows the producer image as soon as the background is connected', () => {
       const { target, image } = buildGraph()
       useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
+        images: [{ filename: 'bg.png', type: 'input' }],
       }
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       expect(backgroundUrl.value).toBeUndefined()
 
@@ -86,11 +99,11 @@ describe('useBoundingBoxesSources', () => {
       const { target, image } = buildGraph()
       image.connect(0, target, 0)
       useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
+        images: [{ filename: 'bg.png', type: 'input' }],
       }
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       expect(backgroundUrl.value).toBeDefined()
 
@@ -104,15 +117,15 @@ describe('useBoundingBoxesSources', () => {
       image.connect(0, target, 0)
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
 
       useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'second.png', type: 'temp' }]
+        images: [{ filename: 'second.png', type: 'temp' }],
       }
 
       expect(backgroundUrl.value).toBe(
-        '/api/view?filename=second.png&type=temp'
+        '/api/view?filename=second.png&type=temp',
       )
     })
 
@@ -122,44 +135,44 @@ describe('useBoundingBoxesSources', () => {
         connected: true,
         preview: true,
         saved: true,
-        expected: '/api/view?filename=live.png&type=input'
+        expected: '/api/view?filename=live.png&type=input',
       },
       {
         name: 'the saved background when the producer has no preview',
         connected: true,
         preview: false,
         saved: true,
-        expected: '/api/view?filename=bg_saved.png&type=temp'
+        expected: '/api/view?filename=bg_saved.png&type=temp',
       },
       {
         name: 'nothing when neither has an image',
         connected: true,
         preview: false,
         saved: false,
-        expected: undefined
+        expected: undefined,
       },
       {
         name: 'nothing from the saved background once disconnected',
         connected: false,
         preview: false,
         saved: true,
-        expected: undefined
-      }
+        expected: undefined,
+      },
     ])('shows $name', ({ connected, preview, saved, expected }) => {
       const { target, image } = buildGraph()
       if (connected) image.connect(0, target, 0)
       if (preview)
         useNodeOutputStore().nodeOutputs[String(image.id)] = {
-          images: [{ filename: 'live.png', type: 'input' }]
+          images: [{ filename: 'live.png', type: 'input' }],
         }
       if (saved)
         useNodeOutputStore().nodeOutputs[String(target.id)] = {
-          background_images: [{ filename: 'bg_saved.png', type: 'temp' }]
+          background_images: [{ filename: 'bg_saved.png', type: 'temp' }],
         }
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
 
       expect(backgroundUrl.value).toBe(expected)
@@ -173,10 +186,10 @@ describe('useBoundingBoxesSources', () => {
       image.connect(0, target, 0)
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        background_images: [{ filename: 'from_image.png', type: 'temp' }]
+        background_images: [{ filename: 'from_image.png', type: 'temp' }],
       }
       const saved = '/api/view?filename=from_image.png&type=temp'
       expect(backgroundUrl.value).toBe(saved)
@@ -194,11 +207,11 @@ describe('useBoundingBoxesSources', () => {
       vi.spyOn(app, 'getRandParam').mockImplementation(() => `&rand=${++rand}`)
       image.connect(0, target, 0)
       useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
+        images: [{ filename: 'bg.png', type: 'input' }],
       }
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       const before = backgroundUrl.value
 
@@ -214,7 +227,7 @@ describe('useBoundingBoxesSources', () => {
       const { graph, target } = buildGraph()
       const subgraph = createTestSubgraph({
         rootGraph: graph,
-        outputs: [{ name: 'IMAGE', type: 'IMAGE' }]
+        outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
       })
       const inner = new LGraphNode('LoadImage')
       inner.addOutput('IMAGE', 'IMAGE')
@@ -222,22 +235,22 @@ describe('useBoundingBoxesSources', () => {
       subgraph.outputNode.slots[0].connect(inner.outputs[0], inner)
 
       const subgraphNode = createTestSubgraphNode(subgraph, {
-        parentGraph: graph
+        parentGraph: graph,
       })
       graph.add(subgraphNode)
       subgraphNode.connect(0, target, 0)
 
       useNodeOutputStore().nodeOutputs[`${subgraph.id}:${inner.id}`] = {
-        images: [{ filename: 'inner.png', type: 'input' }]
+        images: [{ filename: 'inner.png', type: 'input' }],
       }
 
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
 
       expect(backgroundUrl.value).toBe(
-        '/api/view?filename=inner.png&type=input'
+        '/api/view?filename=inner.png&type=input',
       )
     })
 
@@ -245,29 +258,29 @@ describe('useBoundingBoxesSources', () => {
       const { graph, target } = buildGraph()
       const subgraph = createTestSubgraph({
         rootGraph: graph,
-        outputs: [{ name: 'IMAGE', type: 'IMAGE' }]
+        outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
       })
       const inner = new LGraphNode('LoadImage')
       inner.addOutput('IMAGE', 'IMAGE')
       subgraph.add(inner)
       const subgraphNode = createTestSubgraphNode(subgraph, {
-        parentGraph: graph
+        parentGraph: graph,
       })
       graph.add(subgraphNode)
       subgraphNode.connect(0, target, 0)
       useNodeOutputStore().nodeOutputs[`${subgraph.id}:${inner.id}`] = {
-        images: [{ filename: 'inner.png', type: 'input' }]
+        images: [{ filename: 'inner.png', type: 'input' }],
       }
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       expect(backgroundUrl.value).toBeUndefined()
 
       subgraph.outputNode.slots[0].connect(inner.outputs[0], inner)
 
       expect(backgroundUrl.value).toBe(
-        '/api/view?filename=inner.png&type=input'
+        '/api/view?filename=inner.png&type=input',
       )
     })
 
@@ -275,11 +288,11 @@ describe('useBoundingBoxesSources', () => {
       const { target, image } = buildGraph()
       image.connect(0, target, 0)
       useNodeOutputStore().nodeOutputs[String(image.id)] = {
-        images: [{ filename: 'bg.png', type: 'input' }]
+        images: [{ filename: 'bg.png', type: 'input' }],
       }
       const { backgroundUrl } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       const snapshot = useNodeOutputStore().snapshotOutputs()
 
@@ -298,39 +311,39 @@ describe('useBoundingBoxesSources', () => {
       {
         name: 'the input is not connected',
         connect: false,
-        expected: undefined
-      }
+        expected: undefined,
+      },
     ])(
       'reads the boxes echoed by its own run only when $name',
       ({ connect, expected }) => {
         const { target, boxes } = buildGraph()
         if (connect) boxes.connect(0, target, 1)
         useNodeOutputStore().nodeOutputs[String(target.id)] = {
-          input_bboxes: [box(0)]
+          input_bboxes: [box(0)],
         }
 
         const { incomingBoxes } = useBoundingBoxesSources(
           computed(() => target),
-          target.id
+          target.id,
         )
 
         expect(incomingBoxes.value).toEqual(expected)
-      }
+      },
     )
 
     it.for([
       { name: 'an empty list', output: [] },
-      { name: 'an invalid box', output: [box(0), { x: 1 }] }
+      { name: 'an invalid box', output: [box(0), { x: 1 }] },
     ])('ignores $name', ({ output }) => {
       const { target, boxes } = buildGraph()
       boxes.connect(0, target, 1)
       useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        input_bboxes: output
+        input_bboxes: output,
       }
 
       const { incomingBoxes } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
 
       expect(incomingBoxes.value).toBeUndefined()
@@ -341,12 +354,12 @@ describe('useBoundingBoxesSources', () => {
       boxes.connect(0, target, 1)
       const { incomingBoxes } = useBoundingBoxesSources(
         computed(() => target),
-        target.id
+        target.id,
       )
       expect(incomingBoxes.value).toBeUndefined()
 
       useNodeOutputStore().nodeOutputs[String(target.id)] = {
-        input_bboxes: [box(32)]
+        input_bboxes: [box(32)],
       }
 
       expect(incomingBoxes.value).toEqual([box(32)])

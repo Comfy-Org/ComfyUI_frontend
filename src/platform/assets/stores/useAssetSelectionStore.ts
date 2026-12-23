@@ -1,7 +1,6 @@
+import type { AssetId } from '@comfyorg/assets-core/schema'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-
-import type { AssetId } from '@comfyorg/assets-core/schema'
 
 export const useAssetSelectionStore = defineStore('assetSelection', () => {
   // State
@@ -72,6 +71,6 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
     toggleSelection,
     isSelected,
     setLastSelectedIndex,
-    setLastSelectedAssetId
+    setLastSelectedAssetId,
   }
 })

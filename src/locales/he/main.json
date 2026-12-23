@@ -41,6 +41,7 @@
       "label": "הפעלת טעינה אוטומטית",
       "limit": "מגבלה חודשית",
       "limitHint": "הסכום המרבי שניתן להגדיר כאן: {max} בחודש.",
+      "limitIncludesTax": "המגבלה החודשית שלך כוללת מס. תקבלו קרדיטים עבור המחיר לפני מס.",
       "limitOff": "עד {max} בחודש, הסכום המרבי. הפעילו כדי להגדיר מגבלה נמוכה יותר.",
       "manage": "ניהול",
       "target": "טעינה עד ל-",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "הקרדיטים שלך נוספו. הגדר טעינה אוטומטית בחיוב כדי לנסות שוב.",
+      "consentChanged": "הקרדיטים שלך נוספו. לא הפעלנו טעינה אוטומטית כי ההגדרות, הכרטיס או מגבלת ההוצאות השתנו במהלך התשלום.",
       "title": "הטעינה האוטומטית לא הופעלה"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "לא בוצע חיוב. נסה שוב.",
+      "enrollment": "לא חויבתם. נסו שוב, או בטלו את הסימון של טעינה אוטומטית כדי לרכוש קרדיטים בלבד.",
       "title": "לא ניתן היה לפתוח את דף התשלום"
     },
     "choosePlan": "בחר תוכנית",
@@ -109,12 +112,20 @@
       "amount": "סכום",
       "body": "הקרדיטים מתווספים לסביבת עבודה זו מיד לאחר שהתשלום שלך מאושר.",
       "credits": "קרדיטים",
+      "estimatedTax": "מס משוער",
       "reopen": "פתחו מחדש את דף התשלום",
+      "subtotal": "סכום ביניים",
+      "taxNote": "המס תלוי בכתובת החיוב שלך. Stripe מציג את הסכום המדויק לפני התשלום.",
+      "taxShownOnStripe": "מוצג ב-Stripe",
       "title": "דף התשלום נפתח בלשונית חדשה",
-      "titleBrowser": "דף התשלום נפתח בדפדפן שלך"
+      "titleBrowser": "דף התשלום נפתח בדפדפן שלך",
+      "topUpCredits": "טעינת קרדיטים",
+      "totalDue": "סה״כ לתשלום",
+      "totalPlusTax": "{amount} + מס"
     },
     "opening": "פתיחה…",
     "paidAtCheckout": "{amount}, לתשלום בקופה",
+    "paymentUnverified": "לא הצלחנו לאשר תשלום זה. בדקו את החיוב לפני שתשלמו שוב.",
     "planLine": {
       "ended": "רכישת קרדיטים אינה מפעילה מחדש את התוכנית שלך.",
       "ended_sales_managed": "רכישת קרדיטים אינה מפעילה מחדש את התוכנית שלך. צור קשר עם מחלקת המכירות כדי לחדש אותה.",
@@ -128,11 +139,13 @@
       "no_plan": "דרושה לך תוכנית Cloud כדי להפעיל תהליכי עבודה ב-Cloud"
     },
     "plansOpenFailed": "לא ניתן לפתוח את התוכניות. נסה שוב.",
+    "plusTaxAtCheckout": "{amount} בתוספת מס בקופה",
     "processing": {
       "body": "אין צורך לשלם שוב.",
       "title": "התשלום בסך {amount} עדיין בעיבוד",
       "titleNoAmount": "התשלום עדיין בעיבוד"
     },
+    "purchaseReplaced": "קופה חדשה יותר החליפה קופה זו. בדקו את הטעינה שלכם לפני שתמשיכו.",
     "purchasesPaused": {
       "body": "נסה שוב מאוחר יותר, או {support}.",
       "title": "רכישת קרדיטים אינה זמינה כרגע"
@@ -156,7 +169,6 @@
   "agent": {
     "addFromAssets": "גררו נכס מלוח הנכסים",
     "addNodesFromGraph": "אזכור צמתים מהגרף",
-    "addSkill": "הוספת מיומנות",
     "addToPrompt": "הוסף לפרומפט",
     "agentCostNotice": "Comfy Agent משתמש בנקודות הזכות של סביבת העבודה שלך. העלויות משתנות לפי המודל והבקשה.",
     "agentCostNoticeLabel": "הודעת עלות הסוכן",
@@ -190,6 +202,7 @@
     "attachmentNamesOverflow": "{names} ועוד {count}",
     "attachmentTooLarge": "{name} גדול מ-{limit}",
     "attachmentTypeNotAccepted": "{name} אינו מסוג קובץ שהסוכן מקבל | {name} אינם מסוגי קבצים שהסוכן מקבל",
+    "attachmentUnreadable": "לא ניתן היה לקרוא את {name}. שמרו אותו במכשיר שלכם, ולאחר מכן צרפו אותו שוב.",
     "attachmentUnsupportedType": "{name} אינו מסוג קובץ שהסוכן מקבל. הסירו אותו ונסו קובץ אחר.",
     "attachmentUploadFailed": "לא ניתן היה להעלות את {name}",
     "attachmentsAlreadyAdded": "{name} כבר נמצא במגש הנכסים | דולגו על {count} נכסים כפולים",
@@ -197,6 +210,9 @@
     "backToPreviousChat": "חזרה לצ'אט הקודם",
     "backToSkills": "חזרה למיומנויות",
     "beta": "בטא",
+    "builtinSkillsDetailPrompt": "העבירו את הסמן מעל מיומנות או תנו לה מיקוד כדי לראות מה היא עושה.",
+    "builtinSkillsHeading": "מה שמגיע עם הסוכן",
+    "builtinSkillsNote": "מיומנויות המובנות בסוכן. הוא יבחר אחת מהן כאשר היא מתאימה לבקשתכם, ותוכלו להקליד {command} בתיבת הכתיבה כדי להשתמש בה ישירות.",
     "canvasIsEmptyAfterTurn": "קנבס זה ריק — לא נוסף אליו דבר. עדיין אין כאן מה להפעיל, לשמור או לייצא.",
     "canvasNotReadyForSend": "הקנבס של לשונית זו עדיין אינו מוכן, ולכן ההודעה שלך לא נשלחה. נסה שוב בעוד רגע.",
     "chatOptions": "אפשרויות צ'אט",
@@ -245,6 +261,9 @@
     "copyMarkdown": "העתק כ-Markdown",
     "copyTable": "העתקת טבלה",
     "copyUnavailable": "בגרסה זו ניתן להעתיק רק את השיחה הנוכחית",
+    "createSkillPrompt": "צרו מיומנות ש",
+    "createSkillWithAgent": "צרו מיומנות באמצעות הסוכן",
+    "createWithAgent": "יצירה באמצעות הסוכן",
     "creditTransitionNotice": "ניצלת את הקרדיטים החינמיים של הסוכן. פעילות נוספת של הסוכן משתמשת בקרדיטים של סביבת העבודה שלך, שעשויים לכלול קרדיטים בתשלום.",
     "creditsUsed": "הסוכן השתמש ב-{credits} קרדיט | הסוכן השתמש ב-{credits} קרדיטים",
     "delete": "מחק",
@@ -278,6 +297,7 @@
     "dismiss": "סגור",
     "downloadAssets": "הורדת נכסים",
     "dragAndDropAssets": "גרור ושחרר נכסים כאן",
+    "editManually": "עריכה ידנית",
     "editRejected": {
       "generic": "העריכה שלכם נדחתה ולא נשמרה. טענו מחדש את תהליך העבודה אם הקנבס עדיין מציג אותה.",
       "genericPartial": "העריכה שלכם נדחתה ולא נשמרה, אף שכמה עריכות קודמות נשמרו. טענו מחדש את תהליך העבודה אם הקנבס עדיין מציג את החלק שנדחה.",
@@ -296,7 +316,9 @@
       "withReasonTarget": "{notice} נדחה: {target}"
     },
     "editSkill": "עריכת מיומנות",
+    "editSkillPrompt": "עדכנו את המיומנות {skill} כך שתהיה ",
     "editWhileWorking": "אפשר להמשיך לערוך בזמן שהוא פועל",
+    "editWithAgent": "עריכה באמצעות הסוכן",
     "entryButton": "סוכן",
     "entryFailed": "הסוכן אינו זמין",
     "entryFailedReason": "ComfyUI לא הצליח להפעיל את הסוכן: {reason}",
@@ -353,13 +375,18 @@
     "greetingQuestion": "מה ברצונך ליצור?",
     "helpful": "מועיל",
     "history": "היסטוריית צ'אטים",
-    "historyCurrent": "נוכחי",
-    "historyEarlier": "מוקדם יותר",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyEmpty": "אין שיחות עדיין",
     "historyIncomplete": "לא ניתן היה לטעון חלק מהשיחות. מוצגות השיחות שזמינות לנו.",
     "historyOpenFailed": "לא ניתן היה לפתוח. בחרו בצ'אט זה כדי לנסות שוב.",
-    "historyToday": "היום",
-    "historyYesterday": "אתמול",
+    "historyRecent": "אחרונים",
+    "historyTimeDays": "{count} ימים",
+    "historyTimeHours": "{count} שע׳",
+    "historyTimeMinutes": "{count} דק׳",
+    "historyTimeMonths": "{count} חודשים",
+    "historyTimeWeeks": "{count} שבועות",
+    "historyTimeYears": "{count} שנים",
+    "historyUntitledWorkflow": "תהליך עבודה ללא שם",
     "latest": "העדכני ביותר",
     "loadFailed": "טעינת חלונית הסוכן נכשלה.",
     "loadingWorkflowChats": "טוען את הצ'אטים עבור {workflowName}",
@@ -391,7 +418,6 @@
     "noNodesToMention": "אין צמתים בתהליך עבודה זה",
     "noNodesToReference": "אין צמתים זמינים להפניה",
     "noSkillsFound": "לא נמצאו מיומנויות",
-    "noSkillsHint": "הוסיפו אחת כדי ללמד את הסוכן העדפה שאתם חוזרים עליה שוב ושוב.",
     "noSkillsYet": "אין עדיין מיומנויות",
     "noWorkflowsToReference": "אין תהליכי עבודה זמינים להפניה",
     "nodeAsk": {
@@ -562,16 +588,12 @@
     "showTarget": "הצג יעד",
     "showTargetWorkflow": "הצג את תהליך העבודה המיועד: {workflowName}",
     "skillDraftChanges": "שינויי טיוטה",
-    "skillDraftNote": "טיוטה · נשמרה במכשיר זה בלבד",
-    "skillDrafts": "טיוטות",
     "skillInstructions": "הוראות",
     "skillInstructionsPlaceholder": "ההוראות שהסוכן פועל לפיהן לאחר טעינת מיומנות זו.",
-    "skillLimitHint": "הסירו מיומנות כדי לפנות מקום לזו.",
-    "skillLimitTitle": "הגעת למגבלה",
+    "skillLimitHint": "קצרו אותה, או מחקו מיומנות אחרת כדי לפנות מקום.",
+    "skillLimitTitle": "לא ניתן לשמור שינוי זה",
     "skillName": "שם",
-    "skillNameHint": "אותיות, ספרות, '.', '_' ו-'-'. זהו השם שבאמצעותו הסוכן טוען את המיומנות.",
     "skillNameLocked": "לא ניתן לשנות את השם. כדי לשנות שם, מחקו מיומנות זו והוסיפו אותה מחדש.",
-    "skillNamePlaceholder": "לדוגמה, my-render-defaults",
     "skillNotAvailable": "לא זמין",
     "skillOptions": "אפשרויות עבור {name}",
     "skillSize": "{bytes} בתים",
@@ -579,6 +601,8 @@
     "skillWhenToUseHint": "שורה אחת המציינת מתי לטעון מיומנות זו. היא נכללת בכל פרומפט, בין שהמיומנות בשימוש ובין שלא, לכן יש לקצר.",
     "skillWhenToUsePlaceholder": "טען אותי כאשר המשתמש מבקש הגדלת רזולוציה",
     "skills": "מיומנויות",
+    "skillsEmptyBody": "מיומנויות הן הוראות שהסוכן פועל לפיהן כאשר הן מתאימות לבקשתכם. תארו מה אתם רוצים, והסוכן ייצור עבורכם את המיומנות.",
+    "skillsEmptyTitle": "למדו את הסוכן כיצד אתם עובדים",
     "skillsLoadError": "לא ניתן לטעון מיומנויות. נסה שוב.",
     "skillsLoading": "טוען מיומנויות…",
     "skillsUnavailable": "המיומנויות אינן זמינות כרגע.",
@@ -652,9 +676,9 @@
     "turnWaitStarting": "ממתין להתחלה…",
     "typeToSearch": "הקלד כדי לחפש",
     "unavailableWorkflowReference": "{name} (לא זמין)",
+    "unknownNodeInstance": "לא ניתן לזהות מופע זה של הצומת. היכנסו מחדש לתת-הגרף שלו ובחרו בו שוב.",
     "unsavedWorkflow": "לא נשמר",
     "untitledChat": "ללא כותרת",
-    "untitledSkill": "מיומנות ללא כותרת",
     "updatingGraph": "הסוכן מעדכן את הגרף",
     "uploading": "מעלה",
     "uploadingAttachments": "מעלה קובץ מצורף אחד | מעלה {count} קבצים מצורפים",
@@ -840,7 +864,6 @@
     "missingModelImportUnknownType": "סוג מודל אחר",
     "missingModelImportWillReplace": "ייבוא זה יחליף את {model} ב:",
     "modelAssociatedWithLink": "המודל המשויך לקישור שסיפקת:",
-    "modelAvailableInAllProjects": "זמין בכל הפרויקטים במרחב עבודה זה",
     "modelInfo": {
       "addBaseModel": "הוסף מודל בסיס...",
       "addTag": "הוסף תגית...",
@@ -870,6 +893,7 @@
     },
     "modelName": "שם המודל",
     "modelNamePlaceholder": "הזן שם עבור מודל זה",
+    "modelPrivateToProject": "רק אתם יכולים להשתמש במודל זה, ורק בפרויקט זה",
     "modelTypeNotAddable": "לא ניתן להוסיף סוג מודל זה לקנבס מספריית המודלים. הוסף צומת שטוען אותו ולאחר מכן בחר את המודל שם.",
     "modelTypeSelectorLabel": "איזה סוג מודל זה?",
     "modelTypeSelectorPlaceholder": "בחר סוג מודל",
@@ -927,6 +951,38 @@
     "uploadingModel": "מייבא מודל...",
     "useDisabledNoProvider": "סוג מודל זה עדיין אינו נתמך"
   },
+  "assetDetails": {
+    "asNewNode": "כצומת {nodeType} חדש",
+    "assetDetails": "פרטי נכס",
+    "controls": "פקדים",
+    "copyFileName": "העתקת שם הקובץ",
+    "createdOn": "נוצר ב-{date}",
+    "details": "פרטים",
+    "duration": "משך",
+    "fileFacts": "פרטי קובץ",
+    "filmstrip": "נכסים ברשימה זו",
+    "fit": "התאם",
+    "fps": "{fps} fps",
+    "frameRate": "קצב פריימים",
+    "frames": "פריימים",
+    "insertIntoWorkflow": "הוספה לתהליך העבודה",
+    "intoSelectedNode": "אל הצומת שנבחר",
+    "kind": {
+      "audio": "שמע",
+      "file": "קובץ",
+      "image": "תמונה",
+      "model": "מודל תלת־ממד",
+      "text": "טקסט",
+      "video": "וידאו"
+    },
+    "loadMoreLookFurther": "חיפוש נכסים נוספים",
+    "loadMoreRetry": "לא ניתן היה לטעון נכסים נוספים. נסו שוב",
+    "loadingMore": "טעינת נכסים נוספים",
+    "openAsWorkflow": "פתיחה כתהליך עבודה",
+    "savedIn": "נשמר ב-",
+    "zoom": "הגדלה",
+    "zoomLevel": "הגדלה: {level}"
+  },
   "auth": {
     "accountChanged": {
       "detail": "כרטיסייה אחרת או אתר Comfy התחברו כ־{email}, ולכן דף זה אופס.",
@@ -970,6 +1026,7 @@
       "contactSupport": "כדי למחוק את חשבונך, אנא פנה אל {email}",
       "deletedMessage": "ניתקנו אותך והתחלנו למחוק את הנתונים שלך. לא ניתן להתחבר שוב לחשבון זה.",
       "deletedTitle": "החשבון שלך נמצא בתהליך מחיקה",
+      "desktopApp": "אין אפשרות למחוק את החשבון שלך מיישום שולחן העבודה. פתחו את cloud.comfy.org בדפדפן האינטרנט, התחברו ולאחר מכן עברו אל הגדרות, חשבון.",
       "emailMismatch": "כתובת דוא\"ל זו אינה תואמת לחשבון שלך.",
       "failed": "לא הצלחנו למחוק את החשבון שלך",
       "irreversible": "לא ניתן לבטל פעולה זו.",
@@ -993,7 +1050,7 @@
     },
     "errors": {
       "auth/account-exists-with-different-credential": "לא הצלחנו לחבר אתכם באמצעות שיטה זו. נסו אפשרות התחברות אחרת, או אפסו את הסיסמה כדי להמשיך.",
-      "auth/cancelled-popup-request": "חלון התחברות אחר כבר היה פתוח, ולכן חלון זה בוטל. נסה שוב.",
+      "auth/cancelled-popup-request": "חלון התחברות אחר כבר היה פתוח, לכן חלון זה בוטל. נסה שוב.",
       "auth/email-already-in-use": "לא הצלחנו ליצור חשבון עם כתובת דוא״ל זו. נסו להתחבר או לאפס את הסיסמה במקום זאת.",
       "auth/invalid-credential": "פרטי ההתחברות אינם תקינים. יש לבדוק את כתובת הדוא״ל והסיסמה. אם התחברתם בעבר באמצעות Google או GitHub, השתמשו בהם במקום זאת.",
       "auth/invalid-email": "אנא הזן כתובת דוא\"ל תקינה.",
@@ -1072,6 +1129,8 @@
     },
     "showPassword": "הצגת סיסמה",
     "signOut": {
+      "cleanupFailed": "נותקת מהחשבון, אך דפדפן זה לא הצליח למחוק את טיוטות תהליכי העבודה המקומיות שלך. נקה את נתוני האתר הזה לפני שיתוף הדפדפן.",
+      "continueToSignIn": "המשך להתחברות",
       "saveFailed": "ההתנתקות בוטלה משום ששמירת \"{workflow}\" נכשלה.",
       "signOut": "התנתקות",
       "signOutAnyway": "התנתק בכל זאת",
@@ -1616,6 +1675,7 @@
     "Add Group For Selected Nodes": "הוספת קבוצה עבור הצמתים הנבחרים",
     "Add Node": "הוספת צומת",
     "Add Subgraph to Library": "הוספת תת-גרף לספרייה",
+    "Advanced Node Search": "חיפוש מתקדם של צמתים",
     "Align Selected To": "יישור הנבחרים אל",
     "Bottom": "למטה",
     "Bypass": "עקיפה",
@@ -1623,11 +1683,15 @@
     "Collapse": "כיווץ",
     "Color": "צבע",
     "Colors": "צבעים",
+    "Connect to Input": "חבר לקלט",
+    "Connect to Named Output": "חבר לפלט בעל שם",
+    "Convert to Named Links": "המר לקישורים בעלי שם",
     "Convert to Subgraph": "המרה לתת-גרף",
     "Copy": "העתקה",
     "Copy (Clipspace)": "העתקה (Clipspace)",
     "Copy Image": "העתקת תמונה",
     "Delete": "מחיקה",
+    "Disconnect Links": "ניתוק קישורים",
     "Distribute Nodes": "פיזור הצמתים",
     "Download Images": "הורדת תמונות",
     "Duplicate": "שכפול",
@@ -1637,15 +1701,19 @@
     "Extensions": "הרחבות",
     "FavoriteWidget": "הוספת הפקד למועדפים",
     "Fit Height": "התאם לגובה",
+    "Getters": "מקבלים",
+    "Go to Setter": "עבור למגדיר",
     "Hide Advanced": "הסתר אפשרויות מתקדמות",
     "Hide Link": "הסתר קישור",
     "Hide Links": "הסתר קישורים",
     "Horizontal": "אופקי",
     "Inputs": "קלטים",
     "Left": "שמאל",
+    "Make Setter": "צור מגדיר",
     "Manage": "ניהול",
     "Minimize Node": "מזעור הצומת",
     "Mode": "מצב",
+    "Name Output": "תן שם לפלט",
     "Node Info": "מידע על הצומת",
     "Node Templates": "תבניות צמתים",
     "Open Image": "פתיחת תמונה",
@@ -1659,8 +1727,12 @@
     "Properties Panel": "פאנל המאפיינים",
     "Remove": "הסרה",
     "Remove Bypass": "הסרת העקיפה",
+    "Remove Name": "הסר שם",
+    "Remove Slot": "הסרת החריץ",
     "Rename": "שינוי שם",
+    "Rename Slot": "שינוי שם החריץ",
     "RenameWidget": "שינוי שם הפקד",
+    "Repair": "תיקון",
     "Resize": "שינוי גודל",
     "Right": "ימין",
     "Run Branch": "הרצת הענף",
@@ -1909,6 +1981,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "MASK",
     "MESH": "MESH",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -1932,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "RETARGET_TASK_ID",
     "RIG_TASK_ID": "RIG_TASK_ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -1977,7 +2051,7 @@
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
     "compatibleEnvironments": "בניות תואמות",
-    "createCustomDeployment": "יצירת Build מותאם אישית",
+    "createCustomDeployment": "יצירת בנייה מותאמת אישית",
     "currentTooltip": "פועל על {deployment}",
     "customDeployment": {
       "body": "Build מותאם אישית מוסיף את הצמתים והמודלים המותאמים אישית שאינם זמינים ב-Comfy Cloud. מגדירים אותו ב-Platform, והוא מופיע תחת \"Run on\" עבור סביבת העבודה שלך.",
@@ -1990,6 +2064,7 @@
     "defaultDeleted": "נמחקה",
     "defaultGone": "ברירת המחדל של סביבת העבודה נמחקה, ולכן חברים מתחילים ב-Comfy Cloud.",
     "defaultGoneOwner": "ברירת המחדל של סביבת העבודה נמחקה, ולכן חברים מתחילים ב-Comfy Cloud. בחר ברירת מחדל חדשה תחת ״ברירת מחדל של סביבת העבודה״.",
+    "defaultProjectPickGone": "ברירת המחדל היא Comfy Cloud משום שהסביבה הקודמת אינה זמינה.",
     "deployCustomNodes": {
       "body": "צרו Build מותאם אישית שמריץ את הצמתים והמודלים המותאמים אישית שלכם ב-Comfy Cloud, ומופיע תחת \"Run on\" עבור סביבת העבודה שלכם.",
       "pointNodes": "פרסו את חבילות הצמתים המותאמות אישית או הפרטיות שתהליכי העבודה שלכם זקוקים להן",
@@ -2029,7 +2104,19 @@
     "pickFailed": "ההפעלה של {deployment} נכשלה, ולכן משימות לא יפעלו. הפעילו אותה שוב, או בחרו פריסה מוכנה.",
     "pickGone": "הפריסה שבחרת כבר אינה קיימת.",
     "pickGoneDetail": "דפדפן זה פועל כעת על Comfy Cloud. בחר שוב פריסה כדי להשתמש בה.",
+    "pickNeeded": "בחרו היכן להריץ את תהליכי העבודה שלכם בפרויקט זה.",
     "pickStopped": "{deployment} הופסקה, ולכן משימות לא יפעלו. הפעילו אותה, או בחרו פריסה מוכנה.",
+    "projectNoDeployments": "אין פריסה זמינה עבור פרויקט זה. בקשו ממנהל סביבת העבודה להוסיף אחת.",
+    "projectNoTargets": "ל-{project} עדיין אין מקומות להרצה. בקשו ממנהל סביבת העבודה להוסיף אחד.",
+    "projectSwitchDialog": {
+      "body": "{project} מריץ תהליכי עבודה במקומות שונים מהפרויקט הקודם שלכם. בחרו אחד כדי להמשיך.",
+      "done": "סיום",
+      "gotIt": "הבנתי",
+      "notNow": "לא כעת",
+      "placeholder": "בחרו היכן להריץ",
+      "title": "בחרו היכן להריץ",
+      "unavailableTitle": "עדיין אי אפשר להריץ כאן"
+    },
     "reason": {
       "failed": "{deployment} נכשל. הפעילו אותו שוב כדי להריץ עליו משימות.",
       "notReady": "{deployment} אינו מוכן. בחרו בו כשהוא יהיה מוכן.",
@@ -2047,6 +2134,8 @@
     "retryLabel": "ניסיון חוזר להפעלת {deployment}",
     "runBlocked": {
       "failed": "פריסה זו נכשלה. לחץ כדי לעבור.",
+      "noPick": "בחרו היכן להריץ את תהליכי העבודה שלכם בפרויקט זה.",
+      "noTargets": "אין פריסה זמינה עבור פרויקט זה. בקשו ממנהל סביבת העבודה להוסיף אחת.",
       "notReady": "פריסה זו אינה מוכנה. לחץ כדי לעבור.",
       "starting": "פריסה זו מתחילה. לחץ כדי לעבור.",
       "stopped": "פריסה זו הופסקה. לחץ כדי לעבור."
@@ -2123,7 +2212,7 @@
     "confirmSummary": "לאשר כניסה משולחן העבודה?",
     "continueToCloud": "המשך אל Comfy Cloud במקום זאת",
     "declinedDetail": "אפליקציית שולחן העבודה של ComfyUI לא חוברה לחשבונך. אם התכוונת לאשר זאת, התחילו שוב את תהליך הכניסה מאפליקציית שולחן העבודה.",
-    "declinedSummary": "הכניסה מאפליקציית שולחן העבודה בוטלה",
+    "declinedSummary": "ההתחברות בשולחן העבודה בוטלה",
     "expiredDetail": "בקשת הכניסה פגה או כבר נוצלה. יש להתחיל מחדש את תהליך הכניסה מאפליקציית ComfyUI במחשב.",
     "expiredSummary": "הכניסה משולחן העבודה נכשלה",
     "failedDetail": "אירעה שגיאה במהלך השלמת הכניסה משולחן העבודה. יש להתחיל מחדש את תהליך הכניסה מאפליקציית ComfyUI במחשב.",
@@ -2329,6 +2418,13 @@
         "toastMessage": "בקשה זו נחסמה על-ידי מערכת ניהול התוכן. נסה לשנות את הפרומפט או הקלטים.",
         "toastTitle": "התוכן נחסם"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "הדיסק מלא. פנו מעט מקום, ולאחר מכן הפעילו שוב.",
+        "title": "הדיסק מלא",
+        "toastMessage": "הדיסק מלא. פנו מעט מקום, ולאחר מכן הפעילו שוב.",
+        "toastTitle": "הדיסק מלא"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "הצומת הקפיץ שגיאה במהלך ההרצה.",
@@ -2336,12 +2432,26 @@
         "toastMessage": "צומת זה הקפיץ שגיאה במהלך ההרצה. בדוק את הקלטים שלו או נסה תצורה אחרת.",
         "toastTitle": "{nodeName} נכשל"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "לא נמצא קובץ הנדרש להפעלה זו. בדקו את נתיב הקובץ, או בחרו את הקובץ שוב.",
+        "title": "הקובץ לא נמצא",
+        "toastMessage": "לא נמצא קובץ הנדרש להפעלה זו. בדקו את נתיב הקובץ, או בחרו את הקובץ שוב.",
+        "toastTitle": "הקובץ לא נמצא"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "תהליך עבודה זה הפסיק להתקדם. נסה להריץ אותו שוב.",
         "title": "היצירה נתקעה",
         "toastMessage": "תהליך עבודה זה הפסיק להתקדם. נסה להריץ אותו שוב.",
         "toastTitle": "היצירה נתקעה"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "כרטיס המסך או מנהל ההתקן שלו דיווחו על שגיאה. יש לעדכן את מנהל ההתקן של ה-GPU, להפעיל מחדש את ComfyUI ולהריץ שוב.",
+        "title": "שגיאת GPU",
+        "toastMessage": "כרטיס המסך או מנהל ההתקן שלו דיווחו על שגיאה. יש לעדכן את מנהל ההתקן של ה-GPU, להפעיל מחדש את ComfyUI ולהריץ שוב.",
+        "toastTitle": "שגיאת GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2481,33 @@
         "toastMessage": "הזן פרומפט לפני הרצת תהליך עבודה זה.",
         "toastTitle": "הפרומפט ריק"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "קלט ה-VAE חסר. ל-checkpoint זה אין VAE: טענו אחד באמצעות טוען VAE וחברו אותו.",
+        "title": "קלט VAE לא תקין",
+        "toastMessage": "חסר קלט VAE עבור {nodeName}.",
+        "toastTitle": "קלט VAE לא תקין"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "בקשת תהליך העבודה אינה תקינה. בדוק את תהליך העבודה ונסה שוב.",
         "title": "בקשת תהליך עבודה לא תקינה",
         "toastMessage": "בקשת תהליך העבודה אינה תקינה. בדוק את תהליך העבודה ונסה שוב.",
         "toastTitle": "בקשת תהליך עבודה לא תקינה"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} לא הצליח למצוא את המודל הדרוש לו. הורידו את המודל לתיקיית המודלים הנכונה, ולאחר מכן הפעילו שוב.",
+        "title": "המודל לא נמצא",
+        "toastMessage": "{nodeName} לא הצליח למצוא את המודל הדרוש לו. הורידו את המודל לתיקיית המודלים הנכונה, ולאחר מכן הפעילו שוב.",
+        "toastTitle": "המודל לא נמצא"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} זקוק לחבילת Python שאינה מותקנת. התקינו את הדרישות של חבילת הצמתים המותאמת אישית, ולאחר מכן הפעילו מחדש את ComfyUI.",
+        "title": "חבילת Python חסרה",
+        "toastMessage": "{nodeName} זקוק לחבילת Python שאינה מותקנת.",
+        "toastTitle": "חבילת Python חסרה"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2516,47 @@
         "toastMessage": "לא ניתן היה לגשת למודל אחד או יותר מהמודלים הנדרשים.",
         "toastTitle": "נדרשת גישה למודל"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "מהדר המודלים של ComfyUI נכשל בהרצה זו. יש להפעיל את ComfyUI עם האפשרות --disable-comfy-compiler ולהריץ שוב.",
+        "title": "מהדר המודל נכשל",
+        "toastMessage": "מהדר המודלים של ComfyUI נכשל בהרצה זו. יש להפעיל את ComfyUI עם האפשרות --disable-comfy-compiler ולהריץ שוב.",
+        "toastTitle": "מהדר המודל נכשל"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "לא ניתן היה להוריד מודל. נסה שוב.",
         "title": "הורדת המודל נכשלה",
         "toastMessage": "לא ניתן היה להוריד מודל. נסה שוב.",
         "toastTitle": "הורדת המודל נכשלה"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "קובץ מודל פגום או שהורד באופן חלקי בלבד. מחקו אותו והורידו אותו מחדש.",
+        "title": "קובץ המודל פגום",
+        "toastMessage": "קובץ מודל פגום או שהורד באופן חלקי בלבד. מחקו אותו והורידו אותו מחדש.",
+        "toastTitle": "קובץ המודל פגום"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "קובץ המודל נטען, אך הוא מסוג שגוי עבור צומת זה, או שגרסה זו של ComfyUI אינה תומכת בו. בדקו את סוג המודל, או עדכנו את ComfyUI ואת חבילת הצמתים.",
+        "title": "המודל אינו נתמך",
+        "toastMessage": "קובץ המודל נטען, אך הוא מסוג שגוי עבור צומת זה, או שגרסה זו של ComfyUI אינה תומכת בו. בדקו את סוג המודל, או עדכנו את ComfyUI ואת חבילת הצמתים.",
+        "toastTitle": "המודל אינו נתמך"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI לא הצליח להגיע לשרת דרך הרשת. בדקו את החיבור שלכם והפעילו שוב.",
+        "title": "שגיאת רשת",
+        "toastMessage": "ComfyUI לא הצליח להגיע לשרת דרך הרשת. בדקו את החיבור שלכם והפעילו שוב.",
+        "toastTitle": "שגיאת רשת"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ב-{nodeName} התגלתה שגיאה בקוד שלו. יש לעדכן את חבילת הצמתים המותאמת אישית של הצומת, או לדווח על השגיאה למחבר שלה.",
+        "title": "שגיאת צומת",
+        "toastMessage": "ב-{nodeName} התגלתה שגיאה בקוד שלו. יש לעדכן את חבילת הצמתים המותאמת אישית שלו או לדווח על השגיאה למחבר שלה.",
+        "toastTitle": "שגיאת צומת"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2600,13 @@
         "toastMessage": "הבקשה נכשלה לפני שההרצה הספיקה להסתיים. נסה שוב.",
         "toastTitle": "הבקשה נכשלה"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "ההרצה בוטלה לפני שהסתיימה.",
+        "title": "ההרצה בוטלה",
+        "toastMessage": "ההרצה בוטלה לפני שהסתיימה.",
+        "toastTitle": "ההרצה בוטלה"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "ההרצה הסתיימה באופן בלתי צפוי. נסה שוב.",
@@ -2447,6 +2620,13 @@
         "title": "ההרצה לא הצליחה להתחיל",
         "toastMessage": "לא ניתן היה להתחיל את ההרצה. נסה שוב.",
         "toastTitle": "ההרצה לא הצליחה להתחיל"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} הפסיק את ההרצה בכוונה, למשל משום שאצווה הושלמה.",
+        "title": "ההרצה הופסקה על ידי צומת",
+        "toastMessage": "{nodeName} הפסיק את ההרצה בכוונה, למשל משום שאצווה הושלמה.",
+        "toastTitle": "ההרצה הופסקה על ידי צומת"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2670,13 @@
         "title": "נדרש שדרוג מנוי",
         "toastMessage": "שדרג את המנוי שלך כדי להשתמש במודלים פרטיים אלו: {modelNames}.",
         "toastTitle": "נדרש שדרוג מנוי"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "שני חלקים בתהליך העבודה הזה אינם מתאימים זה לזה, בדרך כלל מודל, LoRA או מקודד טקסט ממשפחת מודלים אחרת. יש לוודא שכולם תואמים ל-checkpoint.",
+        "title": "המודלים אינם תואמים",
+        "toastMessage": "שני חלקים בתהליך העבודה הזה אינם מתאימים זה לזה, בדרך כלל מודל, LoRA או מקודד טקסט ממשפחת מודלים אחרת. יש לוודא שכולם תואמים ל-checkpoint.",
+        "toastTitle": "המודלים אינם תואמים"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -2952,6 +3139,7 @@
       "loadPresetFailed": "טעינת הערכה \"{name}\" נכשלה",
       "overwritePresetMessage": "כבר קיימת ערכה בשם \"{name}\". לדרוס אותה?",
       "overwritePresetTitle": "דריסת הערכה",
+      "presetConflict": "ההגדרה מראש \"{name}\" לא הוחלה משום שהיא מקצה את {key} ליותר מפקודה אחת. קיצורי המקלדת שלך לא שונו.",
       "presetDeleted": "הערכה \"{name}\" נמחקה",
       "presetImported": "ערכת מקשי הקיצור יובאה",
       "presetNamePrompt": "הזן שם עבור הערכה",
@@ -2963,6 +3151,7 @@
       "unsavedChangesMessage": "יש לך שינויים שלא נשמרו, אשר יאבדו אם תעבור מבלי לשמור.",
       "unsavedChangesTo": "שינויים שלא נשמרו עבור {name}"
     },
+    "keybindingResetConflict": "לא ניתן לאפס: {key} מוקצה ל-{command}. הקצו את {key} לפקודה זו כדי לדרוס אותה, או הסירו אותו תחילה מ-{command}.",
     "keybindings": "מקשי קיצור",
     "learnMore": "למידע נוסף",
     "listening": "מאזין...",
@@ -3091,6 +3280,14 @@
     "resizeFromTopRight": "שינוי גודל מהפינה הימנית העליונה",
     "resizeNumberedPreviewHeight": "שינוי גובה התצוגה המקדימה {index}",
     "resizePreviewHeight": "שינוי גובה התצוגה המקדימה",
+    "resizeSelectionFromBottom": "שינוי גודל הבחירה מלמטה",
+    "resizeSelectionFromBottomLeft": "שינוי גודל הבחירה מהפינה השמאלית התחתונה",
+    "resizeSelectionFromBottomRight": "שינוי גודל הבחירה מהפינה הימנית התחתונה",
+    "resizeSelectionFromLeft": "שינוי גודל הבחירה משמאל",
+    "resizeSelectionFromRight": "שינוי גודל הבחירה מימין",
+    "resizeSelectionFromTop": "שינוי גודל הבחירה מלמעלה",
+    "resizeSelectionFromTopLeft": "שינוי גודל הבחירה מהפינה השמאלית העליונה",
+    "resizeSelectionFromTopRight": "שינוי גודל הבחירה מהפינה הימנית העליונה",
     "resizeWidgetHeight": "שינוי גובה {name}",
     "restart": "הפעלה מחדש",
     "restore": "שחזר",
@@ -3226,6 +3423,11 @@
     "focusMode": "מצב מיקוד",
     "hand": "יד",
     "hideLinks": "הסתרת הקישורים",
+    "linkVisibility": {
+      "hideAll": "קישורים: הסתרת כל הקישורים",
+      "hideHidden": "קישורים: קישורים מוסתרים מוסתרים",
+      "showAll": "קישורים: הצגת כל הקישורים"
+    },
     "panMode": "מצב הזזה",
     "resetView": "איפוס התצוגה",
     "select": "בחירה",
@@ -3779,7 +3981,10 @@
     },
     "connected": "מחובר: סוכן הריץ כאן תהליך עבודה באמצעות Comfy MCP.",
     "copyConfig": "העתק",
+    "copyInstall": "העתק פקודה",
     "description": "אפשר לסוכן AI כגון Claude או Cursor להריץ תהליכי עבודה ב-ComfyUI זה באמצעות Comfy MCP. הוא פועל במחשב שלך.",
+    "desktopInstalled": "Comfy MCP מותקן באפליקציה זו. אין צורך להתקין דבר נוסף.",
+    "desktopInstalling": "מתקינים את Comfy MCP באפליקציה זו…",
     "label": "סוכן",
     "locations": {
       "claudeDesktop": "הוסף אל claude_desktop_config.json (הגדרות > מפתחים > עריכת תצורה), ולאחר מכן הפעל מחדש את Claude Desktop.",
@@ -3957,6 +4162,7 @@
     "searchPlaceholder": "חיפוש",
     "selectVersion": "בחירת גרסה",
     "selected": "נבחר",
+    "someTasksFailed": "{count} משימה נכשלה | {count} משימות נכשלו",
     "sort": {
       "created": "החדשים ביותר",
       "downloads": "הפופולריים ביותר",
@@ -3971,7 +4177,9 @@
       "flagged": "מסומן",
       "importFailed": "שגיאת התקנה",
       "pending": "ממתין",
-      "unknown": "לא ידוע"
+      "unknown": "לא ידוע",
+      "verified": "מאומת",
+      "verifiedTooltip": "מאומת: פעיל במאגר וללא התנגשויות בסביבה זו"
     },
     "survey": {
       "error": "לא ניתן היה לטעון את הסקר. אנא נסו שוב מאוחר יותר.",
@@ -4096,6 +4304,7 @@
     "deletionUnsupported": "הנכסים מופעלים, אך השרת אינו תומך במחיקה",
     "failedToCreateNode": "יצירת הצומת נכשלה",
     "failedToExportWorkflow": "ייצוא תהליך העבודה נכשל",
+    "fileSetOnSelectedNode": "הקובץ הוגדר בצומת {nodeType} שנבחר",
     "jobIdToast": {
       "copied": "הועתק",
       "error": "שגיאה",
@@ -4104,6 +4313,7 @@
     },
     "jobsDeleted": "{n} / {total} משימות נמחקו",
     "noJobIdFound": "לא נמצא מזהה משימה עבור נכס זה",
+    "noLoaderNodeSelected": "יש לבחור תחילה צומת {nodeType} אחד בקנבס",
     "noWorkflowDataFound": "לא נמצאו נתוני תהליך עבודה בנכס זה",
     "nodeAddedToWorkflow": "צומת {nodeType} נוסף לתהליך העבודה",
     "nodeTypeNotFound": "סוג הצומת {nodeType} לא נמצא",
@@ -4137,6 +4347,7 @@
   },
   "menu": {
     "autoQueue": "תור אוטומטי",
+    "backHome": "חזרה לדף הבית",
     "batchCount": "מספר אצוות",
     "batchCountTooltip": "מספר הפעמים שיצירת תהליך העבודה תיווסף לתור",
     "clear": "ניקוי תהליך העבודה",
@@ -4177,6 +4388,7 @@
     "Bottom Panel": "פאנל תחתון",
     "Browse Templates": "עיון בתבניות",
     "Bypass/Unbypass Selected Nodes": "עקיפה/ביטול עקיפה של הצמתים הנבחרים",
+    "Canvas Cycle Link Visibility": "מעבר מחזורי בין מצבי נראות הקישורים בקנבס",
     "Canvas Performance": "ביצועי הקנבס",
     "Canvas Toggle Lock": "החלפת מצב נעילת הקנבס",
     "Check for Custom Node Updates": "בדיקת עדכונים לצמתים מותאמים",
@@ -4191,7 +4403,9 @@
     "ComfyUI Forum": "הפורום של ComfyUI",
     "ComfyUI Issues": "בעיות (Issues) של ComfyUI",
     "Contact Support": "יצירת קשר עם התמיכה",
+    "Convert Outputs of Selected Nodes to Named Links": "המרת הפלטים של הצמתים שנבחרו לקישורים בעלי שם",
     "Convert Selection to Subgraph": "המרת הבחירה לתת-גרף",
+    "Convert Set/Get Nodes to Named Links": "המרת צומתי Set/Get לקישורים בעלי שם",
     "Copy": "העתקה",
     "Custom Nodes (Legacy)": "צמתים מותאמים (גרסה ישנה)",
     "Custom Nodes Manager": "מנהל הצמתים המותאמים",
@@ -4211,6 +4425,7 @@
     "File": "קובץ",
     "Fit Group To Contents": "התאמת הקבוצה לתוכן",
     "Focus Mode": "מצב מיקוד",
+    "Focus start screen search": "מיקוד בחיפוש במסך הפתיחה",
     "Group Selected Nodes": "קיבוץ הצמתים הנבחרים",
     "Help": "עזרה",
     "Help Center": "מרכז העזרה",
@@ -4346,6 +4561,46 @@
       "findSimilar": "בקש מהסוכן למצוא מודל דומה"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} דחו את המקור החדש, ולכן צומת ה-getter שלהם נותק. | {nodes} דחו את המקור החדש, ולכן {count} צמתי getter נותקו.",
+    "takeoverRefused": "צומת getter אחד או יותר אינם יכולים להתחבר למקור זה. בדקו את הגדרות הפקדים ואת מגבלות החיבור, או השתמשו בשם אחר."
+  },
+  "newTabStart": {
+    "addNodeHint": "לחץ לחיצה כפולה בכל מקום כדי להוסיף צומת",
+    "askAgent": "שאל את הסוכן",
+    "askAgentHint": "תאר מה ברצונך ליצור",
+    "askTheAgentAbout": "שאל את הסוכן „{query}”",
+    "audioGeneration": "יצירת שמע",
+    "clearSearch": "ניקוי החיפוש",
+    "downloadSize": "הורדה של {size}",
+    "editedAgo": "נערך {time}",
+    "emptyWorkflow": "תהליך עבודה ריק",
+    "finding": "מחפש…",
+    "imageGeneration": "יצירת תמונות",
+    "justNow": "זה עתה",
+    "noMatches": "אין התאמות",
+    "noMatchesAskAgent": "אין התאמות. ניתן לשאול את הסוכן במקום זאת.",
+    "openFile": "פתיחת קובץ",
+    "openFileHint": "טעינת תהליך עבודה מקובץ ‎.json, תמונה או וידאו",
+    "openInTab": "פתיחה",
+    "partner": "שותף",
+    "popularTemplates": "תבניות פופולריות",
+    "recent": "אחרונים",
+    "resultCount": "{count} תוצאה | {count} תוצאות",
+    "resultCountOrAskAgent": "{count} תוצאה, או שאל את הסוכן | {count} תוצאות, או שאל את הסוכן",
+    "results": "תהליכי עבודה ותבניות",
+    "screenLabel": "מסך פתיחה",
+    "searchLabel": "חיפוש תהליכי עבודה ותבניות",
+    "searchPlaceholder": "חיפוש תהליכי עבודה ותבניות",
+    "seeAll": "הצג הכול",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "התחלה מאפס",
+    "templates": "תבניות",
+    "templatesHint": "עיון בתהליכי עבודה מוכנים",
+    "threeDGeneration": "יצירת תלת-ממד",
+    "videoGeneration": "יצירת וידאו"
+  },
   "nightly": {
     "badge": {
       "label": "גרסת תצוגה מקדימה",
@@ -4378,6 +4633,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4386,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "מטא",
@@ -4426,6 +4683,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "מצלמה",
+    "chat": "צ'אט",
     "chroma radiance": "chroma radiance",
     "clip": "clip",
     "color": "color",
@@ -4552,6 +4810,8 @@
     "hideDevOnlyDescription": "מסתיר צמתים המסומנים לפיתוח בלבד אלא אם מצב הפיתוח מופעל",
     "hideExperimental": "הסתרת צמתים ניסיוניים",
     "hideExperimentalDescription": "מסתיר צמתים המסומנים כניסיוניים אלא אם הופעלו במפורש",
+    "hideRerouteNode": "הסתרת צומת ניתוב מחדש",
+    "hideRerouteNodeDescription": "מסתיר את צומת הניתוב מחדש כאשר עדיף להשתמש בניתוב מחדש של קישורים",
     "hideSubgraph": "הסתרת צמתי תת-גרף",
     "hideSubgraphDescription": "מסתיר זמנית צמתי תת-גרף מספריית הצמתים ומהחיפוש"
   },
@@ -4585,7 +4845,9 @@
     "replaceFailed": "החלפת הצמתים נכשלה",
     "replaceNode": "החלפת הצומת",
     "replaceSelected": "החלפת הנבחרים ({count})",
+    "replaceSelectedWithCoreEquivalents": "החלפת הבחירה המתאימה בצומתי ליבה",
     "replaceWarning": "פעולה זו תשנה לצמיתות את תהליך העבודה. שמור עותק תחילה אם אינך בטוח.",
+    "replaceWithCoreEquivalent": "החלפה במקבילה מליבת המערכת",
     "replaceable": "ניתן להחלפה",
     "replaced": "הוחלף",
     "replacedAllNodes": "הוחלפו {count} סוגי צמתים",
@@ -4626,6 +4888,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "המשיכו רק אם התחלתם התחברות זו מ-{client}.",
+      "accountSignInTitle": "המשיכו אל {client}",
       "allow": "המשך",
       "appTypeNative": "יישום מקורי (Native)",
       "appTypeWeb": "יישום אינטרנט",
@@ -4640,7 +4904,6 @@
       "loginRequired": "יש להתחבר כדי להמשיך.",
       "missingRequest": "בקשת הרשאה זו חסרה. אנא התחל מחדש מיישום הלקוח.",
       "noWorkspaces": "אין סביבות עבודה מתאימות הזמינות לבקשה זו.",
-      "notYou": "לא את/ה?",
       "permissionsHeader": "הרשאות",
       "redirectNotice": "תופנה אל",
       "resourceFallback": "יישום זה",
@@ -5027,7 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "לא ניתן לפתוח פריט זה",
-    "assetsVisibilityNotice": "מנהלים יכולים לראות קבצים שהועלו ונוצרו בפרויקט זה.",
+    "assetsVisibilityNotice": "כל מי שיש לו גישה לפרויקט זה יכול לראות מדיה שהועלתה או נוצרה כאן.",
     "copy": {
       "copied": "הועתק אל {project}",
       "copiedDescription": "{name} נמצא כעת ב-{project}. המקור לא השתנה.",
@@ -5050,8 +5313,10 @@
       "title": "העתקה לפרויקט"
     },
     "create": {
+      "buildNotAdded": "הפרויקט נוצר, אך לא ניתן היה להוסיף את הבנייה המותאמת אישית.",
       "created": "הפרויקט נוצר",
       "submit": "יצירת פרויקט",
+      "switchFailed": "הפרויקט שלכם מוכן, אך לא הצלחנו לעבור אליו. בחרו אותו מתפריט הפרויקטים שבראש המסך.",
       "title": "יצירת פרויקט"
     },
     "deleteWorkflow": {
@@ -5075,14 +5340,21 @@
       "unknown": "משהו השתבש. נסה שוב."
     },
     "form": {
+      "customBuild": "בנייה מותאמת אישית",
+      "customBuildAdd": "הוספת בנייה מותאמת אישית",
+      "customBuildCloudHint": "אופציונלי. הרצות יכולות להשתמש ב-Comfy Cloud או בבנייה של פרויקט זה.",
+      "customBuildOwnHint": "הרצות בפרויקט זה משתמשות רק בבניות שלו. הוסיפו אחת כעת, או מאוחר יותר מתוך Deploy.",
+      "customBuildPending": "בנייה מותאמת אישית תתווסף לאחר יצירת הפרויקט.",
+      "customBuildRemove": "הסרה",
+      "customBuildRemoveLabel": "הסרת בנייה מותאמת אישית",
       "description": "תיאור",
       "descriptionPlaceholder": "למה מיועד פרויקט זה?",
       "members": "חברים",
       "name": "שם",
       "namePlaceholder": "ללא כותרת",
       "runOn": "הפעלה ב־",
-      "runOnOwn": "מחשבים בבעלותך בלבד",
-      "runOnShared": "ענן Comfy",
+      "runOnOwn": "רק בניות שנוספו לפרויקט זה",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "ללא כותרת {number}",
       "workspace": "סביבת עבודה"
     },
@@ -5103,10 +5375,9 @@
     "members": {
       "clearSearch": "ניקוי החיפוש",
       "invite": "הזמנה",
-      "inviteRole": "תפקיד עבור חברים מוזמנים",
       "noMatches": "לא נמצאו חברים תואמים",
       "owner": "בעלים",
-      "ownersSeeOutputs": "בעלי סביבת העבודה יכולים לראות את הפלטים של החברים",
+      "ownersSeeOutputs": "בעלים של סביבת העבודה יכולים לראות נכסי פרויקט.",
       "remove": "הסרת {name}",
       "roleFor": "תפקיד עבור {name}",
       "roles": {
@@ -5227,9 +5498,28 @@
     "update": "עדכון",
     "whatsNew": "ראה מה חדש"
   },
+  "rerouteConversion": {
+    "convertAll": "המרת כל צומתי הניתוב מחדש לניתוב מחדש של קישורים",
+    "convertSelected": "המרה לניתוב מחדש של קישור | המרת {count} צומתי ניתוב מחדש לניתוב מחדש של קישורים",
+    "converted": "צומת ניתוב מחדש אחד הומר לניתוב מחדש של קישור | {count} צומתי ניתוב מחדש הומרו לניתוב מחדש של קישורים",
+    "leftUnchanged": "צומת ניתוב מחדש אחד נותר ללא שינוי: {reasons} | {count} צומתי ניתוב מחדש נותרו ללא שינוי: {reasons}",
+    "reasons": {
+      "bypassed": "בעקיפה או מושתק",
+      "cycle": "חלק מלולאה",
+      "failed": "לא ניתן להמיר",
+      "floatingLink": "מכיל ניתוב מחדש של קישור שאינו מחובר",
+      "locked": "לא ניתן להסיר",
+      "noInput": "אין חיבור קלט",
+      "noOutput": "אין חיבור פלט",
+      "subgraphInput": "מוזן מקלט של תת-גרף",
+      "typeMismatch": "סוג הקלט במורד הזרם אינו תואם",
+      "virtualSource": "מוזן מצומת של חזית בלבד"
+    },
+    "title": "צומתי ניתוב מחדש"
+  },
   "rightSidePanel": {
     "addFavorite": "הוספה למועדפים",
-    "addMissingItems": "הוסף פריטים חסרים ל-Build",
+    "addMissingItems": "הוספת הפריטים החסרים לבנייה",
     "addMissingModelsToBuild": "הוסף את המודלים החסרים לבנייה",
     "addModelsToBuild": "הוסיפו את המודלים האלה ל-{build}.",
     "addModelsToDeploymentBuild": "הוסיפו את המודלים האלה לגרסת הבנייה של {deployment}.",
@@ -5368,6 +5658,7 @@
     "noErrors": "אין בעיות",
     "noSelection": "בחר צומת כדי לראות את המאפיינים והמידע שלו.",
     "nodeState": "מצב הצומת",
+    "nodeWarningsTitle": "אזהרת צומת | אזהרות צומת",
     "nodes": "צמתים",
     "nodesAffected": "{count} צומת מושפע | {count} צמתים מושפעים",
     "nodesNoneDesc": "אין צמתים",
@@ -5392,14 +5683,20 @@
     "setupNodesSummary": "{nodes} צמתים — {count} פריט | {nodes} צמתים — {count} פריטים",
     "setupRequired": "נדרשת הגדרה",
     "setupSummary": "{count} פריט | {count} פריטים",
-    "severityCountsStatus": "{errors} שגיאות חוסמות, {setup} הגדרות נדרשות",
+    "severityBlockingCount": "{count} חוסמים",
     "severityErrorLabel": "שגיאות חוסמות",
+    "severitySetupCount": "{count} דורשים הגדרה",
     "severitySetupLabel": "נדרשת הגדרה",
+    "severityWarningCount": "{count} אזהרה | {count} אזהרות",
+    "severityWarningLabel": "אזהרות",
     "showAdvancedInputsButton": "הצגת קלטים מתקדמים",
     "showAdvancedShort": "הצג מתקדמים",
     "showInput": "הצגת הקלט",
     "title": "לא נבחרו פריטים | נבחר פריט אחד | נבחרו {count} פריטים",
     "togglePanel": "הצגה/הסתרה של פאנל המאפיינים",
+    "warningsDetected": "זוהתה אזהרה | זוהו אזהרות",
+    "warningsFilter": "{count} אזהרה | {count} אזהרות",
+    "warningsFromRun": "צמתים דיווחו על אזהרות במהלך ההרצה",
     "workflowOverview": "סקירת תהליך העבודה"
   },
   "secrets": {
@@ -5620,6 +5917,9 @@
     "title": "מפעיל את ComfyUI",
     "troubleshoot": "פתרון בעיות"
   },
+  "setGetConversion": {
+    "convertAll": "המרת צומתי Set/Get לקישורים בעלי שם"
+  },
   "settingsCategories": {
     "3D": "תלת-ממד",
     "3DViewer": "מציג תלת-ממד",
@@ -5724,6 +6024,7 @@
     "loadingTitle": "שיתוף תהליך עבודה",
     "mediaLabel": "{count} קובץ מדיה | {count} קובצי מדיה",
     "modelsLabel": "{count} מודל | {count} מודלים",
+    "noSavedVersion": "לתהליך עבודה זה אין גרסה שמורה. השתמשו באפשרות שמירה בשם כדי לשמור אותו בשם חדש, ולאחר מכן נסו שוב.",
     "privateAssetsDescription": "תהליך העבודה שלך מכיל מודלים ו/או קובצי מדיה פרטיים",
     "publishToHubTab": "פרסום",
     "publishedOn": "פורסם בתאריך {date}",
@@ -5940,6 +6241,8 @@
       "dirtyClose": "הקבצים שלמטה שונו. האם ברצונך לשמור אותם לפני הסגירה?",
       "dirtyCloseAnyway": "סגור בכל זאת",
       "dirtyCloseHint": "החזק Shift כדי לסגור ללא בקשת אישור",
+      "dirtyCloseReadOnly": "אין לך הרשאה לשמור שינויים בקבצים שלהלן. הסגירה תבטל את השינויים שלא נשמרו.",
+      "dirtyCloseReadOnlyTitle": "לסגור ללא שמירה?",
       "dirtyCloseTitle": "לשמור את השינויים?",
       "renamedButBookmarksNotUpdated": "שם תהליך העבודה שונה, אך לא ניתן היה לעדכן את הסימניות שלך",
       "status": {
@@ -5969,17 +6272,21 @@
       "title": "ספריית סביבת העבודה"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "התחברו כדי להפעיל",
+    "bannerText": "אתם חוקרים את Comfy Cloud ללא חשבון",
+    "body": "צרו חשבון חינמי כדי להפעיל את תהליך העבודה הזה, להעלות קבצים משלכם, להוריד תוצאות ולשתף אותן. לאחר ההרשמה תחזרו לאותו תהליך עבודה.",
+    "dialogTitle": "הירשמו כדי להמשיך",
+    "heading": "הפעילו את תהליך העבודה הזה ב-Comfy Cloud",
+    "keepExploring": "המשיכו לחקור",
+    "signUp": "הירשמו"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "נדרשות הוראות",
       "descriptionRequired": "השדה \"מתי להשתמש\" הוא שדה חובה",
       "descriptionSingleLine": "\"מתי להשתמש\" חייב להיות שורה אחת ללא תווי בקרה",
-      "descriptionTooLong": "\"מתי להשתמש\" חייב להכיל לכל היותר {max} תווים",
-      "nameAlreadyExists": "כבר קיימת מיומנות בשם \"{name}\". ערכו במקום זאת את המיומנות הזו.",
-      "nameCharset": "השם יכול להכיל רק אותיות, ספרות, '.', '_' ו-'-', וחייב לכלול לפחות תו אחד שאינו נקודה",
-      "nameRequired": "נדרש שם",
-      "nameReserved": "\"{name}\" הוא שם מיומנות מובנה ואי אפשר להשתמש בו",
-      "nameTooLong": "השם חייב להכיל {max} תווים או פחות"
+      "descriptionTooLong": "\"מתי להשתמש\" חייב להכיל לכל היותר {max} תווים"
     }
   },
   "subgraphInputValues": {
@@ -6089,7 +6396,7 @@
           "tooExpensive": "יקר מדי"
         },
         "subtitle": "אופציונלי, אך מסייע לשפר את Comfy Cloud.",
-        "title": "מדוע ברצונך לבטל?"
+        "title": "מדוע אתה מבטל?"
       }
     },
     "cancelPlan": "בטל תוכנית",
@@ -6118,8 +6425,8 @@
     "descriptionWorkspace": "בחר את המסלול הטוב ביותר עבור סביבת העבודה שלך",
     "downgrade": {
       "body": "כל שאר החברים במרחב העבודה יוסרו מיד.",
-      "bodyReactivation": "המנוי שלכם בוטל. שינוי התוכנית יחדש אותו, ותחויבו {amount} היום.",
-      "bodyRemovalAndReactivation": "כל שאר החברים במרחב עבודה זה יוסרו מיד. המנוי שלכם בוטל, לכן שינוי התוכנית יחדש אותו, ותחויבו {amount} היום.",
+      "bodyReactivation": "המינוי שלך בוטל. שינוי התוכנית יחדש אותו, ותחויב ב-{amount} היום.",
+      "bodyRemovalAndReactivation": "כל שאר החברים במרחב עבודה זה יוסרו מיד. המינוי שלך בוטל, לכן שינוי התוכנית יחדש אותו גם כן, ותחויב ב-{amount} היום.",
       "confirm": "שנה תוכנית",
       "confirmationPhrase": "אני מבין",
       "confirmationPrompt": "הקלד \"{phrase}\" לאישור.",
@@ -6170,7 +6477,7 @@
     "maxDuration": {
       "creator": "30 דק'",
       "founder": "30 דק'",
-      "free": "30 דק'",
+      "free": "10 דק'",
       "pro": "שעה",
       "standard": "30 דק'"
     },
@@ -6206,10 +6513,15 @@
       "memberDescription": "פנה לבעל סביבת העבודה כדי לשחזר את המנוי.",
       "memberRunLabel": "הרץ",
       "memberRunTooltip": "פנה לבעל סביבת העבודה כדי לשחזר את המנוי הזה",
+      "outstandingPaymentDescription": "עדכנו את אמצעי התשלום כדי לשנות מסלולים.",
+      "outstandingPaymentInvoiceDescription": "שלמו את החשבונית בסך {amount} כדי לשנות מסלולים, או עדכנו את אמצעי התשלום.",
+      "outstandingPaymentTitle": "יש לך תשלום שטרם שולם",
       "ownerCta": "עדכן תשלום",
       "ownerDescription": "עדכן את אמצעי התשלום כדי לשחזר את המנוי של סביבת העבודה ולהריץ תהליכי עבודה.",
+      "ownerInvoiceDescription": "שלמו את החשבונית בסך {amount} כדי לשחזר את המינוי של סביבת העבודה ולהריץ תהליכי עבודה, או עדכנו את אמצעי התשלום.",
       "ownerRunLabel": "עדכן תשלום להרצה",
       "ownerRunTooltip": "עדכן תשלום כדי לשחזר את המנוי הזה",
+      "payInvoiceCta": "תשלום חשבונית",
       "paymentFailedMemberDescription": "בקשו מבעל/ת סביבת העבודה לעדכן את אמצעי התשלום של סביבת העבודה.",
       "paymentFailedMemberTitle": "התשלום של סביבת העבודה לא עבר",
       "paymentFailedOwnerDescription": "עדכנו את אמצעי התשלום כדי להמשיך להפעיל תהליכי עבודה.",
@@ -6369,7 +6681,7 @@
         "checkboxLabel": "אני מבין/ה שאחויב {amount} היום",
         "confirmButton": "אשר וחדש",
         "confirmButtonWithCharge": "אשר וחדש — {amount} היום",
-        "confirmationRequired": "המנוי שלך בוטל — נא אשר את החיוב לחידוש לפני המשך",
+        "confirmationRequired": "המינוי שלך בוטל — יש לאשר את חיוב החידוש לפני ההמשך",
         "downgradeBody": "המנוי שלך ({plan}) היה אמור להסתיים בתאריך {date}. מעבר ל-{newPlan} מחדש אותו — לא תחויב היום, אך כעת הוא יתחדש אוטומטית בתאריך {nextDate} במחיר החדש במקום להסתיים.",
         "durationChangeBody": "המנוי שלך ({plan}) היה אמור להסתיים בתאריך {date}. מעבר לחיוב שנתי מחדש אותו ומחייב את הסכום המלא, {amount}, היום. לאחר מכן הוא יתחדש מדי שנה בתאריך {nextDate} במקום להסתיים.",
         "durationChangeBodyMonthly": "המנוי שלך ({plan}) היה אמור להסתיים בתאריך {date}. מעבר לחיוב חודשי מחדש אותו — תחויב {amount} היום, והוא יתחדש אוטומטית בתאריך {nextDate} במקום להסתיים.",
@@ -6443,11 +6755,11 @@
       "appliedBody": "הנחה של {percent}% תחול על התשלום הבא שלך, החל ב-{date}. | הנחה של {percent}% תחול על {months} התשלומים הבאים שלך, החל ב-{date}.",
       "appliedTitle": "נשארת עם {plan}",
       "checkAgain": "בדוק שוב",
-      "declinedBody": "תוכנית {plan} שלך לא השתנתה. אפשר להמשיך איתה במחירה הנוכחי או להמשיך בביטול.",
+      "declinedBody": "התוכנית שלך מסוג {plan} לא השתנתה. ניתן להשאיר אותה במחירה הנוכחי או להמשיך בביטול.",
       "expiredBody": "תוקף ההצעה פג, או שהתוכנית שלך השתנתה מאז שניתנה. סגור ופתח מחדש את תהליך הביטול כדי לראות את האפשרויות העדכניות שלך.",
       "expiredTitle": "הצעה זו אינה זמינה עוד",
       "failed": "לא הצלחנו להחיל הצעה זו, והתוכנית שלך לא השתנתה. עדיין אפשר לבטל.",
-      "failedBody": "משהו השתבש בצד שלנו, ותוכנית {plan} שלך לא השתנתה. נסה שוב, או המשך בביטול.",
+      "failedBody": "משהו השתבש בצד שלנו, והתוכנית שלך מסוג {plan} לא השתנתה. נסה שוב, או המשך בביטול.",
       "failedTitle": "לא הצלחנו להחיל את ההנחה שלך",
       "finePrint": "הצעה חד-פעמית. לאחר חידוש אחד, {plan} יחזור ל-{regular}/חודש. אפשר לבטל בכל עת. | הצעה חד-פעמית. לאחר {months} חידושים, {plan} יחזור ל-{regular}/חודש. אפשר לבטל בכל עת.",
       "keepCredits": "שמור על {credits} הקרדיטים החודשיים שלך ועל כל היתר ב-{plan}.",
@@ -6480,11 +6792,17 @@
     "scheduledChangeNotice": "התוכנית שלך משתנה ל-{plan} בתאריך {date}.",
     "signupPaymentRecovery": {
       "body": "יש להשלים את התשלום כדי להתחיל את התוכנית שלך.",
+      "cancelPayment": "ביטול התשלום",
+      "cancelingPayment": "ביטול התשלום…",
+      "completeVerification": "השלמת האימות",
       "contactSupport": "יצירת קשר עם התמיכה",
       "finishPayment": "השלמת התשלום",
+      "paymentDeclined": "בחרו אמצעי תשלום אחר כדי להתחיל את התוכנית שלכם.",
       "title": "התשלום עבור התוכנית שלך מסוג {plan} לא עבר.",
       "titleNoPlan": "התשלום עבור התוכנית שלך לא עבר.",
-      "unavailable": "לא הצלחנו לפתוח את דף התשלום. נסו שוב או פנו לתמיכה."
+      "tryAnotherPaymentMethod": "נסו אמצעי תשלום אחר",
+      "unavailable": "לא הצלחנו לפתוח את דף התשלום. נסו שוב או פנו לתמיכה.",
+      "waitingForCancellation": "המתינו לסיום ביטול התשלום הזה לפני ניסיון נוסף."
     },
     "subscribe": "הירשם",
     "subscribeFailed": "ההרשמה נכשלה",
@@ -6655,14 +6973,14 @@
       "askAgentAboutFailures": "שאל את הסוכן על כישלונות אלה",
       "backToTemplates": "חזרה אל {category}",
       "breadcrumbLabel": "ניווט בתבניות",
-      "cancelledShort": "בוטלה",
+      "cancelledShort": "בוטל",
       "cloudUpsellDescription": "הפעלה על GPUs בענן ללא הגדרה מקומית או הורדות.",
       "cloudUpsellTitle": "הפעלת תבנית זו ב-Comfy Cloud",
       "descriptionLess": "הצג פחות",
       "descriptionMore": "הצג עוד",
       "downloadAssetsAndOpen": "הורדת נכסים ופתיחה",
       "downloadAssetsAndOpenWithSize": "הורדת נכסים ופתיחה ({size})",
-      "downloadCancelledNamed": "ההורדה בוטלה עבור {model}",
+      "downloadCancelledNamed": "ההורדה של {model} בוטלה",
       "downloadFailedNamed": "ההורדה נכשלה עבור {model}",
       "downloadFailedReason": "לא ניתן היה להשלים את ההורדה.",
       "downloadFailedStatus": "ההורדה נכשלה",
@@ -6699,7 +7017,8 @@
       "retryDownloadNamed": "נסה שוב להוריד את {model}",
       "unavailable": "לא זמין",
       "unknown": "לא ידוע",
-      "usedBy": "בשימוש על ידי {nodes}"
+      "usedBy": "בשימוש על ידי {nodes}",
+      "willUse": "ישתמש ב-{model}"
     },
     "error": {
       "loading": "לא ניתן היה לפתוח את התבנית. נסו שוב.",
@@ -6713,6 +7032,7 @@
     "loadingMore": "טוען תבניות נוספות...",
     "modelFilter": "סינון מודלים",
     "modelsSelected": "{count} מודלים",
+    "moreTags": "+{count} נוספים: {tags}",
     "noResults": "לא נמצאו תבניות",
     "noResultsAskAgent": "נסו מילות חיפוש אחרות, או {askAgent}",
     "noResultsHint": "נסה לשנות את החיפוש או המסננים",
@@ -6814,6 +7134,7 @@
     "migrateToLitegraphReroute": "צמתי ניתוב (Reroute) יוסרו בגרסאות עתידיות. לחץ כדי לעבור לניתוב המקורי של litegraph.",
     "missingMediaVerificationFailed": "אימות המדיה החסרה נכשל. ייתכן שחלק מהקלטים לא יוצגו בלשונית הבעיות.",
     "missingModelVerificationFailed": "אימות המודלים החסרים נכשל. ייתכן שחלק מהמודלים לא יוצגו בלשונית הבעיות.",
+    "missingModelsReplaced": "הוחלף {count} מודל חסר | הוחלפו {count} מודלים חסרים",
     "modelLoadedSuccessfully": "מודל התלת-ממד נטען בהצלחה",
     "modelsAndCacheCleared": "המודלים ומטמון הביצוע נוקו.",
     "modelsUnloaded": "המודלים נפרקו מהזיכרון.",
@@ -6843,6 +7164,7 @@
     "updateRequested": "התבקש עדכון",
     "useApiKeyTip": "טיפ: לא מצליח לגשת להתחברות הרגילה? השתמש באפשרות מפתח ה-API של Comfy.",
     "userNotAuthenticated": "המשתמש לא אומת",
+    "workflowImageMissingMedia": "לא ניתן היה לכלול תמונות אחדות בתמונת תהליך העבודה",
     "workflowLinksFixed": "תוקנו {patched} חיבורי צמתים והוסרו {deleted} קישורים לא תקינים.",
     "workflowLinksFixedTitle": "קישורי תהליך העבודה תוקנו",
     "workflowValidationTitle": "אימות תהליך העבודה"
@@ -7036,6 +7358,7 @@
     "enterFilename": "הזן את שם הקובץ",
     "enterFilenamePrompt": "הזן את שם הקובץ:",
     "exportWorkflow": "ייצוא תהליך העבודה",
+    "invalidWorkflowName": "לא ניתן להשתמש בשם זה. השתמשו באותיות או במספרים, ולא רק בנקודות, רווחים או לוכסנים.",
     "pathInUse": "\"{path}\" כבר נמצא בשימוש. בחר שם אחר.",
     "saveWorkflow": "שמירת תהליך העבודה",
     "savedAsApp": "הומר לתהליך עבודה מסוג יישום",
@@ -7043,7 +7366,8 @@
     "unreadableWorkflowMessage": "הקובץ השמור עבור {name} ריק או פגום, ולכן לא ניתן לפתוח אותו. ניתן למחוק אותו מתהליכי העבודה שלך.",
     "unreadableWorkflowTitle": "לא ניתן לפתוח את תהליך העבודה הזה",
     "unsavedChangesLost": "השינויים שלא נשמרו ב-{name} כבר לא היו זמינים, ולכן הקובץ השמור נותר ללא שינוי.",
-    "unsavedChangesLostTitle": "שינויים שלא נשמרו לא נשמרו"
+    "unsavedChangesLostTitle": "שינויים שלא נשמרו לא נשמרו",
+    "workflowNameAdjusted": "השם שונה ל-\"{name}\": תווים שלא ניתן להשתמש בהם בשם קובץ הוסרו או הוחלפו."
   },
   "workspace": {
     "addedToNamedWorkspace": "נוספת אל {workspaceName}",
@@ -7059,6 +7383,8 @@
     "inviteSignIn": "כניסה",
     "inviteSsoUnavailable": "בקש ממנהל המערכת שלך להוסיף אותך",
     "inviteSsoUnavailableDetail": "עדיין לא ניתן לקבל קישורי הזמנה מחשבון SSO. בקש ממנהל סביבת עבודה להוסיף אותך ישירות לסביבת העבודה.",
+    "openCloudChoose": "בחירת סביבת עבודה",
+    "openCloudUnavailable": "חשבון זה לא יכול היה לפתוח את סביבת העבודה המבוקשת.",
     "switchFailed": "המעבר לסביבת העבודה נכשל. אנא נסה שוב.",
     "viewWorkspace": "הצגת סביבת העבודה"
   },
@@ -7089,6 +7415,24 @@
       "autoTopUpOff": {
         "body": "אמצעי התשלום שלך נדחה 3 פעמים ברצף. עדכנו את אמצעי התשלום ולאחר מכן הפעילו מחדש טעינה אוטומטית.",
         "title": "הטעינה האוטומטית כובתה"
+      },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "שינוי המגבלה החודשית",
+        "noAddress": {
+          "body": "לא ניתן לחשב מס ללא כתובת חיוב, ולכן דילגנו על הטעינה הזו. לא חויבתם.",
+          "title": "טעינה אוטומטית דורשת את כתובת החיוב שלכם"
+        },
+        "overLimit": {
+          "body": "עלות הטעינה הזו, כולל מס, הייתה {attempted}, סכום הגבוה מהיתרה של {remaining} במגבלה החודשית שלכם. לא חויבתם.",
+          "title": "הטעינה האוטומטית דולגה"
+        }
+      },
+      "billingAddress": {
+        "action": "עדכון כתובת חיוב",
+        "body": "אנו זקוקים לכתובת חיוב תקפה כדי לחשב מס בחשבונית הבאה שלכם.",
+        "openFailed": "לא ניתן היה לפתוח את פרופיל החיוב שלכם. נסו שוב.",
+        "title": "עדכון כתובת החיוב",
+        "updated": "כתובת החיוב שלכם עודכנה."
       },
       "ending": {
         "body": "לא תחויב שוב. לחברים תישמר גישה מלאה עד אז. חדש את התוכנית שלך כדי לשמור על הקרדיטים המשותפים של הצוות.",
@@ -7135,7 +7479,8 @@
         "title": "משהו השתבש בתשלום שבוצע לאחרונה"
       },
       "paused": {
-        "body": "המנוי של סביבת עבודה זו מושהה. עדכן את התשלום כדי להמשיך."
+        "body": "המנוי של סביבת עבודה זו מושהה. עדכן את התשלום כדי להמשיך.",
+        "invoiceBody": "המינוי של סביבת עבודה זו מושהה. שלמו את החשבונית בסך {amount} כדי לחדש אותו, או עדכנו את אמצעי התשלום."
       },
       "planChange": {
         "body": "התוכנית הנוכחית שלך נשארת פעילה עד אז.",
@@ -7188,6 +7533,8 @@
         "limit": "מגבלה חודשית: נעשה שימוש ב-{spent} מתוך {limit}",
         "limitTooltip": "נספרים רק חיובים של טעינה אוטומטית. מתאפס ב-{date}.",
         "limitTooltipNoDate": "נספרים רק חיובים של טעינה אוטומטית.",
+        "limitTooltipWithTax": "נספרים רק חיובי טעינה אוטומטית, כולל מס. מתאפס ב-{date}.",
+        "limitTooltipWithTaxNoDate": "נספרים רק חיובי טעינה אוטומטית, כולל מס.",
         "maximumReached": "הגעת למקסימום החודשי. יתאפס ב-{date}.",
         "maximumReachedNoDate": "הגעת למקסימום החודשי.",
         "member": "ניתן לטעון קרדיטים אוטומטית כשהיתרה נמוכה. פנו לבעלים של סביבת העבודה כדי לנהל זאת.",
@@ -7311,6 +7658,49 @@
         "dismiss": "סגור",
         "title": "החברים יפסיקו לראות את יתרת הזיכויים"
       },
+      "taxExemption": {
+        "approved": "אין מס על רכישות מכוסות מ-{from} עד {to}.",
+        "contactSupport": "יצירת קשר עם התמיכה",
+        "declined": "לא יכולנו לקבל אישור זה, ולכן המס עדיין חל. צרו קשר עם התמיכה אם יש לכם שאלות.",
+        "dialog": {
+          "billingAccount": "חשבון חיוב",
+          "cancel": "ביטול",
+          "chooseFile": "בחרו קובץ",
+          "description": "העלו את אישור הפטור ממס שלכם לבדיקה. הטיפול הנוכחי במס יישאר בתוקף עד שנאמת ונחיל את הפטור.",
+          "dropOr": "גררו לכאן קובץ PDF או",
+          "failed": "ההעלאה לא הושלמה. בדקו את החיבור שלכם ונסו שוב.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "לא הצלחנו לקרוא את קובץ ה-PDF הזה. ייתכן שהוא פגום או מוגן בסיסמה. נסו קובץ אחר.",
+          "legalName": "שם משפטי",
+          "ready": "מוכן",
+          "send": "שליחה לבדיקה",
+          "title": "העלאת אישור פטור ממס",
+          "tooLarge": "הקובץ גדול מדי. בחרו קובץ PDF שגודלו פחות מ-3 MB.",
+          "tryAgain": "נסו שוב",
+          "wrongType": "קובץ זה אינו PDF. בחרו קובץ PDF במקום זאת."
+        },
+        "empty": "יש לך אישור פטור ממס? העלו אותו וצוות הכספים שלנו יבדוק אותו.",
+        "emptyReadOnly": "עדיין אין אישור פטור ממס. בקשו מבעלים של סביבת העבודה להעלות אישור.",
+        "expired": "תוקף אישור זה פג ב-{date}, ולכן המס חל שוב.",
+        "expiredRenew": "תוקף אישור זה פג ב-{date}, ולכן המס חל שוב. העלו אישור חדש כדי לחדש אותו.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} העלו גרסה חדשה כדי להמשיך.",
+        "received": "קיבלנו את האישור שלך. נבדוק אותו ונעדכן את הסטטוס שלו כאן.",
+        "refusedAlreadyUnderReview": "אישור כבר נמצא בבדיקה. נעדכן את הסטטוס שלו כאן.",
+        "refusedForbidden": "רק בעלים של סביבת העבודה יכולים להעלות אישור.",
+        "status": {
+          "approved": "אושר",
+          "declined": "נדחה",
+          "expired": "פג תוקף",
+          "needs_changes": "נדרשים שינויים",
+          "under_review": "בבדיקה"
+        },
+        "title": "פטורים ממס",
+        "underReview": "נשלח ב-{date}. המס הנוכחי שלך יישאר בתוקף עד שנאשר אותו.",
+        "uploadCertificate": "העלאת אישור",
+        "uploadNewCertificate": "העלאת אישור חדש",
+        "uploadNewVersion": "העלאת גרסה חדשה"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "הקרדיטים שלך מתווספים. לא תחויבו שוב.",
@@ -7382,6 +7772,7 @@
     },
     "inviteMember": "הזמנת חבר",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} כבר חבר או שיש לו הזמנה ממתינה. | {emails} כבר חברים או שיש להם הזמנות ממתינות.",
       "failedCount": "לא ניתן היה לשלוח {count} הזמנה. נסה שוב. | לא ניתן היה לשלוח {count} הזמנות. נסה שוב.",
       "invalidEmailCount": "{count} כתובת דוא\"ל לא תקינה | {count} כתובות דוא\"ל לא תקינות",
       "invitedMessage": "הזמנה נשלחה אל {emails} | הזמנות נשלחו אל {emails}",
@@ -7587,10 +7978,12 @@
     "chooseAccount": "בחר חשבון Cloud",
     "continueWithAccount": "המשך בתור {email}",
     "continueWithApiKey": "המשך עם מפתח ה-API השמור שלך",
+    "desktopAccountDetail": "כדי להחליף חשבונות, התחברו באמצעות החשבון שבו אתם משתמשים ב-Desktop.",
     "failedDetail": "Cloud לא הצליח לאמת את חשבון Comfy Workspace שלך.",
     "reload": "טען מחדש את Cloud",
     "reloadDetail": "הכניסה ל-Workspace ארכה זמן רב מדי. טען מחדש את Cloud כדי לבחור חשבון בבטחה.",
-    "signIn": "היכנס עם חשבון ה-Workspace שלך"
+    "signIn": "היכנס עם חשבון ה-Workspace שלך",
+    "signInToAnotherAccount": "התחברות לחשבון אחר"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "אין באפשרותך ליצור סביבת עבודה בחשבון זה כעת.",

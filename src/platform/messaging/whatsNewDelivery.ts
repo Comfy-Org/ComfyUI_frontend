@@ -3,7 +3,7 @@ import type { WatchSource } from 'vue'
 import type { MessageEnvelope } from './messageArbiter'
 import {
   defaultPushedMessageDeps,
-  gatePushedMessage
+  gatePushedMessage,
 } from './pushedMessageGate'
 import type { PushedMessageDeps, PushedMessageGate } from './pushedMessageGate'
 
@@ -20,19 +20,19 @@ function whatsNewMessage(version: string): MessageEnvelope {
     source: 'pushed',
     form: 'card',
     switchedOff: false,
-    forUser: true
+    forUser: true,
   }
 }
 
 /** Allows the wanted What's New version only while it holds the pushed slot. */
 export function gateWhatsNewDelivery(
   wanted: WatchSource<string | null>,
-  deps: PushedMessageDeps
+  deps: PushedMessageDeps,
 ): PushedMessageGate {
   return gatePushedMessage(
     wanted,
     { message: whatsNewMessage, budget: 'daily' },
-    deps
+    deps,
   )
 }
 

@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { onBeforeUnmount } from 'vue'
 
+import AgentPanel from '@/workbench/extensions/agent/components/agent/AgentPanel.vue'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { MessagePart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
-import AgentPanel from '@/workbench/extensions/agent/components/agent/AgentPanel.vue'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import { installStoryViewRoute } from './compareStoryViewRoute'
 
 const upscaleAfter = './compare-fixtures/alhambra-after.webp'
@@ -24,7 +26,7 @@ const upscalePair: ComparePair = {
   after: { node_id: '9', filename: UPSCALED, subfolder: '', type: 'output' },
   align: 'exact',
   job_id: 'story-job',
-  job_started_at: '2026-12-04T10:00:00Z'
+  job_started_at: '2026-12-04T10:00:00Z',
 }
 
 function viewUrl(filename: string): string {
@@ -35,7 +37,7 @@ function tool(
   callId: string,
   name: string,
   durationMs: number,
-  comparePairs?: ComparePair[]
+  comparePairs?: ComparePair[],
 ): MessagePart {
   return {
     type: 'tool',
@@ -44,7 +46,7 @@ function tool(
     state: 'done',
     ok: true,
     durationMs,
-    comparePairs
+    comparePairs,
   }
 }
 
@@ -52,7 +54,7 @@ function conversation(
   prompt: string,
   reply: string,
   image: { alt: string; filename: string },
-  comparePairs?: ComparePair[]
+  comparePairs?: ComparePair[],
 ): ConversationEntry[] {
   return [
     { id: toTurnId('user-1'), role: 'user', text: prompt },
@@ -67,10 +69,10 @@ function conversation(
         {
           type: 'text',
           state: 'done',
-          text: `${reply}\n\n![${image.alt}](${viewUrl(image.filename)})`
-        }
-      ]
-    }
+          text: `${reply}\n\n![${image.alt}](${viewUrl(image.filename)})`,
+        },
+      ],
+    },
   ]
 }
 
@@ -79,9 +81,9 @@ const meta: Meta<typeof AgentPanel> = {
   component: AgentPanel,
   parameters: { layout: 'fullscreen' },
   args: {
-    historyGroups: { current: [], today: [], yesterday: [], earlier: [] },
+    historyGroups: { recent: [], workflows: [] },
     userName: 'Comfy user',
-    activeTab: { path: 'workflows/upscale.json', name: 'upscale' }
+    activeTab: { path: 'workflows/upscale.json', name: 'upscale' },
   },
   decorators: [
     () => ({
@@ -91,16 +93,16 @@ const meta: Meta<typeof AgentPanel> = {
             {
               [INPUT]: upscaleBefore,
               [UPSCALED]: upscaleAfter,
-              [GENERATED]: upscaleAfter
+              [GENERATED]: upscaleAfter,
             },
-            'Fri, 04 Dec 2026 09:00:00 GMT'
-          )
+            'Fri, 04 Dec 2026 09:00:00 GMT',
+          ),
         )
       },
       template:
-        '<div class="agent-scope bg-secondary h-screen w-[420px]"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope bg-secondary h-screen w-[420px]"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -112,18 +114,18 @@ export const UpscaleReplyShowsSlider: Story = {
     docs: {
       description: {
         story:
-          'The turn declares one compare pair for its output, so the reply image renders as a slider. After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input.'
-      }
-    }
+          'The turn declares one compare pair for its output, so the reply image renders as a slider. After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input.',
+      },
+    },
   },
   args: {
     entries: conversation(
       'Upscale this photo 4x',
       'Done. I ran the 4× SeedVR2 upscaler on your photo. Drag the divider to compare, or open the inspector to zoom.',
       { alt: 'Upscaled photo', filename: UPSCALED },
-      [upscalePair]
-    )
-  }
+      [upscalePair],
+    ),
+  },
 }
 
 export const TextToImageReplyStaysPlain: Story = {
@@ -132,15 +134,15 @@ export const TextToImageReplyStaysPlain: Story = {
     docs: {
       description: {
         story:
-          'A text-to-image run has no input image, so the backend declares no pair and the reply image renders exactly as before.'
-      }
-    }
+          'A text-to-image run has no input image, so the backend declares no pair and the reply image renders exactly as before.',
+      },
+    },
   },
   args: {
     entries: conversation(
       'Generate a photo of a Moorish courtyard with a reflecting pool',
       'Here is your image.',
-      { alt: 'Generated image', filename: GENERATED }
-    )
-  }
+      { alt: 'Generated image', filename: GENERATED },
+    ),
+  },
 }

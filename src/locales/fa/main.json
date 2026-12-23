@@ -41,6 +41,7 @@
       "label": "فعال کردن شارژ خودکار",
       "limit": "سقف ماهانه",
       "limitHint": "بیشترین مقداری که می‌توانید اینجا تعیین کنید: {max} در ماه.",
+      "limitIncludesTax": "سقف ماهانه شما شامل مالیات است. شما اعتبار را بر اساس قیمت پیش از مالیات دریافت می‌کنید.",
       "limitOff": "تا {max} در ماه، که حداکثر مقدار است. برای تعیین سقف کمتر، آن را فعال کنید.",
       "manage": "مدیریت",
       "target": "شارژ تا",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "اعتبار شما اضافه شد. برای تلاش دوباره، شارژ خودکار را در بخش صورت‌حساب تنظیم کنید.",
+      "consentChanged": "اعتبارهای شما افزوده شدند. چون تنظیمات، کارت یا سقف هزینه در طول پرداخت تغییر کرد، شارژ خودکار را فعال نکردیم.",
       "title": "شارژ خودکار فعال نشد"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "هیچ مبلغی کسر نشد. دوباره تلاش کنید.",
+      "enrollment": "هیچ مبلغی کسر نشد. دوباره تلاش کنید، یا برای خرید فقط اعتبار، تیک شارژ خودکار را بردارید.",
       "title": "باز کردن تسویه‌حساب ممکن نشد"
     },
     "choosePlan": "یک طرح انتخاب کنید",
@@ -109,12 +112,20 @@
       "amount": "مبلغ",
       "body": "به‌محض انجام پرداخت شما، اعتبارها به این فضای کاری افزوده می‌شوند.",
       "credits": "اعتبارها",
+      "estimatedTax": "مالیات تخمینی",
       "reopen": "باز کردن دوبارهٔ صفحهٔ پرداخت",
+      "subtotal": "جمع جزء",
+      "taxNote": "مالیات به نشانی صورت‌حساب شما بستگی دارد. Stripe مبلغ دقیق را پیش از پرداخت به شما نشان می‌دهد.",
+      "taxShownOnStripe": "نمایش‌داده‌شده در Stripe",
       "title": "صفحهٔ پرداخت در یک زبانهٔ جدید باز شد",
-      "titleBrowser": "صفحهٔ پرداخت در مرورگر شما باز شد"
+      "titleBrowser": "صفحهٔ پرداخت در مرورگر شما باز شد",
+      "topUpCredits": "شارژ اعتبار",
+      "totalDue": "مبلغ کل قابل پرداخت",
+      "totalPlusTax": "{amount} + مالیات"
     },
     "opening": "در حال باز کردن…",
     "paidAtCheckout": "{amount}، قابل پرداخت هنگام تسویه‌حساب",
+    "paymentUnverified": "نتوانستیم این پرداخت را تأیید کنیم. پیش از پرداخت دوباره، بخش صورتحساب را بررسی کنید.",
     "planLine": {
       "ended": "خرید اعتبار، طرح شما را دوباره فعال نمی‌کند.",
       "ended_sales_managed": "خرید اعتبار، طرح شما را دوباره فعال نمی‌کند. برای تمدید آن با بخش فروش تماس بگیرید.",
@@ -128,11 +139,13 @@
       "no_plan": "برای اجرای workflowها در Cloud به یک طرح Cloud نیاز دارید"
     },
     "plansOpenFailed": "باز کردن طرح‌ها ممکن نشد. دوباره تلاش کنید.",
+    "plusTaxAtCheckout": "{amount} به‌علاوهٔ مالیات هنگام پرداخت",
     "processing": {
       "body": "نیازی به پرداخت دوباره نیست.",
       "title": "پرداخت {amount} همچنان در حال پردازش است",
       "titleNoAmount": "یک پرداخت همچنان در حال پردازش است"
     },
+    "purchaseReplaced": "یک فرایند پرداخت جدیدتر جایگزین این مورد شد. پیش از ادامه، شارژ مجدد خود را بررسی کنید.",
     "purchasesPaused": {
       "body": "بعداً دوباره تلاش کنید، یا {support}.",
       "title": "خرید اعتبار در حال حاضر در دسترس نیست"
@@ -156,7 +169,6 @@
   "agent": {
     "addFromAssets": "asset را از پنل asset بکشید و رها کنید",
     "addNodesFromGraph": "به nodeهای نمودار اشاره کنید",
-    "addSkill": "افزودن مهارت",
     "addToPrompt": "افزودن به پرامپت",
     "agentCostNotice": "Comfy Agent از اعتبارهای فضای کاری شما استفاده می‌کند. هزینه‌ها بر اساس مدل و درخواست متفاوت‌اند.",
     "agentCostNoticeLabel": "اطلاعیهٔ هزینهٔ عامل",
@@ -190,6 +202,7 @@
     "attachmentNamesOverflow": "{names} و {count} مورد دیگر",
     "attachmentTooLarge": "{name} بزرگ‌تر از {limit} است",
     "attachmentTypeNotAccepted": "{name} از نوع فایل‌های پذیرفته‌شده توسط عامل نیست | {name} از نوع فایل‌های پذیرفته‌شده توسط عامل نیستند",
+    "attachmentUnreadable": "{name} خوانده نشد. آن را روی دستگاه خود ذخیره کنید، سپس دوباره پیوستش کنید.",
     "attachmentUnsupportedType": "{name} از نوع فایل‌های پذیرفته‌شده توسط عامل نیست. آن را حذف کنید و فایل دیگری را امتحان کنید.",
     "attachmentUploadFailed": "{name} بارگذاری نشد",
     "attachmentsAlreadyAdded": "{name} از قبل در سینی دارایی‌ها قرار دارد | از {count} دارایی تکراری صرف‌نظر شد",
@@ -197,6 +210,9 @@
     "backToPreviousChat": "بازگشت به گفتگوی قبلی",
     "backToSkills": "بازگشت به مهارت‌ها",
     "beta": "بتا",
+    "builtinSkillsDetailPrompt": "برای دیدن عملکرد یک مهارت، نشانگر را روی آن ببرید یا آن را در کانون قرار دهید.",
+    "builtinSkillsHeading": "قابلیت‌هایی که عامل همراه خود دارد",
+    "builtinSkillsNote": "مهارت‌های встро‌شده در عامل. وقتی درخواست شما مطابقت داشته باشد، یکی را انتخاب می‌کند و می‌توانید برای استفادهٔ مستقیم از یکی، {command} را در composer تایپ کنید.",
     "canvasIsEmptyAfterTurn": "این بوم خالی است — چیزی به آن افزوده نشده است. هنوز چیزی برای اجرا، ذخیره یا صادر کردن وجود ندارد.",
     "canvasNotReadyForSend": "canvas این زبانه هنوز آماده نیست، بنابراین پیام شما ارسال نشد. لحظه‌ای دیگر دوباره تلاش کنید.",
     "chatOptions": "گزینه‌های گفتگو",
@@ -245,6 +261,9 @@
     "copyMarkdown": "کپی به‌صورت مارک‌داون",
     "copyTable": "کپی جدول",
     "copyUnavailable": "در این نسخه فقط گفت‌وگوی فعلی قابل کپی است",
+    "createSkillPrompt": "مهارتی ایجاد کنید که ",
+    "createSkillWithAgent": "با عامل یک مهارت ایجاد کنید",
+    "createWithAgent": "با عامل ایجاد کنید",
     "creditTransitionNotice": "از اعتبارهای رایگان agent خود استفاده کرده‌اید. فعالیت‌های بعدی agent از اعتبارهای workspace شما استفاده می‌کنند که ممکن است شامل اعتبارهای پولی باشند.",
     "creditsUsed": "عامل از {credits} اعتبار استفاده کرد | عامل از {credits} اعتبار استفاده کرد",
     "delete": "حذف",
@@ -278,6 +297,7 @@
     "dismiss": "بستن",
     "downloadAssets": "دانلود دارایی‌ها",
     "dragAndDropAssets": "دارایی‌ها را اینجا بکشید و رها کنید",
+    "editManually": "ویرایش دستی",
     "editRejected": {
       "generic": "ویرایش شما رد شد و ذخیره نشد. اگر بوم همچنان آن را نشان می‌دهد، workflow را بارگذاری مجدد کنید.",
       "genericPartial": "ویرایش شما رد شد و ذخیره نشد، هرچند برخی ویرایش‌های قبلی ذخیره شدند. اگر بوم همچنان بخش ردشده را نشان می‌دهد، workflow را بارگذاری مجدد کنید.",
@@ -296,7 +316,9 @@
       "withReasonTarget": "{notice} رد شد: {target}"
     },
     "editSkill": "ویرایش مهارت",
+    "editSkillPrompt": "مهارت {skill} را به‌روزرسانی کنید تا ",
     "editWhileWorking": "می‌توانید هنگام کار کردن عامل، به ویرایش ادامه دهید",
+    "editWithAgent": "با عامل ویرایش کنید",
     "entryButton": "عامل",
     "entryFailed": "عامل در دسترس نیست",
     "entryFailedReason": "ComfyUI نتوانست عامل را راه‌اندازی کند: {reason}",
@@ -353,13 +375,18 @@
     "greetingQuestion": "می‌خواهید چه چیزی بسازید؟",
     "helpful": "مفید",
     "history": "تاریخچهٔ گفتگو",
-    "historyCurrent": "فعلی",
-    "historyEarlier": "قدیمی‌تر",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyEmpty": "هنوز گفتگویی وجود ندارد",
     "historyIncomplete": "برخی گفت‌وگوها بارگذاری نشدند. مواردی را که داریم نمایش می‌دهیم.",
     "historyOpenFailed": "باز کردن ممکن نشد. برای تلاش مجدد، این گفت‌وگو را انتخاب کنید.",
-    "historyToday": "امروز",
-    "historyYesterday": "دیروز",
+    "historyRecent": "اخیر",
+    "historyTimeDays": "{count}d",
+    "historyTimeHours": "{count}h",
+    "historyTimeMinutes": "{count}m",
+    "historyTimeMonths": "{count}mo",
+    "historyTimeWeeks": "{count}w",
+    "historyTimeYears": "{count}y",
+    "historyUntitledWorkflow": "workflow بدون عنوان",
     "latest": "جدیدترین",
     "loadFailed": "بارگیری پنل عامل ناموفق بود.",
     "loadingWorkflowChats": "در حال بارگذاری گفت‌وگوهای {workflowName}",
@@ -391,7 +418,6 @@
     "noNodesToMention": "هیچ nodeی در این workflow نیست",
     "noNodesToReference": "هیچ نودی برای ارجاع موجود نیست",
     "noSkillsFound": "هیچ مهارتی یافت نشد",
-    "noSkillsHint": "یکی اضافه کنید تا یک ترجیح تکرارشونده را به عامل آموزش دهید.",
     "noSkillsYet": "هنوز مهارتی وجود ندارد",
     "noWorkflowsToReference": "هیچ workflowی برای ارجاع موجود نیست",
     "nodeAsk": {
@@ -562,16 +588,12 @@
     "showTarget": "نمایش هدف",
     "showTargetWorkflow": "نمایش workflow هدف: {workflowName}",
     "skillDraftChanges": "تغییرات پیش‌نویس",
-    "skillDraftNote": "پیش‌نویس · فقط در این دستگاه ذخیره شده است",
-    "skillDrafts": "پیش‌نویس‌ها",
     "skillInstructions": "دستورالعمل‌ها",
     "skillInstructionsPlaceholder": "دستورالعمل‌هایی که عامل پس از بارگذاری این مهارت دنبال می‌کند.",
-    "skillLimitHint": "برای ایجاد فضا برای این مهارت، یک مهارت را حذف کنید.",
-    "skillLimitTitle": "به حد مجاز رسیده‌اید",
+    "skillLimitHint": "آن را کوتاه‌تر کنید یا برای ایجاد فضا، مهارت دیگری را حذف کنید.",
+    "skillLimitTitle": "این تغییر قابل ذخیره نیست",
     "skillName": "نام",
-    "skillNameHint": "حروف، ارقام، «.»، «_» و «-». این نامی است که عامل مهارت را با آن بارگذاری می‌کند.",
     "skillNameLocked": "نام قابل تغییر نیست. برای تغییر نام، این مهارت را حذف کنید و دوباره آن را بیفزایید.",
-    "skillNamePlaceholder": "برای مثال، my-render-defaults",
     "skillNotAvailable": "در دسترس نیست",
     "skillOptions": "گزینه‌های {name}",
     "skillSize": "{bytes} بایت",
@@ -579,6 +601,8 @@
     "skillWhenToUseHint": "یک خط که زمان بارگذاری این مهارت را بیان کند. این متن در هر prompt قرار می‌گیرد، چه از مهارت استفاده شود و چه نشود؛ پس آن را کوتاه نگه دارید.",
     "skillWhenToUsePlaceholder": "وقتی کاربر دربارهٔ افزایش وضوح پرسید، مرا بارگذاری کن",
     "skills": "مهارت‌ها",
+    "skillsEmptyBody": "مهارت‌ها دستورالعمل‌هایی هستند که عامل هنگام مطابقت درخواست شما دنبال می‌کند. آنچه می‌خواهید را توضیح دهید تا عامل مهارت را برایتان ایجاد کند.",
+    "skillsEmptyTitle": "به عامل یاد دهید چگونه کار می‌کنید",
     "skillsLoadError": "مهارت‌ها بارگیری نشدند. دوباره تلاش کنید.",
     "skillsLoading": "در حال بارگذاری مهارت‌ها…",
     "skillsUnavailable": "مهارت‌ها اکنون در دسترس نیستند.",
@@ -652,9 +676,9 @@
     "turnWaitStarting": "در انتظار شروع…",
     "typeToSearch": "برای جستجو تایپ کنید",
     "unavailableWorkflowReference": "{name} (دردسترس نیست)",
+    "unknownNodeInstance": "امکان شناسایی این نمونهٔ node وجود ندارد. دوباره وارد زیرگراف آن شوید و مجدداً آن را انتخاب کنید.",
     "unsavedWorkflow": "ذخیره‌نشده",
     "untitledChat": "بدون عنوان",
-    "untitledSkill": "مهارت بدون عنوان",
     "updatingGraph": "عامل در حال به‌روزرسانی گراف است",
     "uploading": "در حال بارگذاری",
     "uploadingAttachments": "در حال بارگذاری {count} پیوست | در حال بارگذاری {count} پیوست",
@@ -840,7 +864,6 @@
     "missingModelImportUnknownType": "یک نوع مدل دیگر",
     "missingModelImportWillReplace": "این واردسازی {model} را در موارد زیر جایگزین خواهد کرد:",
     "modelAssociatedWithLink": "مدل مرتبط با لینکی که وارد کردید:",
-    "modelAvailableInAllProjects": "در همهٔ پروژه‌های این فضای کاری موجود است",
     "modelInfo": {
       "addBaseModel": "افزودن مدل پایه...",
       "addTag": "افزودن برچسب...",
@@ -870,6 +893,7 @@
     },
     "modelName": "نام مدل",
     "modelNamePlaceholder": "یک نام برای این مدل وارد کنید",
+    "modelPrivateToProject": "فقط شما می‌توانید از این مدل استفاده کنید، و آن هم فقط در این پروژه",
     "modelTypeNotAddable": "این نوع مدل را نمی‌توان از کتابخانهٔ مدل به بوم افزود. یک node اضافه کنید که آن را بارگذاری می‌کند، سپس مدل را از آنجا انتخاب کنید.",
     "modelTypeSelectorLabel": "نوع مدل چیست؟",
     "modelTypeSelectorPlaceholder": "نوع مدل را انتخاب کنید",
@@ -927,6 +951,38 @@
     "uploadingModel": "در حال وارد کردن مدل...",
     "useDisabledNoProvider": "این نوع مدل هنوز پشتیبانی نمی‌شود"
   },
+  "assetDetails": {
+    "asNewNode": "به‌عنوان یک node جدید {nodeType}",
+    "assetDetails": "جزئیات دارایی",
+    "controls": "کنترل‌ها",
+    "copyFileName": "کپی نام فایل",
+    "createdOn": "ایجادشده در {date}",
+    "details": "جزئیات",
+    "duration": "مدت‌زمان",
+    "fileFacts": "مشخصات فایل",
+    "filmstrip": "دارایی‌های این فهرست",
+    "fit": "تناسب",
+    "fps": "{fps} فریم‌برثانیه",
+    "frameRate": "نرخ فریم",
+    "frames": "فریم‌ها",
+    "insertIntoWorkflow": "درج در workflow",
+    "intoSelectedNode": "در node انتخاب‌شده",
+    "kind": {
+      "audio": "صوت",
+      "file": "فایل",
+      "image": "تصویر",
+      "model": "مدل ۳بعدی",
+      "text": "متن",
+      "video": "ویدئو"
+    },
+    "loadMoreLookFurther": "جست‌وجوی دارایی‌های بیشتر",
+    "loadMoreRetry": "دارایی‌های بیشتر بارگیری نشدند. دوباره تلاش کنید",
+    "loadingMore": "در حال بارگذاری دارایی‌های بیشتر",
+    "openAsWorkflow": "باز کردن به‌عنوان workflow",
+    "savedIn": "ذخیره‌شده در",
+    "zoom": "بزرگ‌نمایی",
+    "zoomLevel": "بزرگ‌نمایی: {level}"
+  },
   "auth": {
     "accountChanged": {
       "detail": "برگه یا سایت Comfy دیگری با {email} وارد شده است؛ بنابراین این صفحه بازنشانی شد.",
@@ -970,6 +1026,7 @@
       "contactSupport": "برای حذف حساب کاربری خود، لطفاً با {email} تماس بگیرید.",
       "deletedMessage": "از حسابتان خارج شدید و حذف داده‌هایتان را آغاز کردیم. دیگر نمی‌توانید وارد این حساب شوید.",
       "deletedTitle": "حساب شما در حال حذف شدن است",
+      "desktopApp": "نمی‌توانید حساب خود را از برنامهٔ دسکتاپ حذف کنید. cloud.comfy.org را در مرورگر وب خود باز کنید، وارد شوید، سپس به تنظیمات و حساب بروید.",
       "emailMismatch": "این ایمیل با حساب شما مطابقت ندارد.",
       "failed": "نتوانستیم حساب شما را حذف کنیم",
       "irreversible": "این عمل قابل بازگشت نیست.",
@@ -993,7 +1050,7 @@
     },
     "errors": {
       "auth/account-exists-with-different-credential": "نتوانستیم با این روش شما را وارد کنیم. گزینهٔ ورود دیگری را امتحان کنید یا برای ادامه گذرواژه‌تان را بازنشانی کنید.",
-      "auth/cancelled-popup-request": "پنجره ورود دیگری از قبل باز بود، بنابراین این پنجره لغو شد. لطفاً دوباره تلاش کنید.",
+      "auth/cancelled-popup-request": "پنجرهٔ ورود دیگری از قبل باز بود، بنابراین این مورد لغو شد. لطفاً دوباره تلاش کنید.",
       "auth/email-already-in-use": "نتوانستیم با این ایمیل حسابی ایجاد کنیم. به‌جای آن، ورود را امتحان کنید یا گذرواژه‌تان را بازنشانی کنید.",
       "auth/invalid-credential": "اطلاعات ورود نامعتبر است. لطفاً ایمیل و گذرواژه‌تان را بررسی کنید. اگر قبلاً با Google یا GitHub وارد شده‌اید، از همان استفاده کنید.",
       "auth/invalid-email": "لطفاً یک آدرس ایمیل معتبر وارد کنید.",
@@ -1072,7 +1129,9 @@
     },
     "showPassword": "نمایش گذرواژه",
     "signOut": {
-      "saveFailed": "خروج لغو شد زیرا ذخیره «{workflow}» با شکست مواجه شد.",
+      "cleanupFailed": "از حساب خارج شدید، اما این مرورگر نتوانست پیش‌نویس‌های محلی workflow شما را حذف کند. پیش از به‌اشتراک‌گذاری این مرورگر، داده‌های این سایت را پاک کنید.",
+      "continueToSignIn": "ادامه برای ورود",
+      "saveFailed": "خروج از حساب لغو شد، زیرا ذخیره‌سازی «{workflow}» ناموفق بود.",
       "signOut": "خروج",
       "signOutAnyway": "خروج به هر حال",
       "success": "خروج با موفقیت انجام شد",
@@ -1616,6 +1675,7 @@
     "Add Group For Selected Nodes": "افزودن گروه برای Nodeهای انتخاب‌شده",
     "Add Node": "افزودن Node",
     "Add Subgraph to Library": "افزودن Subgraph به کتابخانه",
+    "Advanced Node Search": "جستجوی پیشرفتهٔ node",
     "Align Selected To": "تراز کردن انتخاب‌شده با",
     "Bottom": "پایین",
     "Bypass": "عبور",
@@ -1623,11 +1683,15 @@
     "Collapse": "جمع کردن",
     "Color": "رنگ",
     "Colors": "رنگ‌ها",
+    "Connect to Input": "اتصال به ورودی",
+    "Connect to Named Output": "اتصال به خروجی نام‌دار",
+    "Convert to Named Links": "تبدیل به پیوندهای نام‌دار",
     "Convert to Subgraph": "تبدیل به Subgraph",
     "Copy": "کپی",
     "Copy (Clipspace)": "کپی (Clipspace)",
     "Copy Image": "کپی تصویر",
     "Delete": "حذف",
+    "Disconnect Links": "قطع اتصال پیوندها",
     "Distribute Nodes": "توزیع Nodeها",
     "Download Images": "دانلود تصاویر",
     "Duplicate": "تکرار",
@@ -1637,15 +1701,19 @@
     "Extensions": "افزونه‌ها",
     "FavoriteWidget": "افزودن به علاقه‌مندی‌ها",
     "Fit Height": "تناسب با ارتفاع",
+    "Getters": "دریافت‌کننده‌ها",
+    "Go to Setter": "رفتن به تنظیم‌کننده",
     "Hide Advanced": "پنهان‌کردن پیشرفته",
     "Hide Link": "مخفی کردن پیوند",
     "Hide Links": "پنهان‌کردن پیوندها",
     "Horizontal": "افقی",
     "Inputs": "ورودی‌ها",
     "Left": "چپ",
+    "Make Setter": "ایجاد تنظیم‌کننده",
     "Manage": "مدیریت",
     "Minimize Node": "کوچک‌سازی Node",
     "Mode": "حالت",
+    "Name Output": "نام‌گذاری خروجی",
     "Node Info": "اطلاعات Node",
     "Node Templates": "قالب‌های Node",
     "Open Image": "باز کردن تصویر",
@@ -1659,8 +1727,12 @@
     "Properties Panel": "پنل ویژگی‌ها",
     "Remove": "حذف",
     "Remove Bypass": "حذف عبور",
+    "Remove Name": "حذف نام",
+    "Remove Slot": "حذف شیار",
     "Rename": "تغییر نام",
+    "Rename Slot": "تغییر نام شیار",
     "RenameWidget": "تغییر نام ویجت",
+    "Repair": "تعمیر",
     "Resize": "تغییر اندازه",
     "Right": "راست",
     "Run Branch": "اجرای شاخه",
@@ -1909,6 +1981,7 @@
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
     "MASK": "ماسک",
     "MESH": "مش",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
     "MESHY_TASK_ID": "MESHY_TASK_ID",
     "MHR_POSE_DATA": "MHR_POSE_DATA",
@@ -1932,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "شناسه وظیفه Retarget",
     "RIG_TASK_ID": "شناسه وظیفه Rig",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -1977,7 +2051,7 @@
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
     "compatibleEnvironments": "ساخت‌های سازگار",
-    "createCustomDeployment": "ایجاد یک ساخت سفارشی",
+    "createCustomDeployment": "ایجاد ساخت سفارشی",
     "currentTooltip": "در حال اجرا روی {deployment}",
     "customDeployment": {
       "body": "یک ساخت سفارشی، نودها و مدل‌های سفارشی‌ای را اضافه می‌کند که Comfy Cloud ندارد. آن را در پلتفرم تنظیم می‌کنید و برای فضای کاری شما در بخش «اجرا روی» نمایش داده می‌شود.",
@@ -1990,6 +2064,7 @@
     "defaultDeleted": "حذف‌شده",
     "defaultGone": "پیش‌فرض workspace حذف شده است؛ بنابراین اعضا با Comfy Cloud شروع می‌کنند.",
     "defaultGoneOwner": "پیش‌فرض workspace حذف شده است؛ بنابراین اعضا با Comfy Cloud شروع می‌کنند. یک مورد جدید را در بخش «پیش‌فرض workspace» انتخاب کنید.",
+    "defaultProjectPickGone": "به‌دلیل در دسترس نبودن محیط قبلی، به‌طور پیش‌فرض از Comfy Cloud استفاده می‌شود.",
     "deployCustomNodes": {
       "body": "یک ساخت سفارشی ایجاد کنید که نودها و مدل‌های سفارشی شما را در Comfy Cloud اجرا می‌کند و برای فضای کاری شما در بخش «اجرا روی» نمایش داده می‌شود.",
       "pointNodes": "بسته‌های node سفارشی یا خصوصی موردنیاز workflowهای خود را مستقر کنید",
@@ -2029,7 +2104,19 @@
     "pickFailed": "{deployment} ناموفق بود؛ بنابراین کارها اجرا نمی‌شوند. آن را دوباره راه‌اندازی کنید یا یک استقرار آماده انتخاب کنید.",
     "pickGone": "deployment انتخاب‌شده دیگر وجود ندارد.",
     "pickGoneDetail": "این مرورگر اکنون روی Comfy Cloud اجرا می‌شود. برای استفاده از یک deployment، دوباره آن را انتخاب کنید.",
+    "pickNeeded": "محل اجرای workflowهای خود در این پروژه را انتخاب کنید.",
     "pickStopped": "{deployment} متوقف است؛ بنابراین کارها اجرا نمی‌شوند. آن را راه‌اندازی کنید یا یک استقرار آماده انتخاب کنید.",
+    "projectNoDeployments": "هیچ استقراری برای این پروژه در دسترس نیست. از یک مدیر workspace بخواهید یکی اضافه کند.",
+    "projectNoTargets": "{project} هنوز جایی برای اجرا ندارد. از یک مدیر workspace بخواهید یکی اضافه کند.",
+    "projectSwitchDialog": {
+      "body": "{project}، workflowها را در مکان‌هایی متفاوت از پروژه قبلی شما اجرا می‌کند. برای ادامه یکی را انتخاب کنید.",
+      "done": "انجام شد",
+      "gotIt": "متوجه شدم",
+      "notNow": "فعلاً نه",
+      "placeholder": "محل اجرا را انتخاب کنید",
+      "title": "محل اجرا را انتخاب کنید",
+      "unavailableTitle": "هنوز نمی‌توان اینجا اجرا کرد"
+    },
     "reason": {
       "failed": "{deployment} ناموفق بود. برای اجرای jobها روی آن، دوباره راه‌اندازیش کنید.",
       "notReady": "{deployment} آماده نیست. وقتی آماده شد، آن را انتخاب کنید.",
@@ -2047,6 +2134,8 @@
     "retryLabel": "تلاش مجدد برای راه‌اندازی {deployment}",
     "runBlocked": {
       "failed": "این استقرار ناموفق بود. برای جابه‌جایی کلیک کنید.",
+      "noPick": "محل اجرای workflowهای خود را در این پروژه انتخاب کنید.",
+      "noTargets": "هیچ استقراری برای این پروژه در دسترس نیست. از یک مدیر workspace بخواهید یکی اضافه کند.",
       "notReady": "این استقرار آماده نیست. برای جابه‌جایی کلیک کنید.",
       "starting": "این استقرار در حال راه‌اندازی است. برای جابه‌جایی کلیک کنید.",
       "stopped": "این استقرار متوقف شده است. برای جابه‌جایی کلیک کنید."
@@ -2123,7 +2212,7 @@
     "confirmSummary": "تأیید ورود دسکتاپ",
     "continueToCloud": "ادامه دادن به Comfy Cloud به‌جای آن",
     "declinedDetail": "برنامهٔ دسکتاپ ComfyUI به حسابتان متصل نشد. اگر قصد تأیید آن را داشتید، ورود را دوباره از برنامهٔ دسکتاپ آغاز کنید.",
-    "declinedSummary": "ورود به نسخهٔ دسکتاپ لغو شد",
+    "declinedSummary": "ورود در دسکتاپ لغو شد",
     "expiredDetail": "درخواست ورود منقضی شده یا قبلاً استفاده شده است. ورود را دوباره از برنامه دسکتاپ ComfyUI آغاز کنید.",
     "expiredSummary": "ورود دسکتاپ ناموفق بود",
     "failedDetail": "در تکمیل ورود دسکتاپ مشکلی پیش آمد. ورود را دوباره از برنامه دسکتاپ ComfyUI آغاز کنید.",
@@ -2329,6 +2418,13 @@
         "toastMessage": "این درخواست توسط سیستم مدیریت محتوا مسدود شد. متن یا ورودی‌ها را تغییر دهید.",
         "toastTitle": "محتوا مسدود شد"
       },
+      "disk_error": {
+        "itemLabel": "{nodeName}",
+        "message": "دیسک شما پر است. مقداری فضا خالی کنید، سپس دوباره اجرا کنید.",
+        "title": "دیسک پر است",
+        "toastMessage": "دیسک شما پر است. مقداری فضا خالی کنید، سپس دوباره اجرا کنید.",
+        "toastTitle": "دیسک پر است"
+      },
       "execution_failed": {
         "itemLabel": "{nodeName}",
         "message": "گره در هنگام اجرا با خطا مواجه شد.",
@@ -2336,12 +2432,26 @@
         "toastMessage": "این گره در هنگام اجرا با خطا مواجه شد. ورودی‌ها را بررسی کنید یا پیکربندی دیگری را امتحان نمایید.",
         "toastTitle": "{nodeName} ناموفق بود"
       },
+      "file_not_found": {
+        "itemLabel": "{nodeName}",
+        "message": "فایل موردنیاز این اجرا پیدا نشد. مسیر فایل را بررسی کنید، یا فایل را دوباره انتخاب کنید.",
+        "title": "فایل پیدا نشد",
+        "toastMessage": "فایل موردنیاز این اجرا پیدا نشد. مسیر فایل را بررسی کنید، یا فایل را دوباره انتخاب کنید.",
+        "toastTitle": "فایل پیدا نشد"
+      },
       "generation_stalled": {
         "itemLabel": "{nodeName}",
         "message": "این workflow پیشرفتی نداشت. دوباره اجرا کنید.",
         "title": "تولید متوقف شد",
         "toastMessage": "این workflow پیشرفتی نداشت. دوباره اجرا کنید.",
         "toastTitle": "تولید متوقف شد"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}",
+        "message": "کارت گرافیک یا درایور آن خطایی گزارش کرد. درایور GPU خود را به‌روزرسانی کنید، ComfyUI را راه‌اندازی مجدد کنید و دوباره اجرا کنید.",
+        "title": "خطای GPU",
+        "toastMessage": "کارت گرافیک یا درایور آن خطایی گزارش کرد. درایور GPU خود را به‌روزرسانی کنید، ComfyUI را راه‌اندازی مجدد کنید و دوباره اجرا کنید.",
+        "toastTitle": "خطای GPU"
       },
       "image_not_loaded": {
         "itemLabel": "{nodeName}",
@@ -2371,12 +2481,33 @@
         "toastMessage": "قبل از اجرای این workflow یک متن وارد کنید.",
         "toastTitle": "متن خالی است"
       },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}",
+        "message": "ورودی VAE وجود ندارد. این checkpoint فاقد VAE است: یکی را با VAE loader بارگذاری و متصل کنید.",
+        "title": "ورودی VAE نامعتبر است",
+        "toastMessage": "{nodeName} دارای ورودی VAE مفقود است.",
+        "toastTitle": "ورودی VAE نامعتبر است"
+      },
       "invalid_workflow_request": {
         "itemLabel": "{nodeName}",
         "message": "درخواست workflow نامعتبر است. workflow را بررسی و دوباره امتحان کنید.",
         "title": "درخواست workflow نامعتبر است",
         "toastMessage": "درخواست workflow نامعتبر است. workflow را بررسی و دوباره امتحان کنید.",
         "toastTitle": "درخواست workflow نامعتبر است"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} نتوانست مدل موردنیاز خود را پیدا کند. مدل را در پوشهٔ صحیح models دانلود کنید، سپس دوباره اجرا کنید.",
+        "title": "مدل پیدا نشد",
+        "toastMessage": "{nodeName} نتوانست مدل موردنیاز خود را پیدا کند. مدل را در پوشهٔ صحیح models دانلود کنید، سپس دوباره اجرا کنید.",
+        "toastTitle": "مدل پیدا نشد"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} به یک بستهٔ Python نیاز دارد که نصب نشده است. نیازمندی‌های بستهٔ node سفارشی را نصب کنید، سپس ComfyUI را مجدداً راه‌اندازی کنید.",
+        "title": "بستهٔ Python وجود ندارد",
+        "toastMessage": "{nodeName} به یک بستهٔ Python نیاز دارد که نصب نشده است.",
+        "toastTitle": "بستهٔ Python وجود ندارد"
       },
       "model_access_error": {
         "itemLabel": "{nodeName}",
@@ -2385,12 +2516,47 @@
         "toastMessage": "یک یا چند مدل مورد نیاز قابل دسترسی نیست.",
         "toastTitle": "دسترسی به مدل لازم است"
       },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}",
+        "message": "کامپایلر مدل ComfyUI در این اجرا ناموفق بود. ComfyUI را با گزینهٔ --disable-comfy-compiler اجرا کنید و دوباره اجرا کنید.",
+        "title": "کامپایلر مدل ناموفق بود",
+        "toastMessage": "کامپایلر مدل ComfyUI در این اجرا ناموفق بود. ComfyUI را با گزینهٔ --disable-comfy-compiler اجرا کنید و دوباره اجرا کنید.",
+        "toastTitle": "کامپایلر مدل ناموفق بود"
+      },
       "model_download_failed": {
         "itemLabel": "{nodeName}",
         "message": "یک مدل دانلود نشد. دوباره امتحان کنید.",
         "title": "دانلود مدل ناموفق بود",
         "toastMessage": "یک مدل دانلود نشد. دوباره امتحان کنید.",
         "toastTitle": "دانلود مدل ناموفق بود"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}",
+        "message": "یک فایل مدل آسیب‌دیده است یا فقط بخشی از آن دانلود شده است. آن را حذف کنید و دوباره دانلود کنید.",
+        "title": "فایل مدل آسیب‌دیده است",
+        "toastMessage": "یک فایل مدل آسیب‌دیده است یا فقط بخشی از آن دانلود شده است. آن را حذف کنید و دوباره دانلود کنید.",
+        "toastTitle": "فایل مدل آسیب‌دیده است"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}",
+        "message": "این فایل مدل بارگذاری شد، اما نوع آن برای این node نادرست است یا این نسخه از ComfyUI از آن پشتیبانی نمی‌کند. نوع مدل را بررسی کنید، یا ComfyUI و بستهٔ node را به‌روزرسانی کنید.",
+        "title": "مدل پشتیبانی نمی‌شود",
+        "toastMessage": "این فایل مدل بارگذاری شد، اما نوع آن برای این node نادرست است یا این نسخه از ComfyUI از آن پشتیبانی نمی‌کند. نوع مدل را بررسی کنید، یا ComfyUI و بستهٔ node را به‌روزرسانی کنید.",
+        "toastTitle": "مدل پشتیبانی نمی‌شود"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI نتوانست از طریق شبکه به یک سرور دسترسی پیدا کند. اتصال خود را بررسی کنید و دوباره اجرا کنید.",
+        "title": "خطای شبکه",
+        "toastMessage": "ComfyUI نتوانست از طریق شبکه به یک سرور دسترسی پیدا کند. اتصال خود را بررسی کنید و دوباره اجرا کنید.",
+        "toastTitle": "خطای شبکه"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} در کد خودش با یک باگ مواجه شد. بستهٔ node سفارشی آن را به‌روزرسانی کنید یا خطا را به نویسنده‌اش گزارش دهید.",
+        "title": "خطای node",
+        "toastMessage": "{nodeName} در کد خودش با یک باگ مواجه شد. بستهٔ node سفارشی آن را به‌روزرسانی کنید یا خطا را به نویسنده‌اش گزارش دهید.",
+        "toastTitle": "خطای node"
       },
       "out_of_memory": {
         "itemLabel": "{nodeName}",
@@ -2434,6 +2600,13 @@
         "toastMessage": "درخواست قبل از اتمام اجرا ناموفق بود. دوباره امتحان کنید.",
         "toastTitle": "درخواست ناموفق بود"
       },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}",
+        "message": "اجرا پیش از پایان لغو شد.",
+        "title": "اجرا لغو شد",
+        "toastMessage": "اجرا پیش از پایان لغو شد.",
+        "toastTitle": "اجرا لغو شد"
+      },
       "run_ended_unexpectedly": {
         "itemLabel": "{nodeName}",
         "message": "اجرا به طور غیرمنتظره پایان یافت. دوباره امتحان کنید.",
@@ -2447,6 +2620,13 @@
         "title": "اجرا شروع نشد",
         "toastMessage": "اجرا شروع نشد. دوباره امتحان کنید.",
         "toastTitle": "اجرا شروع نشد"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} عمداً اجرا را متوقف کرد؛ برای مثال، چون یک دسته کامل شده است.",
+        "title": "اجرا توسط یک گره متوقف شد",
+        "toastMessage": "{nodeName} عمداً اجرا را متوقف کرد؛ برای مثال، چون یک دسته کامل شده است.",
+        "toastTitle": "اجرا توسط یک گره متوقف شد"
       },
       "server_busy": {
         "itemLabel": "{nodeName}",
@@ -2490,6 +2670,13 @@
         "title": "ارتقای اشتراک لازم است",
         "toastMessage": "برای استفاده از این مدل‌های خصوصی اشتراک خود را ارتقا دهید: {modelNames}.",
         "toastTitle": "ارتقای اشتراک لازم است"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}",
+        "message": "دو بخش از این workflow با هم سازگار نیستند؛ معمولاً یک مدل، LoRA یا encoder متن از خانوادهٔ مدل متفاوت است. بررسی کنید که همگی با checkpoint مطابقت داشته باشند.",
+        "title": "مدل‌ها با هم مطابقت ندارند",
+        "toastMessage": "دو بخش از این workflow با هم سازگار نیستند؛ معمولاً یک مدل، LoRA یا encoder متن از خانوادهٔ مدل متفاوت است. بررسی کنید که همگی با checkpoint مطابقت داشته باشند.",
+        "toastTitle": "مدل‌ها با هم مطابقت ندارند"
       },
       "timeout": {
         "itemLabel": "{nodeName}",
@@ -2774,7 +2961,7 @@
     "browserReservedKeybindingTooltip": "این میانبر با میانبرهای رزرو شده مرورگر تداخل دارد",
     "calculatingDimensions": "در حال محاسبه ابعاد",
     "cancel": "لغو",
-    "cancelled": "لغو شده",
+    "cancelled": "لغو شد",
     "capture": "گرفتن",
     "categories": "دسته‌بندی‌ها",
     "category": "دسته‌بندی",
@@ -2952,6 +3139,7 @@
       "loadPresetFailed": "بارگذاری پیش‌تنظیم «{name}» ناموفق بود",
       "overwritePresetMessage": "پیش‌تنظیمی با نام «{name}» وجود دارد. جایگزین شود؟",
       "overwritePresetTitle": "جایگزینی پیش‌تنظیم",
+      "presetConflict": "پیش‌تنظیم «{name}» اعمال نشد، زیرا {key} را به بیش از یک فرمان اختصاص می‌دهد. میانبرهای صفحه‌کلید شما تغییری نکرده‌اند.",
       "presetDeleted": "پیش‌تنظیم «{name}» حذف شد",
       "presetImported": "پیش‌تنظیم کلیدها وارد شد",
       "presetNamePrompt": "یک نام برای پیش‌تنظیم وارد کنید",
@@ -2963,6 +3151,7 @@
       "unsavedChangesMessage": "تغییرات ذخیره‌نشده‌ای دارید که در صورت جابجایی بدون ذخیره، از بین خواهند رفت.",
       "unsavedChangesTo": "تغییرات ذخیره‌نشده برای {name}"
     },
+    "keybindingResetConflict": "بازنشانی ممکن نیست: {key} به {command} اختصاص داده شده است. برای بازنویسی آن، {key} را به این فرمان اختصاص دهید یا ابتدا آن را از {command} حذف کنید.",
     "keybindings": "کلیدهای میانبر",
     "learnMore": "اطلاعات بیشتر",
     "listening": "در حال گوش دادن...",
@@ -3091,6 +3280,14 @@
     "resizeFromTopRight": "تغییر اندازه از گوشه بالا-راست",
     "resizeNumberedPreviewHeight": "تغییر اندازهٔ ارتفاع پیش‌نمایش {index}",
     "resizePreviewHeight": "تغییر اندازهٔ ارتفاع پیش‌نمایش",
+    "resizeSelectionFromBottom": "تغییر اندازهٔ انتخاب از پایین",
+    "resizeSelectionFromBottomLeft": "تغییر اندازهٔ انتخاب از گوشهٔ پایین-چپ",
+    "resizeSelectionFromBottomRight": "تغییر اندازهٔ انتخاب از گوشهٔ پایین-راست",
+    "resizeSelectionFromLeft": "تغییر اندازهٔ انتخاب از چپ",
+    "resizeSelectionFromRight": "تغییر اندازهٔ انتخاب از راست",
+    "resizeSelectionFromTop": "تغییر اندازهٔ انتخاب از بالا",
+    "resizeSelectionFromTopLeft": "تغییر اندازهٔ انتخاب از گوشهٔ بالا-چپ",
+    "resizeSelectionFromTopRight": "تغییر اندازهٔ انتخاب از گوشهٔ بالا-راست",
     "resizeWidgetHeight": "تغییر اندازهٔ ارتفاع {name}",
     "restart": "راه‌اندازی مجدد",
     "restore": "بازیابی",
@@ -3226,6 +3423,11 @@
     "focusMode": "حالت تمرکز",
     "hand": "دست",
     "hideLinks": "مخفی‌سازی پیوندها",
+    "linkVisibility": {
+      "hideAll": "پیوندها: مخفی‌کردن همه",
+      "hideHidden": "پیوندها: مخفی‌کردن پیوندهای پنهان",
+      "showAll": "پیوندها: نمایش همه"
+    },
     "panMode": "حالت جابجایی",
     "resetView": "بازنشانی نما",
     "select": "انتخاب",
@@ -3779,7 +3981,10 @@
     },
     "connected": "متصل: یک عامل از طریق Comfy MCP در اینجا یک workflow اجرا کرده است.",
     "copyConfig": "کپی",
+    "copyInstall": "کپی کردن دستور",
     "description": "به یک عامل هوش مصنوعی مانند Claude یا Cursor اجازه دهید از طریق Comfy MCP، workflowها را در این ComfyUI اجرا کند. این مورد روی دستگاه شما اجرا می‌شود.",
+    "desktopInstalled": "Comfy MCP در این برنامه نصب شده است. چیز دیگری برای نصب نیست.",
+    "desktopInstalling": "در حال نصب Comfy MCP در این برنامه…",
     "label": "عامل",
     "locations": {
       "claudeDesktop": "به claude_desktop_config.json اضافه کنید (Settings > Developer > Edit Config)، سپس Claude Desktop را راه‌اندازی مجدد کنید.",
@@ -3957,6 +4162,7 @@
     "searchPlaceholder": "جستجو",
     "selectVersion": "انتخاب نسخه",
     "selected": "انتخاب شده",
+    "someTasksFailed": "{count} وظیفه ناموفق بود | {count} وظیفه ناموفق بودند",
     "sort": {
       "created": "جدیدترین",
       "downloads": "محبوب‌ترین",
@@ -3971,7 +4177,9 @@
       "flagged": "علامت‌گذاری‌شده",
       "importFailed": "خطا در نصب",
       "pending": "در انتظار",
-      "unknown": "نامشخص"
+      "unknown": "نامشخص",
+      "verified": "تأییدشده",
+      "verifiedTooltip": "تأییدشده: در رجیستری فعال است و در این محیط تعارضی ندارد"
     },
     "survey": {
       "error": "امکان بارگذاری این نظرسنجی وجود ندارد. لطفاً بعداً دوباره تلاش کنید.",
@@ -4096,6 +4304,7 @@
     "deletionUnsupported": "دارایی‌ها فعال‌اند، اما سرور از حذف پشتیبانی نمی‌کند",
     "failedToCreateNode": "ایجاد node ناموفق بود",
     "failedToExportWorkflow": "خروجی گرفتن از workflow ناموفق بود",
+    "fileSetOnSelectedNode": "فایل روی node {nodeType} انتخاب‌شده تنظیم شد",
     "jobIdToast": {
       "copied": "کپی شد",
       "error": "خطا",
@@ -4104,6 +4313,7 @@
     },
     "jobsDeleted": "{n} / {total} وظیفه حذف شد",
     "noJobIdFound": "شناسه job برای این دارایی یافت نشد",
+    "noLoaderNodeSelected": "ابتدا یک node از نوع {nodeType} را روی بوم انتخاب کنید",
     "noWorkflowDataFound": "داده‌ای از workflow در این دارایی یافت نشد",
     "nodeAddedToWorkflow": "node از نوع {nodeType} به workflow افزوده شد",
     "nodeTypeNotFound": "نوع node {nodeType} یافت نشد",
@@ -4137,6 +4347,7 @@
   },
   "menu": {
     "autoQueue": "صف خودکار",
+    "backHome": "بازگشت به صفحهٔ اصلی",
     "batchCount": "تعداد دسته",
     "batchCountTooltip": "تعداد دفعاتی که تولید workflow باید در صف قرار گیرد",
     "clear": "پاک‌سازی workflow",
@@ -4177,6 +4388,7 @@
     "Bottom Panel": "پنل پایین",
     "Browse Templates": "مرور قالب‌ها",
     "Bypass/Unbypass Selected Nodes": "فعال/غیرفعال کردن عبور Nodeهای انتخاب‌شده",
+    "Canvas Cycle Link Visibility": "تغییر چرخه‌ای نمایش پیوندهای بوم",
     "Canvas Performance": "عملکرد بوم",
     "Canvas Toggle Lock": "تغییر وضعیت قفل بوم",
     "Check for Custom Node Updates": "بررسی به‌روزرسانی Custom Nodeها",
@@ -4191,7 +4403,9 @@
     "ComfyUI Forum": "انجمن ComfyUI",
     "ComfyUI Issues": "مشکلات ComfyUI",
     "Contact Support": "تماس با پشتیبانی",
+    "Convert Outputs of Selected Nodes to Named Links": "تبدیل خروجی‌های nodeهای انتخاب‌شده به پیوندهای نام‌دار",
     "Convert Selection to Subgraph": "تبدیل انتخاب به Subgraph",
+    "Convert Set/Get Nodes to Named Links": "تبدیل nodeهای Set/Get به پیوندهای نام‌دار",
     "Copy": "کپی",
     "Custom Nodes (Legacy)": "Custom Nodes (قدیمی)",
     "Custom Nodes Manager": "مدیر Custom Nodes",
@@ -4211,6 +4425,7 @@
     "File": "فایل",
     "Fit Group To Contents": "تطبیق گروه با محتوا",
     "Focus Mode": "حالت تمرکز",
+    "Focus start screen search": "تمرکز بر جستجوی صفحهٔ آغازین",
     "Group Selected Nodes": "گروه‌بندی Nodeهای انتخاب‌شده",
     "Help": "راهنما",
     "Help Center": "مرکز راهنما",
@@ -4346,6 +4561,46 @@
       "findSimilar": "از agent بخواهید یک مدل مشابه پیدا کند"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} منبع جدید را نپذیرفت، بنابراین getter آن قطع شد. | {nodes} منبع جدید را نپذیرفتند، بنابراین {count} getter قطع شدند.",
+    "takeoverRefused": "یک یا چند getter نمی‌توانند به این منبع متصل شوند. تنظیمات ویجت و محدودیت‌های اتصال را بررسی کنید، یا از نام دیگری استفاده کنید."
+  },
+  "newTabStart": {
+    "addNodeHint": "برای افزودن یک گره، هرجا دوبار کلیک کنید",
+    "askAgent": "از عامل بپرسید",
+    "askAgentHint": "آنچه می‌خواهید بسازید را توصیف کنید",
+    "askTheAgentAbout": "از عامل بپرسید: «{query}»",
+    "audioGeneration": "تولید صدا",
+    "clearSearch": "پاک کردن جست‌وجو",
+    "downloadSize": "دانلود {size}",
+    "editedAgo": "ویرایش‌شده در {time}",
+    "emptyWorkflow": "workflow خالی",
+    "finding": "در حال یافتن…",
+    "imageGeneration": "تولید تصویر",
+    "justNow": "همین حالا",
+    "noMatches": "موردی یافت نشد",
+    "noMatchesAskAgent": "موردی یافت نشد. می‌توانید به‌جای آن از عامل بپرسید.",
+    "openFile": "باز کردن یک فایل",
+    "openFileHint": "یک workflow را از فایل .json، تصویر یا ویدئو بارگذاری کنید",
+    "openInTab": "باز کردن",
+    "partner": "همکار",
+    "popularTemplates": "قالب‌های محبوب",
+    "recent": "اخیر",
+    "resultCount": "{count} نتیجه | {count} نتیجه",
+    "resultCountOrAskAgent": "{count} نتیجه، یا از عامل بپرسید | {count} نتیجه، یا از عامل بپرسید",
+    "results": "workflowها و قالب‌ها",
+    "screenLabel": "صفحه شروع",
+    "searchLabel": "جست‌وجوی workflowها و قالب‌ها",
+    "searchPlaceholder": "جست‌وجوی workflowها و قالب‌ها",
+    "seeAll": "مشاهده همه",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "شروع از ابتدا",
+    "templates": "قالب‌ها",
+    "templatesHint": "workflowهای آماده را مرور کنید",
+    "threeDGeneration": "تولید سه‌بعدی",
+    "videoGeneration": "تولید ویدئو"
+  },
   "nightly": {
     "badge": {
       "label": "نسخه پیش‌نمایش",
@@ -4378,6 +4633,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4386,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "متا",
@@ -4426,6 +4683,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "دوربین",
+    "chat": "گفت‌وگو",
     "chroma radiance": "درخشندگی کروم",
     "clip": "clip",
     "color": "رنگ",
@@ -4552,6 +4810,8 @@
     "hideDevOnlyDescription": "nodeهایی که فقط مخصوص توسعه‌دهنده هستند را مگر در صورت فعال بودن حالت توسعه، مخفی می‌کند.",
     "hideExperimental": "مخفی کردن nodeهای آزمایشی",
     "hideExperimentalDescription": "nodeهایی که به عنوان آزمایشی علامت‌گذاری شده‌اند را مگر در صورت فعال‌سازی صریح، مخفی می‌کند.",
+    "hideRerouteNode": "پنهان کردن گره تغییرمسیر",
+    "hideRerouteNodeDescription": "وقتی تغییرمسیر پیوندها ترجیح داده می‌شود، گره تغییرمسیر را پنهان می‌کند",
     "hideSubgraph": "مخفی کردن nodeهای زیرگراف",
     "hideSubgraphDescription": "به طور موقت nodeهای زیرگراف را از کتابخانه node و جستجو مخفی می‌کند."
   },
@@ -4585,7 +4845,9 @@
     "replaceFailed": "جایگزینی نودها ناموفق بود",
     "replaceNode": "جایگزینی گره",
     "replaceSelected": "جایگزینی انتخاب‌شده‌ها ({count})",
+    "replaceSelectedWithCoreEquivalents": "جایگزینی انتخاب واجد شرایط با nodeهای هسته",
     "replaceWarning": "این کار workflow را به طور دائمی تغییر می‌دهد. اگر مطمئن نیستید، ابتدا یک نسخه ذخیره کنید.",
+    "replaceWithCoreEquivalent": "جایگزینی با معادل هسته",
     "replaceable": "قابل جایگزینی",
     "replaced": "جایگزین شد",
     "replacedAllNodes": "{count} نوع نود جایگزین شد",
@@ -4626,6 +4888,8 @@
   },
   "oauth": {
     "consent": {
+      "accountSignInNotice": "فقط در صورتی ادامه دهید که این ورود را از {client} آغاز کرده‌اید.",
+      "accountSignInTitle": "ادامه به {client}",
       "allow": "ادامه",
       "appTypeNative": "برنامه بومی",
       "appTypeWeb": "برنامه وب",
@@ -4640,7 +4904,6 @@
       "loginRequired": "برای ادامه وارد شوید.",
       "missingRequest": "این درخواست احراز هویت وجود ندارد. لطفاً از برنامه کلاینت مجدداً اقدام کنید.",
       "noWorkspaces": "هیچ ورک‌اسپیس واجدی برای این درخواست موجود نیست.",
-      "notYou": "شما نیستید؟",
       "permissionsHeader": "دسترسی‌ها",
       "redirectNotice": "شما به این آدرس هدایت خواهید شد",
       "resourceFallback": "این برنامه",
@@ -5027,7 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "این مورد باز نشد",
-    "assetsVisibilityNotice": "مدیران می‌توانند فایل‌های آپلودشده و تولیدشده در این پروژه را ببینند.",
+    "assetsVisibilityNotice": "همه افرادی که به این پروژه دسترسی دارند، می‌توانند رسانه‌های بارگذاری‌شده یا تولیدشده در اینجا را ببینند.",
     "copy": {
       "copied": "در {project} کپی شد",
       "copiedDescription": "{name} اکنون در {project} است. نسخهٔ اصلی بدون تغییر است.",
@@ -5050,8 +5313,10 @@
       "title": "کپی به پروژه"
     },
     "create": {
+      "buildNotAdded": "پروژه ایجاد شد، اما بیلد سفارشی اضافه نشد.",
       "created": "پروژه ایجاد شد",
       "submit": "ایجاد پروژه",
+      "switchFailed": "پروژهٔ شما آماده است، اما نتوانستیم به آن جابه‌جا شویم. آن را از منوی پروژه در بالا انتخاب کنید.",
       "title": "ایجاد پروژه"
     },
     "deleteWorkflow": {
@@ -5075,14 +5340,21 @@
       "unknown": "مشکلی پیش آمد. دوباره تلاش کنید."
     },
     "form": {
+      "customBuild": "بیلد سفارشی",
+      "customBuildAdd": "افزودن یک بیلد سفارشی",
+      "customBuildCloudHint": "اختیاری است. اجراها می‌توانند از Comfy Cloud یا بیلد این پروژه استفاده کنند.",
+      "customBuildOwnHint": "اجراها در این پروژه فقط از بیلدهای خود آن استفاده می‌کنند. اکنون یکی اضافه کنید یا بعداً از Deploy.",
+      "customBuildPending": "پس از ایجاد پروژه، یک بیلد سفارشی اضافه خواهد شد.",
+      "customBuildRemove": "حذف",
+      "customBuildRemoveLabel": "حذف بیلد سفارشی",
       "description": "توضیحات",
       "descriptionPlaceholder": "این پروژه برای چیست؟",
       "members": "اعضا",
       "name": "نام",
       "namePlaceholder": "بدون عنوان",
       "runOn": "اجرا در",
-      "runOnOwn": "فقط دستگاه‌های خودتان",
-      "runOnShared": "Comfy cloud",
+      "runOnOwn": "فقط بیلدهای افزوده‌شده به این پروژه",
+      "runOnShared": "Comfy Cloud",
       "untitledDefault": "بدون عنوان {number}",
       "workspace": "workspace"
     },
@@ -5103,10 +5375,9 @@
     "members": {
       "clearSearch": "پاک کردن جستجو",
       "invite": "دعوت",
-      "inviteRole": "نقش اعضای دعوت‌شده",
       "noMatches": "عضو منطبقی یافت نشد",
       "owner": "مالک",
-      "ownersSeeOutputs": "مالکان workspace می‌توانند خروجی‌های اعضا را ببینند",
+      "ownersSeeOutputs": "مالکان workspace می‌توانند دارایی‌های پروژه را ببینند.",
       "remove": "حذف {name}",
       "roleFor": "نقش {name}",
       "roles": {
@@ -5227,9 +5498,28 @@
     "update": "به‌روزرسانی",
     "whatsNew": "مشاهده تغییرات جدید"
   },
+  "rerouteConversion": {
+    "convertAll": "تبدیل همهٔ nodeهای تغییرمسیر به تغییرمسیرهای پیوند",
+    "convertSelected": "تبدیل به تغییرمسیر پیوند | تبدیل {count} node تغییرمسیر به تغییرمسیرهای پیوند",
+    "converted": "{count} node تغییرمسیر به یک تغییرمسیر پیوند تبدیل شد | {count} node تغییرمسیر به تغییرمسیرهای پیوند تبدیل شدند",
+    "leftUnchanged": "{count} node تغییرمسیر بدون تغییر باقی ماند: {reasons} | {count} node تغییرمسیر بدون تغییر باقی ماندند: {reasons}",
+    "reasons": {
+      "bypassed": "دور زده شده یا بی‌صدا شده است",
+      "cycle": "بخشی از یک حلقه است",
+      "failed": "تبدیل نشد",
+      "floatingLink": "یک تغییرمسیر پیوندِ متصل‌نشده دارد",
+      "locked": "قابل حذف نیست",
+      "noInput": "اتصال ورودی ندارد",
+      "noOutput": "اتصال خروجی ندارد",
+      "subgraphInput": "از یک ورودی زیرگراف تغذیه می‌شود",
+      "typeMismatch": "نوع ورودی پایین‌دست مطابقت ندارد",
+      "virtualSource": "از یک node مخصوص فرانت‌اند تغذیه می‌شود"
+    },
+    "title": "nodeهای تغییرمسیر"
+  },
   "rightSidePanel": {
     "addFavorite": "افزودن به علاقه‌مندی‌ها",
-    "addMissingItems": "موارد مفقود را به بیلد اضافه کنید",
+    "addMissingItems": "افزودن موارد ازدست‌رفته به بیلد",
     "addMissingModelsToBuild": "افزودن مدل‌های مفقود به build",
     "addModelsToBuild": "این مدل‌ها را به {build} اضافه کنید.",
     "addModelsToDeploymentBuild": "این مدل‌ها را به بیلدِ {deployment} اضافه کنید.",
@@ -5368,6 +5658,7 @@
     "noErrors": "بدون مشکل",
     "noSelection": "یک نود را انتخاب کنید تا ویژگی‌ها و اطلاعات آن نمایش داده شود.",
     "nodeState": "وضعیت نود",
+    "nodeWarningsTitle": "هشدار node | هشدارهای node",
     "nodes": "nodeها",
     "nodesAffected": "{count} node تحت‌تأثیر قرار گرفته | {count} node تحت‌تأثیر قرار گرفته‌اند",
     "nodesNoneDesc": "هیچ nodeی وجود ندارد",
@@ -5392,14 +5683,20 @@
     "setupNodesSummary": "{nodes} node — {count} مورد | {nodes} node — {count} مورد",
     "setupRequired": "راه‌اندازی لازم است",
     "setupSummary": "{count} مورد | {count} مورد",
-    "severityCountsStatus": "{errors} خطای مسدودکننده، {setup} راه‌اندازی لازم",
+    "severityBlockingCount": "{count} مورد مسدودکننده",
     "severityErrorLabel": "خطاهای مسدودکننده",
+    "severitySetupCount": "{count} مورد نیازمند راه‌اندازی",
     "severitySetupLabel": "راه‌اندازی لازم است",
+    "severityWarningCount": "{count} هشدار | {count} هشدار",
+    "severityWarningLabel": "هشدارها",
     "showAdvancedInputsButton": "نمایش ورودی‌های پیشرفته",
     "showAdvancedShort": "نمایش پیشرفته",
     "showInput": "نمایش ورودی",
     "title": "هیچ نودی انتخاب نشده است | ۱ نود انتخاب شده است | {count} نود انتخاب شده‌اند",
     "togglePanel": "نمایش/پنهان کردن پنل ویژگی‌ها",
+    "warningsDetected": "هشدار شناسایی شد | هشدارها شناسایی شدند",
+    "warningsFilter": "{count} هشدار | {count} هشدار",
+    "warningsFromRun": "nodeها در طول اجرا هشدارهایی گزارش کردند",
     "workflowOverview": "نمای کلی workflow"
   },
   "secrets": {
@@ -5620,6 +5917,9 @@
     "title": "در حال شروع ComfyUI",
     "troubleshoot": "عیب‌یابی"
   },
+  "setGetConversion": {
+    "convertAll": "تبدیل Nodeهای Set/Get به لینک‌های نام‌دار"
+  },
   "settingsCategories": {
     "3D": "سه‌بعدی",
     "3DViewer": "نمایشگر سه‌بعدی",
@@ -5724,6 +6024,7 @@
     "loadingTitle": "اشتراک‌گذاری گردش‌کار",
     "mediaLabel": "{count} فایل رسانه‌ای | {count} فایل رسانه‌ای",
     "modelsLabel": "{count} مدل | {count} مدل",
+    "noSavedVersion": "این workflow هیچ نسخه ذخیره‌شده‌ای ندارد. از «ذخیره با نام» استفاده کنید تا آن را با نامی جدید ذخیره کنید، سپس دوباره تلاش کنید.",
     "privateAssetsDescription": "گردش‌کار شما شامل مدل‌ها و/یا فایل‌های رسانه‌ای خصوصی است",
     "publishToHubTab": "انتشار",
     "publishedOn": "منتشر شده در {date}",
@@ -5940,6 +6241,8 @@
       "dirtyClose": "فایل‌های زیر تغییر کرده‌اند. آیا مایل به ذخیره آن‌ها قبل از بستن هستید؟",
       "dirtyCloseAnyway": "بستن به هر حال",
       "dirtyCloseHint": "برای بستن بدون پیام، Shift را نگه دارید",
+      "dirtyCloseReadOnly": "اجازهٔ ذخیرهٔ تغییرات در فایل‌های زیر را ندارید. با بستن، تغییرات ذخیره‌نشدهٔ شما حذف می‌شوند.",
+      "dirtyCloseReadOnlyTitle": "بدون ذخیره‌سازی بسته شود؟",
       "dirtyCloseTitle": "ذخیره تغییرات؟",
       "renamedButBookmarksNotUpdated": "نام workflow تغییر کرد، اما نشانک‌های شما به‌روزرسانی نشدند",
       "status": {
@@ -5969,17 +6272,21 @@
       "title": "کتابخانهٔ فضای کاری"
     }
   },
+  "signedOutPreview": {
+    "bannerAction": "برای اجرا وارد شوید",
+    "bannerText": "شما بدون حساب در حال کاوش Comfy Cloud هستید",
+    "body": "برای اجرای این workflow، بارگذاری فایل‌های خود، دانلود نتایج و اشتراک‌گذاری، یک حساب رایگان ایجاد کنید. پس از ثبت‌نام، به همین workflow بازمی‌گردید.",
+    "dialogTitle": "برای ادامه ثبت‌نام کنید",
+    "heading": "این workflow را در Comfy Cloud اجرا کنید",
+    "keepExploring": "به کاوش ادامه دهید",
+    "signUp": "ثبت‌نام"
+  },
   "skillPacks": {
     "errors": {
       "bodyRequired": "دستورالعمل‌ها الزامی هستند",
       "descriptionRequired": "«زمان استفاده» الزامی است",
       "descriptionSingleLine": "«زمان استفاده» باید یک خط باشد و نویسه‌های کنترلی نداشته باشد",
-      "descriptionTooLong": "«زمان استفاده» باید حداکثر {max} نویسه باشد",
-      "nameAlreadyExists": "مهارتی با نام «{name}» از قبل وجود دارد. به‌جای آن، همان مهارت را ویرایش کنید.",
-      "nameCharset": "نام فقط می‌تواند شامل حروف، ارقام، «.»، «_» و «-» باشد و باید دست‌کم یک نویسهٔ غیرنقطه داشته باشد",
-      "nameRequired": "نام الزامی است",
-      "nameReserved": "«{name}» نام یک مهارت داخلی است و نمی‌توان از آن استفاده کرد",
-      "nameTooLong": "نام باید حداکثر {max} نویسه باشد"
+      "descriptionTooLong": "«زمان استفاده» باید حداکثر {max} نویسه باشد"
     }
   },
   "subgraphInputValues": {
@@ -6046,7 +6353,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "طرح شما لغو شد"
+        "title": "طرح شما لغو شده است"
       },
       "confirm": {
         "cancelPlan": "طرح من را لغو کنید",
@@ -6118,8 +6425,8 @@
     "descriptionWorkspace": "بهترین طرح را برای فضای کاری خود انتخاب کنید",
     "downgrade": {
       "body": "تمام اعضای دیگر این فضای کاری بلافاصله حذف خواهند شد.",
-      "bodyReactivation": "اشتراک شما لغو شده است. تغییر پلن باعث فعال‌سازی مجدد آن می‌شود و امروز مبلغ {amount} از شما دریافت خواهد شد.",
-      "bodyRemovalAndReactivation": "تمام اعضای دیگر این فضای کاری بلافاصله حذف خواهند شد. اشتراک شما لغو شده است، بنابراین تغییر پلن باعث فعال‌سازی مجدد آن می‌شود و امروز مبلغ {amount} از شما دریافت خواهد شد.",
+      "bodyReactivation": "اشتراک شما لغو شده است. با تغییر طرح، اشتراک از سر گرفته می‌شود و امروز {amount} از شما دریافت خواهد شد.",
+      "bodyRemovalAndReactivation": "همهٔ اعضای دیگر این فضای کاری فوراً حذف خواهند شد. اشتراک شما لغو شده است، بنابراین با تغییر طرح، اشتراک نیز از سر گرفته می‌شود و امروز {amount} از شما دریافت خواهد شد.",
       "confirm": "تغییر پلن",
       "confirmationPhrase": "متوجه شدم",
       "confirmationPrompt": "برای تأیید، عبارت «{phrase}» را وارد کنید.",
@@ -6170,7 +6477,7 @@
     "maxDuration": {
       "creator": "۳۰ دقیقه",
       "founder": "۳۰ دقیقه",
-      "free": "۳۰ دقیقه",
+      "free": "۱۰ دقیقه",
       "pro": "۱ ساعت",
       "standard": "۳۰ دقیقه"
     },
@@ -6206,10 +6513,15 @@
       "memberDescription": "از مالک workspace بخواهید تا اشتراک workspace را بازیابی کند.",
       "memberRunLabel": "اجرا",
       "memberRunTooltip": "از مالک workspace بخواهید این اشتراک را بازیابی کند",
+      "outstandingPaymentDescription": "برای تغییر طرح‌ها، روش پرداخت خود را به‌روزرسانی کنید.",
+      "outstandingPaymentInvoiceDescription": "برای تغییر طرح‌ها، صورت‌حساب {amount} را پرداخت کنید یا روش پرداخت خود را به‌روزرسانی کنید.",
+      "outstandingPaymentTitle": "یک پرداخت معوق دارید",
       "ownerCta": "به‌روزرسانی پرداخت",
       "ownerDescription": "روش پرداخت خود را به‌روزرسانی کنید تا اشتراک workspace بازیابی شده و workflowها اجرا شوند.",
+      "ownerInvoiceDescription": "برای بازیابی اشتراک فضای کاری و اجرای workflowها، صورت‌حساب {amount} را پرداخت کنید یا روش پرداخت خود را به‌روزرسانی کنید.",
       "ownerRunLabel": "برای اجرا، پرداخت را به‌روزرسانی کنید",
       "ownerRunTooltip": "برای بازیابی این اشتراک، پرداخت را به‌روزرسانی کنید",
+      "payInvoiceCta": "پرداخت صورت‌حساب",
       "paymentFailedMemberDescription": "از مالک workspace بخواهید روش پرداخت آن را به‌روزرسانی کند.",
       "paymentFailedMemberTitle": "پرداخت این workspace انجام نشد",
       "paymentFailedOwnerDescription": "روش پرداخت خود را به‌روزرسانی کنید تا workflowها همچنان اجرا شوند.",
@@ -6369,7 +6681,7 @@
         "checkboxLabel": "متوجه شدم که امروز مبلغ {amount} از من دریافت خواهد شد",
         "confirmButton": "تأیید و فعال‌سازی مجدد",
         "confirmButtonWithCharge": "تأیید و فعال‌سازی مجدد — {amount} امروز",
-        "confirmationRequired": "اشتراک شما لغو شده است — لطفاً قبل از ادامه، هزینه فعال‌سازی مجدد را تأیید کنید",
+        "confirmationRequired": "اشتراک شما لغو شده است — لطفاً پیش از ادامه، هزینهٔ فعال‌سازی مجدد را تأیید کنید",
         "downgradeBody": "اشتراک {plan} شما قرار بود در تاریخ {date} به پایان برسد. با تغییر به {newPlan}، اشتراک شما مجدداً فعال می‌شود — امروز مبلغی از شما دریافت نمی‌شود، اما اکنون در تاریخ {nextDate} با قیمت جدید به صورت خودکار تمدید خواهد شد و به جای پایان یافتن ادامه می‌یابد.",
         "durationChangeBody": "اشتراک {plan} شما قرار بود در تاریخ {date} به پایان برسد. با تغییر به پرداخت سالانه، اشتراک شما مجدداً فعال می‌شود و هزینه یک سال کامل، یعنی {amount}، امروز دریافت می‌شود. سپس هر سال در تاریخ {nextDate} به صورت خودکار تمدید خواهد شد و به جای پایان یافتن ادامه می‌یابد.",
         "durationChangeBodyMonthly": "اشتراک {plan} شما قرار بود در تاریخ {date} به پایان برسد. با تغییر به پرداخت ماهانه، اشتراک شما مجدداً فعال می‌شود — امروز مبلغ {amount} از شما دریافت می‌شود و به جای پایان یافتن، در تاریخ {nextDate} به صورت خودکار تمدید خواهد شد.",
@@ -6443,11 +6755,11 @@
       "appliedBody": "{percent}% تخفیف از {date} برای پرداخت بعدی شما اعمال می‌شود. | {percent}% تخفیف از {date} برای {months} پرداخت بعدی شما اعمال می‌شود.",
       "appliedTitle": "شما در {plan} می‌مانید",
       "checkAgain": "دوباره بررسی کنید",
-      "declinedBody": "طرح {plan} شما تغییر نکرده است. می‌توانید آن را با قیمت فعلی حفظ کنید یا لغو را ادامه دهید.",
+      "declinedBody": "طرح {plan} شما تغییر نکرده است. می‌توانید آن را با قیمت فعلی نگه دارید یا لغو را ادامه دهید.",
       "expiredBody": "این پیشنهاد منقضی شده است، یا طرح شما از زمان ارائهٔ آن تغییر کرده است. فرایند لغو را ببندید و دوباره باز کنید تا گزینه‌های فعلی خود را ببینید.",
       "expiredTitle": "این پیشنهاد دیگر در دسترس نیست",
       "failed": "نتوانستیم این پیشنهاد را اعمال کنیم و طرح شما تغییر نکرده است. همچنان می‌توانید لغو کنید.",
-      "failedBody": "مشکلی از سمت ما پیش آمد و طرح {plan} شما تغییر نکرده است. دوباره تلاش کنید یا لغو را ادامه دهید.",
+      "failedBody": "مشکلی از سمت ما رخ داد و طرح {plan} شما تغییر نکرده است. دوباره تلاش کنید یا لغو را ادامه دهید.",
       "failedTitle": "نتوانستیم تخفیف شما را اعمال کنیم",
       "finePrint": "پیشنهاد یک‌باره. پس از ۱ تمدید، {plan} به {regular}/ماه بازمی‌گردد. هر زمان خواستید لغو کنید. | پیشنهاد یک‌باره. پس از {months} تمدید، {plan} به {regular}/ماه بازمی‌گردد. هر زمان خواستید لغو کنید.",
       "keepCredits": "{credits} اعتبار ماهانه و همه موارد دیگر در {plan} را حفظ کنید.",
@@ -6480,11 +6792,17 @@
     "scheduledChangeNotice": "طرح شما در {date} به {plan} تغییر می‌کند.",
     "signupPaymentRecovery": {
       "body": "پرداخت را تکمیل کنید تا طرحتان آغاز شود.",
+      "cancelPayment": "لغو پرداخت",
+      "cancelingPayment": "در حال لغو پرداخت…",
+      "completeVerification": "تکمیل تأیید",
       "contactSupport": "تماس با پشتیبانی",
       "finishPayment": "تکمیل پرداخت",
+      "paymentDeclined": "برای آغاز طرح خود، روش دیگری را انتخاب کنید.",
       "title": "پرداخت {plan} شما انجام نشد.",
       "titleNoPlan": "پرداخت طرح شما انجام نشد.",
-      "unavailable": "نتوانستیم صفحهٔ پرداخت را باز کنیم. دوباره تلاش کنید یا با پشتیبانی تماس بگیرید."
+      "tryAnotherPaymentMethod": "روش پرداخت دیگری را امتحان کنید",
+      "unavailable": "نتوانستیم صفحهٔ پرداخت را باز کنیم. دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.",
+      "waitingForCancellation": "پیش از تلاش دوباره، صبر کنید لغو این پرداخت تکمیل شود."
     },
     "subscribe": "اشتراک",
     "subscribeFailed": "اشتراک‌گذاری ناموفق بود",
@@ -6662,7 +6980,7 @@
       "descriptionMore": "نمایش بیشتر",
       "downloadAssetsAndOpen": "دانلود دارایی‌ها و باز کردن",
       "downloadAssetsAndOpenWithSize": "دانلود دارایی‌ها و باز کردن ({size})",
-      "downloadCancelledNamed": "دانلود {model} لغو شد",
+      "downloadCancelledNamed": "دانلود برای {model} لغو شد",
       "downloadFailedNamed": "دانلود {model} ناموفق بود",
       "downloadFailedReason": "دانلود کامل نشد.",
       "downloadFailedStatus": "دانلود ناموفق بود",
@@ -6699,7 +7017,8 @@
       "retryDownloadNamed": "تلاش مجدد برای دانلود {model}",
       "unavailable": "در دسترس نیست",
       "unknown": "نامشخص",
-      "usedBy": "استفاده‌شده توسط {nodes}"
+      "usedBy": "استفاده‌شده توسط {nodes}",
+      "willUse": "از {model} استفاده خواهد شد"
     },
     "error": {
       "loading": "باز کردن الگو ممکن نشد. لطفاً دوباره تلاش کنید.",
@@ -6713,6 +7032,7 @@
     "loadingMore": "در حال بارگذاری قالب‌های بیشتر...",
     "modelFilter": "فیلتر مدل",
     "modelsSelected": "{count} مدل",
+    "moreTags": "+{count} مورد دیگر: {tags}",
     "noResults": "قالبی یافت نشد",
     "noResultsAskAgent": "واژه‌های دیگری را امتحان کنید، یا {askAgent}",
     "noResultsHint": "لطفاً جستجو یا فیلترهای خود را تغییر دهید",
@@ -6814,6 +7134,7 @@
     "migrateToLitegraphReroute": "nodeهای reroute در نسخه‌های آینده حذف خواهند شد. برای مهاجرت به reroute بومی litegraph کلیک کنید.",
     "missingMediaVerificationFailed": "تأیید رسانه‌های مفقود ناموفق بود. ممکن است برخی ورودی‌ها در زبانهٔ مشکلات نمایش داده نشوند.",
     "missingModelVerificationFailed": "تأیید مدل‌های مفقود ناموفق بود. ممکن است برخی مدل‌ها در زبانهٔ مشکلات نمایش داده نشوند.",
+    "missingModelsReplaced": "{count} مدلِ گم‌شده جایگزین شد | {count} مدلِ گم‌شده جایگزین شدند",
     "modelLoadedSuccessfully": "مدل سه‌بعدی با موفقیت بارگذاری شد",
     "modelsAndCacheCleared": "مدل‌ها و کش اجرا پاک شدند.",
     "modelsUnloaded": "مدل‌ها باربرداری شدند.",
@@ -6843,6 +7164,7 @@
     "updateRequested": "درخواست به‌روزرسانی ثبت شد",
     "useApiKeyTip": "نکته: به ورود عادی دسترسی ندارید؟ از گزینه Comfy API Key استفاده کنید.",
     "userNotAuthenticated": "کاربر احراز هویت نشده است",
+    "workflowImageMissingMedia": "برخی تصاویر نتوانستند در تصویر workflow گنجانده شوند",
     "workflowLinksFixed": "{patched} اتصال node اصلاح و {deleted} پیوند نامعتبر حذف شد.",
     "workflowLinksFixedTitle": "پیوندهای workflow اصلاح شدند",
     "workflowValidationTitle": "اعتبارسنجی workflow"
@@ -7036,6 +7358,7 @@
     "enterFilename": "نام فایل را وارد کنید",
     "enterFilenamePrompt": "نام فایل را وارد کنید:",
     "exportWorkflow": "خروجی گرفتن از workflow",
+    "invalidWorkflowName": "این نام قابل استفاده نیست. از حروف یا اعداد استفاده کنید، نه فقط نقطه، فاصله یا اسلش.",
     "pathInUse": "\"{path}\" از پیش در حال استفاده است. نام دیگری انتخاب کنید.",
     "saveWorkflow": "ذخیره workflow",
     "savedAsApp": "به گردش‌کار اپلیکیشن تبدیل شد",
@@ -7043,7 +7366,8 @@
     "unreadableWorkflowMessage": "فایل ذخیره‌شده برای {name} خالی یا آسیب‌دیده است، بنابراین نمی‌توان آن را باز کرد. می‌توانید آن را از workflowهای خود حذف کنید.",
     "unreadableWorkflowTitle": "نمی‌توان این workflow را باز کرد",
     "unsavedChangesLost": "تغییرات ذخیره‌نشدهٔ {name} دیگر در دسترس نبودند، بنابراین فایل ذخیره‌شده بدون تغییر باقی ماند.",
-    "unsavedChangesLostTitle": "تغییرات ذخیره‌نشده ذخیره نشدند"
+    "unsavedChangesLostTitle": "تغییرات ذخیره‌نشده ذخیره نشدند",
+    "workflowNameAdjusted": "نام به «{name}» تغییر یافت: نویسه‌هایی که نمی‌توان در نام فایل استفاده کرد حذف یا جایگزین شدند."
   },
   "workspace": {
     "addedToNamedWorkspace": "به {workspaceName} افزوده شدید",
@@ -7059,6 +7383,8 @@
     "inviteSignIn": "ورود",
     "inviteSsoUnavailable": "از مدیر خود بخواهید شما را اضافه کند",
     "inviteSsoUnavailableDetail": "هنوز نمی‌توان پیوندهای دعوت را از حساب SSO پذیرفت. از یکی از مدیران workspace بخواهید شما را مستقیماً به workspace اضافه کند.",
+    "openCloudChoose": "یک فضای کاری انتخاب کنید",
+    "openCloudUnavailable": "این حساب نتوانست فضای کاری درخواستی را باز کند.",
     "switchFailed": "تغییر ورک‌اسپیس ناموفق بود. لطفاً دوباره تلاش کنید.",
     "viewWorkspace": "مشاهده workspace"
   },
@@ -7089,6 +7415,24 @@
       "autoTopUpOff": {
         "body": "روش پرداخت شما ۳ بار پیاپی رد شد. روش پرداخت خود را به‌روزرسانی کنید، سپس افزایش خودکار اعتبار را دوباره فعال کنید.",
         "title": "افزایش خودکار اعتبار غیرفعال شد"
+      },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "تغییر سقف ماهانه",
+        "noAddress": {
+          "body": "بدون نشانی صورتحساب نمی‌توانیم مالیات را محاسبه کنیم، بنابراین این شارژ مجدد را انجام ندادیم. مبلغی از شما کسر نشد.",
+          "title": "شارژ خودکار به نشانی صورتحساب شما نیاز دارد"
+        },
+        "overLimit": {
+          "body": "این شارژ مجدد با احتساب مالیات {attempted} هزینه دارد که از {remaining} باقی‌مانده از سقف ماهانه‌تان بیشتر است. مبلغی از شما کسر نشد.",
+          "title": "شارژ خودکار انجام نشد"
+        }
+      },
+      "billingAddress": {
+        "action": "به‌روزرسانی نشانی صورتحساب",
+        "body": "برای محاسبه مالیات در فاکتور بعدی‌تان، به یک نشانی صورتحساب معتبر نیاز داریم.",
+        "openFailed": "نتوانستیم پروفایل صورتحساب شما را باز کنیم. دوباره تلاش کنید.",
+        "title": "به‌روزرسانی نشانی صورتحساب",
+        "updated": "نشانی صورتحساب شما به‌روزرسانی شد."
       },
       "ending": {
         "body": "دیگر هزینه‌ای از شما دریافت نخواهد شد. اعضا تا آن زمان دسترسی کامل خواهند داشت. برای حفظ اعتبارهای مشترک تیم خود، طرح‌تان را از سر بگیرید.",
@@ -7135,7 +7479,8 @@
         "title": "مشکلی در پرداخت اخیر رخ داد"
       },
       "paused": {
-        "body": "اشتراک این ورک‌اسپیس متوقف شده است. برای ادامه، پرداخت را به‌روزرسانی کنید."
+        "body": "اشتراک این ورک‌اسپیس متوقف شده است. برای ادامه، پرداخت را به‌روزرسانی کنید.",
+        "invoiceBody": "اشتراک این فضای کاری متوقف شده است. برای ازسرگیری، صورت‌حساب {amount} را پرداخت کنید یا روش پرداخت خود را به‌روزرسانی کنید."
       },
       "planChange": {
         "body": "طرح فعلی شما تا آن زمان فعال می‌ماند.",
@@ -7188,6 +7533,8 @@
         "limit": "سقف ماهانه: {spent} از {limit} استفاده شده است",
         "limitTooltip": "فقط پرداخت‌های افزایش اعتبار خودکار را محاسبه می‌کند. در {date} بازنشانی می‌شود.",
         "limitTooltipNoDate": "فقط پرداخت‌های افزایش اعتبار خودکار را محاسبه می‌کند.",
+        "limitTooltipWithTax": "فقط هزینه‌های شارژ خودکار، شامل مالیات، محاسبه می‌شوند. در {date} بازنشانی می‌شود.",
+        "limitTooltipWithTaxNoDate": "فقط هزینه‌های شارژ خودکار، شامل مالیات، محاسبه می‌شوند.",
         "maximumReached": "به حداکثر ماهانه رسیده‌اید. در {date} بازنشانی می‌شود.",
         "maximumReachedNoDate": "به حداکثر ماهانه رسیده‌اید.",
         "member": "اعتبارها می‌توانند وقتی کم می‌شوند، به‌طور خودکار شارژ شوند. برای مدیریت این مورد با مالک فضای کاری تماس بگیرید.",
@@ -7311,6 +7658,49 @@
         "dismiss": "بستن",
         "title": "اعضا دیگر موجودی اعتبار را نخواهند دید"
       },
+      "taxExemption": {
+        "approved": "برای خریدهای مشمول، از {from} تا {to} مالیاتی دریافت نمی‌شود.",
+        "contactSupport": "تماس با پشتیبانی",
+        "declined": "نتوانستیم این گواهی را بپذیریم، بنابراین مالیات همچنان اعمال می‌شود. اگر پرسشی دارید، با پشتیبانی تماس بگیرید.",
+        "dialog": {
+          "billingAccount": "حساب صورتحساب",
+          "cancel": "لغو",
+          "chooseFile": "فایلی را انتخاب کنید",
+          "description": "گواهی معافیت مالیاتی خود را برای بررسی بارگذاری کنید. تا زمانی که معافیت را تأیید و اعمال کنیم، نحوهٔ اعمال مالیات فعلی شما بدون تغییر می‌ماند.",
+          "dropOr": "یک PDF را اینجا رها کنید یا",
+          "failed": "بارگذاری کامل نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+          "fileSize": "{size} کیلوبایت",
+          "invalidPdf": "نتوانستیم این PDF را بخوانیم. ممکن است آسیب‌دیده یا با گذرواژه محافظت شده باشد. فایل دیگری را امتحان کنید.",
+          "legalName": "نام قانونی",
+          "ready": "آماده",
+          "send": "ارسال برای بررسی",
+          "title": "بارگذاری گواهی معافیت مالیاتی",
+          "tooLarge": "این فایل خیلی بزرگ است. یک PDF با حجم کمتر از ۳ مگابایت انتخاب کنید.",
+          "tryAgain": "دوباره تلاش کنید",
+          "wrongType": "این فایل PDF نیست. به‌جای آن یک PDF انتخاب کنید."
+        },
+        "empty": "گواهی معافیت مالیاتی دارید؟ آن را بارگذاری کنید تا تیم مالی ما بررسی‌اش کند.",
+        "emptyReadOnly": "هنوز گواهی معافیت مالیاتی وجود ندارد. از یکی از مالکان workspace بخواهید آن را بارگذاری کند.",
+        "expired": "این گواهی در {date} منقضی شد، بنابراین مالیات دوباره اعمال می‌شود.",
+        "expiredRenew": "این گواهی در {date} منقضی شد، بنابراین مالیات دوباره اعمال می‌شود. برای تمدید آن، گواهی جدیدی بارگذاری کنید.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} برای ادامه، نسخهٔ جدیدی بارگذاری کنید.",
+        "received": "گواهی شما را دریافت کردیم. آن را بررسی می‌کنیم و وضعیتش را اینجا به‌روزرسانی می‌کنیم.",
+        "refusedAlreadyUnderReview": "یک گواهی‌نامه از پیش در حال بررسی است. وضعیت آن را اینجا به‌روزرسانی می‌کنیم.",
+        "refusedForbidden": "فقط مالک workspace می‌تواند گواهی‌نامه‌ای بارگذاری کند.",
+        "status": {
+          "approved": "تأیید شد",
+          "declined": "رد شد",
+          "expired": "منقضی شده",
+          "needs_changes": "نیازمند تغییرات",
+          "under_review": "در حال بررسی"
+        },
+        "title": "معافیت‌های مالیاتی",
+        "underReview": "در {date} ارسال شد. تا زمانی که آن را تأیید کنیم، مالیات فعلی شما همچنان اعمال می‌شود.",
+        "uploadCertificate": "بارگذاری گواهی",
+        "uploadNewCertificate": "بارگذاری گواهی جدید",
+        "uploadNewVersion": "بارگذاری نسخهٔ جدید"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "اعتبارهای شما در حال افزوده‌شدن هستند. دوباره از شما هزینه‌ای دریافت نخواهد شد.",
@@ -7382,6 +7772,7 @@
     },
     "inviteMember": "دعوت عضو",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} از پیش عضو است یا دعوت‌نامه‌ای در انتظار دارد. | {emails} از پیش عضو هستند یا دعوت‌نامه‌های در انتظار دارند.",
       "failedCount": "ارسال {count} دعوت‌نامه ناموفق بود. دوباره تلاش کنید. | ارسال {count} دعوت‌نامه ناموفق بود. دوباره تلاش کنید.",
       "invalidEmailCount": "{count} آدرس ایمیل نامعتبر | {count} آدرس ایمیل نامعتبر",
       "invitedMessage": "دعوت‌نامه به {emails} ارسال شد | دعوت‌نامه‌ها به {emails} ارسال شدند",
@@ -7587,10 +7978,12 @@
     "chooseAccount": "یک حساب Cloud انتخاب کنید",
     "continueWithAccount": "ادامه با حساب {email}",
     "continueWithApiKey": "ادامه با کلید API ذخیره‌شدهٔ شما",
+    "desktopAccountDetail": "برای تغییر حساب، با حسابی که در Desktop استفاده می‌کنید وارد شوید.",
     "failedDetail": "Cloud نتوانست حساب Comfy Workspace شما را تأیید کند.",
     "reload": "بارگذاری مجدد Cloud",
     "reloadDetail": "ورود به Workspace بیش از حد طول کشید. برای انتخاب امن یک حساب، Cloud را دوباره بارگذاری کنید.",
-    "signIn": "با حساب Workspace خود وارد شوید"
+    "signIn": "با حساب Workspace خود وارد شوید",
+    "signInToAnotherAccount": "ورود به حسابی دیگر"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "در حال حاضر نمی‌توانید در این حساب فضای کاری ایجاد کنید.",
