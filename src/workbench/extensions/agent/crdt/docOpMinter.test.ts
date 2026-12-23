@@ -351,6 +351,10 @@ function reportedErrorTypes() {
   return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
 }
 
+function reportedReasons() {
+  return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.tags?.reason)
+}
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestSink', TestSink)
@@ -4798,6 +4802,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
     })
 
     it('surfaces the add into a definition with two live instances', async () => {
@@ -4814,6 +4819,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('surfaces a subgraph node created inside a definition', async () => {
@@ -4829,6 +4835,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['nested_subgraph'])
     })
 
     it('deletes an interior add removed after it was sent but before the doc echoed it', async () => {
@@ -5028,6 +5035,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['input_fed_from_io'])
     })
 
     it('keeps local a link onto an in-flight re-add of a node the document still feeds from the subgraph input', async () => {
@@ -5066,6 +5074,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['input_not_in_doc'])
     })
 
     it('surfaces a link to an endpoint the document does not hold', async () => {
@@ -5087,6 +5096,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['endpoint_not_in_doc'])
     })
 
     it("surfaces a link from the definition's input node", async () => {
@@ -5104,6 +5114,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toContain(
         'agent_crdt_unrepresentable_subgraph_connect',
       )
+      expect(reportedReasons()).toContain('subgraph_io_endpoint')
     })
 
     it('surfaces a link inside a definition with two live instances', async () => {
@@ -5125,6 +5136,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('drops the queued link of an interior add removed before it is sent', async () => {
