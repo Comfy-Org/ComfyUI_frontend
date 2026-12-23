@@ -329,6 +329,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   const nodeDefStore = useNodeDefStore()
   const canvasStore = useCanvasStore()
   async function fetchSubgraphs() {
+    // Registered together once every blueprint has loaded: each registration
+    // rebuilds the open node library tree, so registering ~100 blueprints one
+    // by one keeps the main thread busy for seconds.
+    const loadedNodeDefs: ComfyNodeDefImpl[] = []
     async function loadBlueprint(options: {
       path: string
       modified: number
@@ -337,7 +341,12 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       options.path = SubgraphBlueprint.basePath + options.path
       const bp = await new SubgraphBlueprint(options, true).load()
       useWorkflowStore().attachWorkflow(bp)
-      registerNodeDef(bp, { category: 'Subgraph Blueprints/User' })
+      registerNodeDef(
+        bp,
+        { category: 'Subgraph Blueprints/User' },
+        bp.filename,
+        loadedNodeDefs,
+      )
     }
     async function loadInstalledBlueprints() {
       async function loadGlobalBlueprint([k, v]: [string, GlobalSubgraphData]) {
@@ -372,6 +381,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
             isGlobal: true,
           },
           k,
+          loadedNodeDefs,
         )
       }
       const subgraphs = await api.getGlobalSubgraphs()
@@ -410,6 +420,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       loadInstalledBlueprints(),
       loadUserBlueprints(),
     ])
+    nodeDefStore.registerBlueprintNodeDefs(loadedNodeDefs)
     const settled = results.flatMap((result) =>
       result.status === 'fulfilled' ? result.value : [result],
     )
@@ -431,6 +442,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     workflow: LoadedComfyWorkflow,
     overrides: Partial<ComfyNodeDefV1> = {},
     name: string = workflow.filename,
+    pending?: ComfyNodeDefImpl[],
   ) {
     const subgraphNode = workflow.changeTracker.initialState.nodes[0]
     subgraphNode.inputs ??= []
@@ -468,9 +480,9 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       essentials_category: subgraphDefEssentialsCategory,
       ...overrides,
     }
-    nodeDefStore.registerBlueprintNodeDef(
-      new ComfyNodeDefImpl(nodedefv1, { validateInputs: true }),
-    )
+    const nodeDef = new ComfyNodeDefImpl(nodedefv1, { validateInputs: true })
+    if (pending) pending.push(nodeDef)
+    else nodeDefStore.registerBlueprintNodeDef(nodeDef)
     subgraphCache[name] = workflow
   }
   async function publishSubgraph(providedName?: string) {
