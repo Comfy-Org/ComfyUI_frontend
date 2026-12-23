@@ -3,7 +3,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -30,8 +30,13 @@ import { testI18n } from '@/utils/__tests__/testI18n'
 
 import AgentEditsOverlay from './AgentEditsOverlay.vue'
 
+const GLOW = 'agent-highlight-glow'
 const VIEW = [0, 0, 1000, 800] as const
-const agent = { name: 'Comfy Agent', icon: 'icon-[lucide--astroid]' }
+const agent = {
+  name: 'Comfy Agent',
+  icon: 'icon-[lucide--astroid]',
+  color: { cursor: 'white', label: 'black' },
+}
 
 vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({
@@ -99,11 +104,25 @@ function setup(graph: LGraph = createTestRootGraph()) {
     store.recordEdits({ agent, rootGraphId: toRootGraphId(graph.id), nodes })
     await nextTick()
   }
+  /** Lets the cursor finish its trip. */
+  async function arrive() {
+    await vi.advanceTimersByTimeAsync(1500)
+    await frame()
+  }
   async function finishTurn() {
     store.finishTurn()
     await vi.advanceTimersByTimeAsync(1000)
   }
-  return { graph, canvas, store, frame, settleView, edit, finishTurn }
+  return {
+    graph,
+    canvas,
+    store,
+    frame,
+    settleView,
+    edit,
+    arrive,
+    finishTurn,
+  }
 }
 
 function at(id: number, subgraph: Subgraph | null = null): NodeLocatorId {
@@ -125,17 +144,29 @@ function expectOutlinesOn(canvas: LGraphCanvas, ...nodes: LGraphNode[]) {
   })
 }
 
-function expectBadgeOn(canvas: LGraphCanvas, node: LGraphNode) {
-  const [x, y] = node.boundingRect
+/** The tip rests 8px inside the node's bottom-right corner, less on a small node. */
+function expectCursorOn(canvas: LGraphCanvas, node: LGraphNode) {
+  const [x, y, width, height] = node.boundingRect
   const { offset, scale } = canvas.ds
-  expect(screen.getByTestId('agent-edit-badge')).toHaveStyle({
-    left: `${(x + offset[0]) * scale - 4}px`,
-    top: `${(y + offset[1]) * scale - 10}px`,
-  })
+  const overlap = 8 * Math.min(1, scale)
+  const tip = cursorTip()
+  expect(tip?.x).toBeCloseTo((x + width + offset[0]) * scale - overlap)
+  expect(tip?.y).toBeCloseTo((y + height + offset[1]) * scale - overlap)
+}
+
+function cursorTip() {
+  const pointer = screen.queryByTestId('agent-cursor-pointer')
+  if (!pointer) return null
+  const [x, y] = pointer.style.transform.match(/-?[\d.]+/g)!.map(Number)
+  return { x, y }
 }
 
 const banner = () => screen.queryByTestId('agent-edits-banner')
 const outline = () => screen.queryByTestId('agent-highlight-outline')
+const outlineCount = () =>
+  screen.queryAllByTestId('agent-highlight-outline').length
+const cursor = () => screen.queryByTestId('agent-cursor')
+const glowing = () => screen.queryAllByTestId(GLOW).length
 
 describe('AgentEditsOverlay', () => {
   beforeEach(() => {
@@ -157,9 +188,7 @@ describe('AgentEditsOverlay', () => {
 
     await edit(at(1))
     expectOutlinesOn(canvas, first)
-    expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
-      'Comfy Agent',
-    )
+    expect(screen.getByTestId('agent-cursor')).toHaveTextContent('Comfy Agent')
 
     await vi.advanceTimersByTimeAsync(60_000)
     expectOutlinesOn(canvas, first)
@@ -169,87 +198,150 @@ describe('AgentEditsOverlay', () => {
     expect(banner()).toBeNull()
   })
 
-  it('outlines every node of an update together, with one badge on the top-left node', async () => {
-    const { graph, canvas, edit, settleView } = setup()
-    const nodes = [1, 2, 3].map((id) => addNode(graph, id, [id * 220, 300]))
+  it('outlines every node of an update at once, then takes the cursor through them in reading order', async () => {
+    const { graph, canvas, edit, frame, arrive } = setup()
+    const below = addNode(graph, 1, [220, 500])
+    const right = addNode(graph, 2, [500, 220])
+    const left = addNode(graph, 3, [220, 200])
 
-    await edit(at(1), at(2))
-    await settleView()
-    expectOutlinesOn(canvas, nodes[0], nodes[1])
-    expectBadgeOn(canvas, nodes[0])
+    await edit(at(1), at(2), at(3))
+    expectOutlinesOn(canvas, below, right, left)
+    expectCursorOn(canvas, left)
+    expect(glowing()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(600)
+    await frame()
+    const [belowOutline, rightOutline] = screen.getAllByTestId(
+      'agent-highlight-outline',
+    )
+    expect(within(belowOutline).queryByTestId(GLOW)).toBeNull()
+    expect(within(rightOutline).getByTestId(GLOW)).toBeInTheDocument()
+
+    await arrive()
+    expectCursorOn(canvas, below)
+    expect(glowing()).toBe(3)
     expect(banner()).toBeNull()
-
-    await edit(at(3))
-    expectOutlinesOn(canvas, nodes[2])
-    expectBadgeOn(canvas, nodes[2])
   })
 
-  describe('badge', () => {
-    it.for([
-      { name: 'the nearest to the corner', second: [600, 250], order: [1, 2] },
-      { name: 'the same one in any order', second: [600, 250], order: [2, 1] },
-      { name: 'the lower id on a tie', second: [200, 300], order: [2, 1] },
-    ] as const)('picks $name', async ({ second, order }) => {
-      const { graph, canvas, edit } = setup()
-      const first = addNode(graph, 1, [200, 300])
-      addNode(graph, 2, [...second])
+  describe('cursor', () => {
+    it('glides on from where it is when a new update arrives mid-trip', async () => {
+      const { graph, canvas, edit, frame, arrive } = setup()
+      addNode(graph, 1, [100, 200])
+      addNode(graph, 2, [500, 200])
+      const next = addNode(graph, 3, [300, 500])
+      await edit(at(1), at(2))
+      await vi.advanceTimersByTimeAsync(225)
+      await frame()
+      const midway = cursorTip()
+      expect(midway?.x).toBeGreaterThan(292)
+      expect(midway?.x).toBeLessThan(692)
 
-      await edit(...order.map((id) => at(id)))
-
-      expectBadgeOn(canvas, first)
+      await edit(at(3))
+      expect(cursorTip()).toEqual(midway)
+      await arrive()
+      expectCursorOn(canvas, next)
     })
 
-    it('stays on its node while the view moves, then picks again once that node has left', async () => {
-      const { graph, canvas, edit, frame, settleView } = setup()
-      const left = addNode(graph, 1, [100, 500])
-      const right = addNode(graph, 2, [500, 200])
+    it('visits at most four nodes of a large update and rests on the last', async () => {
+      const { graph, canvas, edit, arrive } = setup()
+      const nodes = [1, 2, 3, 4, 5, 6, 7].map((id) =>
+        addNode(graph, id, [id * 100, 300]),
+      )
+      await edit(...nodes.map((_, index) => at(index + 1)))
+      expect(outlineCount()).toBe(7)
+
+      await arrive()
+      expect(glowing()).toBe(4)
+      expectCursorOn(canvas, nodes[6])
+    })
+
+    it('brightens the outline again when the same node is edited again', async () => {
+      const { graph, edit, arrive } = setup()
+      addNode(graph, 1, [200, 300])
+      await edit(at(1))
+      const [first] = screen.getAllByTestId(GLOW)
+
+      await edit(at(1))
+      await arrive()
+
+      const [second] = screen.getAllByTestId(GLOW)
+      expect(second).not.toBe(first)
+    })
+
+    it('appears on the last node without gliding or brightening when animations are off', async () => {
+      const { graph, canvas, edit } = setup()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      addNode(graph, 1, [200, 300])
+      const last = addNode(graph, 2, [600, 300])
+
       await edit(at(1), at(2))
-      expectBadgeOn(canvas, left)
+
+      expectCursorOn(canvas, last)
+      expect(glowing()).toBe(0)
+    })
+
+    it('stays on its node while the view moves, then goes to one in view once that node has left', async () => {
+      const { graph, canvas, edit, frame, arrive } = setup()
+      const left = addNode(graph, 1, [100, 200])
+      const right = addNode(graph, 2, [600, 200])
+      await edit(at(1), at(2))
+      await arrive()
 
       canvas.ds.offset = [0, 200]
-      await settleView()
-      expectBadgeOn(canvas, left)
-      canvas.ds.offset = [0, -100]
-      await settleView()
-      expectBadgeOn(canvas, left)
-
-      canvas.ds.offset = [-400, 0]
       await frame()
-      expect(screen.queryByTestId('agent-edit-badge')).toBeNull()
-      await settleView()
-      expectBadgeOn(canvas, right)
+      expectCursorOn(canvas, right)
+
+      canvas.ds.offset = [500, 0]
+      await frame()
+      expect(cursor()).toBeNull()
+      await arrive()
+      await arrive()
+      expectCursorOn(canvas, left)
 
       canvas.ds.offset = [0, 0]
-      await settleView()
-      expectBadgeOn(canvas, right)
+      await arrive()
+      expectCursorOn(canvas, left)
     })
 
-    it('moves on when its node is deleted, or when a new update arrives', async () => {
-      const { graph, canvas, edit, settleView } = setup()
-      const nodes = [1, 2, 3].map((id) => addNode(graph, id, [id * 220, 300]))
-      await edit(at(1), at(2), at(3))
+    it('moves on when its node is deleted', async () => {
+      const { graph, canvas, edit, arrive } = setup()
+      const first = addNode(graph, 1, [200, 300])
+      const second = addNode(graph, 2, [500, 300])
+      await edit(at(1), at(2))
+      await arrive()
 
-      graph.remove(nodes[0])
-      await settleView()
-      expectBadgeOn(canvas, nodes[1])
-
-      addNode(graph, 4, [100, 300])
-      await edit(at(3), at(4))
-      expectBadgeOn(canvas, graph.getNodeById(toNodeId(4))!)
+      graph.remove(second)
+      await arrive()
+      await arrive()
+      expectCursorOn(canvas, first)
     })
 
-    it('waits until every new node is drawn before choosing', async () => {
+    it('stays where it is while an update of only new nodes is being drawn', async () => {
+      const { graph, canvas, edit } = setup()
+      const shown = addNode(graph, 1, [200, 300])
+      await edit(at(1))
+      const fresh = new LGraphNode('Fresh')
+      fresh.id = toNodeId(2)
+      graph.add(fresh)
+
+      await edit(at(2))
+
+      expect(outline()).toBeNull()
+      expectCursorOn(canvas, shown)
+    })
+
+    it('waits until every new node is drawn before setting off', async () => {
       const { graph, canvas, edit, frame } = setup()
       addNode(graph, 1, [600, 300])
       const fresh = new LGraphNode('Fresh')
       fresh.id = toNodeId(2)
       graph.add(fresh)
       await edit(at(1), at(2))
-      expect(screen.queryByTestId('agent-edit-badge')).toBeNull()
+      expect(cursor()).toBeNull()
 
       place(fresh, [200, 300])
       await frame()
-      expectBadgeOn(canvas, fresh)
+      expectCursorOn(canvas, fresh)
     })
   })
 
@@ -285,7 +377,7 @@ describe('AgentEditsOverlay', () => {
     expect(outline()).toBeNull()
   })
 
-  it('follows the canvas and drops the badge below half zoom', async () => {
+  it('follows the canvas at any zoom', async () => {
     const { graph, canvas, edit, frame } = setup()
     const node = addNode(graph, 1, [300, 300])
     await edit(at(1))
@@ -294,12 +386,13 @@ describe('AgentEditsOverlay', () => {
     canvas.ds.offset = [40, 60]
     await frame()
     expectOutlinesOn(canvas, node)
-    expect(screen.getByTestId('agent-edit-badge')).toBeInTheDocument()
+    expectCursorOn(canvas, node)
 
-    canvas.ds.scale = 0.49
+    canvas.ds.scale = 0.2
+    canvas.ds.offset = [400, 600]
     await frame()
     expectOutlinesOn(canvas, node)
-    expect(screen.queryByTestId('agent-edit-badge')).toBeNull()
+    expectCursorOn(canvas, node)
   })
 
   it('removes the outline when the highlighted node is deleted', async () => {
@@ -345,8 +438,8 @@ describe('AgentEditsOverlay', () => {
   })
 
   describe('off-screen edits', () => {
-    it('puts the badge on a node in view and shows no banner when part of an update is off screen', async () => {
-      const { graph, canvas, edit, settleView } = setup()
+    it('keeps the cursor on nodes in view and shows no banner when part of an update is off screen', async () => {
+      const { graph, canvas, edit, settleView, arrive } = setup()
       const near = addNode(graph, 1, [300, 300])
       const far = addNode(graph, 2, [3000, 300])
 
@@ -354,12 +447,13 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       expectOutlinesOn(canvas, near, far)
-      expectBadgeOn(canvas, near)
+      expectCursorOn(canvas, near)
       expect(banner()).toBeNull()
 
       canvas.ds.offset = [-2700, 0]
       await settleView()
-      expectBadgeOn(canvas, far)
+      await arrive()
+      expectCursorOn(canvas, far)
       expect(banner()).toBeNull()
     })
 
@@ -466,7 +560,7 @@ describe('AgentEditsOverlay', () => {
       await edit(at(21, outer))
 
       expectOutlinesOn(canvas, outerHost)
-      expect(screen.getByTestId('agent-edit-badge')).toHaveTextContent(
+      expect(screen.getByTestId('agent-cursor')).toHaveTextContent(
         'Comfy Agent',
       )
     })
@@ -479,7 +573,7 @@ describe('AgentEditsOverlay', () => {
       await edit(at(21, outer), at(1), at(30, inner))
 
       expectOutlinesOn(canvas, loose, outerHost)
-      expectBadgeOn(canvas, outerHost)
+      expectCursorOn(canvas, outerHost)
     })
 
     it('shows no banner while part of the update is inside the open subgraph', async () => {
@@ -493,7 +587,7 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       expectOutlinesOn(canvas, outerNode)
-      expectBadgeOn(canvas, outerNode)
+      expectCursorOn(canvas, outerNode)
       expect(banner()).toBeNull()
     })
 

@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAgentHighlightStore } from './agentHighlightStore'
 
 const rootGraphId = toRootGraphId('graph-1')
-const agent = { name: 'Comfy Agent', icon: 'icon-[lucide--astroid]' }
+const agent = {
+  name: 'Comfy Agent',
+  icon: 'icon-[lucide--astroid]',
+  color: { cursor: 'white', label: 'black' },
+}
 const [first, second] = [1, 2].map((id) =>
   createNodeLocatorId(null, toNodeId(id)),
 )

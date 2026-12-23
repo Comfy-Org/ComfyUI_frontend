@@ -13,9 +13,11 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 
+import type { CursorView } from './agentCursorTrip'
+import { createAgentCursor } from './agentCursorTrip'
 import type { ScreenRect } from './agentEditGeometry'
 import {
-  distanceToTopLeft,
+  areasAround,
   framingFor,
   insideChrome,
   isInView,
@@ -39,18 +41,14 @@ interface DrawnEdit extends LocatedEdit {
   rect: ScreenRect
 }
 
-interface BadgeHolder {
-  update: AgentEditRun['latestNodes']
-  graph: LGraph
-  nodeId: NodeId | null
-}
-
 interface HighlightView {
   highlight: {
     agent: AgentEditRun['agent']
     scale: number
     outlines: DrawnEdit[]
-    badge: { rect: ScreenRect; visible: ScreenRect } | null
+    cursor: CursorView | null
+    /** The parts of the canvas where the cursor is not covered. */
+    openAreas: ScreenRect[]
   } | null
   banner: {
     agent: AgentEditRun['agent']
@@ -76,9 +74,13 @@ export function useAgentHighlight() {
     return isFollowing && run?.rootGraphId === rootGraphId ? run : null
   })
 
-  let chrome: { measuredAt: number; visible: ScreenRect } | null = null
+  let chrome: {
+    measuredAt: number
+    visible: ScreenRect
+    openAreas: ScreenRect[]
+  } | null = null
   let lastCamera = ''
-  let badgeHolder: BadgeHolder | null = null
+  const cursor = createAgentCursor()
   const viewSettling = useTimeoutFn(
     () => {
       chrome = null
@@ -88,14 +90,13 @@ export function useAgentHighlight() {
     { immediate: false },
   )
 
-  function visibleArea(canvas: LGraphCanvas): ScreenRect {
+  function measureChrome(canvas: LGraphCanvas) {
     const now = performance.now()
-    if (!chrome || now - chrome.measuredAt > CHROME_MAX_AGE_MS)
-      chrome = {
-        measuredAt: now,
-        visible: insideChrome(uncoveredViewport(canvas)),
-      }
-    return chrome.visible
+    if (chrome && now - chrome.measuredAt <= CHROME_MAX_AGE_MS) return chrome
+    const visible = insideChrome(uncoveredViewport(canvas))
+    const openAreas = areasAround(visible, minimapRect(canvas))
+    chrome = { measuredAt: now, visible, openAreas }
+    return chrome
   }
 
   function trackCamera({ ds }: LGraphCanvas): void {
@@ -110,6 +111,7 @@ export function useAgentHighlight() {
     const graph = canvasStore.currentGraph
     const run = shownRun.value
     if (!canvas || !graph || !run || canvas.graph !== graph) {
+      cursor.clear()
       view.value = NOTHING_SHOWN
       return
     }
@@ -154,42 +156,24 @@ export function useAgentHighlight() {
     edits: LocatedEdit[],
   ): HighlightView['highlight'] {
     const outlines = edits.filter(isDrawn)
-    const badged = edits.some(isWaitingForDraw)
-      ? undefined
-      : badgedEdit(canvas, graph, run, outlines)
-    if (outlines.length === 0) return null
+    const cursorView = cursor.advance({
+      now: performance.now(),
+      graph,
+      camera: canvas.ds,
+      update: run.latestNodes,
+      nodes: outlines.filter(({ place }) => place === 'inView'),
+      isWaitingForDraw: edits.some(isWaitingForDraw),
+      isViewMoving: viewSettling.isPending.value,
+      animates: animates(),
+    })
+    if (outlines.length === 0 && !cursorView?.tip) return null
     return {
       agent: run.agent,
       scale: canvas.ds.scale,
       outlines,
-      badge: badged
-        ? { rect: badged.rect, visible: visibleArea(canvas) }
-        : null,
+      cursor: cursorView,
+      openAreas: measureChrome(canvas).openAreas,
     }
-  }
-
-  /** The top-left node in view, kept until it leaves view or another update arrives. */
-  function badgedEdit(
-    canvas: LGraphCanvas,
-    graph: LGraph,
-    { latestNodes: update }: AgentEditRun,
-    outlines: DrawnEdit[],
-  ): DrawnEdit | undefined {
-    const inView = outlines.filter(({ place }) => place === 'inView')
-    if (badgeHolder?.update === update) {
-      const held = heldEdit(graph, inView)
-      if (held || viewSettling.isPending.value) return held
-    }
-
-    const next = topLeftOf(inView, visibleArea(canvas))
-    badgeHolder = { update, graph, nodeId: next?.nodeId ?? null }
-    return next
-  }
-
-  function heldEdit(graph: LGraph, inView: DrawnEdit[]): DrawnEdit | undefined {
-    if (badgeHolder?.graph !== graph) return undefined
-    const { nodeId } = badgeHolder
-    return inView.find((edit) => edit.nodeId === nodeId)
   }
 
   /** Where the latest update shows in `graph`, one entry per node drawn there, the last edit last. */
@@ -217,7 +201,9 @@ export function useAgentHighlight() {
     if (!node || node.boundingRect[2] <= 0)
       return { nodeId, place: 'inView', rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
-    const place = isInView(rect, visibleArea(canvas)) ? 'inView' : 'offScreen'
+    const place = isInView(rect, measureChrome(canvas).visible)
+      ? 'inView'
+      : 'offScreen'
     return { nodeId, place, rect }
   }
 
@@ -242,15 +228,19 @@ export function useAgentHighlight() {
       target,
       visibleCanvasViewport(canvas),
     )
-    if (
-      motionPreference.value === 'reduce' ||
-      settingStore.get('Comfy.Appearance.DisableAnimations')
-    ) {
+    if (animates()) {
+      canvas.animateToBounds(bounds, framing)
+    } else {
       canvas.ds.fitToBounds(bounds, framing)
       canvas.setDirty(true, true)
-    } else {
-      canvas.animateToBounds(bounds, framing)
     }
+  }
+
+  function animates(): boolean {
+    return (
+      motionPreference.value !== 'reduce' &&
+      !settingStore.get('Comfy.Appearance.DisableAnimations')
+    )
   }
 
   watch(
@@ -269,7 +259,7 @@ export function useAgentHighlight() {
     { immediate: true },
   )
 
-  return { view, goToEdits, dismiss: store.dismiss }
+  return { view, animates, goToEdits, dismiss: store.dismiss }
 }
 
 /** The visible viewport without the parts under the icon sidebar or the bottom panel. */
@@ -288,6 +278,20 @@ function uncoveredViewport(canvas: LGraphCanvas): ReadOnlyRect {
   return [left, y, Math.max(0, right - left), Math.max(0, bottom - y)]
 }
 
+function minimapRect(canvas: LGraphCanvas): ScreenRect | null {
+  const minimap = document
+    .querySelector('[data-testid="minimap-container"]')
+    ?.getBoundingClientRect()
+  if (!minimap?.width) return null
+  const element = canvas.canvas.getBoundingClientRect()
+  return {
+    x: minimap.x - element.x,
+    y: minimap.y - element.y,
+    width: minimap.width,
+    height: minimap.height,
+  }
+}
+
 function isDrawn(edit: LocatedEdit): edit is DrawnEdit {
   return edit.nodeId !== null && edit.rect !== null
 }
@@ -299,19 +303,6 @@ function isWaitingForDraw(edit: LocatedEdit): boolean {
 function overallPlace(edits: LocatedEdit[]): EditPlace {
   const isAnyInView = edits.some(({ place }) => place === 'inView')
   return isAnyInView ? 'inView' : (edits.at(-1)?.place ?? 'inView')
-}
-
-function topLeftOf(
-  edits: DrawnEdit[],
-  visible: ScreenRect,
-): DrawnEdit | undefined {
-  return edits
-    .map((edit) => ({ edit, distance: distanceToTopLeft(edit.rect, visible) }))
-    .sort(
-      (a, b) =>
-        a.distance - b.distance ||
-        String(a.edit.nodeId).localeCompare(String(b.edit.nodeId)),
-    )[0]?.edit
 }
 
 function editedNodes(graph: LGraph, nodes: AgentEditRun['nodes']) {

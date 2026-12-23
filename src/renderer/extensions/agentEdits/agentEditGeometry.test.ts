@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest'
 
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 
-import { framingFor, isInView } from './agentEditGeometry'
+import {
+  areasAround,
+  framingFor,
+  inReadingOrder,
+  isInView,
+  placeCursor,
+} from './agentEditGeometry'
 
 const view = { x: 100, y: 100, width: 800, height: 600 }
 
@@ -49,5 +55,63 @@ describe(framingFor, () => {
   it('keeps the target centered', () => {
     const { bounds } = framingFor([3000, 300, 200, 100], viewport)
     expect(bounds).toEqual([2725, 50, 750, 600])
+  })
+})
+
+describe(inReadingOrder, () => {
+  it('reads rows from the top, each from the left, allowing for uneven tops', () => {
+    const items = [
+      { name: 'lower', rect: box(0, 260) },
+      { name: 'right', rect: box(500, 100) },
+      { name: 'left', rect: box(0, 130) },
+    ]
+    expect(inReadingOrder(items).map(({ name }) => name)).toEqual([
+      'left',
+      'right',
+      'lower',
+    ])
+  })
+})
+
+describe(placeCursor, () => {
+  const label = { width: 110, height: 26 }
+  const minimap = box(700, 500)
+  const areas = areasAround(view, minimap)
+
+  it.for([
+    {
+      name: 'leaves it alone in the open',
+      tip: { x: 300, y: 300 },
+      pointer: { x: 300, y: 300 },
+      labelX: 316,
+    },
+    {
+      name: 'slides only the label at the right edge',
+      tip: { x: 860, y: 300 },
+      pointer: { x: 860, y: 300 },
+      labelX: 790,
+    },
+    {
+      name: 'moves above the minimap',
+      tip: { x: 760, y: 480 },
+      pointer: { x: 760, y: 455 },
+      labelX: 776,
+    },
+    {
+      name: 'moves beside the minimap when that is closer',
+      tip: { x: 690, y: 640 },
+      pointer: { x: 676, y: 640 },
+      labelX: 590,
+    },
+    {
+      name: 'moves up from the bottom edge',
+      tip: { x: 300, y: 900 },
+      pointer: { x: 300, y: 655 },
+      labelX: 316,
+    },
+  ])('$name', ({ tip, pointer, labelX }) => {
+    const place = placeCursor(tip, label, areas)
+    expect(place.pointer).toEqual(pointer)
+    expect(place.label.x).toBe(labelX)
   })
 })

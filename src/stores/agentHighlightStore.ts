@@ -6,9 +6,11 @@ import { ref, shallowRef } from 'vue'
 
 const TURN_SETTLE_MS = 1000
 
-interface EditingAgent {
+export interface EditingAgent {
   name: string
   icon: string
+  /** CSS colors of the agent's cursor and of the text on its label. */
+  color: { cursor: string; label: string }
   /** Ends the run this long after its last edit, for agents that report no turn end. */
   holdMs?: number
 }

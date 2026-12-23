@@ -189,14 +189,12 @@ test.describe(
         socket.send(addSourceNode(host, IN_VIEW))
 
         await expectOutlineOn(page, SOURCE_ID)
-        await expect(page.getByTestId('agent-edit-badge')).toHaveText(
-          'Comfy Agent',
-        )
+        await expect(page.getByTestId('agent-cursor')).toHaveText('Comfy Agent')
         await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
       })
     }
 
-    test('outlines every node of one update, with a single badge', async ({
+    test('outlines every node of one update, with a single cursor', async ({
       page,
     }) => {
       const { host, socket } = await openWorkflow(page)
@@ -214,39 +212,41 @@ test.describe(
       await expect(page.getByTestId('agent-highlight-outline')).toHaveCount(2)
       await expectOutlineOn(page, HOST_ID)
       await expectOutlineOn(page, SOURCE_ID)
-      const badge = page.getByTestId('agent-edit-badge')
-      await expect(badge).toHaveCount(1)
+      await expect(page.getByTestId('agent-cursor')).toHaveCount(1)
       await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
     })
 
-    for (const corner of ['left', 'right'] as const) {
-      test(`the badge is not covered or cut off at the top ${corner}`, async ({
-        page,
-      }) => {
-        const { host, socket } = await openWorkflow(page)
-        socket.send(addSourceNode(host, IN_VIEW))
-        await expectOutlineOn(page, SOURCE_ID)
+    test('the cursor stays clear of the panels near the bottom right', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+      socket.send(addSourceNode(host, IN_VIEW))
+      await expectOutlineOn(page, SOURCE_ID)
 
-        const topBar = (await page.getByTestId('queue-button').boundingBox())!
-        const openCanvas = (await page
-          .locator('.graph-canvas-panel')
-          .boundingBox())!
-        const barBottom = topBar.y + topBar.height
-        const canvasRight = openCanvas.x + openCanvas.width
-        const nodeX = { left: openCanvas.x - 30, right: canvasRight - 110 }
-        await moveNodeTo(page, SOURCE_ID, {
-          x: nodeX[corner],
-          y: barBottom - 10,
-        })
-
-        const badge = page.getByTestId('agent-edit-badge')
-        await expect(badge).toBeVisible()
-        const { x, y, width } = (await badge.boundingBox())!
-        expect(y).toBeGreaterThanOrEqual(barBottom)
-        expect(x).toBeGreaterThanOrEqual(openCanvas.x)
-        expect(x + width).toBeLessThanOrEqual(canvasRight)
+      const toolbar = (await page
+        .getByTestId('zoom-controls-button')
+        .boundingBox())!
+      const openCanvas = (await page
+        .locator('.graph-canvas-panel')
+        .boundingBox())!
+      const canvasRight = openCanvas.x + openCanvas.width
+      await moveNodeTo(page, SOURCE_ID, {
+        x: canvasRight - 150,
+        y: toolbar.y - 100,
       })
-    }
+
+      const [pointer, label] = await Promise.all(
+        ['agent-cursor-pointer', 'agent-cursor-label'].map((part) =>
+          page.getByTestId(part).boundingBox(),
+        ),
+      )
+      const right = Math.max(
+        pointer!.x + pointer!.width,
+        label!.x + label!.width,
+      )
+      expect(right).toBeLessThanOrEqual(canvasRight)
+      expect(label!.y + label!.height).toBeLessThanOrEqual(toolbar.y)
+    })
 
     test('marks the subgraph node, then the edited node once inside it', async ({
       page,

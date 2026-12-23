@@ -136,7 +136,14 @@ export function useAgentDocumentSync({
         )
           return
         agentHighlight.recordEdits({
-          agent: { name: t('agent.title'), icon: 'icon-[lucide--astroid]' },
+          agent: {
+            name: t('agent.title'),
+            icon: 'icon-[lucide--astroid]',
+            color: {
+              cursor: 'var(--color-white)',
+              label: 'var(--color-charcoal-800)',
+            },
+          },
           rootGraphId: toRootGraphId(rootGraph.id),
           nodes,
         })
