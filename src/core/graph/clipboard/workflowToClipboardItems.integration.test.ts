@@ -1,21 +1,21 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ClipboardItems,
+  ISerialisedNode,
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import type {
-  ClipboardItems,
-  ISerialisedNode,
-  SerialisableGraph
-} from '@comfyorg/graph-model/serialisation'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -25,9 +25,31 @@ vi.mock(import('@/services/litegraphService'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 describe('workflow clipboard insertion', () => {
-  it.for(['root', 'interior'])(
-    'refuses a stale legacy type in the %s before inserting any clipboard item',
-    (location) => {
+  it.for([
+    {
+      location: 'root',
+      setup: (nodeType: string, legacy: ISerialisedNode): ClipboardItems => ({
+        nodes: [serializedNode(1, nodeType, [10, 20]), legacy],
+      }),
+    },
+    {
+      location: 'interior',
+      setup: (nodeType: string, legacy: ISerialisedNode): ClipboardItems => ({
+        nodes: [serializedNode(1, nodeType, [10, 20])],
+        subgraphs: [
+          {
+            ...workflow(nodeType),
+            name: 'Legacy interior',
+            inputNode: { id: -10, bounding: [0, 0, 75, 100] },
+            outputNode: { id: -20, bounding: [700, 0, 75, 100] },
+            nodes: [legacy],
+          },
+        ],
+      }),
+    },
+  ])(
+    'refuses a stale legacy type in the $location before inserting any clipboard item',
+    ({ setup }) => {
       const nodeType = 'test/stale-legacy-paste'
       LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
       const graph = new LGraph()
@@ -38,20 +60,7 @@ describe('workflow clipboard insertion', () => {
       canvas.selectItems([retained])
       const before = graph.serialize()
       const legacy = serializedNode(2, 'workflow>Unavailable', [210, 20])
-      const items: ClipboardItems = {
-        nodes: [serializedNode(1, nodeType, [10, 20])]
-      }
-      if (location === 'root') items.nodes?.push(legacy)
-      else
-        items.subgraphs = [
-          {
-            ...workflow(nodeType),
-            name: 'Legacy interior',
-            inputNode: { id: -10, bounding: [0, 0, 75, 100] },
-            outputNode: { id: -20, bounding: [700, 0, 75, 100] },
-            nodes: [legacy]
-          }
-        ]
+      const items = setup(nodeType, legacy)
 
       const result = canvas._deserializeItems(items, {})
 
@@ -60,16 +69,16 @@ describe('workflow clipboard insertion', () => {
       expect([...canvas.selectedItems]).toEqual([retained])
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'graph',
-        errorType: 'failure_pasting_legacy_group'
+        errorType: 'failure_pasting_legacy_group',
       })
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
           title:
-            'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
-        })
+            'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.',
+        }),
       ])
-    }
+    },
   )
 
   it('pastes reroutes at their source-relative position', () => {
@@ -109,7 +118,7 @@ describe('workflow clipboard insertion', () => {
         _type: ISlotType,
         _slot: number,
         _connected: boolean,
-        link?: LLink | null
+        link?: LLink | null,
       ): void {
         resolvedLinks.push(link)
       }
@@ -155,7 +164,7 @@ describe('workflow clipboard insertion', () => {
 
     const graph = new LGraph()
     createCanvas(graph)._deserializeItems(reorderedInputsWorkflow(nodeType), {
-      position: [100, 100]
+      position: [100, 100],
     })
 
     const target = graph.nodes.find((node) => node.title === 'Target')!
@@ -174,7 +183,7 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
       lastGroupId: 0,
       lastNodeId: 2,
       lastLinkId: 1,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     nodes: [
       {
@@ -182,17 +191,17 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
         title: 'Source',
         inputs: [
           { name: 'clip', type: '*', link: null },
-          { name: 'model', type: '*', link: null }
-        ]
+          { name: 'model', type: '*', link: null },
+        ],
       },
       {
         ...serializedNode(2, nodeType, [210, 10]),
         title: 'Target',
         inputs: [
           { name: 'clip', type: '*', link: 1 },
-          { name: 'model', type: '*', link: null }
-        ]
-      }
+          { name: 'model', type: '*', link: null },
+        ],
+      },
     ],
     links: [
       {
@@ -201,9 +210,9 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
         origin_slot: 0,
         target_id: 2,
         target_slot: 0,
-        type: '*'
-      }
-    ]
+        type: '*',
+      },
+    ],
   })
   assert.isDefined(items)
   return items
@@ -218,11 +227,11 @@ function workflow(nodeType: string): SerialisableGraph {
       lastGroupId: 0,
       lastNodeId: 2,
       lastLinkId: 1,
-      lastRerouteId: 1
+      lastRerouteId: 1,
     },
     nodes: [
       serializedNode(1, nodeType, [10, 10]),
-      serializedNode(2, nodeType, [210, 10])
+      serializedNode(2, nodeType, [210, 10]),
     ],
     links: [
       {
@@ -232,17 +241,17 @@ function workflow(nodeType: string): SerialisableGraph {
         target_id: 2,
         target_slot: 0,
         type: '*',
-        parentId: 1
-      }
+        parentId: 1,
+      },
     ],
-    reroutes: [{ id: 1, pos: [110, 50], linkIds: [1] }]
+    reroutes: [{ id: 1, pos: [110, 50], linkIds: [1] }],
   }
 }
 
 function serializedNode(
   id: number,
   type: string,
-  pos: [number, number]
+  pos: [number, number],
 ): ISerialisedNode {
   return {
     id,
@@ -254,7 +263,7 @@ function serializedNode(
     mode: 0,
     inputs: [{ name: 'input', type: '*', link: id === 2 ? 1 : null }],
     outputs: [{ name: 'output', type: '*', links: id === 1 ? [1] : [] }],
-    properties: {}
+    properties: {},
   }
 }
 

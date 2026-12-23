@@ -1,24 +1,6 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { customWidgetsExtension } from '@/extensions/core/customWidgets'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
-import { ComfyApp, app as singletonApp } from './app'
-import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
-import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import {
-  startDesktopHostSession,
-  stopDesktopHostSession
-} from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
   afterEach,
   assert,
@@ -27,21 +9,64 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, markRaw, nextTick, ref } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession,
+} from '@/platform/auth/desktopHost/desktopHostSession'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+
+import { ComfyApp, app as singletonApp } from './app'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
-import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
 import type { CurveData } from '@comfyorg/graph-model/curve'
-import type { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
+
+import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { t } from '@/i18n'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
@@ -50,115 +75,98 @@ import {
   LGraphEventMode,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON
-} from '@comfyorg/graph-model/workflowSchema'
 import {
-  ComfyWorkflow,
-  useWorkflowStore
-} from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import * as distribution from '@/platform/distribution/types'
+import type { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import {
+  projectChangedAbort,
+  setSelectedProjectId,
+} from '@/platform/remote/ingest/selectedProject'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
+import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
-  createTestCanvas,
-  createMockCanvasRenderingContext2D,
-  createTestCanvasElement,
-  createTestDragAndScale,
-  setCanvasVisible
-} from '@/utils/__tests__/canvasTestUtils'
+  ComfyWorkflow,
+  useWorkflowStore,
+} from '@/platform/workflow/management/stores/workflowStore'
+import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
+import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
+import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
+import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
+import { runMissingModelPipeline } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import type { NodeError } from '@comfyorg/api-client/types'
-import * as litegraphUtil from '@/utils/litegraphUtil'
-import { createNode } from '@/utils/createNode'
-import { executeWidgetsCallback } from '@/utils/litegraphUtil'
-import { graphToPrompt } from '@/utils/executionUtil'
-import { applyTextReplacements } from '@/utils/searchAndReplace'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
   pasteAudioNodes,
   pasteImageNode,
   pasteImageNodes,
   pasteVideoNode,
-  pasteVideoNodes
+  pasteVideoNodes,
 } from '@/renderer/core/clipboard/mediaClipboard'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { runMissingModelPipeline } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
-import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
-import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
-import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import * as distribution from '@/platform/distribution/types'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 import { useApp as useAppInstance } from '@/scripts/appInstance'
 import { useApp } from '@/scripts/appRegistry'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import {
-  projectChangedAbort,
-  setSelectedProjectId
-} from '@/platform/remote/ingest/selectedProject'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphData,
-  createTestSubgraphNode
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import type { importA1111 } from './pnginfo'
+import {
+  createTestCanvas,
+  createMockCanvasRenderingContext2D,
+  createTestCanvasElement,
+  createTestDragAndScale,
+  setCanvasVisible,
+} from '@/utils/__tests__/canvasTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { createNode } from '@/utils/createNode'
+import { graphToPrompt } from '@/utils/executionUtil'
+import * as litegraphUtil from '@/utils/litegraphUtil'
+import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
+
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import type { importA1111 } from './pnginfo'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -171,12 +179,12 @@ const {
   mockRefreshMissingModelPipeline,
   mockImportA1111,
   mockWorkflowService,
-  mockValidateWorkflow
+  mockValidateWorkflow,
 } = vi.hoisted(() => ({
   mockExtensionService: {
     invokeExtensions: vi.fn(),
     invokeExtensionsAsync: vi.fn(),
-    invokeNodeCreated: vi.fn()
+    invokeNodeCreated: vi.fn(),
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
@@ -184,14 +192,15 @@ const {
     beforeLoadNewGraph: vi.fn<WorkflowService['beforeLoadNewGraph']>(),
     afterLoadNewGraph: vi.fn<WorkflowService['afterLoadNewGraph']>(),
     showPendingWarnings: vi.fn<WorkflowService['showPendingWarnings']>(),
-    restoreRetainedWorkflow: vi.fn<WorkflowService['restoreRetainedWorkflow']>()
+    restoreRetainedWorkflow:
+      vi.fn<WorkflowService['restoreRetainedWorkflow']>(),
   },
-  mockValidateWorkflow: vi.fn<WorkflowValidation['validateWorkflow']>()
+  mockValidateWorkflow: vi.fn<WorkflowValidation['validateWorkflow']>(),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock(import('@/platform/distribution/types'), { spy: true })
@@ -201,9 +210,9 @@ vi.mock(
   () => ({
     useWorkflowValidation: () =>
       fromPartial<WorkflowValidation>({
-        validateWorkflow: mockValidateWorkflow
-      })
-  })
+        validateWorkflow: mockValidateWorkflow,
+      }),
+  }),
 )
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
@@ -215,11 +224,11 @@ vi.mock(import('@/renderer/core/clipboard/mediaClipboard'), () => ({
   pasteImageNode: vi.fn(),
   pasteImageNodes: vi.fn(),
   pasteVideoNode: vi.fn(),
-  pasteVideoNodes: vi.fn()
+  pasteVideoNodes: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/metadata/parser'), () => ({
-  getWorkflowDataFromFile: vi.fn()
+  getWorkflowDataFromFile: vi.fn(),
 }))
 
 vi.mock(import('@/platform/assets/integration/assetDrop'), { spy: true })
@@ -229,39 +238,39 @@ vi.mock(import('@/platform/workspace/runNeedsCustomBuild'), { spy: true })
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 vi.mock(import('./pnginfo'), () => ({
-  importA1111: mockImportA1111
+  importA1111: mockImportA1111,
 }))
 
 vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/workflow/core/services/workflowService'), {
-  spy: true
+  spy: true,
 })
 
 vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
   default: fromAny({
-    uploadFile: vi.fn()
-  })
+    uploadFile: vi.fn(),
+  }),
 }))
 
 vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
   isGraphLoadHookOrigin: vi.fn(() => false),
   useExtensionService: vi.fn(() =>
-    fromPartial<ReturnType<typeof useExtensionService>>(mockExtensionService)
-  )
+    fromPartial<ReturnType<typeof useExtensionService>>(mockExtensionService),
+  ),
 }))
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/missingModelPipeline'),
   () => ({
     refreshMissingModelPipeline: mockRefreshMissingModelPipeline,
-    runMissingModelPipeline: vi.fn()
-  })
+    runMissingModelPipeline: vi.fn(),
+  }),
 )
 
 function createMockNode(
-  options: Partial<Record<keyof LGraphNode, unknown>> = {}
+  options: Partial<Record<keyof LGraphNode, unknown>> = {},
 ) {
   return {
     id: 1,
@@ -270,13 +279,13 @@ function createMockNode(
     type: 'LoadImage',
     connect: vi.fn(),
     getBounding: vi.fn(() => new Float64Array([0, 0, 200, 100])),
-    ...options
+    ...options,
   } as LGraphNode
 }
 
 function createMockCanvas(): Partial<LGraphCanvas> {
   const mockGraph: Partial<LGraph> = {
-    change: vi.fn()
+    change: vi.fn(),
   }
 
   return {
@@ -285,7 +294,7 @@ function createMockCanvas(): Partial<LGraphCanvas> {
     selectItems: vi.fn(),
     setDirty: vi.fn(),
     setGraph: vi.fn(),
-    finalizeGhostPlacement: vi.fn()
+    finalizeGhostPlacement: vi.fn(),
   }
 }
 
@@ -301,19 +310,19 @@ async function useRealWorkflowService(): Promise<WorkflowService> {
   vi.mocked(useWorkflowService).mockRestore()
   const real = useWorkflowService()
   vi.mocked(useWorkflowService).mockReturnValue(
-    fromPartial<WorkflowService>(mockWorkflowService)
+    fromPartial<WorkflowService>(mockWorkflowService),
   )
   mockWorkflowService.beforeLoadNewGraph.mockImplementation(
-    real.beforeLoadNewGraph
+    real.beforeLoadNewGraph,
   )
   mockWorkflowService.afterLoadNewGraph.mockImplementation(
-    real.afterLoadNewGraph
+    real.afterLoadNewGraph,
   )
   mockWorkflowService.showPendingWarnings.mockImplementation(
-    real.showPendingWarnings
+    real.showPendingWarnings,
   )
   mockWorkflowService.restoreRetainedWorkflow.mockImplementation(
-    real.restoreRetainedWorkflow
+    real.restoreRetainedWorkflow,
   )
   return real
 }
@@ -354,7 +363,7 @@ function createWorkflowGraphData(): ComfyWorkflowJSON {
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
+    version: 0.4,
   }
 }
 
@@ -364,7 +373,7 @@ describe('ComfyApp', () => {
   it('stacks imported templates vertically without browser storage', () => {
     const canvas = createTestCanvas(
       new LGraph(),
-      createMockCanvasRenderingContext2D()
+      createMockCanvasRenderingContext2D(),
     )
     onTestFinished(() => canvas.unbindEvents())
     app.canvas = canvas
@@ -385,10 +394,10 @@ describe('ComfyApp', () => {
           flags: {},
           order: 0,
           mode: 0,
-          properties: {}
-        }
+          properties: {},
+        },
       ],
-      reroutes: []
+      reroutes: [],
     })
     const blocked = () => {
       throw new DOMException('Storage is blocked', 'SecurityError')
@@ -402,7 +411,7 @@ describe('ComfyApp', () => {
       app.loadTemplateData({ templates: [{ data }, { data }] })
       expect(canvas.graph?.nodes.map((node) => Array.from(node.pos))).toEqual([
         [317, 451],
-        [317, 581]
+        [317, 581],
       ])
     } finally {
       get.mockRestore()
@@ -426,16 +435,16 @@ describe('ComfyApp', () => {
     const data = JSON.stringify({
       nodes: [
         { ...source.serialize(), id: 41 },
-        { ...target.serialize(), id: 87 }
+        { ...target.serialize(), id: 87 },
       ],
-      links: [[0, 0, 1, 0]]
+      links: [[0, 0, 1, 0]],
     })
 
     app.loadTemplateData({ templates: [{ data }] })
 
     expect(graph.nodes.map((node) => Array.from(node.pos))).toEqual([
       [317, 451],
-      [517, 481]
+      [517, 481],
     ])
     expect(graph.nodes[1].getInputNode(0)).toBe(graph.nodes[0])
   })
@@ -460,7 +469,7 @@ describe('ComfyApp', () => {
     vi.mocked(createNode).mockResolvedValue(null)
     vi.mocked(executeWidgetsCallback).mockImplementation(() => {})
     vi.mocked(useWorkflowService).mockReturnValue(
-      fromPartial<WorkflowService>(mockWorkflowService)
+      fromPartial<WorkflowService>(mockWorkflowService),
     )
     mockWorkflowService.beforeLoadNewGraph.mockReturnValue(vi.fn())
     app = new ComfyApp()
@@ -472,29 +481,29 @@ describe('ComfyApp', () => {
     const temporaryWorkflow = new ComfyWorkflow({
       path: 'workflows/temporary.json',
       modified: 0,
-      size: 0
+      size: 0,
     })
     vi.mocked(useWorkflowStore().createNewTemporary).mockReturnValue(
-      temporaryWorkflow
+      temporaryWorkflow,
     )
     vi.mocked(useWorkflowStore().openWorkflow).mockImplementation(
       async (workflow) => {
         useWorkflowStore().activeWorkflow = markLoaded(workflow)
         return markLoaded(workflow)
-      }
+      },
     )
     vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(null)
     Object.assign(useApiKeyAuthStore(), { isAuthenticated: false })
     useAuthStore().currentUser = null
     vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValue(
-      'workspace-token'
+      'workspace-token',
     )
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'workspace-a',
-      workspaceTransitionGeneration: 0
+      workspaceTransitionGeneration: 0,
     })
     vi.mocked(
-      useTeamWorkspaceStore().waitForWorkspaceSwitch
+      useTeamWorkspaceStore().waitForWorkspaceSwitch,
     ).mockResolvedValue()
     mockExtensionService.invokeExtensions.mockReturnValue([])
     mockExtensionService.invokeExtensionsAsync.mockResolvedValue(undefined)
@@ -506,14 +515,14 @@ describe('ComfyApp', () => {
     vi.mocked(useWorkflowStore().getWorkflowByPath).mockReturnValue(null)
     vi.mocked(useWorkflowStore().isActive).mockReturnValue(false)
     vi.mocked(useSubgraphNavigationStore().updateHash).mockResolvedValue(
-      undefined
+      undefined,
     )
     vi.mocked(
-      useSubgraphNavigationStore().saveCurrentViewport
+      useSubgraphNavigationStore().saveCurrentViewport,
     ).mockImplementation(() => {})
     vi.mocked(useSubgraphNavigationStore().exportState).mockReturnValue([])
     vi.mocked(useSubgraphNavigationStore().restoreState).mockImplementation(
-      () => {}
+      () => {},
     )
   })
 
@@ -530,20 +539,20 @@ describe('ComfyApp', () => {
         nodes: [
           {
             ...new LGraphNode('Private client project').serialize(),
-            type: 'workflow>Private client project'
-          }
+            type: 'workflow>Private client project',
+          },
         ],
-        extra: { groupNodes: {} }
+        extra: { groupNodes: {} },
       })
 
       expect(await app.loadGraphData(data, true, false, null)).toBe(false)
 
       expect(console.error).toHaveBeenCalledExactlyOnceWith(
-        new Error('Legacy group migration refused')
+        new Error('Legacy group migration refused'),
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        new Error('Legacy group migration refused')
+        new Error('Legacy group migration refused'),
       )
       expect(showDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -551,10 +560,10 @@ describe('ComfyApp', () => {
           props: expect.objectContaining({
             error: expect.objectContaining({
               exceptionMessage:
-                'Missing or cyclic group: Private client project'
-            })
-          })
-        })
+                'Missing or cyclic group: Private client project',
+            }),
+          }),
+        }),
       )
     })
 
@@ -571,10 +580,10 @@ describe('ComfyApp', () => {
           groupNodes: {
             Unavailable: {
               nodes: [{ ...retained.serialize(), type: 'MissingCustomNode' }],
-              links: []
-            }
-          }
-        }
+              links: [],
+            },
+          },
+        },
       })
 
       expect(await app.loadGraphData(data, true, false, null)).toBe(false)
@@ -590,14 +599,14 @@ describe('ComfyApp', () => {
         name: 'keeps invalid combo values',
         resetInvalidValues: false,
         loadInput: (workflow: ComfyWorkflowJSON) => workflow,
-        scheduler: 'invalid'
+        scheduler: 'invalid',
       },
       {
         name: 'resets invalid combo values',
         resetInvalidValues: true,
         loadInput: () => undefined,
-        scheduler: 'normal'
-      }
+        scheduler: 'normal',
+      },
     ])(
       'matches individual node loading: $name',
       async ({ resetInvalidValues, loadInput, scheduler }) => {
@@ -611,7 +620,7 @@ describe('ComfyApp', () => {
             super(title)
             this.serialize_widgets = true
             this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-              values: ['euler', 'heun']
+              values: ['euler', 'heun'],
             })
             this.addWidget(
               'combo',
@@ -619,11 +628,11 @@ describe('ComfyApp', () => {
               'fixed',
               () => {},
               {
-                values: ['fixed', 'randomize']
-              }
+                values: ['fixed', 'randomize'],
+              },
             )
             this.addWidget('combo', 'scheduler', 'normal', () => {}, {
-              values: ['normal', 'karras']
+              values: ['normal', 'karras'],
             })
           }
         }
@@ -641,7 +650,7 @@ describe('ComfyApp', () => {
               order: 0,
               mode: 0,
               properties: {},
-              widgets_values: ['sample_heun', true, 'invalid']
+              widgets_values: ['sample_heun', true, 'invalid'],
             },
             {
               id: 2,
@@ -652,7 +661,7 @@ describe('ComfyApp', () => {
               order: 1,
               mode: 0,
               properties: { configuredByWorkflow: true },
-              widgets_values: ['sample_euler', false, null]
+              widgets_values: ['sample_euler', false, null],
             },
             {
               id: 3,
@@ -664,9 +673,9 @@ describe('ComfyApp', () => {
               order: 2,
               mode: 0,
               properties: { preserved: 'value' },
-              widgets_values: ['unknown']
-            }
-          ]
+              widgets_values: ['unknown'],
+            },
+          ],
         } satisfies ComfyWorkflowJSON
         useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
         mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
@@ -679,11 +688,11 @@ describe('ComfyApp', () => {
             if (method === 'loadedGraphNode' && node?.id === toNodeId(1)) {
               peerConfigurations.push(
                 app.rootGraph.getNodeById(toNodeId(2))?.properties
-                  .configuredByWorkflow
+                  .configuredByWorkflow,
               )
             }
             return []
-          }
+          },
         )
         await app.loadGraphData(loadInput(fixture), false, true, null)
         expect(peerConfigurations).toEqual([true])
@@ -692,23 +701,23 @@ describe('ComfyApp', () => {
         const individuallyLoaded = withGraphConfiguring(() =>
           fixture.nodes.map((info) =>
             loadSerializedNode(graph, structuredClone(info), {
-              resetInvalidValues
-            })
-          )
+              resetInvalidValues,
+            }),
+          ),
         )
 
         expect(individuallyLoaded.map((node) => node.serialize())).toEqual(
-          app.rootGraph.nodes.map((node) => node.serialize())
+          app.rootGraph.nodes.map((node) => node.serialize()),
         )
         expect(
-          individuallyLoaded.map((node) => node.serialize().widgets_values)
+          individuallyLoaded.map((node) => node.serialize().widgets_values),
         ).toEqual([
           ['heun', 'randomize', scheduler],
           ['euler', 'fixed', 'normal'],
-          ['unknown']
+          ['unknown'],
         ])
         expect(individuallyLoaded[2].has_errors).toBe(true)
-      }
+      },
     )
 
     it('keeps configuring state through nested callbacks and clears it after failure', () => {
@@ -719,13 +728,13 @@ describe('ComfyApp', () => {
           withGraphConfiguring(() => expect(app.configuringGraph).toBe(true))
           expect(app.configuringGraph).toBe(true)
           throw failure
-        })
+        }),
       ).toThrow(failure)
       expect(app.configuringGraph).toBe(false)
     })
 
     const reloadedRootGraphId = toRootGraphId(
-      '11111111-1111-4111-8111-111111111111'
+      '11111111-1111-4111-8111-111111111111',
     )
 
     function reloadedWorkflowData(): ComfyWorkflowJSON {
@@ -745,8 +754,8 @@ describe('ComfyApp', () => {
           widgetName: 'ckpt_name',
           name: 'model.safetensors',
           isAssetSupported: false,
-          isMissing: true
-        }
+          isMissing: true,
+        },
       ])
       return store
     }
@@ -756,11 +765,11 @@ describe('ComfyApp', () => {
       async (verification) => {
         const store = prepareResourceReload()
         const absorbed = validationError('value_not_in_list', 'ckpt_name', {
-          received_value: 'model.safetensors'
+          received_value: 'model.safetensors',
         })
         const unrelated = validationError('required_input_missing', 'positive')
         store.recordNodeErrors(reloadedRootGraphId, {
-          '1': nodeError([absorbed, unrelated])
+          '1': nodeError([absorbed, unrelated]),
         })
 
         let finishModels:
@@ -776,38 +785,38 @@ describe('ComfyApp', () => {
             return {
               missingModels: [],
               confirmedCandidates: [],
-              surfaced: Promise.resolve()
+              surfaced: Promise.resolve(),
             }
-          }
+          },
         )
         vi.spyOn(
           missingMediaPipeline,
-          'runMissingMediaPipeline'
+          'runMissingMediaPipeline',
         ).mockImplementation(async ({ onVerified }) => {
           finishMedia = onVerified
           if (verification === 'immediate') onVerified?.([])
         })
 
         await app.loadGraphData(reloadedWorkflowData(), false, true, null, {
-          skipAssetScans: verification === 'skipped'
+          skipAssetScans: verification === 'skipped',
         })
 
         if (verification === 'immediate') {
           expect(
-            store.nodeErrorsFor(reloadedRootGraphId)?.['1'].errors
+            store.nodeErrorsFor(reloadedRootGraphId)?.['1'].errors,
           ).toEqual([unrelated])
           return
         }
         expect(store.nodeErrorsFor(reloadedRootGraphId)?.['1'].errors).toEqual([
           absorbed,
-          unrelated
+          unrelated,
         ])
         if (verification === 'skipped') {
           expect(
             useMissingModelStore().missingModelCandidatesFor(
-              reloadedRootGraphId
+              reloadedRootGraphId,
             ),
-            'a load that skips asset scans keeps the graph verdict it already has'
+            'a load that skips asset scans keeps the graph verdict it already has',
           ).toHaveLength(1)
           return
         }
@@ -816,51 +825,51 @@ describe('ComfyApp', () => {
         expect(finishMedia).toBeTypeOf('function')
         finishModels?.([])
         expect(store.nodeErrorsFor(reloadedRootGraphId)?.['1'].errors).toEqual([
-          unrelated
+          unrelated,
         ])
         finishMedia?.([])
         expect(store.nodeErrorsFor(reloadedRootGraphId)?.['1'].errors).toEqual([
-          unrelated
+          unrelated,
         ])
-      }
+      },
     )
 
     it.for([
       { restoreHistory: true, replacementMode: 'Never' },
-      { restoreHistory: false, replacementMode: undefined }
+      { restoreHistory: false, replacementMode: undefined },
     ] as const)(
       'scans models with replacement mode $replacementMode when restoreHistory is $restoreHistory',
       async ({ restoreHistory, replacementMode }) => {
         prepareResourceReload()
 
         await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-          restoreHistory
+          restoreHistory,
         })
 
         expect(
-          vi.mocked(runMissingModelPipeline).mock.lastCall?.[0].replacementMode
+          vi.mocked(runMissingModelPipeline).mock.lastCall?.[0].replacementMode,
         ).toBe(replacementMode)
-      }
+      },
     )
 
     it('retires verified model errors while preserving errors from failed media verification', async () => {
       const store = prepareResourceReload()
       const media = createMissingMediaCandidate([toNodeId(2)], {
-        name: 'portrait.png'
+        name: 'portrait.png',
       })
       useMissingMediaStore().setMissingMedia(reloadedRootGraphId, [media])
       const mediaError = validationError('value_not_in_list', 'image', {
-        received_value: 'portrait.png'
+        received_value: 'portrait.png',
       })
       const unrelated = validationError('required_input_missing', 'positive')
       store.recordNodeErrors(reloadedRootGraphId, {
         '1': nodeError([
           validationError('value_not_in_list', 'ckpt_name', {
-            received_value: 'model.safetensors'
+            received_value: 'model.safetensors',
           }),
-          unrelated
+          unrelated,
         ]),
-        '2': nodeError([mediaError])
+        '2': nodeError([mediaError]),
       })
 
       vi.mocked(runMissingModelPipeline).mockImplementation(
@@ -869,19 +878,19 @@ describe('ComfyApp', () => {
           return {
             missingModels: [],
             confirmedCandidates: [],
-            surfaced: Promise.resolve()
+            surfaced: Promise.resolve(),
           }
-        }
+        },
       )
       vi.spyOn(missingMediaScan, 'scanAllMediaCandidates').mockReturnValue([
-        { ...media, isMissing: undefined }
+        { ...media, isMissing: undefined },
       ])
       vi.spyOn(
         missingMediaScan,
-        'isMissingMediaCandidateScopeActive'
+        'isMissingMediaCandidateScopeActive',
       ).mockReturnValue(true)
       vi.spyOn(missingMediaScan, 'verifyMediaCandidates').mockRejectedValue(
-        new Error('asset service unavailable')
+        new Error('asset service unavailable'),
       )
 
       await app.loadGraphData(reloadedWorkflowData(), false, true, null)
@@ -889,12 +898,12 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => {
         expect(useToast().warning).toHaveBeenCalledWith(
           t('toastMessages.missingMediaVerificationFailed'),
-          { duration: 5000 }
+          { duration: 5000 },
         )
       })
       expect(store.nodeErrorsFor(reloadedRootGraphId)).toEqual({
         '1': nodeError([unrelated]),
-        '2': nodeError([mediaError])
+        '2': nodeError([mediaError]),
       })
     })
 
@@ -912,21 +921,21 @@ describe('ComfyApp', () => {
             flags: {},
             order: 0,
             mode: 0,
-            properties: {}
-          }
-        ]
+            properties: {},
+          },
+        ],
       } satisfies ComfyWorkflowJSON
 
       await app.loadGraphData(legacyReroute, false, true, null, {
-        checkForRerouteMigration: true
+        checkForRerouteMigration: true,
       })
       const [offer] = useToast().toasts
       expect(offer).toEqual(
         expect.objectContaining({
           actions: [expect.objectContaining({ label: t('g.migrate') })],
           kind: 'warning',
-          title: t('toastMessages.migrateToLitegraphReroute')
-        })
+          title: t('toastMessages.migrateToLitegraphReroute'),
+        }),
       )
       const reload = vi.spyOn(app, 'loadGraphData').mockResolvedValue(true)
 
@@ -955,7 +964,7 @@ describe('ComfyApp', () => {
 
       await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
         openSource: 'file_drop',
-        fileDrop: { fileKind: 'video', altHeld: false }
+        fileDrop: { fileKind: 'video', altHeld: false },
       })
 
       expect(capture).toHaveBeenCalledExactlyOnceWith(
@@ -968,8 +977,8 @@ describe('ComfyApp', () => {
           file_kind: 'video',
           alt_held: false,
           frontend_version: __COMFYUI_FRONTEND_VERSION__,
-          frontend_commit: __COMFYUI_FRONTEND_COMMIT__
-        }
+          frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        },
       )
     })
 
@@ -985,29 +994,29 @@ describe('ComfyApp', () => {
 
       await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
         openSource: 'file_drop',
-        fileDrop: { fileKind: 'video', altHeld: false }
+        fileDrop: { fileKind: 'video', altHeld: false },
       })
 
       expect(trackWorkflowOpened).toHaveBeenCalledWith(
         expect.objectContaining({
           open_source: 'file_drop',
           file_kind: 'video',
-          alt_held: false
-        })
+          alt_held: false,
+        }),
       )
     })
 
     it('reports a subgraph node whose definition only another workflow has as missing', async () => {
       const foreignSubgraphType = '00000000-0000-4000-8000-0000000003b1'
       const foreignDefinition = createTestSubgraphData({
-        id: foreignSubgraphType
+        id: foreignSubgraphType,
       })
       useSubgraphService().registerNewSubgraph(
         createTestRootGraph().createSubgraph(foreignDefinition),
-        foreignDefinition
+        foreignDefinition,
       )
       expect(
-        LiteGraph.registered_node_types[foreignSubgraphType]?.prototype
+        LiteGraph.registered_node_types[foreignSubgraphType]?.prototype,
       ).toBeInstanceOf(SubgraphNode)
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1031,21 +1040,21 @@ describe('ComfyApp', () => {
               flags: {},
               order: 0,
               mode: 0,
-              properties: {}
-            }
-          ]
+              properties: {},
+            },
+          ],
         },
         true,
         true,
         null,
-        { openSource: 'file_button' }
+        { openSource: 'file_button' },
       )
 
       expect(trackWorkflowOpened).toHaveBeenCalledWith(
         expect.objectContaining({
           missing_node_count: 1,
-          missing_node_types: [foreignSubgraphType]
-        })
+          missing_node_types: [foreignSubgraphType],
+        }),
       )
     })
 
@@ -1060,7 +1069,7 @@ describe('ComfyApp', () => {
       onTestFinished(() => setTelemetryRegistry(null))
 
       await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
-        openSource: 'file_button'
+        openSource: 'file_button',
       })
 
       expect(trackWorkflowOpened).toHaveBeenCalledOnce()
@@ -1081,7 +1090,7 @@ describe('ComfyApp', () => {
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledOnce()
       expect(replaceCanvas).toHaveBeenCalledOnce()
       expect(
-        mockWorkflowService.beforeLoadNewGraph.mock.invocationCallOrder[0]
+        mockWorkflowService.beforeLoadNewGraph.mock.invocationCallOrder[0],
       ).toBeLessThan(replaceCanvas.mock.invocationCallOrder[0])
     })
 
@@ -1096,14 +1105,14 @@ describe('ComfyApp', () => {
         finishHook = resolve
       })
       mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
-        async () => hook
+        async () => hook,
       )
 
       const load = app.loadGraphData(createWorkflowGraphData())
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
-          'beforeLoadGraph'
-        )
+          'beforeLoadGraph',
+        ),
       )
 
       expect(replaceCanvas).not.toHaveBeenCalled()
@@ -1119,15 +1128,37 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', new LGraph())
 
       await app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-        workflowNavigationId: 42
+        workflowNavigationId: 42,
       })
 
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledWith(false)
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        42
+        42,
       )
     })
+    it('skips a load requested before the root graph exists instead of crashing', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = new ComfyWorkflow({
+        path: 'workflows/early.json',
+        modified: 0,
+        size: 0,
+      })
+
+      await expect(
+        app.loadGraphData(createWorkflowGraphData(), true, true, workflow),
+      ).resolves.toBe(false)
+
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'onGraphLoadError',
+        expect.objectContaining({
+          message: expect.stringContaining('before the app finished starting'),
+        }),
+      )
+      expect(app.isGraphReady).toBe(false)
+    })
+
     it('suppresses the workflow reset for a default clean load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1137,7 +1168,7 @@ describe('ComfyApp', () => {
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledWith(true)
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        undefined
+        undefined,
       )
     })
 
@@ -1146,7 +1177,7 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', new LGraph())
 
       await expect(app.loadGraphData(createWorkflowGraphData())).resolves.toBe(
-        true
+        true,
       )
     })
 
@@ -1161,19 +1192,19 @@ describe('ComfyApp', () => {
 
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-          workflowNavigationId: 7
-        })
+          workflowNavigationId: 7,
+        }),
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
       // The finally still repairs the URL even on the handled-failure path.
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        7
+        7,
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ message: 'bad workflow json' })
+        expect.objectContaining({ message: 'bad workflow json' }),
       )
     })
 
@@ -1183,8 +1214,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/reload.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const graph = new LGraph()
       graph.add(new LGraphNode('existing'))
@@ -1213,13 +1244,13 @@ describe('ComfyApp', () => {
             flags: {},
             order: 0,
             mode: 0,
-            properties: {}
-          }
-        ]
+            properties: {},
+          },
+        ],
       })
 
       await expect(
-        app.loadGraphData(data, true, false, workflow)
+        app.loadGraphData(data, true, false, workflow),
       ).rejects.toThrow('node resize failed')
 
       expect(graph.nodes.map((node) => node.title)).toEqual(['existing'])
@@ -1235,7 +1266,7 @@ describe('ComfyApp', () => {
           vi.spyOn(LGraph.prototype, 'configure').mockImplementationOnce(() => {
             throw error
           })
-        }
+        },
       },
       {
         failingStep: 'beforeConfigureGraph',
@@ -1247,11 +1278,11 @@ describe('ComfyApp', () => {
               'beforeConfigureGraph',
               expect.anything(),
               expect.anything(),
-              expect.anything()
+              expect.anything(),
             )
             .thenRejectOnce(error)
-        }
-      }
+        },
+      },
     ])(
       'keeps the canvas on the owned graph of an $workflowState workflow when a forced reload fails in $failingStep',
       async ({ isActive, failWith }) => {
@@ -1260,8 +1291,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/owned.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         const graph = createTestRootGraph()
         graph.add(new LGraphNode('existing'))
@@ -1273,7 +1304,7 @@ describe('ComfyApp', () => {
         failWith(error)
 
         await expect(
-          app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
+          app.loadGraphData(createWorkflowGraphData(), true, true, workflow),
         ).resolves.toBe(false)
 
         expect(workflow.graph).toBe(graph)
@@ -1282,9 +1313,9 @@ describe('ComfyApp', () => {
         expect(graphsAwaitingNodeTypes.has(graph)).toBe(true)
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'onGraphLoadError',
-          error
+          error,
         )
-      }
+      },
     )
 
     it('keeps the root graph id across a forced reload of an owned workflow', async () => {
@@ -1293,8 +1324,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/owned.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const id = crypto.randomUUID()
       const data = zComfyWorkflow.parse({ ...createWorkflowGraphData(), id })
@@ -1305,7 +1336,7 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', graph)
 
       await expect(
-        app.loadGraphData(data, true, true, workflow)
+        app.loadGraphData(data, true, true, workflow),
       ).resolves.toBeTruthy()
 
       expect(app.rootGraph.id).toBe(id)
@@ -1317,8 +1348,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/undone.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const owned = new LGraph()
       workflow.adoptGraph(owned)
@@ -1329,14 +1360,14 @@ describe('ComfyApp', () => {
       const data = zComfyWorkflow.parse({
         ...createWorkflowGraphData(),
         extra: { marker: 'undone' },
-        definitions: { subgraphs: [subgraph.asSerialisable()] }
+        definitions: { subgraphs: [subgraph.asSerialisable()] },
       })
       const tracker = new ChangeTracker(workflow, data)
       workflow.changeTracker = tracker
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'afterConfigureGraph') owned.extra.normalized = true
-        }
+        },
       )
 
       await app.loadGraphData(data, false, false, workflow)
@@ -1344,7 +1375,7 @@ describe('ComfyApp', () => {
       expect(owned.extra).toMatchObject({ marker: 'undone' })
       expect(tracker.activeState.extra).toMatchObject({
         marker: 'undone',
-        normalized: true
+        normalized: true,
       })
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
@@ -1357,8 +1388,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/background-restore.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const owned = new LGraph()
       workflow.adoptGraph(owned)
@@ -1371,12 +1402,12 @@ describe('ComfyApp', () => {
         'beforeConfigureGraph',
         expect.anything(),
         [],
-        target
+        target,
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'afterConfigureGraph',
         [],
-        target
+        target,
       )
     })
 
@@ -1387,7 +1418,7 @@ describe('ComfyApp', () => {
           vi.spyOn(LGraph.prototype, 'configure').mockImplementationOnce(() => {
             throw error
           })
-        }
+        },
       },
       {
         failingStep: 'beforeConfigureGraph',
@@ -1397,11 +1428,11 @@ describe('ComfyApp', () => {
               'beforeConfigureGraph',
               expect.anything(),
               expect.anything(),
-              expect.anything()
+              expect.anything(),
             )
             .thenRejectOnce(error)
-        }
-      }
+        },
+      },
     ])(
       'notifies onGraphLoadError when a background restore fails in $failingStep',
       async ({ failWith }) => {
@@ -1410,8 +1441,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/background-failure.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         workflow.adoptGraph(new LGraph())
         Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1419,14 +1450,14 @@ describe('ComfyApp', () => {
         failWith(error)
 
         await expect(
-          app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+          app.loadGraphData(createWorkflowGraphData(), false, false, workflow),
         ).resolves.toBe(false)
 
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'onGraphLoadError',
-          error
+          error,
         )
-      }
+      },
     )
 
     it('keeps a background graph awaiting node types refreshed while afterConfigureGraph runs', async () => {
@@ -1435,8 +1466,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/background-refresh.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const graph = new LGraph()
       workflow.adoptGraph(graph)
@@ -1449,7 +1480,7 @@ describe('ComfyApp', () => {
         async (method: string) => {
           if (method === 'afterConfigureGraph') await app.reloadNodeDefs({})
           return []
-        }
+        },
       )
 
       await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
@@ -1467,8 +1498,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/waiting.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const graph = new LGraph()
       workflow.adoptGraph(graph)
@@ -1479,8 +1510,8 @@ describe('ComfyApp', () => {
 
       await expect(
         app.loadGraphData(data, false, false, workflow, {
-          skipAssetScans: true
-        })
+          skipAssetScans: true,
+        }),
       ).resolves.toBe(true)
       const configure = vi.spyOn(graph, 'configure')
       const reset = vi.spyOn(tracker, 'reset')
@@ -1496,7 +1527,7 @@ describe('ComfyApp', () => {
       {
         outcome: 'success',
         arrange: (_graph: LGraph) => {},
-        expectedResult: true
+        expectedResult: true,
       },
       {
         outcome: 'configure-error',
@@ -1505,7 +1536,7 @@ describe('ComfyApp', () => {
             throw new Error('configure failed')
           })
         },
-        expectedResult: false
+        expectedResult: false,
       },
       {
         outcome: 'before-configure-error',
@@ -1515,26 +1546,26 @@ describe('ComfyApp', () => {
               'beforeConfigureGraph',
               expect.anything(),
               expect.anything(),
-              expect.anything()
+              expect.anything(),
             )
             .thenRejectOnce(new Error('before configure failed'))
         },
-        expectedResult: false
-      }
+        expectedResult: false,
+      },
     ])(
       'keeps visible subgraph constructors after a background load: $outcome',
       async ({ arrange, expectedResult }) => {
         const active = new LGraph()
         Reflect.set(app, 'rootGraphInternal', active)
         const definition = createTestSubgraph({
-          id: crypto.randomUUID()
+          id: crypto.randomUUID(),
         }).asSerialisable()
         const visibleSubgraph = active.createSubgraph(definition)
         useSubgraphService().registerNewSubgraph(visibleSubgraph, definition)
         const workflow = new ComfyWorkflow({
           path: 'workflows/background.json',
           modified: 0,
-          size: 0
+          size: 0,
         })
         const owned = new LGraph()
         workflow.adoptGraph(owned)
@@ -1543,18 +1574,18 @@ describe('ComfyApp', () => {
         const result = await app.loadGraphData(
           zComfyWorkflow.parse({
             ...createWorkflowGraphData(),
-            definitions: { subgraphs: [definition] }
+            definitions: { subgraphs: [definition] },
           }),
           false,
           false,
-          workflow
+          workflow,
         )
 
         expect(result).toBe(expectedResult)
         const node = LiteGraph.createNode(definition.id)
         assert(node && 'subgraph' in node)
         expect(node.subgraph).toBe(visibleSubgraph)
-      }
+      },
     )
 
     it('preserves redo after a background restore containing an uninstalled node and a group without flags', async () => {
@@ -1566,8 +1597,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/missing-node.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const owned = new LGraph()
       workflow.adoptGraph(owned)
@@ -1583,22 +1614,22 @@ describe('ComfyApp', () => {
             order: 0,
             mode: 0,
             flags: {},
-            properties: {}
-          }
-        ]
+            properties: {},
+          },
+        ],
       })
       const missingNode = data.nodes[0]
       assert(missingNode)
       Reflect.deleteProperty(missingNode, 'flags')
       const tracker = markRaw(
-        new ChangeTracker(workflow, createWorkflowGraphData())
+        new ChangeTracker(workflow, createWorkflowGraphData()),
       )
       workflow.changeTracker = tracker
       tracker.undoQueue.push(createWorkflowGraphData())
       tracker.redoQueue.push(createWorkflowGraphData())
 
       await expect(
-        app.loadGraphData(data, false, false, workflow)
+        app.loadGraphData(data, false, false, workflow),
       ).resolves.toBe(true)
 
       expect.soft(tracker.activeState).toEqual(owned.serialize())
@@ -1611,7 +1642,7 @@ describe('ComfyApp', () => {
 
       expect({
         undo: tracker.undoQueue.length,
-        redo: tracker.redoQueue.length
+        redo: tracker.redoQueue.length,
       }).toEqual({ undo: 1, redo: 1 })
     })
 
@@ -1621,15 +1652,15 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/closed.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const active = new LGraph()
       Reflect.set(app, 'rootGraphInternal', active)
       const configureActive = vi.spyOn(active, 'configure')
 
       await expect(
-        app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+        app.loadGraphData(createWorkflowGraphData(), false, false, workflow),
       ).resolves.toBe(false)
 
       expect(configureActive).not.toHaveBeenCalled()
@@ -1640,13 +1671,13 @@ describe('ComfyApp', () => {
       {
         releaseHook: 'beforeLoadGraph',
         ownedGraph: (active: LGraph) => active,
-        expectedVisibleExtra: {}
+        expectedVisibleExtra: {},
       },
       {
         releaseHook: 'beforeConfigureGraph',
         ownedGraph: (_active: LGraph) => new LGraph(),
-        expectedVisibleExtra: { marker: 'visible' }
-      }
+        expectedVisibleExtra: { marker: 'visible' },
+      },
     ])(
       'refuses an undo when its workflow graph is released during $releaseHook',
       async ({ releaseHook, ownedGraph, expectedVisibleExtra }) => {
@@ -1655,8 +1686,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/closed.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         const active = new LGraph()
         workflow.adoptGraph(ownedGraph(active))
@@ -1665,11 +1696,11 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === releaseHook) workflow.releaseGraph()
-          }
+          },
         )
 
         await expect(
-          app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+          app.loadGraphData(createWorkflowGraphData(), false, false, workflow),
         ).resolves.toBe(false)
 
         expect(active.extra).toEqual(expectedVisibleExtra)
@@ -1677,9 +1708,9 @@ describe('ComfyApp', () => {
         expect(isGraphLoading(active)).toBe(false)
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'onGraphLoadError',
-          expect.any(Error)
+          expect.any(Error),
         )
-      }
+      },
     )
 
     it('resolves false and notifies onGraphLoadError when a pre-configure step fails', async () => {
@@ -1701,7 +1732,7 @@ describe('ComfyApp', () => {
           'beforeConfigureGraph',
           expect.anything(),
           expect.anything(),
-          expect.anything()
+          expect.anything(),
         )
         .thenRejectOnce(error)
       vi.when(mockExtensionService.invokeExtensionsAsync)
@@ -1712,13 +1743,13 @@ describe('ComfyApp', () => {
         false,
         true,
         null,
-        { workflowNavigationId: 9 }
+        { workflowNavigationId: 9 },
       )
       try {
         await vi.waitFor(() =>
           expect(
-            mockExtensionService.invokeExtensionsAsync
-          ).toHaveBeenCalledWith('onGraphLoadError', error)
+            mockExtensionService.invokeExtensionsAsync,
+          ).toHaveBeenCalledWith('onGraphLoadError', error),
         )
         expect(isGraphLoading(app.rootGraph)).toBe(true)
       } finally {
@@ -1731,18 +1762,18 @@ describe('ComfyApp', () => {
       expect(showDialog).toHaveBeenCalledOnce()
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        9
+        9,
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ message: 'bad extension' })
+        expect.objectContaining({ message: 'bad extension' }),
       )
       expect(
-        mockExtensionService.invokeExtensionsAsync
+        mockExtensionService.invokeExtensionsAsync,
       ).not.toHaveBeenCalledWith(
         'afterConfigureGraph',
         expect.anything(),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -1759,7 +1790,7 @@ describe('ComfyApp', () => {
           'beforeConfigureGraph',
           expect.anything(),
           expect.anything(),
-          expect.anything()
+          expect.anything(),
         )
         .thenReturnOnce(hookHeld)
       const load = app.loadGraphData(
@@ -1767,15 +1798,15 @@ describe('ComfyApp', () => {
         false,
         true,
         null,
-        { isCurrent: () => current, workflowNavigationId: 9 }
+        { isCurrent: () => current, workflowNavigationId: 9 },
       )
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'beforeConfigureGraph',
           expect.anything(),
           expect.anything(),
-          expect.anything()
-        )
+          expect.anything(),
+        ),
       )
       current = false
       releaseHook()
@@ -1786,14 +1817,14 @@ describe('ComfyApp', () => {
       expect(isGraphLoading(app.rootGraph)).toBe(false)
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ name: 'AbortError' })
+        expect.objectContaining({ name: 'AbortError' }),
       )
       expect(
-        mockExtensionService.invokeExtensionsAsync
+        mockExtensionService.invokeExtensionsAsync,
       ).not.toHaveBeenCalledWith(
         'afterConfigureGraph',
         expect.anything(),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -1815,15 +1846,15 @@ describe('ComfyApp', () => {
         null,
         {
           isCurrent: () => current,
-          workflowNavigationId: 9
-        }
+          workflowNavigationId: 9,
+        },
       )
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'afterConfigureGraph',
           expect.anything(),
-          expect.anything()
-        )
+          expect.anything(),
+        ),
       )
       current = false
       releaseHook()
@@ -1833,7 +1864,7 @@ describe('ComfyApp', () => {
       expect(isGraphLoading(app.rootGraph)).toBe(false)
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ name: 'AbortError' })
+        expect.objectContaining({ name: 'AbortError' }),
       )
     })
 
@@ -1845,7 +1876,7 @@ describe('ComfyApp', () => {
         })
         let calls = 0
         vi.mocked(
-          mockExtensionService.invokeExtensionsAsync
+          mockExtensionService.invokeExtensionsAsync,
         ).mockImplementation(async (hook: string) => {
           if (hook === 'beforeLoadGraph' && calls++ === 0) await held
         })
@@ -1854,7 +1885,7 @@ describe('ComfyApp', () => {
           false,
           true,
           null,
-          { skipAssetScans: true }
+          { skipAssetScans: true },
         )
         return { first, release: () => release() }
       }
@@ -1869,7 +1900,7 @@ describe('ComfyApp', () => {
         let current = { ...createWorkflowGraphData(), extra: { at: 'queued' } }
         const reload = app.loadGraphData(current, false, true, null, {
           skipAssetScans: true,
-          resolveGraphData: () => current
+          resolveGraphData: () => current,
         })
         current = { ...createWorkflowGraphData(), extra: { at: 'its turn' } }
 
@@ -1886,7 +1917,7 @@ describe('ComfyApp', () => {
           release = resolve
         })
         vi.mocked(
-          mockExtensionService.invokeExtensionsAsync
+          mockExtensionService.invokeExtensionsAsync,
         ).mockImplementation(async (hook: string) => {
           if (hook === 'beforeLoadGraph') await hookHeld
         })
@@ -1894,16 +1925,16 @@ describe('ComfyApp', () => {
         const reload = app.loadGraphData(undefined, false, true, null, {
           skipAssetScans: true,
           isReady: () => true,
-          resolveGraphData: () => current
+          resolveGraphData: () => current,
         })
         await vi.waitFor(() =>
           expect(
-            mockExtensionService.invokeExtensionsAsync
-          ).toHaveBeenCalledWith('beforeLoadGraph')
+            mockExtensionService.invokeExtensionsAsync,
+          ).toHaveBeenCalledWith('beforeLoadGraph'),
         )
         current = {
           ...createWorkflowGraphData(),
-          extra: { at: 'during hooks' }
+          extra: { at: 'during hooks' },
         }
         release()
         await reload
@@ -1917,7 +1948,7 @@ describe('ComfyApp', () => {
           release = resolve
         })
         vi.mocked(
-          mockExtensionService.invokeExtensionsAsync
+          mockExtensionService.invokeExtensionsAsync,
         ).mockImplementation(async (hook: string) => {
           if (hook === 'beforeLoadGraph') await hookHeld
         })
@@ -1926,12 +1957,12 @@ describe('ComfyApp', () => {
         const reload = app.loadGraphData(undefined, false, true, null, {
           skipAssetScans: true,
           isReady: () => ready,
-          resolveGraphData
+          resolveGraphData,
         })
         await vi.waitFor(() =>
           expect(
-            mockExtensionService.invokeExtensionsAsync
-          ).toHaveBeenCalledWith('beforeLoadGraph')
+            mockExtensionService.invokeExtensionsAsync,
+          ).toHaveBeenCalledWith('beforeLoadGraph'),
         )
         ready = false
         release()
@@ -1941,7 +1972,7 @@ describe('ComfyApp', () => {
         expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'onGraphLoadError',
-          expect.objectContaining({ name: 'AbortError' })
+          expect.objectContaining({ name: 'AbortError' }),
         )
       })
 
@@ -1953,7 +1984,7 @@ describe('ComfyApp', () => {
           false,
           true,
           null,
-          { skipAssetScans: true, isReady: () => ready }
+          { skipAssetScans: true, isReady: () => ready },
         )
         ready = false
 
@@ -1965,7 +1996,7 @@ describe('ComfyApp', () => {
         expect(
           vi
             .mocked(mockExtensionService.invokeExtensionsAsync)
-            .mock.calls.filter(([hook]) => hook === 'beforeLoadGraph')
+            .mock.calls.filter(([hook]) => hook === 'beforeLoadGraph'),
         ).toHaveLength(1)
       })
 
@@ -1976,7 +2007,7 @@ describe('ComfyApp', () => {
           false,
           true,
           null,
-          { skipAssetScans: true, resolveGraphData: () => undefined }
+          { skipAssetScans: true, resolveGraphData: () => undefined },
         )
 
         release()
@@ -1997,14 +2028,14 @@ describe('ComfyApp', () => {
         true,
         true,
         null,
-        { isCurrent: () => false }
+        { isCurrent: () => false },
       )
 
       await expect(load).resolves.toBe(false)
       expect(app.rootGraph.extra.loadedFrom).toBe('newer')
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
       expect(
-        mockExtensionService.invokeExtensionsAsync
+        mockExtensionService.invokeExtensionsAsync,
       ).not.toHaveBeenCalledWith('beforeLoadGraph')
     })
 
@@ -2018,22 +2049,22 @@ describe('ComfyApp', () => {
 
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-          workflowNavigationId: 21
-        })
+          workflowNavigationId: 21,
+        }),
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ message: 'outgoing serializer blew up' })
+        expect.objectContaining({ message: 'outgoing serializer blew up' }),
       )
       expect(isGraphLoading(app.rootGraph)).toBe(false)
       expect(
-        mockExtensionService.invokeExtensionsAsync
+        mockExtensionService.invokeExtensionsAsync,
       ).not.toHaveBeenCalledWith(
         'afterConfigureGraph',
         expect.anything(),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -2047,20 +2078,20 @@ describe('ComfyApp', () => {
           workflowNavigationId: 22,
           resolveGraphData: () => {
             throw new Error('snapshot serializer blew up')
-          }
-        })
+          },
+        }),
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ message: 'snapshot serializer blew up' })
+        expect.objectContaining({ message: 'snapshot serializer blew up' }),
       )
       expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
       expect(isGraphLoading(app.rootGraph)).toBe(false)
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        22
+        22,
       )
     })
 
@@ -2077,30 +2108,30 @@ describe('ComfyApp', () => {
       useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
       mockValidateWorkflow.mockRejectedValueOnce(
-        new Error('workflow validation blew up')
+        new Error('workflow validation blew up'),
       )
 
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-          workflowNavigationId: 13
-        })
+          workflowNavigationId: 13,
+        }),
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
-        13
+        13,
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ message: 'workflow validation blew up' })
+        expect.objectContaining({ message: 'workflow validation blew up' }),
       )
       expect(
-        mockExtensionService.invokeExtensionsAsync
+        mockExtensionService.invokeExtensionsAsync,
       ).not.toHaveBeenCalledWith(
         'afterConfigureGraph',
         expect.anything(),
-        expect.anything()
+        expect.anything(),
       )
 
       // A second, successful load proves the depth counter this rejection
@@ -2108,13 +2139,13 @@ describe('ComfyApp', () => {
       // closed: a subsequent load starts and completes normally.
       await expect(
         app.loadGraphData(createWorkflowGraphData(), false, true, null, {
-          workflowNavigationId: 14
-        })
+          workflowNavigationId: 14,
+        }),
       ).resolves.toBe(true)
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'afterConfigureGraph',
         expect.anything(),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -2125,7 +2156,7 @@ describe('ComfyApp', () => {
         constructor(title = 'KSampler') {
           super(title)
           this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-            values: ['euler']
+            values: ['euler'],
           })
           this.serialize_widgets = true
         }
@@ -2151,11 +2182,11 @@ describe('ComfyApp', () => {
                 order: 0,
                 mode: 0,
                 properties: {},
-                widgets_values: ['sample_euler']
-              }
-            ]
+                widgets_values: ['sample_euler'],
+              },
+            ],
           },
-          false
+          false,
         )
       } finally {
         unsubscribe()
@@ -2163,7 +2194,7 @@ describe('ComfyApp', () => {
       }
 
       expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
-        'euler'
+        'euler',
       )
       expect(intents.map(({ source }) => source)).not.toContain('local')
       expect(intents).toContainEqual(
@@ -2171,8 +2202,8 @@ describe('ComfyApp', () => {
           source: 'load',
           name: 'sampler_name',
           value: 'euler',
-          previous: 'sample_euler'
-        })
+          previous: 'sample_euler',
+        }),
       )
     })
 
@@ -2183,7 +2214,7 @@ describe('ComfyApp', () => {
         constructor(title = 'VAELoader') {
           super(title)
           this.addWidget('combo', 'vae_name', 'taesd', () => {}, {
-            values: ['pixel_space', 'taesd']
+            values: ['pixel_space', 'taesd'],
           })
           this.serialize_widgets = true
         }
@@ -2202,9 +2233,9 @@ describe('ComfyApp', () => {
             order: 0,
             mode: 0,
             properties: {},
-            widgets_values: ['ae.safetensors']
-          }
-        ]
+            widgets_values: ['ae.safetensors'],
+          },
+        ],
       })
 
       try {
@@ -2214,7 +2245,7 @@ describe('ComfyApp', () => {
       }
 
       expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
-        'ae.safetensors'
+        'ae.safetensors',
       )
     })
 
@@ -2225,7 +2256,7 @@ describe('ComfyApp', () => {
         constructor(title = 'KSampler') {
           super(title)
           this.addWidget('combo', 'sampler_name', 'dpm_2', () => {}, {
-            values: ['euler', 'dpm_2']
+            values: ['euler', 'dpm_2'],
           })
           this.serialize_widgets = true
         }
@@ -2244,9 +2275,9 @@ describe('ComfyApp', () => {
             order: 0,
             mode: 0,
             properties: {},
-            widgets_values: ['res_multistep']
-          }
-        ]
+            widgets_values: ['res_multistep'],
+          },
+        ],
       })
 
       try {
@@ -2256,7 +2287,7 @@ describe('ComfyApp', () => {
       }
 
       expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
-        'euler'
+        'euler',
       )
     })
 
@@ -2282,7 +2313,7 @@ describe('ComfyApp', () => {
             .findNodesByType('KSampler')[0]
             ?.widgets?.find((widget) => widget.name === 'steps')
           if (steps) steps.value = 47
-        }
+        },
       )
 
       try {
@@ -2300,11 +2331,11 @@ describe('ComfyApp', () => {
                 order: 0,
                 mode: 0,
                 properties: {},
-                widgets_values: [20]
-              }
-            ]
+                widgets_values: [20],
+              },
+            ],
           },
-          false
+          false,
         )
       } finally {
         unsubscribe()
@@ -2312,15 +2343,15 @@ describe('ComfyApp', () => {
       }
 
       expect(app.rootGraph.getNodeById(toNodeId(1))?.widgets?.[0]?.value).toBe(
-        47
+        47,
       )
       expect(intents).toContainEqual(
         expect.objectContaining({
           source: 'load',
           name: 'steps',
           value: 47,
-          previous: 20
-        })
+          previous: 20,
+        }),
       )
       expect(intents.map(({ source }) => source)).not.toContain('local')
     })
@@ -2339,14 +2370,14 @@ describe('ComfyApp', () => {
               'beforeLoadGraph',
               'beforeConfigureGraph',
               'afterConfigureGraph',
-              'afterLoadGraph'
-            ].includes(hook)
+              'afterLoadGraph',
+            ].includes(hook),
           )
       expect(loadHookCalls).toEqual([
         'beforeLoadGraph',
         'beforeConfigureGraph',
         'afterConfigureGraph',
-        'afterLoadGraph'
+        'afterLoadGraph',
       ])
     })
 
@@ -2359,19 +2390,19 @@ describe('ComfyApp', () => {
       })
 
       await expect(
-        app.loadGraphData(createWorkflowGraphData(), false)
+        app.loadGraphData(createWorkflowGraphData(), false),
       ).resolves.toBeUndefined()
 
       const terminalHooks =
         mockExtensionService.invokeExtensionsAsync.mock.calls
           .map(([hook]) => hook)
           .filter(
-            (hook) => hook === 'afterLoadGraph' || hook === 'onGraphLoadError'
+            (hook) => hook === 'afterLoadGraph' || hook === 'onGraphLoadError',
           )
       expect(terminalHooks).toEqual(['onGraphLoadError'])
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'onGraphLoadError',
-        expect.objectContaining({ name: 'AbortError' })
+        expect.objectContaining({ name: 'AbortError' }),
       )
     })
 
@@ -2382,7 +2413,7 @@ describe('ComfyApp', () => {
       const firstWorkflow = new ComfyWorkflow({
         path: 'workflows/undo.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       firstWorkflow.adoptGraph(new LGraph())
       const saved = createWorkflowGraphData()
@@ -2396,7 +2427,7 @@ describe('ComfyApp', () => {
       const secondWorkflow = new ComfyWorkflow({
         path: 'workflows/other.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       secondWorkflow.adoptGraph(active)
       const other = createWorkflowGraphData()
@@ -2406,11 +2437,11 @@ describe('ComfyApp', () => {
       mockWorkflowService.afterLoadNewGraph.mockImplementation(
         async (
           workflow: string | ComfyWorkflow | null,
-          state: ComfyWorkflowJSON
+          state: ComfyWorkflowJSON,
         ) => {
           assert(workflow instanceof ComfyWorkflow)
           workflow.changeTracker?.reset(state)
-        }
+        },
       )
       let releasePending!: () => void
       const pending = new Promise<void>((resolve) => {
@@ -2421,17 +2452,17 @@ describe('ComfyApp', () => {
         .thenReturnOnce(pending)
 
       const undoLoad = app.loadGraphData(saved, false, false, firstWorkflow, {
-        skipAssetScans: true
+        skipAssetScans: true,
       })
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'afterConfigureGraph',
           expect.anything(),
-          expect.anything()
-        )
+          expect.anything(),
+        ),
       )
       const newerLoad = app.loadGraphData(other, false, false, secondWorkflow, {
-        skipAssetScans: true
+        skipAssetScans: true,
       })
       releasePending()
       await expect(undoLoad).resolves.toBeTruthy()
@@ -2463,8 +2494,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/undo.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         firstWorkflow.adoptGraph(graph)
         const firstTracker = markRaw(new ChangeTracker(firstWorkflow, saved))
@@ -2477,8 +2508,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/other.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         const secondGraph = new LGraph()
         secondWorkflow.adoptGraph(secondGraph)
@@ -2508,7 +2539,7 @@ describe('ComfyApp', () => {
                 await pause
               }
               return loaded
-            }
+            },
           )
         } else {
           mockExtensionService.invokeExtensionsAsync.mockImplementation(
@@ -2517,7 +2548,7 @@ describe('ComfyApp', () => {
                 reachedPause = true
                 await pause
               }
-            }
+            },
           )
         }
 
@@ -2527,8 +2558,8 @@ describe('ComfyApp', () => {
           false,
           firstWorkflow,
           {
-            skipAssetScans: true
-          }
+            skipAssetScans: true,
+          },
         )
         await vi.waitFor(() => expect(reachedPause).toBe(true))
         const newerLoad = app.loadGraphData(
@@ -2537,8 +2568,8 @@ describe('ComfyApp', () => {
           false,
           secondWorkflow,
           {
-            skipAssetScans: true
-          }
+            skipAssetScans: true,
+          },
         )
         releasePause()
         await expect(olderLoad).resolves.toBeTruthy()
@@ -2547,23 +2578,23 @@ describe('ComfyApp', () => {
         expect(workflowStore.activeWorkflow?.path).toBe(secondWorkflow.path)
         expect(workflowStore.activeWorkflow?.changeTracker).toBe(secondTracker)
         expect(secondTracker.activeState.extra).toMatchObject({
-          marker: 'other'
+          marker: 'other',
         })
         expect(secondTracker.initialState.extra).toMatchObject({
-          marker: 'other'
+          marker: 'other',
         })
         expect(firstTracker.initialState).toEqual(saved)
         expect(firstTracker.activeState.extra).toMatchObject({
-          marker: 'saved'
+          marker: 'saved',
         })
         expect(secondGraph.extra).toMatchObject({ marker: 'other' })
         expect(isGraphLoading(app.rootGraph)).toBe(false)
-      }
+      },
     )
 
     it.for([
       { first: 'undo', second: 'switch', expectedBeforeLoadCalls: 2 },
-      { first: 'switch', second: 'undo', expectedBeforeLoadCalls: 1 }
+      { first: 'switch', second: 'undo', expectedBeforeLoadCalls: 1 },
     ] as const)(
       'keeps the switched-to tab active with $first queued before $second',
       async ({ first, second, expectedBeforeLoadCalls }) => {
@@ -2579,7 +2610,7 @@ describe('ComfyApp', () => {
 
         const saved = zComfyWorkflow.parse({
           ...createWorkflowGraphData(),
-          extra: { marker: 'saved' }
+          extra: { marker: 'saved' },
         })
         const changed = structuredClone(saved)
         changed.extra = { marker: 'changed' }
@@ -2587,8 +2618,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/undone.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         undone.adoptGraph(undoneGraph)
         const undoneTracker = markRaw(new ChangeTracker(undone, saved))
@@ -2599,12 +2630,12 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/switched.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         switched.adoptGraph(switchedGraph)
         switched.changeTracker = markRaw(
-          new ChangeTracker(switched, createWorkflowGraphData())
+          new ChangeTracker(switched, createWorkflowGraphData()),
         )
         workflowStore.attachWorkflow(undone, 0)
         workflowStore.attachWorkflow(switched, 1)
@@ -2623,15 +2654,15 @@ describe('ComfyApp', () => {
               reachedPause = true
               await pause
             }
-          }
+          },
         )
 
         const operations = {
           undo: () =>
             app.loadGraphData(saved, false, false, undone, {
-              skipAssetScans: true
+              skipAssetScans: true,
             }),
-          switch: () => workflowService.openWorkflow(switched)
+          switch: () => workflowService.openWorkflow(switched),
         }
         const firstLoad = operations[first]()
         await vi.waitFor(() => expect(reachedPause).toBe(true))
@@ -2642,21 +2673,21 @@ describe('ComfyApp', () => {
 
         expect(
           mockExtensionService.invokeExtensionsAsync.mock.calls.filter(
-            ([hook]) => hook === 'beforeLoadGraph'
-          )
+            ([hook]) => hook === 'beforeLoadGraph',
+          ),
         ).toHaveLength(expectedBeforeLoadCalls)
         expect(workflowStore.activeWorkflow).toMatchObject({
-          path: switched.path
+          path: switched.path,
         })
         expect(app.rootGraph).toBe(switchedGraph)
         expect(outputs.nodePreviewImages).toEqual({
-          '7': ['blob:switched-preview']
+          '7': ['blob:switched-preview'],
         })
         expect(undoneGraph.extra).toMatchObject({ marker: 'saved' })
         expect(undoneTracker.activeState.extra).toMatchObject({
-          marker: 'saved'
+          marker: 'saved',
         })
-      }
+      },
     )
 
     it('keeps the switched-to tab active when a live tab switch follows an undo paused in beforeLoadGraph', async () => {
@@ -2678,8 +2709,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/undone.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       undone.adoptGraph(undoneGraph)
       const undoneTracker = markRaw(new ChangeTracker(undone, saved))
@@ -2690,12 +2721,12 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/switched.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       switched.adoptGraph(switchedGraph)
       switched.changeTracker = markRaw(
-        new ChangeTracker(switched, createWorkflowGraphData())
+        new ChangeTracker(switched, createWorkflowGraphData()),
       )
       workflowStore.attachWorkflow(undone, 0)
       workflowStore.attachWorkflow(switched, 1)
@@ -2711,11 +2742,11 @@ describe('ComfyApp', () => {
             reachedPause = true
             await pause
           }
-        }
+        },
       )
 
       const undoLoad = app.loadGraphData(saved, false, false, undone, {
-        skipAssetScans: true
+        skipAssetScans: true,
       })
       await vi.waitFor(() => expect(reachedPause).toBe(true))
       const tabSwitch = workflowService.openWorkflow(switched)
@@ -2724,12 +2755,12 @@ describe('ComfyApp', () => {
       await expect(tabSwitch).resolves.toBe(true)
 
       expect(workflowStore.activeWorkflow).toMatchObject({
-        path: switched.path
+        path: switched.path,
       })
       expect(app.rootGraph).toBe(switchedGraph)
       expect(undoneGraph.extra).toMatchObject({ marker: 'saved' })
       expect(undoneTracker.activeState.extra).toMatchObject({
-        marker: 'saved'
+        marker: 'saved',
       })
     })
 
@@ -2741,10 +2772,10 @@ describe('ComfyApp', () => {
       const outgoing = new ComfyWorkflow({
         path: 'workflows/outgoing.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       const outgoingState = structuredClone(
-        graph.serialize()
+        graph.serialize(),
       ) as ComfyWorkflowJSON
       const tracker = markRaw(new ChangeTracker(outgoing, outgoingState))
       const loadedOutgoing = markLoaded(outgoing)
@@ -2753,7 +2784,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'beforeConfigureGraph') tracker.captureCanvasState()
-        }
+        },
       )
 
       await app.loadGraphData(createWorkflowGraphData(), true)
@@ -2774,13 +2805,13 @@ describe('ComfyApp', () => {
         return {
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         }
       })
       const load = app.loadGraphData(createWorkflowGraphData(), false, false)
       try {
         await vi.waitFor(() =>
-          expect(runMissingModelPipeline).toHaveBeenCalledOnce()
+          expect(runMissingModelPipeline).toHaveBeenCalledOnce(),
         )
 
         expect(isGraphLoading(app.rootGraph)).toBe(false)
@@ -2797,7 +2828,7 @@ describe('ComfyApp', () => {
       const viewedWorkflow = new ComfyWorkflow({
         path: 'workflows/viewed.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       viewedWorkflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = markLoaded(viewedWorkflow)
@@ -2814,14 +2845,14 @@ describe('ComfyApp', () => {
         onDownloadProgress: (listener) => {
           progressListeners.push(listener)
           return () => {}
-        }
+        },
       }
       missingModelStore.setMissingModels(toRootGraphId(graph.id), [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
           directory: 'checkpoints',
-          isMissing: true
-        })
+          isMissing: true,
+        }),
       ])
       const stopTracking = useMissingModelDownloadStore().startTracking()
       missingModelStore.isRefreshingMissingModels = true
@@ -2832,7 +2863,7 @@ describe('ComfyApp', () => {
           filename: 'model.safetensors',
           directory: 'checkpoints',
           progress: 1,
-          status: 'completed'
+          status: 'completed',
         })
       }
       await nextTick()
@@ -2849,7 +2880,7 @@ describe('ComfyApp', () => {
         return {
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         }
       })
       try {
@@ -2881,12 +2912,12 @@ describe('ComfyApp', () => {
         return {
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         }
       })
       const load = app.loadGraphData(createWorkflowGraphData(), false, false)
       await vi.waitFor(() =>
-        expect(runMissingModelPipeline).toHaveBeenCalledOnce()
+        expect(runMissingModelPipeline).toHaveBeenCalledOnce(),
       )
       const switched = app.enqueueGraphLoad(async () => {
         app.activateRootGraph(new LGraph())
@@ -2907,12 +2938,12 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', new LGraph())
 
       await app.loadGraphData(createWorkflowGraphData(), false, false, null, {
-        opening: 'reopened'
+        opening: 'reopened',
       })
 
       expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
         undefined,
-        expect.objectContaining({ opening: 'reopened' })
+        expect.objectContaining({ opening: 'reopened' }),
       )
     })
 
@@ -2929,14 +2960,14 @@ describe('ComfyApp', () => {
         .calledWith('afterConfigureGraph', expect.anything(), expect.anything())
         .thenReturnOnce(firstPending)
       const firstLoad = app.loadGraphData(graph, false, false, null, {
-        skipAssetScans: true
+        skipAssetScans: true,
       })
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
           'afterConfigureGraph',
           expect.anything(),
-          expect.anything()
-        )
+          expect.anything(),
+        ),
       )
       vi.spyOn(app.rootGraph, 'configure').mockImplementationOnce(() => {
         throw new Error('Configuration failed before clearing')
@@ -2946,7 +2977,7 @@ describe('ComfyApp', () => {
         false,
         false,
         null,
-        { skipAssetScans: true }
+        { skipAssetScans: true },
       )
       releaseFirst()
 
@@ -2974,7 +3005,7 @@ describe('ComfyApp', () => {
           'beforeConfigureGraph',
           expect.objectContaining({ extra: { marker: 'newer' } }),
           expect.anything(),
-          expect.anything()
+          expect.anything(),
         )
         .thenReject(new Error('newer load failed'))
 
@@ -3008,7 +3039,7 @@ describe('ComfyApp', () => {
       it.for([
         {
           target: 'active',
-          arrange: (workflow: ComfyWorkflow) => workflow
+          arrange: (workflow: ComfyWorkflow) => workflow,
         },
         {
           target: 'background',
@@ -3016,17 +3047,17 @@ describe('ComfyApp', () => {
             const background = new ComfyWorkflow({
               path: 'workflows/background-camera.json',
               modified: 0,
-              size: 0
+              size: 0,
             })
             background.adoptGraph(new LGraph())
             return background
-          }
-        }
+          },
+        },
       ])('survives an undo in the $target workflow', async ({ arrange }) => {
         const workflow = new ComfyWorkflow({
           path: 'workflows/camera.json',
           modified: 0,
-          size: 0
+          size: 0,
         })
 
         await app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
@@ -3050,7 +3081,7 @@ describe('ComfyApp', () => {
         const workflow = new ComfyWorkflow({
           path: 'workflows/camera.json',
           modified: 0,
-          size: 0
+          size: 0,
         })
 
         await app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
@@ -3064,7 +3095,7 @@ describe('ComfyApp', () => {
         const workflow = new ComfyWorkflow({
           path: 'workflows/camera.json',
           modified: 0,
-          size: 0
+          size: 0,
         })
 
         await app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
@@ -3081,7 +3112,7 @@ describe('ComfyApp', () => {
 
       it.for([
         { restoreView: true, pending: true },
-        { restoreView: false, pending: false }
+        { restoreView: false, pending: false },
       ])(
         'is set by an API JSON import when view restore is $restoreView',
         async ({ restoreView, pending }) => {
@@ -3091,7 +3122,7 @@ describe('ComfyApp', () => {
           await app.loadApiJson({}, 'api-camera')
 
           expect(app.hasPendingCamera(app.rootGraph)).toBe(pending)
-        }
+        },
       )
     })
 
@@ -3105,8 +3136,8 @@ describe('ComfyApp', () => {
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledWith(false)
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.map(
-          ([hook]) => hook
-        )
+          ([hook]) => hook,
+        ),
       ).toEqual(['beforeLoadGraph', 'afterConfigureGraph', 'afterLoadGraph'])
     })
 
@@ -3127,7 +3158,7 @@ describe('ComfyApp', () => {
 
       expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledOnce()
       expect(
-        mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[0]
+        mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[0],
       ).toBeNull()
       const imported = workflowStore.activeWorkflow
       assert.exists(imported)
@@ -3146,7 +3177,7 @@ describe('ComfyApp', () => {
         const owner = new ComfyWorkflow({
           path: `workflows/subgraph-${index}.json`,
           modified: 0,
-          size: 0
+          size: 0,
         })
         owner.adoptGraph(graph)
         useWorkflowStore().attachWorkflow(owner)
@@ -3188,7 +3219,7 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/owner.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       const ownedGraph = new LGraph()
       owner.adoptGraph(ownedGraph)
@@ -3199,7 +3230,7 @@ describe('ComfyApp', () => {
 
       expect(app.rootGraph).not.toBe(ownedGraph)
       expect(
-        useSubgraphNavigationStore().suppressRootGraphHash
+        useSubgraphNavigationStore().suppressRootGraphHash,
       ).not.toHaveBeenCalled()
     })
 
@@ -3209,14 +3240,14 @@ describe('ComfyApp', () => {
         load: () =>
           app.loadApiJson(
             { '1': { class_type: 'KSampler', inputs: { steps: 20 } } },
-            'sampler.json'
-          )
+            'sampler.json',
+          ),
       },
       {
         format: 'A1111',
         load: async () => {
           vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-            parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+            parameters: 'positive\nNegative prompt: negative\nSteps: 20',
           })
           mockImportA1111.mockImplementation(
             async (incomingGraph, _parameters, beforeGraphClear) => {
@@ -3226,11 +3257,11 @@ describe('ComfyApp', () => {
               assert(sampler)
               incomingGraph.add(sampler)
               return 'imported'
-            }
+            },
           )
           await app.handleFile(createTestFile('a1111.png', 'image/png'))
-        }
-      }
+        },
+      },
     ])(
       'applies synchronous afterConfigureGraph widget writes as load provenance for $format imports',
       async ({ load }) => {
@@ -3256,7 +3287,7 @@ describe('ComfyApp', () => {
               .findNodesByType('KSampler')[0]
               ?.widgets?.find((widget) => widget.name === 'steps')
             if (steps) steps.value = 47
-          }
+          },
         )
 
         try {
@@ -3267,18 +3298,18 @@ describe('ComfyApp', () => {
         }
 
         expect(
-          app.rootGraph.findNodesByType('KSampler')[0]?.widgets?.[0]?.value
+          app.rootGraph.findNodesByType('KSampler')[0]?.widgets?.[0]?.value,
         ).toBe(47)
         expect(intents).toContainEqual(
           expect.objectContaining({
             source: 'load',
             name: 'steps',
             value: 47,
-            previous: 20
-          })
+            previous: 20,
+          }),
         )
         expect(intents.map(({ source }) => source)).not.toContain('local')
-      }
+      },
     )
 
     it('closes a failed API JSON lifecycle and resumes undo capture', async () => {
@@ -3286,31 +3317,31 @@ describe('ComfyApp', () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
       vi.spyOn(useNodeReplacementStore(), 'load').mockRejectedValueOnce(
-        new Error('replacement lookup failed')
+        new Error('replacement lookup failed'),
       )
 
       await expect(app.loadApiJson({}, 'broken.json')).rejects.toThrow(
-        'replacement lookup failed'
+        'replacement lookup failed',
       )
 
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.map(
-          ([hook]) => hook
-        )
+          ([hook]) => hook,
+        ),
       ).toEqual(['beforeLoadGraph', 'onGraphLoadError'])
       onTestFinished(attachLegacyUI(app))
       const workflow = markLoaded(
         new ComfyWorkflow({
           path: 'workflows/recovered.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const tracker = markRaw(
         new ChangeTracker(
           workflow,
-          structuredClone(graph.serialize()) as ComfyWorkflowJSON
-        )
+          structuredClone(graph.serialize()) as ComfyWorkflowJSON,
+        ),
       )
       workflow.changeTracker = tracker
       workflow.adoptGraph(graph)
@@ -3318,31 +3349,31 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('after-failure'))
       tracker.captureCanvasState()
       expect(tracker.activeState.nodes.map((node) => node.title)).toEqual([
-        'after-failure'
+        'after-failure',
       ])
     })
 
     it.for([
       {
         format: 'API JSON',
-        load: () => app.loadApiJson({}, 'empty.json')
+        load: () => app.loadApiJson({}, 'empty.json'),
       },
       {
         format: 'A1111',
         load: async () => {
           vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-            parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+            parameters: 'positive\nNegative prompt: negative\nSteps: 20',
           })
           mockImportA1111.mockImplementation(
             async (incomingGraph, _parameters, beforeGraphClear) => {
               await beforeGraphClear?.()
               incomingGraph.clear()
               return 'imported'
-            }
+            },
           )
           await app.handleFile(createTestFile('a1111.png', 'image/png'))
-        }
-      }
+        },
+      },
     ])(
       'does not capture a $format import into the outgoing workflow',
       async ({ load }) => {
@@ -3355,11 +3386,11 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/outgoing-api.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         const outgoingState = structuredClone(
-          graph.serialize()
+          graph.serialize(),
         ) as ComfyWorkflowJSON
         const tracker = markRaw(new ChangeTracker(outgoing, outgoingState))
         outgoing.changeTracker = tracker
@@ -3367,36 +3398,36 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === 'afterConfigureGraph') tracker.captureCanvasState()
-          }
+          },
         )
 
         await load()
 
         expect(tracker.activeState).toEqual(outgoingState)
         expect(tracker.undoQueue).toHaveLength(0)
-      }
+      },
     )
 
     it.for([
       {
         path: 'API JSON',
-        load: () => app.loadApiJson({}, 'empty.json')
+        load: () => app.loadApiJson({}, 'empty.json'),
       },
       {
         path: 'A1111',
         load: async () => {
           vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-            parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+            parameters: 'positive\nNegative prompt: negative\nSteps: 20',
           })
           mockImportA1111.mockImplementation(
             async (_graph, _parameters, beforeGraphClear) => {
               await beforeGraphClear?.()
               return 'imported'
-            }
+            },
           )
           await app.handleFile(createTestFile('a1111.png', 'image/png'))
-        }
-      }
+        },
+      },
     ])(
       'flushes an outgoing edit made during $path preparation',
       async ({ load }) => {
@@ -3411,14 +3442,14 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/pending-edit.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         const tracker = markRaw(
           new ChangeTracker(
             outgoing,
-            structuredClone(graph.serialize()) as ComfyWorkflowJSON
-          )
+            structuredClone(graph.serialize()) as ComfyWorkflowJSON,
+          ),
         )
         outgoing.changeTracker = tracker
         outgoing.adoptGraph(graph)
@@ -3427,15 +3458,15 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'beforeLoadGraph')
               graph.nodes[0].title = 'edited-during-preparation'
-          }
+          },
         )
 
         await load()
 
         expect(tracker.activeState.nodes.map((node) => node.title)).toEqual([
-          'edited-during-preparation'
+          'edited-during-preparation',
         ])
-      }
+      },
     )
   })
 
@@ -3451,7 +3482,7 @@ describe('ComfyApp', () => {
       const nodeCount = 50
       const storedOutputs = new Map<string, NodeExecutionOutput>()
       vi.mocked(useNodeOutputStore().setOutputFromLegacy).mockImplementation(
-        (id, output) => storedOutputs.set(id, output)
+        (id, output) => storedOutputs.set(id, output),
       )
 
       for (let i = 0; i < nodeCount; i++) {
@@ -3461,19 +3492,19 @@ describe('ComfyApp', () => {
         expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
           String(i),
           {
-            images: [{ filename: `${i}.png` }]
-          }
+            images: [{ filename: `${i}.png` }],
+          },
         )
       }
 
       expect(
-        useNodeOutputStore().replaceOutputsFromLegacy
+        useNodeOutputStore().replaceOutputsFromLegacy,
       ).not.toHaveBeenCalled()
 
       expect(storedOutputs.size).toBe(nodeCount)
       for (let i = 0; i < nodeCount; i++) {
         expect(storedOutputs.get(String(i))).toEqual({
-          images: [{ filename: `${i}.png` }]
+          images: [{ filename: `${i}.png` }],
         })
       }
     })
@@ -3485,11 +3516,11 @@ describe('ComfyApp', () => {
       app.nodeOutputs['1'] = output
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '1',
-        output
+        output,
       )
       delete app.nodeOutputs['1']
       expect(useNodeOutputStore().removeOutputFromLegacy).toHaveBeenCalledWith(
-        '1'
+        '1',
       )
     })
 
@@ -3502,7 +3533,7 @@ describe('ComfyApp', () => {
       output.images = [{ filename: 'second.png' }]
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '1',
-        { images: [{ filename: 'second.png' }] }
+        { images: [{ filename: 'second.png' }] },
       )
       vi.mocked(useNodeOutputStore().setOutputFromLegacy).mockClear()
       const images = output.images
@@ -3510,8 +3541,8 @@ describe('ComfyApp', () => {
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '1',
         {
-          images: [{ filename: 'second.png' }, { filename: 'third.png' }]
-        }
+          images: [{ filename: 'second.png' }, { filename: 'third.png' }],
+        },
       )
       expect(app.nodeOutputs['1']).toBe(output)
       expect(output.images).toBe(images)
@@ -3522,8 +3553,8 @@ describe('ComfyApp', () => {
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '1',
         {
-          images: [{ filename: 'mutated.png' }, { filename: 'third.png' }]
-        }
+          images: [{ filename: 'mutated.png' }, { filename: 'third.png' }],
+        },
       )
       expect(images[0]).toBe(image)
     })
@@ -3542,7 +3573,7 @@ describe('ComfyApp', () => {
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledOnce()
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '2',
-        shared
+        shared,
       )
     })
 
@@ -3557,7 +3588,7 @@ describe('ComfyApp', () => {
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledOnce()
       expect(useNodeOutputStore().setOutputFromLegacy).toHaveBeenCalledWith(
         '2',
-        second
+        second,
       )
     })
   })
@@ -3567,7 +3598,7 @@ describe('ComfyApp', () => {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       Reflect.set(target, 'rootGraphInternal', graph)
       onTestFinished(attachLegacyUI(target))
@@ -3576,7 +3607,7 @@ describe('ComfyApp', () => {
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
       vi.spyOn(target, 'graphToPrompt').mockResolvedValue({
         output: {},
-        workflow: createWorkflowGraphData()
+        workflow: createWorkflowGraphData(),
       })
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
@@ -3605,14 +3636,14 @@ describe('ComfyApp', () => {
         host: undefined,
         events: [
           { phase: 'started' },
-          { phase: 'resolved', outcome: 'submission_failed' }
-        ]
+          { phase: 'resolved', outcome: 'submission_failed' },
+        ],
       },
       {
         platform: 'Desktop without the dedicated relay',
         host: { Telemetry: { capture: vi.fn() } },
-        events: []
-      }
+        events: [],
+      },
     ])(
       'checks visible-image cohort eligibility before a Run refusal on $platform',
       async ({ host, events }) => {
@@ -3620,25 +3651,25 @@ describe('ComfyApp', () => {
         const { post, trackRunImageOutput } = prepareVisibleImageRunRefusal()
 
         await expect(
-          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
         ).resolves.toBe(false)
         expect(post).not.toHaveBeenCalled()
         expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual(
-          events.map((event) => expect.objectContaining(event))
+          events.map((event) => expect.objectContaining(event)),
         )
-      }
+      },
     )
 
     it.for(['local', 'cloud'] as const)(
       'sends Desktop %s Run vitals through the native relay with the former flags off',
       async (mode) => {
         vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(
-          mode === 'cloud'
+          mode === 'cloud',
         )
         const captureRunImageOutput = vi.fn()
         const isLocalRunImageOutputEnabled = vi.fn().mockResolvedValue(false)
         vi.stubGlobal('__comfyDesktop2', {
-          Telemetry: { captureRunImageOutput, isLocalRunImageOutputEnabled }
+          Telemetry: { captureRunImageOutput, isLocalRunImageOutputEnabled },
         })
         const { post } = prepareVisibleImageRunRefusal()
         if (mode === 'cloud') {
@@ -3650,7 +3681,7 @@ describe('ComfyApp', () => {
         }
 
         await expect(
-          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
         ).resolves.toBe(false)
 
         expect(post).not.toHaveBeenCalled()
@@ -3658,14 +3689,14 @@ describe('ComfyApp', () => {
         expect(captureRunImageOutput.mock.calls).toEqual([
           [
             'app:workflow_run_image_output_started',
-            expect.objectContaining({ duration_ms: 1 })
+            expect.objectContaining({ duration_ms: 1 }),
           ],
           [
             'app:workflow_run_image_output_resolved',
-            expect.objectContaining({ outcome: 'submission_failed' })
-          ]
+            expect.objectContaining({ outcome: 'submission_failed' }),
+          ],
         ])
-      }
+      },
     )
 
     it('keeps an accepted Desktop Run queued when the native telemetry bridge throws', async () => {
@@ -3683,14 +3714,14 @@ describe('ComfyApp', () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       vi.mocked(app.graphToPrompt).mockResolvedValue({
         workflow: createWorkflowGraphData(),
-        output: { [node.id]: { class_type: 'SaveImage', inputs: {} } }
+        output: { [node.id]: { class_type: 'SaveImage', inputs: {} } },
       })
       const promptId = 'desktop-run-telemetry-bridge-failure'
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
       onTestFinished(() => runImageOutput.observeFailure(promptId, 'cancelled'))
 
       await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
       ).resolves.toBe(true)
       expect(useExecutionStore().queuedJobs[promptId]).toBeDefined()
       runImageOutput.recordCachedNodes(promptId, [node.id])
@@ -3707,11 +3738,11 @@ describe('ComfyApp', () => {
         const wasAuthenticated = configStore.isAuthenticatedConfigLoaded
         const config = {
           ...previousConfig,
-          workflow_run_image_output_enabled: enabled
+          workflow_run_image_output_enabled: enabled,
         }
         configStore.acceptConfig(config, wasAuthenticated)
         onTestFinished(() =>
-          configStore.acceptConfig(previousConfig, wasAuthenticated)
+          configStore.acceptConfig(previousConfig, wasAuthenticated),
         )
         vi.stubGlobal('__comfyDesktop2', undefined)
         const graph = new LGraph()
@@ -3724,8 +3755,8 @@ describe('ComfyApp', () => {
           workflow: createWorkflowGraphData(),
           output: {
             [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
-            '8:1': { class_type: 'SaveImage', inputs: {} }
-          }
+            '8:1': { class_type: 'SaveImage', inputs: {} },
+          },
         })
         const promptId = 'top-level-save-image'
         vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
@@ -3736,16 +3767,16 @@ describe('ComfyApp', () => {
         onTestFinished(() => setTelemetryRegistry(null))
 
         await expect(
-          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+          app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
         ).resolves.toBe(true)
         runImageOutput.recordCachedNodes(promptId, [topLevel.id])
         runImageOutput.observeExecutionCompleted(promptId)
 
         expect(trackRunImageOutput.mock.calls.map(([event]) => event)).toEqual([
           expect.objectContaining({ phase: 'started' }),
-          expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+          expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' }),
         ])
-      }
+      },
     )
 
     function prepareSkippedSaveImage() {
@@ -3761,15 +3792,15 @@ describe('ComfyApp', () => {
         workflow: createWorkflowGraphData(),
         output: {
           [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
-          '8': { class_type: 'PreviewImage', inputs: {} }
-        }
+          '8': { class_type: 'PreviewImage', inputs: {} },
+        },
       })
       const promptId = 'skipped-save-image'
       const nodeErrors = {
         '7': {
           ...nodeError([validationError('required_input_missing', 'image')]),
-          dependent_outputs: [String(topLevel.id)]
-        }
+          dependent_outputs: [String(topLevel.id)],
+        },
       }
       const executionStore = useExecutionStore()
       executionStore.bindExecutionEvents()
@@ -3778,8 +3809,8 @@ describe('ComfyApp', () => {
       function dispatchSkips() {
         socket.dispatchEvent(
           new CustomEvent('prompt_outputs_skipped', {
-            detail: { prompt_id: promptId, node_errors: nodeErrors }
-          })
+            detail: { prompt_id: promptId, node_errors: nodeErrors },
+          }),
         )
       }
       const trackRunImageOutput = vi.fn()
@@ -3795,7 +3826,7 @@ describe('ComfyApp', () => {
         prepareSkippedSaveImage()
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
         prompt_id: promptId,
-        node_errors: nodeErrors
+        node_errors: nodeErrors,
       })
 
       await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
@@ -3823,7 +3854,7 @@ describe('ComfyApp', () => {
         prepareSkippedSaveImage()
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
         prompt_id: promptId,
-        node_errors: {}
+        node_errors: {},
       })
 
       await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
@@ -3860,18 +3891,18 @@ describe('ComfyApp', () => {
           description: '',
           output: [],
           output_node: name === 'PreviewImage',
-          input: {}
-        }))
+          input: {},
+        })),
       )
       const previewPrompt = {
         [empty]: {
           class_type: 'EmptyImage',
-          inputs: { width: 64, height: 64, batch_size: 1, color: 0 }
+          inputs: { width: 64, height: 64, batch_size: 1, color: 0 },
         },
         [preview]: {
           class_type: 'PreviewImage',
-          inputs: { images: [empty, 0] }
-        }
+          inputs: { images: [empty, 0] },
+        },
       }
       vi.mocked(app.graphToPrompt).mockResolvedValue({
         workflow: createWorkflowGraphData(),
@@ -3879,19 +3910,19 @@ describe('ComfyApp', () => {
           [chat]: { class_type: 'ChatInput', inputs: {} },
           [encode]: {
             class_type: 'CLIPTextEncode',
-            inputs: { text: [chat, 0] }
+            inputs: { text: [chat, 0] },
           },
           [sample]: {
             class_type: 'KSampler',
-            inputs: { positive: [encode, 0] }
+            inputs: { positive: [encode, 0] },
           },
           [decode]: {
             class_type: 'VAEDecode',
-            inputs: { samples: [sample, 0] }
+            inputs: { samples: [sample, 0] },
           },
           [save]: { class_type: 'SaveImage', inputs: { images: [decode, 0] } },
-          ...previewPrompt
-        }
+          ...previewPrompt,
+        },
       })
       const promptId = 'preview-only'
       const post = vi
@@ -3904,12 +3935,12 @@ describe('ComfyApp', () => {
       onTestFinished(() => setTelemetryRegistry(null))
 
       await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
       ).resolves.toBe(true)
       expect(post).toHaveBeenCalledExactlyOnceWith(
         0,
         expect.objectContaining({ output: previewPrompt }),
-        expect.anything()
+        expect.anything(),
       )
       runImageOutput.recordCachedNodes(promptId, [])
       runImageOutput.observeExecutionCompleted(promptId)
@@ -3927,8 +3958,8 @@ describe('ComfyApp', () => {
           description: '',
           output: [],
           output_node: name === 'Chat',
-          input: {}
-        }))
+          input: {},
+        })),
       )
       vi.mocked(app.graphToPrompt).mockResolvedValue({
         workflow: createWorkflowGraphData(),
@@ -3937,8 +3968,8 @@ describe('ComfyApp', () => {
           '2': { class_type: 'TextGenerateV2', inputs: { prompt: ['1', 0] } },
           '3': { class_type: 'Chat', inputs: { text: ['2', 0] } },
           '4': { class_type: 'SaveImage', inputs: { images: ['2', 0] } },
-          '5': { class_type: 'SaveImage', inputs: {} }
-        }
+          '5': { class_type: 'SaveImage', inputs: {} },
+        },
       })
       const post = vi
         .spyOn(api, 'queuePrompt')
@@ -3949,9 +3980,9 @@ describe('ComfyApp', () => {
         0,
         expect.objectContaining({
           workflow: expect.anything(),
-          output: { '5': { class_type: 'SaveImage', inputs: {} } }
+          output: { '5': { class_type: 'SaveImage', inputs: {} } },
         }),
-        expect.objectContaining({ partialExecutionTargets: undefined })
+        expect.objectContaining({ partialExecutionTargets: undefined }),
       )
       const sendsNode = vi.mocked(heldForCustomBuild).mock.lastCall![2]
       expect(sendsNode('5')).toBe(true)
@@ -3959,10 +3990,172 @@ describe('ComfyApp', () => {
 
       await expect(
         app.queuePrompt(0, 1, {
-          queueNodeIds: [createNodeExecutionId([toNodeId(4)])]
-        })
+          queueNodeIds: [createNodeExecutionId([toNodeId(4)])],
+        }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends the ids of the workflow that owns the submitted graph when a before-queue callback switches tabs', async () => {
+      const root = new LGraph()
+      const node = new LGraphNode('KSampler')
+      root.add(node)
+      const queued = prepareEmptyPromptQueue(app, root)
+      const other = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0,
+      })
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(queued.instanceId, {
+        id: 'wf-queued',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-queued',
+      })
+      setProjectWorkflowMeta(other.instanceId, {
+        id: 'wf-other',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-other',
+      })
+      const widget = node.addWidget('number', 'seed', 0, () => {})
+      widget.beforeQueued = () => {
+        useWorkflowStore().activeWorkflow = markLoaded(other)
+      }
+      api.clientId = 'client-1'
+      onTestFinished(() => {
+        api.clientId = undefined
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'job-1',
+          prepare: (output) => output,
+          settle: () => {},
+        },
+      })
+
+      expect(post.mock.lastCall?.[2]?.cloudWorkflow).toEqual({
+        workflowId: 'wf-queued',
+        workflowVersionId: 'ver-queued',
+      })
+    })
+
+    it('sends the current path of a saved workflow renamed while its prompt builds', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/before.json',
+        modified: 1,
+        size: 10,
+      })
+      useWorkflowStore().activeWorkflow = markLoaded(saved)
+      vi.mocked(app.graphToPrompt).mockImplementationOnce(async () => {
+        saved.updatePath('workflows/after.json')
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0)
+
+      expect(post.mock.lastCall?.[2]?.workflowPath).toBe('workflows/after.json')
+    })
+
+    it("applies a shared subgraph definition's before-queue control once per Run", async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      shared.add(interior)
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1,
+      })
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'before'
+      const control = addValueControlWidget(interior, seed, 'increment')
+      seed.linkedWidgets = [control]
+      const beforeQueued = vi.spyOn(control, 'beforeQueued')
+      const hosts = [1, 2].map(() => {
+        const host = createTestSubgraphNode(shared, { parentGraph: root })
+        root.add(host)
+        return createNodeExecutionId([host.id, interior.id])
+      })
+      prepareEmptyPromptQueue(app, root)
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(1)
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(2)
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          hosts.map((id) => prompt.output[id].inputs.seed),
+        ),
+      ).toEqual([
+        [5, 5],
+        [6, 6],
+      ])
+    })
+
+    it('advances both promoted seeds on hosts of a shared subgraph definition', async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      shared.add(interior)
+      interior.addInput('seed', 'INT').widget = { name: 'seed' }
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1,
+      })
+      seed.linkedWidgets = [addValueControlWidget(interior, seed, 'increment')]
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'after'
+      const first = createTestSubgraphNode(shared, { parentGraph: root })
+      const second = createTestSubgraphNode(shared, { parentGraph: root })
+      root.add(first)
+      root.add(second)
+      const result = promoteValueWidgetViaSubgraphInput(first, interior, seed)
+      expect(result.ok).toBe(true)
+      const hosts = [first, second]
+      const controls = hosts.map((host) => {
+        const widget = host.getWidgetFromSlot(host.inputs[0])
+        if (!widget) throw new Error('Missing promoted seed')
+        return widget
+      })
+      controls[1].value = 20
+      const paths = hosts.map((host) =>
+        createNodeExecutionId([host.id, interior.id]),
+      )
+      prepareEmptyPromptQueue(app, root)
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([6, 21])
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([7, 22])
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          paths.map((id) => prompt.output[id].inputs.seed),
+        ),
+      ).toEqual([
+        [5, 20],
+        [6, 21],
+      ])
     })
 
     it('sends no job when the workflow needs a Custom Build', async () => {
@@ -3971,17 +4164,17 @@ describe('ComfyApp', () => {
       const post = vi.spyOn(api, 'queuePrompt')
 
       await expect(
-        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } }),
       ).resolves.toBe(false)
       expect(heldForCustomBuild).toHaveBeenCalledExactlyOnceWith(
         { trigger_source: 'button' },
         undefined,
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(app.graphToPrompt).not.toHaveBeenCalled()
       expect(api.dispatchCustomEvent).not.toHaveBeenCalledWith(
         'promptQueueing',
-        expect.anything()
+        expect.anything(),
       )
       expect(post).not.toHaveBeenCalled()
     })
@@ -4015,8 +4208,8 @@ describe('ComfyApp', () => {
           description: '',
           output: [],
           output_node: true,
-          input: {}
-        }
+          input: {},
+        },
       ])
       const graph = new LGraph()
       const chat = new LGraphNode('Chat')
@@ -4044,8 +4237,8 @@ describe('ComfyApp', () => {
           description: '',
           output: [],
           output_node: true,
-          input: {}
-        }
+          input: {},
+        },
       ])
       const graph = new LGraph()
       const chat = new LGraphNode('Chat')
@@ -4074,13 +4267,13 @@ describe('ComfyApp', () => {
           description: '',
           output: [],
           output_node: true,
-          input: {}
-        }
+          input: {},
+        },
       ])
       const output = { '1': { class_type: 'Chat', inputs: {} } }
       vi.mocked(app.graphToPrompt).mockResolvedValue({
         workflow: createWorkflowGraphData(),
-        output
+        output,
       })
       const post = vi
         .spyOn(api, 'queuePrompt')
@@ -4090,14 +4283,14 @@ describe('ComfyApp', () => {
       expect(post).toHaveBeenCalledWith(
         0,
         expect.objectContaining({ output }),
-        expect.objectContaining({ partialExecutionTargets: undefined })
+        expect.objectContaining({ partialExecutionTargets: undefined }),
       )
     })
 
     it.for([
       { status: undefined, outcome: 'unknown' },
       { status: 400, outcome: 'rejected' },
-      { status: 503, outcome: 'unknown' }
+      { status: 503, outcome: 'unknown' },
     ])(
       'settles a failed Chat POST with status $status as $outcome without retrying',
       async ({ status, outcome }) => {
@@ -4112,7 +4305,7 @@ describe('ComfyApp', () => {
           .mockRejectedValue(
             status === undefined
               ? new TypeError('Connection lost')
-              : new PromptExecutionError({ error: null }, status)
+              : new PromptExecutionError({ error: null }, status),
           )
         const settle = vi.fn()
 
@@ -4120,13 +4313,13 @@ describe('ComfyApp', () => {
           submission: {
             promptId: 'chat-job',
             prepare: (output) => output,
-            settle
-          }
+            settle,
+          },
         })
 
         expect(settle).toHaveBeenCalledExactlyOnceWith(outcome)
         expect(post).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('rejects Chat without posting when preparation declines', async () => {
@@ -4143,8 +4336,8 @@ describe('ComfyApp', () => {
         submission: {
           promptId: 'chat-job',
           prepare: () => undefined,
-          settle
-        }
+          settle,
+        },
       })
 
       expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
@@ -4176,9 +4369,9 @@ describe('ComfyApp', () => {
           submission: {
             promptId: 'chat-job',
             prepare: (output) => output,
-            settle
-          }
-        })
+            settle,
+          },
+        }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
       resolveFirst({ prompt_id: 'ordinary-job' })
@@ -4189,8 +4382,8 @@ describe('ComfyApp', () => {
         expect.anything(),
         expect.objectContaining({
           promptId: 'chat-job',
-          partialExecutionTargets: [target]
-        })
+          partialExecutionTargets: [target],
+        }),
       )
       expect(settle).toHaveBeenCalledExactlyOnceWith('accepted')
     })
@@ -4207,10 +4400,10 @@ describe('ComfyApp', () => {
               type: 'required_input_missing',
               message: 'Required input is missing: source',
               details: '',
-              extra_info: { input_name: 'source' }
-            }
-          ]
-        }
+              extra_info: { input_name: 'source' },
+            },
+          ],
+        },
       }
       let resolveFirst!: (value: { prompt_id: string }) => void
       const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
@@ -4226,7 +4419,7 @@ describe('ComfyApp', () => {
       const workflowB = new ComfyWorkflow({
         path: 'workflows/b.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       workflowB.adoptGraph(graphB)
       Reflect.set(app, 'rootGraphInternal', graphB)
@@ -4238,7 +4431,7 @@ describe('ComfyApp', () => {
 
       const errorStore = useExecutionErrorStore()
       expect(errorStore.nodeErrorsFor(toRootGraphId(graphB.id))).toEqual(
-        nodeErrors
+        nodeErrors,
       )
       expect(errorStore.nodeErrorsFor(toRootGraphId(graphA.id))).toBeNull()
     })
@@ -4264,16 +4457,16 @@ describe('ComfyApp', () => {
       await expect(submission).resolves.toBe(true)
 
       expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
-        11, 33, 22
+        11, 33, 22,
       ])
       expect(
         vi
           .mocked(api.dispatchCustomEvent)
-          .mock.calls.filter(([event]) => event === 'promptQueued')
+          .mock.calls.filter(([event]) => event === 'promptQueued'),
       ).toEqual([
         ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
         ['promptQueued', { number: 33, batchCount: 1, requestId: 3 }],
-        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }],
       ])
     })
 
@@ -4301,16 +4494,16 @@ describe('ComfyApp', () => {
       await expect(submission).resolves.toBe(true)
 
       expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
-        11, 33, 22
+        11, 33, 22,
       ])
       expect(
         vi
           .mocked(api.dispatchCustomEvent)
-          .mock.calls.filter(([event]) => event === 'promptQueued')
+          .mock.calls.filter(([event]) => event === 'promptQueued'),
       ).toEqual([
         ['promptQueued', { number: 33, batchCount: 1, requestId: 1 }],
         ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
-        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }],
       ])
     })
 
@@ -4373,9 +4566,9 @@ describe('ComfyApp', () => {
       it.for([
         {
           failure: 'another abort',
-          error: () => new DOMException('Aborted', 'AbortError')
+          error: () => new DOMException('Aborted', 'AbortError'),
         },
-        { failure: 'a network failure', error: () => new Error('offline') }
+        { failure: 'a network failure', error: () => new Error('offline') },
       ])('still reports $failure as a failed run', async ({ error }) => {
         selectProject('project-a')
         prepareEmptyPromptQueue()
@@ -4402,7 +4595,7 @@ describe('ComfyApp', () => {
     function queueBatchStoppedToast(queued: number, requested: number) {
       return t('toastMessages.batchStoppedOnWorkflowChange', {
         queued,
-        requested
+        requested,
       })
     }
 
@@ -4413,7 +4606,7 @@ describe('ComfyApp', () => {
       const otherWorkflow = new ComfyWorkflow({
         path: 'workflows/other.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       const seeds: unknown[] = []
       vi.spyOn(api, 'queuePrompt').mockImplementation((_number, data) => {
@@ -4460,13 +4653,13 @@ describe('ComfyApp', () => {
       const otherWorkflow = new ComfyWorkflow({
         path: 'workflows/other.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       let resolveToken: (token: string) => void = () => {}
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveToken = resolve
-        })
+        }),
       )
       const submitted: string[] = []
       vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
@@ -4476,7 +4669,7 @@ describe('ComfyApp', () => {
 
       const submission = app.queuePrompt(0, 2)
       await vi.waitFor(() =>
-        expect(useAuthStore().getWorkspaceAuthToken).toHaveBeenCalledOnce()
+        expect(useAuthStore().getWorkspaceAuthToken).toHaveBeenCalledOnce(),
       )
       useWorkflowStore().activeWorkflow = markLoaded(otherWorkflow)
       resolveToken('workspace-token')
@@ -4488,8 +4681,8 @@ describe('ComfyApp', () => {
       expect(useToast().warning).toHaveBeenCalledWith(
         t('toastMessages.batchStoppedOnWorkflowChange', {
           queued: 0,
-          requested: 2
-        })
+          requested: 2,
+        }),
       )
     })
 
@@ -4497,12 +4690,12 @@ describe('ComfyApp', () => {
       {
         load: 'an in-place reload of the queueing workflow',
         start: (workflow: ComfyWorkflow) =>
-          app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
+          app.loadGraphData(createWorkflowGraphData(), true, true, workflow),
       },
       {
         load: 'an API JSON import',
-        start: () => app.loadApiJson({}, 'imported.json')
-      }
+        start: () => app.loadApiJson({}, 'imported.json'),
+      },
     ])('stops a batch while $load has not finished', async ({ start }) => {
       const workflow = prepareEmptyPromptQueue()
       useWorkflowStore().attachWorkflow(workflow)
@@ -4517,7 +4710,7 @@ describe('ComfyApp', () => {
           if (hook !== 'afterConfigureGraph') return
           hookReached = true
           await hookHeld
-        }
+        },
       )
       let load: Promise<unknown> | undefined
       const queuePrompt = vi
@@ -4533,7 +4726,7 @@ describe('ComfyApp', () => {
       try {
         expect(queuePrompt).toHaveBeenCalledOnce()
         expect(useToast().warning).toHaveBeenCalledWith(
-          queueBatchStoppedToast(1, 2)
+          queueBatchStoppedToast(1, 2),
         )
       } finally {
         releaseHook()
@@ -4555,7 +4748,7 @@ describe('ComfyApp', () => {
               createWorkflowGraphData(),
               false,
               true,
-              null
+              null,
             )
           }
           return { prompt_id: `job-${calls}` }
@@ -4566,7 +4759,7 @@ describe('ComfyApp', () => {
       expect(queuePrompt).toHaveBeenCalledOnce()
       expect(isGraphLoading(app.rootGraph)).toBe(false)
       expect(useToast().warning).toHaveBeenCalledWith(
-        queueBatchStoppedToast(1, 2)
+        queueBatchStoppedToast(1, 2),
       )
     })
 
@@ -4597,7 +4790,7 @@ describe('ComfyApp', () => {
       expect(queuePrompt).not.toHaveBeenCalled()
       expect(queued.seed.value).toBe(0)
       expect(useToast().warning).toHaveBeenCalledWith(
-        queueBatchStoppedToast(0, 2)
+        queueBatchStoppedToast(0, 2),
       )
     })
 
@@ -4607,7 +4800,7 @@ describe('ComfyApp', () => {
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveToken = resolve
-        })
+        }),
       )
       const queuePrompt = vi
         .spyOn(api, 'queuePrompt')
@@ -4618,7 +4811,7 @@ describe('ComfyApp', () => {
 
       const submission = app.queuePrompt(0)
       await vi.waitFor(() =>
-        expect(useAuthStore().getWorkspaceAuthToken).toHaveBeenCalledOnce()
+        expect(useAuthStore().getWorkspaceAuthToken).toHaveBeenCalledOnce(),
       )
       expect(queuePrompt).not.toHaveBeenCalled()
 
@@ -4634,15 +4827,15 @@ describe('ComfyApp', () => {
         getWorkspaceToken: async () => 'host-token',
         requestSignIn: async () => ({
           status: 'signed_in',
-          userId: 'host-user'
+          userId: 'host-user',
         }),
         signOut: async () => ({ status: 'signed_out' }),
-        onChanged: () => () => {}
+        onChanged: () => () => {},
       })
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('stored-key')
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        'host-token'
+        'host-token',
       )
       const queuePrompt = vi
         .spyOn(api, 'queuePrompt')
@@ -4664,20 +4857,20 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       let finishSwitch: () => void = () => {}
       vi.mocked(
-        useTeamWorkspaceStore().waitForWorkspaceSwitch
+        useTeamWorkspaceStore().waitForWorkspaceSwitch,
       ).mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             finishSwitch = () => {
               Object.assign(useTeamWorkspaceStore(), {
-                activeWorkspaceId: 'workspace-b'
+                activeWorkspaceId: 'workspace-b',
               })
               resolve()
             }
-          })
+          }),
       )
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        'workspace-token-b'
+        'workspace-token-b',
       )
       const queuePrompt = vi
         .spyOn(api, 'queuePrompt')
@@ -4689,8 +4882,8 @@ describe('ComfyApp', () => {
       const submission = app.queuePrompt(0)
       await vi.waitFor(() =>
         expect(
-          useTeamWorkspaceStore().waitForWorkspaceSwitch
-        ).toHaveBeenCalledOnce()
+          useTeamWorkspaceStore().waitForWorkspaceSwitch,
+        ).toHaveBeenCalledOnce(),
       )
 
       expect(useAuthStore().getWorkspaceAuthToken).not.toHaveBeenCalled()
@@ -4707,7 +4900,7 @@ describe('ComfyApp', () => {
     it('does not submit when an in-progress workspace switch fails', async () => {
       prepareEmptyPromptQueue()
       vi.mocked(
-        useTeamWorkspaceStore().waitForWorkspaceSwitch
+        useTeamWorkspaceStore().waitForWorkspaceSwitch,
       ).mockRejectedValueOnce(new Error('Token exchange failed'))
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4724,15 +4917,15 @@ describe('ComfyApp', () => {
       vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
       prepareEmptyPromptQueue()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: null
+        activeWorkspaceId: null,
       })
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-a'
+            activeWorkspaceId: 'workspace-a',
           })
           return 'workspace-token'
-        }
+        },
       )
       const queuePrompt = vi
         .spyOn(api, 'queuePrompt')
@@ -4750,15 +4943,15 @@ describe('ComfyApp', () => {
       vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
       prepareEmptyPromptQueue()
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: null
+        activeWorkspaceId: null,
       })
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-a'
+            activeWorkspaceId: 'workspace-a',
           })
           return 'firebase-token'
-        }
+        },
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4774,10 +4967,10 @@ describe('ComfyApp', () => {
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-b'
+            activeWorkspaceId: 'workspace-b',
           })
           return 'workspace-token-a'
-        }
+        },
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4797,9 +4990,9 @@ describe('ComfyApp', () => {
             finishPromptBuild = () =>
               resolve({
                 output: {},
-                workflow: createWorkflowGraphData()
+                workflow: createWorkflowGraphData(),
               })
-          })
+          }),
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4807,7 +5000,7 @@ describe('ComfyApp', () => {
       const submission = app.queuePrompt(0)
       await vi.waitFor(() => expect(app.graphToPrompt).toHaveBeenCalledOnce())
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-b'
+        activeWorkspaceId: 'workspace-b',
       })
       finishPromptBuild()
 
@@ -4819,7 +5012,7 @@ describe('ComfyApp', () => {
     it('does not fall back to an API key when workspace authentication fails', async () => {
       prepareEmptyPromptQueue()
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValueOnce('api-key')
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
@@ -4833,12 +5026,12 @@ describe('ComfyApp', () => {
     it('does not accept the API key when a Firebase session lost its workspace token', async () => {
       prepareEmptyPromptQueue()
       useAuthStore().currentUser = fromPartial({
-        uid: 'firebase-user'
+        uid: 'firebase-user',
       })
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('api-key')
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4851,12 +5044,12 @@ describe('ComfyApp', () => {
     it('does not accept the API key when a session-only SSO tab lost its workspace token', async () => {
       prepareEmptyPromptQueue()
       Object.assign(useAuthStore(), {
-        sessionOnlyUser: { id: 'sso-user', email: 'sso@example.com' }
+        sessionOnlyUser: { id: 'sso-user', email: 'sso@example.com' },
       })
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('api-key')
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4870,10 +5063,10 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue(
-        'comfyui-valid-key'
+        'comfyui-valid-key',
       )
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        undefined
+        undefined,
       )
       const queuePrompt = vi
         .spyOn(api, 'queuePrompt')
@@ -4889,7 +5082,7 @@ describe('ComfyApp', () => {
     it('does not submit after switching away and back to the same workspace', async () => {
       prepareEmptyPromptQueue()
       vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
-        'workspace-token'
+        'workspace-token',
       )
       let finishPromptBuild: () => void = () => {}
       vi.spyOn(app, 'graphToPrompt').mockImplementationOnce(
@@ -4898,9 +5091,9 @@ describe('ComfyApp', () => {
             finishPromptBuild = () =>
               resolve({
                 output: {},
-                workflow: createWorkflowGraphData()
+                workflow: createWorkflowGraphData(),
               })
-          })
+          }),
       )
       const queuePrompt = vi.spyOn(api, 'queuePrompt')
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
@@ -4909,11 +5102,11 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => expect(app.graphToPrompt).toHaveBeenCalledOnce())
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-b',
-        workspaceTransitionGeneration: 1
+        workspaceTransitionGeneration: 1,
       })
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-a',
-        workspaceTransitionGeneration: 2
+        workspaceTransitionGeneration: 2,
       })
       finishPromptBuild()
 
@@ -4927,7 +5120,7 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const executionErrorStore = useExecutionErrorStore()
       missingNodesStore.setMissingNodeTypes(rootGraphIdOf(app), [
-        'test/UninstalledLiveNode'
+        'test/UninstalledLiveNode',
       ])
       executionErrorStore.recordExecutionError(rootGraphIdOf(app), {
         prompt_id: 'previous-run',
@@ -4937,19 +5130,19 @@ describe('ComfyApp', () => {
         executed: [],
         exception_message: 'fail',
         exception_type: 'RuntimeError',
-        traceback: []
+        traceback: [],
       })
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
 
       await app.queuePrompt(0)
 
       expect(
-        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes,
       ).toEqual(['test/UninstalledLiveNode'])
       expect(
-        executionErrorStore.executionErrorFor(rootGraphIdOf(app))
+        executionErrorStore.executionErrorFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -4958,14 +5151,14 @@ describe('ComfyApp', () => {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       const promptOutput: ComfyApiWorkflow = {
         '1': {
           class_type: 'PreviewAny',
           inputs: {},
-          _meta: { title: 'PreviewAny' }
-        }
+          _meta: { title: 'PreviewAny' },
+        },
       }
       const nodeErrors: Record<string, NodeError> = {
         '1': {
@@ -4976,10 +5169,10 @@ describe('ComfyApp', () => {
               type: 'required_input_missing',
               message: 'Required input is missing: source',
               details: '',
-              extra_info: { input_name: 'source' }
-            }
-          ]
-        }
+              extra_info: { input_name: 'source' },
+            },
+          ],
+        },
       }
       Reflect.set(app, 'rootGraphInternal', graph)
       onTestFinished(attachLegacyUI(app))
@@ -4987,12 +5180,12 @@ describe('ComfyApp', () => {
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
       vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
         output: promptOutput,
-        workflow: createWorkflowGraphData()
+        workflow: createWorkflowGraphData(),
       })
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
         prompt_id: 'job-1',
-        node_errors: nodeErrors
+        node_errors: nodeErrors,
       })
 
       await expect(app.queuePrompt(0)).resolves.toBe(false)
@@ -5000,14 +5193,14 @@ describe('ComfyApp', () => {
       const errorStore = useExecutionErrorStore()
       const executionStore = useExecutionStore()
       expect(errorStore.nodeErrorsFor(toRootGraphId(graph.id))).toEqual(
-        nodeErrors
+        nodeErrors,
       )
       expect(
-        useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(graph.id))
+        useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(graph.id)),
       ).toBe(true)
       expect(executionStore.queuedJobs['job-1']?.nodes).toEqual({ '1': false })
       expect(executionStore.jobIdToSessionWorkflowPath.get('job-1')).toBe(
-        'workflows/review.json'
+        'workflows/review.json',
       )
       expect(mockCanvas.draw).toHaveBeenCalledWith(true, true)
     })
@@ -5017,8 +5210,8 @@ describe('ComfyApp', () => {
         name: 'an accepted response with node errors',
         respond: (nodeErrors: Record<string, NodeError>) => ({
           prompt_id: 'job-1',
-          node_errors: nodeErrors
-        })
+          node_errors: nodeErrors,
+        }),
       },
       {
         name: 'a rejected submission',
@@ -5029,13 +5222,13 @@ describe('ComfyApp', () => {
               error: {
                 type: 'prompt_outputs_failed_validation',
                 message: 'Prompt outputs failed validation',
-                details: ''
-              }
+                details: '',
+              },
             },
-            400
+            400,
           )
-        }
-      }
+        },
+      },
     ])(
       'records but does not open the overlay for $name after its workflow leaves the canvas',
       async ({ respond }) => {
@@ -5044,8 +5237,8 @@ describe('ComfyApp', () => {
         const nodeErrors: Record<string, NodeError> = {
           '1': nodeError(
             [validationError('required_input_missing', 'source')],
-            'PreviewAny'
-          )
+            'PreviewAny',
+          ),
         }
         vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
           useCanvasStore().currentGraph = new LGraph()
@@ -5056,9 +5249,9 @@ describe('ComfyApp', () => {
 
         expect([
           useExecutionErrorStore().nodeErrorsFor(queuedRootGraphId),
-          useErrorOverlayStore().isErrorOverlayOpenFor(queuedRootGraphId)
+          useErrorOverlayStore().isErrorOverlayOpenFor(queuedRootGraphId),
         ]).toEqual([nodeErrors, false])
-      }
+      },
     )
 
     function prepareSkippedOutputsRun() {
@@ -5068,7 +5261,7 @@ describe('ComfyApp', () => {
       const graphId = '11111111-1111-4111-8111-111111111111'
       workflow.changeTracker.activeState = {
         ...createWorkflowGraphData(),
-        id: graphId
+        id: graphId,
       }
       Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
       const executionStore = useExecutionStore()
@@ -5078,16 +5271,16 @@ describe('ComfyApp', () => {
       const skippedErrors = {
         '9': nodeError(
           [validationError('required_input_missing', 'images')],
-          'SaveImage'
-        )
+          'SaveImage',
+        ),
       }
       const socket: EventTarget = api
       function dispatchSkippedOutputs(jobId: string) {
         executionStore.registerJobWorkflowIdMapping(jobId, graphId)
         socket.dispatchEvent(
           new CustomEvent('prompt_outputs_skipped', {
-            detail: { prompt_id: jobId, node_errors: skippedErrors }
-          })
+            detail: { prompt_id: jobId, node_errors: skippedErrors },
+          }),
         )
       }
       return { errorStore, skippedErrors, dispatchSkippedOutputs }
@@ -5104,10 +5297,10 @@ describe('ComfyApp', () => {
       await app.queuePrompt(0)
 
       expect(errorStore.nodeErrorsFor(rootGraphIdOf(app))).toEqual(
-        skippedErrors
+        skippedErrors,
       )
       expect(
-        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app)),
       ).toBe(true)
     })
 
@@ -5133,20 +5326,20 @@ describe('ComfyApp', () => {
       setTelemetryRegistry(registry)
       vi.spyOn(api, 'queuePrompt')
         .mockResolvedValueOnce({
-          prompt_id: 'job-1'
+          prompt_id: 'job-1',
         })
         .mockResolvedValueOnce({
-          prompt_id: 'job-2'
+          prompt_id: 'job-2',
         })
 
       try {
         await app.queuePrompt(0, 2, {
-          intent: { trigger_source: 'button' }
+          intent: { trigger_source: 'button' },
         })
 
         expect(useExecutionStore().queuedJobs['job-1']).toMatchObject({
           workflowExecutionIntent: {
-            trigger_source: 'button'
+            trigger_source: 'button',
           },
           workflowContext: {
             workflow_type: 'custom',
@@ -5156,13 +5349,13 @@ describe('ComfyApp', () => {
             executable_node_count: 0,
             custom_node_count: 0,
             api_node_count: 0,
-            subgraph_count: 0
-          }
+            subgraph_count: 0,
+          },
         })
         expect(useExecutionStore().queuedJobs['job-2']).toMatchObject({
           workflowExecutionIntent: {
-            trigger_source: 'button'
-          }
+            trigger_source: 'button',
+          },
         })
       } finally {
         setTelemetryRegistry(null)
@@ -5180,7 +5373,7 @@ describe('ComfyApp', () => {
         () =>
           new Promise<void>((resolve) => {
             resolveUpdate = resolve
-          })
+          }),
       )
 
       // The queue UI refresh is fire-and-forget: queuePrompt resolves while the
@@ -5198,7 +5391,7 @@ describe('ComfyApp', () => {
     it('attributes a queued job to the mode used when submission started', async () => {
       prepareEmptyPromptQueue()
       const workflow = useWorkflowStore().activeWorkflow
-      if (!workflow) throw new Error('Expected an active workflow')
+      assert.exists(workflow, 'Expected an active workflow')
       workflow.activeMode = 'graph'
 
       const registry = new TelemetryRegistry()
@@ -5212,12 +5405,12 @@ describe('ComfyApp', () => {
             finishPromptBuild = () =>
               resolve({
                 output: {},
-                workflow: createWorkflowGraphData()
+                workflow: createWorkflowGraphData(),
               })
-          })
+          }),
       )
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
 
       try {
@@ -5232,8 +5425,8 @@ describe('ComfyApp', () => {
           viewMode: 'graph',
           isAppMode: false,
           workflowContext: {
-            view_mode: 'graph'
-          }
+            view_mode: 'graph',
+          },
         })
       } finally {
         setTelemetryRegistry(null)
@@ -5269,8 +5462,8 @@ describe('ComfyApp', () => {
             executable_node_count: 0,
             custom_node_count: 0,
             api_node_count: 0,
-            subgraph_count: 0
-          }
+            subgraph_count: 0,
+          },
         })
       } finally {
         now.mockRestore()
@@ -5291,8 +5484,8 @@ describe('ComfyApp', () => {
           error: {
             type: 'prompt_no_outputs',
             message: 'Prompt has no outputs',
-            details: ''
-          }
+            details: '',
+          },
         })
       })
 
@@ -5313,8 +5506,8 @@ describe('ComfyApp', () => {
             executable_node_count: 0,
             custom_node_count: 0,
             api_node_count: 0,
-            subgraph_count: 0
-          }
+            subgraph_count: 0,
+          },
         })
       } finally {
         now.mockRestore()
@@ -5329,67 +5522,67 @@ describe('ComfyApp', () => {
           error: {
             type: 'CLOUD_SUBSCRIPTION_REQUIRED',
             message: 'A cloud subscription is required',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
       vi.mocked(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).mockResolvedValueOnce(false)
 
       await app.queuePrompt(0)
 
       expect(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_required',
         runRefused: true,
         creditsLocked: false,
-        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
       expect(
-        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
       ).toMatchObject({
-        type: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
     })
 
     it.for([
       { enabled: true, dialogCount: 1 },
-      { enabled: false, dialogCount: 0 }
+      { enabled: false, dialogCount: 0 },
     ])(
       'routes a served subscription refusal with new billing UX enabled=$enabled',
       async ({ enabled, dialogCount }) => {
         prepareEmptyPromptQueue()
         useRemoteConfigStore().acceptConfig(
           { billing_new_ux_enabled: enabled },
-          false
+          false,
         )
         const refusal = {
           type: 'PAYMENT_REQUIRED',
           message: 'Run refused',
           details: '',
-          reason: 'subscription_inactive'
+          reason: 'subscription_inactive',
         }
         vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-          new PromptExecutionError({ error: refusal, node_errors: {} })
+          new PromptExecutionError({ error: refusal, node_errors: {} }),
         )
         vi.mocked(
-          useBillingDialogs().showSubscriptionRequiredDialog
+          useBillingDialogs().showSubscriptionRequiredDialog,
         ).mockResolvedValueOnce(true)
 
         await app.queuePrompt(0)
 
         expect(
-          useBillingDialogs().showSubscriptionRequiredDialog
+          useBillingDialogs().showSubscriptionRequiredDialog,
         ).toHaveBeenCalledTimes(dialogCount)
-      }
+      },
     )
 
     it.for([
       { cloud: true, enabled: true, reason: 'manual_block' },
       { cloud: true, enabled: false, reason: undefined },
-      { cloud: false, enabled: true, reason: undefined }
+      { cloud: false, enabled: true, reason: undefined },
     ])(
       'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
       async ({ cloud, enabled, reason }) => {
@@ -5397,7 +5590,7 @@ describe('ComfyApp', () => {
         prepareEmptyPromptQueue()
         useRemoteConfigStore().acceptConfig(
           { billing_new_ux_enabled: enabled },
-          false
+          false,
         )
         vi.spyOn(api, 'queuePrompt').mockRejectedValue(
           new PromptExecutionError({
@@ -5405,23 +5598,23 @@ describe('ComfyApp', () => {
               type: 'PAYMENT_REQUIRED',
               message: 'Run refused',
               details: '',
-              reason: 'manual_block'
+              reason: 'manual_block',
             },
-            node_errors: {}
-          })
+            node_errors: {},
+          }),
         )
 
         await app.queuePrompt(0)
 
         expect(
-          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
         ).toEqual({
           type: 'PAYMENT_REQUIRED',
           message: 'Run refused',
           details: '',
-          reason
+          reason,
         })
-      }
+      },
     )
 
     it('reports no refusal type when the server sent none', async () => {
@@ -5429,21 +5622,21 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
         new PromptExecutionError({
           error: 'Subscription required to queue workflows',
-          node_errors: {}
-        })
+          node_errors: {},
+        }),
       )
       vi.mocked(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).mockResolvedValueOnce(true)
 
       await app.queuePrompt(0)
 
       expect(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_required',
         runRefused: true,
-        creditsLocked: false
+        creditsLocked: false,
       })
     })
 
@@ -5454,24 +5647,24 @@ describe('ComfyApp', () => {
         message:
           'A cloud subscription is required to use your credits on cloud.',
         details: '',
-        credits_locked: true
+        credits_locked: true,
       }
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-        new PromptExecutionError({ error: refusal, node_errors: {} })
+        new PromptExecutionError({ error: refusal, node_errors: {} }),
       )
       vi.mocked(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).mockResolvedValueOnce(true)
 
       await app.queuePrompt(0)
 
       expect(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_required',
         runRefused: true,
         creditsLocked: true,
-        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
     })
 
@@ -5482,25 +5675,25 @@ describe('ComfyApp', () => {
         message: 'A cloud subscription is required to queue workflows.',
         details: '',
         credits_locked: false,
-        reason: 'google_sign_in_required'
+        reason: 'google_sign_in_required',
       }
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-        new PromptExecutionError({ error: refusal, node_errors: {} })
+        new PromptExecutionError({ error: refusal, node_errors: {} }),
       )
       vi.mocked(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).mockResolvedValueOnce(true)
 
       await app.queuePrompt(0)
 
       expect(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_required',
         runRefused: true,
         creditsLocked: false,
         refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
-        googleSignInRequired: true
+        googleSignInRequired: true,
       })
     })
 
@@ -5511,27 +5704,27 @@ describe('ComfyApp', () => {
           error: {
             type: 'CLOUD_SUBSCRIPTION_REQUIRED',
             message: 'You have enough credits for this workflow',
-            details: ''
+            details: '',
           },
-          node_errors: {}
-        })
+          node_errors: {},
+        }),
       )
       vi.mocked(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).mockResolvedValueOnce(true)
 
       await expect(app.queuePrompt(0)).resolves.toBe(false)
 
       expect(
-        useBillingDialogs().showSubscriptionRequiredDialog
+        useBillingDialogs().showSubscriptionRequiredDialog,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_required',
         runRefused: true,
         creditsLocked: false,
-        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
       expect(
-        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -5543,23 +5736,23 @@ describe('ComfyApp', () => {
             error: {
               type: 'RELEASE_CHANGED',
               message: 'The deployment moved to another release.',
-              release_id: 'r-3'
-            }
+              release_id: 'r-3',
+            },
           },
-          409
-        )
+          409,
+        ),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(false)
 
       expect(useToast().toasts.map((toast) => toast.title)).toEqual([
-        'Runs now go to a different version. Reload to run on it.'
+        'Runs now go to a different version. Reload to run on it.',
       ])
       expect(
-        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
       ).toBeNull()
       expect(
-        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
+        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -5569,19 +5762,19 @@ describe('ComfyApp', () => {
         new PromptExecutionError(
           {
             error: { type: 'conflict', message: 'Busy', details: '' },
-            node_errors: {}
+            node_errors: {},
           },
-          409
-        )
+          409,
+        ),
       )
 
       await app.queuePrompt(0)
 
       expect(useToast().toasts).toEqual([])
       expect(
-        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
       ).toMatchObject({
-        type: 'conflict'
+        type: 'conflict',
       })
     })
 
@@ -5589,26 +5782,26 @@ describe('ComfyApp', () => {
       {
         name: 'a top-level message',
         response: { message: 'failed to process user authentication' },
-        expected: 'failed to process user authentication'
+        expected: 'failed to process user authentication',
       },
-      { name: 'an empty body', response: {}, expected: 'HTTP 500' }
+      { name: 'an empty body', response: {}, expected: 'HTTP 500' },
     ])(
       'surfaces a refused run whose body has $name instead of dropping it',
       async ({ response, expected }) => {
         prepareEmptyPromptQueue()
         vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-          new PromptExecutionError(response, 500)
+          new PromptExecutionError(response, 500),
         )
 
         await app.queuePrompt(0)
 
         expect(
-          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
         ).toMatchObject({
           type: 'server_error',
-          message: expected
+          message: expected,
         })
-      }
+      },
     )
 
     it('records a rejected submission on the graph that queued it, not the graph shown when it returns', async () => {
@@ -5620,7 +5813,7 @@ describe('ComfyApp', () => {
         () =>
           new Promise((_, reject) => {
             rejectQueue = reject
-          })
+          }),
       )
 
       const submission = app.queuePrompt(0)
@@ -5632,17 +5825,17 @@ describe('ComfyApp', () => {
           error: {
             type: 'prompt_no_outputs',
             message: 'Prompt has no outputs',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
 
       await expect(submission).resolves.toBe(true)
       expect(
-        executionErrorStore.promptErrorFor(queuedRootGraphId)
+        executionErrorStore.promptErrorFor(queuedRootGraphId),
       ).toMatchObject({ type: 'prompt_no_outputs' })
       expect(
-        executionErrorStore.promptErrorFor(toRootGraphId(shownGraph.id))
+        executionErrorStore.promptErrorFor(toRootGraphId(shownGraph.id)),
       ).toBeNull()
     })
 
@@ -5654,7 +5847,7 @@ describe('ComfyApp', () => {
         () =>
           new Promise((_, reject) => {
             rejectQueue = reject
-          })
+          }),
       )
       const addUnregisteredNode = (graph: LGraph, type: string) => {
         const node = new LGraphNode(type)
@@ -5673,9 +5866,9 @@ describe('ComfyApp', () => {
           error: {
             type: 'missing_node_type',
             message: 'Node type not found',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
       await submission
 
@@ -5684,11 +5877,11 @@ describe('ComfyApp', () => {
         queued: missingNodesStore
           .missingNodesErrorFor(queuedRootGraphId)
           ?.nodeTypes.map((nodeType) =>
-            typeof nodeType === 'string' ? nodeType : nodeType.type
+            typeof nodeType === 'string' ? nodeType : nodeType.type,
           ),
         shown: missingNodesStore.missingNodesErrorFor(
-          toRootGraphId(shownGraph.id)
-        )
+          toRootGraphId(shownGraph.id),
+        ),
       }).toEqual({ queued: ['QueuedMissingNode'], shown: null })
     })
 
@@ -5696,7 +5889,7 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const queuedRootGraphId = rootGraphIdOf(app)
       const nodeErrors = {
-        '1': nodeError([validationError('required_input_missing', 'clip')])
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
       }
       let resolveQueue: (value: {
         prompt_id: string
@@ -5706,7 +5899,7 @@ describe('ComfyApp', () => {
         () =>
           new Promise((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
 
       const submission = app.queuePrompt(0)
@@ -5719,7 +5912,7 @@ describe('ComfyApp', () => {
       const executionErrorStore = useExecutionErrorStore()
       expect({
         queued: executionErrorStore.nodeErrorsFor(queuedRootGraphId),
-        shown: executionErrorStore.nodeErrorsFor(toRootGraphId(shownGraph.id))
+        shown: executionErrorStore.nodeErrorsFor(toRootGraphId(shownGraph.id)),
       }).toEqual({ queued: nodeErrors, shown: null })
     })
 
@@ -5737,7 +5930,7 @@ describe('ComfyApp', () => {
         () =>
           new Promise((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
 
       const submission = app.queuePrompt(0)
@@ -5748,16 +5941,16 @@ describe('ComfyApp', () => {
       resolveQueue({
         prompt_id: 'job-stale',
         node_errors: {
-          '1': nodeError([validationError('required_input_missing', 'clip')])
-        }
+          '1': nodeError([validationError('required_input_missing', 'clip')]),
+        },
       })
       await submission
 
       expect({
         clearedErrors: executionErrorStore.nodeErrorsFor(clearedRootGraphId),
         overlayOnShown: useErrorOverlayStore().isErrorOverlayOpenFor(
-          rootGraphIdOf(app)
-        )
+          rootGraphIdOf(app),
+        ),
       }).toEqual({ clearedErrors: null, overlayOnShown: true })
     })
 
@@ -5775,14 +5968,14 @@ describe('ComfyApp', () => {
 
       try {
         await expect(app.queuePrompt(0)).rejects.toThrow(
-          'Prompt construction failed'
+          'Prompt construction failed',
         )
         expect(trackExecutionOutcome).toHaveBeenCalledExactlyOnceWith({
           startTime: 42,
           endTime: 62,
           success: false,
           failureReason: 'prompt_build_failed',
-          trigger_source: 'unknown'
+          trigger_source: 'unknown',
         })
       } finally {
         now.mockRestore()
@@ -5793,7 +5986,7 @@ describe('ComfyApp', () => {
     it('reports prompt construction failures with an id-free fingerprint', async () => {
       prepareEmptyPromptQueue()
       const failure = new Error(
-        'No link found in parent graph for id [632] slot [0] images'
+        'No link found in parent graph for id [632] slot [0] images',
       )
       vi.spyOn(app, 'graphToPrompt').mockRejectedValue(failure)
 
@@ -5804,9 +5997,9 @@ describe('ComfyApp', () => {
         fingerprint: [
           'error_building_prompt',
           'Error',
-          'No link found in parent graph for id [] slot []'
+          'No link found in parent graph for id [] slot []',
         ],
-        logToConsole: false
+        logToConsole: false,
       })
     })
 
@@ -5817,26 +6010,26 @@ describe('ComfyApp', () => {
       setTelemetryRegistry(registry)
       vi.spyOn(
         executionContextUtils,
-        'getExecutionContext'
+        'getExecutionContext',
       ).mockImplementationOnce(() => {
         throw new Error('Context unavailable')
       })
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
 
       try {
         await app.queuePrompt(0, 1, {
-          intent: { trigger_source: 'button' }
+          intent: { trigger_source: 'button' },
         })
 
         expect(useExecutionStore().queuedJobs['job-1']).toMatchObject({
           workflowExecutionIntent: {
-            trigger_source: 'button'
-          }
+            trigger_source: 'button',
+          },
         })
         expect(
-          useExecutionStore().queuedJobs['job-1']?.workflowContext
+          useExecutionStore().queuedJobs['job-1']?.workflowContext,
         ).toBeUndefined()
       } finally {
         setTelemetryRegistry(null)
@@ -5849,7 +6042,7 @@ describe('ComfyApp', () => {
       registry.registerProvider({ trackExecutionOutcome: vi.fn() })
       setTelemetryRegistry(registry)
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
 
       try {
@@ -5858,15 +6051,15 @@ describe('ComfyApp', () => {
           1,
           {
             intent: {
-              trigger_source: 'private-workflow-name'
-            }
-          }
+              trigger_source: 'private-workflow-name',
+            },
+          },
         ])
 
         expect(
-          useExecutionStore().queuedJobs['job-1']?.workflowExecutionIntent
+          useExecutionStore().queuedJobs['job-1']?.workflowExecutionIntent,
         ).toEqual({
-          trigger_source: 'unknown'
+          trigger_source: 'unknown',
         })
       } finally {
         setTelemetryRegistry(null)
@@ -5876,7 +6069,7 @@ describe('ComfyApp', () => {
     it('preserves legacy partial execution calls from extensions', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
       const queueNodeIds = [createNodeExecutionId([1])]
 
@@ -5886,8 +6079,8 @@ describe('ComfyApp', () => {
         0,
         expect.anything(),
         expect.objectContaining({
-          partialExecutionTargets: queueNodeIds
-        })
+          partialExecutionTargets: queueNodeIds,
+        }),
       )
     })
 
@@ -5895,10 +6088,10 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const getExecutionContext = vi.spyOn(
         executionContextUtils,
-        'getExecutionContext'
+        'getExecutionContext',
       )
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
 
       await app.queuePrompt(0)
@@ -5912,23 +6105,23 @@ describe('ComfyApp', () => {
       registry.registerProvider({ trackExecutionOutcome: vi.fn() })
       setTelemetryRegistry(registry)
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       })
       const refreshError = new Error('Queue UI refresh failed')
       vi.spyOn(app.ui.queue, 'update').mockRejectedValue(refreshError)
 
       try {
         await app.queuePrompt(0, 1, {
-          intent: { trigger_source: 'button' }
+          intent: { trigger_source: 'button' },
         })
         expect(useExecutionStore().queuedJobs['job-1']).toMatchObject({
           workflowExecutionIntent: {
-            trigger_source: 'button'
-          }
+            trigger_source: 'button',
+          },
         })
         expect(reportError).toHaveBeenCalledWith(refreshError, {
           surface: 'graph',
-          errorType: 'queue_ui_update_failure'
+          errorType: 'queue_ui_update_failure',
         })
       } finally {
         setTelemetryRegistry(null)
@@ -5943,9 +6136,9 @@ describe('ComfyApp', () => {
           error: {
             type: 'prompt_no_outputs',
             message: 'Prompt has no outputs',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(false)
@@ -5953,7 +6146,7 @@ describe('ComfyApp', () => {
       const errorStore = useExecutionErrorStore()
       expect(errorStore.nodeErrorsFor(rootGraphIdOf(app))).toBeNull()
       expect(errorStore.promptErrorFor(rootGraphIdOf(app))).toMatchObject({
-        type: 'prompt_no_outputs'
+        type: 'prompt_no_outputs',
       })
     })
 
@@ -5969,10 +6162,10 @@ describe('ComfyApp', () => {
               type: 'PARTNER_NODE_DISABLED',
               message: 'This node has been disabled by your workspace policy.',
               details: '',
-              extra_info: { provider: 'kling' }
-            }
-          ]
-        }
+              extra_info: { provider: 'kling' },
+            },
+          ],
+        },
       }
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
         new PromptExecutionError(
@@ -5981,20 +6174,20 @@ describe('ComfyApp', () => {
             error: {
               type: 'PARTNER_NODE_DISABLED',
               message: 'Workspace policy denied one or more partner nodes',
-              details: ''
-            }
+              details: '',
+            },
           },
-          403
-        )
+          403,
+        ),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(false)
 
       expect(
-        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
+        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app)),
       ).toEqual(nodeErrors)
       expect(
-        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app))
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphIdOf(app)),
       ).toBe(true)
       expect(showDialog).not.toHaveBeenCalled()
     })
@@ -6008,20 +6201,20 @@ describe('ComfyApp', () => {
             error: {
               type: 'access_denied',
               message: 'This workspace cannot run prompts',
-              details: ''
-            }
+              details: '',
+            },
           },
-          403
-        )
+          403,
+        ),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(true)
 
       expect(showDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'global-error' })
+        expect.objectContaining({ key: 'global-error' }),
       )
       expect(
-        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
+        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -6029,16 +6222,16 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-        new PromptExecutionError({ error: null }, 403)
+        new PromptExecutionError({ error: null }, 403),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(true)
 
       expect(showDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'global-error' })
+        expect.objectContaining({ key: 'global-error' }),
       )
       expect(
-        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
+        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -6049,9 +6242,9 @@ describe('ComfyApp', () => {
           error: {
             type: 'prompt_no_outputs',
             message: 'Prompt has no outputs',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
 
       await expect(app.queuePrompt(0)).resolves.toBe(true)
@@ -6066,7 +6259,7 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'queuePrompt')
         .mockImplementationOnce(() => firstResponse)
         .mockResolvedValueOnce({
-          prompt_id: 'job-2'
+          prompt_id: 'job-2',
         })
 
       const firstQueue = app.queuePrompt(0)
@@ -6081,14 +6274,14 @@ describe('ComfyApp', () => {
           error: {
             type: 'prompt_no_outputs',
             message: 'Prompt has no outputs',
-            details: ''
-          }
-        })
+            details: '',
+          },
+        }),
       )
 
       await expect(firstQueue).resolves.toBe(true)
       expect(
-        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app))
+        useExecutionErrorStore().nodeErrorsFor(rootGraphIdOf(app)),
       ).toBeNull()
     })
 
@@ -6100,16 +6293,16 @@ describe('ComfyApp', () => {
           type: 'PAYMENT_REQUIRED',
           message: 'A workspace budget has been reached.',
           details: '',
-          reason: 'budget_exceeded'
+          reason: 'budget_exceeded',
         },
         budget: {
           scope_kind: 'workspace',
           resets_at: '2026-12-15T12:00:00Z',
           set_by: 'u1',
           spent_credits: 50000,
-          limit_credits: 50000
+          limit_credits: 50000,
         },
-        node_errors: {}
+        node_errors: {},
       }
 
       function refuseRun(
@@ -6117,26 +6310,26 @@ describe('ComfyApp', () => {
         {
           onCloud,
           hardCapsEnabled,
-          newUxEnabled = true
+          newUxEnabled = true,
         }: {
           onCloud: boolean
           hardCapsEnabled: boolean
           newUxEnabled?: boolean
         },
-        status = 402
+        status = 402,
       ) {
         vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(onCloud)
         vi.mocked(useBillingCapabilities).mockClear()
         useRemoteConfigStore().acceptConfig(
           {
             billing_new_ux_enabled: newUxEnabled,
-            workspace_budgets_hard_caps_enabled: hardCapsEnabled
+            workspace_budgets_hard_caps_enabled: hardCapsEnabled,
           },
-          false
+          false,
         )
         prepareEmptyPromptQueue()
         vi.spyOn(api, 'queuePrompt').mockRejectedValue(
-          new PromptExecutionError(response, status)
+          new PromptExecutionError(response, status),
         )
       }
 
@@ -6161,27 +6354,27 @@ describe('ComfyApp', () => {
 
         expect(budgetRefusalDialogOpen()).toBe(true)
         expect(
-          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
         ).toBeNull()
       })
 
       const unchangedRunError = {
         type: 'PAYMENT_REQUIRED',
         message: 'A workspace budget has been reached.',
-        details: ''
+        details: '',
       }
 
       it.for([
         [
           'with the hard-caps flag off',
           { onCloud: true, hardCapsEnabled: false },
-          { ...unchangedRunError, reason: 'budget_exceeded' }
+          { ...unchangedRunError, reason: 'budget_exceeded' },
         ],
         [
           'off Cloud',
           { onCloud: false, hardCapsEnabled: true },
-          unchangedRunError
-        ]
+          unchangedRunError,
+        ],
       ] as const)(
         'keeps an Owner refusal in the unchanged run error %s',
         async ([, gate, runError]) => {
@@ -6192,9 +6385,9 @@ describe('ComfyApp', () => {
           expect(budgetRefusalDialogOpen()).toBe(false)
           expect(useBillingCapabilities).not.toHaveBeenCalled()
           expect(
-            useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+            useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
           ).toStrictEqual(runError)
-        }
+        },
       )
 
       const budgetCheckOutage = {
@@ -6203,16 +6396,16 @@ describe('ComfyApp', () => {
         error: {
           type: 'SERVICE_UNAVAILABLE',
           message: 'Budget check unavailable',
-          details: ''
+          details: '',
         },
-        node_errors: {}
+        node_errors: {},
       }
 
       it('rejects a Chat run when Cloud could not check the budget', async () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         const clientId = api.clientId
         api.clientId = 'chat-client'
@@ -6224,8 +6417,8 @@ describe('ComfyApp', () => {
           submission: {
             promptId: 'chat-job',
             prepare: (output) => output,
-            settle
-          }
+            settle,
+          },
         })
         expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
       })
@@ -6234,14 +6427,14 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
 
         await app.queuePrompt(0)
 
         expect(budgetRefusalDialogOpen()).toBe(true)
         expect(
-          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+          useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
         ).toBeNull()
       })
 
@@ -6268,7 +6461,7 @@ describe('ComfyApp', () => {
           outcome: 'pending',
           reason: 'workspace_cap_exceeded',
           view: 'member',
-          has_reset_date: false
+          has_reset_date: false,
         })
       })
 
@@ -6276,7 +6469,7 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         const trackBillingEvent = recordBillingEvents()
 
@@ -6285,7 +6478,7 @@ describe('ComfyApp', () => {
         expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
           operation: 'budget_check_unavailable',
           stage: 'viewed',
-          outcome: 'pending'
+          outcome: 'pending',
         })
       })
 
@@ -6294,22 +6487,22 @@ describe('ComfyApp', () => {
           [
             [
               'with the hard-caps flag off',
-              { onCloud: true, hardCapsEnabled: false }
+              { onCloud: true, hardCapsEnabled: false },
             ],
-            ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+            ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
           ] as const
         ).flatMap(([gateName, gate]) =>
           (
             [
               ['an Owner refusal', ownerCapRefusal, 402],
               ['a member refusal', memberCapRefusal, 402],
-              ['a budget check outage', budgetCheckOutage, 503]
+              ['a budget check outage', budgetCheckOutage, 503],
             ] as const
           ).map(
             ([refusalName, response, status]) =>
-              [`${refusalName} ${gateName}`, gate, response, status] as const
-          )
-        )
+              [`${refusalName} ${gateName}`, gate, response, status] as const,
+          ),
+        ),
       )(
         'reports no billing event for %s',
         async ([, gate, response, status]) => {
@@ -6319,26 +6512,26 @@ describe('ComfyApp', () => {
           await app.queuePrompt(0)
 
           expect(trackBillingEvent).not.toHaveBeenCalled()
-        }
+        },
       )
 
       const budgetCheckOutageReport = {
         surface: 'billing',
-        errorType: 'error_checking_workspace_budget'
+        errorType: 'error_checking_workspace_budget',
       }
 
       it('reports the budget check outage once on Cloud with the hard-caps flag on', async () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
 
         await app.queuePrompt(0)
 
         expect(reportError).toHaveBeenCalledExactlyOnceWith(
           expect.any(PromptExecutionError),
-          budgetCheckOutageReport
+          budgetCheckOutageReport,
         )
       })
 
@@ -6346,7 +6539,7 @@ describe('ComfyApp', () => {
 
       function clickTryAgain() {
         const onTryAgain = useDialogStore().dialogStack.find(
-          (dialog) => dialog.key === 'budget-refusal'
+          (dialog) => dialog.key === 'budget-refusal',
         )?.contentProps.onTryAgain
         if (typeof onTryAgain !== 'function')
           throw new Error('The outage dialog offers no Try again')
@@ -6357,11 +6550,11 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         vi.mocked(api.queuePrompt).mockResolvedValueOnce({
           prompt_id: 'accepted-run',
-          node_errors: {}
+          node_errors: {},
         })
         const intent = { trigger_source: 'keybinding' } as const
         await app.queuePrompt(0, 3, { queueNodeIds, intent })
@@ -6372,10 +6565,10 @@ describe('ComfyApp', () => {
 
         expect(retry).toHaveBeenCalledExactlyOnceWith(0, 2, {
           queueNodeIds,
-          intent
+          intent,
         })
         expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+          expect.objectContaining({ stage: 'retried', result: 'resubmitted' }),
         )
       })
 
@@ -6383,11 +6576,11 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         await app.queuePrompt(0, 3, { queueNodeIds })
         Object.assign(useTeamWorkspaceStore(), {
-          workspaceTransitionGeneration: 1
+          workspaceTransitionGeneration: 1,
         })
         const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
 
@@ -6400,12 +6593,12 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         await app.queuePrompt(0)
         vi.mocked(reportError).mockClear()
         vi.spyOn(app, 'queuePrompt').mockRejectedValue(
-          new Error('Prompt build failed')
+          new Error('Prompt build failed'),
         )
 
         clickTryAgain()
@@ -6413,8 +6606,8 @@ describe('ComfyApp', () => {
         await vi.waitFor(() =>
           expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
             expect.any(String),
-            { description: 'Prompt build failed' }
-          )
+            { description: 'Prompt build failed' },
+          ),
         )
         expect(reportError).not.toHaveBeenCalled()
       })
@@ -6423,14 +6616,14 @@ describe('ComfyApp', () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
-          503
+          503,
         )
         let refuseWorkflowA!: (reason: unknown) => void
         vi.mocked(api.queuePrompt).mockImplementationOnce(
           () =>
             new Promise((_, reject) => {
               refuseWorkflowA = reject
-            })
+            }),
         )
         const runWorkflowA = app.queuePrompt(0, 3, { queueNodeIds })
         await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
@@ -6438,8 +6631,8 @@ describe('ComfyApp', () => {
           new ComfyWorkflow({
             path: 'workflows/b.json',
             modified: 0,
-            size: 0
-          })
+            size: 0,
+          }),
         )
         refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
         await runWorkflowA
@@ -6452,21 +6645,21 @@ describe('ComfyApp', () => {
         expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
           expect.objectContaining({
             stage: 'retried',
-            result: 'workflow_changed'
-          })
+            result: 'workflow_changed',
+          }),
         )
       })
 
       it.for([
         [
           'with the hard-caps flag off',
-          { onCloud: true, hardCapsEnabled: false }
+          { onCloud: true, hardCapsEnabled: false },
         ],
         ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
         [
           'with the new billing UX off',
-          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false }
-        ]
+          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false },
+        ],
       ] as const)(
         'keeps a budget check outage in the run error %s',
         async ([, gate]) => {
@@ -6476,15 +6669,15 @@ describe('ComfyApp', () => {
 
           expect(budgetRefusalDialogOpen()).toBe(false)
           expect(
-            useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app))
+            useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
           ).toMatchObject({
-            type: 'SERVICE_UNAVAILABLE'
+            type: 'SERVICE_UNAVAILABLE',
           })
           expect(reportError).not.toHaveBeenCalledWith(
             expect.anything(),
-            budgetCheckOutageReport
+            budgetCheckOutageReport,
           )
-        }
+        },
       )
     })
   })
@@ -6493,7 +6686,7 @@ describe('ComfyApp', () => {
     it.for([
       { indices: ['1', '3'], nested: false },
       { indices: ['99', '1', '3', '5', '7', '9'], nested: false },
-      { indices: ['1', '3'], nested: true }
+      { indices: ['1', '3'], nested: true },
     ])(
       'restores submitted DynamicGroup rows in encounter order: %j',
       async ({ indices, nested }) => {
@@ -6506,12 +6699,12 @@ describe('ComfyApp', () => {
           template: {
             required: {
               strength: ['FLOAT', { default: 1 }],
-              '10': ['STRING', { default: '' }]
-            }
-          }
+              '10': ['STRING', { default: '' }],
+            },
+          },
         } as const
         const input: NonNullable<ComfyNodeDef['input']> = {
-          required: { loras: ['COMFY_DYNAMICGROUP_V3', group] }
+          required: { loras: ['COMFY_DYNAMICGROUP_V3', group] },
         }
         const definitionInput: NonNullable<ComfyNodeDef['input']> = nested
           ? {
@@ -6521,11 +6714,11 @@ describe('ComfyApp', () => {
                   {
                     options: [
                       { key: 'off', inputs: {} },
-                      { key: 'on', inputs: input }
-                    ]
-                  }
-                ]
-              }
+                      { key: 'on', inputs: input },
+                    ],
+                  },
+                ],
+              },
             }
           : input
         const prefix = nested ? 'mode.loras' : 'loras'
@@ -6535,11 +6728,11 @@ describe('ComfyApp', () => {
             this.comfyClass = nodeType
             this.serialize_widgets = true
             for (const [name, spec] of Object.entries(
-              definitionInput.required ?? {}
+              definitionInput.required ?? {},
             )) {
               useLitegraphService().addNodeInput(
                 this,
-                transformInputSpecV1ToV2(spec, { name, isOptional: false })
+                transformInputSpecV1ToV2(spec, { name, isOptional: false }),
               )
             }
           }
@@ -6564,14 +6757,14 @@ describe('ComfyApp', () => {
             output_node: false,
             deprecated: false,
             experimental: false,
-            input: definitionInput
-          }
+            input: definitionInput,
+          },
         ])
         const inputs = Object.fromEntries(
           indices.map((index, position) => [
             `${prefix}.${index}.strength`,
-            position + 0.5
-          ])
+            position + 0.5,
+          ]),
         )
         try {
           await app.loadApiJson(
@@ -6586,39 +6779,39 @@ describe('ComfyApp', () => {
                   [`${prefix}.$add`]: 0,
                   [`${prefix}.$notice`]: 'not an input',
                   [`${prefix}.0`]: 0,
-                  ...(nested ? { mode: 'on' } : {})
+                  ...(nested ? { mode: 'on' } : {}),
                 },
-                _meta: { title: nodeType }
+                _meta: { title: nodeType },
               },
               '2': {
                 class_type: sourceType,
                 inputs: {},
-                _meta: { title: sourceType }
-              }
+                _meta: { title: sourceType },
+              },
             },
-            ''
+            '',
           )
           const node = graph.getNodeById(toNodeId(1))
           expect(
-            node?.widgets?.filter((w) => w.type === 'dynamic_group_row')
+            node?.widgets?.filter((w) => w.type === 'dynamic_group_row'),
           ).toHaveLength(indices.length)
           expect(
             node?.widgets
               ?.filter((w) => w.name.endsWith('.strength'))
-              .map((w) => [w.name, w.value])
+              .map((w) => [w.name, w.value]),
           ).toEqual(
             indices.map((_, position) => [
               `${prefix}.${position}.strength`,
-              position === indices.length - 1 ? 1 : position + 0.5
-            ])
+              position === indices.length - 1 ? 1 : position + 0.5,
+            ]),
           )
           expect(
             node?.widgets
               ?.filter((w) => w.name.endsWith('.10'))
-              .map((w) => w.value)
+              .map((w) => w.value),
           ).toEqual(indices.map(() => ''))
           const slot = node?.findInputSlot(
-            `${prefix}.${indices.length - 1}.strength`
+            `${prefix}.${indices.length - 1}.strength`,
           )
           const link = slot === undefined ? undefined : node?.getInputLink(slot)
           expect(link?.origin_id).toBe(toNodeId(2))
@@ -6627,7 +6820,7 @@ describe('ComfyApp', () => {
           LiteGraph.unregisterNodeType(nodeType)
           LiteGraph.unregisterNodeType(sourceType)
         }
-      }
+      },
     )
 
     it('clears missing node packs before loading API JSON without missing nodes', async () => {
@@ -6643,7 +6836,7 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const outgoingRootGraphId = rootGraphIdOf(app)
       missingNodesStore.setMissingNodeTypes(outgoingRootGraphId, [
-        'MissingGroupNode'
+        'MissingGroupNode',
       ])
       const nodeType = 'test/RegisteredApiNode'
       class RegisteredApiNode extends LGraphNode {}
@@ -6654,17 +6847,17 @@ describe('ComfyApp', () => {
           '1': {
             class_type: nodeType,
             inputs: {},
-            _meta: { title: 'Registered API Node' }
-          }
+            _meta: { title: 'Registered API Node' },
+          },
         },
-        ''
+        '',
       )
 
       expect(
-        missingNodesStore.missingNodesErrorFor(outgoingRootGraphId)
+        missingNodesStore.missingNodesErrorFor(outgoingRootGraphId),
       ).toBeNull()
       expect(
-        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app)),
       ).toBeNull()
       expect(mockCanvas.setGraph).toHaveBeenCalledWith(graph)
       expect(mockCanvas.graph).toBe(graph)
@@ -6674,7 +6867,7 @@ describe('ComfyApp', () => {
     it.for([
       { cnr_id: 'some-pack', ver: '9.9.9' },
       { aux_id: 'someuser/some-repo', ver: 'abcdef12' },
-      { cnr_id: 'some-pack', aux_id: 'someuser/some-repo', ver: '9.9.9' }
+      { cnr_id: 'some-pack', aux_id: 'someuser/some-repo', ver: '9.9.9' },
     ])(
       'preserves pack identity through API import and workflow reload: %j',
       async (properties) => {
@@ -6686,7 +6879,7 @@ describe('ComfyApp', () => {
         const { output } = await graphToPrompt(sourceGraph)
         expect(output[String(source.id)]._meta).toEqual({
           title: 'Uninstalled',
-          ...properties
+          ...properties,
         })
 
         const graph = new LGraph()
@@ -6699,12 +6892,12 @@ describe('ComfyApp', () => {
           await app.loadApiJson(output, '')
           expect(
             useMissingNodesErrorStore().missingNodesErrorFor(rootGraphIdOf(app))
-              ?.nodeTypes
+              ?.nodeTypes,
           ).toEqual([
             expect.objectContaining({
               type: 'UninstalledPackNode',
-              cnrId: properties.cnr_id ?? properties.aux_id
-            })
+              cnrId: properties.cnr_id ?? properties.aux_id,
+            }),
           ])
 
           const saved = graph.serialize()
@@ -6717,7 +6910,7 @@ describe('ComfyApp', () => {
         } finally {
           cleanup()
         }
-      }
+      },
     )
 
     it.for([
@@ -6725,48 +6918,48 @@ describe('ComfyApp', () => {
         name: 'non-string fields',
         metadata: { cnr_id: {}, aux_id: {}, ver: [] },
         expectedProperties: {},
-        expectedCnrId: undefined
+        expectedCnrId: undefined,
       },
       {
         name: 'empty fields',
         metadata: { cnr_id: '', aux_id: '', ver: '' },
         expectedProperties: {},
-        expectedCnrId: undefined
+        expectedCnrId: undefined,
       },
       {
         name: 'invalid formats',
         metadata: {
           cnr_id: 'owner/repo',
           aux_id: 'missing-slash',
-          ver: 'not a version'
+          ver: 'not a version',
         },
         expectedProperties: {},
-        expectedCnrId: undefined
+        expectedCnrId: undefined,
       },
       {
         name: 'invalid cnr_id with valid siblings',
         metadata: { cnr_id: {}, aux_id: 'owner/repo', ver: '1.0.0' },
         expectedProperties: { aux_id: 'owner/repo', ver: '1.0.0' },
-        expectedCnrId: 'owner/repo'
+        expectedCnrId: 'owner/repo',
       },
       {
         name: 'invalid aux_id with valid siblings',
         metadata: { cnr_id: 'some-pack', aux_id: {}, ver: '1.0.0' },
         expectedProperties: { cnr_id: 'some-pack', ver: '1.0.0' },
-        expectedCnrId: 'some-pack'
+        expectedCnrId: 'some-pack',
       },
       {
         name: 'invalid ver with valid siblings',
         metadata: { cnr_id: 'some-pack', aux_id: 'owner/repo', ver: [] },
         expectedProperties: { cnr_id: 'some-pack', aux_id: 'owner/repo' },
-        expectedCnrId: 'some-pack'
+        expectedCnrId: 'some-pack',
       },
       {
         name: 'empty cnr_id with valid aux_id fallback',
         metadata: { cnr_id: '', aux_id: 'owner/repo', ver: '1.0.0' },
         expectedProperties: { aux_id: 'owner/repo', ver: '1.0.0' },
-        expectedCnrId: 'owner/repo'
-      }
+        expectedCnrId: 'owner/repo',
+      },
     ])(
       'validates API placeholder pack metadata: $name',
       async ({ metadata, expectedProperties, expectedCnrId }) => {
@@ -6782,9 +6975,9 @@ describe('ComfyApp', () => {
             inputs: {},
             _meta: {
               title: 'Uninstalled',
-              ...metadata
-            }
-          }
+              ...metadata,
+            },
+          },
         }
         assert(app.isApiJson(apiData), 'Expected valid API JSON')
 
@@ -6795,25 +6988,25 @@ describe('ComfyApp', () => {
           expect(placeholder.properties).toEqual(expectedProperties)
           expect(
             missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
-              ?.nodeTypes
+              ?.nodeTypes,
           ).toEqual([
             expect.objectContaining({
               type: 'UninstalledPackNode',
-              cnrId: expectedCnrId
-            })
+              cnrId: expectedCnrId,
+            }),
           ])
         } finally {
           cleanupErrorHooks()
         }
-      }
+      },
     )
 
     it.for([
       { name: 'without pack metadata', metadata: { title: 'Original text' } },
       {
         name: 'with pack metadata',
-        metadata: { title: 'Original text', cnr_id: 'old-pack', ver: '1.0.0' }
-      }
+        metadata: { title: 'Original text', cnr_id: 'old-pack', ver: '1.0.0' },
+      },
     ])(
       'preserves replacement defaults for API text substitutions $name',
       async ({ metadata }) => {
@@ -6843,9 +7036,9 @@ describe('ComfyApp', () => {
               new_node_id: nodeType,
               old_widget_ids: ['text'],
               input_mapping: [{ old_id: 'text', new_id: 'text' }],
-              output_mapping: null
-            }
-          ]
+              output_mapping: null,
+            },
+          ],
         }
 
         await app.loadApiJson(
@@ -6853,21 +7046,21 @@ describe('ComfyApp', () => {
             '1': {
               class_type: 'OldTextNode',
               inputs: { text: 'Imported prompt text' },
-              _meta: metadata
-            }
+              _meta: metadata,
+            },
           },
-          ''
+          '',
         )
         const missingTypes =
           useMissingNodesErrorStore().missingNodesErrorFor(rootGraphIdOf(app))
             ?.nodeTypes ?? []
         expect(useNodeReplacement().replaceNodesInPlace(missingTypes)).toEqual([
-          'OldTextNode'
+          'OldTextNode',
         ])
         expect(
-          applyTextReplacements(graph, '%test/ReplacementText.text%')
+          applyTextReplacements(graph, '%test/ReplacementText.text%'),
         ).toBe('Imported prompt text')
-      }
+      },
     )
 
     it('restores late autogrow widgets and links without repeating callbacks', async () => {
@@ -6892,9 +7085,9 @@ describe('ComfyApp', () => {
             input: {
               required: {
                 image: ['LATENT', {}],
-                weight: ['FLOAT', { default: 1 }]
-              }
-            }
+                weight: ['FLOAT', { default: 1 }],
+              },
+            },
           })
         }
         override onConnectionsChange(...args: unknown[]) {
@@ -6913,17 +7106,17 @@ describe('ComfyApp', () => {
                 '0.weight2': 0.5,
                 '0.image2': ['1', 0],
                 '0.image1': ['1', 0],
-                '0.image0': ['1', 0]
+                '0.image0': ['1', 0],
               },
-              _meta: { title: 'Api Target' }
+              _meta: { title: 'Api Target' },
             },
             '1': {
               class_type: sourceType,
               inputs: {},
-              _meta: { title: 'Api Source' }
-            }
+              _meta: { title: 'Api Source' },
+            },
           },
-          ''
+          '',
         )
 
         expect(targetConnectionChanges).toHaveBeenCalledTimes(3)
@@ -6931,7 +7124,7 @@ describe('ComfyApp', () => {
         expect(
           graph
             .getNodeById(toNodeId(2))
-            ?.widgets?.find((widget) => widget.name === '0.weight2')?.value
+            ?.widgets?.find((widget) => widget.name === '0.weight2')?.value,
         ).toBe(0.5)
       } finally {
         Reflect.set(app, 'rootGraphInternal', previousAppGraph)
@@ -6970,20 +7163,20 @@ describe('ComfyApp', () => {
             '1': {
               class_type: 'MissingRetryTarget',
               inputs: { input: ['2', 0] },
-              _meta: { title: 'Missing' }
+              _meta: { title: 'Missing' },
             },
             '2': {
               class_type: lateType,
               inputs: { input: ['3', 0] },
-              _meta: { title: 'Late output' }
+              _meta: { title: 'Late output' },
             },
             '3': {
               class_type: sourceType,
               inputs: {},
-              _meta: { title: 'Source' }
-            }
+              _meta: { title: 'Source' },
+            },
           },
-          ''
+          '',
         )
         const placeholder = graph.getNodeById(toNodeId(1))
         const link = placeholder?.getInputLink(0)?.id
@@ -6994,7 +7187,7 @@ describe('ComfyApp', () => {
         const reloaded = new LGraph()
         reloaded.configure({ ...saved, id: reloaded.id })
         expect(reloaded.getNodeById(toNodeId(1))?.getInputLink(0)?.id).toBe(
-          link
+          link,
         )
         expect(reloaded.links.size).toBe(2)
       } finally {
@@ -7036,15 +7229,15 @@ describe('ComfyApp', () => {
             '2': {
               class_type: targetType,
               inputs: { input: ['1', 0] },
-              _meta: { title: 'API Veto Target' }
+              _meta: { title: 'API Veto Target' },
             },
             '1': {
               class_type: sourceType,
               inputs: {},
-              _meta: { title: 'API Veto Source' }
-            }
+              _meta: { title: 'API Veto Source' },
+            },
           },
-          ''
+          '',
         )
 
         expect(connectionAttempts).toHaveBeenCalledOnce()
@@ -7086,25 +7279,25 @@ describe('ComfyApp', () => {
             '194:45': {
               class_type: sourceType,
               inputs: {},
-              _meta: { title: 'Inner source' }
+              _meta: { title: 'Inner source' },
             },
             '7': {
               class_type: targetType,
               inputs: { samples: ['194:45', 0] },
-              _meta: { title: 'Root target' }
+              _meta: { title: 'Root target' },
             },
             '194:46': {
               class_type: 'UninstalledInnerNode',
               inputs: {},
-              _meta: { title: 'Missing inner' }
+              _meta: { title: 'Missing inner' },
             },
             '194_45': {
               class_type: targetType,
               inputs: { samples: ['194:45', 0] },
-              _meta: { title: 'Occupies the remap target' }
-            }
+              _meta: { title: 'Occupies the remap target' },
+            },
           },
-          ''
+          '',
         )
 
         expect(graph.nodes.every((n) => !String(n.id).includes(':'))).toBe(true)
@@ -7113,12 +7306,12 @@ describe('ComfyApp', () => {
         expect(graph.getNodeById(toNodeId('194_45_'))?.type).toBe(sourceType)
         expect(graph.links.size).toBe(2)
         expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes,
         ).toEqual([
           expect.objectContaining({
             type: 'UninstalledInnerNode',
-            nodeId: '194_46'
-          })
+            nodeId: '194_46',
+          }),
         ])
       } finally {
         cleanupErrorHooks()
@@ -7138,7 +7331,7 @@ describe('ComfyApp', () => {
             'curve',
             'curve',
             { points: [], interpolation: 'linear' },
-            curveCallback
+            curveCallback,
           )
           this.addWidget('text', 'points', '', null)
         }
@@ -7147,13 +7340,13 @@ describe('ComfyApp', () => {
       const curve: CurveData = {
         points: [
           [0, 0],
-          [0.5, 1]
+          [0.5, 1],
         ],
-        interpolation: 'linear'
+        interpolation: 'linear',
       }
       const points = [
         [0, 0],
-        [0.5, 1]
+        [0.5, 1],
       ]
 
       try {
@@ -7163,20 +7356,20 @@ describe('ComfyApp', () => {
               class_type: widgetNodeType,
               inputs: {
                 curve: { __type__: 'CURVE', __value__: curve },
-                points: { __value__: points }
+                points: { __value__: points },
               },
-              _meta: { title: 'Curve' }
+              _meta: { title: 'Curve' },
             },
             '2': {
               class_type: 'Uninstalled/CurveNode',
               inputs: {
                 curve: { __type__: 'CURVE', __value__: curve },
-                points: { __value__: points }
+                points: { __value__: points },
               },
-              _meta: { title: 'Missing Curve' }
-            }
+              _meta: { title: 'Missing Curve' },
+            },
           },
-          ''
+          '',
         )
 
         const widgetNode = graph.nodes.find((n) => n.type === widgetNodeType)
@@ -7185,14 +7378,14 @@ describe('ComfyApp', () => {
         expect(curveCallback).toHaveBeenCalledWith(curve)
 
         const placeholder = graph.nodes.find(
-          (n) => n.type === 'Uninstalled/CurveNode'
+          (n) => n.type === 'Uninstalled/CurveNode',
         )
         expect(placeholder?.last_serialization?.widgets_values).toEqual([
           curve,
-          points
+          points,
         ])
         expect(
-          placeholder?.last_serialization?.widgets_values_named
+          placeholder?.last_serialization?.widgets_values_named,
         ).toMatchObject({ curve, points })
 
         const passthrough = { __value__: 'not-the-wrapper', other: 1 }
@@ -7201,10 +7394,10 @@ describe('ComfyApp', () => {
             '1': {
               class_type: widgetNodeType,
               inputs: { points: passthrough },
-              _meta: { title: 'Curve' }
-            }
+              _meta: { title: 'Curve' },
+            },
           },
-          ''
+          '',
         )
         const passthroughNode = graph.nodes
           .filter((n) => n.type === widgetNodeType)
@@ -7235,24 +7428,24 @@ describe('ComfyApp', () => {
               '1': {
                 class_type: 'VHS_LoadVideo',
                 inputs: { video: 1 },
-                _meta: { title: 'Load Video' }
+                _meta: { title: 'Load Video' },
               },
               '2': {
                 class_type: 'VHS_LoadVideo',
                 inputs: { video: 'input/later.mp4' },
-                _meta: { title: 'Later Video' }
-              }
+                _meta: { title: 'Later Video' },
+              },
             },
-            'invalid-vhs-api-prompt.json'
-          )
+            'invalid-vhs-api-prompt.json',
+          ),
         ).resolves.toBeUndefined()
 
         const videoWidget = graph.nodes[0]?.widgets?.find(
-          ({ name }) => name === 'video'
+          ({ name }) => name === 'video',
         )
         expect(videoWidget?.value).toBe(1)
         expect(
-          graph.nodes[1]?.widgets?.find(({ name }) => name === 'video')?.value
+          graph.nodes[1]?.widgets?.find(({ name }) => name === 'video')?.value,
         ).toBe('input/later.mp4')
         expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalled()
         expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
@@ -7260,9 +7453,9 @@ describe('ComfyApp', () => {
           errorType: 'failure_invoking_api_workflow_widget_callback',
           tags: {
             node_type: 'VHS_LoadVideo',
-            widget_name: 'video'
+            widget_name: 'video',
           },
-          context: { fileName: 'invalid-vhs-api-prompt.json' }
+          context: { fileName: 'invalid-vhs-api-prompt.json' },
         })
       } finally {
         LiteGraph.unregisterNodeType('VHS_LoadVideo')
@@ -7281,7 +7474,7 @@ describe('ComfyApp', () => {
         old_node_id: missingNodeType,
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       }
       const nodeReplacementStore = useNodeReplacementStore()
       const loadReplacements = vi
@@ -7293,46 +7486,46 @@ describe('ComfyApp', () => {
       const apiData: unknown = {
         '-1': {
           class_type: missingNodeType,
-          inputs: {}
-        }
+          inputs: {},
+        },
       }
-      if (!app.isApiJson(apiData)) throw new Error('Expected valid API JSON')
+      assert(app.isApiJson(apiData), 'Expected valid API JSON')
 
       try {
         await app.loadApiJson(apiData, 'api-missing')
 
         const placeholder = graph.nodes.at(0)
-        if (!placeholder) throw new Error('Expected missing-node placeholder')
+        assert.exists(placeholder, 'Expected missing-node placeholder')
         expect(placeholder).toMatchObject({
           type: 'UninstalledNode',
           title: missingNodeType,
-          has_errors: true
+          has_errors: true,
         })
         expect(placeholder.id).not.toBe(toNodeId(-1))
         expect(placeholder.serialize()).toMatchObject({
           id: placeholder.id,
           type: missingNodeType,
-          title: missingNodeType
+          title: missingNodeType,
         })
         expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes,
         ).toEqual([
           {
             type: missingNodeType,
             nodeId: String(placeholder.id),
             isReplaceable: true,
-            replacement
-          }
+            replacement,
+          },
         ])
         expect(loadReplacements).toHaveBeenCalledOnce()
         expect(getReplacement).toHaveBeenCalled()
         expect(loadReplacements.mock.invocationCallOrder[0]).toBeLessThan(
-          getReplacement.mock.invocationCallOrder[0]
+          getReplacement.mock.invocationCallOrder[0],
         )
 
         graph.remove(placeholder)
         expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
+          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app)),
         ).toBeNull()
       } finally {
         cleanupErrorHooks()
@@ -7370,73 +7563,73 @@ describe('ComfyApp', () => {
             inputs: {
               images: ['4', 0],
               width: 512,
-              caption: 'preserved caption'
+              caption: 'preserved caption',
             },
-            _meta: { title: 'Missing input node' }
+            _meta: { title: 'Missing input node' },
           },
           '4': {
             class_type: sourceNodeType,
             inputs: {},
-            _meta: { title: 'API JSON source' }
-          }
+            _meta: { title: 'API JSON source' },
+          },
         },
-        'api-inputs'
+        'api-inputs',
       )
 
       const placeholder = graph.getNodeById(toNodeId(3))
-      if (!placeholder) throw new Error('Expected missing-node placeholder')
+      assert.exists(placeholder, 'Expected missing-node placeholder')
       const imageInput = placeholder.inputs.find(
-        (input) => input.name === 'images'
+        (input) => input.name === 'images',
       )
       expect(imageInput).toMatchObject({ name: 'images', type: '*' })
       expect(imageInput?.link).not.toBeNull()
-      if (imageInput?.link == null) throw new Error('Expected input link')
+      assert(imageInput?.link != null, 'Expected input link')
       expect(graph.links.get(imageInput.link)).toMatchObject({
         origin_id: toNodeId(4),
-        target_id: toNodeId(3)
+        target_id: toNodeId(3),
       })
 
       const serializedGraph = graph.serialize()
       const serializedPlaceholder = serializedGraph.nodes.find(
-        (node) => node.id === placeholder.id
+        (node) => node.id === placeholder.id,
       )
       expect(serializedPlaceholder).toMatchObject({
         widgets_values: [512, 'preserved caption'],
         widgets_values_named: {
           width: 512,
-          caption: 'preserved caption'
-        }
+          caption: 'preserved caption',
+        },
       })
 
       const roundTripGraph = new LGraph()
       roundTripGraph.configure({
         ...serializedGraph,
-        id: roundTripGraph.id
+        id: roundTripGraph.id,
       })
       const roundTripPlaceholder = roundTripGraph.getNodeById(toNodeId(3))
       expect(roundTripPlaceholder?.inputs[0]).toMatchObject({
         name: 'images',
         type: '*',
-        link: imageInput.link
+        link: imageInput.link,
       })
       expect(roundTripPlaceholder?.serialize()).toMatchObject({
         widgets_values: [512, 'preserved caption'],
         widgets_values_named: {
           width: 512,
-          caption: 'preserved caption'
-        }
+          caption: 'preserved caption',
+        },
       })
 
       LiteGraph.registerNodeType(missingNodeType, InstalledInputNode)
       const installedGraph = new LGraph()
       installedGraph.configure({
         ...serializedGraph,
-        id: installedGraph.id
+        id: installedGraph.id,
       })
       expect(
         installedGraph
           .getNodeById(toNodeId(3))
-          ?.widgets?.map((widget) => widget.value)
+          ?.widgets?.map((widget) => widget.value),
       ).toEqual([512, 'preserved caption'])
     })
 
@@ -7448,20 +7641,20 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/resolved.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       workflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = workflow
       const rootGraphId = toRootGraphId(graph.id)
       useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, [
-        'MissingNode'
+        'MissingNode',
       ])
       const errors = useExecutionErrorStore()
       errors.recordPromptError(rootGraphId, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
       errors.retireResolvedMissingNodePromptError(rootGraphId)
       expect(errors.promptErrorFor(rootGraphId)?.type).toBe('missing_node_type')
@@ -7469,7 +7662,7 @@ describe('ComfyApp', () => {
       service.showPendingWarnings(undefined, { silent: true })
 
       expect(
-        useMissingNodesErrorStore().missingNodesErrorFor(rootGraphId)
+        useMissingNodesErrorStore().missingNodesErrorFor(rootGraphId),
       ).toBeNull()
       expect(errors.promptErrorFor(rootGraphId)).toBeNull()
     })
@@ -7487,29 +7680,29 @@ describe('ComfyApp', () => {
           '1': {
             class_type: 'UninstalledDeferredNode',
             inputs: {},
-            _meta: { title: 'Deferred missing node' }
-          }
-        }
+            _meta: { title: 'Deferred missing node' },
+          },
+        },
       })
 
       await app.handleFile(
         createTestFile('deferred.json', 'application/json'),
         'file_drop',
-        { deferWarnings: true }
+        { deferWarnings: true },
       )
 
       const deferredWorkflow = useWorkflowStore().activeWorkflow
       expect(
-        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app)),
       ).toBeNull()
       expect(deferredWorkflow?.pendingWarnings?.missingNodeTypes).toEqual([
-        expect.objectContaining({ type: 'UninstalledDeferredNode' })
+        expect.objectContaining({ type: 'UninstalledDeferredNode' }),
       ])
 
       workflowService.showPendingWarnings(deferredWorkflow)
 
       expect(
-        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes,
       ).toEqual([expect.objectContaining({ type: 'UninstalledDeferredNode' })])
     })
   })
@@ -7520,22 +7713,22 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const outgoingRootGraphId = toRootGraphId(graph.id)
       missingNodesStore.setMissingNodeTypes(outgoingRootGraphId, [
-        'OutgoingMissingNode'
+        'OutgoingMissingNode',
       ])
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20',
       })
       mockImportA1111.mockImplementation(
         async (_graph, _parameters, beforeGraphClear) => {
           await beforeGraphClear?.()
           return 'imported'
-        }
+        },
       )
 
       await app.handleFile(createTestFile('a1111.png', 'image/png'))
 
       expect(
-        missingNodesStore.missingNodesErrorFor(outgoingRootGraphId)
+        missingNodesStore.missingNodesErrorFor(outgoingRootGraphId),
       ).toBeNull()
     })
 
@@ -7544,7 +7737,7 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/retained.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(owner)
@@ -7552,22 +7745,22 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const retainedRootGraphId = toRootGraphId(graph.id)
       missingNodesStore.setMissingNodeTypes(retainedRootGraphId, [
-        'RetainedMissingNode'
+        'RetainedMissingNode',
       ])
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20',
       })
       mockImportA1111.mockImplementation(
         async (_graph, _parameters, beforeGraphClear) => {
           await beforeGraphClear?.()
           return 'imported'
-        }
+        },
       )
 
       await app.handleFile(createTestFile('a1111.png', 'image/png'))
 
       expect(
-        missingNodesStore.missingNodesErrorFor(retainedRootGraphId)?.nodeTypes
+        missingNodesStore.missingNodesErrorFor(retainedRootGraphId)?.nodeTypes,
       ).toEqual(['RetainedMissingNode'])
     })
 
@@ -7579,56 +7772,56 @@ describe('ComfyApp', () => {
         const missingNodesStore = useMissingNodesErrorStore()
         const rootGraphId = toRootGraphId(graph.id)
         missingNodesStore.setMissingNodeTypes(rootGraphId, [
-          'OutgoingMissingNode'
+          'OutgoingMissingNode',
         ])
         vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20',
         })
         mockImportA1111.mockResolvedValue(outcome)
 
         await app.handleFile(createTestFile('a1111.png', 'image/png'))
 
         expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphId)?.nodeTypes
+          missingNodesStore.missingNodesErrorFor(rootGraphId)?.nodeTypes,
         ).toEqual(['OutgoingMissingNode'])
-      }
+      },
     )
 
     it('closes a failed import lifecycle and restores change tracking', async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20',
       })
       mockImportA1111.mockImplementation(
         async (_graph, _parameters, beforeGraphClear) => {
           await beforeGraphClear?.()
           throw new Error('A1111 import failed')
-        }
+        },
       )
 
       await expect(
-        app.handleFile(createTestFile('a1111.png', 'image/png'))
+        app.handleFile(createTestFile('a1111.png', 'image/png')),
       ).rejects.toThrow('A1111 import failed')
 
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.map(
-          ([hook]) => hook
-        )
+          ([hook]) => hook,
+        ),
       ).toEqual(['beforeLoadGraph', 'onGraphLoadError'])
       onTestFinished(attachLegacyUI(app))
       const workflow = markLoaded(
         new ComfyWorkflow({
           path: 'workflows/recovered-a1111.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const tracker = markRaw(
         new ChangeTracker(
           workflow,
-          structuredClone(graph.serialize()) as ComfyWorkflowJSON
-        )
+          structuredClone(graph.serialize()) as ComfyWorkflowJSON,
+        ),
       )
       workflow.changeTracker = tracker
       workflow.adoptGraph(graph)
@@ -7636,7 +7829,7 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('after-a1111-failure'))
       tracker.captureCanvasState()
       expect(tracker.activeState.nodes.map((node) => node.title)).toEqual([
-        'after-a1111-failure'
+        'after-a1111-failure',
       ])
     })
   })
@@ -7650,7 +7843,7 @@ describe('ComfyApp', () => {
 
     it('runs the next workflow after a load rejects', async () => {
       mockWorkflowService.afterLoadNewGraph.mockRejectedValueOnce(
-        new Error('activation failed')
+        new Error('activation failed'),
       )
 
       const first = app.loadGraphData(createWorkflowGraphData(), true)
@@ -7672,12 +7865,12 @@ describe('ComfyApp', () => {
       const workflow = app.loadGraphData(createWorkflowGraphData(), true)
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
-          'beforeLoadGraph'
-        )
+          'beforeLoadGraph',
+        ),
       )
       const apiImport = app.loadApiJson(
         { '1': { class_type: 'KSampler', inputs: {} } },
-        'queued.json'
+        'queued.json',
       )
       releaseWorkflow()
       await workflow
@@ -7694,7 +7887,7 @@ describe('ComfyApp', () => {
         .thenReturnOnce(
           new Promise<void>((resolve) => {
             releaseWorkflow = resolve
-          })
+          }),
         )
       vi.mocked(getWorkflowDataFromFile).mockImplementation(async () => {
         releaseWorkflow()
@@ -7704,7 +7897,7 @@ describe('ComfyApp', () => {
       mockImportA1111.mockImplementation(async () => {
         workflowFinishedBeforeImport =
           mockExtensionService.invokeExtensionsAsync.mock.calls.some(
-            ([hook]) => hook === 'afterLoadGraph'
+            ([hook]) => hook === 'afterLoadGraph',
           )
         return 'imported'
       })
@@ -7712,8 +7905,8 @@ describe('ComfyApp', () => {
       const workflow = app.loadGraphData(createWorkflowGraphData(), true)
       await vi.waitFor(() =>
         expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
-          'beforeLoadGraph'
-        )
+          'beforeLoadGraph',
+        ),
       )
       await app.handleFile(createTestFile('queued-a1111.png', 'image/png'))
       await workflow
@@ -7723,7 +7916,7 @@ describe('ComfyApp', () => {
 
     it('preserves file call order when a later parse finishes first', async () => {
       let resolveFirst!: (
-        value: Awaited<ReturnType<typeof getWorkflowDataFromFile>>
+        value: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
       ) => void
       const firstParsed = new Promise<
         Awaited<ReturnType<typeof getWorkflowDataFromFile>>
@@ -7742,14 +7935,14 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'afterLoadGraph')
             loadedMarkers.push(app.rootGraph.extra.marker)
-        }
+        },
       )
 
       const first = app.handleFile(
-        createTestFile('first.json', 'application/json')
+        createTestFile('first.json', 'application/json'),
       )
       const second = app.handleFile(
-        createTestFile('second.json', 'application/json')
+        createTestFile('second.json', 'application/json'),
       )
       await Promise.resolve()
       expect(app.rootGraph.extra).not.toMatchObject({ marker: 'second' })
@@ -7785,19 +7978,19 @@ describe('ComfyApp', () => {
       [3, 1, 0, 2],
       [3, 1, 2, 0],
       [3, 2, 0, 1],
-      [3, 2, 1, 0]
+      [3, 2, 1, 0],
     ])(
       'applies files in call order for completion order %s, %s, %s, %s',
       async (completionOrder) => {
         const callOrder = [0, 1, 2, 3]
         const resolvers: ((
-          value: Awaited<ReturnType<typeof getWorkflowDataFromFile>>
+          value: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
         ) => void)[] = []
         for (const _ of callOrder) {
           vi.mocked(getWorkflowDataFromFile).mockReturnValueOnce(
             new Promise((resolve) => {
               resolvers.push(resolve)
-            })
+            }),
           )
         }
         const loadedMarkers: unknown[] = []
@@ -7805,13 +7998,13 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'afterLoadGraph')
               loadedMarkers.push(app.rootGraph.extra.marker)
-          }
+          },
         )
 
         const pending = callOrder.map((index) =>
           app.handleFile(
-            createTestFile(`file-${index}.json`, 'application/json')
-          )
+            createTestFile(`file-${index}.json`, 'application/json'),
+          ),
         )
         await Promise.resolve()
         for (const index of completionOrder) {
@@ -7822,7 +8015,7 @@ describe('ComfyApp', () => {
         await Promise.all(pending)
 
         expect(loadedMarkers).toEqual(callOrder)
-      }
+      },
     )
 
     it('loads the next file after an earlier metadata parse rejects', async () => {
@@ -7834,7 +8027,7 @@ describe('ComfyApp', () => {
 
       const failed = app.handleFile(createTestFile('broken.png', 'image/png'))
       const next = app.handleFile(
-        createTestFile('next.json', 'application/json')
+        createTestFile('next.json', 'application/json'),
       )
 
       await expect(failed).rejects.toThrow(RangeError)
@@ -7848,7 +8041,7 @@ describe('ComfyApp', () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
 
       await expect(
-        app.handleFile(createTestFile('preview.png', 'image/png'))
+        app.handleFile(createTestFile('preview.png', 'image/png')),
       ).resolves.toBeUndefined()
       expect(pasteImageNode).toHaveBeenCalled()
     })
@@ -7856,18 +8049,18 @@ describe('ComfyApp', () => {
     it.for([
       {
         name: 'workflow',
-        metadata: { workflow: createWorkflowGraphData() }
+        metadata: { workflow: createWorkflowGraphData() },
       },
       {
         name: 'API prompt',
-        metadata: { prompt: { '1': { class_type: 'KSampler', inputs: {} } } }
+        metadata: { prompt: { '1': { class_type: 'KSampler', inputs: {} } } },
       },
       {
         name: 'A1111 parameters',
         metadata: {
-          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
-        }
-      }
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20',
+        },
+      },
     ])(
       'refuses $name metadata from a graph lifecycle hook',
       async ({ metadata }) => {
@@ -7875,9 +8068,9 @@ describe('ComfyApp', () => {
         vi.mocked(getWorkflowDataFromFile).mockResolvedValue(metadata)
 
         await expect(
-          app.handleFile(createTestFile('nested.png', 'image/png'))
+          app.handleFile(createTestFile('nested.png', 'image/png')),
         ).resolves.toBe(false)
-      }
+      },
     )
 
     it('cleans before extensions prepare the incoming workflow', async () => {
@@ -7887,7 +8080,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'beforeConfigureGraph')
             nodesDuringPreparation = app.rootGraph.nodes.length
-        }
+        },
       )
 
       await app.loadGraphData(createWorkflowGraphData(), true)
@@ -7903,7 +8096,7 @@ describe('ComfyApp', () => {
       const otherRootGraph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', otherRootGraph)
       const shownErrors = {
-        '1': nodeError([validationError('required_input_missing', 'clip')])
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
       }
       const executionErrorStore = useExecutionErrorStore()
       executionErrorStore.recordNodeErrors(shownRootGraphId, shownErrors)
@@ -7915,10 +8108,10 @@ describe('ComfyApp', () => {
         executed: [],
         exception_message: 'fail',
         exception_type: 'RuntimeError',
-        traceback: []
+        traceback: [],
       })
       executionErrorStore.recordNodeErrors(toRootGraphId(otherRootGraph.id), {
-        '2': nodeError([validationError('required_input_missing', 'vae')])
+        '2': nodeError([validationError('required_input_missing', 'vae')]),
       })
       useCanvasStore().currentGraph = subgraph
 
@@ -7926,12 +8119,13 @@ describe('ComfyApp', () => {
         appNodeErrors: app.lastNodeErrors,
         appExecutionJob: app.lastExecutionError?.prompt_id,
         workspaceNodeErrors: useWorkspaceStore().lastNodeErrors,
-        workspaceExecutionJob: useWorkspaceStore().lastExecutionError?.prompt_id
+        workspaceExecutionJob:
+          useWorkspaceStore().lastExecutionError?.prompt_id,
       }).toEqual({
         appNodeErrors: shownErrors,
         appExecutionJob: 'shown-job',
         workspaceNodeErrors: shownErrors,
-        workspaceExecutionJob: 'shown-job'
+        workspaceExecutionJob: 'shown-job',
       })
     })
   })
@@ -7944,7 +8138,7 @@ describe('ComfyApp', () => {
       const executionErrorStore = useExecutionErrorStore()
       const discardedRootGraphId = toRootGraphId(graph.id)
       missingNodesStore.setMissingNodeTypes(discardedRootGraphId, [
-        'MissingGroupNode'
+        'MissingGroupNode',
       ])
       executionErrorStore.recordExecutionError(discardedRootGraphId, {
         prompt_id: 'previous-run',
@@ -7954,16 +8148,16 @@ describe('ComfyApp', () => {
         executed: [],
         exception_message: 'fail',
         exception_type: 'RuntimeError',
-        traceback: []
+        traceback: [],
       })
 
       app.clean()
 
       expect(
-        missingNodesStore.missingNodesErrorFor(discardedRootGraphId)
+        missingNodesStore.missingNodesErrorFor(discardedRootGraphId),
       ).toBeNull()
       expect(
-        executionErrorStore.executionErrorFor(discardedRootGraphId)
+        executionErrorStore.executionErrorFor(discardedRootGraphId),
       ).toBeNull()
     })
 
@@ -7972,7 +8166,7 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/cleared.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(owner)
@@ -7987,7 +8181,7 @@ describe('ComfyApp', () => {
 
       expect([models.signal.aborted, media.signal.aborted]).toEqual([
         true,
-        true
+        true,
       ])
     })
 
@@ -7996,13 +8190,13 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/cleared-owned.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(owner)
       Reflect.set(app, 'rootGraphInternal', graph)
       const nodeErrors = {
-        '1': nodeError([validationError('required_input_missing', 'clip')])
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
       }
       const executionErrorStore = useExecutionErrorStore()
       const rootGraphId = toRootGraphId(graph.id)
@@ -8012,7 +8206,7 @@ describe('ComfyApp', () => {
 
       expect([
         graph.id,
-        executionErrorStore.nodeErrorsFor(rootGraphId)
+        executionErrorStore.nodeErrorsFor(rootGraphId),
       ]).toEqual([rootGraphId, null])
     })
 
@@ -8021,7 +8215,7 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/cleared-resources.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(owner)
@@ -8034,8 +8228,8 @@ describe('ComfyApp', () => {
           widgetName: 'ckpt_name',
           isAssetSupported: false,
           name: 'gone.safetensors',
-          isMissing: true
-        }
+          isMissing: true,
+        },
       ])
       useMissingMediaStore().setMissingMedia(rootGraphId, [
         {
@@ -8044,8 +8238,8 @@ describe('ComfyApp', () => {
           widgetName: 'image',
           mediaType: 'image',
           name: 'gone.png',
-          isMissing: true
-        }
+          isMissing: true,
+        },
       ])
       useErrorOverlayStore().showErrorOverlay(rootGraphId)
 
@@ -8054,7 +8248,7 @@ describe('ComfyApp', () => {
       expect([
         useMissingModelStore().missingModelCandidatesFor(rootGraphId),
         useMissingMediaStore().missingMediaCandidatesFor(rootGraphId),
-        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)
+        useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId),
       ]).toEqual([null, null, false])
     })
 
@@ -8069,10 +8263,10 @@ describe('ComfyApp', () => {
           lastGroupId: 0,
           lastNodeId: 0,
           lastLinkId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         nodes: [],
-        links: []
+        links: [],
       }
       const first = new LGraph()
       first.configure(structuredClone(configured))
@@ -8081,14 +8275,14 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/second-copy.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(second)
       useWorkflowStore().attachWorkflow(owner)
       Reflect.set(app, 'rootGraphInternal', second)
       const secondRootGraphId = toRootGraphId(second.id)
       const nodeErrors = {
-        '1': nodeError([validationError('required_input_missing', 'clip')])
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
       }
       const executionErrorStore = useExecutionErrorStore()
       executionErrorStore.recordNodeErrors(secondRootGraphId, nodeErrors)
@@ -8099,12 +8293,12 @@ describe('ComfyApp', () => {
         firstId: first.id,
         secondId: second.id,
         secondErrors: executionErrorStore.nodeErrorsFor(
-          toRootGraphId(second.id)
-        )
+          toRootGraphId(second.id),
+        ),
       }).toEqual({
         firstId: data.id,
         secondId: secondRootGraphId,
-        secondErrors: nodeErrors
+        secondErrors: nodeErrors,
       })
     })
 
@@ -8114,7 +8308,7 @@ describe('ComfyApp', () => {
       const owner = new ComfyWorkflow({
         path: 'workflows/replaced-in-place.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       owner.adoptGraph(graph)
       useWorkflowStore().attachWorkflow(owner)
@@ -8124,7 +8318,7 @@ describe('ComfyApp', () => {
         { ...createWorkflowGraphData(), id: incomingId },
         true,
         false,
-        owner
+        owner,
       )
 
       expect(graph.id).toBe(incomingId)
@@ -8141,8 +8335,8 @@ describe('ComfyApp', () => {
       graph.add(node)
       executionErrorStore.recordNodeErrors(toRootGraphId(graph.id), {
         [String(node.id)]: nodeError([
-          validationError('required_input_missing', 'clip')
-        ])
+          validationError('required_input_missing', 'clip'),
+        ]),
       })
       await nextTick()
 
@@ -8155,7 +8349,7 @@ describe('ComfyApp', () => {
       const executionErrorStore = useExecutionErrorStore()
       const previousRootGraphId = toRootGraphId(previous.id)
       executionErrorStore.recordNodeErrors(previousRootGraphId, {
-        '1': nodeError([validationError('required_input_missing', 'clip')])
+        '1': nodeError([validationError('required_input_missing', 'clip')]),
       })
 
       app.activateRootGraph(new LGraph())
@@ -8177,11 +8371,11 @@ describe('ComfyApp', () => {
         executed: [],
         exception_message: 'fail',
         exception_type: 'RuntimeError',
-        traceback: []
+        traceback: [],
       })
 
       expect(
-        executionErrorStore.executionErrorFor(rootGraphIdOf(app))?.prompt_id
+        executionErrorStore.executionErrorFor(rootGraphIdOf(app))?.prompt_id,
       ).toBe('after-clear')
     })
   })
@@ -8197,12 +8391,12 @@ describe('ComfyApp', () => {
             type: 'value_bigger_than_max',
             message: 'Value 200 bigger than max of 100',
             details: 'steps',
-            extra_info: { input_name: 'steps' }
-          }
+            extra_info: { input_name: 'steps' },
+          },
         ],
         dependent_outputs: [],
-        class_type: 'KSampler'
-      }
+        class_type: 'KSampler',
+      },
     }
 
     function workflowGraphData(id: string): ComfyWorkflowJSON {
@@ -8211,22 +8405,22 @@ describe('ComfyApp', () => {
 
     async function switchToWorkflow(
       workflow: ComfyWorkflow,
-      workflowId: string
+      workflowId: string,
     ) {
       await app.loadGraphData(
         workflowGraphData(workflowId),
         true,
         false,
-        workflow
+        workflow,
       )
     }
 
     it('does not open the visible workflow overlay for a background run error', () => {
       const workflowA = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 }),
       )
       const workflowB = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 }),
       )
       workflowA.changeTracker.activeState = workflowGraphData(workflowAId)
       workflowB.changeTracker.activeState = workflowGraphData(workflowBId)
@@ -8236,14 +8430,14 @@ describe('ComfyApp', () => {
         id: 'job-b',
         promptOutput: {},
         workflow: workflowB,
-        mode: 'graph'
+        mode: 'graph',
       })
       useExecutionErrorStore()
 
       const addEventListener = vi.spyOn(api, 'addEventListener')
       Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
       const executionErrorHandler = addEventListener.mock.calls.find(
-        ([event]) => event === 'execution_error'
+        ([event]) => event === 'execution_error',
       )?.[1] as EventListener | undefined
 
       executionErrorHandler?.(
@@ -8254,14 +8448,16 @@ describe('ComfyApp', () => {
             node_type: 'TestNode',
             exception_message: 'boom',
             exception_type: 'RuntimeError',
-            traceback: []
-          }
-        })
+            traceback: [],
+          },
+        }),
       )
 
       expect(executionErrorHandler).toBeTypeOf('function')
       expect(
-        useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(workflowAId))
+        useErrorOverlayStore().isErrorOverlayOpenFor(
+          toRootGraphId(workflowAId),
+        ),
       ).toBe(false)
     })
 
@@ -8271,9 +8467,9 @@ describe('ComfyApp', () => {
         dispatch: () =>
           api.dispatchCustomEvent('execution_start', {
             prompt_id: 'job-b',
-            timestamp: 0
-          })
-      }
+            timestamp: 0,
+          }),
+      },
     ])(
       'routes $event callbacks to the background job graph',
       ({ dispatch }) => {
@@ -8296,10 +8492,10 @@ describe('ComfyApp', () => {
         visible.add(visibleNode)
         background.add(backgroundNode)
         const workflowA = markLoaded(
-          new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+          new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 }),
         )
         const workflowB = markLoaded(
-          new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 })
+          new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 }),
         )
         workflowA.adoptGraph(visible)
         workflowB.adoptGraph(background)
@@ -8312,9 +8508,9 @@ describe('ComfyApp', () => {
 
         expect([visibleNode.title, backgroundNode.title]).toEqual([
           'visible',
-          'updated'
+          'updated',
         ])
-      }
+      },
     )
 
     it('keeps outputs and previews of a background run off the visible workflow', () => {
@@ -8322,10 +8518,10 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('output'))
       Reflect.set(app, 'rootGraphInternal', graph)
       const workflowA = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 }),
       )
       const workflowB = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 }),
       )
       useWorkflowStore().activeWorkflow = workflowA
       useExecutionStore().storeJob({
@@ -8333,24 +8529,24 @@ describe('ComfyApp', () => {
         id: 'job-a',
         promptOutput: {},
         workflow: workflowA,
-        mode: 'graph'
+        mode: 'graph',
       })
       useExecutionStore().storeJob({
         nodes: ['1'],
         id: 'job-b',
         promptOutput: {},
         workflow: workflowB,
-        mode: 'graph'
+        mode: 'graph',
       })
 
       vi.spyOn(URL, 'createObjectURL').mockImplementation(
-        (blob) => `blob:${blob instanceof Blob ? blob.size : 0}`
+        (blob) => `blob:${blob instanceof Blob ? blob.size : 0}`,
       )
       const addEventListener = vi.spyOn(api, 'addEventListener')
       Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
       function handlerFor(event: string) {
         return addEventListener.mock.calls.find(
-          ([name]) => name === event
+          ([name]) => name === event,
         )?.[1] as EventListener | undefined
       }
       function executedEvent(jobId: string) {
@@ -8359,8 +8555,8 @@ describe('ComfyApp', () => {
             node: '1',
             display_node: '1',
             prompt_id: jobId,
-            output: { text: [jobId] }
-          }
+            output: { text: [jobId] },
+          },
         })
       }
       function previewEvent(jobId: string, blobText: string) {
@@ -8371,8 +8567,8 @@ describe('ComfyApp', () => {
             parentNodeId: '1',
             displayNodeId: '1',
             realNodeId: '1',
-            jobId
-          }
+            jobId,
+          },
         })
       }
 
@@ -8385,10 +8581,10 @@ describe('ComfyApp', () => {
       const nodeOutputStore = useNodeOutputStore()
       const executionId = createNodeExecutionId([1])
       expect(nodeOutputStore.getNodeOutputByExecutionId(executionId)).toEqual({
-        text: ['job-a']
+        text: ['job-a'],
       })
       expect(
-        nodeOutputStore.getNodePreviewImagesByExecutionId(executionId)
+        nodeOutputStore.getNodePreviewImagesByExecutionId(executionId),
       ).toEqual(['blob:1'])
     })
 
@@ -8397,13 +8593,13 @@ describe('ComfyApp', () => {
       graph.add(new LGraphNode('output'))
       Reflect.set(app, 'rootGraphInternal', graph)
       const workflowA = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 }),
       )
       workflowA.changeTracker.activeState = workflowGraphData(workflowAId)
       useWorkflowStore().activeWorkflow = workflowA
 
       vi.spyOn(URL, 'createObjectURL').mockImplementation(
-        (blob) => `blob:${blob instanceof Blob ? blob.size : 0}`
+        (blob) => `blob:${blob instanceof Blob ? blob.size : 0}`,
       )
       const addEventListener = vi
         .spyOn(api, 'addEventListener')
@@ -8412,7 +8608,7 @@ describe('ComfyApp', () => {
       Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
       function handlerFor(event: Parameters<typeof api.addEventListener>[0]) {
         const handler = addEventListener.mock.calls.find(
-          ([name]) => name === event
+          ([name]) => name === event,
         )?.[1]
         if (typeof handler !== 'function')
           throw new Error('Expected registered function handler')
@@ -8425,14 +8621,14 @@ describe('ComfyApp', () => {
             display_node: '1',
             prompt_id: jobId,
             workflow_id: workflowId,
-            output: { text: [jobId] }
-          }
+            output: { text: [jobId] },
+          },
         })
       }
       function previewEvent(
         jobId: string,
         blobText: string,
-        workflowId: string
+        workflowId: string,
       ) {
         return new CustomEvent('b_preview_with_metadata', {
           detail: {
@@ -8442,8 +8638,8 @@ describe('ComfyApp', () => {
             displayNodeId: '1',
             realNodeId: '1',
             jobId,
-            workflowId
-          }
+            workflowId,
+          },
         })
       }
 
@@ -8452,23 +8648,23 @@ describe('ComfyApp', () => {
       handlerFor('executed')(executedEvent('job-own-output', workflowAId))
       executionStore.activeJobId = 'job-own-preview'
       handlerFor('b_preview_with_metadata')(
-        previewEvent('job-own-preview', 'a', workflowAId)
+        previewEvent('job-own-preview', 'a', workflowAId),
       )
       executionStore.activeJobId = 'job-foreign-output'
       handlerFor('executed')(executedEvent('job-foreign-output', workflowBId))
       executionStore.activeJobId = 'job-foreign-preview'
       handlerFor('b_preview_with_metadata')(
-        previewEvent('job-foreign-preview', 'bb', workflowBId)
+        previewEvent('job-foreign-preview', 'bb', workflowBId),
       )
 
       const nodeOutputStore = useNodeOutputStore()
       const executionId = createNodeExecutionId([1])
       expect(
         nodeOutputStore.getNodeOutputByExecutionId(executionId),
-        "the later foreign output must not overwrite the visible tab's"
+        "the later foreign output must not overwrite the visible tab's",
       ).toEqual({ text: ['job-own-output'] })
       expect(
-        nodeOutputStore.getNodePreviewImagesByExecutionId(executionId)
+        nodeOutputStore.getNodePreviewImagesByExecutionId(executionId),
       ).toEqual(['blob:1'])
     })
 
@@ -8478,10 +8674,10 @@ describe('ComfyApp', () => {
       Reflect.set(app, 'rootGraphInternal', graph)
 
       const workflowA = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 }),
       )
       const workflowB = markLoaded(
-        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 })
+        new ComfyWorkflow({ path: 'workflows/b.json', modified: 0, size: 0 }),
       )
       useWorkflowStore().attachWorkflow(workflowA)
       useWorkflowStore().attachWorkflow(workflowB)
@@ -8490,7 +8686,7 @@ describe('ComfyApp', () => {
       const executionErrorStore = useExecutionErrorStore()
       executionErrorStore.recordNodeErrors(
         rootGraphIdOf(app),
-        failedKSamplerErrors
+        failedKSamplerErrors,
       )
 
       await switchToWorkflow(workflowB, workflowBId)
@@ -8500,7 +8696,7 @@ describe('ComfyApp', () => {
       await switchToWorkflow(workflowA, workflowAId)
 
       expect(executionErrorStore.nodeErrorsFor(rootGraphIdOf(app))).toEqual(
-        failedKSamplerErrors
+        failedKSamplerErrors,
       )
     })
 
@@ -8519,16 +8715,18 @@ describe('ComfyApp', () => {
       await app.loadApiJson({}, 'api-a')
       const importedA = useWorkflowStore().activeWorkflow
       const importedAId = importedA?.activeState.id
-      if (!importedA || !importedAId) {
-        throw new Error('Expected the first imported workflow to have an id')
-      }
+      assert.exists(
+        importedA,
+        'Expected the first imported workflow to have an id',
+      )
+      assert(importedAId, 'Expected the first imported workflow to have an id')
       expect(importedAId).not.toBe(zeroUuid)
       expect(importedAId).toBe(graph.id)
 
       const executionErrorStore = useExecutionErrorStore()
       executionErrorStore.recordNodeErrors(
         rootGraphIdOf(app),
-        failedKSamplerErrors
+        failedKSamplerErrors,
       )
 
       await app.loadApiJson({}, 'api-b')
@@ -8541,7 +8739,7 @@ describe('ComfyApp', () => {
 
       expect(app.rootGraph).toBe(importedA.graph)
       expect(executionErrorStore.nodeErrorsFor(rootGraphIdOf(app))).toEqual(
-        failedKSamplerErrors
+        failedKSamplerErrors,
       )
     })
 
@@ -8551,24 +8749,24 @@ describe('ComfyApp', () => {
         load: (app: ComfyApp) => {
           useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
           mockValidateWorkflow.mockRejectedValueOnce(
-            new Error('workflow validation blew up')
+            new Error('workflow validation blew up'),
           )
           return expect(
-            app.loadGraphData(createWorkflowGraphData())
+            app.loadGraphData(createWorkflowGraphData()),
           ).resolves.toBe(false)
-        }
+        },
       },
       {
         source: 'an API JSON import that fails',
         load: (app: ComfyApp) => {
           vi.spyOn(useNodeReplacementStore(), 'load').mockRejectedValueOnce(
-            new Error('replacement lookup failed')
+            new Error('replacement lookup failed'),
           )
           return expect(app.loadApiJson({}, 'broken.json')).rejects.toThrow(
-            'replacement lookup failed'
+            'replacement lookup failed',
           )
-        }
-      }
+        },
+      },
     ])('shows the open workflow again after $source', async ({ load }) => {
       await useRealWorkflowService()
       const workflowStore = useWorkflowStore()
@@ -8596,13 +8794,13 @@ describe('ComfyApp', () => {
       {
         path: 'a clean load',
         show: ({ app }: ShowGraph) =>
-          app.loadGraphData(createWorkflowGraphData(), true, true, null)
+          app.loadGraphData(createWorkflowGraphData(), true, true, null),
       },
       {
         path: 'a switch to a retained tab',
         show: ({ service, retained }: ShowGraph) =>
-          service.openWorkflow(retained)
-      }
+          service.openWorkflow(retained),
+      },
     ])(
       'shows none of the previous tab warnings after $path',
       async ({ show }) => {
@@ -8630,8 +8828,8 @@ describe('ComfyApp', () => {
             widgetName: 'ckpt_name',
             name: 'model.safetensors',
             isAssetSupported: false,
-            isMissing: true
-          }
+            isMissing: true,
+          },
         ])
 
         await show({ app, service, retained })
@@ -8639,12 +8837,12 @@ describe('ComfyApp', () => {
         expect(app.rootGraph).not.toBe(shownBefore)
         expect(app.rootGraph).toBe(workflowStore.activeWorkflow?.graph)
         expect(
-          missingModelStore.missingModelCandidatesFor(rootGraphIdOf(app))
+          missingModelStore.missingModelCandidatesFor(rootGraphIdOf(app)),
         ).toBeNull()
         expect(
-          missingModelStore.missingModelCandidatesFor(shownBeforeId)
+          missingModelStore.missingModelCandidatesFor(shownBeforeId),
         ).toHaveLength(1)
-      }
+      },
     )
 
     it('reuses the active workflow when importing the same file again', async () => {
@@ -8655,8 +8853,8 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/repeat.json',
           modified: 0,
-          size: -1
-        })
+          size: -1,
+        }),
       )
       vi.mocked(useWorkflowStore().createNewTemporary).mockImplementation(
         (_path, workflowData) => {
@@ -8664,13 +8862,13 @@ describe('ComfyApp', () => {
             importedWorkflow.changeTracker.activeState = workflowData
           }
           return importedWorkflow
-        }
+        },
       )
       vi.mocked(useWorkflowStore().getWorkflowByPath).mockImplementation(
-        () => useWorkflowStore().activeWorkflow
+        () => useWorkflowStore().activeWorkflow,
       )
       vi.mocked(useWorkflowStore().isActive).mockImplementation(
-        (workflow) => useWorkflowStore().activeWorkflow === workflow
+        (workflow) => useWorkflowStore().activeWorkflow === workflow,
       )
 
       await app.loadApiJson({}, 'repeat')
@@ -8687,14 +8885,14 @@ describe('ComfyApp', () => {
           importFile: (app: ComfyApp) =>
             app.loadApiJson(
               { '1': { class_type: 'test/ImportCameraNode', inputs: {} } },
-              'import-camera'
-            )
+              'import-camera',
+            ),
         },
         {
           path: 'A1111',
           importFile: async (app: ComfyApp) => {
             vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-              parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+              parameters: 'positive\nNegative prompt: negative\nSteps: 20',
             })
             mockImportA1111.mockImplementation(
               async (_graph, _parameters, beforeGraphClear) => {
@@ -8702,13 +8900,13 @@ describe('ComfyApp', () => {
                 assert(graph)
                 graph.add(new LGraphNode('imported'))
                 return 'imported'
-              }
+              },
             )
             await app.handleFile(
-              createTestFile('import-camera.png', 'image/png')
+              createTestFile('import-camera.png', 'image/png'),
             )
-          }
-        }
+          },
+        },
       ]
 
       beforeEach(async () => {
@@ -8723,14 +8921,14 @@ describe('ComfyApp', () => {
           true
         LiteGraph.registerNodeType(
           'test/ImportCameraNode',
-          class extends LGraphNode {}
+          class extends LGraphNode {},
         )
         onTestFinished(() => {
           delete LiteGraph.registered_node_types['test/ImportCameraNode']
         })
         const canvasElement = createTestCanvasElement({
           cssSize: [800, 600],
-          visible: true
+          visible: true,
         })
         document.body.append(canvasElement)
         onTestFinished(() => canvasElement.remove())
@@ -8759,9 +8957,9 @@ describe('ComfyApp', () => {
           const [importedNode] = app.rootGraph.nodes
           mockCanvas.ds.computeVisibleArea(undefined)
           expect(
-            mockCanvas.ds.visible_area.containsRect(importedNode.boundingRect)
+            mockCanvas.ds.visible_area.containsRect(importedNode.boundingRect),
           ).toBe(true)
-        }
+        },
       )
 
       it.for(importPaths)(
@@ -8774,9 +8972,9 @@ describe('ComfyApp', () => {
 
           expect({
             offset: [...mockCanvas.ds.offset],
-            scale: mockCanvas.ds.scale
+            scale: mockCanvas.ds.scale,
           }).toEqual({ offset: [0, 0], scale: 1 })
-        }
+        },
       )
 
       it.for(importPaths)(
@@ -8795,9 +8993,9 @@ describe('ComfyApp', () => {
           const [importedNode] = app.rootGraph.nodes
           mockCanvas.ds.computeVisibleArea([0, 0, 380, 600])
           expect(
-            mockCanvas.ds.visible_area.containsRect(importedNode.boundingRect)
+            mockCanvas.ds.visible_area.containsRect(importedNode.boundingRect),
           ).toBe(true)
-        }
+        },
       )
     })
   })
@@ -8814,7 +9012,7 @@ describe('ComfyApp', () => {
           bytes_downloaded: 1,
           bytes_total: 2,
           progress: 0.5,
-          prompt_id: 'job-1'
+          prompt_id: 'job-1',
         })
       })
 
@@ -8822,7 +9020,7 @@ describe('ComfyApp', () => {
 
       expect(api.init).toHaveBeenCalledOnce()
       expect(useJobModelDownloadStore().downloadFor('job-1')?.progress).toBe(
-        0.5
+        0.5,
       )
     })
 
@@ -8830,7 +9028,7 @@ describe('ComfyApp', () => {
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
       LiteGraph.registerNodeType(
         'BatchImagesNode',
-        class BatchImagesNode extends LGraphNode {}
+        class BatchImagesNode extends LGraphNode {},
       )
       class ImageBatch extends LGraphNode {
         static override nodeData = { name: 'ImageBatch', deprecated: true }
@@ -8839,7 +9037,7 @@ describe('ComfyApp', () => {
       graph.add(new ImageBatch('ImageBatch', 'ImageBatch'))
       Reflect.set(app, 'rootGraphInternal', graph)
       useMissingNodesErrorStore().setMissingNodeTypes(toRootGraphId(graph.id), [
-        { type: 'LegacyResize', nodeId: '4', isReplaceable: false }
+        { type: 'LegacyResize', nodeId: '4', isReplaceable: false },
       ])
       const loadedWorkflow = useWorkflowStore().createTemporary('loaded.json')
       loadedWorkflow.adoptGraph(graph)
@@ -8847,18 +9045,18 @@ describe('ComfyApp', () => {
         useWorkflowStore().createTemporary('background.json')
       backgroundWorkflow.pendingWarnings = {
         missingNodeTypes: [
-          { type: 'LegacyResize', nodeId: '7', isReplaceable: false }
-        ]
+          { type: 'LegacyResize', nodeId: '7', isReplaceable: false },
+        ],
       }
       useWorkflowStore().openWorkflowsInBackground({
-        right: [loadedWorkflow.path, backgroundWorkflow.path]
+        right: [loadedWorkflow.path, backgroundWorkflow.path],
       })
       const replacementStore = useNodeReplacementStore()
       let finishLoading = () => {}
       vi.spyOn(replacementStore, 'load').mockReturnValue(
         new Promise<void>((resolve) => {
           finishLoading = resolve
-        })
+        }),
       )
       vi.spyOn(api, 'init').mockResolvedValue()
       const addEventListener = vi.spyOn(api, 'addEventListener')
@@ -8869,7 +9067,7 @@ describe('ComfyApp', () => {
           api.removeEventListener(event, listener)
       })
       const featureFlagsHandler = listeners.find(
-        ([event]) => event === 'feature_flags'
+        ([event]) => event === 'feature_flags',
       )?.[1] as EventListener | undefined
 
       const handled = featureFlagsHandler?.(new CustomEvent('feature_flags'))
@@ -8878,7 +9076,7 @@ describe('ComfyApp', () => {
         old_node_id: 'LegacyResize',
         old_widget_ids: null,
         input_mapping: null,
-        output_mapping: null
+        output_mapping: null,
       }
       replacementStore.replacements = {
         ImageBatch: [
@@ -8887,38 +9085,38 @@ describe('ComfyApp', () => {
             old_node_id: 'ImageBatch',
             old_widget_ids: null,
             input_mapping: null,
-            output_mapping: null
-          }
+            output_mapping: null,
+          },
         ],
-        LegacyResize: [resizeReplacement]
+        LegacyResize: [resizeReplacement],
       }
       finishLoading()
       await handled
 
       expect(
         useDeprecatedNodesStore().nodeTypes.map((nodeType) =>
-          typeof nodeType === 'string' ? nodeType : nodeType.type
-        )
+          typeof nodeType === 'string' ? nodeType : nodeType.type,
+        ),
       ).toEqual(['ImageBatch'])
       expect(
         useMissingNodesErrorStore().missingNodesErrorFor(
-          toRootGraphId(graph.id)
-        )?.nodeTypes
+          toRootGraphId(graph.id),
+        )?.nodeTypes,
       ).toEqual([
         {
           type: 'LegacyResize',
           nodeId: '4',
           isReplaceable: true,
-          replacement: resizeReplacement
-        }
+          replacement: resizeReplacement,
+        },
       ])
       expect(backgroundWorkflow.pendingWarnings.missingNodeTypes).toEqual([
         {
           type: 'LegacyResize',
           nodeId: '7',
           isReplaceable: true,
-          replacement: resizeReplacement
-        }
+          replacement: resizeReplacement,
+        },
       ])
     })
   })
@@ -8931,10 +9129,10 @@ describe('ComfyApp', () => {
       await app.refreshComboInNodes()
 
       expect(useToast().info).toHaveBeenCalledWith(t('g.update'), {
-        description: t('toastMessages.updateRequested')
+        description: t('toastMessages.updateRequested'),
       })
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'success' })
+        expect.objectContaining({ kind: 'success' }),
       ])
     })
 
@@ -8946,7 +9144,7 @@ describe('ComfyApp', () => {
       await expect(app.refreshComboInNodes()).rejects.toThrow(error)
 
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       ])
     })
 
@@ -8957,7 +9155,7 @@ describe('ComfyApp', () => {
       await expect(app.refreshComboInNodes()).resolves.toBe(false)
 
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       ])
     })
   })
@@ -8975,9 +9173,9 @@ describe('ComfyApp', () => {
             input: {},
             output: [],
             output_node: false,
-            python_module: 'test'
-          }
-        ])
+            python_module: 'test',
+          },
+        ]),
       )
     }
 
@@ -8985,7 +9183,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
         async (_method: string, defs: Record<string, ComfyNodeDef>) => {
           defs.Custom = { ...defs.Node0, name: 'Custom' }
-        }
+        },
       )
       let releaseNode0 = () => {}
       const customRegistered = new Promise<void>((resolve) => {
@@ -9008,7 +9206,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
         async () => {
           await app.registerNodesFromDefs({ Nested: nodeDefs(1).Node0 })
-        }
+        },
       )
       const registered: string[] = []
       vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
@@ -9035,15 +9233,15 @@ describe('ComfyApp', () => {
           description: '',
           input: {
             required: { choice: ['COMBO', { options: [] }] },
-            optional: {}
+            optional: {},
           },
           output: ['STRING', 'INT'],
           output_name: ['STRING', 'INDEX'],
           output_tooltips: [],
           output_node: false,
           deprecated: false,
-          experimental: false
-        }
+          experimental: false,
+        },
       }
 
       class CustomComboNode extends LGraphNode {
@@ -9055,7 +9253,7 @@ describe('ComfyApp', () => {
       await customWidgetsExtension.beforeRegisterNodeDef?.(
         CustomComboNode,
         defs.CustomCombo,
-        app
+        app,
       )
       const node = new CustomComboNode()
       node.onNodeCreated?.()
@@ -9084,12 +9282,12 @@ describe('ComfyApp', () => {
       const rootGraph = createTestRootGraph()
       const subgraph = createTestSubgraph({
         rootGraph,
-        inputs: [{ name: 'ckpt_name', type: '*' }]
+        inputs: [{ name: 'ckpt_name', type: '*' }],
       })
 
       const interiorNode = new LGraphNode(
         'CheckpointLoaderSimple',
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       const interiorInput = interiorNode.addInput('ckpt_name', '*')
       interiorInput.widget = { name: 'ckpt_name' }
@@ -9098,7 +9296,7 @@ describe('ComfyApp', () => {
         'ckpt_name',
         'missing.safetensors',
         () => {},
-        { values: initialOptions }
+        { values: initialOptions },
       )
       subgraph.add(interiorNode)
       subgraph.inputNode.slots[0].connect(interiorNode.inputs[0], interiorNode)
@@ -9107,11 +9305,11 @@ describe('ComfyApp', () => {
       rootGraph.add(host)
 
       const hostWidgetId = host.inputs[0].widgetId
-      if (!hostWidgetId) throw new Error('Expected a promoted host widgetId')
+      assert.exists(hostWidgetId, 'Expected a promoted host widgetId')
 
       const widgetValueStore = useWidgetValueStore()
       expect(widgetValueStore.getWidget(hostWidgetId)?.options).toEqual({
-        values: initialOptions
+        values: initialOptions,
       })
 
       const defs: Record<string, ComfyNodeDef> = {
@@ -9123,17 +9321,17 @@ describe('ComfyApp', () => {
           description: '',
           input: {
             required: {
-              ckpt_name: [refreshedOptions, {}]
+              ckpt_name: [refreshedOptions, {}],
             },
-            optional: {}
+            optional: {},
           },
           output: [],
           output_name: [],
           output_tooltips: [],
           output_node: false,
           deprecated: false,
-          experimental: false
-        }
+          experimental: false,
+        },
       }
       Reflect.set(app, 'rootGraphInternal', rootGraph)
       vi.spyOn(app, 'fetchNodeDefs').mockResolvedValue({ ok: true, defs })
@@ -9143,11 +9341,11 @@ describe('ComfyApp', () => {
 
       expect(interiorWidget.options.values).toEqual(refreshedOptions)
       expect(widgetValueStore.getWidget(hostWidgetId)?.options.values).toEqual(
-        refreshedOptions
+        refreshedOptions,
       )
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'refreshComboInNodes',
-        defs
+        defs,
       )
     })
 
@@ -9157,15 +9355,15 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/on-canvas.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const switching = markLoaded(
         new ComfyWorkflow({
           path: 'workflows/switching.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       const onCanvasGraph = createTestRootGraph()
       const switchingGraph = new LGraph()
@@ -9185,7 +9383,7 @@ describe('ComfyApp', () => {
 
       expect({
         switching: graphsAwaitingNodeTypes.has(switchingGraph),
-        onCanvas: graphsAwaitingNodeTypes.has(onCanvasGraph)
+        onCanvas: graphsAwaitingNodeTypes.has(onCanvasGraph),
       }).toEqual({ switching: true, onCanvas: false })
     })
 
@@ -9193,7 +9391,7 @@ describe('ComfyApp', () => {
       const refusal = () =>
         Response.json(
           { code: 'unauthorized', message: 'invalid auth token' },
-          { status: 401 }
+          { status: 401 },
         )
       vi.spyOn(api, 'fetchApi')
         .mockResolvedValueOnce(Response.json({ Server: { name: 'Server' } }))
@@ -9202,11 +9400,11 @@ describe('ComfyApp', () => {
 
       await expect(app.fetchNodeDefs()).resolves.toEqual({
         ok: true,
-        defs: { Server: expect.objectContaining({ name: 'Server' }) }
+        defs: { Server: expect.objectContaining({ name: 'Server' }) },
       })
       await expect(app.fetchNodeDefs()).resolves.toEqual({
         ok: false,
-        status: 401
+        status: 401,
       })
       await expect(app.getNodeDefs()).resolves.toEqual({})
     })
@@ -9217,7 +9415,7 @@ describe('ComfyApp', () => {
         .spyOn(app, 'registerNodeDef')
         .mockResolvedValue(undefined)
       vi.spyOn(api, 'fetchApi').mockResolvedValue(
-        Response.json({ code: 'unavailable' }, { status: 502 })
+        Response.json({ code: 'unavailable' }, { status: 502 }),
       )
 
       await expect(app.reloadNodeDefs()).resolves.toBe(false)
@@ -9228,7 +9426,7 @@ describe('ComfyApp', () => {
 
     it('registers the definitions it is given without fetching them', async () => {
       const defs: Record<string, ComfyNodeDef> = {
-        Custom: fromPartial<ComfyNodeDef>({ name: 'Custom' })
+        Custom: fromPartial<ComfyNodeDef>({ name: 'Custom' }),
       }
       Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
       const fetchNodeDefs = vi.spyOn(app, 'fetchNodeDefs')
@@ -9246,7 +9444,7 @@ describe('ComfyApp', () => {
       const custom = fromPartial<ComfyNodeDef>({ name: 'Custom' })
       Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
       vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
-        Response.json({ Server: { name: 'Server' } })
+        Response.json({ Server: { name: 'Server' } }),
       )
       const registerNodeDef = vi
         .spyOn(app, 'registerNodeDef')
@@ -9254,7 +9452,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (method: string, defs: Record<string, ComfyNodeDef>) => {
           if (method === 'addCustomNodeDefs') defs.Custom = custom
-        }
+        },
       )
       useExtensionStore().oweNodeDefHooks()
 
@@ -9264,8 +9462,8 @@ describe('ComfyApp', () => {
       expect(registerNodeDef).toHaveBeenCalledWith('Custom', custom)
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.filter(
-          ([method]) => method === 'addCustomNodeDefs'
-        )
+          ([method]) => method === 'addCustomNodeDefs',
+        ),
       ).toHaveLength(1)
     })
 
@@ -9274,7 +9472,7 @@ describe('ComfyApp', () => {
       vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
       vi.spyOn(api, 'fetchApi')
         .mockResolvedValueOnce(
-          Response.json({ code: 'unavailable' }, { status: 502 })
+          Response.json({ code: 'unavailable' }, { status: 502 }),
         )
         .mockResolvedValueOnce(Response.json({ Server: { name: 'Server' } }))
       useExtensionStore().oweNodeDefHooks()
@@ -9284,13 +9482,13 @@ describe('ComfyApp', () => {
 
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.filter(
-          ([method]) => method === 'addCustomNodeDefs'
-        )
+          ([method]) => method === 'addCustomNodeDefs',
+        ),
       ).toEqual([
         [
           'addCustomNodeDefs',
-          { Server: expect.objectContaining({ name: 'Server' }) }
-        ]
+          { Server: expect.objectContaining({ name: 'Server' }) },
+        ],
       ])
       expect(useExtensionStore().takeOwedNodeDefHooks()).toBe(false)
     })
@@ -9302,10 +9500,10 @@ describe('ComfyApp', () => {
         .mockResolvedValue(undefined)
       vi.spyOn(api, 'fetchApi')
         .mockResolvedValueOnce(
-          Response.json({ code: 'unavailable' }, { status: 502 })
+          Response.json({ code: 'unavailable' }, { status: 502 }),
         )
         .mockResolvedValueOnce(
-          Response.json({ code: 'unauthorized' }, { status: 401 })
+          Response.json({ code: 'unauthorized' }, { status: 401 }),
         )
         .mockResolvedValueOnce(Response.json({ Server: { name: 'Server' } }))
       useExtensionStore().oweNodeDefHooks()
@@ -9318,23 +9516,23 @@ describe('ComfyApp', () => {
           .mocked(reportError)
           .mock.calls.map(([error, options]) => [
             String(error),
-            options.errorType
-          ])
+            options.errorType,
+          ]),
       ).toEqual([
         ['Error: GET /object_info answered 502', 'late_extension_failed'],
-        ['Error: GET /object_info answered 401', 'late_extension_failed']
+        ['Error: GET /object_info answered 401', 'late_extension_failed'],
       ])
       await expect(app.reloadNodeDefs()).resolves.toBe(true)
 
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.filter(
-          ([method]) => method === 'addCustomNodeDefs'
-        )
+          ([method]) => method === 'addCustomNodeDefs',
+        ),
       ).toEqual([
         [
           'addCustomNodeDefs',
-          { Server: expect.objectContaining({ name: 'Server' }) }
-        ]
+          { Server: expect.objectContaining({ name: 'Server' }) },
+        ],
       ])
     })
   })
@@ -9343,20 +9541,20 @@ describe('ComfyApp', () => {
     it('delegates to the app-independent missing model refresh pipeline', async () => {
       const result = {
         missingModels: [],
-        confirmedCandidates: []
+        confirmedCandidates: [],
       }
       vi.spyOn(app, 'reloadNodeDefs').mockResolvedValue(true)
       mockRefreshMissingModelPipeline.mockResolvedValue(result)
 
       await expect(app.refreshMissingModels({ silent: false })).resolves.toBe(
-        result
+        result,
       )
 
       expect(mockRefreshMissingModelPipeline).toHaveBeenCalledWith({
         resolveGraph: expect.any(Function),
         reloadNodeDefs: expect.any(Function),
         missingModelStore: useMissingModelStore(),
-        silent: false
+        silent: false,
       })
 
       await mockRefreshMissingModelPipeline.mock.calls[0][0].reloadNodeDefs()
@@ -9367,7 +9565,7 @@ describe('ComfyApp', () => {
       vi.spyOn(app, 'reloadNodeDefs').mockResolvedValue(true)
       mockRefreshMissingModelPipeline.mockResolvedValue({
         missingModels: [],
-        confirmedCandidates: []
+        confirmedCandidates: [],
       })
 
       await app.refreshMissingModels({ reloadDefs: false })
@@ -9376,7 +9574,7 @@ describe('ComfyApp', () => {
         resolveGraph: expect.any(Function),
         reloadNodeDefs: undefined,
         missingModelStore: useMissingModelStore(),
-        silent: true
+        silent: true,
       })
       expect(app.reloadNodeDefs).not.toHaveBeenCalled()
     })
@@ -9402,7 +9600,7 @@ describe('ComfyApp', () => {
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2,
-        mockBatchNode
+        mockBatchNode,
       ])
       expect(mockNode1.connect).toHaveBeenCalledWith(0, mockBatchNode, 0)
       expect(mockNode2.connect).toHaveBeenCalledWith(0, mockBatchNode, 1)
@@ -9411,14 +9609,14 @@ describe('ComfyApp', () => {
     it('tags only the dropped image nodes, not the batch node, with the drop source', async () => {
       vi.mocked(pasteImageNodes).mockResolvedValue([
         createMockNode({ id: 1 }),
-        createMockNode({ id: 2 })
+        createMockNode({ id: 2 }),
       ])
       vi.mocked(createNode).mockResolvedValue(
-        createMockNode({ id: 3, type: 'BatchImagesNode' })
+        createMockNode({ id: 3, type: 'BatchImagesNode' }),
       )
       const files = [
         createTestFile('test1.png', 'image/png'),
-        createTestFile('test2.png', 'image/png')
+        createTestFile('test2.png', 'image/png'),
       ]
 
       await app.handleFileList(files, 'file_drop')
@@ -9426,10 +9624,10 @@ describe('ComfyApp', () => {
       expect(pasteImageNodes).toHaveBeenCalledWith(
         mockCanvas,
         files,
-        'file_drop'
+        'file_drop',
       )
       expect(vi.mocked(createNode).mock.calls).toEqual([
-        [mockCanvas, 'BatchImagesNode']
+        [mockCanvas, 'BatchImagesNode'],
       ])
     })
 
@@ -9477,11 +9675,11 @@ describe('ComfyApp', () => {
       expect(pasteAudioNodes).toHaveBeenCalledWith(
         mockCanvas,
         [file1, file2],
-        undefined
+        undefined,
       )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
-        mockNode2
+        mockNode2,
       ])
     })
 
@@ -9508,11 +9706,11 @@ describe('ComfyApp', () => {
       expect(pasteVideoNodes).toHaveBeenCalledWith(
         mockCanvas,
         [file1, file2],
-        undefined
+        undefined,
       )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
-        mockNode2
+        mockNode2,
       ])
     })
 
@@ -9529,7 +9727,7 @@ describe('ComfyApp', () => {
     it('should position batch node to the right of first node', () => {
       const mockNode1 = createMockNode({
         pos: [100, 200],
-        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400]))
+        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400])),
       })
       const mockBatchNode = createMockNode({ pos: [0, 0] })
 
@@ -9542,7 +9740,7 @@ describe('ComfyApp', () => {
       const mockNode1 = createMockNode({
         pos: [100, 200],
         type: 'LoadImage',
-        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400]))
+        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400])),
       })
       const mockNode2 = createMockNode({ pos: [0, 0], type: 'LoadImage' })
       const mockNode3 = createMockNode({ pos: [0, 0], type: 'LoadImage' })
@@ -9557,7 +9755,7 @@ describe('ComfyApp', () => {
 
     it('should call graph change once for all nodes', () => {
       const mockNode1 = createMockNode({
-        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400]))
+        getBounding: vi.fn(() => new Float64Array([100, 200, 300, 400])),
       })
       const mockBatchNode = createMockNode()
 
@@ -9581,12 +9779,12 @@ describe('ComfyApp', () => {
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'LoadImage',
-        undefined
+        undefined,
       )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
-        mockNode
+        mockNode,
       )
     })
 
@@ -9596,13 +9794,13 @@ describe('ComfyApp', () => {
 
       await app.handleFile(
         createTestFile('plain.png', 'image/png'),
-        'file_drop'
+        'file_drop',
       )
 
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'LoadImage',
-        'file_drop'
+        'file_drop',
       )
     })
 
@@ -9619,12 +9817,12 @@ describe('ComfyApp', () => {
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'LoadAudio',
-        undefined
+        undefined,
       )
       expect(pasteAudioNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
-        mockNode
+        mockNode,
       )
     })
 
@@ -9641,12 +9839,12 @@ describe('ComfyApp', () => {
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'LoadVideo',
-        undefined
+        undefined,
       )
       expect(pasteVideoNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
-        mockNode
+        mockNode,
       )
     })
 
@@ -9654,17 +9852,17 @@ describe('ComfyApp', () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/model.glb')
       vi.mocked(createNode).mockResolvedValue(
-        createMockNode({ type: 'Load3DAdvanced' })
+        createMockNode({ type: 'Load3DAdvanced' }),
       )
 
       await app.handleFile(createTestFile('model.glb', ''), 'file_drop', {
-        altHeld: true
+        altHeld: true,
       })
 
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'Load3DAdvanced',
-        'file_drop_alt'
+        'file_drop_alt',
       )
     })
 
@@ -9675,11 +9873,11 @@ describe('ComfyApp', () => {
       const modelWidget = {
         name: 'model_file',
         value: 'existing.glb',
-        options: { values: ['existing.glb'] }
+        options: { values: ['existing.glb'] },
       }
       const mockNode = createMockNode({
         type: 'Load3DAdvanced',
-        widgets: [modelWidget]
+        widgets: [modelWidget],
       })
       vi.mocked(createNode).mockResolvedValue(mockNode)
 
@@ -9691,7 +9889,7 @@ describe('ComfyApp', () => {
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'Load3DAdvanced',
-        undefined
+        undefined,
       )
       expect(modelWidget.value).toBe('3d/model.glb')
       expect(modelWidget.options.values).toContain('3d/model.glb')
@@ -9699,7 +9897,7 @@ describe('ComfyApp', () => {
 
     it('should load embedded workflow from mesh files instead of creating Load3DAdvanced node', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        workflow: createWorkflowGraphData()
+        workflow: createWorkflowGraphData(),
       })
       const loadGraphData = vi
         .spyOn(app, 'loadGraphData')
@@ -9720,19 +9918,19 @@ describe('ComfyApp', () => {
       { name: 'ComfyUI_00001_.png', type: 'image/png', fileKind: 'image' },
       { name: 'clip.mp4', type: 'video/mp4', fileKind: 'video' },
       { name: 'song.flac', type: 'audio/flac', fileKind: 'audio' },
-      { name: 'model.glb', type: 'model/gltf-binary', fileKind: 'other' }
+      { name: 'model.glb', type: 'model/gltf-binary', fileKind: 'other' },
     ])(
       'tags a dropped $name ($type) workflow open as $fileKind',
       async ({ name, type, fileKind }) => {
         vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-          workflow: createWorkflowGraphData()
+          workflow: createWorkflowGraphData(),
         })
         const loadGraphData = vi
           .spyOn(app, 'loadGraphData')
           .mockResolvedValue(true)
 
         await app.handleFile(createTestFile(name, type), 'file_drop', {
-          altHeld: true
+          altHeld: true,
         })
 
         expect(loadGraphData).toHaveBeenCalledWith(
@@ -9742,15 +9940,15 @@ describe('ComfyApp', () => {
           expect.any(String),
           expect.objectContaining({
             openSource: 'file_drop',
-            fileDrop: { fileKind, altHeld: true }
-          })
+            fileDrop: { fileKind, altHeld: true },
+          }),
         )
-      }
+      },
     )
 
     it('adds no drop detail when the workflow did not come from a drop', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        workflow: createWorkflowGraphData()
+        workflow: createWorkflowGraphData(),
       })
       const loadGraphData = vi
         .spyOn(app, 'loadGraphData')
@@ -9758,7 +9956,7 @@ describe('ComfyApp', () => {
 
       await app.handleFile(
         createTestFile('workflow.json', 'application/json'),
-        'file_button'
+        'file_button',
       )
 
       const options = loadGraphData.mock.calls[0]?.[4]
@@ -9769,7 +9967,7 @@ describe('ComfyApp', () => {
     it('should alert the user when loading an embedded API prompt fails', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
         prompt: { '1': { class_type: 'KSampler', inputs: {} } },
-        parameters: 'a photo of a cat\nSteps: 20'
+        parameters: 'a photo of a cat\nSteps: 20',
       })
       const loadApiJson = vi
         .spyOn(app, 'loadApiJson')
@@ -9808,12 +10006,12 @@ describe('ComfyApp', () => {
       const nodeA = createMockNode({
         id: 1,
         type: 'Load3DAdvanced',
-        widgets: [modelWidgetA]
+        widgets: [modelWidgetA],
       })
       const nodeB = createMockNode({
         id: 2,
         type: 'Load3DAdvanced',
-        widgets: [modelWidgetB]
+        widgets: [modelWidgetB],
       })
       vi.mocked(createNode)
         .mockResolvedValueOnce(nodeA)
@@ -9821,10 +10019,10 @@ describe('ComfyApp', () => {
 
       const onNodeCreated = vi.fn()
       await app.handleFile(createTestFile('a.glb', ''), 'file_drop', {
-        onNodeCreated
+        onNodeCreated,
       })
       await app.handleFile(createTestFile('b.glb', ''), 'file_drop', {
-        onNodeCreated
+        onNodeCreated,
       })
 
       expect(onNodeCreated).toHaveBeenNthCalledWith(1, nodeA)
@@ -9837,7 +10035,7 @@ describe('ComfyApp', () => {
 
       const onNodeCreated = vi.fn()
       await app.handleFile(createTestFile('a.glb', ''), 'file_drop', {
-        onNodeCreated
+        onNodeCreated,
       })
 
       expect(onNodeCreated).not.toHaveBeenCalled()
@@ -9848,10 +10046,10 @@ describe('ComfyApp', () => {
         createMockNode({
           id: 1,
           pos: [100, 200],
-          getBounding: vi.fn(() => new Float64Array([100, 200, 200, 100]))
+          getBounding: vi.fn(() => new Float64Array([100, 200, 200, 100])),
         }),
         createMockNode({ id: 2, pos: [100, 200] }),
-        createMockNode({ id: 3, pos: [100, 200] })
+        createMockNode({ id: 3, pos: [100, 200] }),
       ]
 
       app.positionNodes(nodes)
@@ -9863,7 +10061,7 @@ describe('ComfyApp', () => {
 
     it('should handle image files with non-workflow metadata by creating LoadImage node', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        Software: 'gnome-screenshot'
+        Software: 'gnome-screenshot',
       })
 
       const mockNode = createMockNode()
@@ -9876,18 +10074,18 @@ describe('ComfyApp', () => {
       expect(createNode).toHaveBeenCalledWith(
         mockCanvas,
         'LoadImage',
-        undefined
+        undefined,
       )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
-        mockNode
+        mockNode,
       )
     })
 
     it.for([
       ['an invalid structure', '[]'],
-      ['invalid JSON', '{invalid']
+      ['invalid JSON', '{invalid'],
     ])('shows one error for %s', async ([, workflow]) => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({ workflow })
 
@@ -9896,8 +10094,8 @@ describe('ComfyApp', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'Unable to find workflow in broken.json'
-        })
+          title: 'Unable to find workflow in broken.json',
+        }),
       ])
     })
 
@@ -9907,22 +10105,22 @@ describe('ComfyApp', () => {
         fileName: 'a1111.png',
         loadsGraph: false,
         outcome: 'core-nodes-unavailable' as const,
-        title: t('toastMessages.a1111CoreNodesUnavailable')
+        title: t('toastMessages.a1111CoreNodesUnavailable'),
       },
       {
         description: undefined,
         fileName: 'parameters.png',
         loadsGraph: false,
         outcome: 'not-a1111' as const,
-        title: t('toastMessages.fileLoadError', { fileName: 'parameters.png' })
+        title: t('toastMessages.fileLoadError', { fileName: 'parameters.png' }),
       },
       {
         description: t('toastMessages.a1111EmbeddingsUnavailable'),
         fileName: 'a1111.png',
         loadsGraph: true,
         outcome: 'imported-without-embeddings' as const,
-        title: t('g.warning')
-      }
+        title: t('g.warning'),
+      },
     ])('maps $outcome to its message', async (testCase) => {
       const graph = new LGraph()
       const parameters = 'positive\nNegative prompt: negative\nSteps: 20'
@@ -9935,17 +10133,17 @@ describe('ComfyApp', () => {
       expect(mockImportA1111).toHaveBeenCalledWith(
         graph,
         parameters,
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           description: testCase.description,
           kind: 'warning',
-          title: testCase.title
-        })
+          title: testCase.title,
+        }),
       ])
       expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledTimes(
-        testCase.loadsGraph ? 1 : 0
+        testCase.loadsGraph ? 1 : 0,
       )
     })
 
@@ -9958,7 +10156,7 @@ describe('ComfyApp', () => {
         async (_graph, _parameters, beforeGraphClear) => {
           await beforeGraphClear?.()
           return 'imported'
-        }
+        },
       )
       let resolveAfterLoad: (() => void) | undefined
       const afterLoad = new Promise<void>((resolve) => {
@@ -9973,19 +10171,19 @@ describe('ComfyApp', () => {
           settled = true
         })
       await vi.waitFor(() =>
-        expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalled()
+        expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalled(),
       )
 
       expect(mockCanvas.setGraph).toHaveBeenCalledWith(graph)
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledOnce()
       expect(mockWorkflowService.beforeLoadNewGraph).toHaveBeenCalledWith(false)
       expect(
-        mockWorkflowService.beforeLoadNewGraph.mock.invocationCallOrder[0]
+        mockWorkflowService.beforeLoadNewGraph.mock.invocationCallOrder[0],
       ).toBeLessThan(vi.mocked(mockCanvas.setGraph).mock.invocationCallOrder[0])
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.map(
-          ([hook]) => hook
-        )
+          ([hook]) => hook,
+        ),
       ).toEqual(['beforeLoadGraph', 'afterConfigureGraph'])
       expect(settled).toBe(false)
 
@@ -9993,8 +10191,8 @@ describe('ComfyApp', () => {
       await handleFile
       expect(
         mockExtensionService.invokeExtensionsAsync.mock.calls.map(
-          ([hook]) => hook
-        )
+          ([hook]) => hook,
+        ),
       ).toEqual(['beforeLoadGraph', 'afterConfigureGraph', 'afterLoadGraph'])
       expect(settled).toBe(true)
     })
@@ -10008,7 +10206,7 @@ describe('ComfyApp', () => {
     function addScopedDropHandler() {
       const workflowStore = useWorkflowStore()
       vi.mocked(workflowStore.isActive).mockImplementation(
-        (workflow) => workflowStore.activeWorkflow?.path === workflow.path
+        (workflow) => workflowStore.activeWorkflow?.path === workflow.path,
       )
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
@@ -10019,7 +10217,7 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10029,11 +10227,11 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/current.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('photo.png', 'image/png')
+        createTestFile('photo.png', 'image/png'),
       ])
       vi.spyOn(app, 'handleFileList').mockResolvedValue()
       const missingNodes = useMissingNodesErrorStore()
@@ -10042,7 +10240,7 @@ describe('ComfyApp', () => {
       errors.recordPromptError(rootGraphId, {
         type: 'missing_node_type',
         message: 'MissingNode is unavailable',
-        details: ''
+        details: '',
       })
       addScopedDropHandler()
 
@@ -10051,7 +10249,7 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
       expect(errors.promptErrorFor(rootGraphId)?.type).toBe('missing_node_type')
       expect(missingNodes.missingNodesErrorFor(rootGraphId)?.nodeTypes).toEqual(
-        ['MissingNode']
+        ['MissingNode'],
       )
     })
 
@@ -10064,7 +10262,7 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: graphMouse,
-        adjustMouseEvent
+        adjustMouseEvent,
       })
 
       const graph = new LGraph()
@@ -10072,10 +10270,10 @@ describe('ComfyApp', () => {
       const outgoingWorkflow = new ComfyWorkflow({
         path: 'workflows/outgoing.json',
         modified: 0,
-        size: 0
+        size: 0,
       })
       outgoingWorkflow.pendingWarnings = {
-        missingNodeTypes: ['OutgoingMissingNode']
+        missingNodeTypes: ['OutgoingMissingNode'],
       }
       useWorkflowStore().activeWorkflow = markLoaded(outgoingWorkflow)
       const realWorkflowStore = useWorkflowStore()
@@ -10083,7 +10281,7 @@ describe('ComfyApp', () => {
       const missingNodesStore = useMissingNodesErrorStore()
       const outgoingRootGraphId = toRootGraphId(graph.id)
       missingNodesStore.setMissingNodeTypes(outgoingRootGraphId, [
-        'OutgoingMissingNode'
+        'OutgoingMissingNode',
       ])
       await useRealWorkflowService()
 
@@ -10092,12 +10290,12 @@ describe('ComfyApp', () => {
         prompt: {
           '1': {
             class_type: nodeType,
-            inputs: {}
-          }
-        }
+            inputs: {},
+          },
+        },
       })
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('workflow.json', 'application/json')
+        createTestFile('workflow.json', 'application/json'),
       ])
 
       let releaseOpenWorkflow: () => void = () => {}
@@ -10110,7 +10308,7 @@ describe('ComfyApp', () => {
           useWorkflowStore().activeWorkflow = markLoaded(workflow)
           realWorkflowStore.activeWorkflow = markLoaded(workflow)
           return markLoaded(workflow)
-        }
+        },
       )
 
       try {
@@ -10124,7 +10322,7 @@ describe('ComfyApp', () => {
         expect(adjustMouseEvent).toHaveBeenCalledTimes(1)
         expect(graphMouse).toEqual([123, 456])
         expect(
-          missingNodesStore.missingNodesErrorFor(outgoingRootGraphId)
+          missingNodesStore.missingNodesErrorFor(outgoingRootGraphId),
         ).toBeNull()
 
         releaseOpenWorkflow()
@@ -10134,7 +10332,7 @@ describe('ComfyApp', () => {
         await vi.waitFor(() => {
           expect(
             missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
-              ?.nodeTypes
+              ?.nodeTypes,
           ).toEqual([expect.objectContaining({ type: nodeType, nodeId: '1' })])
         })
       } finally {
@@ -10146,21 +10344,21 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       Reflect.set(app, 'rootGraphInternal', new LGraph())
       await useRealWorkflowService()
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-        prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } }
+        prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } },
       })
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('workflow.json', 'application/json')
+        createTestFile('workflow.json', 'application/json'),
       ])
       vi.mocked(useWorkflowStore().openWorkflow).mockImplementation(
         async (workflow: ComfyWorkflow) => {
           useWorkflowStore().activeWorkflow = markLoaded(workflow)
           return markLoaded(workflow)
-        }
+        },
       )
       addScopedDropHandler()
 
@@ -10169,21 +10367,21 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => {
         expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
           undefined,
-          { opening: 'brought_in' }
+          { opening: 'brought_in' },
         )
       })
     })
 
     it.for([
       { altKey: false, loads: 'the embedded workflow' },
-      { altKey: true, loads: 'the media into a Load node' }
+      { altKey: true, loads: 'the media into a Load node' },
     ])(
       'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
       async ({ altKey }) => {
         app.canvas = fromPartial<LGraphCanvas>({
           ...createMockCanvas(),
           graph_mouse: [0, 0],
-          adjustMouseEvent: vi.fn()
+          adjustMouseEvent: vi.fn(),
         })
         const file = createTestFile('ComfyUI_00001_.png', 'image/png')
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
@@ -10205,19 +10403,19 @@ describe('ComfyApp', () => {
             expect(handleFile).toHaveBeenCalledWith(
               file,
               'file_drop',
-              expect.anything()
+              expect.anything(),
             )
           })
           expect(handleFileList).not.toHaveBeenCalled()
         }
-      }
+      },
     )
 
     it('still opens a dropped workflow JSON while Alt is held', async () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const file = createTestFile('workflow.json', 'application/json')
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
@@ -10231,7 +10429,7 @@ describe('ComfyApp', () => {
         expect(handleFile).toHaveBeenCalledWith(
           file,
           'file_drop',
-          expect.anything()
+          expect.anything(),
         )
       })
       expect(handleFileList).not.toHaveBeenCalled()
@@ -10241,13 +10439,13 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const workflowFile = createTestFile('workflow.json', 'application/json')
       const imageFile = createTestFile('plain.png', 'image/png')
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
         imageFile,
-        workflowFile
+        workflowFile,
       ])
       const calls: string[] = []
       vi.spyOn(app, 'handleFile').mockImplementation(async (file) => {
@@ -10277,8 +10475,8 @@ describe('ComfyApp', () => {
               new ComfyWorkflow({
                 path: 'workflows/ComfyUI_00001_.json',
                 modified: 0,
-                size: 0
-              })
+                size: 0,
+              }),
             )
             useWorkflowStore().activeWorkflow = workflow
             collect?.(workflow)
@@ -10289,7 +10487,7 @@ describe('ComfyApp', () => {
         app.canvas = fromPartial<LGraphCanvas>({
           ...createMockCanvas(),
           graph_mouse: [0, 0],
-          adjustMouseEvent: vi.fn()
+          adjustMouseEvent: vi.fn(),
         })
         vi.spyOn(app, 'handleFileList').mockResolvedValue()
         addScopedDropHandler()
@@ -10297,7 +10495,7 @@ describe('ComfyApp', () => {
 
       it('hints at Alt after a dropped image opens its workflow', async () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('ComfyUI_00001_.png', 'image/png')
+          createTestFile('ComfyUI_00001_.png', 'image/png'),
         ])
         const handleFile = openWorkflowFromDrop()
 
@@ -10310,7 +10508,7 @@ describe('ComfyApp', () => {
 
       it('does not hint when a dropped workflow JSON opens', async () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('workflow.json', 'application/json')
+          createTestFile('workflow.json', 'application/json'),
         ])
         const handleFile = openWorkflowFromDrop()
 
@@ -10318,14 +10516,14 @@ describe('ComfyApp', () => {
 
         await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
         await vi.waitFor(() =>
-          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled(),
         )
         expect(showAltDropHint).not.toHaveBeenCalled()
       })
 
       it('does not hint when a plain image becomes a Load node', async () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('photo.png', 'image/png')
+          createTestFile('photo.png', 'image/png'),
         ])
         const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
 
@@ -10337,7 +10535,7 @@ describe('ComfyApp', () => {
 
       it('passes the Alt state of the drop to the file handler', async () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('workflow.json', 'application/json')
+          createTestFile('workflow.json', 'application/json'),
         ])
         const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
 
@@ -10347,13 +10545,13 @@ describe('ComfyApp', () => {
         expect(handleFile).toHaveBeenCalledWith(
           expect.any(File),
           'file_drop',
-          expect.objectContaining({ altHeld: true })
+          expect.objectContaining({ altHeld: true }),
         )
       })
 
       it('retires the hint once the user Alt-drops', async () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('ComfyUI_00001_.png', 'image/png')
+          createTestFile('ComfyUI_00001_.png', 'image/png'),
         ])
 
         document.dispatchEvent(createDropEvent({ altKey: true }))
@@ -10367,7 +10565,7 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       vi.spyOn(litegraphUtil, 'isSelectOnly').mockReturnValue(true)
       const onDragDrop = vi.fn()
@@ -10389,21 +10587,21 @@ describe('ComfyApp', () => {
         drop: 'an asset card',
         mime: MIME_ASSET_INFO,
         alerts: [t('toastMessages.assetDropFailed')],
-        errorTypes: ['asset_drop_load_failure']
+        errorTypes: ['asset_drop_load_failure'],
       },
       {
         drop: 'a plain link',
         mime: 'text/uri-list',
         alerts: [],
-        errorTypes: []
-      }
+        errorTypes: [],
+      },
     ])(
       'surfaces a drop that yields no file only for $drop',
       async ({ mime, alerts, errorTypes }) => {
         app.canvas = fromPartial<LGraphCanvas>({
           ...createMockCanvas(),
           graph_mouse: [0, 0],
-          adjustMouseEvent: vi.fn()
+          adjustMouseEvent: vi.fn(),
         })
         vi.mocked(reportError).mockImplementation(() => {})
         const noFiles = Promise.resolve<File[]>([])
@@ -10422,12 +10620,12 @@ describe('ComfyApp', () => {
         await noFiles
 
         expect(
-          vi.mocked(useToast().warning).mock.calls.map(([title]) => title)
+          vi.mocked(useToast().warning).mock.calls.map(([title]) => title),
         ).toEqual(alerts)
         expect(
-          vi.mocked(reportError).mock.calls.map(([, opts]) => opts.errorType)
+          vi.mocked(reportError).mock.calls.map(([, opts]) => opts.errorType),
         ).toEqual(errorTypes)
-      }
+      },
     )
 
     it.for([
@@ -10435,41 +10633,41 @@ describe('ComfyApp', () => {
         when: 'the failed import already reported itself',
         reachLifecycle: true,
         failure: new Error('A1111 import failed'),
-        expectedWarnings: 0
+        expectedWarnings: 0,
       },
       {
         when: 'the reported import threw a primitive',
         reachLifecycle: true,
         failure: 'A1111 import failed',
-        expectedWarnings: 0
+        expectedWarnings: 0,
       },
       {
         when: 'the import failed before it reported anything',
         reachLifecycle: false,
         failure: new Error('A1111 import failed'),
-        expectedWarnings: 1
-      }
+        expectedWarnings: 1,
+      },
     ])(
       'warns about a dropped file only when $when',
       async ({ reachLifecycle, failure, expectedWarnings }) => {
         app.canvas = fromPartial<LGraphCanvas>({
           ...createMockCanvas(),
           graph_mouse: [0, 0],
-          adjustMouseEvent: vi.fn()
+          adjustMouseEvent: vi.fn(),
         })
         const graph = new LGraph()
         Reflect.set(app, 'rootGraphInternal', graph)
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-          createTestFile('a1111.png', 'image/png')
+          createTestFile('a1111.png', 'image/png'),
         ])
         vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
-          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20',
         })
         mockImportA1111.mockImplementation(
           async (_graph, _parameters, beforeGraphClear) => {
             if (reachLifecycle) await beforeGraphClear?.()
             throw failure
-          }
+          },
         )
         const handleFile = app.handleFile.bind(app)
         let dropFinished = false
@@ -10491,11 +10689,11 @@ describe('ComfyApp', () => {
           vi
             .mocked(useToast().warning)
             .mock.calls.filter(([title]) =>
-              title.includes('A1111 import failed')
+              title.includes('A1111 import failed'),
             )
         await vi.waitFor(() => expect(dropFinished).toBe(true))
         expect(droppedFileWarnings()).toHaveLength(expectedWarnings)
-      }
+      },
     )
 
     it('reports user activation only once for the final active tab when multiple workflow files are dropped', async () => {
@@ -10503,7 +10701,7 @@ describe('ComfyApp', () => {
         ...createMockCanvas(),
         ds: createTestDragAndScale(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10516,21 +10714,23 @@ describe('ComfyApp', () => {
       const secondFile = createTestFile('second.json', 'application/json')
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
         firstFile,
-        secondFile
+        secondFile,
       ])
       vi.mocked(getWorkflowDataFromFile).mockImplementation(async () => ({
-        workflow: JSON.stringify(createWorkflowGraphData())
+        workflow: JSON.stringify(createWorkflowGraphData()),
       }))
       addScopedDropHandler()
 
       document.dispatchEvent(new DragEvent('drop'))
 
       await vi.waitFor(() =>
-        expect(workflowStore.activeWorkflow?.path).toBe('workflows/second.json')
+        expect(workflowStore.activeWorkflow?.path).toBe(
+          'workflows/second.json',
+        ),
       )
       await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
       expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
-        'workflows/second.json'
+        'workflows/second.json',
       ])
     })
 
@@ -10539,7 +10739,7 @@ describe('ComfyApp', () => {
         ...createMockCanvas(),
         ds: createTestDragAndScale(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10552,12 +10752,12 @@ describe('ComfyApp', () => {
       const plainImage = createTestFile('photo.png', 'image/png')
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
         workflowFile,
-        plainImage
+        plainImage,
       ])
       vi.mocked(getWorkflowDataFromFile).mockImplementation(async (file) =>
         file === workflowFile
           ? { workflow: JSON.stringify(createWorkflowGraphData()) }
-          : undefined
+          : undefined,
       )
       vi.mocked(createNode).mockResolvedValue(createMockNode())
       addScopedDropHandler()
@@ -10567,7 +10767,7 @@ describe('ComfyApp', () => {
       await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
       await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
       expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
-        'workflows/dropped.json'
+        'workflows/dropped.json',
       ])
     })
 
@@ -10575,7 +10775,7 @@ describe('ComfyApp', () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
         graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
+        adjustMouseEvent: vi.fn(),
       })
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10585,7 +10785,7 @@ describe('ComfyApp', () => {
       workflowStore.onUserActivation(activated)
 
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('plain.png', 'image/png')
+        createTestFile('plain.png', 'image/png'),
       ])
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
       vi.mocked(createNode).mockResolvedValue(createMockNode())
@@ -10603,13 +10803,13 @@ describe('ComfyApp', () => {
       {
         name: 'reports when loadGraphData has initiator user and stays active',
         options: { initiator: 'user' as const },
-        expectedPaths: ['workflows/user-open.json']
+        expectedPaths: ['workflows/user-open.json'],
       },
       {
         name: 'does not report programmatic loadGraphData without initiator',
         options: {},
-        expectedPaths: []
-      }
+        expectedPaths: [],
+      },
     ])('$name', async ({ options, expectedPaths }) => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10624,7 +10824,7 @@ describe('ComfyApp', () => {
         true,
         true,
         'user-open',
-        options
+        options,
       )
 
       expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual(expectedPaths)
@@ -10640,15 +10840,15 @@ describe('ComfyApp', () => {
         new ComfyWorkflow({
           path: 'workflows/other.json',
           modified: 0,
-          size: 0
-        })
+          size: 0,
+        }),
       )
       vi.mocked(runMissingModelPipeline).mockImplementationOnce(async () => {
         workflowStore.activeWorkflow = other
         return {
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         }
       })
       const activated = vi.fn()
@@ -10659,7 +10859,7 @@ describe('ComfyApp', () => {
         true,
         true,
         'late-open',
-        { initiator: 'user' }
+        { initiator: 'user' },
       )
 
       expect(activated).not.toHaveBeenCalled()
@@ -10675,7 +10875,7 @@ describe('ComfyApp', () => {
         createWorkflowGraphData(),
         true,
         true,
-        'same-temp'
+        'same-temp',
       )
       const activeTemp = workflowStore.activeWorkflow
       const activated = vi.fn()
@@ -10686,7 +10886,7 @@ describe('ComfyApp', () => {
         true,
         true,
         'same-temp',
-        { initiator: 'user' }
+        { initiator: 'user' },
       )
 
       expect(workflowStore.activeWorkflow).toBe(activeTemp)
@@ -10702,13 +10902,13 @@ describe('ComfyApp', () => {
       const saved = new ComfyWorkflow({
         path: 'workflows/saved-match.json',
         modified: 0,
-        size: 10
+        size: 10,
       })
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json(createWorkflowGraphData())
+        Response.json(createWorkflowGraphData()),
       )
       vi.spyOn(workflowStore, 'getWorkflowByPath').mockImplementation((path) =>
-        path === saved.path ? saved : null
+        path === saved.path ? saved : null,
       )
       const activated = vi.fn()
       workflowStore.onUserActivation(activated)
@@ -10718,7 +10918,7 @@ describe('ComfyApp', () => {
         true,
         true,
         'saved-match',
-        { initiator: 'user' }
+        { initiator: 'user' },
       )
 
       expect(activated.mock.calls).toEqual([[saved]])
@@ -10728,13 +10928,13 @@ describe('ComfyApp', () => {
       {
         name: 'reports API JSON import with initiator user',
         initiator: 'user' as const,
-        expectedCount: 1
+        expectedCount: 1,
       },
       {
         name: 'does not report API JSON import without initiator',
         initiator: undefined,
-        expectedCount: 0
-      }
+        expectedCount: 0,
+      },
     ])('$name', async ({ initiator, expectedCount }) => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10760,42 +10960,42 @@ describe('ComfyApp', () => {
         name: 'reports A1111 import when handleFile has initiator user',
         file: createTestFile('a1111.png', 'image/png'),
         metadata: {
-          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20',
         },
         initiator: 'user',
-        expectedCount: 1
+        expectedCount: 1,
       },
       {
         name: 'does not report A1111 import without initiator',
         file: createTestFile('a1111.png', 'image/png'),
         metadata: {
-          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20',
         },
         initiator: undefined,
-        expectedCount: 0
+        expectedCount: 0,
       },
       {
         name: 'reports API-format JSON file when handleFile has initiator user',
         file: createTestFile('api-workflow.json', 'application/json'),
         metadata: {
           prompt: JSON.stringify({
-            '1': { class_type: 'KSampler', inputs: {} }
-          })
+            '1': { class_type: 'KSampler', inputs: {} },
+          }),
         },
         initiator: 'user',
-        expectedCount: 1
+        expectedCount: 1,
       },
       {
         name: 'does not report API-format JSON file without initiator',
         file: createTestFile('api-workflow.json', 'application/json'),
         metadata: {
           prompt: JSON.stringify({
-            '1': { class_type: 'KSampler', inputs: {} }
-          })
+            '1': { class_type: 'KSampler', inputs: {} },
+          }),
         },
         initiator: undefined,
-        expectedCount: 0
-      }
+        expectedCount: 0,
+      },
     ])('$name', async ({ file, metadata, initiator, expectedCount }) => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -10825,7 +11025,7 @@ describe('ComfyApp', () => {
       vi.spyOn(keybindingServiceModule, 'useKeybindingService').mockReturnValue(
         fromPartial<
           ReturnType<typeof keybindingServiceModule.useKeybindingService>
-        >({ executeCanvasKeybinding })
+        >({ executeCanvasKeybinding }),
       )
       ;(
         app as unknown as { addProcessKeyHandler(): void }
@@ -10835,11 +11035,11 @@ describe('ComfyApp', () => {
       const change = vi.spyOn(graph, 'change')
       const canvas = fromPartial<LGraphCanvas>({
         graph,
-        selectedItems: new Set()
+        selectedItems: new Set(),
       })
       const event = new KeyboardEvent('keydown', {
         key: 'F9',
-        cancelable: true
+        cancelable: true,
       })
 
       LGraphCanvas.prototype.processKey.call(canvas, event)
@@ -10853,7 +11053,7 @@ describe('ComfyApp', () => {
       vi.spyOn(keybindingServiceModule, 'useKeybindingService').mockReturnValue(
         fromPartial<
           ReturnType<typeof keybindingServiceModule.useKeybindingService>
-        >({ executeCanvasKeybinding })
+        >({ executeCanvasKeybinding }),
       )
       const processKey = vi.fn(function (this: LGraphCanvas) {
         this.graph?.change()
@@ -10867,11 +11067,11 @@ describe('ComfyApp', () => {
       const change = vi.spyOn(graph, 'change')
       const canvas = fromPartial<LGraphCanvas>({
         graph,
-        selectedItems: new Set()
+        selectedItems: new Set(),
       })
       const event = new KeyboardEvent('keydown', {
         key: 'F9',
-        cancelable: true
+        cancelable: true,
       })
 
       LGraphCanvas.prototype.processKey.call(canvas, event)

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 /** Makes the named storage property reads throw `SecurityError` from the next navigation on. */
 export async function denyWebStorage(
   page: Page,
-  properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage']
+  properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage'],
 ): Promise<void> {
   await page.addInitScript((denied: readonly string[]) => {
     for (const property of denied) {
@@ -12,9 +12,9 @@ export async function denyWebStorage(
         get() {
           throw new DOMException(
             `Failed to read the '${property}' property from 'Window': Access is denied for this document.`,
-            'SecurityError'
+            'SecurityError',
           )
-        }
+        },
       })
     }
   }, properties)
@@ -25,7 +25,7 @@ type StorageProperty = 'localStorage' | 'sessionStorage'
 /** True when every named storage property read throws, i.e. the denial is in force. */
 export async function webStorageIsDenied(
   page: Page,
-  properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage']
+  properties: readonly StorageProperty[] = ['localStorage', 'sessionStorage'],
 ): Promise<boolean> {
   return page.evaluate(
     (denied: readonly StorageProperty[]) =>
@@ -37,6 +37,6 @@ export async function webStorageIsDenied(
           return error instanceof DOMException && error.name === 'SecurityError'
         }
       }),
-    properties
+    properties,
   )
 }

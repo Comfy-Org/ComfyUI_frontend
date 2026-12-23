@@ -4,18 +4,18 @@ const BAD_LINKS = [
   {
     link: 'an unknown product',
     path: '/v1/subscription?product=nope&return_to=comfyui_workspace',
-    reason: "That link doesn't say which product sent you here."
+    reason: "That link doesn't say which product sent you here.",
   },
   {
     link: 'a return target outside the registry',
     path: '/v1/subscription?product=comfyui&return_to=elsewhere',
-    reason: "That link doesn't name a place we can send you back to."
+    reason: "That link doesn't name a place we can send you back to.",
   },
   {
     link: 'an intent that does not exist',
     path: '/v1/refunds?product=comfyui&return_to=comfyui_workspace',
-    reason: "That link asks for a billing page that doesn't exist."
-  }
+    reason: "That link asks for a billing page that doesn't exist.",
+  },
 ]
 
 for (const { link, path, reason } of BAD_LINKS) {
@@ -23,7 +23,7 @@ for (const { link, path, reason } of BAD_LINKS) {
     await page.goto(path)
 
     await expect(
-      page.getByRole('heading', { name: "We couldn't open that billing page" })
+      page.getByRole('heading', { name: "We couldn't open that billing page" }),
     ).toBeVisible()
     await expect(page.getByText(reason)).toBeVisible()
     // Explaining the failure is only half of not redirecting: the misdirected
@@ -41,7 +41,7 @@ for (const { link, path, reason } of BAD_LINKS) {
 }
 
 test('sends a pricing link back to the host, where plans are chosen', async ({
-  page
+  page,
 }) => {
   await page.goto('/v1/pricing?product=comfyui&return_to=comfyui_workspace')
 
@@ -50,13 +50,13 @@ test('sends a pricing link back to the host, where plans are chosen', async ({
 })
 
 test('sends a platform pricing link back to the test platform', async ({
-  page
+  page,
 }) => {
   await page.route('https://testplatform.comfy.org/', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><title>Platform</title><h1>Platform</h1>'
-    })
+      body: '<!doctype html><title>Platform</title><h1>Platform</h1>',
+    }),
   )
 
   await page.goto('/v1/pricing?product=platform&return_to=platform_account')

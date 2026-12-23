@@ -1,15 +1,14 @@
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 
 test.describe('Group node migration', { tag: '@node' }, () => {
   test('Auto-converts a loaded group node into a subgraph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groupnodes/group_node_v1.3.3')
 
@@ -17,10 +16,10 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       const graph = window.app!.graph
       return {
         groupNodeInstances: graph.nodes.filter((n) =>
-          n.type.startsWith('workflow>')
+          n.type.startsWith('workflow>'),
         ).length,
         subgraphCount: graph.subgraphs.size,
-        hasGroupNodesExtra: !!graph.extra.groupNodes
+        hasGroupNodesExtra: !!graph.extra.groupNodes,
       }
     })
 
@@ -30,11 +29,11 @@ test.describe('Group node migration', { tag: '@node' }, () => {
   })
 
   test('Preserves group node widget values through conversion and save/reload', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groupnodes/group_node_v1.3.3')
     const saved = await comfyPage.page.evaluate(() =>
-      window.app!.graph.serialize()
+      window.app!.graph.serialize(),
     )
     await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(saved))
 
@@ -43,21 +42,21 @@ test.describe('Group node migration', { tag: '@node' }, () => {
         subgraph.nodes.map((node) => ({
           type: node.type,
           widgets: Object.fromEntries(
-            (node.widgets ?? []).map((widget) => [widget.name, widget.value])
-          )
-        }))
-      )
+            (node.widgets ?? []).map((widget) => [widget.name, widget.value]),
+          ),
+        })),
+      ),
     )
 
     const ksampler = interiorNodes.find((node) => node.type === 'KSampler')
     expect(
       ksampler,
-      'converted subgraph should contain a KSampler'
+      'converted subgraph should contain a KSampler',
     ).toBeDefined()
     const saveImage = interiorNodes.find((node) => node.type === 'SaveImage')
     expect(
       saveImage,
-      'converted subgraph should contain a SaveImage'
+      'converted subgraph should contain a SaveImage',
     ).toBeDefined()
 
     expect(ksampler!.widgets).toMatchObject({
@@ -66,7 +65,7 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       cfg: 8,
       sampler_name: 'euler',
       scheduler: 'normal',
-      denoise: 1
+      denoise: 1,
     })
     expect(saveImage!.widgets).toMatchObject({ filename_prefix: 'ComfyUI' })
   })
@@ -78,13 +77,13 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       await comfyPage.workflow.loadWorkflow('groupnodes/legacy_group_node')
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect(comfyPage.vueNodes.getNodeByTitle('hello')).toBeVisible()
 
       await fitToViewInstant(comfyPage)
       await comfyPage.vueNodes.enterSubgraph()
       await expect(comfyPage.vueNodes.getNodeByTitle('')).toHaveCount(2)
-    }
+    },
   )
 })

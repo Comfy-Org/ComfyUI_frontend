@@ -1,8 +1,8 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { shallowRef } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 type ViewedRootGraphSource = () => LGraph | null
 
@@ -23,7 +23,7 @@ export function viewedRootGraphId(): RootGraphId | undefined {
 
 /** Lets the canvas layer supply the root graph on screen; the returned function withdraws it. */
 export function provideViewedRootGraph(
-  next: ViewedRootGraphSource
+  next: ViewedRootGraphSource,
 ): () => void {
   source.value = next
   return () => {

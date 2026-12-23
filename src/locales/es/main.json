@@ -41,6 +41,7 @@
       "label": "Activar recarga automática",
       "limit": "Límite mensual",
       "limitHint": "El máximo que puedes establecer aquí: {max} al mes.",
+      "limitIncludesTax": "Tu límite mensual incluye impuestos. Recibes créditos por el precio antes de impuestos.",
       "limitOff": "Hasta {max} al mes, el máximo. Actívalo para establecer un límite inferior.",
       "manage": "Gestionar",
       "target": "Recargar hasta",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "Tus créditos se añadieron. Configura la recarga automática en Facturación para volver a intentarlo.",
+      "consentChanged": "Tus créditos se añadieron. No activamos la recarga automática porque la configuración, la tarjeta o el límite de gasto cambiaron durante el pago.",
       "title": "La recarga automática no se activó"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "No se realizó ningún cargo. Inténtalo de nuevo.",
+      "enrollment": "No se realizó ningún cargo. Inténtalo de nuevo o desmarca la recarga automática para comprar solo créditos.",
       "title": "No se pudo abrir el pago"
     },
     "choosePlan": "Elige un plan",
@@ -109,12 +112,20 @@
       "amount": "Importe",
       "body": "Los créditos se añaden a este espacio de trabajo en cuanto se procese tu pago.",
       "credits": "Créditos",
+      "estimatedTax": "Impuesto estimado",
       "reopen": "Volver a abrir el proceso de pago",
+      "subtotal": "Subtotal",
+      "taxNote": "El impuesto depende de tu dirección de facturación. Stripe muestra el importe exacto antes de que pagues.",
+      "taxShownOnStripe": "Mostrado en Stripe",
       "title": "El proceso de pago se abrió en una nueva pestaña",
-      "titleBrowser": "El proceso de pago se abrió en tu navegador"
+      "titleBrowser": "El proceso de pago se abrió en tu navegador",
+      "topUpCredits": "Recargar créditos",
+      "totalDue": "Total pendiente",
+      "totalPlusTax": "{amount} + impuestos"
     },
     "opening": "Abriendo…",
     "paidAtCheckout": "{amount}, pagado al finalizar la compra",
+    "paymentUnverified": "No pudimos confirmar este pago. Revisa Facturación antes de volver a pagar.",
     "planLine": {
       "ended": "Comprar créditos no reinicia tu plan.",
       "ended_sales_managed": "Comprar créditos no reinicia tu plan. Contacta con ventas para renovarlo.",
@@ -128,11 +139,13 @@
       "no_plan": "Necesitas un plan de Cloud para ejecutar flujos de trabajo en Cloud"
     },
     "plansOpenFailed": "No se pudieron abrir los planes. Inténtalo de nuevo.",
+    "plusTaxAtCheckout": "{amount} más impuestos al finalizar la compra",
     "processing": {
       "body": "No es necesario que vuelvas a pagar.",
       "title": "Un pago de {amount} aún se está procesando",
       "titleNoAmount": "Un pago aún se está procesando"
     },
+    "purchaseReplaced": "Un proceso de pago más reciente reemplazó este. Revisa tu recarga antes de continuar.",
     "purchasesPaused": {
       "body": "Inténtalo de nuevo más tarde o {support}.",
       "title": "La compra de créditos no está disponible en este momento"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} y {count} más",
     "attachmentTooLarge": "{name} es más grande que {limit}",
     "attachmentTypeNotAccepted": "{name} no es un tipo de archivo que acepte el agente | {name} no son tipos de archivo que acepte el agente",
+    "attachmentUnreadable": "No se pudo leer {name}. Guárdalo en tu dispositivo y vuelve a adjuntarlo.",
     "attachmentUnsupportedType": "{name} no es un tipo de archivo que acepte el agente. Elimínalo e intenta con otro archivo.",
     "attachmentUploadFailed": "No se pudo cargar {name}",
     "attachmentsAlreadyAdded": "{name} ya está en la bandeja de recursos | Se omitieron {count} recursos duplicados",
@@ -879,6 +893,7 @@
     },
     "modelName": "Nombre del modelo",
     "modelNamePlaceholder": "Introduce un nombre para este modelo",
+    "modelPrivateToProject": "Solo tú puedes usar este modelo, y solo en este proyecto",
     "modelTypeNotAddable": "Este tipo de modelo no se puede añadir al lienzo desde la Biblioteca de modelos. Añade un nodo que lo cargue y, a continuación, selecciona el modelo allí.",
     "modelTypeSelectorLabel": "¿Qué tipo de modelo es este?",
     "modelTypeSelectorPlaceholder": "Selecciona el tipo de modelo",
@@ -1011,6 +1026,7 @@
       "contactSupport": "Para eliminar tu cuenta, por favor contacta a {email}",
       "deletedMessage": "Cerramos tu sesión y comenzamos a eliminar tus datos. No puedes volver a iniciar sesión en esta cuenta.",
       "deletedTitle": "Tu cuenta se está eliminando",
+      "desktopApp": "No puedes eliminar tu cuenta desde la aplicación de escritorio. Abre cloud.comfy.org en tu navegador web, inicia sesión y ve a Configuración > Cuenta.",
       "emailMismatch": "Ese correo electrónico no coincide con tu cuenta.",
       "failed": "No pudimos eliminar tu cuenta",
       "irreversible": "No puedes deshacer esto.",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "ID_TAREA_REDESTINACIÓN",
     "RIG_TASK_ID": "ID_TAREA_ARMADURA",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "Copiar",
     "copyInstall": "Copiar comando",
     "description": "Permite que un agente de IA, como Claude o Cursor, ejecute flujos de trabajo en este ComfyUI mediante Comfy MCP. Se ejecuta en tu equipo.",
+    "desktopInstalled": "Comfy MCP está instalado en esta aplicación. No hay nada más que instalar.",
+    "desktopInstalling": "Instalando Comfy MCP en esta aplicación…",
     "label": "Agente",
     "locations": {
       "claudeDesktop": "Añádelo a claude_desktop_config.json (Configuración > Desarrollador > Editar configuración) y, a continuación, reinicia Claude Desktop.",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "Buscar",
     "selectVersion": "Seleccionar Versión",
     "selected": "Seleccionado",
+    "someTasksFailed": "{count} tarea fallida | {count} tareas fallidas",
     "sort": {
       "created": "Más reciente",
       "downloads": "Más Popular",
@@ -4385,6 +4405,7 @@
     "Contact Support": "Contactar soporte",
     "Convert Outputs of Selected Nodes to Named Links": "Convertir las salidas de los nodos seleccionados en enlaces con nombre",
     "Convert Selection to Subgraph": "Convertir selección en subgrafo",
+    "Convert Set/Get Nodes to Named Links": "Convertir nodos Set/Get en enlaces con nombre",
     "Copy": "Copiar",
     "Custom Nodes (Legacy)": "Nodos personalizados (heredado)",
     "Custom Nodes Manager": "Administrador de Nodos Personalizados",
@@ -4540,6 +4561,10 @@
       "findSimilar": "Pide al agente que busque un modelo similar"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} rechazó la nueva fuente, por lo que se desconectó su nodo Get. | {nodes} rechazaron la nueva fuente, por lo que se desconectaron {count} nodos Get.",
+    "takeoverRefused": "Uno o más nodos Get no pueden conectarse a esta fuente. Comprueba la configuración de los widgets y las restricciones de conexión, o usa otro nombre."
+  },
   "newTabStart": {
     "addNodeHint": "Haz doble clic en cualquier lugar para añadir un nodo",
     "askAgent": "Preguntar al agente",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "No se pudo abrir este elemento",
+    "assetsVisibilityNotice": "Todas las personas con acceso a este proyecto pueden ver los archivos multimedia cargados o generados aquí.",
     "copy": {
       "copied": "Copiado a {project}",
       "copiedDescription": "{name} ahora está en {project}. El original no se ha modificado.",
@@ -5286,6 +5313,7 @@
       "title": "Copiar al proyecto"
     },
     "create": {
+      "buildNotAdded": "El proyecto se creó, pero no se pudo añadir la compilación personalizada.",
       "created": "Proyecto creado",
       "submit": "Crear proyecto",
       "switchFailed": "Tu proyecto está listo, pero no pudimos cambiar a él. Selecciónalo en el menú de proyectos de la parte superior.",
@@ -5312,13 +5340,20 @@
       "unknown": "Algo salió mal. Inténtalo de nuevo."
     },
     "form": {
+      "customBuild": "Compilación personalizada",
+      "customBuildAdd": "Añadir una compilación personalizada",
+      "customBuildCloudHint": "Opcional. Las ejecuciones pueden usar Comfy Cloud o la compilación de este proyecto.",
+      "customBuildOwnHint": "Las ejecuciones de este proyecto usan solo sus propias compilaciones. Añade una ahora o más tarde desde Despliegue.",
+      "customBuildPending": "Se añadirá una compilación personalizada después de crear el proyecto.",
+      "customBuildRemove": "Eliminar",
+      "customBuildRemoveLabel": "Eliminar compilación personalizada",
       "description": "Descripción",
       "descriptionPlaceholder": "¿Para qué sirve este proyecto?",
       "members": "Miembros",
       "name": "Nombre",
       "namePlaceholder": "Sin título",
       "runOn": "Ejecutar en",
-      "runOnOwn": "Solo en equipos propios",
+      "runOnOwn": "Solo las compilaciones añadidas a este proyecto",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "Sin título {number}",
       "workspace": "Espacio de trabajo"
@@ -5342,7 +5377,7 @@
       "invite": "Invitar",
       "noMatches": "No hay miembros coincidentes",
       "owner": "Propietario",
-      "ownersSeeOutputs": "Los propietarios del espacio de trabajo pueden ver las salidas de los miembros.",
+      "ownersSeeOutputs": "Los propietarios del espacio de trabajo pueden ver los archivos del proyecto.",
       "remove": "Quitar a {name}",
       "roleFor": "Rol de {name}",
       "roles": {
@@ -5484,7 +5519,7 @@
   },
   "rightSidePanel": {
     "addFavorite": "Favorito",
-    "addMissingItems": "Añadir elementos faltantes a la compilación",
+    "addMissingItems": "Añade los elementos que faltan a la compilación",
     "addMissingModelsToBuild": "Añadir los modelos que faltan a la compilación",
     "addModelsToBuild": "Añade estos modelos a {build}.",
     "addModelsToDeploymentBuild": "Añade estos modelos a la compilación de {deployment}.",
@@ -5882,6 +5917,9 @@
     "title": "Iniciando ComfyUI",
     "troubleshoot": "Solucionar problemas"
   },
+  "setGetConversion": {
+    "convertAll": "Convertir nodos Set/Get en enlaces con nombre"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3DViewer",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "Compartir flujo de trabajo",
     "mediaLabel": "{count} archivo multimedia | {count} archivos multimedia",
     "modelsLabel": "{count} modelo | {count} modelos",
+    "noSavedVersion": "Este flujo de trabajo no tiene una versión guardada. Usa Guardar como para guardarlo con un nombre nuevo y vuelve a intentarlo.",
     "privateAssetsDescription": "Tu flujo de trabajo contiene modelos y/o archivos multimedia privados",
     "publishToHubTab": "Publicar",
     "publishedOn": "Publicado el {date}",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "Los archivos a continuación han sido modificados. ¿Te gustaría guardarlos antes de cerrar?",
       "dirtyCloseAnyway": "Cerrar de todos modos",
       "dirtyCloseHint": "Mantén presionada la tecla Shift para cerrar sin preguntar",
+      "dirtyCloseReadOnly": "No tienes permiso para guardar cambios en los archivos siguientes. Al cerrar, se descartarán los cambios no guardados.",
+      "dirtyCloseReadOnlyTitle": "¿Cerrar sin guardar?",
       "dirtyCloseTitle": "¿Guardar cambios?",
       "renamedButBookmarksNotUpdated": "El flujo de trabajo se renombró, pero no se pudieron actualizar tus marcadores",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "Tu método de pago fue rechazado 3 veces seguidas. Actualiza tu método de pago y vuelve a activar la recarga automática.",
         "title": "Recarga automática desactivada"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "Cambiar límite mensual",
+        "noAddress": {
+          "body": "No podemos calcular los impuestos sin una dirección de facturación, así que omitimos esta recarga. No se te realizó ningún cargo.",
+          "title": "La recarga automática necesita tu dirección de facturación"
+        },
+        "overLimit": {
+          "body": "Esta recarga costaría {attempted} con impuestos, lo que supera los {remaining} restantes de tu límite mensual. No se te realizó ningún cargo.",
+          "title": "Se omitió la recarga automática"
+        }
+      },
+      "billingAddress": {
+        "action": "Actualizar dirección de facturación",
+        "body": "Necesitamos una dirección de facturación válida para calcular los impuestos de tu próxima factura.",
+        "openFailed": "No se pudo abrir tu perfil de facturación. Inténtalo de nuevo.",
+        "title": "Actualiza tu dirección de facturación",
+        "updated": "Tu dirección de facturación se actualizó."
+      },
       "ending": {
         "body": "No se te volverá a cobrar. Los miembros conservarán acceso completo hasta entonces. Reanuda tu plan para conservar los créditos compartidos de tu equipo.",
         "contactSales": "Contactar con ventas",
@@ -7474,6 +7533,8 @@
         "limit": "Límite mensual: se han usado {spent} de {limit}",
         "limitTooltip": "Solo cuenta los cobros de recarga automática. Se restablece el {date}.",
         "limitTooltipNoDate": "Solo cuenta los cobros de recarga automática.",
+        "limitTooltipWithTax": "Cuenta únicamente los cargos de recarga automática, incluidos los impuestos. Se restablece el {date}.",
+        "limitTooltipWithTaxNoDate": "Cuenta únicamente los cargos de recarga automática, incluidos los impuestos.",
         "maximumReached": "Se alcanzó el máximo mensual. Se restablece el {date}.",
         "maximumReachedNoDate": "Se alcanzó el máximo mensual.",
         "member": "Los créditos pueden recargarse automáticamente cuando se agotan. Contacta con el propietario de un espacio de trabajo para administrarlo.",
@@ -7597,6 +7658,49 @@
         "dismiss": "Descartar",
         "title": "Los miembros dejarán de ver el saldo de créditos"
       },
+      "taxExemption": {
+        "approved": "Sin impuestos en las compras cubiertas desde {from} hasta {to}.",
+        "contactSupport": "Contactar con soporte",
+        "declined": "No pudimos aceptar este certificado, por lo que se siguen aplicando impuestos. Contacta con soporte si tienes preguntas.",
+        "dialog": {
+          "billingAccount": "Cuenta de facturación",
+          "cancel": "Cancelar",
+          "chooseFile": "elige un archivo",
+          "description": "Sube tu certificado de exención fiscal para su revisión. Tu tratamiento fiscal actual se mantiene hasta que verifiquemos y apliquemos la exención.",
+          "dropOr": "Suelta un PDF aquí o",
+          "failed": "La carga no se completó. Comprueba tu conexión e inténtalo de nuevo.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "No pudimos leer este PDF. Es posible que esté dañado o protegido con contraseña. Prueba con otro archivo.",
+          "legalName": "Nombre legal",
+          "ready": "Listo",
+          "send": "Enviar para revisión",
+          "title": "Subir certificado de exención fiscal",
+          "tooLarge": "Este archivo es demasiado grande. Elige un PDF de menos de 3 MB.",
+          "tryAgain": "Intentar de nuevo",
+          "wrongType": "Este archivo no es un PDF. Elige un PDF en su lugar."
+        },
+        "empty": "¿Tienes un certificado de exención fiscal? Súbelo y nuestro equipo financiero lo revisará.",
+        "emptyReadOnly": "Aún no hay ningún certificado de exención fiscal. Pide a un propietario del espacio de trabajo que suba uno.",
+        "expired": "Este certificado venció el {date}, por lo que se vuelven a aplicar impuestos.",
+        "expiredRenew": "Este certificado venció el {date}, por lo que se vuelven a aplicar impuestos. Sube un nuevo certificado para renovarlo.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} Sube una nueva versión para continuar.",
+        "received": "Recibimos tu certificado. Lo revisaremos y actualizaremos su estado aquí.",
+        "refusedAlreadyUnderReview": "Ya hay un certificado en revisión. Actualizaremos su estado aquí.",
+        "refusedForbidden": "Solo el propietario del espacio de trabajo puede cargar un certificado.",
+        "status": {
+          "approved": "Aprobado",
+          "declined": "Rechazado",
+          "expired": "Vencido",
+          "needs_changes": "Requiere cambios",
+          "under_review": "En revisión"
+        },
+        "title": "Exenciones fiscales",
+        "underReview": "Enviado el {date}. Tus impuestos actuales se mantienen hasta que lo aprobemos.",
+        "uploadCertificate": "Subir certificado",
+        "uploadNewCertificate": "Subir nuevo certificado",
+        "uploadNewVersion": "Subir nueva versión"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Se están añadiendo tus créditos. No se te cobrará de nuevo.",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "Invitar miembro",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} ya es miembro o tiene una invitación pendiente. | {emails} ya son miembros o tienen invitaciones pendientes.",
       "failedCount": "No se pudo enviar {count} invitación. Intenta de nuevo. | No se pudieron enviar {count} invitaciones. Intenta de nuevo.",
       "invalidEmailCount": "{count} dirección de correo electrónico no válida | {count} direcciones de correo electrónico no válidas",
       "invitedMessage": "Se envió una invitación a {emails} | Se enviaron invitaciones a {emails}",

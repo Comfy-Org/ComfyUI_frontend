@@ -4,7 +4,7 @@ import {
   customDistribution,
   distributionIds,
   normalizeBackendUrl,
-  resolveDistribution
+  resolveDistribution,
 } from './distributions'
 
 describe('resolveDistribution', () => {
@@ -14,7 +14,7 @@ describe('resolveDistribution', () => {
 
   it('resolves every registered distribution', () => {
     expect(distributionIds().map((id) => resolveDistribution(id)?.id)).toEqual(
-      distributionIds()
+      distributionIds(),
     )
   })
 
@@ -27,7 +27,7 @@ describe('normalizeBackendUrl', () => {
   it.for([
     ['agent.comfy.org', 'https://agent.comfy.org/'],
     ['https://testcloud.comfy.org/', 'https://testcloud.comfy.org/'],
-    [' https://testcloud.comfy.org ', 'https://testcloud.comfy.org/']
+    [' https://testcloud.comfy.org ', 'https://testcloud.comfy.org/'],
   ])('normalizes %s', ([input, expected]) => {
     expect(normalizeBackendUrl(input)).toEqual({ ok: true, url: expected })
   })
@@ -36,7 +36,7 @@ describe('normalizeBackendUrl', () => {
     'rejects %s',
     (input) => {
       expect(normalizeBackendUrl(input).ok).toBe(false)
-    }
+    },
   )
 })
 
@@ -46,7 +46,7 @@ describe('customDistribution', () => {
       id: 'custom',
       script: 'dev',
       needsLocalBackend: false,
-      backendUrl: 'https://agent.comfy.org/'
+      backendUrl: 'https://agent.comfy.org/',
     })
   })
 })

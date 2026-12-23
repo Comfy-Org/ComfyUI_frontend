@@ -1,14 +1,13 @@
-import { expect } from '@playwright/test'
-
 import {
   TEMPLATE_NODE_IDS,
   TEMPLATE_NODE_POSITIONS,
   agentEmptyCanvasFramingTest as test,
   nodePositions,
   renderedNodeVisibility,
-  nodeVisibility
+  nodeVisibility,
 } from '@e2e/fixtures/helpers/AgentEmptyCanvasFramingHarness'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent batch on an empty canvas',
@@ -19,12 +18,12 @@ test.describe(
       {
         annotation: {
           type: 'issue',
-          description: 'https://linear.app/comfyorg/issue/PM-2072'
-        }
+          description: 'https://linear.app/comfyorg/issue/PM-2072',
+        },
       },
       async ({ page, agentEmptyCanvasFraming }, testInfo) => {
         await agentEmptyCanvasFraming.sendPrompt(
-          'Build me an image edit workflow'
+          'Build me an image edit workflow',
         )
         await agentEmptyCanvasFraming.insertTemplate()
         await agentEmptyCanvasFraming.waitForTurnComplete()
@@ -32,11 +31,11 @@ test.describe(
         const expectedPositions = Object.fromEntries(
           TEMPLATE_NODE_IDS.map((id) => [
             String(id),
-            TEMPLATE_NODE_POSITIONS[id]
-          ])
+            TEMPLATE_NODE_POSITIONS[id],
+          ]),
         )
         const expectedVisibility = Object.fromEntries(
-          TEMPLATE_NODE_IDS.map((id) => [String(id), true])
+          TEMPLATE_NODE_IDS.map((id) => [String(id), true]),
         )
 
         await expect
@@ -44,7 +43,7 @@ test.describe(
             message:
               'this decision moves the camera, never the batch: every template ' +
               'node must reach the canvas at the coordinates the template baked in',
-            timeout: 10_000
+            timeout: 10_000,
           })
           .toEqual(expectedPositions)
 
@@ -54,7 +53,7 @@ test.describe(
               'the agent built the workflow onto an empty canvas and left the ' +
               'camera at the origin, so the user is looking at a canvas that ' +
               'is not empty and appears to be',
-            timeout: 10_000
+            timeout: 10_000,
           })
           .toEqual(expectedVisibility)
 
@@ -68,17 +67,17 @@ test.describe(
 
         await testInfo.attach('framed-batch.png', {
           body: await page.screenshot(),
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
-      }
+      },
     )
 
     test('keeps the camera still when the pending batch is removed', async ({
       page,
-      agentEmptyCanvasFraming
+      agentEmptyCanvasFraming,
     }) => {
       await agentEmptyCanvasFraming.sendPrompt(
-        'Build me an image edit workflow'
+        'Build me an image edit workflow',
       )
       await page.clock.install()
       await page.clock.pauseAt(Date.now() + 1000)
@@ -88,7 +87,7 @@ test.describe(
         .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
         .toBe(TEMPLATE_NODE_IDS.length)
       await expect(
-        page.getByRole('button', { name: 'View nodes' })
+        page.getByRole('button', { name: 'View nodes' }),
       ).toBeVisible()
 
       const camera = () =>
@@ -113,5 +112,5 @@ test.describe(
       await expect(page.getByTestId('agent-graph-activity-bar')).toHaveCount(0)
       await expect(page.getByTestId('agent-graph-added-toast')).toHaveCount(0)
     })
-  }
+  },
 )

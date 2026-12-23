@@ -1,16 +1,16 @@
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph,
+} from '@comfyorg/graph-model/serialisation'
 import { fromAny } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it } from 'vitest'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type {
-  ExportedSubgraph,
-  ISerialisedGraph
-} from '@comfyorg/graph-model/serialisation'
-import { createUuidv4 } from '@/utils/uuid'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 
@@ -26,7 +26,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       output: [],
       output_name: [],
       output_is_list: [],
-      output_node: false
+      output_node: false,
     })
     const member = {
       id: 1,
@@ -37,13 +37,13 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       order: 0,
       mode: 0,
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     }
     const ordinary = {
       ...member,
       id: 2,
       color: null,
-      inputs: [{ name: 'model', type: 'MODEL', link: null, slot_index: null }]
+      inputs: [{ name: 'model', type: 'MODEL', link: null, slot_index: null }],
     }
     const childId = createUuidv4()
     const workflow = fromAny<ISerialisedGraph, unknown>({
@@ -64,15 +64,15 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
               lastNodeId: 2,
               lastLinkId: 0,
               lastGroupId: 0,
-              lastRerouteId: 0
+              lastRerouteId: 0,
             },
             nodes: [structuredClone(ordinary)],
             links: [],
             inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 75, 100] },
-            outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 75, 100] }
-          }
-        ]
-      }
+            outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 75, 100] },
+          },
+        ],
+      },
     })
     const before = structuredClone(workflow)
 
@@ -104,8 +104,8 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       inputs: [{ name: 'model', type: 'MODEL', link: null, slot_index: null }],
       outputs: [
         { name: 'MODEL', type: 'MODEL', links: null, slot_index: null },
-        { name: 'CLIP', type: 'CLIP', links: [], slot_index: 1 }
-      ]
+        { name: 'CLIP', type: 'CLIP', links: [], slot_index: 1 },
+      ],
     })
     const child = fromAny<ExportedSubgraph, unknown>({
       id: createUuidv4(),
@@ -115,7 +115,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
         lastGroupId: 0,
         lastNodeId: 0,
         lastLinkId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       name: 'Legacy subgraph',
       inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 75, 100] },
@@ -127,9 +127,9 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
           id: createUuidv4(),
           name: 'model',
           type: 'MODEL',
-          slot_index: null
-        }
-      ]
+          slot_index: null,
+        },
+      ],
     })
     const workflow = fromAny<ISerialisedGraph, unknown>({
       id: createUuidv4(),
@@ -137,7 +137,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       nodes: [legacyNode(1), legacyNode(2)],
       groups: [],
       links: [],
-      definitions: { subgraphs: [child] }
+      definitions: { subgraphs: [child] },
     })
     const before = structuredClone(workflow)
 
@@ -147,12 +147,12 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
     const node = items.nodes?.[0]
     expect(node?.outputs?.map((output) => output.slot_index)).toEqual([
       undefined,
-      1
+      1,
     ])
     expect(node?.inputs?.[0]).not.toHaveProperty('slot_index')
     expect(node).not.toHaveProperty('color')
     expect(items.subgraphs?.[0]?.nodes?.[0]?.outputs?.[0]).not.toHaveProperty(
-      'slot_index'
+      'slot_index',
     )
     expect(items.subgraphs?.[0]?.inputs?.[0]).not.toHaveProperty('slot_index')
     expect(workflow).toEqual(before)

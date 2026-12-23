@@ -1,24 +1,24 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph,
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyWorkflow,
+  zComfyWorkflow1,
+} from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type {
-  ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph
-} from '@comfyorg/graph-model/serialisation'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import {
-  zComfyWorkflow,
-  zComfyWorkflow1
-} from '@comfyorg/graph-model/workflowSchema'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
@@ -34,7 +34,7 @@ function workflowV1(): SerialisableGraph {
       lastGroupId: 0,
       lastNodeId: 0,
       lastLinkId: 1,
-      lastRerouteId: 1
+      lastRerouteId: 1,
     },
     nodes: [],
     links: [
@@ -45,10 +45,10 @@ function workflowV1(): SerialisableGraph {
         target_id: 2,
         target_slot: 0,
         type: 'MODEL',
-        parentId: 1
-      }
+        parentId: 1,
+      },
     ],
-    reroutes: [{ id: 1, pos: [320, 240], linkIds: [1] }]
+    reroutes: [{ id: 1, pos: [320, 240], linkIds: [1] }],
   }
 }
 
@@ -65,8 +65,8 @@ describe('workflowToClipboardItems', () => {
         flags: {},
         order: 0,
         mode: 0,
-        properties: {}
-      }
+        properties: {},
+      },
     ]
     const before = structuredClone(workflow)
 
@@ -77,15 +77,15 @@ describe('workflowToClipboardItems', () => {
       new Error('Legacy group migration refused'),
       {
         surface: 'graph',
-        errorType: 'failure_pasting_legacy_group'
-      }
+        errorType: 'failure_pasting_legacy_group',
+      },
     )
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
         title:
-          'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
-      })
+          'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.',
+      }),
     ])
   })
 
@@ -93,13 +93,13 @@ describe('workflowToClipboardItems', () => {
     {
       version: 0.4,
       schema: zComfyWorkflow,
-      expectedReroute: { id: 8, pos: [60, 90], linkIds: [] }
+      expectedReroute: { id: 8, pos: [60, 90], linkIds: [] },
     },
     {
       version: 1,
       schema: zComfyWorkflow1,
-      expectedReroute: { id: 7, pos: [40, 50], linkIds: [] }
-    }
+      expectedReroute: { id: 7, pos: [40, 50], linkIds: [] },
+    },
   ])(
     'normalizes schema workflow version $version without mutating its data',
     ({ version, schema, expectedReroute }) => {
@@ -118,13 +118,13 @@ describe('workflowToClipboardItems', () => {
             order: 0,
             mode: 0,
             properties: {},
-            widgets_values: { prompt: 'Keep me' }
-          }
+            widgets_values: { prompt: 'Keep me' },
+          },
         ],
         links: [],
         groups: [{ title: 'Group without ID', bounding: [0, 0, 200, 100] }],
         reroutes: [{ id: 7, pos: [40, 50], linkIds: null }],
-        extra: { reroutes: [{ id: 8, pos: [60, 90] }] }
+        extra: { reroutes: [{ id: 8, pos: [60, 90] }] },
       }
       const workflow: ComfyWorkflowJSON = schema.parse(data)
       const before = structuredClone(workflow)
@@ -133,14 +133,14 @@ describe('workflowToClipboardItems', () => {
       assert.isDefined(items)
 
       expect(items.groups).toEqual([
-        { id: -1, title: 'Group without ID', bounding: [0, 0, 200, 100] }
+        { id: -1, title: 'Group without ID', bounding: [0, 0, 200, 100] },
       ])
       expect(items.reroutes).toEqual([expectedReroute])
       expect(items.nodes?.[0].widgets_values_named).toEqual({
-        prompt: 'Keep me'
+        prompt: 'Keep me',
       })
       expect(workflow).toEqual(before)
-    }
+    },
   )
 
   it('preserves reroute geometry without mutating the workflow', () => {
@@ -166,8 +166,8 @@ describe('workflowToClipboardItems', () => {
       links: [[1, 1, 0, 2, 0, 'MODEL']],
       extra: {
         linkExtensions: [{ id: toLinkId(1), parentId: toRerouteId(7) }],
-        reroutes: [{ id: 7, pos: [40, 50], linkIds: [] }]
-      }
+        reroutes: [{ id: 7, pos: [40, 50], linkIds: [] }],
+      },
     }
 
     const items = workflowToClipboardItems(workflow)
@@ -181,8 +181,8 @@ describe('workflowToClipboardItems', () => {
         target_id: 2,
         target_slot: 0,
         type: 'MODEL',
-        parentId: 7
-      }
+        parentId: 7,
+      },
     ])
     expect(items.reroutes).toEqual([{ id: 7, pos: [40, 50], linkIds: [] }])
   })
@@ -196,8 +196,8 @@ describe('workflowToClipboardItems', () => {
       links: [[1, 1, 0, 2, 0, 'MODEL']],
       extra: {
         linkExtensions: [{ id: 1, parentId: 7 }],
-        linkPresentation: { '1': { hidden: true, label: 'Vae' } }
-      }
+        linkPresentation: { '1': { hidden: true, label: 'Vae' } },
+      },
     })
 
     const items = workflowToClipboardItems(workflow)
@@ -212,8 +212,8 @@ describe('workflowToClipboardItems', () => {
         type: 'MODEL',
         parentId: 7,
         hidden: true,
-        label: 'Vae'
-      }
+        label: 'Vae',
+      },
     ])
   })
 
@@ -223,7 +223,7 @@ describe('workflowToClipboardItems', () => {
       version: 0.4,
       nodes: [],
       groups: [],
-      extra: {}
+      extra: {},
     })
 
     const items = workflowToClipboardItems(workflow)
@@ -236,7 +236,7 @@ describe('workflowToClipboardItems', () => {
     const parent: ExportedSubgraph = subgraph([child])
     const workflow = {
       ...workflowV1(),
-      definitions: { subgraphs: [parent, child] }
+      definitions: { subgraphs: [parent, child] },
     }
 
     const items = workflowToClipboardItems(workflow)
@@ -252,7 +252,7 @@ describe('workflowToClipboardItems', () => {
     child.definitions = { subgraphs: [parent] }
     const workflow = {
       ...workflowV1(),
-      definitions: { subgraphs: [parent] }
+      definitions: { subgraphs: [parent] },
     }
 
     const items = workflowToClipboardItems(workflow)
@@ -271,19 +271,19 @@ function subgraph(definitions?: ExportedSubgraph[]): ExportedSubgraph {
       lastGroupId: 0,
       lastNodeId: 0,
       lastLinkId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     name: 'Test subgraph',
     inputNode: {
       id: SUBGRAPH_INPUT_ID,
-      bounding: [0, 0, 75, 100]
+      bounding: [0, 0, 75, 100],
     },
     outputNode: {
       id: SUBGRAPH_OUTPUT_ID,
-      bounding: [0, 0, 75, 100]
+      bounding: [0, 0, 75, 100],
     },
     nodes: [],
     groups: [],
-    definitions: definitions ? { subgraphs: definitions } : undefined
+    definitions: definitions ? { subgraphs: definitions } : undefined,
   }
 }

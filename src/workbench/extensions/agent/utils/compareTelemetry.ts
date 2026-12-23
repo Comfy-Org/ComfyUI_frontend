@@ -9,7 +9,7 @@ const captured = new Set<string>()
 
 export function trackCompareTile(
   pair: ComparePair,
-  action: 'shown' | 'dragged'
+  action: 'shown' | 'dragged',
 ): void {
   if (!isCloud) return
   const telemetry = useTelemetry()
@@ -22,7 +22,7 @@ export function trackCompareTile(
     node_id,
     filename,
     subfolder,
-    type
+    type,
   ])}`
   if (captured.has(key)) return
   captured.add(key)
@@ -36,12 +36,12 @@ export function trackCompareTile(
 
 export function trackCompareInspection(
   pair: ComparePair,
-  maxZoom: number
+  maxZoom: number,
 ): void {
   if (!isCloud) return
   useTelemetry()?.trackAgentCompareInspected({
     kind: pair.kind,
     surface: 'chat',
-    max_zoom_bucket: maxZoom > 4 ? '>4' : maxZoom > 1 ? '2-4' : '1'
+    max_zoom_bucket: maxZoom > 4 ? '>4' : maxZoom > 1 ? '2-4' : '1',
   })
 }

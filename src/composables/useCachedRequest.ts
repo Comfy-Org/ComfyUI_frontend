@@ -22,9 +22,9 @@ interface CachedRequestOptions {
 export function useCachedRequest<TParams, TResult>(
   requestFunction: (
     params: TParams,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => Promise<TResult | null>,
-  options: CachedRequestOptions = {}
+  options: CachedRequestOptions = {},
 ) {
   const { maxSize = DEFAULT_MAX_SIZE, cacheKeyFn = paramsToCacheKey } = options
 
@@ -34,7 +34,7 @@ export function useCachedRequest<TParams, TResult>(
 
   const executeAndCacheCall = async (
     params: TParams,
-    cacheKey: string
+    cacheKey: string,
   ): Promise<TResult | null> => {
     try {
       const controller = new AbortController()
@@ -57,7 +57,7 @@ export function useCachedRequest<TParams, TResult>(
   }
 
   const handlePendingRequest = async (
-    pendingRequest: Promise<TResult | null>
+    pendingRequest: Promise<TResult | null>,
   ): Promise<TResult | null> => {
     try {
       return await pendingRequest
@@ -97,6 +97,6 @@ export function useCachedRequest<TParams, TResult>(
     clear: () => cache.clear(),
     evict: (params: TParams) => {
       cache.delete(cacheKeyFn(params))
-    }
+    },
   }
 }

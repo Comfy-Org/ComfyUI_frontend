@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { PromoEntry } from '@/checkout/promoEntry'
 import type { PromoChip } from '@/checkout/summaryLedger'
@@ -32,7 +31,7 @@ const P = 'checkout.fullPage.summary.promo'
 
 /** One entered code per quote; held discounts do not count against it. */
 const takesCode = computed(
-  () => accepts && !chips.some((chip) => chip.removable)
+  () => accepts && !chips.some((chip) => chip.removable),
 )
 
 const showsAdd = computed(() => takesCode.value && entry.kind === 'idle')
@@ -42,9 +41,9 @@ const field = computed(() =>
     ? {
         draft: entry.draft,
         error: entry.kind === 'rejected' ? entry.reason : undefined,
-        locked: !live || entry.kind === 'applying'
+        locked: !live || entry.kind === 'applying',
       }
-    : undefined
+    : undefined,
 )
 
 const canRemove = computed(() => live && entry.kind !== 'removing')
@@ -67,7 +66,7 @@ const canRemove = computed(() => live && entry.kind !== 'removing')
           :class="
             cn(
               buttonVariants({ variant: 'textonly', size: 'unset' }),
-              'size-4 rounded-sm max-lg:size-8'
+              'size-4 rounded-sm max-lg:size-8',
             )
           "
           @click="emit('remove')"

@@ -19,12 +19,12 @@ const RESETS_AT = '2027-01-01T00:00:00Z'
 const memberBudget = {
   scope_kind: 'deployment',
   resets_at: RESETS_AT,
-  set_by: 'user-owner'
+  set_by: 'user-owner',
 }
 const ownerBudget = {
   ...memberBudget,
   limit_credits: 1000,
-  spent_credits: 1250
+  spent_credits: 1250,
 }
 
 function budgetRefusal(fields: Record<string, unknown>) {
@@ -36,10 +36,10 @@ function budgetRefusal(fields: Record<string, unknown>) {
     error: {
       message: BUDGET_MESSAGE,
       type: 'PAYMENT_REQUIRED',
-      reason: 'budget_exceeded'
+      reason: 'budget_exceeded',
     },
     budget: memberBudget,
-    ...fields
+    ...fields,
   }
 }
 
@@ -52,7 +52,7 @@ function refusedWith(body: unknown) {
     'startDeployment',
     undefined,
     undefined,
-    body
+    body,
   )
 }
 
@@ -61,7 +61,7 @@ describe('useDeploymentStartStore', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     Object.assign(useFeatureFlags().flags, {
       workspaceBudgetsHardCapsEnabled: true,
-      billingNewUxEnabled: true
+      billingNewUxEnabled: true,
     })
   })
 
@@ -71,15 +71,15 @@ describe('useDeploymentStartStore', () => {
       body: budgetRefusal({}),
       refused: {
         reason: 'budget',
-        budgetLine: { key: 'subscription.plansLink.budgetRefused.deployment' }
+        budgetLine: { key: 'subscription.plansLink.budgetRefused.deployment' },
       },
-      handsBack: true
+      handsBack: true,
     },
     {
       served: "an Owner's amounts for a deployment budget",
       body: budgetRefusal({
         budget: ownerBudget,
-        blocking_budgets: [ownerBudget]
+        blocking_budgets: [ownerBudget],
       }),
       refused: {
         reason: 'budget',
@@ -91,42 +91,42 @@ describe('useDeploymentStartStore', () => {
             spentCredits: 1250,
             limitCredits: 1000,
             resetsAt: RESETS_AT,
-            otherBudgets: []
-          }
-        }
+            otherBudgets: [],
+          },
+        },
       },
-      handsBack: true
+      handsBack: true,
     },
     {
       served: 'a workspace budget with its reset date',
       body: budgetRefusal({
         denied_reason: 'workspace_cap_exceeded',
-        budget: { ...memberBudget, scope_kind: 'workspace' }
+        budget: { ...memberBudget, scope_kind: 'workspace' },
       }),
       refused: {
         reason: 'budget',
         budgetLine: {
           key: 'subscription.plansLink.budgetRefused.workspace',
-          resetsAt: RESETS_AT
-        }
+          resetsAt: RESETS_AT,
+        },
       },
-      handsBack: true
+      handsBack: true,
     },
     {
       served: 'a manual block',
       body: {
         code: 'PAYMENT_REQUIRED',
-        message: 'deployment spend cap reached'
+        message: 'deployment spend cap reached',
       },
       refused: { reason: 'noCredits' },
-      handsBack: false
+      handsBack: false,
     },
     {
       served: 'a budget refusal while budget caps are not read',
       body: budgetRefusal({}),
       flags: { workspaceBudgetsHardCapsEnabled: false },
       refused: { reason: 'noCredits' },
-      handsBack: false
+      handsBack: false,
     },
     {
       served: 'a budget refusal outside the new billing UX',
@@ -134,16 +134,16 @@ describe('useDeploymentStartStore', () => {
       flags: { billingNewUxEnabled: false },
       refused: {
         reason: 'budget',
-        budgetLine: { key: 'subscription.plansLink.budgetRefused.deployment' }
+        budgetLine: { key: 'subscription.plansLink.budgetRefused.deployment' },
       },
-      handsBack: false
-    }
+      handsBack: false,
+    },
   ])(
     'refuses a Start that the server answers with $served',
     async ({ body, flags, refused, handsBack }) => {
       Object.assign(useFeatureFlags().flags, flags)
       vi.mocked(workspaceApi.startDeployment).mockRejectedValue(
-        refusedWith(body)
+        refusedWith(body),
       )
       const store = useDeploymentStartStore()
       const handedOn = vi.fn()
@@ -154,22 +154,22 @@ describe('useDeploymentStartStore', () => {
       expect(store.starts.get(DEPLOYMENT)).toEqual({
         phase: 'refused',
         message: BUDGET_MESSAGE,
-        ...refused
+        ...refused,
       })
       expect(handedOn.mock.calls).toEqual(handsBack ? [[body]] : [])
-    }
+    },
   )
 
   it.for([
     {
       change: 'the account changes',
-      move: () => useTeamWorkspaceStore().resetForIdentityChange()
+      move: () => useTeamWorkspaceStore().resetForIdentityChange(),
     },
     {
       change: 'the workspace changes',
       move: () =>
-        Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
-    }
+        Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' }),
+    },
   ])(
     "drops an Owner's budget refusal that arrives after $change",
     async ({ move }) => {
@@ -177,7 +177,7 @@ describe('useDeploymentStartStore', () => {
       vi.mocked(workspaceApi.startDeployment).mockReturnValue(
         new Promise((_resolve, reject) => {
           refuse = reject
-        })
+        }),
       )
       const store = useDeploymentStartStore()
       const handedOn = vi.fn()
@@ -189,15 +189,15 @@ describe('useDeploymentStartStore', () => {
         refusedWith(
           budgetRefusal({
             budget: ownerBudget,
-            blocking_budgets: [ownerBudget]
-          })
-        )
+            blocking_budgets: [ownerBudget],
+          }),
+        ),
       )
       await started
 
       expect(handedOn).not.toHaveBeenCalled()
       expect(store.starts.has(DEPLOYMENT)).toBe(false)
-    }
+    },
   )
 
   it('still delivers the refusal for its workspace after a switch to another workspace fails', async () => {
@@ -205,14 +205,14 @@ describe('useDeploymentStartStore', () => {
     vi.mocked(workspaceApi.startDeployment).mockReturnValue(
       new Promise((_resolve, reject) => {
         refuse = reject
-      })
+      }),
     )
     const store = useDeploymentStartStore()
     const handedOn = vi.fn()
     store.onBudgetRefused(handedOn)
     const body = budgetRefusal({
       budget: ownerBudget,
-      blocking_budgets: [ownerBudget]
+      blocking_budgets: [ownerBudget],
     })
 
     const workspaceStore = useTeamWorkspaceStore()
@@ -221,7 +221,7 @@ describe('useDeploymentStartStore', () => {
     const started = store.start(DEPLOYMENT)
     await expect(workspaceStore.switchWorkspace('ws-missing')).rejects.toThrow()
     expect(workspaceStore.workspaceTransitionGeneration).toBeGreaterThan(
-      transitionBefore
+      transitionBefore,
     )
     refuse(refusedWith(body))
     await started
@@ -229,7 +229,7 @@ describe('useDeploymentStartStore', () => {
     expect(handedOn).toHaveBeenCalledExactlyOnceWith(body)
     expect(store.starts.get(DEPLOYMENT)).toMatchObject({
       phase: 'refused',
-      reason: 'budget'
+      reason: 'budget',
     })
   })
 })

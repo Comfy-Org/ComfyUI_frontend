@@ -1,7 +1,7 @@
 export function fence(language: string, body: string): string {
   const longestRun = [...body.matchAll(/`+/g)].reduce(
     (max, match) => Math.max(max, match[0].length),
-    0
+    0,
   )
   const delimiter = '`'.repeat(Math.max(3, longestRun + 1))
   return [delimiter + language, body, delimiter].join('\n')

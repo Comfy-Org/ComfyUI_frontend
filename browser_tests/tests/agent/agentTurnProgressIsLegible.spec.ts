@@ -1,7 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DELTA_EVENT,
@@ -14,8 +10,11 @@ import {
   agentTest,
   pushAgentEvent,
   thinkingEvent,
-  toolCallEvent
+  toolCallEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -28,7 +27,7 @@ test.describe(
     test('shows a spinning in-progress row for a running tool call and settles it when the call finishes', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -37,7 +36,7 @@ test.describe(
       await expect.poll(() => postedMessages.length).toBeGreaterThanOrEqual(1)
 
       const runningRow = agentPanel.activityRows.filter({
-        hasText: enMessages.agent.toolOpeningNewTab
+        hasText: enMessages.agent.toolOpeningNewTab,
       })
 
       pushAgentEvent(ws, RUNNING_OPEN_TAB_TOOL_EVENT)
@@ -49,7 +48,7 @@ test.describe(
         return {
           name: style.animationName,
           durationMs: Number.parseFloat(style.animationDuration) * 1000,
-          iterations: style.animationIterationCount
+          iterations: style.animationIterationCount,
         }
       })
       expect(motion.name).not.toBe('none')
@@ -58,7 +57,7 @@ test.describe(
 
       pushAgentEvent(ws, OPEN_TAB_TOOL_EVENT)
       const settledRow = agentPanel.activityRows.filter({
-        hasText: enMessages.agent.toolOpenedNewTab
+        hasText: enMessages.agent.toolOpenedNewTab,
       })
       await expect(settledRow).toHaveCount(1)
       await expect(agentPanel.activityRows).toHaveCount(1)
@@ -68,7 +67,7 @@ test.describe(
     test('stops an unresolved tool spinner neutrally before the next message', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -94,7 +93,7 @@ test.describe(
     test('distinguishes unknown, successful, and failed tool outcomes', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -104,16 +103,16 @@ test.describe(
 
       pushAgentEvent(
         ws,
-        toolCallEvent('call-remember-1', 'remember', 'success')
+        toolCallEvent('call-remember-1', 'remember', 'success'),
       )
       pushAgentEvent(
         ws,
-        toolCallEvent('call-remember-2', 'remember', 'running')
+        toolCallEvent('call-remember-2', 'remember', 'running'),
       )
       pushAgentEvent(ws, toolCallEvent('call-new-tab', 'new_tab', 'success'))
       pushAgentEvent(
         ws,
-        toolCallEvent('call-load-skill', 'load_skill', 'error', 'broken-skill')
+        toolCallEvent('call-load-skill', 'load_skill', 'error', 'broken-skill'),
       )
       pushAgentEvent(ws, MESSAGE_DONE_EVENT)
 
@@ -121,13 +120,13 @@ test.describe(
       await agentPanel.openWorkSummary()
 
       const unknownRow = agentPanel.activityRows.filter({
-        hasText: 'Saving a preference — outcome unknown'
+        hasText: 'Saving a preference — outcome unknown',
       })
       const successRow = agentPanel.activityRows.filter({
-        hasText: enMessages.agent.toolOpenedNewTab
+        hasText: enMessages.agent.toolOpenedNewTab,
       })
       const failureRow = agentPanel.activityRows.filter({
-        hasText: 'Failed to load broken-skill'
+        hasText: 'Failed to load broken-skill',
       })
 
       await expect(unknownRow).toHaveCount(1)
@@ -142,7 +141,7 @@ test.describe(
     test('renders a multi-sentence thinking update in full instead of cutting it off', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -166,7 +165,7 @@ test.describe(
           hiddenWidth: element.scrollWidth - element.clientWidth,
           hiddenHeight: element.scrollHeight - element.clientHeight,
           fontSizePx: Number.parseFloat(style.fontSize),
-          lineHeightPx: Number.parseFloat(style.lineHeight)
+          lineHeightPx: Number.parseFloat(style.lineHeight),
         }
       })
       expect(overflow.hiddenWidth).toBeLessThanOrEqual(1)
@@ -178,7 +177,7 @@ test.describe(
     test('shows the scrubbed Worked trace as a complete sentence', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -200,7 +199,7 @@ test.describe(
     test('names how long the finished turn took', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -217,8 +216,8 @@ test.describe(
       await expect(agentPanel.workSummary).toHaveCount(1)
 
       await expect(agentPanel.workSummary).toHaveText(
-        /Worked for (\d+ seconds|\d+m \d+s)/
+        /Worked for (\d+ seconds|\d+m \d+s)/,
       )
     })
-  }
+  },
 )

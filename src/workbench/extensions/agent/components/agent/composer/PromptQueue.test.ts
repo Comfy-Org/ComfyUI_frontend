@@ -8,14 +8,14 @@ import PromptQueue from './PromptQueue.vue'
 const waiting = {
   id: 'waiting',
   text: 'Prompt message number 2',
-  status: 'waiting' as const
+  status: 'waiting' as const,
 }
 
 describe('PromptQueue', () => {
   it('renders queued messages in their own card', () => {
     render(PromptQueue, {
       props: { items: [waiting] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByTestId('agent-prompt-queue')).toBeVisible()
@@ -25,7 +25,7 @@ describe('PromptQueue', () => {
   it('hides when there are no queued messages', () => {
     render(PromptQueue, {
       props: { items: [] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByTestId('agent-prompt-queue')).toBeNull()

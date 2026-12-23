@@ -41,6 +41,7 @@
       "label": "开启自动充值",
       "limit": "每月限额",
       "limitHint": "此处可设置的最高额度：每月 {max}。",
+      "limitIncludesTax": "您的每月限额包含税费。您获得的是税前价格对应的积分。",
       "limitOff": "每月最多 {max}，即最大限额。开启后可设置更低的限额。",
       "manage": "管理",
       "target": "充值至",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "您的积分已添加。请在“账单”中设置自动充值，然后重试。",
+      "consentChanged": "您的积分已添加。由于结账期间设置、银行卡或消费限额发生了变化，我们未启用自动充值。",
       "title": "自动充值未开启"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "未收取任何费用。请重试。",
+      "enrollment": "未收取任何费用。请重试，或取消选中自动充值以仅购买点数。",
       "title": "无法打开结账页面"
     },
     "choosePlan": "选择套餐",
@@ -109,12 +112,20 @@
       "amount": "金额",
       "body": "您的付款完成后，积分将立即添加到此工作区。",
       "credits": "积分",
+      "estimatedTax": "预计税费",
       "reopen": "重新打开结账页面",
+      "subtotal": "小计",
+      "taxNote": "税费取决于您的账单地址。Stripe 会在您付款前显示确切金额。",
+      "taxShownOnStripe": "在 Stripe 上显示",
       "title": "结账页面已在新标签页中打开",
-      "titleBrowser": "结账页面已在浏览器中打开"
+      "titleBrowser": "结账页面已在浏览器中打开",
+      "topUpCredits": "充值点数",
+      "totalDue": "应付总额",
+      "totalPlusTax": "{amount} + 税"
     },
     "opening": "正在打开…",
     "paidAtCheckout": "{amount}，结账时支付",
+    "paymentUnverified": "我们无法确认此付款。再次付款前请查看账单。",
     "planLine": {
       "ended": "购买积分不会重新开通你的套餐。",
       "ended_sales_managed": "购买积分不会重新开通你的套餐。请联系销售人员续订。",
@@ -128,11 +139,13 @@
       "no_plan": "你需要 Cloud 套餐才能在 Cloud 上运行工作流"
     },
     "plansOpenFailed": "无法打开套餐。请重试。",
+    "plusTaxAtCheckout": "结账时另加税费 {amount}",
     "processing": {
       "body": "无需再次付款。",
       "title": "一笔 {amount} 的付款仍在处理中",
       "titleNoAmount": "一笔付款仍在处理中"
     },
+    "purchaseReplaced": "此结账已被更新的结账替换。继续前请检查你的充值。",
     "purchasesPaused": {
       "body": "请稍后重试，或{support}。",
       "title": "目前无法购买点数"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names}以及另外{count}个",
     "attachmentTooLarge": "{name} 大于 {limit}",
     "attachmentTypeNotAccepted": "{name}不是代理接受的文件类型 | {name}不是代理接受的文件类型",
+    "attachmentUnreadable": "无法读取 {name}。请将其保存到你的设备，然后再次附加。",
     "attachmentUnsupportedType": "{name}不是代理接受的文件类型。请将其移除后尝试其他文件。",
     "attachmentUploadFailed": "无法上传 {name}",
     "attachmentsAlreadyAdded": "{name} 已在资源托盘中 | 已跳过 {count} 个重复资源",
@@ -879,6 +893,7 @@
     },
     "modelName": "模型名",
     "modelNamePlaceholder": "输入该模型的名称",
+    "modelPrivateToProject": "只有你可以使用此模型，并且仅限在此项目中使用",
     "modelTypeNotAddable": "无法从模型库将此模型类型添加到画布。请添加一个加载该模型的节点，然后在该节点中选择模型。",
     "modelTypeSelectorLabel": "这是什么类型的模型？",
     "modelTypeSelectorPlaceholder": "选择模型类型",
@@ -1011,6 +1026,7 @@
       "contactSupport": "如需删除您的账户，请联系 {email}",
       "deletedMessage": "我们已将您退出登录，并开始删除您的数据。您无法再次登录此账户。",
       "deletedTitle": "您的账户正在删除中",
+      "desktopApp": "您无法在桌面应用中删除账户。请在网页浏览器中打开 cloud.comfy.org，登录后前往“设置”>“账户”。",
       "emailMismatch": "该电子邮件地址与您的账户不匹配。",
       "failed": "我们无法删除您的账户",
       "irreversible": "此操作无法撤销。",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "重定向任务ID",
     "RIG_TASK_ID": "RIG_TASK_ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "复制",
     "copyInstall": "复制命令",
     "description": "让 Claude 或 Cursor 等 AI 智能体通过 Comfy MCP 在此 ComfyUI 上运行工作流。它在你的计算机上运行。",
+    "desktopInstalled": "Comfy MCP 已安装在此应用中。无需再安装其他内容。",
+    "desktopInstalling": "正在将 Comfy MCP 安装到此应用中…",
     "label": "智能体",
     "locations": {
       "claudeDesktop": "将其添加到 claude_desktop_config.json（设置 > 开发者 > 编辑配置），然后重启 Claude Desktop。",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "搜索",
     "selectVersion": "选择版本",
     "selected": "已选择",
+    "someTasksFailed": "{count} 个任务失败 | {count} 个任务失败",
     "sort": {
       "created": "最新",
       "downloads": "最受欢迎",
@@ -4385,6 +4405,7 @@
     "Contact Support": "联系支持",
     "Convert Outputs of Selected Nodes to Named Links": "将所选节点的输出转换为命名连接",
     "Convert Selection to Subgraph": "将选中内容转换为子工作流",
+    "Convert Set/Get Nodes to Named Links": "将设置/获取节点转换为命名链接",
     "Copy": "复制",
     "Custom Nodes (Legacy)": "自定义节点（旧版）",
     "Custom Nodes Manager": "自定义节点管理器",
@@ -4540,6 +4561,10 @@
       "findSimilar": "让 Agent 查找相似模型"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} 拒绝了新源，因此其获取器已断开连接。 | {nodes} 拒绝了新源，因此 {count} 个获取器已断开连接。",
+    "takeoverRefused": "一个或多个获取器无法连接到此源。请检查控件设置和连接限制，或使用其他名称。"
+  },
   "newTabStart": {
     "addNodeHint": "在任意位置双击以添加节点",
     "askAgent": "询问智能助手",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "元数据",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "无法打开此项目",
+    "assetsVisibilityNotice": "所有有权访问此项目的人都可以查看在此上传或生成的媒体。",
     "copy": {
       "copied": "已复制到 {project}",
       "copiedDescription": "{name} 现已位于 {project} 中。原件未更改。",
@@ -5286,6 +5313,7 @@
       "title": "复制到项目"
     },
     "create": {
+      "buildNotAdded": "项目已创建，但无法添加自定义构建。",
       "created": "项目已创建",
       "submit": "创建项目",
       "switchFailed": "你的项目已准备就绪，但我们无法切换到该项目。请从顶部的项目菜单中选择它。",
@@ -5312,13 +5340,20 @@
       "unknown": "出现问题。请重试。"
     },
     "form": {
+      "customBuild": "自定义构建",
+      "customBuildAdd": "添加自定义构建",
+      "customBuildCloudHint": "可选。运行可以使用 Comfy Cloud 或此项目的构建。",
+      "customBuildOwnHint": "此项目中的运行仅使用其自身的构建。现在添加一个，或稍后从部署中添加。",
+      "customBuildPending": "项目创建后将添加一个自定义构建。",
+      "customBuildRemove": "移除",
+      "customBuildRemoveLabel": "移除自定义构建",
       "description": "描述",
       "descriptionPlaceholder": "此项目用于什么？",
       "members": "成员",
       "name": "名称",
       "namePlaceholder": "未命名",
       "runOn": "运行于",
-      "runOnOwn": "仅限自有机器",
+      "runOnOwn": "仅限已添加到此项目的构建",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "未命名 {number}",
       "workspace": "工作区"
@@ -5342,7 +5377,7 @@
       "invite": "邀请",
       "noMatches": "没有匹配的成员",
       "owner": "所有者",
-      "ownersSeeOutputs": "工作区所有者可以查看成员的输出。",
+      "ownersSeeOutputs": "工作区所有者可以查看项目资源。",
       "remove": "移除 {name}",
       "roleFor": "{name} 的角色",
       "roles": {
@@ -5484,7 +5519,7 @@
   },
   "rightSidePanel": {
     "addFavorite": "收藏",
-    "addMissingItems": "将缺失项添加到构建版本",
+    "addMissingItems": "将缺失项添加到构建中",
     "addMissingModelsToBuild": "将缺失的模型添加到构建中",
     "addModelsToBuild": "将这些模型添加到 {build}。",
     "addModelsToDeploymentBuild": "将这些模型添加到 {deployment} 的构建中。",
@@ -5882,6 +5917,9 @@
     "title": "启动 ComfyUI",
     "troubleshoot": "故障排除"
   },
+  "setGetConversion": {
+    "convertAll": "将 Set/Get 节点转换为命名链接"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3D查看器",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "分享工作流",
     "mediaLabel": "{count} 个媒体文件",
     "modelsLabel": "{count} 个模型",
+    "noSavedVersion": "此工作流没有已保存的版本。请使用“另存为”以新名称保存，然后重试。",
     "privateAssetsDescription": "你的工作流包含私有模型和/或媒体文件",
     "publishToHubTab": "发布",
     "publishedOn": "发布于 {date}",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "以下文件已被更改。您想在关闭之前保存它们吗？",
       "dirtyCloseAnyway": "仍然关闭",
       "dirtyCloseHint": "按住 Shift 关闭而不提示",
+      "dirtyCloseReadOnly": "您没有权限保存以下文件的更改。关闭将丢弃您未保存的更改。",
+      "dirtyCloseReadOnlyTitle": "不保存并关闭？",
       "dirtyCloseTitle": "保存更改？",
       "renamedButBookmarksNotUpdated": "工作流已重命名，但无法更新你的书签",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "您的付款方式连续 3 次被拒绝。请更新付款方式，然后重新开启自动充值。",
         "title": "自动充值已关闭"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "更改每月限额",
+        "noAddress": {
+          "body": "没有账单地址，我们无法计算税费，因此跳过了此次充值。你未被扣费。",
+          "title": "自动充值需要你的账单地址"
+        },
+        "overLimit": {
+          "body": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "title": "已跳过自动充值"
+        }
+      },
+      "billingAddress": {
+        "action": "更新账单地址",
+        "body": "我们需要有效的账单地址，才能计算你下一张账单的税费。",
+        "openFailed": "无法打开你的账单资料。请重试。",
+        "title": "更新你的账单地址",
+        "updated": "你的账单地址已更新。"
+      },
       "ending": {
         "body": "您不会再被收费。成员在此之前仍可享有完整访问权限。恢复您的套餐以保留团队共享积分。",
         "contactSales": "联系销售",
@@ -7474,6 +7533,8 @@
         "limit": "每月限额：已使用 {spent} / {limit}",
         "limitTooltip": "仅统计自动充值的扣费。将于 {date} 重置。",
         "limitTooltipNoDate": "仅统计自动充值的扣费。",
+        "limitTooltipWithTax": "仅统计自动充值费用，含税。将于 {date} 重置。",
+        "limitTooltipWithTaxNoDate": "仅统计自动充值费用，含税。",
         "maximumReached": "已达到月度最高限额。将于 {date} 重置。",
         "maximumReachedNoDate": "已达到月度最高限额。",
         "member": "积分不足时可自动充值。请联系工作区所有者进行管理。",
@@ -7597,6 +7658,49 @@
         "dismiss": "关闭",
         "title": "成员将无法再查看积分余额"
       },
+      "taxExemption": {
+        "approved": "从 {from} 至 {to}，符合条件的购买免税。",
+        "contactSupport": "联系支持团队",
+        "declined": "我们无法接受此证明，因此仍需缴税。如有疑问，请联系支持团队。",
+        "dialog": {
+          "billingAccount": "账单账户",
+          "cancel": "取消",
+          "chooseFile": "选择文件",
+          "description": "上传您的免税证明以供审核。在我们核实并应用免税资格前，您当前的税务处理方式保持不变。",
+          "dropOr": "将 PDF 拖放到此处，或",
+          "failed": "上传未完成。请检查您的连接后重试。",
+          "fileSize": "{size} KB",
+          "invalidPdf": "我们无法读取此 PDF。它可能已损坏或受密码保护。请尝试其他文件。",
+          "legalName": "法定名称",
+          "ready": "准备就绪",
+          "send": "提交审核",
+          "title": "上传免税证明",
+          "tooLarge": "此文件过大。请选择小于 3 MB 的 PDF。",
+          "tryAgain": "重试",
+          "wrongType": "此文件不是 PDF。请改选 PDF 文件。"
+        },
+        "empty": "有免税证明吗？上传后，我们的财务团队将进行审核。",
+        "emptyReadOnly": "尚无免税证明。请让工作区所有者上传一份。",
+        "expired": "此证明已于 {date} 过期，因此再次需要缴税。",
+        "expiredRenew": "此证明已于 {date} 过期，因此再次需要缴税。请上传新证明以续期。",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} 上传新版本以继续。",
+        "received": "我们已收到您的证明。我们将对其进行审核，并在此处更新其状态。",
+        "refusedAlreadyUnderReview": "已有证书正在审核中。我们会在此更新其状态。",
+        "refusedForbidden": "只有工作区所有者可以上传证书。",
+        "status": {
+          "approved": "已批准",
+          "declined": "已拒绝",
+          "expired": "已过期",
+          "needs_changes": "需要修改",
+          "under_review": "审核中"
+        },
+        "title": "免税",
+        "underReview": "已于 {date} 发送。在我们批准前，您当前的税费保持不变。",
+        "uploadCertificate": "上传证明",
+        "uploadNewCertificate": "上传新证明",
+        "uploadNewVersion": "上传新版本"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "正在为您添加点数。不会再次向您收费。",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "邀请成员",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} 已是成员或已有待处理的邀请。 | {emails} 已是成员或已有待处理的邀请。",
       "failedCount": "无法发送 {count} 个邀请，请重试。",
       "invalidEmailCount": "{count} 个无效邮箱地址",
       "invitedMessage": "已向 {emails} 发送邀请",

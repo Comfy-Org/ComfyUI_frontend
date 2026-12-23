@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
 import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import { computed, ref } from 'vue'
 
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
 import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'
@@ -11,7 +10,7 @@ const {
   saved,
   methods,
   payTarget,
-  locked = false
+  locked = false,
 } = defineProps<{
   saved: 'loading' | 'ready' | 'failed'
   methods: readonly SavedPaymentMethod[]
@@ -31,7 +30,7 @@ const chosenMethodId = computed(
   () =>
     methods.find((method) => method.id === pickedMethodId.value)?.id ??
     methods.find((method) => method.is_default)?.id ??
-    methods[0]?.id
+    methods[0]?.id,
 )
 
 function pay() {

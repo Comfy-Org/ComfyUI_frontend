@@ -1,25 +1,26 @@
 import { readFileSync } from 'node:fs'
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { z } from 'zod'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyNode,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { z } from 'zod'
 
-import {
-  PrimitiveNode,
-  widgetInputsExtension
-} from '@/extensions/core/widgetInputs'
 import { GroupNodeConfig } from '@/extensions/core/groupNode'
 import { rerouteNodeExtension } from '@/extensions/core/rerouteNode'
+import {
+  PrimitiveNode,
+  widgetInputsExtension,
+} from '@/extensions/core/widgetInputs'
 import {
   LGraph,
   LGraphCanvas,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
@@ -28,6 +29,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+
 import { workflowToClipboardItems } from './clipboard/workflowToClipboardItems'
 import { migrateLegacyGroups } from './migrateLegacyGroups'
 
@@ -36,7 +38,7 @@ vi.mock(import('@/scripts/app'))
 function schema(
   name: string,
   input: NonNullable<ComfyNodeDef['input']>['required'] = {},
-  output: NonNullable<ComfyNodeDef['output']> = []
+  output: NonNullable<ComfyNodeDef['output']> = [],
 ): ComfyNodeDef {
   return {
     name,
@@ -48,7 +50,7 @@ function schema(
     output,
     output_name: output.map(() => 'out'),
     output_is_list: output.map(() => false),
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -64,7 +66,7 @@ function node(type: string, id = 1): ComfyNode {
     properties: {},
     inputs: [],
     outputs: [],
-    widgets_values: []
+    widgets_values: [],
   }
 }
 
@@ -74,20 +76,20 @@ function fixture() {
     widgets_values: ['template A', 'template B'],
     inputs: [{ name: 'in', type: 'IMAGE', link: null }],
     outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
-    custom: { preserved: true }
+    custom: { preserved: true },
   }
   const instance: ComfyNode = {
     ...node('workflow>Pair'),
     widgets_values: ['edited A', 'edited B'],
     inputs: [{ name: 'renamed in', type: 'IMAGE', link: 11 }],
-    outputs: [{ name: 'renamed out', type: 'IMAGE', links: [12] }]
+    outputs: [{ name: 'renamed out', type: 'IMAGE', links: [12] }],
   }
   const group: { nodes: ComfyNode[]; links: unknown[] } = {
     nodes: [member],
-    links: []
+    links: [],
   }
   const groupNodes: Record<string, { nodes: ComfyNode[]; links: unknown[] }> = {
-    Pair: group
+    Pair: group,
   }
   const workflow = {
     version: 0.4,
@@ -96,21 +98,21 @@ function fixture() {
     nodes: [instance],
     links: [],
     extra: { groupNodes, custom: 'keep' },
-    custom: 'root'
+    custom: 'root',
   }
   const defs = {
     Pair: schema(
       'Pair',
       { first: ['STRING', {}], second: ['STRING', {}], in: ['IMAGE', {}] },
-      ['IMAGE']
-    )
+      ['IMAGE'],
+    ),
   }
   return { workflow, defs, member, instance, group }
 }
 
 function converted(
   workflow: unknown,
-  defs: Partial<Record<string, ComfyNodeDef>>
+  defs: Partial<Record<string, ComfyNodeDef>>,
 ): ComfyWorkflowJSON {
   const result = migrateLegacyGroups(workflow, defs)
   assert(result.kind === 'converted', JSON.stringify(result))
@@ -127,15 +129,15 @@ function receivingGraph() {
   graph.events.addEventListener('subgraph-created', (event) =>
     useSubgraphService().registerNewSubgraph(
       event.detail.subgraph,
-      event.detail.data
-    )
+      event.detail.data,
+    ),
   )
   return graph
 }
 
 function widgetValues(node: LGraphNode | undefined) {
   return Object.fromEntries(
-    (node?.widgets ?? []).map((widget) => [widget.name, widget.value])
+    (node?.widgets ?? []).map((widget) => [widget.name, widget.value]),
   )
 }
 
@@ -143,21 +145,21 @@ function expectMigratedValues(host: LGraphNode | undefined) {
   assert.instanceOf(host, SubgraphNode)
   const members = host.subgraph.nodes
   expect(
-    widgetValues(members.find((member) => member.type === 'migration/Pair'))
+    widgetValues(members.find((member) => member.type === 'migration/Pair')),
   ).toEqual({ first: 'user A', second: 'user B' })
   expect(
-    widgetValues(members.find((member) => member.type === 'PrimitiveNode'))
+    widgetValues(members.find((member) => member.type === 'PrimitiveNode')),
   ).toMatchObject({ seed: 987654, control_after_generate: 'increment' })
   expect(
-    widgetValues(members.find((member) => member.type === 'migration/Numeric'))
+    widgetValues(members.find((member) => member.type === 'migration/Numeric')),
   ).toMatchObject({ text: 'tail unique' })
   expect(
-    widgetValues(members.find((member) => member.type === 'migration/Combo'))
+    widgetValues(members.find((member) => member.type === 'migration/Combo')),
   ).toEqual({
     choice: 'b',
     control_after_generate: 'increment-wrap',
     control_filter_list: 'b.*',
-    text: 'combo text'
+    text: 'combo text',
   })
 }
 
@@ -170,8 +172,8 @@ describe('serialized legacy migration', () => {
       host: 0,
       member: 0,
       ordinary: '1',
-      expected: [0, 0, 1]
-    }
+      expected: [0, 0, 1],
+    },
   ])('restores a saved string mode on a $place', async (modes) => {
     const { workflow, defs, instance, member } = fixture()
     useWidgetStore().registerCustomWidgets(ComfyWidgets)
@@ -180,13 +182,13 @@ describe('serialized legacy migration', () => {
       ...workflow,
       nodes: [
         { ...instance, mode: modes.host },
-        { ...node('Pair', 9), mode: modes.ordinary }
+        { ...node('Pair', 9), mode: modes.ordinary },
       ],
       extra: {
         groupNodes: {
-          Pair: { nodes: [{ ...member, mode: modes.member }], links: [] }
-        }
-      }
+          Pair: { nodes: [{ ...member, mode: modes.member }], links: [] },
+        },
+      },
     }
     const before = structuredClone(saved)
     const result = converted(saved, defs)
@@ -197,14 +199,14 @@ describe('serialized legacy migration', () => {
       ...graph.asSerialisable(),
       nodes: items.nodes,
       links: items.links,
-      definitions: { subgraphs: items.subgraphs }
+      definitions: { subgraphs: items.subgraphs },
     })
     const host = graph.nodes[0]
     assert.instanceOf(host, SubgraphNode)
     expect([
       host.mode,
       host.subgraph.nodes[0].mode,
-      graph.nodes[1].mode
+      graph.nodes[1].mode,
     ]).toEqual(modes.expected)
     expect(saved).toEqual(before)
   })
@@ -219,16 +221,16 @@ describe('serialized legacy migration', () => {
         lastNodeId: 99,
         lastLinkId: 100,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       definitions: {
         subgraphs: [
           {
             ...existing,
-            nodes: existing.nodes.map((member) => ({ ...member, mode: '4' }))
-          }
-        ]
-      }
+            nodes: existing.nodes.map((member) => ({ ...member, mode: '4' })),
+          },
+        ],
+      },
     }
     const result = converted(saved, defs)
     expect(subgraphs(result)[0].nodes[0].mode).toBe(4)
@@ -236,7 +238,7 @@ describe('serialized legacy migration', () => {
 
   it.for([
     { targetSlot: 2, expectedSlot: 0, names: ['in'] },
-    { targetSlot: 0, expectedSlot: 0, names: ['first', 'in'] }
+    { targetSlot: 0, expectedSlot: 0, names: ['first', 'in'] },
   ])(
     'retains a floating endpoint on saved input $targetSlot',
     async ({ targetSlot, expectedSlot, names }) => {
@@ -248,15 +250,15 @@ describe('serialized legacy migration', () => {
           name: 'first',
           type: 'STRING',
           link: null,
-          widget: { name: 'first' }
+          widget: { name: 'first' },
         },
         {
           name: 'second',
           type: 'STRING',
           link: null,
-          widget: { name: 'second' }
+          widget: { name: 'second' },
         },
-        { name: 'in', type: 'IMAGE', link: null }
+        { name: 'in', type: 'IMAGE', link: null },
       ]
       const floating = {
         id: 1,
@@ -264,7 +266,7 @@ describe('serialized legacy migration', () => {
         origin_slot: -1,
         target_id: instance.id,
         target_slot: targetSlot,
-        type: instance.inputs[targetSlot].type
+        type: instance.inputs[targetSlot].type,
       }
       const saved = { ...workflow, floatingLinks: [floating] }
       const before = structuredClone(saved)
@@ -278,31 +280,31 @@ describe('serialized legacy migration', () => {
         nodes: items.nodes,
         links: items.links,
         floatingLinks: result.floatingLinks,
-        definitions: { subgraphs: items.subgraphs }
+        definitions: { subgraphs: items.subgraphs },
       })
       expect(
-        [...graph.floatingLinks.values()].map((link) => link.asSerialisable())
+        [...graph.floatingLinks.values()].map((link) => link.asSerialisable()),
       ).toEqual([{ ...floating, target_slot: expectedSlot }])
       expect(saved).toEqual(before)
-    }
+    },
   )
 
   it.for([
     {
       named: true,
       positional: ['stale B', 'stale A'],
-      expected: { first: 'named A', second: 'named B' }
+      expected: { first: 'named A', second: 'named B' },
     },
     {
       named: true,
       positional: undefined,
-      expected: { first: 'named A', second: 'named B' }
+      expected: { first: 'named A', second: 'named B' },
     },
     {
       named: false,
       positional: ['positional A', 'positional B'],
-      expected: { first: 'positional A', second: 'positional B' }
-    }
+      expected: { first: 'positional A', second: 'positional B' },
+    },
   ])(
     'restores saved widget registers with named restoration $named and positional $positional',
     ({ named, positional, expected }) => {
@@ -314,16 +316,16 @@ describe('serialized legacy migration', () => {
       LiteGraph.namedValuesRestore = named
       Object.assign(instance, {
         widgets_values: positional,
-        widgets_values_named: { first: 'named A', second: 'named B' }
+        widgets_values_named: { first: 'named A', second: 'named B' },
       })
       Object.assign(member, {
         widgets_values: positional,
-        widgets_values_named: { first: 'template A', second: 'template B' }
+        widgets_values_named: { first: 'template A', second: 'template B' },
       })
       expect(
-        subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+        subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named,
       ).toEqual(expected)
-    }
+    },
   )
 
   it('removes pre-1.16 forceInput dummy values in members and hosts', () => {
@@ -331,8 +333,8 @@ describe('serialized legacy migration', () => {
     const defs = {
       Pair: schema('Pair', {
         forced: ['INT', { forceInput: true }],
-        steps: ['INT', {}]
-      })
+        steps: ['INT', {}],
+      }),
     }
     member.inputs = [{ name: 'forced', type: 'INT', link: null }]
     member.outputs = []
@@ -341,51 +343,57 @@ describe('serialized legacy migration', () => {
     instance.outputs = []
     instance.widgets_values = [37, 0]
     expect(
-      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named,
     ).toEqual({ steps: 37 })
   })
 
   it('preserves reordered same-type boundary inputs by their saved names', () => {
     const { workflow, instance, member } = fixture()
     const defs = {
-      Pair: schema('Pair', { positive: ['IMAGE', {}], negative: ['IMAGE', {}] })
+      Pair: schema('Pair', {
+        positive: ['IMAGE', {}],
+        negative: ['IMAGE', {}],
+      }),
     }
     member.inputs = [
       { name: 'positive', type: 'IMAGE', link: null },
-      { name: 'negative', type: 'IMAGE', link: null }
+      { name: 'negative', type: 'IMAGE', link: null },
     ]
     member.outputs = []
     member.widgets_values = []
     instance.inputs = [
       { name: 'negative', type: 'IMAGE', link: 11 },
-      { name: 'positive', type: 'IMAGE', link: 12 }
+      { name: 'positive', type: 'IMAGE', link: 12 },
     ]
     instance.outputs = []
     instance.widgets_values = []
     const definition = subgraphs(converted(workflow, defs))[0]
     expect(definition.inputs?.map(({ name }) => name)).toEqual([
       'negative',
-      'positive'
+      'positive',
     ])
     expect(definition.links).toEqual([
       expect.objectContaining({ origin_slot: 1, target_slot: 0 }),
-      expect.objectContaining({ origin_slot: 0, target_slot: 1 })
+      expect.objectContaining({ origin_slot: 0, target_slot: 1 }),
     ])
   })
 
   it.for([
     { name: 'missing', names: ['positive'] },
     { name: 'duplicate', names: ['positive', 'positive'] },
-    { name: 'unmatched', names: ['positive', 'renamed negative'] }
+    { name: 'unmatched', names: ['positive', 'renamed negative'] },
   ])('refuses $name saved boundary inputs', ({ names }) => {
     const { workflow, instance, member } = fixture()
     const defs = {
-      Pair: schema('Pair', { positive: ['IMAGE', {}], negative: ['IMAGE', {}] })
+      Pair: schema('Pair', {
+        positive: ['IMAGE', {}],
+        negative: ['IMAGE', {}],
+      }),
     }
     member.inputs = ['positive', 'negative'].map((name) => ({
       name,
       type: 'IMAGE',
-      link: null
+      link: null,
     }))
     member.widgets_values = []
     instance.inputs = names.map((name) => ({ name, type: 'IMAGE', link: null }))
@@ -393,7 +401,7 @@ describe('serialized legacy migration', () => {
     const before = structuredClone(workflow)
 
     expect(migrateLegacyGroups(workflow, defs)).toMatchObject({
-      kind: 'refused'
+      kind: 'refused',
     })
     expect(workflow).toEqual(before)
   })
@@ -402,7 +410,7 @@ describe('serialized legacy migration', () => {
     {
       version: 0.4,
       links: [[11, 9, 0, 1, 2, 'IMAGE']],
-      expectedLinks: [[11, 9, 0, 1, 0, 'IMAGE']]
+      expectedLinks: [[11, 9, 0, 1, 0, 'IMAGE']],
     },
     {
       version: 1,
@@ -413,8 +421,8 @@ describe('serialized legacy migration', () => {
           origin_slot: 0,
           target_id: 1,
           target_slot: 2,
-          type: 'IMAGE'
-        }
+          type: 'IMAGE',
+        },
       ],
       expectedLinks: [
         {
@@ -423,10 +431,10 @@ describe('serialized legacy migration', () => {
           origin_slot: 0,
           target_id: 1,
           target_slot: 0,
-          type: 'IMAGE'
-        }
-      ]
-    }
+          type: 'IMAGE',
+        },
+      ],
+    },
   ])(
     'migrates a v$version saved host with sockets for its plain widgets',
     async ({ version, links, expectedLinks }) => {
@@ -436,7 +444,7 @@ describe('serialized legacy migration', () => {
       const config = new GroupNodeConfig(
         'Pair',
         { nodes: group.nodes, links: [] },
-        defs
+        defs,
       )
       await useLitegraphService().registerNodeDef(instance.type, config.build())
       const host = LiteGraph.createNode(instance.type)
@@ -451,22 +459,22 @@ describe('serialized legacy migration', () => {
           lastNodeId: 99,
           lastLinkId: 100,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         nodes: [
           instance,
           {
             ...node('Pair', 9),
-            outputs: [{ name: 'out', type: 'IMAGE', links: [11] }]
-          }
+            outputs: [{ name: 'out', type: 'IMAGE', links: [11] }],
+          },
         ],
-        links
+        links,
       }
       const before = structuredClone(saved)
 
       const result = converted(saved, defs)
       expect(result.nodes[0].inputs).toEqual([
-        expect.objectContaining({ name: 'in', link: 11 })
+        expect.objectContaining({ name: 'in', link: 11 }),
       ])
       expect(result.links).toEqual(expectedLinks)
       const clipboard = workflowToClipboardItems(result)
@@ -478,17 +486,17 @@ describe('serialized legacy migration', () => {
         state: saved.state,
         nodes: clipboard.nodes ?? [],
         links: clipboard.links ?? [],
-        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+        definitions: { subgraphs: clipboard.subgraphs ?? [] },
       })
       const loadedHost = loaded.nodes[0]
       assert.instanceOf(loadedHost, SubgraphNode)
       expect(loadedHost.inputs[0].link).toBe(11)
       expect(widgetValues(loadedHost.subgraph.nodes[0])).toEqual({
         first: 'edited A',
-        second: 'edited B'
+        second: 'edited B',
       })
       expect(saved).toEqual(before)
-    }
+    },
   )
 
   it.for([
@@ -498,9 +506,9 @@ describe('serialized legacy migration', () => {
         name: 'unknown',
         type: 'STRING',
         link: 13,
-        widget: { name: 'unknown' }
+        widget: { name: 'unknown' },
       },
-      links: []
+      links: [],
     },
     {
       name: 'widget socket referenced by a parent link',
@@ -508,9 +516,9 @@ describe('serialized legacy migration', () => {
         name: 'first',
         type: 'STRING',
         link: null,
-        widget: { name: 'first' }
+        widget: { name: 'first' },
       },
-      links: [[13, 9, 0, 1, 1, 'STRING']]
+      links: [[13, 9, 0, 1, 1, 'STRING']],
     },
     {
       name: 'unknown widget socket',
@@ -518,15 +526,15 @@ describe('serialized legacy migration', () => {
         name: 'unknown',
         type: 'STRING',
         link: null,
-        widget: { name: 'unknown' }
+        widget: { name: 'unknown' },
       },
-      links: []
+      links: [],
     },
     {
       name: 'non-widget socket',
       input: { name: 'first', type: 'STRING', link: null },
-      links: []
-    }
+      links: [],
+    },
   ])('refuses an unmapped $name', ({ input, links }) => {
     const { workflow, defs, instance } = fixture()
     assert(instance.inputs)
@@ -549,8 +557,8 @@ describe('serialized legacy migration', () => {
         origin_id: result.nodes[0].id,
         target_id: result.nodes[0].id,
         origin_slot: 0,
-        target_slot: 0
-      })
+        target_slot: 0,
+      }),
     )
   })
 
@@ -564,9 +572,9 @@ describe('serialized legacy migration', () => {
         [member.type]: schema(
           member.type,
           { first: ['STRING', {}], second: ['STRING', {}], in: ['IMAGE', {}] },
-          ['IMAGE']
-        )
-      })
+          ['IMAGE'],
+        ),
+      }),
     ).toMatchObject({ kind: 'refused' })
     expect(workflow).toEqual(before)
   })
@@ -576,7 +584,7 @@ describe('serialized legacy migration', () => {
     instance.widgets_values = ['A', 'B', 'C', 'D']
     instance.inputs = [
       { name: 'in', type: 'IMAGE', link: null },
-      { name: 'Pair in', type: 'IMAGE', link: null }
+      { name: 'Pair in', type: 'IMAGE', link: null },
     ]
     group.nodes.push(structuredClone(group.nodes[0]))
     const definition = subgraphs(
@@ -584,10 +592,10 @@ describe('serialized legacy migration', () => {
         {
           ...workflow,
           nodes: [...workflow.nodes, node('Pair', Number.MAX_SAFE_INTEGER)],
-          links: [[Number.MAX_SAFE_INTEGER, 9, 0, 8, 0, 'IMAGE']]
+          links: [[Number.MAX_SAFE_INTEGER, 9, 0, 8, 0, 'IMAGE']],
         },
-        defs
-      )
+        defs,
+      ),
     )[0]
     expect(definition.nodes.map(({ id }) => id)).toEqual([2, 3])
     expect(definition.links?.map(({ id }) => id)).toEqual([1, 2, 3, 4])
@@ -597,8 +605,8 @@ describe('serialized legacy migration', () => {
     expect(
       migrateLegacyGroups(
         { nodes: [{ type: 'workflow/Export' }] },
-        { 'workflow/Export': schema('workflow/Export') }
-      )
+        { 'workflow/Export': schema('workflow/Export') },
+      ),
     ).toEqual({ kind: 'unchanged' })
   })
 
@@ -612,16 +620,16 @@ describe('serialized legacy migration', () => {
     Object.assign(member, {
       inputs: [
         ...member.inputs,
-        { name: 'first', type: 'STRING', link: 1, widget: { name: 'first' } }
+        { name: 'first', type: 'STRING', link: 1, widget: { name: 'first' } },
       ],
-      widgets_values_named: { first: 'named member A', second: 'template B' }
+      widgets_values_named: { first: 'named member A', second: 'template B' },
     })
     group.links = [[0, 0, 0, 1, 1, 'STRING']]
     instance.widgets_values = ['edited B']
     const result = subgraphs(converted(workflow, defs))[0]
     expect(result.nodes[0].widgets_values_named).toEqual({
       first: 'named member A',
-      second: 'edited B'
+      second: 'edited B',
     })
   })
 
@@ -638,8 +646,8 @@ describe('serialized legacy migration', () => {
     const saved = JSON.parse(
       readFileSync(
         'browser_tests/assets/widgets/linked_core_media.json',
-        'utf8'
-      )
+        'utf8',
+      ),
     )
     const audio = zComfyWorkflow
       .parse(saved)
@@ -652,13 +660,13 @@ describe('serialized legacy migration', () => {
         {
           ...instance,
           inputs: [],
-          widgets_values: ['edited-audio.wav', null, '']
-        }
-      ]
+          widgets_values: ['edited-audio.wav', null, ''],
+        },
+      ],
     }
     useWidgetStore().registerCustomWidgets({
       AUDIO_UI: ComfyWidgets.STRING,
-      AUDIOUPLOAD: ComfyWidgets.STRING
+      AUDIOUPLOAD: ComfyWidgets.STRING,
     })
     const defs = {
       LoadAudio: schema(
@@ -666,13 +674,13 @@ describe('serialized legacy migration', () => {
         {
           audio: [
             ['linked-audio.wav', 'edited-audio.wav'],
-            { audio_upload: true }
+            { audio_upload: true },
           ],
           audioUI: ['AUDIO_UI', {}],
-          upload: ['AUDIOUPLOAD', {}]
+          upload: ['AUDIOUPLOAD', {}],
         },
-        ['AUDIO']
-      )
+        ['AUDIO'],
+      ),
     }
 
     expect(subgraphs(converted(input, defs))[0]).toMatchObject({
@@ -683,10 +691,10 @@ describe('serialized legacy migration', () => {
           widgets_values_named: {
             audio: 'edited-audio.wav',
             audioUI: null,
-            upload: ''
-          }
-        }
-      ]
+            upload: '',
+          },
+        },
+      ],
     })
   })
 
@@ -704,11 +712,11 @@ describe('serialized legacy migration', () => {
           image: [['template.png', 'edited.png'], { image_upload: true }],
           upload: [
             'IMAGEUPLOAD',
-            { image_upload: true, imageInputName: 'image' }
-          ]
+            { image_upload: true, imageInputName: 'image' },
+          ],
         },
-        ['IMAGE']
-      )
+        ['IMAGE'],
+      ),
     }
 
     const definition = subgraphs(converted(workflow, defs))[0]
@@ -717,23 +725,23 @@ describe('serialized legacy migration', () => {
       nodes: [
         {
           type: 'LoadImage',
-          widgets_values_named: { image: 'edited.png', upload: 'image' }
-        }
-      ]
+          widgets_values_named: { image: 'edited.png', upload: 'image' },
+        },
+      ],
     })
   })
 
   it('converts groups when Web Crypto only provides getRandomValues', () => {
     const { workflow, defs } = fixture()
     vi.stubGlobal('crypto', {
-      getRandomValues: crypto.getRandomValues.bind(crypto)
+      getRandomValues: crypto.getRandomValues.bind(crypto),
     })
 
     const result = converted(workflow, defs)
     expect(subgraphs(result)[0]).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       inputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }],
-      outputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]
+      outputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }],
     })
   })
 
@@ -744,7 +752,7 @@ describe('serialized legacy migration', () => {
 
     expect(migrateLegacyGroups(workflow, defs)).toEqual({
       kind: 'refused',
-      reason: 'Missing or cyclic group: constructor'
+      reason: 'Missing or cyclic group: constructor',
     })
     expect(workflow).toEqual(before)
   })
@@ -761,30 +769,32 @@ describe('serialized legacy migration', () => {
       const defs = {
         'migration/Pair': schema('migration/Pair', {
           first: ['STRING', { default: 'a' }],
-          second: ['STRING', { default: 'b' }]
+          second: ['STRING', { default: 'b' }],
         }),
         'migration/Numeric': schema('migration/Numeric', {
           seed: ['INT', { default: 0 }],
-          text: ['STRING', { default: 'template' }]
+          text: ['STRING', { default: 'template' }],
         }),
         'migration/Combo': schema('migration/Combo', {
           choice: [['a', 'b'], { control_after_generate: true }],
-          text: ['STRING', { default: 'template' }]
-        })
+          text: ['STRING', { default: 'template' }],
+        }),
       }
       vi.mocked(app.registerNodeDef).mockImplementation(async (name, def) =>
-        useLitegraphService().registerNodeDef(name, def)
+        useLitegraphService().registerNodeDef(name, def),
       )
-      for (const [name, def] of Object.entries(defs)) {
-        await useLitegraphService().registerNodeDef(name, def)
-        const constructor = LiteGraph.registered_node_types[name]
-        assert(constructor)
-        await widgetInputsExtension.beforeRegisterNodeDef?.(
-          constructor,
-          def,
-          app
-        )
-      }
+      await Promise.all(
+        Object.entries(defs).map(async ([name, def]) => {
+          await useLitegraphService().registerNodeDef(name, def)
+          const constructor = LiteGraph.registered_node_types[name]
+          assert(constructor)
+          await widgetInputsExtension.beforeRegisterNodeDef?.(
+            constructor,
+            def,
+            app,
+          )
+        }),
+      )
       const Pair = LiteGraph.registered_node_types['migration/Pair']
       assert(Pair)
       class ReorderedPair extends Pair {
@@ -799,14 +809,14 @@ describe('serialized legacy migration', () => {
         ...node('PrimitiveNode', 2),
         title: 'Number',
         widgets_values: [123, 'fixed'],
-        outputs: [{ name: 'INT', type: 'INT', links: [] }]
+        outputs: [{ name: 'INT', type: 'INT', links: [] }],
       }
       const numeric = {
         ...node('migration/Numeric', 3),
         widgets_values: [456, 'randomize', 'template'],
         inputs: [
-          { name: 'seed', type: 'INT', link: null, widget: { name: 'seed' } }
-        ]
+          { name: 'seed', type: 'INT', link: null, widget: { name: 'seed' } },
+        ],
       }
       const workflow = {
         version: 0.4,
@@ -824,9 +834,9 @@ describe('serialized legacy migration', () => {
               'b',
               'increment-wrap',
               'b.*',
-              'combo text'
-            ]
-          }
+              'combo text',
+            ],
+          },
         ],
         links: [],
         extra: {
@@ -835,19 +845,19 @@ describe('serialized legacy migration', () => {
               nodes: [
                 {
                   ...node('migration/Pair'),
-                  widgets_values: ['template A', 'template B']
+                  widgets_values: ['template A', 'template B'],
                 },
                 primitive,
                 numeric,
                 {
                   ...node('migration/Combo', 4),
-                  widgets_values: ['a', 'fixed', '', 'template']
-                }
+                  widgets_values: ['a', 'fixed', '', 'template'],
+                },
               ],
-              links: [[1, 0, 2, 0, 2, 'INT']]
-            }
-          }
-        }
+              links: [[1, 0, 2, 0, 2, 'INT']],
+            },
+          },
+        },
       }
       const original = structuredClone(workflow)
       const result = converted(workflow, defs)
@@ -862,12 +872,12 @@ describe('serialized legacy migration', () => {
           lastNodeId: 10,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         nodes: clipboard.nodes ?? [],
         links: clipboard.links ?? [],
         groups: [],
-        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+        definitions: { subgraphs: clipboard.subgraphs ?? [] },
       }
       loaded.configure(graphData)
       expectMigratedValues(loaded.nodes[0])
@@ -879,11 +889,11 @@ describe('serialized legacy migration', () => {
         .mockReturnValue(createMockCanvasRenderingContext2D())
       const canvas = new LGraphCanvas(element, receiving, {
         skip_render: true,
-        skip_events: true
+        skip_events: true,
       })
       onTestFinished(() => canvas.stopRendering())
       const pasted = canvas._deserializeItems(clipboard, {
-        position: [700, 500]
+        position: [700, 500],
       })
       assert(pasted)
       expectMigratedValues([...pasted.nodes.values()][0])
@@ -894,16 +904,16 @@ describe('serialized legacy migration', () => {
       expect(clipboard).toEqual(before)
       expect(LiteGraph.namedValuesRestore).toBe(named)
       expect(
-        LiteGraph.registered_node_types['workflow>Controls']
+        LiteGraph.registered_node_types['workflow>Controls'],
       ).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     null,
     {},
     { nodes: [{ type: 'Ordinary' }] },
-    { extra: { groupNodes: 'unused' }, nodes: [] }
+    { extra: { groupNodes: 'unused' }, nodes: [] },
   ])('does not validate unrelated ordinary data %j', (workflow) => {
     expect(migrateLegacyGroups(workflow, {})).toEqual({ kind: 'unchanged' })
   })
@@ -919,7 +929,7 @@ describe('serialized legacy migration', () => {
     subgraph.nodes.push(node('workflow>Missing'))
     expect(migrateLegacyGroups(workflow, {})).toEqual({
       kind: 'refused',
-      reason: 'Cyclic subgraph definitions'
+      reason: 'Cyclic subgraph definitions',
     })
   })
 
@@ -927,8 +937,8 @@ describe('serialized legacy migration', () => {
     const raw: unknown = JSON.parse(
       readFileSync(
         'browser_tests/assets/groupnodes/group_node_v1.3.3.json',
-        'utf8'
-      )
+        'utf8',
+      ),
     )
     const workflow = zComfyWorkflow.parse(raw)
     workflow.nodes[0].widgets_values = [
@@ -945,23 +955,23 @@ describe('serialized legacy migration', () => {
       'dpmpp_2m',
       'karras',
       0.42,
-      'edited prefix'
+      'edited prefix',
     ]
     const defs = {
       EmptyLatentImage: schema(
         'EmptyLatentImage',
         { width: ['INT', {}], height: ['INT', {}], batch_size: ['INT', {}] },
-        ['LATENT']
+        ['LATENT'],
       ),
       CheckpointLoaderSimple: schema(
         'CheckpointLoaderSimple',
         { ckpt_name: [['v1-5-pruned-emaonly.ckpt'], {}] },
-        ['MODEL', 'CLIP', 'VAE']
+        ['MODEL', 'CLIP', 'VAE'],
       ),
       CLIPTextEncode: schema(
         'CLIPTextEncode',
         { text: ['STRING', {}], clip: ['CLIP', {}] },
-        ['CONDITIONING']
+        ['CONDITIONING'],
       ),
       KSampler: schema(
         'KSampler',
@@ -975,26 +985,27 @@ describe('serialized legacy migration', () => {
           positive: ['CONDITIONING', {}],
           negative: ['CONDITIONING', {}],
           latent_image: ['LATENT', {}],
-          denoise: ['FLOAT', {}]
+          denoise: ['FLOAT', {}],
         },
-        ['LATENT']
+        ['LATENT'],
       ),
       VAEDecode: schema(
         'VAEDecode',
         { samples: ['LATENT', {}], vae: ['VAE', {}] },
-        ['IMAGE']
+        ['IMAGE'],
       ),
       SaveImage: schema(
         'SaveImage',
         { images: ['IMAGE', {}], filename_prefix: ['STRING', {}] },
-        ['IMAGE']
-      )
+        ['IMAGE'],
+      ),
     }
     const before = structuredClone(workflow)
     const result = converted(workflow, defs)
     const members = subgraphs(result)[0].nodes
     expect(
-      members.find((member) => member.type === 'KSampler')?.widgets_values_named
+      members.find((member) => member.type === 'KSampler')
+        ?.widgets_values_named,
     ).toEqual({
       seed: 1234567,
       control_after_generate: 'fixed',
@@ -1002,19 +1013,19 @@ describe('serialized legacy migration', () => {
       cfg: 4.5,
       sampler_name: 'dpmpp_2m',
       scheduler: 'karras',
-      denoise: 0.42
+      denoise: 0.42,
     })
     expect(
       members
         .filter((member) => member.type === 'CLIPTextEncode')
-        .map((member) => member.widgets_values_named)
+        .map((member) => member.widgets_values_named),
     ).toEqual([{ text: 'edited positive' }, { text: 'edited negative' }])
     expect(
       members.find((member) => member.type === 'SaveImage')
-        ?.widgets_values_named
+        ?.widgets_values_named,
     ).toEqual({ filename_prefix: 'edited prefix' })
     expect(
-      members.find((member) => member.type === 'SaveImage')?.outputs
+      members.find((member) => member.type === 'SaveImage')?.outputs,
     ).toEqual([expect.objectContaining({ name: 'out', type: 'IMAGE' })])
     expect(workflow).toEqual(before)
   })
@@ -1025,8 +1036,8 @@ describe('serialized legacy migration', () => {
       const raw: unknown = JSON.parse(
         readFileSync(
           'browser_tests/assets/groupnodes/legacy_group_node.json',
-          'utf8'
-        )
+          'utf8',
+        ),
       )
       const workflow = zComfyWorkflow.parse(raw)
       const instance = workflow.nodes[0]
@@ -1041,8 +1052,8 @@ describe('serialized legacy migration', () => {
           ...z
             .record(z.string(), z.unknown())
             .parse(workflow.extra?.groupNodes),
-          Outer: { nodes: [structuredClone(instance)], links: [] }
-        }
+          Outer: { nodes: [structuredClone(instance)], links: [] },
+        },
       }
       instance.type = type
       const previous = LiteGraph.namedValuesRestore
@@ -1054,13 +1065,13 @@ describe('serialized legacy migration', () => {
         model: ['MODEL', {}],
         positive: ['CONDITIONING', {}],
         negative: ['CONDITIONING', {}],
-        latent_image: ['LATENT', {}]
+        latent_image: ['LATENT', {}],
       } satisfies NonNullable<ComfyNodeDef['input']>['required']
       const sampler = {
         steps: ['INT', {}],
         cfg: ['FLOAT', {}],
         sampler_name: [['euler'], {}],
-        scheduler: [['normal'], {}]
+        scheduler: [['normal'], {}],
       } satisfies NonNullable<ComfyNodeDef['input']>['required']
       const defs = {
         KSamplerAdvanced: schema(
@@ -1072,15 +1083,15 @@ describe('serialized legacy migration', () => {
             ...sampler,
             start_at_step: ['INT', {}],
             end_at_step: ['INT', {}],
-            return_with_leftover_noise: [['enable', 'disable'], {}]
+            return_with_leftover_noise: [['enable', 'disable'], {}],
           },
-          ['LATENT']
+          ['LATENT'],
         ),
         KSampler: schema(
           'KSampler',
           { ...shared, seed: ['INT', {}], ...sampler, denoise: ['FLOAT', {}] },
-          ['LATENT']
-        )
+          ['LATENT'],
+        ),
       }
       const before = structuredClone(workflow)
       const result = converted(workflow, defs)
@@ -1088,11 +1099,11 @@ describe('serialized legacy migration', () => {
       expect(definition.name).toBe('hello')
       expect(definition.nodes[0].widgets_values_named).toMatchObject({
         noise_seed: 123,
-        control_after_generate: 'increment'
+        control_after_generate: 'increment',
       })
       expect(definition.nodes[1].widgets_values_named).toMatchObject({
         seed: 456,
-        control_after_generate: 'decrement'
+        control_after_generate: 'decrement',
       })
       expect(workflow).toEqual(before)
       const ambiguous = structuredClone(defs)
@@ -1100,10 +1111,10 @@ describe('serialized legacy migration', () => {
       ambiguous.KSampler.input.required.control_after_generate = ['STRING', {}]
       expect(migrateLegacyGroups(workflow, ambiguous)).toMatchObject({
         kind: 'refused',
-        reason: 'Duplicate widget names require positional occurrence identity'
+        reason: 'Duplicate widget names require positional occurrence identity',
       })
       expect(workflow).toEqual(before)
-    }
+    },
   )
 
   it('keeps numeric Primitive controls positional for deferred restoration and preserves internal endpoints', () => {
@@ -1111,29 +1122,31 @@ describe('serialized legacy migration', () => {
       ...node('PrimitiveNode'),
       title: 'Number',
       widgets_values: [1, 'fixed'],
-      outputs: [{ name: 'INT', type: 'INT', links: [1] }]
+      outputs: [{ name: 'INT', type: 'INT', links: [1] }],
     }
     const target = {
       ...node('Numeric', 2),
       widgets_values: [2, 'randomize'],
-      inputs: [{ name: 'seed', type: 'INT', link: 1, widget: { name: 'seed' } }]
+      inputs: [
+        { name: 'seed', type: 'INT', link: 1, widget: { name: 'seed' } },
+      ],
     }
     const workflow = {
       version: 0.4,
       last_node_id: 3,
       last_link_id: 1,
       nodes: [
-        { ...node('workflow>Number', 3), widgets_values: [923, 'increment'] }
+        { ...node('workflow>Number', 3), widgets_values: [923, 'increment'] },
       ],
       links: [],
       extra: {
         groupNodes: {
           Number: {
             nodes: [primitive, target],
-            links: [[0, 0, 1, 0, 1, 'INT']]
-          }
-        }
-      }
+            links: [[0, 0, 1, 0, 1, 'INT']],
+          },
+        },
+      },
     }
     const defs = { Numeric: schema('Numeric', { seed: ['INT', {}] }) }
     const result = converted(workflow, defs)
@@ -1145,16 +1158,16 @@ describe('serialized legacy migration', () => {
         origin_id: definition.nodes[0].id,
         origin_slot: 0,
         target_id: definition.nodes[1].id,
-        target_slot: 0
-      })
+        target_slot: 0,
+      }),
     ])
     const disconnected = {
       ...workflow,
-      extra: { groupNodes: { Number: { nodes: [primitive], links: [] } } }
+      extra: { groupNodes: { Number: { nodes: [primitive], links: [] } } },
     }
     const before = structuredClone(disconnected)
     expect(migrateLegacyGroups(disconnected, defs)).toMatchObject({
-      kind: 'refused'
+      kind: 'refused',
     })
     expect(disconnected).toEqual(before)
   })
@@ -1170,39 +1183,39 @@ describe('serialized legacy migration', () => {
       expect(definition.nodes[0]).toMatchObject({
         type: 'Pair',
         custom: { preserved: true },
-        widgets_values_named: { first: 'edited A', second: 'edited B' }
+        widgets_values_named: { first: 'edited A', second: 'edited B' },
       })
       expect(definition.nodes[0]).not.toHaveProperty('widgets_values')
       expect(result.nodes[0]).toMatchObject({
         id: 1,
         pos: [10, 20],
         inputs: [{ name: 'renamed in', link: 11 }],
-        outputs: [{ name: 'renamed out', links: [12] }]
+        outputs: [{ name: 'renamed out', links: [12] }],
       })
       expect(definition.links).toEqual([
         expect.objectContaining({
           origin_id: -10,
           origin_slot: 0,
           target_id: definition.nodes[0].id,
-          target_slot: 0
+          target_slot: 0,
         }),
         expect.objectContaining({
           origin_id: definition.nodes[0].id,
           origin_slot: 0,
           target_id: -20,
-          target_slot: 0
-        })
+          target_slot: 0,
+        }),
       ])
       expect(result).toMatchObject({
         custom: 'root',
         extra: { custom: 'keep' },
         last_node_id: 99,
-        last_link_id: 100
+        last_link_id: 100,
       })
       expect(result.extra).not.toHaveProperty('groupNodes')
       expect(workflow).toEqual(before)
       expect(migrateLegacyGroups(result, defs)).toEqual({ kind: 'unchanged' })
-    }
+    },
   )
 
   it('supports v1 roots and legacy instances inside existing ordinary subgraphs', () => {
@@ -1217,11 +1230,11 @@ describe('serialized legacy migration', () => {
         lastNodeId: 200,
         lastLinkId: 300,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       nodes: [],
       definitions: { subgraphs: [ordinary] },
-      extra: workflow.extra
+      extra: workflow.extra,
     }
     const result = converted(v1, defs)
     expect(result.definitions?.subgraphs[0].id).toBe(ordinary.id)
@@ -1237,21 +1250,21 @@ describe('serialized legacy migration', () => {
       id: 2,
       widgets_values: ['nested A', 'nested B'],
       inputs: [{ name: 'in', type: 'IMAGE', link: null }],
-      outputs: [{ name: 'out', type: 'IMAGE', links: [] }]
+      outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
     }
     workflow.extra.groupNodes = {
       ...workflow.extra.groupNodes,
-      Outer: { nodes: [nested], links: [] }
+      Outer: { nodes: [nested], links: [] },
     }
     instance.type = 'workflow>Outer'
     const result = converted(workflow, defs)
     expect(result.definitions?.subgraphs).toHaveLength(2)
     const leaf = subgraphs(result).find(
-      (definition) => definition.name === 'Pair'
+      (definition) => definition.name === 'Pair',
     )
     expect(leaf?.nodes[0].widgets_values_named).toEqual({
       first: 'edited A',
-      second: 'edited B'
+      second: 'edited B',
     })
   })
 
@@ -1263,7 +1276,7 @@ describe('serialized legacy migration', () => {
         nodes: [
           {
             ...node('Source', 9),
-            outputs: [{ name: 'text', type: 'STRING', links: [] }]
+            outputs: [{ name: 'text', type: 'STRING', links: [] }],
           },
           {
             ...node(type, 2),
@@ -1273,27 +1286,27 @@ describe('serialized legacy migration', () => {
                 name: 'second',
                 type: 'STRING',
                 link: null,
-                widget: { name: 'second' }
+                widget: { name: 'second' },
               },
               {
                 name: 'first',
                 type: 'STRING',
                 link: null,
-                widget: { name: 'first' }
+                widget: { name: 'first' },
               },
-              { name: 'in', type: 'IMAGE', link: null }
+              { name: 'in', type: 'IMAGE', link: null },
             ],
-            outputs: [{ name: 'out', type: 'IMAGE', links: [] }]
-          }
+            outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
+          },
         ],
-        links: [[0, 0, 1, 1, 9, 'STRING']]
+        links: [[0, 0, 1, 1, 9, 'STRING']],
       }
       instance.type = 'workflow>Outer'
       instance.widgets_values = ['edited B']
       instance.inputs = [{ name: 'in', type: 'IMAGE', link: null }]
       const result = converted(workflow, {
         ...defs,
-        Source: schema('Source', {}, ['STRING'])
+        Source: schema('Source', {}, ['STRING']),
       })
       const outer = subgraphs(result).find(({ name }) => name === 'Outer')
       const inner = subgraphs(result).find(({ name }) => name === 'Pair')
@@ -1304,8 +1317,8 @@ describe('serialized legacy migration', () => {
           origin_id: outer.nodes[0].id,
           origin_slot: 0,
           target_id: outer.nodes[1].id,
-          target_slot: 0
-        })
+          target_slot: 0,
+        }),
       )
       expect(inner.inputs?.[0].name).toBe('first')
       expect(inner.links).toContainEqual(
@@ -1313,14 +1326,14 @@ describe('serialized legacy migration', () => {
           origin_id: -10,
           origin_slot: 0,
           target_id: inner.nodes[0].id,
-          target_slot: 1
-        })
+          target_slot: 1,
+        }),
       )
       expect(inner.nodes[0].widgets_values_named).toEqual({
         first: 'nested A',
-        second: 'edited B'
+        second: 'edited B',
       })
-    }
+    },
   )
 
   it('migrates nested unlinked plain-widget sockets before creating boundary links', async () => {
@@ -1330,25 +1343,25 @@ describe('serialized legacy migration', () => {
     const config = new GroupNodeConfig(
       'Pair',
       { nodes: group.nodes, links: [] },
-      defs
+      defs,
     )
     await useLitegraphService().registerNodeDef(instance.type, config.build())
     const host = LiteGraph.createNode(instance.type)
     assert(host)
     workflow.extra.groupNodes.Outer = {
       nodes: [{ ...instance, inputs: host.serialize().inputs }],
-      links: []
+      links: [],
     }
     instance.type = 'workflow>Outer'
     instance.inputs = [{ name: 'in', type: 'IMAGE', link: null }]
     const result = converted(workflow, defs)
     const leaf = subgraphs(result).find(({ name }) => name === 'Pair')
     expect(leaf?.inputs).toEqual([
-      expect.objectContaining({ name: 'in', type: 'IMAGE' })
+      expect.objectContaining({ name: 'in', type: 'IMAGE' }),
     ])
     expect(leaf?.nodes[0].widgets_values_named).toEqual({
       first: 'edited A',
-      second: 'edited B'
+      second: 'edited B',
     })
   })
 
@@ -1362,15 +1375,15 @@ describe('serialized legacy migration', () => {
       group.nodes.unshift({
         ...node('Reroute', 2),
         inputs: [{ name: '', type: '*', link: null }],
-        outputs: [{ name: '', type: 'IMAGE', links: [] }]
+        outputs: [{ name: '', type: 'IMAGE', links: [] }],
       })
       instance.inputs = [
         { name: 'IMAGE', type: 'IMAGE', link: null },
-        { name: 'in', type: 'IMAGE', link: null }
+        { name: 'in', type: 'IMAGE', link: null },
       ]
       const migrated = converted(workflow, {
         ...defs,
-        Reroute: schema('Reroute', { [inputName]: ['*', {}] }, ['*'])
+        Reroute: schema('Reroute', { [inputName]: ['*', {}] }, ['*']),
       })
       const result = subgraphs(migrated)[0]
       expect(result.inputs?.map(({ name }) => name)).toEqual(['IMAGE', 'in'])
@@ -1379,8 +1392,8 @@ describe('serialized legacy migration', () => {
           origin_id: -10,
           origin_slot: 0,
           target_id: result.nodes[0].id,
-          target_slot: 0
-        })
+          target_slot: 0,
+        }),
       )
       const clipboard = workflowToClipboardItems(migrated)
       assert(clipboard)
@@ -1392,18 +1405,18 @@ describe('serialized legacy migration', () => {
           lastNodeId: 99,
           lastLinkId: 100,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         nodes: clipboard.nodes ?? [],
         links: clipboard.links ?? [],
-        definitions: { subgraphs: clipboard.subgraphs ?? [] }
+        definitions: { subgraphs: clipboard.subgraphs ?? [] },
       })
       const host = loaded.nodes[0]
       assert.instanceOf(host, SubgraphNode)
       const reroute = host.subgraph.nodes.find(({ type }) => type === 'Reroute')
       assert(reroute)
       expect(reroute.getInputLink(0)?.origin_id).toBe('-10')
-    }
+    },
   )
 
   it('loads an external Primitive connection to a plain widget on the group host', async () => {
@@ -1415,12 +1428,12 @@ describe('serialized legacy migration', () => {
     await widgetInputsExtension.beforeRegisterNodeDef?.(
       constructor,
       defs.Pair,
-      app
+      app,
     )
     LiteGraph.registerNodeType('PrimitiveNode', PrimitiveNode)
     instance.inputs = [
       { name: 'first', type: 'STRING', link: 13, widget: { name: 'first' } },
-      { name: 'in', type: 'IMAGE', link: null }
+      { name: 'in', type: 'IMAGE', link: null },
     ]
     const result = converted(
       {
@@ -1430,12 +1443,12 @@ describe('serialized legacy migration', () => {
           {
             ...node('PrimitiveNode', 9),
             widgets_values: ['external text'],
-            outputs: [{ name: 'STRING', type: 'STRING', links: [13] }]
-          }
+            outputs: [{ name: 'STRING', type: 'STRING', links: [13] }],
+          },
         ],
-        links: [[13, 9, 0, 1, 0, 'STRING']]
+        links: [[13, 9, 0, 1, 0, 'STRING']],
       },
-      defs
+      defs,
     )
     const clipboard = workflowToClipboardItems(result)
     assert(clipboard)
@@ -1447,17 +1460,17 @@ describe('serialized legacy migration', () => {
         lastNodeId: 99,
         lastLinkId: 100,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       nodes: clipboard.nodes ?? [],
       links: clipboard.links ?? [],
-      definitions: { subgraphs: clipboard.subgraphs ?? [] }
+      definitions: { subgraphs: clipboard.subgraphs ?? [] },
     })
     const host = loaded.nodes[0]
     assert.instanceOf(host, SubgraphNode)
     expect(host.inputs.find(({ name }) => name === 'first')).toMatchObject({
       name: 'first',
-      link: 13
+      link: 13,
     })
     const definition = subgraphs(result)[0]
     expect(definition.links).toContainEqual(
@@ -1465,12 +1478,12 @@ describe('serialized legacy migration', () => {
         origin_id: -10,
         origin_slot: 0,
         target_id: definition.nodes[0].id,
-        target_slot: 1
-      })
+        target_slot: 1,
+      }),
     )
     expect(widgetValues(host.subgraph.nodes[0])).toEqual({
       first: 'edited A',
-      second: 'edited B'
+      second: 'edited B',
     })
     const primitive = loaded.nodes.find(({ type }) => type === 'PrimitiveNode')
     assert.instanceOf(primitive, PrimitiveNode)
@@ -1483,14 +1496,14 @@ describe('serialized legacy migration', () => {
     { format: 'legacy', spec: [['a', 'b'], { control_after_generate: true }] },
     {
       format: 'COMBO',
-      spec: ['COMBO', { options: ['a', 'b'], control_after_generate: true }]
-    }
+      spec: ['COMBO', { options: ['a', 'b'], control_after_generate: true }],
+    },
   ] satisfies { format: string; spec: InputSpec }[])(
     'preserves controlled $format combo mode and filter values by name',
     ({ spec }) => {
       const { workflow, defs, instance, member } = fixture()
       defs.Pair = schema('Pair', {
-        choice: spec
+        choice: spec,
       })
       member.inputs = []
       member.outputs = []
@@ -1502,9 +1515,9 @@ describe('serialized legacy migration', () => {
       expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
         choice: 'b',
         control_after_generate: 'randomize',
-        control_filter_list: 'b'
+        control_filter_list: 'b',
       })
-    }
+    },
   )
 
   it('uses input_order for retained internally connected widget values', () => {
@@ -1515,22 +1528,22 @@ describe('serialized legacy migration', () => {
       name: 'first',
       type: 'STRING',
       link: null,
-      widget: { name: 'first' }
+      widget: { name: 'first' },
     }
     member.inputs.push(input)
     group.nodes.push({
       ...node('Source', 2),
-      outputs: [{ name: 'text', type: 'STRING', links: [] }]
+      outputs: [{ name: 'text', type: 'STRING', links: [] }],
     })
     group.links.push([1, 0, 0, 1, 2, 'STRING'])
     instance.widgets_values = ['edited B']
     const result = converted(workflow, {
       ...defs,
-      Source: schema('Source', {}, ['STRING'])
+      Source: schema('Source', {}, ['STRING']),
     })
     expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
       first: 'template A',
-      second: 'edited B'
+      second: 'edited B',
     })
   })
 
@@ -1542,7 +1555,7 @@ describe('serialized legacy migration', () => {
     Object.assign(member, { widgets_values: [17, 'fixed'] })
     const nested = {
       ...node('workflow>Pair', 2),
-      widgets_values: [29, 'randomize']
+      widgets_values: [29, 'randomize'],
     }
     workflow.extra.groupNodes.Outer = { nodes: [nested], links: [] }
     instance.type = 'workflow>Outer'
@@ -1552,7 +1565,7 @@ describe('serialized legacy migration', () => {
     const result = converted(workflow, defs)
     expect(
       subgraphs(result).find(({ name }) => name === 'Pair')?.nodes[0]
-        .widgets_values_named
+        .widgets_values_named,
     ).toEqual({ seed: 43, control_after_generate: 'increment' })
   })
 
@@ -1567,12 +1580,12 @@ describe('serialized legacy migration', () => {
           lastNodeId: 99,
           lastLinkId: 100,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
-        models: [{ name: 'local model' }]
+        models: [{ name: 'local model' }],
       }
       expect(converted(input, defs).models).toEqual([{ name: 'local model' }])
-    }
+    },
   )
 
   it('accepts omitted widget values for a socket-only group', () => {
@@ -1581,7 +1594,7 @@ describe('serialized legacy migration', () => {
     member.widgets_values = []
     Reflect.deleteProperty(instance, 'widgets_values')
     expect(
-      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named,
     ).toEqual({})
   })
 
@@ -1589,7 +1602,7 @@ describe('serialized legacy migration', () => {
     {
       version: 0.4,
       links: [[12, '1', 1, 2, 0, 'IMAGE']],
-      reason: 'Unmapped parent output: Pair:1'
+      reason: 'Unmapped parent output: Pair:1',
     },
     {
       version: 1,
@@ -1600,15 +1613,15 @@ describe('serialized legacy migration', () => {
           origin_slot: 1,
           target_id: 2,
           target_slot: 0,
-          type: 'IMAGE'
-        }
+          type: 'IMAGE',
+        },
       ],
-      reason: 'Unmapped parent output: Pair:1'
+      reason: 'Unmapped parent output: Pair:1',
     },
     {
       version: 0.4,
       links: [[11, 2, 0, '1', 1, 'IMAGE']],
-      reason: 'Unmapped parent input: Pair:1'
+      reason: 'Unmapped parent input: Pair:1',
     },
     {
       version: 1,
@@ -1619,11 +1632,11 @@ describe('serialized legacy migration', () => {
           origin_slot: 0,
           target_id: '1',
           target_slot: 1,
-          type: 'IMAGE'
-        }
+          type: 'IMAGE',
+        },
       ],
-      reason: 'Unmapped parent input: Pair:1'
-    }
+      reason: 'Unmapped parent input: Pair:1',
+    },
   ])('refuses $reason in version $version', ({ version, links, reason }) => {
     const { workflow, defs } = fixture()
     const input = {
@@ -1634,20 +1647,20 @@ describe('serialized legacy migration', () => {
         lastNodeId: 99,
         lastLinkId: 100,
         lastGroupId: 0,
-        lastRerouteId: 0
-      }
+        lastRerouteId: 0,
+      },
     }
     const before = structuredClone(input)
     expect(migrateLegacyGroups(input, defs)).toEqual({
       kind: 'refused',
-      reason
+      reason,
     })
     expect(input).toEqual(before)
   })
 
   it.for([
     { direction: 'output', links: [[12, 1, 0, 2, 0, 'IMAGE']] },
-    { direction: 'input', links: [[11, 2, 0, 1, 0, 'IMAGE']] }
+    { direction: 'input', links: [[11, 2, 0, 1, 0, 'IMAGE']] },
   ])('preserves a mapped parent $direction link', ({ links }) => {
     const { workflow, defs } = fixture()
     const input = { ...workflow, links }
@@ -1664,61 +1677,94 @@ describe('serialized legacy migration', () => {
         {
           ...node('PrimitiveNode'),
           widgets_values: ['template'],
-          outputs: [{ name: 'STRING', type: 'STRING', links: [1] }]
+          outputs: [{ name: 'STRING', type: 'STRING', links: [1] }],
         },
         {
           ...node('Text', 2),
           widgets_values: ['target'],
           inputs: [
-            { name: 'text', type: 'STRING', link: 1, widget: { name: 'text' } }
-          ]
-        }
+            { name: 'text', type: 'STRING', link: 1, widget: { name: 'text' } },
+          ],
+        },
       ],
-      links: [[0, 0, 1, 0, 1, 'STRING']]
+      links: [[0, 0, 1, 0, 1, 'STRING']],
     }
     const result = converted(workflow, {
-      Text: schema('Text', { text: ['STRING', {}] })
+      Text: schema('Text', { text: ['STRING', {}] }),
     })
     expect(subgraphs(result)[0].nodes[0].widgets_values).toEqual([
-      'edited text'
+      'edited text',
     ])
   })
 
   it.for([
-    'missing schema',
-    'cycle',
-    'bad link',
-    'duplicate target',
-    'outer widgets',
-    'missing outer widgets',
-    'late instance',
-    'invalid definition'
-  ])('refuses %s without mutating input', (failure) => {
-    const { workflow, defs, group, instance } = fixture()
-    const input: unknown =
-      failure === 'invalid definition'
-        ? { ...workflow, extra: { groupNodes: { Pair: { nodes: 'invalid' } } } }
-        : workflow
-    if (failure === 'missing schema') group.nodes[0].type = 'Missing'
-    if (failure === 'cycle') group.nodes[0].type = 'workflow>Pair'
-    if (failure === 'bad link')
-      Object.assign(group, { links: [[0, 9, 0, 0, 1, 'IMAGE']] })
-    if (failure === 'duplicate target')
-      Object.assign(group, {
-        links: [
+    {
+      failure: 'missing schema',
+      setup: ({ workflow, group }: ReturnType<typeof fixture>) => {
+        group.nodes[0].type = 'Missing'
+        return workflow
+      },
+    },
+    {
+      failure: 'cycle',
+      setup: ({ workflow, group }: ReturnType<typeof fixture>) => {
+        group.nodes[0].type = 'workflow>Pair'
+        return workflow
+      },
+    },
+    {
+      failure: 'bad link',
+      setup: ({ workflow, group }: ReturnType<typeof fixture>) => {
+        group.links = [[0, 9, 0, 0, 1, 'IMAGE']]
+        return workflow
+      },
+    },
+    {
+      failure: 'duplicate target',
+      setup: ({ workflow, group }: ReturnType<typeof fixture>) => {
+        group.links = [
           [0, 0, 0, 0, 1, 'IMAGE'],
-          [0, 0, 0, 0, 1, 'IMAGE']
+          [0, 0, 0, 0, 1, 'IMAGE'],
         ]
-      })
-    if (failure === 'outer widgets') instance.widgets_values = []
-    if (failure === 'missing outer widgets')
-      Reflect.deleteProperty(instance, 'widgets_values')
-    if (failure === 'late instance')
-      workflow.nodes.push({ ...instance, id: 2, widgets_values: [] })
+        return workflow
+      },
+    },
+    {
+      failure: 'outer widgets',
+      setup: ({ workflow, instance }: ReturnType<typeof fixture>) => {
+        instance.widgets_values = []
+        return workflow
+      },
+    },
+    {
+      failure: 'missing outer widgets',
+      setup: ({ workflow, instance }: ReturnType<typeof fixture>) => {
+        Reflect.deleteProperty(instance, 'widgets_values')
+        return workflow
+      },
+    },
+    {
+      failure: 'late instance',
+      setup: ({ workflow, instance }: ReturnType<typeof fixture>) => {
+        workflow.nodes.push({ ...instance, id: 2, widgets_values: [] })
+        return workflow
+      },
+    },
+    {
+      failure: 'invalid definition',
+      setup: ({ workflow }: ReturnType<typeof fixture>) => ({
+        ...workflow,
+        extra: { groupNodes: { Pair: { nodes: 'invalid' } } },
+      }),
+    },
+  ])('refuses $failure without mutating input', ({ setup }) => {
+    const data = fixture()
+    const { defs } = data
+    const input = setup(data)
     const before = structuredClone(input)
     expect(migrateLegacyGroups(input, defs)).toMatchObject({
       kind: 'refused',
-      reason: expect.any(String)
+      reason: expect.any(String),
     })
     expect(input).toEqual(before)
   })

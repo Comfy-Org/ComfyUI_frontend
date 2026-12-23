@@ -1,17 +1,3 @@
-import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
-import {
-  tryOnScopeDispose,
-  useEventListener,
-  useIntervalFn
-} from '@vueuse/core'
-import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
-
-import {
-  useBillingClient,
-  useCheckout,
-  usePaymentMethods
-} from '@comfyorg/account-ui/billing'
-import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
   BillingOperationState,
   BillingResult,
@@ -20,21 +6,36 @@ import type {
   SubscribeInput,
   SubscriptionCommandFailure,
   SubscriptionCommandResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import {
   OPERATION_POLL_TIMING,
   matchesServerCode,
-  unwrapServerCode
+  unwrapServerCode,
 } from '@comfyorg/account-core/billing'
+import {
+  useBillingClient,
+  useCheckout,
+  usePaymentMethods,
+} from '@comfyorg/account-ui/billing'
+import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type { BillingEntry } from '@comfyorg/billing-contract'
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+import {
+  tryOnScopeDispose,
+  useEventListener,
+  useIntervalFn,
+} from '@vueuse/core'
+import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
 
+import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
+import { methodKindOf } from '@/checkout/checkoutJourney'
 import type {
   CheckoutPage,
   CheckoutPageEvent,
   PaymentTab,
   SavedArrival,
-  ServerRefusal
+  ServerRefusal,
 } from '@/checkout/checkoutPage'
 import {
   RESOLVING,
@@ -49,49 +50,47 @@ import {
   isParked,
   needsConsent,
   railAcceptsPay,
-  reduceCheckoutPage
+  reduceCheckoutPage,
 } from '@/checkout/checkoutPage'
-import { createNamedSignup } from '@/checkout/namedSignup'
-import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
-import {
-  cancellationSettled,
-  useUnsettledCancellation
-} from '@/checkout/unsettledCancellation'
-import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
-import { platformPlansUrl } from '@/checkout/platformLinks'
+import { createNamedSignup } from '@/checkout/namedSignup'
 import { createOperationChannel } from '@/checkout/operationChannel'
-import {
-  createAutoApplyClaim,
-  autoAppliesCode
-} from '@/checkout/promoAutoApply'
-import type { PromoRemoval } from '@/checkout/promoMemory'
-import { promoEntryLive, promoRejectionOf } from '@/checkout/promoEntry'
-import {
-  checkoutIdentity,
-  createPromoMemory,
-  createPromoRemoval
-} from '@/checkout/promoMemory'
 import type { PayVerdict } from '@/checkout/payVerdict'
 import {
   outcomeFor,
   payVerdictOf,
-  reconciledEvent
+  reconciledEvent,
 } from '@/checkout/payVerdict'
+import { platformPlansUrl } from '@/checkout/platformLinks'
+import {
+  createAutoApplyClaim,
+  autoAppliesCode,
+} from '@/checkout/promoAutoApply'
+import { promoEntryLive, promoRejectionOf } from '@/checkout/promoEntry'
+import type { PromoRemoval } from '@/checkout/promoMemory'
+import {
+  checkoutIdentity,
+  createPromoMemory,
+  createPromoRemoval,
+} from '@/checkout/promoMemory'
 import {
   buildSubscribeRequest,
-  checkoutReturnUrl
+  checkoutReturnUrl,
 } from '@/checkout/subscribeRequest'
 import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
+import {
+  cancellationSettled,
+  useUnsettledCancellation,
+} from '@/checkout/unsettledCancellation'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
-import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import {
   awaitPlanChangeCardChoice,
-  awaitServedPromotion
+  awaitServedPromotion,
 } from '@/config/checkoutUi'
 import type { ServedPromotion } from '@/config/checkoutUi'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
@@ -99,11 +98,11 @@ import { useBillingEntry } from '@/entry/billingEntry'
 import type { BillingEntryState } from '@/entry/billingEntry'
 import { useBilledScope } from '@/session/billingWebAuth'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
+import { reportBillingWebError } from '@/telemetry/rum'
 import {
   checkoutAttemptOf,
-  createSubscriptionCheckoutTelemetry
+  createSubscriptionCheckoutTelemetry,
 } from '@/telemetry/subscriptionCheckoutTelemetry'
-import { reportBillingWebError } from '@/telemetry/rum'
 
 /**
  * What Pay charges: a new method's token, a saved method, or the method on
@@ -153,7 +152,7 @@ function withHttpStatus(failure: object) {
  * not give, which Try again can still get.
  */
 function refusalOf(
-  failure: SubscriptionCommandFailure
+  failure: SubscriptionCommandFailure,
 ): ServerRefusal | undefined {
   if (!('serverCode' in failure) || failure.serverCode === undefined)
     return undefined
@@ -167,31 +166,31 @@ function refusalOf(
     return undefined
   return {
     code: unwrapServerCode(failure.serverCode),
-    ...(serverMessage === undefined ? {} : { message: serverMessage })
+    ...(serverMessage === undefined ? {} : { message: serverMessage }),
   }
 }
 
 /** A capability read that ends the page before any quote: unreadable, or refused. */
 function capabilityStop(
-  allowed: BillingResult<CapabilitiesSnapshot>
+  allowed: BillingResult<CapabilitiesSnapshot>,
 ): CheckoutPageEvent | undefined {
   if (allowed.status === 'error')
     return {
       type: 'capabilitiesFailed',
       code: allowed.code,
-      ...withHttpStatus(allowed)
+      ...withHttpStatus(allowed),
     }
   if (allowed.value.capabilities.can_subscribe_self_serve) return undefined
   return {
     type: 'refused',
-    reason: allowed.value.denials.can_subscribe_self_serve ?? 'unspecified'
+    reason: allowed.value.denials.can_subscribe_self_serve ?? 'unspecified',
   }
 }
 
 function quotedStop(
   quoted: SubscriptionPreview,
   arrival: BillingEntry,
-  onFile: boolean
+  onFile: boolean,
 ):
   | Extract<
       CheckoutPageEvent,
@@ -210,14 +209,14 @@ function railOf(
   quoted: SubscriptionPreview,
   saved: SavedArrival,
   stripeKey: string | undefined,
-  planChangeCardChoice: boolean
+  planChangeCardChoice: boolean,
 ) {
   if (quoted.transition_type !== 'new_subscription' && !planChangeCardChoice)
     return { method: 'on_file' } as const
   return {
     method: 'collect',
     saved,
-    ...(stripeKey === undefined ? { element: 'failed' as const } : {})
+    ...(stripeKey === undefined ? { element: 'failed' as const } : {}),
   } as const
 }
 
@@ -255,13 +254,13 @@ export function useFullPageCheckout() {
     'capabilities' | 'commands' | 'lifecycle' | 'plans' | 'status'
   >(undefined)
   const taxQuote = useCheckoutTaxQuote(() =>
-    checkoutIdentity(entry.value, billedWorkspace())
+    checkoutIdentity(entry.value, billedWorkspace()),
   )
   const {
     preview,
     quote,
     ready: taxQuoteReady,
-    failed: taxQuoteFailed
+    failed: taxQuoteFailed,
   } = taxQuote
   const saved = usePaymentMethods({ immediate: false })
   const journey = useCheckoutJourney('full_page')
@@ -274,16 +273,16 @@ export function useFullPageCheckout() {
   })
 
   const page = shallowRef<CheckoutPage>(
-    arrivalPage({ entry, error: unreadableLink })
+    arrivalPage({ entry, error: unreadableLink }),
   )
 
   /** Busy from the Pay click until the attempt resolves, whatever the lifecycle's promise does. */
   const submitting = computed(
-    () => page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
+    () => page.value.kind === 'capture' && page.value.attempt.kind === 'sent',
   )
 
   const challengePort = createDeferredStripeChallengePort(
-    awaitBillingWebStripeKey
+    awaitBillingWebStripeKey,
   )
   /**
    * Only this page's own Pay continues on its own; money it is waiting on
@@ -302,7 +301,7 @@ export function useFullPageCheckout() {
     methodKind: () =>
       page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
         ? methodKindOf(page.value.attempt.redirectMethod)
-        : undefined
+        : undefined,
   })
   const attempts = createSubscriptionCheckoutTelemetry({ ui: 'full_page' })
 
@@ -344,17 +343,17 @@ export function useFullPageCheckout() {
         ...(named.operation && cancelId === undefined
           ? { preferWorkspacePending: true }
           : {}),
-        ...named
+        ...named,
       })
       .catch((): BillingResult<never> => ({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       }))
   }
 
   function reconcileCancellation(
     id: string,
-    recovered: BillingResult<BillingOperationState | undefined>
+    recovered: BillingResult<BillingOperationState | undefined>,
   ) {
     if (cancelingOperationId(page.value) !== id || recovered.status === 'error')
       return
@@ -368,7 +367,7 @@ export function useFullPageCheckout() {
 
   function reconcileRememberedCancellation(
     remembered: string | undefined,
-    recovered: BillingResult<BillingOperationState | undefined>
+    recovered: BillingResult<BillingOperationState | undefined>,
   ) {
     if (
       remembered === undefined ||
@@ -423,7 +422,7 @@ export function useFullPageCheckout() {
   function quoteArrival(
     arrival: PlannedEntry,
     promotionCode?: string,
-    intent?: 'promotion'
+    intent?: 'promotion',
   ) {
     return quote(
       {
@@ -431,9 +430,9 @@ export function useFullPageCheckout() {
         ...(arrival.teamCreditStopId === undefined
           ? {}
           : { teamCreditStopId: arrival.teamCreditStopId }),
-        ...(promotionCode === undefined ? {} : { promotionCode })
+        ...(promotionCode === undefined ? {} : { promotionCode }),
       },
-      intent
+      intent,
     )
   }
 
@@ -452,7 +451,7 @@ export function useFullPageCheckout() {
     quoted: SubscriptionPreview,
     arrival: BillingEntry,
     expiredPromo?: string,
-    because?: Extract<PayVerdict, { kind: 'requote' }>['because']
+    because?: Extract<PayVerdict, { kind: 'requote' }>['because'],
   ) {
     const onFile =
       page.value.kind === 'capture' && page.value.rail.method === 'on_file'
@@ -462,10 +461,10 @@ export function useFullPageCheckout() {
     dispatch({
       type: 'requoted',
       reactivation: consentAsked(
-        because === 'reactivation_required' || asksReactivation(quoted)
+        because === 'reactivation_required' || asksReactivation(quoted),
       ),
       priceUpdated: because === 'quote_expired',
-      ...(expiredPromo === undefined ? {} : { expiredPromo })
+      ...(expiredPromo === undefined ? {} : { expiredPromo }),
     })
   }
 
@@ -492,7 +491,7 @@ export function useFullPageCheckout() {
     try {
       const { requoted, expiredPromo } = await requoteWithPromo(
         { ...arrival, plan: arrival.plan },
-        isCurrent
+        isCurrent,
       )
       if (!isCurrent() || requoted.status !== 'ok') return
       applyRequote(requoted.value, arrival, expiredPromo)
@@ -502,7 +501,7 @@ export function useFullPageCheckout() {
   }
 
   function changeBillingAddress(
-    value: StripeAddressElementChangeEvent['value']['address'] | undefined
+    value: StripeAddressElementChangeEvent['value']['address'] | undefined,
   ) {
     taxQuote.change(value, () => void requoteTaxAddress())
   }
@@ -523,21 +522,26 @@ export function useFullPageCheckout() {
   })
 
   const promoLive = computed(() =>
-    promoEntryLive(page.value, checkout.submitting.value || moneyInFlight.value)
+    promoEntryLive(
+      page.value,
+      checkout.submitting.value || moneyInFlight.value,
+    ),
   )
 
   const promoMemory = createPromoMemory(() =>
-    checkoutIdentity(entry.value, billedWorkspace())
+    checkoutIdentity(entry.value, billedWorkspace()),
   )
   const claimAutoApply = createAutoApplyClaim(() =>
-    checkoutIdentity(entry.value, billedWorkspace())
+    checkoutIdentity(entry.value, billedWorkspace()),
   )
 
   const promo = useCheckoutPromo({
     prefill: entry.value,
     memory: promoMemory,
     removal: campaignRemoval(
-      createPromoRemoval(() => checkoutIdentity(entry.value, billedWorkspace()))
+      createPromoRemoval(() =>
+        checkoutIdentity(entry.value, billedWorkspace()),
+      ),
     ),
     live: () => promoLive.value,
     requote: async (promotionCode) => {
@@ -547,15 +551,15 @@ export function useFullPageCheckout() {
       const quoted = await quoteArrival(
         { ...arrival, plan: arrival.plan },
         promotionCode,
-        'promotion'
+        'promotion',
       )
       if (quoted.status === 'ok') applyRequote(quoted.value, arrival)
       return quoted
-    }
+    },
   })
 
   watch(promo.entry, (after, before) =>
-    journey.promoEntryChanged(before, after)
+    journey.promoEntryChanged(before, after),
   )
   watch(mayRefreshTaxAddress, (available) => {
     if (available && !taxQuoteFailed.value) void requoteTaxAddress()
@@ -574,7 +578,7 @@ export function useFullPageCheckout() {
    * server has it: the date from its status, the plan from its catalog.
    */
   async function withScheduledChange(
-    stopped: CheckoutPageEvent
+    stopped: CheckoutPageEvent,
   ): Promise<CheckoutPageEvent> {
     if (
       stopped.type !== 'refused' ||
@@ -587,34 +591,34 @@ export function useFullPageCheckout() {
     const listed =
       change && catalog.status === 'ok'
         ? catalog.value.data.plans.find(
-            (plan) => plan.slug === change.plan_slug
+            (plan) => plan.slug === change.plan_slug,
           )
         : undefined
     if (!change || !listed) return stopped
     const { tier, duration } = listed
     return {
       ...stopped,
-      scheduled: { plan: { tier, duration }, effectiveAt: change.effective_at }
+      scheduled: { plan: { tier, duration }, effectiveAt: change.effective_at },
     }
   }
 
   /** A capture read again after the page went back to resolving keeps the applied code, or says it lapsed. */
   async function captureEvent(
     arrival: PlannedEntry,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<CheckoutPageEvent | undefined> {
     const [
       allowed,
       { requoted: quoted, expiredPromo },
       methods,
       stripeKey,
-      cardChoice
+      cardChoice,
     ] = await Promise.all([
       capabilities.read(),
       requoteWithPromo(arrival, isCurrent),
       saved.refresh(),
       awaitBillingWebStripeKey(),
-      planChangeCardChoice
+      planChangeCardChoice,
     ])
     if (!isCurrent()) return undefined
     if (expiredPromo !== undefined) promo.expire()
@@ -625,17 +629,17 @@ export function useFullPageCheckout() {
     const unquotable = quotedStop(
       quoted.value,
       arrival,
-      rail.method === 'on_file'
+      rail.method === 'on_file',
     )
     if (unquotable !== undefined) return unquotable
     const facts = {
       reactivation: consentAsked(asksReactivation(quoted.value)),
-      ...(expiredPromo === undefined ? {} : { expiredPromo })
+      ...(expiredPromo === undefined ? {} : { expiredPromo }),
     }
     return {
       type: 'quoted',
       ...rail,
-      ...facts
+      ...facts,
     }
   }
 
@@ -646,7 +650,7 @@ export function useFullPageCheckout() {
    */
   async function quoteFailureEvent(
     failure: SubscriptionCommandFailure,
-    arrival: PlannedEntry
+    arrival: PlannedEntry,
   ): Promise<CheckoutPageEvent> {
     if (
       'serverCode' in failure &&
@@ -658,7 +662,7 @@ export function useFullPageCheckout() {
       return {
         type: 'unavailable',
         code: failure.code,
-        ...withHttpStatus(failure)
+        ...withHttpStatus(failure),
       }
     if (await namesTeamWithoutStop(arrival))
       return { type: 'planUnavailable', reason: 'team_stop_missing' }
@@ -671,7 +675,7 @@ export function useFullPageCheckout() {
     return (
       catalog.status === 'ok' &&
       catalog.value.data.plans.some(
-        (plan) => plan.slug === arrival.plan && plan.tier === 'TEAM'
+        (plan) => plan.slug === arrival.plan && plan.tier === 'TEAM',
       )
     )
   }
@@ -685,7 +689,7 @@ export function useFullPageCheckout() {
     const isCurrent = () => !disposed && mine === captureGeneration
     const event = await captureEvent(
       { ...arrival, plan: arrival.plan },
-      isCurrent
+      isCurrent,
     )
     if (!isCurrent() || event === undefined) return
     if (preview.value && !acceptsPromoCode(preview.value)) promo.withdraw()
@@ -708,7 +712,7 @@ export function useFullPageCheckout() {
       removed: removal.removed,
       remember: (code) => {
         if (autoAppliesCode(servedPromotion, code)) removal.remember(code)
-      }
+      },
     }
   }
 
@@ -722,13 +726,13 @@ export function useFullPageCheckout() {
         new Error('Checkout could not check the promo code it applied itself'),
         {
           errorType: 'promo_auto_apply_unchecked',
-          context: { ui_mode: 'full_page' }
-        }
+          context: { ui_mode: 'full_page' },
+        },
       )
   }
 
   function arrivalOf(
-    read: Awaited<ReturnType<typeof saved.refresh>>
+    read: Awaited<ReturnType<typeof saved.refresh>>,
   ): SavedArrival {
     return read.status === 'ok' ? read.value.methods.length : 'failed'
   }
@@ -740,7 +744,7 @@ export function useFullPageCheckout() {
     dispatch(
       arrival === 'failed'
         ? { type: 'savedFailed' }
-        : { type: 'savedLoaded', count: arrival }
+        : { type: 'savedLoaded', count: arrival },
     )
   }
 
@@ -784,7 +788,7 @@ export function useFullPageCheckout() {
       if (!leavesPage && !isCancelAsked(page.value))
         checkout.continueVerification()
       reopening.value = false
-    }
+    },
   )
 
   const scope = session.value
@@ -811,7 +815,7 @@ export function useFullPageCheckout() {
     channel.publish({
       workspaceId: scope.workspace.id,
       operationId: operation.id,
-      kind: settled ? 'settled' : 'started'
+      kind: settled ? 'settled' : 'started',
     })
   }
 
@@ -844,7 +848,7 @@ export function useFullPageCheckout() {
     dispatch({
       type: 'operationChanged',
       operation,
-      ...outcomeFor(operation)
+      ...outcomeFor(operation),
     })
     if (own) announce(operation)
     if (operation.phase === 'timed_out' && watchingMoney()) void reconcile()
@@ -869,11 +873,11 @@ export function useFullPageCheckout() {
   const recheck = useIntervalFn(
     () => void reconcile(),
     OPERATION_POLL_TIMING.parkedMs,
-    { immediate: false }
+    { immediate: false },
   )
   watch(
     () => awaitingServer(page.value),
-    (awaiting) => (awaiting ? recheck.resume() : recheck.pause())
+    (awaiting) => (awaiting ? recheck.resume() : recheck.pause()),
   )
 
   /** A finished checkout has no code left to re-apply. */
@@ -881,7 +885,7 @@ export function useFullPageCheckout() {
     () => page.value.kind === 'terminal',
     (finished) => {
       if (finished) promoMemory.keep(undefined)
-    }
+    },
   )
 
   function onPaymentPhase(phase: StripePaymentPhase) {
@@ -901,7 +905,7 @@ export function useFullPageCheckout() {
       taxQuoteReady.value &&
       !moneyInFlight.value &&
       unsettledCancellation.operationId.value === undefined &&
-      !promo.busy.value
+      !promo.busy.value,
   )
 
   const { returnLink, openedByScript, close } = useCheckoutExit(page)
@@ -920,10 +924,10 @@ export function useFullPageCheckout() {
       const current = page.value
       journey.ended(
         kind,
-        current.kind === 'terminal' ? current.attribution : undefined
+        current.kind === 'terminal' ? current.attribution : undefined,
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   /**
@@ -969,7 +973,7 @@ export function useFullPageCheckout() {
   function requestFor(
     arrival: PlannedEntry,
     quoted: SubscriptionPreview,
-    choice: PayChoice
+    choice: PayChoice,
   ): SubscribeInput {
     const current = page.value
     return buildSubscribeRequest({
@@ -988,14 +992,14 @@ export function useFullPageCheckout() {
       returnUrl: checkoutReturnUrl(
         arrival,
         billedWorkspace(),
-        window.location.origin
-      )
+        window.location.origin,
+      ),
     })
   }
 
   async function requoteWithPromo(
     arrival: PlannedEntry,
-    isCurrent = () => !disposed
+    isCurrent = () => !disposed,
   ) {
     const code = promo.appliedCode.value
     const withCode = await quoteArrival(arrival, code)
@@ -1012,7 +1016,7 @@ export function useFullPageCheckout() {
   /** A Pay the server refused for an operation already under way re-reads it, never a decline (rule 18). */
   async function settle(
     verdict: ReturnType<typeof payVerdictOf>,
-    arrival: PlannedEntry
+    arrival: PlannedEntry,
   ) {
     if (verdict.kind === 'settled') {
       dispatch({ type: 'paySettled' })
@@ -1034,7 +1038,7 @@ export function useFullPageCheckout() {
   /** A refused quote is never paid again, so a failed re-quote leaves capture. */
   async function requote(
     because: Extract<PayVerdict, { kind: 'requote' }>['because'],
-    arrival: BillingEntry & { plan: string }
+    arrival: BillingEntry & { plan: string },
   ) {
     const { requoted, expiredPromo } = await requoteWithPromo(arrival)
     if (requoted.status !== 'ok') {
@@ -1075,7 +1079,7 @@ export function useFullPageCheckout() {
       billedWorkspace() === workspace &&
       cancelingOperationId(page.value) === operationId
     const cancellation = withinCancellationDeadline((signal) =>
-      askToCancel(operationId, () => !signal.aborted && current(), signal)
+      askToCancel(operationId, () => !signal.aborted && current(), signal),
     )
     canceling = cancellation
     await cancellation
@@ -1089,12 +1093,12 @@ export function useFullPageCheckout() {
       .cancelOperation(operationId, signal)
       .catch((): CancelOperationResult => ({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       }))
 
   function releaseChallenge(
     operationId: string,
-    workspace: string | undefined
+    workspace: string | undefined,
   ) {
     return withinCancellationDeadline(async (signal) => {
       let answer = await askOnce(operationId, signal)
@@ -1115,7 +1119,7 @@ export function useFullPageCheckout() {
   async function askToCancel(
     operationId: string,
     current: () => boolean,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) {
     const answer = await askOnce(operationId, signal)
     if (!current()) return
@@ -1139,18 +1143,18 @@ export function useFullPageCheckout() {
     release = {
       operationId,
       workspace,
-      answer: releaseChallenge(operationId, workspace)
+      answer: releaseChallenge(operationId, workspace),
     }
   })
 
   async function finishChallengeRelease(
     pending: NonNullable<typeof release>,
-    current: () => boolean
+    current: () => boolean,
   ): Promise<boolean> {
     const { operationId, workspace } = pending
     const answer = await (pending.answer ??= releaseChallenge(
       operationId,
-      workspace
+      workspace,
     ))
     if (!current() || !submitting.value) return false
     if (release !== pending) {
@@ -1168,7 +1172,7 @@ export function useFullPageCheckout() {
       pending.answer = undefined
       dispatch({
         type: 'payFailed',
-        outcome: { kind: 'processing_error', operationId }
+        outcome: { kind: 'processing_error', operationId },
       })
       if (answer?.status === 'not_canceled') void reconcile()
       return false
@@ -1186,7 +1190,7 @@ export function useFullPageCheckout() {
     dispatch(
       answer.status === 'not_canceled'
         ? { type: 'cancelRefused', code: answer.code }
-        : { type: 'cancelFailed' }
+        : { type: 'cancelFailed' },
     )
     void reconcile()
   }
@@ -1198,7 +1202,7 @@ export function useFullPageCheckout() {
       payGeneration++
       dispatch({ type: 'payScopeChanged' })
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   /**
@@ -1230,7 +1234,7 @@ export function useFullPageCheckout() {
     dispatch({
       type: 'paySubmitted',
       quote: quoted,
-      ...(redirectMethod === undefined ? {} : { redirectMethod })
+      ...(redirectMethod === undefined ? {} : { redirectMethod }),
     })
     let result: SubscriptionCommandResult
     try {
@@ -1245,7 +1249,7 @@ export function useFullPageCheckout() {
       namedSignup.replaced(arrival)
       generation++
       result = await attempts.run(checkoutAttemptOf(quoted, arrival), () =>
-        checkout.subscribe(requestFor(planned, quoted, choice))
+        checkout.subscribe(requestFor(planned, quoted, choice)),
       )
     } finally {
       journey.submitSettled(press)
@@ -1273,7 +1277,7 @@ export function useFullPageCheckout() {
     retryLoad,
     onPaymentPhase,
     savedMethods: computed(() =>
-      saved.failure.value === undefined ? saved.methods.value : undefined
+      saved.failure.value === undefined ? saved.methods.value : undefined,
     ),
     reconcile,
     retryElement: () => dispatch({ type: 'elementRetried' }),
@@ -1289,6 +1293,6 @@ export function useFullPageCheckout() {
     pay,
     reopening: shallowReadonly(reopening),
     continueVerification: checkout.continueVerification,
-    cancelPayment: () => void cancelPayment()
+    cancelPayment: () => void cancelPayment(),
   }
 }

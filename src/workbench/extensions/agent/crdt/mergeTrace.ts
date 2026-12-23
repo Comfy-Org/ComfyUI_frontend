@@ -15,7 +15,7 @@
 import {
   stampKey,
   stampTargetKey,
-  writeTarget
+  writeTarget,
 } from '@comfyorg/comfy-multi-player'
 import type { NodeId, StampKey, WireOp } from '@comfyorg/comfy-multi-player'
 
@@ -64,42 +64,42 @@ export const MERGE_VOCABULARY: readonly {
   {
     term: 'register',
     meaning:
-      'The single cell two edits can contest — e.g. one widget on one node, or one input slot. Edits to different registers never conflict.'
+      'The single cell two edits can contest — e.g. one widget on one node, or one input slot. Edits to different registers never conflict.',
   },
   {
     term: 'stamp',
     meaning:
-      'The total order edits are compared in: [base_version, actor, op_id]. Higher wins; the op_id breaks exact ties so every replica picks the same winner offline.'
+      'The total order edits are compared in: [base_version, actor, op_id]. Higher wins; the op_id breaks exact ties so every replica picks the same winner offline.',
   },
   {
     term: 'applied',
-    meaning: 'The edit took effect and now owns its register.'
+    meaning: 'The edit took effect and now owns its register.',
   },
   {
     term: 'lww-dropped',
     meaning:
-      'The edit reached the document but an edit with a higher stamp already owned the register, so it was discarded. Last-writer-wins.'
+      'The edit reached the document but an edit with a higher stamp already owned the register, so it was discarded. Last-writer-wins.',
   },
   {
     term: 'no-op (delete-wins)',
     meaning:
-      'The edit targeted a node that was already deleted. Deletion is not a register contest: once a node is gone, writes to it vanish silently until something re-adds it.'
+      'The edit targeted a node that was already deleted. Deletion is not a register contest: once a node is gone, writes to it vanish silently until something re-adds it.',
   },
   {
     term: 'no-op (duplicate)',
     meaning:
-      'The document had already applied this op_id. Retries are idempotent by design, so a resend changes nothing.'
+      'The document had already applied this op_id. Retries are idempotent by design, so a resend changes nothing.',
   },
   {
     term: 'rejected',
     meaning:
-      'The document refused the edit (unknown op kind, deferred kind, bad payload). The rest of the batch is abandoned; the prefix before it is kept.'
+      'The document refused the edit (unknown op kind, deferred kind, bad payload). The rest of the batch is abandoned; the prefix before it is kept.',
   },
   {
     term: 'not-reached',
     meaning:
-      'An earlier op in the same batch was rejected, so this one was never attempted (abort-remainder).'
-  }
+      'An earlier op in the same batch was rejected, so this one was never attempted (abort-remainder).',
+  },
 ]
 
 /** The node an op addresses, or `null` for ops that address the whole graph. */
@@ -143,7 +143,7 @@ function formatStampKey(key: StampKey): string {
 function explainVerdict(
   op: WireOp,
   label: string,
-  verdict: MergeVerdict
+  verdict: MergeVerdict,
 ): string {
   switch (verdict.kind) {
     case 'applied':
@@ -170,7 +170,7 @@ function explainVerdict(
 export function traceEntry(
   op: WireOp,
   index: number,
-  verdict: MergeVerdict
+  verdict: MergeVerdict,
 ): MergeTraceEntry {
   const target = writeTarget(op)
   const widgetWrite = op as {
@@ -183,7 +183,7 @@ export function traceEntry(
       widgetWrite.node_id !== undefined &&
       typeof widgetWrite.widget === 'string'
       ? ['widget', widgetWrite.node_id, widgetWrite.widget]
-      : target
+      : target,
   )
   return {
     index,
@@ -195,7 +195,7 @@ export function traceEntry(
     stamp: stampKey(op),
     nodeId: opNodeId(op),
     verdict,
-    explanation: explainVerdict(op, label, verdict)
+    explanation: explainVerdict(op, label, verdict),
   }
 }
 
@@ -204,7 +204,7 @@ export function traceEntry(
  * "why did these two edits fight?" at a glance.
  */
 export function groupByRegister(
-  entries: readonly MergeTraceEntry[]
+  entries: readonly MergeTraceEntry[],
 ): { register: string; label: string; entries: MergeTraceEntry[] }[] {
   const groups = new Map<
     string,
@@ -213,7 +213,7 @@ export function groupByRegister(
   for (const entry of entries) {
     const group = groups.get(entry.register) ?? {
       label: entry.registerLabel,
-      entries: []
+      entries: [],
     }
     group.entries.push(entry)
     groups.set(entry.register, group)
@@ -239,7 +239,7 @@ export interface NodeLifecycleRow {
 }
 
 export function nodeLifecycle(
-  entries: readonly MergeTraceEntry[]
+  entries: readonly MergeTraceEntry[],
 ): NodeLifecycleRow[] {
   const incarnations = new Map<string, number>()
   const rows: NodeLifecycleRow[] = []

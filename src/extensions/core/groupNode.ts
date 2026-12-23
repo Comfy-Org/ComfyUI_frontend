@@ -1,5 +1,5 @@
-import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
 
@@ -16,7 +16,7 @@ export type GroupNodeLink = [
   targetNodeIndex: number,
   targetSlot: number,
   sourceNodeId: SerializedNodeId,
-  type?: unknown
+  type?: unknown,
 ]
 type SlotLinks = Partial<Record<number, GroupNodeLink>>
 type GroupNodeData = Partial<
@@ -68,7 +68,7 @@ export class GroupNodeConfig {
   constructor(
     public name: string,
     public nodeData: GroupNodeWorkflowData,
-    private nodeDefs: Partial<Record<string, ComfyNodeDef>> = {}
+    private nodeDefs: Partial<Record<string, ComfyNodeDef>> = {},
   ) {
     this.nodeDef = {
       name,
@@ -80,7 +80,7 @@ export class GroupNodeConfig {
       output: [],
       output_name: [],
       output_is_list: [],
-      output_node: false
+      output_node: false,
     }
     for (const link of nodeData.links) {
       const [source, sourceSlot, target, targetSlot] = link
@@ -120,7 +120,7 @@ export class GroupNodeConfig {
         ...this.nodeDef,
         name: 'PrimitiveNode',
         input: { required: { value: [type, {}] } },
-        output: [type]
+        output: [type],
       })
       const value = parsed.success
         ? parsed.data.input?.required?.value
@@ -130,7 +130,7 @@ export class GroupNodeConfig {
           ...this.nodeDef,
           name: 'PrimitiveNode',
           input: { required: { value } },
-          output: parsed.success ? (parsed.data.output ?? []) : []
+          output: parsed.success ? (parsed.data.output ?? []) : [],
         }
         this.primitiveDefs[index] = def
         return def
@@ -151,7 +151,7 @@ export class GroupNodeConfig {
         input: { required: { [key]: [key, { forceInput: true }] } },
         output: [key],
         output_name: [''],
-        output_is_list: [false]
+        output_is_list: [false],
       }
     }
   }
@@ -159,7 +159,7 @@ export class GroupNodeConfig {
   processNode(
     node: GroupNodeData,
     seenInputs: Record<string, number>,
-    seenOutputs: Record<string, number>
+    seenOutputs: Record<string, number>,
   ) {
     const def = this.getNodeDef(node)
     if (!def) return
@@ -168,7 +168,7 @@ export class GroupNodeConfig {
       inputs,
       node,
       Object.keys(inputs),
-      seenInputs
+      seenInputs,
     )
     const index = node.index ?? -1
     const mapping = (this.oldToNewInputMap[index] = {})
@@ -178,7 +178,7 @@ export class GroupNodeConfig {
       slots,
       this.linksTo[index] ?? {},
       mapping,
-      seenInputs
+      seenInputs,
     )
     this.convertedToProcess.push(() =>
       this.processConvertedWidgets(
@@ -187,8 +187,8 @@ export class GroupNodeConfig {
         converted,
         this.linksTo[index] ?? {},
         mapping,
-        seenInputs
-      )
+        seenInputs,
+      ),
     )
     this.processNodeOutputs(node, seenOutputs, def)
   }
@@ -198,7 +198,7 @@ export class GroupNodeConfig {
     inputName: string,
     seenInputs: Record<string, number>,
     config: InputSpec,
-    extra?: Record<string, unknown>
+    extra?: Record<string, unknown>,
   ) {
     const customConfig =
       this.nodeData.config?.[node.index ?? -1]?.input?.[inputName]
@@ -216,7 +216,7 @@ export class GroupNodeConfig {
     if (inputName === 'seed' || inputName === 'noise_seed') {
       extra = {
         ...extra,
-        control_after_generate: `${prefix}control_after_generate`
+        control_after_generate: `${prefix}control_after_generate`,
       }
     }
     if (config[0] === 'IMAGEUPLOAD') {
@@ -227,7 +227,7 @@ export class GroupNodeConfig {
           : 'image'
       extra = {
         ...extra,
-        widget: this.oldToNewWidgetMap[node.index ?? -1]?.[widget] ?? 'image'
+        widget: this.oldToNewWidgetMap[node.index ?? -1]?.[widget] ?? 'image',
       }
     }
     const updated: InputSpec = [...config]
@@ -239,7 +239,7 @@ export class GroupNodeConfig {
     inputs: Record<string, InputSpec>,
     node: GroupNodeData,
     inputNames: string[],
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     const slots: string[] = []
     const converted = new Map<number, string>()
@@ -256,7 +256,7 @@ export class GroupNodeConfig {
               typeof input.widget === 'object' &&
               input.widget !== null &&
               'name' in input.widget &&
-              input.widget.name === inputName
+              input.widget.name === inputName,
           ) ?? -1
         if (index >= 0) {
           converted.set(index, inputName)
@@ -266,7 +266,7 @@ export class GroupNodeConfig {
             node,
             inputName,
             seenInputs,
-            spec
+            spec,
           )
           this.nodeDef.input.required[name] = config
           widgetMap[inputName] = name
@@ -280,7 +280,7 @@ export class GroupNodeConfig {
   private checkPrimitiveConnection(
     link: GroupNodeLink,
     inputName: string,
-    inputs: Record<string, InputSpec>
+    inputs: Record<string, InputSpec>,
   ) {
     const source = link[0]
     if (source === null) return
@@ -294,9 +294,9 @@ export class GroupNodeConfig {
       (isComboInputSpec(spec) || spec[0] === 'INT' || spec[0] === 'FLOAT')
         ? {
             control_after_generate: true,
-            control_prefix: widgetName.slice(0, -6)
+            control_prefix: widgetName.slice(0, -6),
           }
-        : {})
+        : {}),
     }
   }
 
@@ -306,7 +306,7 @@ export class GroupNodeConfig {
     slots: string[],
     linksTo: SlotLinks,
     inputMap: Record<string, number>,
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     for (const [index, inputName] of slots.entries()) {
       const namedIndex =
@@ -320,7 +320,7 @@ export class GroupNodeConfig {
         node,
         inputName,
         seenInputs,
-        inputs[inputName]
+        inputs[inputName],
       )
       if (customConfig?.visible === false) continue
       this.nodeDef.input.required[name] = config
@@ -334,7 +334,7 @@ export class GroupNodeConfig {
     converted: Map<number, string>,
     linksTo: SlotLinks,
     inputMap: Record<string, number>,
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     for (const [index, inputName] of [...converted].sort(([a], [b]) => a - b)) {
       const link = linksTo[index]
@@ -347,7 +347,7 @@ export class GroupNodeConfig {
         inputName,
         seenInputs,
         inputs[inputName],
-        { defaultInput: true }
+        { defaultInput: true },
       )
       this.nodeDef.input.required[name] = config
       this.newToOldWidgetMap[name] = { node, inputName }
@@ -359,7 +359,7 @@ export class GroupNodeConfig {
   processNodeOutputs(
     node: GroupNodeData,
     seenOutputs: Record<string, number>,
-    def: ComfyNodeDef
+    def: ComfyNodeDef,
   ) {
     const index = node.index ?? -1
     const mapping: Record<number, number> = (this.oldToNewOutputMap[index] = {})
@@ -374,7 +374,7 @@ export class GroupNodeConfig {
       this.nodeDef.output.push(type)
       this.nodeDef.output_is_list.push(def.output_is_list?.[slot] ?? false)
       const outputLabel = node.outputs?.find(
-        (output) => output.name === def.output_name?.[slot]
+        (output) => output.name === def.output_name?.[slot],
       )?.label
       const label =
         custom?.name ??

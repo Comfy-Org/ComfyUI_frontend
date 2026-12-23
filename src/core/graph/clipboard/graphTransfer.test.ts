@@ -1,12 +1,12 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { insertItems } from './graphTransfer'
@@ -33,7 +33,7 @@ describe('insertItems legacy group detection', () => {
     outer.definitions = { subgraphs: [inner] }
 
     expect(
-      insertItems(canvas, { subgraphs: [outer] }, { finalizeNode })
+      insertItems(canvas, { subgraphs: [outer] }, { finalizeNode }),
     ).toBeUndefined()
 
     expect(graph.serialize()).toEqual(before)
@@ -42,7 +42,7 @@ describe('insertItems legacy group detection', () => {
     expect(finalizeNode).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'graph',
-      errorType: 'failure_pasting_legacy_group'
+      errorType: 'failure_pasting_legacy_group',
     })
   })
 
@@ -68,12 +68,12 @@ describe('insertItems legacy group detection', () => {
   it.for([
     {
       type: 'workflow>Registered legacy group',
-      registeredType: 'workflow>Registered legacy group'
+      registeredType: 'workflow>Registered legacy group',
     },
     {
       type: 'workflow/Unavailable legacy group',
-      registeredType: 'workflow/Export'
-    }
+      registeredType: 'workflow/Export',
+    },
   ])('refuses $type before changing the graph', ({ type, registeredType }) => {
     LiteGraph.registerNodeType(registeredType, class extends LGraphNode {})
     const graph = new LGraph()
@@ -92,10 +92,10 @@ describe('insertItems legacy group detection', () => {
     expect([...canvas.selectedItems]).toEqual([retained])
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'graph',
-      errorType: 'failure_pasting_legacy_group'
+      errorType: 'failure_pasting_legacy_group',
     })
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'warning' })
+      expect.objectContaining({ kind: 'warning' }),
     ])
   })
 })

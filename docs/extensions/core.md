@@ -139,7 +139,7 @@ app.registerExtension({
 
   async beforeRegisterNodeDef(nodeType, nodeData, app) {
     // Implementation
-  }
+  },
 
   // Other hooks as needed
 })
@@ -382,7 +382,7 @@ app.registerExtension({
       onNodeAdded?.call(this, node)
       trackNode(node)
     }
-  }
+  },
 })
 ```
 
@@ -402,7 +402,7 @@ app.registerExtension({
       onNodeAdded?.call(this, node)
       trackNode(node)
     }
-  }
+  },
 })
 ```
 

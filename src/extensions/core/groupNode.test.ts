@@ -1,7 +1,7 @@
-import { assert, describe, expect, it } from 'vitest'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { InputSpec } from '@comfyorg/object-info-parser'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { assert, describe, expect, it } from 'vitest'
 
 import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -16,7 +16,7 @@ describe('legacy group schema mapping', () => {
       inputName: 'choice',
       values: ['first'],
       expectedValues: { choice: 'first' },
-      expectedOptions: { options: [{ key: 'first', inputs: {} }] }
+      expectedOptions: { options: [{ key: 'first', inputs: {} }] },
     },
     {
       type: 'INT',
@@ -25,9 +25,9 @@ describe('legacy group schema mapping', () => {
       expectedValues: { seed: 987, control_after_generate: 'fixed' },
       expectedOptions: {
         options: [{ key: 'first', inputs: {} }],
-        control_after_generate: 'control_after_generate'
-      }
-    }
+        control_after_generate: 'control_after_generate',
+      },
+    },
   ])(
     'migrates $type store definitions without changing custom input options',
     ({ type, inputName, values, expectedValues, expectedOptions }) => {
@@ -42,11 +42,11 @@ describe('legacy group schema mapping', () => {
           output_node: false,
           input: {
             required: {
-              [inputName]: [type, { options: [{ key: 'first', inputs: {} }] }]
-            }
+              [inputName]: [type, { options: [{ key: 'first', inputs: {} }] }],
+            },
           },
-          output: []
-        })
+          output: [],
+        }),
       )
       const stored =
         store.nodeDefsByName.CustomOptions.input.required?.[inputName]
@@ -62,7 +62,7 @@ describe('legacy group schema mapping', () => {
         properties: {},
         inputs: [],
         outputs: [],
-        widgets_values: values
+        widgets_values: values,
       }
       const result = migrateLegacyGroups(
         {
@@ -70,32 +70,32 @@ describe('legacy group schema mapping', () => {
           last_node_id: 1,
           last_link_id: 0,
           nodes: [
-            { ...member, type: 'workflow>Custom', widgets_values: values }
+            { ...member, type: 'workflow>Custom', widgets_values: values },
           ],
           links: [],
-          extra: { groupNodes: { Custom: { nodes: [member], links: [] } } }
+          extra: { groupNodes: { Custom: { nodes: [member], links: [] } } },
         },
-        store.nodeDefsByName
+        store.nodeDefsByName,
       )
       assert(result.kind === 'converted', JSON.stringify(result))
       const definitions = zComfyWorkflow.shape.definitions
         .unwrap()
         .parse(result.workflow.definitions)
       expect(definitions.subgraphs[0].nodes[0].widgets_values_named).toEqual(
-        expectedValues
+        expectedValues,
       )
       const parsed = zComfyNodeDef.parse(store.nodeDefsByName.CustomOptions)
       const config = new GroupNodeConfig(
         'Custom',
         { nodes: [{ type: 'CustomOptions' }], links: [] },
-        { CustomOptions: parsed }
+        { CustomOptions: parsed },
       )
       expect(config.build().input.required[inputName]).toEqual([
         type,
-        expectedOptions
+        expectedOptions,
       ])
       expect(stored[1]).toEqual({ options: [{ key: 'first', inputs: {} }] })
-    }
+    },
   )
 
   it('indexes internal fan-out and external visibility without treating outside links as internal', () => {
@@ -104,7 +104,7 @@ describe('legacy group schema mapping', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [],
       links: [a, b, [null, 1, 4, 0, 4, 'CLIP']],
-      external: [[1, 1, 'CLIP']]
+      external: [[1, 1, 'CLIP']],
     })
     expect(config.linksFrom).toEqual({ 1: { 1: [a, b] } })
     expect(config.linksTo).toEqual({ 2: { 0: a }, 3: { 0: b } })
@@ -121,13 +121,13 @@ describe('legacy group schema mapping', () => {
         inputs: [
           { name: 'seed', type: 'INT', link: null },
           { name: 'model', type: 'MODEL', link: null },
-          { name: 'latent_image', type: 'LATENT', link: null }
-        ]
+          { name: 'latent_image', type: 'LATENT', link: null },
+        ],
       },
       ['model', 'latent_image'],
       { 1: [1, 0, 0, 1, 2, 'MODEL'] },
       mapping,
-      {}
+      {},
     )
     expect(mapping).toEqual({ latent_image: 0 })
   })
@@ -140,19 +140,19 @@ describe('legacy group schema mapping', () => {
       {
         index: 0,
         type: 'Reroute',
-        inputs: [{ name: '', type: '*', link: null }]
+        inputs: [{ name: '', type: '*', link: null }],
       },
       ['MODEL'],
       { 0: [1, 0, 0, 0, 2, 'MODEL'] },
       mapping,
-      {}
+      {},
     )
     expect(mapping).toEqual({})
   })
 
   it.for([
     [['euler', 'ddim'], { forceInput: true }],
-    ['COMBO', { options: ['euler', 'ddim'], forceInput: true }]
+    ['COMBO', { options: ['euler', 'ddim'], forceInput: true }],
   ] satisfies InputSpec[])(
     'keeps a forceInput combo as a socket %j',
     (spec) => {
@@ -160,15 +160,15 @@ describe('legacy group schema mapping', () => {
       const result = config.processWidgetInputs(
         {
           sampler_name: spec,
-          steps: ['INT', {}]
+          steps: ['INT', {}],
         },
         { index: 0 },
         ['sampler_name', 'steps'],
-        {}
+        {},
       )
       expect(result.slots).toEqual(['sampler_name'])
       expect(result.converted.size).toBe(0)
-    }
+    },
   )
 
   it('orders converted widgets numerically and resolves their original slot indices', () => {
@@ -177,7 +177,7 @@ describe('legacy group schema mapping', () => {
     const inputs: Record<string, InputSpec> = {
       seed: ['INT', {}],
       steps: ['INT', {}],
-      cfg: ['FLOAT', {}]
+      cfg: ['FLOAT', {}],
     }
     config.processConvertedWidgets(
       inputs,
@@ -185,11 +185,11 @@ describe('legacy group schema mapping', () => {
       new Map([
         [10, 'cfg'],
         [2, 'steps'],
-        [1, 'seed']
+        [1, 'seed'],
       ]),
       { 2: [1, 0, 0, 2, 2, 'INT'] },
       mapping,
-      {}
+      {},
     )
     expect(mapping).toEqual({ seed: 0, cfg: 1 })
   })

@@ -6,13 +6,13 @@ import {
   formatShortMonthDay,
   isToday,
   isYesterday,
-  parseIsoDateSafe
+  parseIsoDateSafe,
 } from './dateTimeUtil'
 
 const isoFractionalSecondsPattern = /\.(\d+)(?=Z|[+-]\d{2}:?\d{2}|$)/
 
 function withStrictMillisecondParser<T>(
-  run: (normalizedValues: string[]) => T
+  run: (normalizedValues: string[]) => T,
 ): T {
   const RealDate = Date
   const normalizedValues: string[] = []
@@ -106,15 +106,15 @@ describe('parseIsoDateSafe', () => {
   it('normalizes 1- and 2-digit fractionals for strict parsers', () => {
     withStrictMillisecondParser((normalizedValues) => {
       expect(parseIsoDateSafe('2026-04-18T10:04:55.6Z')?.toISOString()).toBe(
-        '2026-04-18T10:04:55.600Z'
+        '2026-04-18T10:04:55.600Z',
       )
       expect(parseIsoDateSafe('2026-04-18T10:04:55.65Z')?.toISOString()).toBe(
-        '2026-04-18T10:04:55.650Z'
+        '2026-04-18T10:04:55.650Z',
       )
 
       expect(normalizedValues).toEqual([
         '2026-04-18T10:04:55.600Z',
-        '2026-04-18T10:04:55.650Z'
+        '2026-04-18T10:04:55.650Z',
       ])
     })
   })
@@ -211,7 +211,7 @@ describe('formatClockTime', () => {
     vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(
       function (locales, options) {
         return new RealDateTimeFormat(locales ?? systemLocale, options)
-      }
+      },
     )
     const ts = new Date(2024, 5, 15, 14, 5, 6).getTime()
 

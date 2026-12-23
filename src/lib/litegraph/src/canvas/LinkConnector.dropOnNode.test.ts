@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphNode,
   LinkConnector,
   LiteGraph,
-  ToInputRenderLink
+  ToInputRenderLink,
 } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
@@ -55,7 +56,7 @@ describe('LinkConnector dropping onto a node', () => {
 
     connector.state.connectingTo = 'input'
     connector.renderLinks.push(
-      new ToInputRenderLink(graph, source, source.outputs[0])
+      new ToInputRenderLink(graph, source, source.outputs[0]),
     )
   })
 
