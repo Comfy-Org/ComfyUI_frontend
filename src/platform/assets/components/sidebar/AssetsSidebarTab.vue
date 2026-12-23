@@ -220,6 +220,7 @@ import {
   assetToResultItem,
   isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
+import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
@@ -666,13 +667,27 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+async function loadWholeJobs(assets: AssetItem[]) {
+  if (!flags.assetsEnabled) return assets
+  const loaded = await loadRestOfJobs(currentAssets.value, assets)
+  if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
+  return loaded
+}
+
+async function deleteCard(asset: AssetItem) {
+  const [whole] = (await loadWholeJobs([asset])) ?? []
+  if (whole && (await deleteAssets(whole))) await refreshAssets()
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAssetsWithOutcome(asset)
+    const [whole] = (await loadWholeJobs([asset])) ?? []
+    if (!whole) return
+    const outcome = await deleteAssetsWithOutcome(whole)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
@@ -816,7 +831,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteAssets(current)) await refreshAssets()
+          await deleteCard(current)
         },
       },
     ]
@@ -830,7 +845,8 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteAssets(assets)) {
+  const whole = await loadWholeJobs(assets)
+  if (whole && (await deleteAssets(whole))) {
     clearSelection()
   }
 }
