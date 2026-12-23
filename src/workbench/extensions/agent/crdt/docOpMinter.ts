@@ -165,6 +165,11 @@ export interface DocOpMinterDeps {
   docInteriorInputNames?(
     address: InteriorNodeAddress,
   ): readonly (string | undefined)[] | null
+  /** Whether the bound document feeds that interior input slot from the definition's input node. */
+  docFeedsInteriorInputFromIo?(
+    address: InteriorNodeAddress,
+    targetSlot: number,
+  ): boolean
   /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
   boundDoc?(): { identity: object; caughtUp: boolean } | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
@@ -2051,15 +2056,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       sourcePending: isPending(source),
       targetPending: isPending(target.node),
     }
-    if (isInFlight(target.node)) return { ...route, toSlot: target.liveSlot }
-    const docNames = deps.docInteriorInputNames?.({
+    const address = {
       hostId: host.id,
       definitionId: graph.id,
       interiorNodeId: target.nodeId,
-    })
-    if (!docNames) return null
-    const toSlot = documentInputIndex(docNames, target.input, target.liveSlot)
-    return toSlot === undefined ? null : { ...route, toSlot }
+    }
+    const docNames = deps.docInteriorInputNames?.(address)
+    const toSlot = isInFlight(target.node)
+      ? target.liveSlot
+      : docNames
+        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        : undefined
+    if (toSlot === undefined) return null
+    if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
+      return null
+    return { ...route, toSlot }
   }
 
   function cancelQueuedInteriorConnect(graph: LGraph, link: LLink): boolean {
