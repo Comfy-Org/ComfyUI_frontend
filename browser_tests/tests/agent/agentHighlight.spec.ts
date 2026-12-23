@@ -151,6 +151,42 @@ async function expectOutlineOn(page: Page, nodeId: string): Promise<void> {
   await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
 }
 
+async function moveNodeTo(
+  page: Page,
+  nodeId: string,
+  target: { x: number; y: number },
+): Promise<void> {
+  await page.evaluate(
+    ({ nodeId, target }) => {
+      const { canvas } = window.app!
+      const node = canvas.graph!.nodes.find(({ id }) => String(id) === nodeId)!
+      const element = canvas.canvas.getBoundingClientRect()
+      canvas.ds.scale = 1
+      canvas.ds.offset[0] = target.x - element.left - node.boundingRect[0]
+      canvas.ds.offset[1] = target.y - element.top - node.boundingRect[1]
+      canvas.setDirty(true, true)
+    },
+    { nodeId, target },
+  )
+  await expect.poll(() => outlineMisfit(page, nodeId)).toBeLessThan(1)
+}
+
+async function trackCursorRight(page: Page): Promise<() => Promise<number>> {
+  const furthest = await page.evaluateHandle(() => {
+    const seen = { x: 0 }
+    const look = () => {
+      const pointer = document.querySelector(
+        '[data-testid="agent-cursor-pointer"]',
+      )
+      seen.x = Math.max(seen.x, pointer?.getBoundingClientRect().x ?? 0)
+      requestAnimationFrame(look)
+    }
+    look()
+    return seen
+  })
+  return () => furthest.evaluate(({ x }) => x)
+}
+
 function cameraOf(page: Page) {
   return page.evaluate(() => {
     const { ds } = window.app!.canvas
@@ -175,11 +211,14 @@ test.describe(
         socket.send(addSourceNode(host, IN_VIEW))
 
         await expectOutlineOn(page, SOURCE_ID)
+        await expect(page.getByTestId('agent-cursor')).toHaveText('Comfy Agent')
         await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
       })
     }
 
-    test('outlines every node of one update', async ({ page }) => {
+    test('outlines every node of one update, with a single cursor', async ({
+      page,
+    }) => {
       const { host, socket } = await openWorkflow(page)
 
       socket.send(
@@ -195,7 +234,39 @@ test.describe(
       await expect(page.getByTestId('agent-highlight-outline')).toHaveCount(2)
       await expectOutlineOn(page, HOST_ID)
       await expectOutlineOn(page, SOURCE_ID)
+      await expect(page.getByTestId('agent-cursor')).toHaveCount(1)
       await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
+    })
+
+    test('the cursor stays beside the minimap with its node, and hides once the node is behind it', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+      socket.send(addSourceNode(host, IN_VIEW))
+      await expectOutlineOn(page, SOURCE_ID)
+      const minimap = (await page
+        .getByTestId('minimap-container')
+        .boundingBox())!
+      const pointer = page.getByTestId('agent-cursor-pointer')
+
+      await moveNodeTo(page, SOURCE_ID, {
+        x: minimap.x - 80,
+        y: minimap.y + 20,
+      })
+      await expect(pointer).toBeVisible()
+      const tip = (await pointer.boundingBox())!
+      const label = (await page
+        .getByTestId('agent-cursor-label')
+        .boundingBox())!
+      expect(tip.x).toBeGreaterThan(minimap.x - 80)
+      expect(tip.x + tip.width).toBeLessThanOrEqual(minimap.x)
+      expect(label.x + label.width).toBeLessThanOrEqual(minimap.x)
+
+      await moveNodeTo(page, SOURCE_ID, {
+        x: minimap.x + 20,
+        y: minimap.y + 40,
+      })
+      await expect(pointer).toHaveCount(0)
     })
 
     test('marks the subgraph node, then the edited node once inside it', async ({
@@ -240,6 +311,27 @@ test.describe(
       await expectOutlineOn(page, SOURCE_ID)
     })
 
+    test('the cursor leaves past the edge toward an edit off screen, then comes back', async ({
+      page,
+    }) => {
+      const { host, socket } = await openWorkflow(page)
+      socket.send(editInteriorText(host, 'a lighthouse at dawn'))
+      const cursor = page.getByTestId('agent-cursor-pointer')
+      await expect(cursor).toBeVisible()
+      const canvas = (await page.locator('.graph-canvas-panel').boundingBox())!
+      const furthestRight = await trackCursorRight(page)
+
+      socket.send(addSourceNode(host, OFF_SCREEN))
+
+      await expect(cursor).toHaveCount(0)
+      await expect(page.getByTestId('agent-edits-banner')).toBeVisible()
+      expect(await furthestRight()).toBeGreaterThan(canvas.x + canvas.width)
+
+      socket.send(editInteriorText(host, 'a lighthouse at dusk'))
+      await expect(cursor).toBeVisible()
+      await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
+    })
+
     test('View leaves the subgraph for an edit made outside it', async ({
       page,
     }) => {
@@ -277,6 +369,7 @@ test.describe(
         new VueNodeHelpers(page).getNodeLocator(HOST_ID),
       ).toHaveCount(0)
       await expect(page.getByTestId('agent-highlight-outline')).toHaveCount(0)
+      await expect(page.getByTestId('agent-cursor')).toHaveCount(0)
     })
 
     test('sums up a turn that only deletes nodes, not counting one it added itself', async ({
@@ -317,6 +410,7 @@ test.describe(
       await new AgentPanel(page).newChatButton.click()
 
       await expect(page.getByTestId('agent-highlight-outline')).toHaveCount(0)
+      await expect(page.getByTestId('agent-cursor')).toHaveCount(0)
       await expect(
         new VueNodeHelpers(page).getNodeLocator(SOURCE_ID),
       ).toBeVisible()

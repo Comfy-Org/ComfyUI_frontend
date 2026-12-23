@@ -15,12 +15,16 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 
+import type { CursorNode, CursorView } from './agentCursorTrip'
+import { createAgentCursor } from './agentCursorTrip'
 import type { Point, ScreenRect } from './agentEditGeometry'
 import {
+  areasAround,
   framingFor,
   insideChrome,
   isInView,
   isOutlineVisible,
+  seatOn,
   toScreenPoint,
   toScreenRect,
 } from './agentEditGeometry'
@@ -62,10 +66,13 @@ export interface EditsBanner {
 
 interface HighlightView {
   highlight: {
+    agent: AgentEditRun['agent']
     origin: Point
     outlines: NodeOutline[]
     outlineScale: number
     outlineStretch: number
+    cursor: CursorView | null
+    openAreas: ScreenRect[]
   } | null
   banner: EditsBanner | null
 }
@@ -85,11 +92,17 @@ export function useAgentHighlight() {
     return rootGraph ? store.runIn(toRootGraphId(rootGraph.id)) : null
   })
 
-  let chrome: { measuredAt: number; visible: ScreenRect } | null = null
+  let chrome: {
+    measuredAt: number
+    uncoveredCanvas: ScreenRect
+    visible: ScreenRect
+    openAreas: ScreenRect[]
+  } | null = null
   let lastCamera = ''
   let outOfSight: OutOfSight | null = null
   let outlineScale = 0
   let latestUpdateSeen: AgentEditRun['latestNodes'] | null = null
+  const cursor = createAgentCursor()
   const viewSettling = useTimeoutFn(
     () => {
       chrome = null
@@ -155,11 +168,17 @@ export function useAgentHighlight() {
 
   function measureChrome(canvas: LGraphCanvas) {
     const now = performance.now()
-    if (!chrome || now - chrome.measuredAt > CHROME_MAX_AGE_MS)
-      chrome = {
-        measuredAt: now,
-        visible: insideChrome(uncoveredViewport(canvas)),
-      }
+    if (chrome && now - chrome.measuredAt <= CHROME_MAX_AGE_MS) return chrome
+    const viewport = uncoveredViewport(canvas)
+    const [x, y, width, height] = viewport
+    const visible = insideChrome(viewport)
+    const openAreas = areasAround(visible, minimapRect(canvas))
+    chrome = {
+      measuredAt: now,
+      uncoveredCanvas: { x, y, width, height },
+      visible,
+      openAreas,
+    }
     return chrome
   }
 
@@ -180,6 +199,7 @@ export function useAgentHighlight() {
     const graph = canvasStore.currentGraph
     const run = shownRun.value
     if (!canvas || !graph || !run || canvas.graph !== graph) {
+      cursor.clear()
       clearOutOfSight()
       outlineScale = 0
       return NOTHING_SHOWN
@@ -218,7 +238,7 @@ export function useAgentHighlight() {
     const edits = locateLatest(canvas, graph, run)
     trackOutOfSight(edits, run)
     return {
-      highlight: workingHighlight(canvas, edits),
+      highlight: workingHighlight(canvas, graph, run, edits),
       banner: outOfSight && {
         agent: run.agent,
         status: outOfSight,
@@ -229,26 +249,49 @@ export function useAgentHighlight() {
 
   function workingHighlight(
     canvas: LGraphCanvas,
+    graph: LGraph,
+    run: AgentEditRun,
     edits: LocatedEdit[],
   ): HighlightView['highlight'] {
-    const outlines = shownOutlines(canvas, edits.filter(isDrawn))
-    if (outlines.length === 0) return null
+    const drawn = edits.filter(isDrawn)
+    const inView = drawn.filter(({ place }) => place === 'inView')
+    const { uncoveredCanvas, openAreas } = measureChrome(canvas)
+    const cursorView = cursor.advance({
+      now: performance.now(),
+      graph,
+      camera: canvas.ds,
+      update: run.latestNodes,
+      nodes: inView.flatMap((edit) =>
+        withSeatClearOfMinimap(edit, canvas, openAreas),
+      ),
+      awayNode: inView.length === 0 ? (drawn.at(-1)?.rect ?? null) : null,
+      uncoveredCanvas,
+      isWaitingForDraw: edits.some(isWaitingForDraw),
+      isViewMoving: viewSettling.isPending.value,
+      animates: animates(),
+    })
+    const outlines = shownOutlines(canvas, drawn, cursorView)
+    if (outlines.length === 0 && !cursorView?.tip) return null
     layOutOutlinesUnlessZooming(canvas.ds.scale)
     return {
+      agent: run.agent,
       origin: toScreenPoint(canvas.ds, { x: 0, y: 0 }),
       outlines,
       outlineScale,
       outlineStretch: canvas.ds.scale / outlineScale,
+      cursor: cursorView,
+      openAreas,
     }
   }
 
   function shownOutlines(
     canvas: LGraphCanvas,
     drawn: DrawnEdit[],
+    cursorView: CursorView | null,
   ): NodeOutline[] {
     const [width, height] = canvas.ds.getViewportSize()
     const area = { x: 0, y: 0, width, height }
-    const kept = new Set<NodeId>()
+    const kept = new Set(cursorView?.reached)
     if (viewSettling.isPending.value)
       view.value.highlight?.outlines.forEach(({ nodeId }) => kept.add(nodeId))
     return drawn
@@ -256,6 +299,17 @@ export function useAgentHighlight() {
         ({ nodeId, rect }) => kept.has(nodeId) || isOutlineVisible(rect, area),
       )
       .map(({ nodeId, bounds }) => ({ nodeId, bounds }))
+  }
+
+  function withSeatClearOfMinimap(
+    { nodeId, rect }: DrawnEdit,
+    canvas: LGraphCanvas,
+    openAreas: ScreenRect[],
+  ): CursorNode[] {
+    const seat = seatOn(rect, canvas.ds.scale, openAreas, {
+      hasCursor: cursor.isAt(nodeId),
+    })
+    return seat ? [{ nodeId, rect, seat }] : []
   }
 
   function locateLatest(
@@ -284,7 +338,11 @@ export function useAgentHighlight() {
       return { nodeId, place: 'inView', bounds: null, rect: null }
     const rect = toScreenRect(canvas.ds, node.boundingRect)
     const { visible } = measureChrome(canvas)
-    const place = isInView(rect, visible) ? 'inView' : 'offScreen'
+    const place = isInView(rect, visible, {
+      hasCursor: cursor.isAt(nodeId),
+    })
+      ? 'inView'
+      : 'offScreen'
     const [x, y, width, height] = node.boundingRect
     return { nodeId, place, bounds: [x, y, width, height], rect }
   }
@@ -381,8 +439,26 @@ function uncoveredViewport(canvas: LGraphCanvas): ReadOnlyRect {
   return [left, y, Math.max(0, right - left), Math.max(0, bottom - y)]
 }
 
+function minimapRect(canvas: LGraphCanvas): ScreenRect | null {
+  const minimap = document
+    .querySelector('[data-testid="minimap-container"]')
+    ?.getBoundingClientRect()
+  if (!minimap?.width) return null
+  const element = canvas.canvas.getBoundingClientRect()
+  return {
+    x: minimap.x - element.x,
+    y: minimap.y - element.y,
+    width: minimap.width,
+    height: minimap.height,
+  }
+}
+
 function isDrawn(edit: LocatedEdit): edit is DrawnEdit {
   return edit.nodeId !== null && edit.rect !== null
+}
+
+function isWaitingForDraw(edit: LocatedEdit): boolean {
+  return edit.place === 'inView' && !isDrawn(edit)
 }
 
 function startOnce({ isPending, start }: ReturnType<typeof useTimeoutFn>) {

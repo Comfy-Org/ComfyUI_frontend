@@ -14,7 +14,21 @@
         :origin="view.highlight.origin"
         :scale="view.highlight.outlineScale"
         :stretch="view.highlight.outlineStretch"
+        :glow-id-of
       />
+      <Transition
+        :css="animates()"
+        leave-active-class="transition-opacity duration-150 ease-out"
+        leave-to-class="opacity-0"
+      >
+        <AgentCursor
+          v-if="view.highlight.cursor?.tip"
+          :agent="view.highlight.agent"
+          :tip="view.highlight.cursor.tip"
+          :crossing="view.highlight.cursor.crossing"
+          :areas="view.highlight.openAreas"
+        />
+      </Transition>
     </div>
   </Transition>
 
@@ -41,9 +55,11 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AgentCursor from './AgentCursor.vue'
 import AgentEditsBanner from './AgentEditsBanner.vue'
 import AgentNodeOutlines from './AgentNodeOutlines.vue'
 import { useAgentHighlight } from './useAgentHighlight'
@@ -84,4 +100,9 @@ function announceEachMessageOnce(): void {
 watch([title, hasRun, workingAgent], announceEachMessageOnce, {
   immediate: true,
 })
+
+function glowIdOf(nodeId: NodeId): number | undefined {
+  const cursor = view.value.highlight?.cursor
+  return animates() && cursor?.reached.has(nodeId) ? cursor.tripId : undefined
+}
 </script>
