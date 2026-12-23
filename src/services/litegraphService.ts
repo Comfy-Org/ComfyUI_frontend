@@ -33,6 +33,8 @@ import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
+import { previewDisplayChoices } from '@/composables/node/previewDisplayChoices'
+import { drawSubgraphActivityPreview } from '@/composables/node/subgraphActivityPreview'
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
 import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
@@ -45,10 +47,7 @@ import {
   convertOutputsToNamedLinks,
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import {
-  addWidgetPromotionOptions,
-  isPreviewPseudoWidget,
-} from '@/core/graph/subgraph/promotionUtils'
+import { addWidgetPromotionOptions } from '@/core/graph/subgraph/promotionUtils'
 import {
   applyDynamicInputs,
   bindPromotedDynamicInput,
@@ -100,14 +99,8 @@ import {
   pasteFromClipspace,
 } from '@/scripts/clipspace'
 import { useDialogService } from '@/services/dialogService'
-import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { isBlueprintType } from '@/utils/blueprintUtils'
@@ -328,31 +321,6 @@ export const useLitegraphService = () => {
   const widgetStore = useWidgetStore()
   const canvasStore = useCanvasStore()
   const { toggleSelectedNodesMode } = useSelectedLiteGraphItems()
-  const subgraphPseudoWidgetCache = new WeakMap<
-    SubgraphNode,
-    SubgraphPseudoWidgetCache<LGraphNode, IBaseWidget>
-  >()
-
-  function invalidateSubgraphPseudoWidgetCache(node: SubgraphNode) {
-    subgraphPseudoWidgetCache.delete(node)
-  }
-
-  function getPseudoWidgetPreviewTargets(node: SubgraphNode): LGraphNode[] {
-    const hostLocator = getPreviewExposureHostLocator(node)
-    if (!hostLocator) return []
-    const promotions = usePreviewExposureStore().getExposuresAsPromotionShape(
-      node.rootGraph.id,
-      hostLocator,
-    )
-    const resolved = resolveSubgraphPseudoWidgetCache({
-      cache: subgraphPseudoWidgetCache.get(node) ?? null,
-      promotions,
-      getNodeById: (nodeId) => node.subgraph.getNodeById(nodeId) ?? undefined,
-      isPreviewPseudoWidget,
-    })
-    subgraphPseudoWidgetCache.set(node, resolved.cache)
-    return resolved.nodes
-  }
 
   /**
    * @internal The node definition name used to resolve the node's i18n text.
@@ -648,22 +616,6 @@ export const useLitegraphService = () => {
           controller,
         )
 
-        ownedSubgraph.events.addEventListener(
-          'widget-promoted',
-          () => {
-            invalidateSubgraphPseudoWidgetCache(this)
-          },
-          { signal: controller.signal },
-        )
-
-        ownedSubgraph.events.addEventListener(
-          'widget-demoted',
-          () => {
-            invalidateSubgraphPseudoWidgetCache(this)
-          },
-          { signal: controller.signal },
-        )
-
         setupStrokeStyles(this)
         addInputs(this, registration.nodeDef.inputs)
         addOutputs(this, registration.nodeDef.outputs)
@@ -887,6 +839,12 @@ export const useLitegraphService = () => {
           })
         }
       }
+      options.push(
+        ...previewDisplayChoices(this).map(({ label, choose }) => ({
+          content: label,
+          callback: choose,
+        })),
+      )
       if (this instanceof SubgraphNode) {
         options.unshift(
           {
@@ -924,8 +882,13 @@ export const useLitegraphService = () => {
     const nodeOutputStore = useNodeOutputStore()
     const { showAnimatedPreview, removeAnimatedPreview } =
       useNodeAnimatedImage()
-    const { showCanvasImagePreview, removeCanvasImagePreview } =
-      useNodeCanvasImagePreview()
+    const {
+      showCanvasImagePreview,
+      removeCanvasImagePreview,
+      applyPreviewDisplay,
+    } = useNodeCanvasImagePreview()
+
+    if (!applyPreviewDisplay(this)) return
 
     const output = nodeOutputStore.getNodeOutputs(this)
     const preview = nodeOutputStore.getNodePreviews(this)
@@ -966,17 +929,9 @@ export const useLitegraphService = () => {
         'node.setSizeForImage is deprecated. Now it has no effect. Please remove the call to it.',
       )
     }
-    node.prototype.onDrawBackground = function () {
+    node.prototype.onDrawBackground = function (ctx) {
       updatePreviews(this)
-
-      if (this instanceof SubgraphNode) {
-        const parentGraph = this.graph
-        for (const interiorNode of getPseudoWidgetPreviewTargets(this)) {
-          updatePreviews(interiorNode, () => {
-            parentGraph?.setDirtyCanvas(true)
-          })
-        }
-      }
+      if (this.isSubgraphNode()) drawSubgraphActivityPreview(this, ctx)
     }
   }
 

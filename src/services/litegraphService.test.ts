@@ -11,6 +11,7 @@ import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parse
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
   ExportedSubgraph,
@@ -1153,6 +1154,32 @@ describe('canvas image context menu', () => {
       )
     },
   )
+  it('offers the preview display choices in the canvas menu', async () => {
+    const nodeName = 'TestPreviewDisplayMenu'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({ name: nodeName }),
+    )
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    node.widgets ??= []
+    node.widgets.push({
+      name: CANVAS_IMAGE_PREVIEW_WIDGET,
+      type: 'custom',
+      value: undefined,
+      options: {},
+      y: 0,
+    })
+    const options: (IContextMenuValue | null)[] = []
+
+    node.getExtraMenuOptions?.(app.canvas, options)
+
+    expect(
+      options
+        .map((option) => option?.content)
+        .filter((content) => content?.includes('Preview')),
+    ).toEqual(['Show Preview Zone', 'Hide Preview'])
+  })
 })
 
 describe('canvas Copy Image action', () => {

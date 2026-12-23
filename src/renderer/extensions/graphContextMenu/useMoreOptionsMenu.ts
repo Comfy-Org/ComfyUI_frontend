@@ -140,6 +140,7 @@ export function useMoreOptionsMenu() {
   const {
     getImageMenuOptions,
     getPreviewResolutionOption,
+    getPreviewDisplayOptions,
     getHowItWasMadeOption,
   } = useImageMenuOptions()
   const { hasMultipleOutputs } = useNodeOutputsExport()
@@ -343,6 +344,11 @@ export function useMoreOptionsMenu() {
       ? getHowItWasMadeOption(selectedNodes.value[0])
       : undefined
     if (howItWasMadeOption) options.push(howItWasMadeOption)
+    if (isSingleNode.value && node) {
+      const previewDisplayOptions = getPreviewDisplayOptions(node)
+      if (previewDisplayOptions.length)
+        options.push(...previewDisplayOptions, { type: 'divider' })
+    }
     const widgetName = invocationContext.value?.widgetName
     const widget = node?.widgets?.find((w) => w.name === widgetName)
     if (node && widget) {

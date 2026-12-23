@@ -8,7 +8,6 @@ import { addBreadcrumb } from '@sentry/vue'
 import cloneDeep from 'es-toolkit/compat/cloneDeep'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   CANVAS_IMAGE_PREVIEW_WIDGET,
   isMediaPreviewWidgetName,
@@ -28,13 +27,13 @@ import {
   useCanvasStore,
 } from '@/renderer/core/canvas/canvasStore'
 import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { canHavePreview } from '@/systems/nodePreviewSystem'
 
 type PartialNode = Pick<LGraphNode, 'title' | 'id' | 'type'>
 type RuntimeWidget = Omit<IBaseWidget, 'options'> &
@@ -591,14 +590,6 @@ export function isRecommendedWidget([node, widget]: WidgetItem) {
   )
 }
 
-function hasMediaPreview(node: LGraphNode): boolean {
-  return (
-    supportsVirtualCanvasImagePreview(node) ||
-    !!node.widgets?.some((widget) => isMediaPreviewWidgetName(widget.name)) ||
-    !!useNodeOutputStore().getNodeOutputs(node)?.images?.length
-  )
-}
-
 function mediaPreviewWidget(node: LGraphNode): IBaseWidget {
   return (
     node.widgets?.find(
@@ -619,9 +610,7 @@ export function getPromotableWidgets(node: LGraphNode): IBaseWidget[] {
   const widgets = (node.widgets ?? []).filter(
     (widget) => !isMediaPreviewWidgetName(widget.name),
   )
-  return hasMediaPreview(node)
-    ? [...widgets, mediaPreviewWidget(node)]
-    : widgets
+  return canHavePreview(node) ? [...widgets, mediaPreviewWidget(node)] : widgets
 }
 
 function nodeWidgets(n: LGraphNode): WidgetItem[] {
@@ -634,7 +623,7 @@ export function autoExposeKnownPreviewNodes(subgraphNode: SubgraphNode): void {
     node.updateComputedDisabled()
     const preview =
       node.widgets?.find(isPreviewPseudoWidget)?.name ??
-      (hasMediaPreview(node) ? CANVAS_IMAGE_PREVIEW_WIDGET : undefined)
+      (canHavePreview(node) ? CANVAS_IMAGE_PREVIEW_WIDGET : undefined)
     if (preview) promotePreviewViaExposure(subgraphNode, node, preview)
   }
 }

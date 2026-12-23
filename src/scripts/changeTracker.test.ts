@@ -22,6 +22,10 @@ vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -48,6 +52,7 @@ import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPane
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 
 const mockAssert = vi.hoisted(() => vi.fn())
@@ -2728,6 +2733,100 @@ describe('ChangeTracker', () => {
 
       expect(restoredNavigation).toEqual([])
       expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph)
+    })
+
+    it('shows each subgraph instance its own output from a job that finished in a background tab', () => {
+      const rootGraph = createTestRootGraph()
+      const subgraph = rootGraph.createSubgraph(createTestSubgraphData())
+      const interior = new LGraphNode('InteriorNode')
+      interior.id = toNodeId(10)
+      subgraph.add(interior)
+      const [first, second] = [5, 6].map((id) => {
+        const host = createTestSubgraphNode(subgraph, { id })
+        rootGraph.add(host)
+        return host
+      })
+      Object.assign(app, { rootGraph })
+      const background = createTracker()
+      background.workflow.changeTracker = background
+      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const executionStore = useExecutionStore()
+      useWorkflowStore().attachWorkflow(background.workflow, 0)
+      executionStore.registerJobOwner('job-a', background.workflow)
+      vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
+      vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
+      vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
+      ChangeTracker.init()
+      const imageFor = (filename: string) => ({
+        images: [{ filename, subfolder: '', type: 'output' as const }],
+      })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '5:10',
+        display_node: '5:10',
+        output: imageFor('five.png'),
+      })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '6:10',
+        display_node: '6:10',
+        output: imageFor('six.png'),
+      })
+
+      useWorkflowStore().activeWorkflow = fromPartial({
+        changeTracker: background,
+      })
+      background.restore()
+
+      const locator = createNodeLocatorId(subgraph.id, interior.id)
+      const store = useNodeOutputStore()
+      const outputsOf = (host: LGraphNode) =>
+        store.getInstanceOutputs(
+          locator,
+          createNodeExecutionId([host.id, interior.id]),
+        ).outputs
+      expect(outputsOf(first)).toEqual(imageFor('five.png'))
+      expect(outputsOf(second)).toEqual(imageFor('six.png'))
+    })
+
+    it('clears a text preview when a background job reports its node cached without output', () => {
+      const rootGraph = createTestRootGraph()
+      const node = new LGraphNode('PreviewAny')
+      node.id = toNodeId(3)
+      node.comfyClass = 'PreviewAny'
+      rootGraph.add(node)
+      Object.assign(app, { rootGraph })
+      const background = createTracker()
+      background.workflow.changeTracker = background
+      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const executionStore = useExecutionStore()
+      useWorkflowStore().attachWorkflow(background.workflow, 0)
+      executionStore.registerJobOwner('job-a', background.workflow)
+      vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
+      vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
+      vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
+      ChangeTracker.init()
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '3',
+        display_node: '3',
+        output: { text: ['earlier'] },
+      })
+      api.dispatchCustomEvent('executed', {
+        prompt_id: 'job-a',
+        node: '3',
+        display_node: '3',
+        output: null,
+      })
+
+      useWorkflowStore().activeWorkflow = fromPartial({
+        changeTracker: background,
+      })
+      background.restore()
+
+      expect(
+        useNodeOutputStore().nodeOutputs[createNodeLocatorId(null, node.id)],
+      ).toEqual({})
     })
   })
 

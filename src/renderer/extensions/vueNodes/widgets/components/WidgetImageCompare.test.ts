@@ -1,3 +1,4 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -40,10 +41,13 @@ function setSavedImages(
   before: string[],
   after: string[],
 ) {
-  useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-    a_images: savedItems(before),
-    b_images: savedItems(after),
-  }
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, compare.id),
+    {
+      a_images: savedItems(before),
+      b_images: savedItems(after),
+    },
+  )
 }
 
 const i18n = createI18n({

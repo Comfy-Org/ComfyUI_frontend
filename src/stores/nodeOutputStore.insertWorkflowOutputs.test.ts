@@ -1,4 +1,4 @@
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ vi.mock(import('@/scripts/app'))
 
 const REMAPPED_ID = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
 
-const OUTPUT: ExecutedWsMessage['output'] = {
+const OUTPUT: NodeExecutionOutput = {
   images: [{ filename: 'astronaut.png', subfolder: '', type: 'output' }],
 }
 

@@ -23,6 +23,11 @@ const samples = {
     wire: 137,
     component: { height: 137 },
   },
+  widgetPreviewDisplay: {
+    wireKey: 'previewDisplay',
+    wire: 'hidden',
+    component: { mode: 'hidden' },
+  },
   outputName: {
     wireKey: 'outputNames',
     wire: [

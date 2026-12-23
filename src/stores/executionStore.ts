@@ -7,6 +7,7 @@ import type {
   ExecutionSuccessWsMessage,
   ExecutionWarningWsMessage,
   JobId,
+  NodeExecutionOutput,
   NodeProgressState,
   ProgressStateWsMessage,
   ProgressTextWsMessage,
@@ -115,7 +116,7 @@ export interface QueuedJob {
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
   loopIterations?: Record<string, number>
-  outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
+  outputs?: Partial<Record<string, NodeExecutionOutput | null>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
    * `workflow.shareId`, which can gain attribution after the job was queued.
@@ -945,7 +946,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const executionId = detail.display_node || detail.node
     const existing = outputs[executionId]
     outputs[executionId] =
-      detail.merge && existing
+      detail.merge && existing && detail.output
         ? mergeNodeOutput(existing, detail.output)
         : detail.output
   }
