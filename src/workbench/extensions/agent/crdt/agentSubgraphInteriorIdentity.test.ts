@@ -281,10 +281,9 @@ describe('subgraph interior identity on reopen', () => {
     const state = start(['prompt', 'sink'])
     stamp(state, '8')
     reopen(state)
-    expect(state.subgraph.nodes.map((n) => n.type).sort()).toEqual([
-      'prompt',
-      'sink',
-    ])
+    const types = state.subgraph.nodes.map((n) => n.type)
+    expect(types).toHaveLength(2)
+    expect(types).toEqual(expect.arrayContaining(['prompt', 'sink']))
   })
 
   it('wires a link-only frame to nodes of the matching type', () => {
