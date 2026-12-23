@@ -1,4 +1,4 @@
-# ADR-PROPERTIESPANEL-FAVORITES-0064: Favorites are widget components
+# ADR-PROPERTIESPANEL-FAVORITES-favorites-are-widget-components: Favorites are widget components
 
 Date: 2026-11-30
 
@@ -14,11 +14,11 @@ user-chosen order. Workflows saved so far keep that list in
 `{ nodeId, widgetName }` entries, unversioned `{ nodeLocatorId, widgetName }`
 entries, and `{ version: 2, favorites: [{ nodeLocatorId, widgetName }] }`.
 
-ADR-SUBGRAPH-PROMOTION-0009 makes a promoted widget a host-scoped entity whose
+ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs makes a promoted widget a host-scoped entity whose
 UI identity is the host node plus the `SubgraphInput.name`. Unversioned
 workflows favorited a promoted widget through its interior source.
 
-ADR-WIDGET-COMPONENTS-0058 already gives durable per-widget data one shared
+ADR-WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence already gives durable per-widget data one shared
 lifecycle: components keyed by `WidgetId`, persisted in node properties, moved
 on rename, removed with the widget, copied with the node, and restored by undo
 snapshots.
@@ -75,7 +75,7 @@ definitions, and registering a node with a taken ID mints a new one.
 Rejected as the source of truth. A list beside the graph needs its own rules
 for widget rename, widget and node removal, copy and paste, node ID collisions,
 undo snapshots, and promoted widgets on hosts. The component lifecycle already
-provides all of them, and ADR-WIDGET-COMPONENTS-0058 forbids feature-specific
+provides all of them, and ADR-WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence forbids feature-specific
 lifecycle hooks. The list survives only as a derived, write-only copy for
 older frontends (decision 8).
 
