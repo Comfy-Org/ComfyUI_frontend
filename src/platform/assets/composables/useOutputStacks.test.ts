@@ -4,12 +4,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
-vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
+vi.mock(import('@/platform/assets/adapters/outputAssetResolver'), {
+  spy: true,
+})
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -127,6 +130,29 @@ describe('useOutputStacks', () => {
     assets.value = files
 
     expect(assetItems.value.map(({ id }) => id)).toEqual(['a', 'b'])
+  })
+
+  it('lists the file shown on the card once when its job is opened', async () => {
+    const [job] = unflattenOutputAssets(
+      ['first', 'second', 'cover'].map((id, second) =>
+        createAsset({
+          id,
+          name: `${id}.png`,
+          job_id: 'job-1',
+          created_at: `2025-01-01T00:00:0${second}.000Z`,
+          user_metadata: {},
+        }),
+      ),
+    )
+    const { assetItems, toggleStack } = useOutputStacks({ assets: ref([job]) })
+
+    await toggleStack(job)
+
+    expect(assetItems.value.map(({ asset }) => asset.name)).toEqual([
+      'cover.png',
+      'second.png',
+      'first.png',
+    ])
   })
 
   describe('when the search changes', () => {
