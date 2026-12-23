@@ -1,4 +1,4 @@
-# ADR-ECS-PACKAGES-0051: Entity stores sit below litegraph
+# ADR-ECS-PACKAGES-entity-stores-sit-below-litegraph: Entity stores sit below litegraph
 
 Date: 2026-10-29
 
@@ -10,7 +10,7 @@ Accepted
 
 Litegraph is the last large near-leaf in `src`: the app imports it everywhere,
 and it imports a small set of app modules back. Those back-imports keep it from
-becoming a declaration-backed package (ADR-DEVEX-BUILD-0011). Its graph
+becoming a declaration-backed package (ADR-DEVEX-BUILD-declaration-backed-workspace-leaves). Its graph
 contracts and telemetry have already moved to `@comfyorg/graph-model` and
 `@comfyorg/telemetry`.
 
@@ -79,10 +79,10 @@ about 3% and did not change native typecheck wall time.
 1. **The entity stores move into a new declaration-backed package,
    `@comfyorg/graph-state`, which sits below litegraph.** The dependency order
    is `graph-model → graph-state → litegraph → app`. Graph-state owns:
-   - the Pinia stores that hold ECS entity data (ADR-ECS-0008);
-   - the layout store and its mutations (ADR-CRDT-LAYOUT-0003,
-     ADR-CRDT-LAYOUT-0046);
-   - the canvas selection store (ADR-CANVAS-SELECTION-0028);
+   - the Pinia stores that hold ECS entity data (ADR-ECS-entity-component-system);
+   - the layout store and its mutations (ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement,
+     ADR-CRDT-LAYOUT-layout-store-owns-its-ydoc-for-the-page-lifetime);
+   - the canvas selection store (ADR-CANVAS-SELECTION-single-selection-store);
    - their teardown and rekey helpers.
 
    It depends on graph-model, telemetry, Vue, Pinia and Yjs, and never on
@@ -98,7 +98,7 @@ about 3% and did not change native typecheck wall time.
    graph-state, or to graph-model when they are pure functions over contract
    types. The `litegraph()` accessor moves to graph-model unchanged. It is
    already typed through the entity registry and registered by the litegraph
-   barrel (ADR-MODULES-ACCESSORS-0046, decision 1).
+   barrel (ADR-MODULES-ACCESSORS-late-bound-accessors-break-import-cycles, decision 1).
 4. **The adapters move into litegraph.** A module that imports litegraph and
    is imported by litegraph is litegraph code, and so is an app module that
    only litegraph uses. App consumers import adapters from litegraph's exports.
@@ -109,13 +109,13 @@ about 3% and did not change native typecheck wall time.
    - Leaves used only by litegraph go into litegraph.
 
    App-local forwarding modules are deleted rather than kept
-   (ADR-GRAPH-TYPES-0050).
+   (ADR-GRAPH-TYPES-declaration-backed-graph-contracts).
 
 6. **Translation becomes a port with fallbacks.** Litegraph translates through
    an accessor shaped like `st(key, fallback)`. Bootstrap registers the app's
    vue-i18n translator. A missing translator is a valid state that returns the
    English fallback, like the scoped registrations in
-   ADR-MODULES-ACCESSORS-0046 (decision 5). Every litegraph call site supplies
+   ADR-MODULES-ACCESSORS-late-bound-accessors-break-import-cycles (decision 5). Every litegraph call site supplies
    its fallback.
 7. **Dependency-cruiser enforces the boundary from the first step.** A rule
    lists the app modules litegraph may still import, and each later step only
@@ -161,7 +161,7 @@ flowchart TB
 - `@comfyorg/comfyui-frontend-types` keeps bundling the litegraph and
   graph-model declarations. Store types do not join the extension API.
   Extensions must not import `graph-state` or the litegraph package directly,
-  the same rule ADR-GRAPH-TYPES-0050 sets for graph-model.
+  the same rule ADR-GRAPH-TYPES-declaration-backed-graph-contracts sets for graph-model.
 - The app bundle must resolve exactly one copy of Vue, Pinia and Yjs. A second
   Pinia copy would define stores against a Pinia that the app never activates.
   Packages declare these dependencies from the workspace catalog.
@@ -171,12 +171,12 @@ flowchart TB
 - **Move the stores into the litegraph package.** This means one package fewer.
   But every data reader, such as the Vue node renderer, the CRDT follower and
   the agent, would then depend on the class layer just to read entity data.
-  That runs against ADR-ECS-0008, where systems query stores without classes.
+  That runs against ADR-ECS-entity-component-system, where systems query stores without classes.
   Apart from the leaves in decision 3, the stores do not depend on the classes.
 - **The app owns the stores, and litegraph reaches them through registered
   accessors.** This adds a bootstrap registration and a read-before-register
   failure to every store call site. It breaks a cycle that goes away once a few
-  leaves move down. ADR-MODULES-ACCESSORS-0046 keeps accessors for cycles that
+  leaves move down. ADR-MODULES-ACCESSORS-late-bound-accessors-break-import-cycles keeps accessors for cycles that
   cannot be removed.
 - **Pass ports to the graph at construction.** This changes constructors that
   extensions call and override. It would also thread ports through subgraphs,
