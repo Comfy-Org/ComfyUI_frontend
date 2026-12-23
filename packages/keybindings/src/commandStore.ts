@@ -1,8 +1,8 @@
+import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
+import { EDITABLE_INTERACTION_MODE } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
-import { EDITABLE_INTERACTION_MODE } from '@comfyorg/graph-model/CanvasInteractionMode'
 import type { KeybindingImpl } from './keybinding'
 import { useKeybindingStore } from './keybindingStore'
 
@@ -25,7 +25,7 @@ export interface ComfyCommand {
 
 function isBlockedByInteractionMode(
   command: ComfyCommand,
-  interactionMode: CanvasInteractionModeReader
+  interactionMode: CanvasInteractionModeReader,
 ): boolean {
   if (!interactionMode.isSelectOnly()) return false
   return typeof command.mutatesGraph === 'function'
@@ -86,7 +86,7 @@ export class ComfyCommandImpl implements ComfyCommand {
 }
 
 export function defineCommandStore(
-  useDefaultErrorHandler: () => (error: unknown) => void
+  useDefaultErrorHandler: () => (error: unknown) => void,
 ) {
   return defineStore('command', () => {
     const commandsById = ref<Record<string, ComfyCommandImpl>>({})
@@ -124,11 +124,11 @@ export function defineCommandStore(
       commandId: string,
       {
         errorHandler = defaultErrorHandler,
-        metadata
+        metadata,
       }: {
         errorHandler?: (error: unknown) => void
         metadata?: Record<string, unknown>
-      } = {}
+      } = {},
     ) => {
       if (!(commandId in commandsById.value)) {
         throw new Error(`Command ${commandId} not found`)
@@ -155,7 +155,7 @@ export function defineCommandStore(
         for (const command of extension.commands) {
           registerCommand({
             ...command,
-            source: extension.name
+            source: extension.name,
           })
         }
       }
@@ -165,7 +165,7 @@ export function defineCommandStore(
       const sequences = command.keybinding?.combo.getKeySequences() || []
       return sequences
         .map((seq) =>
-          seq.replace(/Control/g, 'Ctrl').replace(/Shift/g, 'Shift')
+          seq.replace(/Control/g, 'Ctrl').replace(/Shift/g, 'Shift'),
         )
         .join(' + ')
     }
@@ -180,7 +180,7 @@ export function defineCommandStore(
       setInteractionMode,
       setCommandGate,
       loadExtensionCommands,
-      formatKeySequence
+      formatKeySequence,
     }
   })
 }

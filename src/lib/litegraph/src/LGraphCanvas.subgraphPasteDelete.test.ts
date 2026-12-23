@@ -1,8 +1,8 @@
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import type { Reroute } from '@/lib/litegraph/src/litegraph'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
 import {
   LGraph,
   LGraphCanvas,
@@ -10,14 +10,14 @@ import {
   LLink,
   LiteGraph,
   SubgraphNode,
-  createUuidv4
+  createUuidv4,
 } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 import {
   createTestSubgraphData,
-  registerTestSubgraphNodeTypes
+  registerTestSubgraphNodeTypes,
 } from './subgraph/__fixtures__/subgraphHelpers'
 
 /**
@@ -122,7 +122,7 @@ function buildFixture(): Fixture {
   const canvas = createCanvas(rootGraph)
 
   const subgraph = rootGraph.createSubgraph(
-    createTestSubgraphData({ name: 'QA4 Subgraph' })
+    createTestSubgraphData({ name: 'QA4 Subgraph' }),
   )
 
   const interior = LiteGraph.createNode(INTERIOR_TYPE)!
@@ -137,7 +137,11 @@ function buildFixture(): Fixture {
   rootGraph.add(original)
 
   expect(
-    promoteValueWidgetViaSubgraphInput(original, interior, interior.widgets![0])
+    promoteValueWidgetViaSubgraphInput(
+      original,
+      interior,
+      interior.widgets![0],
+    ),
   ).toStrictEqual({ ok: true })
 
   const upstream = LiteGraph.createNode(PLAIN_TYPE)!
@@ -154,10 +158,10 @@ function buildFixture(): Fixture {
   canvas.copyToClipboard([original])
   const pasted = canvas._pasteFromClipboard({
     connectInputs: true,
-    position: [700, 700]
+    position: [700, 700],
   })
   const copy = pasted?.created.find(
-    (item): item is SubgraphNode => item instanceof SubgraphNode
+    (item): item is SubgraphNode => item instanceof SubgraphNode,
   )
   if (!copy) throw new Error('Expected a pasted SubgraphNode')
 
@@ -172,7 +176,7 @@ function buildFixture(): Fixture {
     copyDefId: copy.type,
     originalInLinkId: inbound.id,
     originalOutLinkId: outbound.id,
-    copyInLinkId: copy.inputs[0].link!
+    copyInLinkId: copy.inputs[0].link!,
   }
 }
 
@@ -197,10 +201,10 @@ function terminalState(f: Fixture) {
     remainingFloatingLinks: [...f.rootGraph.floatingLinks.keys()],
     remainingReroutes: [...f.rootGraph.reroutes.values()].map((reroute) => ({
       linkIds: [...reroute.linkIds],
-      floatingLinkIds: [...reroute.floatingLinkIds]
+      floatingLinkIds: [...reroute.floatingLinkIds],
     })),
     originalWidgetStates: storedWidgets(f.rootGraph, f.original),
-    copyWidgetStates: storedWidgets(f.rootGraph, f.copy)
+    copyWidgetStates: storedWidgets(f.rootGraph, f.copy),
   }
 }
 
@@ -238,10 +242,10 @@ describe('subgraph copy/paste then delete in both orders', () => {
     // Where they *are* entangled: one reroute now carries both inbound links.
     expect([...f.reroute.linkIds]).toStrictEqual([
       f.originalInLinkId,
-      f.copyInLinkId
+      f.copyInLinkId,
     ])
     expect(
-      LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!)
+      LLink.getReroutes(f.rootGraph, f.rootGraph.getLink(f.copyInLinkId)!),
     ).toStrictEqual([f.reroute])
 
     // Only inbound links are serialized, so the copy has no outbound link.
@@ -280,10 +284,10 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(copyInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.copy.id,
-      parentId: f.reroute.id
+      parentId: f.reroute.id,
     })
     expect(LLink.getReroutes(f.rootGraph, copyInLink!)).toStrictEqual([
-      f.reroute
+      f.reroute,
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.copyInLinkId])
 
@@ -319,17 +323,17 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(originalInLink).toMatchObject({
       origin_id: f.upstream.id,
       target_id: f.original.id,
-      parentId: f.reroute.id
+      parentId: f.reroute.id,
     })
     expect(LLink.getReroutes(f.rootGraph, originalInLink!)).toStrictEqual([
-      f.reroute
+      f.reroute,
     ])
     expect(f.upstream.outputs[0].links).toStrictEqual([f.originalInLinkId])
 
     // The original's outbound link is unrelated to the copy and stays put.
     expect(f.rootGraph.getLink(f.originalOutLinkId)).toMatchObject({
       origin_id: f.original.id,
-      target_id: f.downstream.id
+      target_id: f.downstream.id,
     })
     expect(f.downstream.inputs[0].link).toBe(f.originalOutLinkId)
 
@@ -344,7 +348,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     const originalFirst = buildFixture()
     useWidgetValueStore().setValue(
       originalFirst.copy.inputs[1].widgetId!,
-      COPY_SEED
+      COPY_SEED,
     )
     originalFirst.rootGraph.remove(originalFirst.original)
     originalFirst.rootGraph.remove(originalFirst.copy)
@@ -352,7 +356,7 @@ describe('subgraph copy/paste then delete in both orders', () => {
     const copyFirst = buildFixture()
     useWidgetValueStore().setValue(
       copyFirst.copy.inputs[1].widgetId!,
-      COPY_SEED
+      COPY_SEED,
     )
     copyFirst.rootGraph.remove(copyFirst.copy)
     copyFirst.rootGraph.remove(copyFirst.original)
@@ -371,14 +375,14 @@ describe('subgraph copy/paste then delete in both orders', () => {
     expect(terminalState(originalFirst)).toStrictEqual({
       remainingNodes: [
         String(originalFirst.upstream.id),
-        String(originalFirst.downstream.id)
+        String(originalFirst.downstream.id),
       ],
       remainingDefinitions: 0,
       remainingLinks: [],
       remainingFloatingLinks: [floatingId],
       remainingReroutes: [{ linkIds: [], floatingLinkIds: [floatingId] }],
       originalWidgetStates: [],
-      copyWidgetStates: []
+      copyWidgetStates: [],
     })
   })
 })

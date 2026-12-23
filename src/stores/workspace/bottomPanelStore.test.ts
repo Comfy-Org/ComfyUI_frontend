@@ -20,13 +20,13 @@ describe('useBottomPanelStore', () => {
       title: 'Test Tab',
       component: {},
       type: 'vue',
-      targetPanel: 'terminal'
+      targetPanel: 'terminal',
     }
 
     store.registerBottomPanelTab(tab)
 
     expect(store.panels.terminal.tabs.find((t) => t.id === 'test-tab')).toEqual(
-      tab
+      tab,
     )
     expect(store.panels.terminal.activeTabId).toBe('test-tab')
   })
@@ -38,7 +38,7 @@ describe('useBottomPanelStore', () => {
       title: 'Test Tab',
       component: {},
       type: 'vue',
-      targetPanel: 'shortcuts'
+      targetPanel: 'shortcuts',
     }
 
     store.registerBottomPanelTab(tab)
@@ -65,7 +65,7 @@ describe('useBottomPanelStore', () => {
       title: 'Terminal',
       component: {},
       type: 'vue',
-      targetPanel: 'terminal'
+      targetPanel: 'terminal',
     }
 
     const shortcutsTab: BottomPanelExtension = {
@@ -73,7 +73,7 @@ describe('useBottomPanelStore', () => {
       title: 'Shortcuts',
       component: {},
       type: 'vue',
-      targetPanel: 'shortcuts'
+      targetPanel: 'shortcuts',
     }
 
     store.registerBottomPanelTab(terminalTab)
@@ -97,7 +97,7 @@ describe('useBottomPanelStore', () => {
       title: 'Specific Tab',
       component: {},
       type: 'vue',
-      targetPanel: 'shortcuts'
+      targetPanel: 'shortcuts',
     }
 
     store.registerBottomPanelTab(tab)

@@ -39,7 +39,7 @@
           <dd class="m-0 tabular-nums">
             {{
               translate('opened.totalPlusTax', {
-                amount: format.money(amountCents)
+                amount: format.money(amountCents),
               })
             }}
           </dd>
@@ -83,7 +83,7 @@
       :class="
         cn(
           buttonVariants({ variant: 'muted-textonly', size: 'lg' }),
-          ui.secondary
+          ui.secondary,
         )
       "
       :disabled="!canReopen"
@@ -106,14 +106,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   AddCreditsRefusal,
-  AddCreditsTranslate
+  AddCreditsTranslate,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import AddCreditsNotice from './AddCreditsNotice.vue'
 import type { AddCreditsFormat, AddCreditsUi } from './addCreditsPresentation'
@@ -128,7 +127,7 @@ const {
   supportUrl,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   amountCents: number
   credits: string
@@ -144,10 +143,10 @@ const {
 const emit = defineEmits<{ reopen: []; close: [] }>()
 
 const summaryBoxClass = computed(() =>
-  cn('m-0 flex flex-col gap-1 rounded-lg bg-secondary p-3', ui.summary)
+  cn('m-0 flex flex-col gap-1 rounded-lg bg-secondary p-3', ui.summary),
 )
 
 const refusalCopy = computed(() =>
-  noticeCopyFor(refusal && { kind: 'refusal', refusal }, { translate, format })
+  noticeCopyFor(refusal && { kind: 'refusal', refusal }, { translate, format }),
 )
 </script>

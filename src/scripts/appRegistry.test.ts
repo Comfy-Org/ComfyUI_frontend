@@ -13,9 +13,9 @@ describe('appRegistry', () => {
       vi.resetModules()
       const fresh = await import('@/scripts/appRegistry')
       expect(() => fresh.useApp()).toThrow(
-        'ComfyApp accessed before registerApp'
+        'ComfyApp accessed before registerApp',
       )
-    }
+    },
   )
 
   it('returns the registered instance', () => {

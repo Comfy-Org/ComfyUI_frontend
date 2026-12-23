@@ -10,9 +10,9 @@ const splatMeshSpies = {
   dispose: vi.fn(),
   getBoundingBox: vi.fn(
     () =>
-      new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1))
+      new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)),
   ),
-  updateWorldMatrix: vi.fn()
+  updateWorldMatrix: vi.fn(),
 }
 
 vi.mock(import('@sparkjsdev/spark'), async () => {
@@ -31,13 +31,13 @@ vi.mock(import('@sparkjsdev/spark'), async () => {
 
         override updateWorldMatrix(
           force: boolean,
-          updateChildren: boolean
+          updateChildren: boolean,
         ): void {
           splatMeshSpies.updateWorldMatrix(force, updateChildren)
           super.updateWorldMatrix(force, updateChildren)
         }
-      }
-    )
+      },
+    ),
   }
 })
 
@@ -46,7 +46,7 @@ function makeContext(): ModelLoadContext {
     setOriginalModel: vi.fn(),
     registerOriginalMaterial: vi.fn(),
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode: 'original'
+    materialMode: 'original',
   }
 }
 
@@ -76,12 +76,12 @@ describe('SplatModelAdapter', () => {
       '/api/view?',
       'scene.splat',
       () => Promise.resolve(buf),
-      'splat'
+      'splat',
     )
 
     expect(splatMeshSpies.ctor).toHaveBeenCalledWith({
       fileBytes: buf,
-      fileName: 'scene.splat'
+      fileName: 'scene.splat',
     })
     expect(result.object).toBeInstanceOf(THREE.Group)
     expect(result.object.children).toHaveLength(1)
@@ -97,9 +97,9 @@ describe('SplatModelAdapter', () => {
     {
       filename: 'blake3:abc',
       extension: 'ksplat',
-      fileName: 'blake3:abc.ksplat'
+      fileName: 'blake3:abc.ksplat',
     },
-    { filename: 'abc.bin', extension: 'spz', fileName: 'abc.bin.spz' }
+    { filename: 'abc.bin', extension: 'spz', fileName: 'abc.bin.spz' },
   ])(
     'names the bytes $fileName for the splat decoder when resolved as $extension',
     async ({ filename, extension, fileName }) => {
@@ -110,14 +110,14 @@ describe('SplatModelAdapter', () => {
         '/api/view?',
         filename,
         () => Promise.resolve(buf),
-        extension
+        extension,
       )
 
       expect(splatMeshSpies.ctor).toHaveBeenCalledWith({
         fileBytes: buf,
-        fileName
+        fileName,
       })
-    }
+    },
   )
 
   it('rotates the splat 180° around X (OpenCV → three.js convention)', async () => {
@@ -126,7 +126,7 @@ describe('SplatModelAdapter', () => {
       '/api/view?',
       'scene.splat',
       fetchBytes,
-      'splat'
+      'splat',
     )
 
     const splat = result.object.children[0]
@@ -143,7 +143,7 @@ describe('SplatModelAdapter', () => {
       '/api/view?',
       'scene.spz',
       () => Promise.resolve(v4Bytes),
-      'spz'
+      'spz',
     )
 
     expect(result.object.children[0].quaternion.toArray()).toEqual([0, 0, 0, 1])
@@ -156,7 +156,7 @@ describe('SplatModelAdapter', () => {
       '/api/view?',
       'scene.spz',
       () => Promise.resolve(gzipBytes),
-      'spz'
+      'spz',
     )
 
     expect(result.object.children[0].quaternion.toArray()).toEqual([1, 0, 0, 0])
@@ -170,8 +170,8 @@ describe('SplatModelAdapter', () => {
         '/api/view?',
         'scene.splat',
         () => Promise.reject(new Error('Failed to fetch model: 500')),
-        'splat'
-      )
+        'splat',
+      ),
     ).rejects.toThrow('Failed to fetch model: 500')
   })
 
@@ -183,7 +183,7 @@ describe('SplatModelAdapter', () => {
         '/api/view?',
         'scene.splat',
         fetchBytes,
-        'splat'
+        'splat',
       )
       const group = result.object
       const splat = group.children[0]
@@ -215,7 +215,7 @@ describe('SplatModelAdapter', () => {
         '/api/view?',
         'scene.splat',
         fetchBytes,
-        'splat'
+        'splat',
       )
 
       adapter.disposeModel(result.object)

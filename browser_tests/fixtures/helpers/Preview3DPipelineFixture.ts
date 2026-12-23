@@ -1,9 +1,5 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -11,15 +7,17 @@ import {
   PREVIEW3D_CAMERA_AXIS_RESTORE_EPS,
   PREVIEW3D_CAMERA_ZOOM_RESTORE_EPS,
   preview3dCameraStatesDiffer as cameraStatesDiffer,
-  preview3dRestoreCameraStatesMatch
+  preview3dRestoreCameraStatesMatch,
 } from '@e2e/fixtures/utils/preview3dCameraState'
 import { Load3DHelper } from '@e2e/tests/load3d/Load3DHelper'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 async function orbitDragFromCanvasCenter(
   page: Page,
   canvas: Locator,
   delta: { dx: number; dy: number },
-  steps: number
+  steps: number,
 ): Promise<void> {
   await canvas.scrollIntoViewIfNeeded()
   await expect
@@ -31,8 +29,8 @@ async function orbitDragFromCanvasCenter(
       {
         timeout: 15_000,
         message:
-          '3D canvas should have non-zero bounding box before orbit drag (layout / WebGL surface ready)'
-      }
+          '3D canvas should have non-zero bounding box before orbit drag (layout / WebGL surface ready)',
+      },
     )
     .toBe(true)
 
@@ -57,10 +55,10 @@ export class Preview3DPipelineContext {
 
   constructor(readonly comfyPage: ComfyPage) {
     this.load3d = new Load3DHelper(
-      comfyPage.vueNodes.getNodeLocator(Preview3DPipelineContext.loadNodeId)
+      comfyPage.vueNodes.getNodeLocator(Preview3DPipelineContext.loadNodeId),
     )
     this.preview3d = new Load3DHelper(
-      comfyPage.vueNodes.getNodeLocator(Preview3DPipelineContext.previewNodeId)
+      comfyPage.vueNodes.getNodeLocator(Preview3DPipelineContext.previewNodeId),
     )
   }
 
@@ -105,7 +103,7 @@ export class Preview3DPipelineContext {
 
     await expect
       .poll(() =>
-        this.getModelFileWidgetValue(Preview3DPipelineContext.loadNodeId)
+        this.getModelFileWidgetValue(Preview3DPipelineContext.loadNodeId),
       )
       .toContain('cube.obj')
 
@@ -115,13 +113,13 @@ export class Preview3DPipelineContext {
 
   async setNonDefaultLoad3dCameraState(): Promise<void> {
     const initialCamera = await this.getCameraStateFromProperties(
-      Preview3DPipelineContext.loadNodeId
+      Preview3DPipelineContext.loadNodeId,
     )
     await orbitDragFromCanvasCenter(
       this.comfyPage.page,
       this.load3d.canvas,
       { dx: 80, dy: 20 },
-      10
+      10,
     )
     await this.comfyPage.nextFrame()
 
@@ -129,7 +127,7 @@ export class Preview3DPipelineContext {
       .poll(
         async () => {
           const current = await this.getCameraStateFromProperties(
-            Preview3DPipelineContext.loadNodeId
+            Preview3DPipelineContext.loadNodeId,
           )
           if (current === null) return false
           if (initialCamera === null) return true
@@ -138,8 +136,8 @@ export class Preview3DPipelineContext {
         {
           timeout: 10_000,
           message:
-            'Load3D camera state should change after orbit drag (see cameraStatesDiffer)'
-        }
+            'Load3D camera state should change after orbit drag (see cameraStatesDiffer)',
+        },
       )
       .toBe(true)
   }
@@ -149,7 +147,7 @@ export class Preview3DPipelineContext {
       this.comfyPage.page,
       this.preview3d.canvas,
       { dx: -60, dy: 20 },
-      10
+      10,
     )
     await this.comfyPage.nextFrame()
   }
@@ -166,7 +164,7 @@ export class Preview3DPipelineContext {
       .not.toBe('')
     const modelPath = await this.getModelFileWidgetValue(previewId)
     expect(modelPath.length, 'Preview3D model path populated').toBeGreaterThan(
-      4
+      4,
     )
     await expect
       .poll(() => this.getLastTimeModelFile(previewId))
@@ -189,14 +187,14 @@ export class Preview3DPipelineContext {
       .poll(
         async () => {
           last = await this.getCameraStateFromProperties(
-            Preview3DPipelineContext.previewNodeId
+            Preview3DPipelineContext.previewNodeId,
           )
           return last !== null
         },
         {
           message:
-            'Preview3D Camera Config.state should exist after orbit (cameraChanged)'
-        }
+            'Preview3D Camera Config.state should exist after orbit (cameraChanged)',
+        },
       )
       .toBe(true)
     return last
@@ -235,14 +233,14 @@ export class Preview3DPipelineContext {
         async () =>
           preview3dRestoreCameraStatesMatch(
             await this.getCameraStateFromProperties(
-              Preview3DPipelineContext.previewNodeId
+              Preview3DPipelineContext.previewNodeId,
             ),
-            savedCamera
+            savedCamera,
           ),
         {
           timeout: 15_000,
-          message: `Preview3D camera after reload should match saved state (axis max delta ≤ ${PREVIEW3D_CAMERA_AXIS_RESTORE_EPS}, zoom delta ≤ ${PREVIEW3D_CAMERA_ZOOM_RESTORE_EPS}; see browser_tests/fixtures/utils/preview3dCameraState.ts)`
-        }
+          message: `Preview3D camera after reload should match saved state (axis max delta ≤ ${PREVIEW3D_CAMERA_AXIS_RESTORE_EPS}, zoom delta ≤ ${PREVIEW3D_CAMERA_ZOOM_RESTORE_EPS}; see browser_tests/fixtures/utils/preview3dCameraState.ts)`,
+        },
       )
       .toBe(true)
   }
@@ -258,5 +256,5 @@ export const preview3dPipelineTest = comfyPageFixture.extend<{
     await use(pipeline)
 
     await comfyPage.workflow.setupWorkflowsDirectory({})
-  }
+  },
 })

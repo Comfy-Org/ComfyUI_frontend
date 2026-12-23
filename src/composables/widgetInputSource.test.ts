@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -5,18 +6,17 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   isWidgetInputConnected,
-  resolveWidgetInputSource
+  resolveWidgetInputSource,
 } from './widgetInputSource'
 
 vi.mock(import('@/scripts/app'))
@@ -26,8 +26,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
-    options: { history: { state: {} } }
-  })
+    options: { history: { state: {} } },
+  }),
 }))
 vi.mock(import('@vueuse/router'), async () => {
   const { ref } = await import('vue')
@@ -47,7 +47,7 @@ function addConnectedHost(subgraph: Subgraph) {
 function hostedConsumer() {
   const subgraph = createTestSubgraph({
     rootGraph: app.rootGraph,
-    inputs: [{ name: 'image', type: 'IMAGE' }]
+    inputs: [{ name: 'image', type: 'IMAGE' }],
   })
   app.rootGraph.subgraphs.set(subgraph.id, subgraph)
   const { host, source } = addConnectedHost(subgraph)
@@ -73,7 +73,7 @@ describe('resolveWidgetInputSource', () => {
     useCanvasStore().currentGraph = subgraph
 
     expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
-      source
+      source,
     )
   })
 
@@ -83,7 +83,7 @@ describe('resolveWidgetInputSource', () => {
     useCanvasStore().currentGraph = subgraph
 
     expect(
-      resolveWidgetInputSource(consumer, 'image', consumer.id)
+      resolveWidgetInputSource(consumer, 'image', consumer.id),
     ).toBeUndefined()
   })
 
@@ -94,12 +94,12 @@ describe('resolveWidgetInputSource', () => {
     const canvas = new LGraphCanvas(
       document.createElement('canvas'),
       app.rootGraph,
-      { skip_render: true, skip_events: true }
+      { skip_render: true, skip_events: true },
     )
     useCanvasStore().canvas = canvas
     vi.spyOn(app, 'canvasOrUndefined', 'get').mockReturnValue(canvas)
     canvas.canvas.addEventListener('litegraph:set-graph', () =>
-      useWorkflowStore().updateActiveGraph()
+      useWorkflowStore().updateActiveGraph(),
     )
     await nextTick()
     useSubgraphNavigationStore()
@@ -107,7 +107,7 @@ describe('resolveWidgetInputSource', () => {
     canvas.openSubgraph(subgraph, opened.host)
 
     expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
-      opened.source
+      opened.source,
     )
   })
 
@@ -121,7 +121,7 @@ describe('resolveWidgetInputSource', () => {
     source.connect(0, consumer, 0)
 
     expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
-      source
+      source,
     )
   })
 })

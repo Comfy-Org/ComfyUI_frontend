@@ -3,7 +3,7 @@ import { isString, memoize } from 'es-toolkit'
 import type { TermMatch } from '@/platform/searchRanking/termSearch'
 import {
   createTermMatchSearch,
-  termMatches
+  termMatches,
 } from '@/platform/searchRanking/termSearch'
 
 type RankScore = number[]
@@ -31,7 +31,7 @@ export class OptionFilter<T, O = string> {
       name: string
       invokeSequence: string
       getItemOptions: (item: T) => O[]
-    }
+    },
   ) {
     this.id = options.id
     this.name = options.name
@@ -39,7 +39,7 @@ export class OptionFilter<T, O = string> {
     this.getItemOptions = options.getItemOptions
 
     this.optionSearch = new RankedSearch(this.getAllNodeOptions(data), {
-      advancedScoring: true
+      advancedScoring: true,
     })
   }
 
@@ -58,7 +58,7 @@ export class OptionFilter<T, O = string> {
     value: O,
     extraOptions: {
       wildcard?: O
-    } = {}
+    } = {},
   ): boolean {
     const { wildcard } = extraOptions
 
@@ -100,7 +100,7 @@ function toRankText(value: string): RankText {
     compact: compactText(lower),
     words: value
       .split(/ |\b|(?<=[a-z])(?=[A-Z])|(?=[A-Z][a-z])/)
-      .map((word) => word.toLocaleLowerCase())
+      .map((word) => word.toLocaleLowerCase()),
   }
 }
 
@@ -136,7 +136,7 @@ export const defaultRankWeights = {
   words: 4,
   wordStarts: 5,
   substrings: 5,
-  deprecated: 5
+  deprecated: 5,
 }
 
 export type RankWeights = typeof defaultRankWeights
@@ -154,11 +154,11 @@ interface TextRank {
 function rankText(
   query: RankQuery,
   value: RankText,
-  weights: RankWeights
+  weights: RankWeights,
 ): TextRank {
   const ranked = (reason: RankReason, ...rest: RankScore): TextRank => ({
     reason,
-    score: [reason === 'unmatched' ? unmatchedTier : weights[reason], ...rest]
+    score: [reason === 'unmatched' ? unmatchedTier : weights[reason], ...rest],
   })
   const { lower: item, words } = value
   const { text, parts } = query
@@ -176,7 +176,7 @@ function rankText(
       words.includes(text) ? 'word' : 'substring',
       position + length * 0.5,
       length,
-      lengthPenalty
+      lengthPenalty,
     )
   if (parts.every((part) => words.includes(part))) {
     const indexes = parts.map((part) => words.indexOf(part))
@@ -188,13 +188,13 @@ function rankText(
     const ends = parts.map((part, i) => starts[i] + part.length)
     const span = spanScore(item, Math.min(...starts), Math.max(...ends))
     const startsWords = parts.every((part) =>
-      words.some((word) => word.startsWith(part))
+      words.some((word) => word.startsWith(part)),
     )
     return ranked(
       startsWords ? 'wordStarts' : 'substrings',
       span,
       length,
-      lengthPenalty
+      lengthPenalty,
     )
   }
   return ranked('unmatched', 0, 0, lengthPenalty)
@@ -204,7 +204,7 @@ function rankText(
 export function rankScore(
   query: string,
   item: string,
-  weights: RankWeights = defaultRankWeights
+  weights: RankWeights = defaultRankWeights,
 ): RankScore {
   return rankText(toRankQuery(query), toRankText(item), weights).score
 }
@@ -225,14 +225,14 @@ const noField: ItemRank = {
   reason: 'unmatched',
   field: undefined,
   deprecated: false,
-  score: [unmatchedTier]
+  score: [unmatchedTier],
 }
 
 function rankItem(
   query: RankQuery,
   texts: readonly RankText[],
   tieBreak: number | undefined,
-  weights: RankWeights
+  weights: RankWeights,
 ): ItemRank {
   const deprecated = texts.some(({ lower }) => lower.includes('deprecated'))
   const [best = noField] = texts
@@ -268,7 +268,7 @@ export class RankedSearch<T> {
       advancedScoring = false,
       approximate,
       tieBreaker,
-      weights = defaultRankWeights
+      weights = defaultRankWeights,
     }: {
       keys?: readonly (keyof T)[]
       advancedScoring?: boolean
@@ -276,16 +276,16 @@ export class RankedSearch<T> {
       /** Created once per search; ranks items lower first among equally matching ones. */
       tieBreaker?: () => (item: T) => number
       weights?: RankWeights
-    } = {}
+    } = {},
   ) {
     this.data = data
     const match = createTermMatchSearch(
       data,
       (item) => matchFields(item, keys),
-      { approximate }
+      { approximate },
     )
     const rankTexts = memoize((item: T) =>
-      rankFields(item, keys).map(toRankText)
+      rankFields(item, keys).map(toRankText),
     )
     const explain = (query: string, limit?: number): RankedResult<T>[] => {
       const rankQuery = toRankQuery(query)
@@ -298,7 +298,7 @@ export class RankedSearch<T> {
             ...rank,
             item,
             match,
-            score: [termMatches.indexOf(match), looseTerms, ...rank.score]
+            score: [termMatches.indexOf(match), looseTerms, ...rank.score],
           }
         })
         .sort((a, b) => compareRankScores(a.score, b.score))

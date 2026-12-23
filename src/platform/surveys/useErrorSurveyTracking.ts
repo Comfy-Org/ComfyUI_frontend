@@ -20,7 +20,7 @@ export function useErrorSurveyTracking() {
       const diagnostics = executionErrorStore.viewedDiagnostics
       return {
         rootGraphId: diagnostics?.rootGraphId,
-        hasAnyError: !!diagnostics?.hasAnyError
+        hasAnyError: !!diagnostics?.hasAnyError,
       }
     },
     (next, prev) => {
@@ -28,6 +28,6 @@ export function useErrorSurveyTracking() {
         !prev?.hasAnyError || prev.rootGraphId !== next.rootGraphId
       if (next.hasAnyError && enteredError) trackFeatureUsed()
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

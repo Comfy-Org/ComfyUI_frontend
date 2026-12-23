@@ -5,14 +5,14 @@ import {
   createAdapterRef,
   fetchModelData,
   fileExtensionOf,
-  isNotFoundError
+  isNotFoundError,
 } from './ModelAdapter'
 import type {
   AdapterRef,
   ModelAdapter,
   ModelAdapterCapabilities,
   ModelLoadContext,
-  ModelLoadResult
+  ModelLoadResult,
 } from './ModelAdapter'
 import { PointCloudModelAdapter } from './PointCloudModelAdapter'
 import { SplatModelAdapter } from './SplatModelAdapter'
@@ -23,7 +23,7 @@ import type {
   LoadModelOptions,
   LoadModelOutcome,
   LoaderManagerInterface,
-  ModelManagerInterface
+  ModelManagerInterface,
 } from './interfaces'
 
 /**
@@ -36,7 +36,7 @@ function defaultAdapters(host: Load3dHost): ModelAdapter[] {
   return [
     new MeshModelAdapter(),
     new SplatModelAdapter(),
-    new PointCloudModelAdapter(host.getPLYEngine)
+    new PointCloudModelAdapter(host.getPLYEngine),
   ]
 }
 
@@ -54,7 +54,7 @@ export class LoaderManager implements LoaderManagerInterface {
     eventManager: EventManagerInterface,
     host: Load3dHost,
     adapters?: readonly ModelAdapter[],
-    adapterRef?: AdapterRef
+    adapterRef?: AdapterRef,
   ) {
     this.modelManager = modelManager
     this.eventManager = eventManager
@@ -79,7 +79,7 @@ export class LoaderManager implements LoaderManagerInterface {
   async loadModel(
     url: string,
     originalFileName?: string,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): Promise<LoadModelOutcome> {
     if (this.disposed) return 'cancelled'
     const loadId = ++this.currentLoadId
@@ -111,7 +111,7 @@ export class LoaderManager implements LoaderManagerInterface {
         fileExtension,
         loadId,
         options?.silent,
-        options?.signal
+        options?.signal,
       )
       if (options?.signal?.aborted) {
         return this.cancelAbandonedLoad(result, loadId)
@@ -120,7 +120,7 @@ export class LoaderManager implements LoaderManagerInterface {
         result,
         loadId,
         fileExtension,
-        options?.silent
+        options?.silent,
       )
     } catch (error) {
       if (options?.signal?.aborted) {
@@ -136,7 +136,7 @@ export class LoaderManager implements LoaderManagerInterface {
    */
   private cancelAbandonedLoad(
     result: (ModelLoadResult & { adapter: ModelAdapter }) | null,
-    loadId: number
+    loadId: number,
   ): LoadModelOutcome {
     if (result) this.disposeLoadResult(result)
     if (loadId === this.currentLoadId) {
@@ -149,7 +149,7 @@ export class LoaderManager implements LoaderManagerInterface {
     result: (ModelLoadResult & { adapter: ModelAdapter }) | null,
     loadId: number,
     fileExtension: string,
-    silent?: boolean
+    silent?: boolean,
   ): Promise<LoadModelOutcome> {
     if (loadId !== this.currentLoadId) {
       // A newer loadModel has superseded us. createLoadContext gates on
@@ -172,7 +172,7 @@ export class LoaderManager implements LoaderManagerInterface {
 
   private setOriginalFileName(
     url: string,
-    originalFileName?: string
+    originalFileName?: string,
   ): string | undefined {
     const filename = new URLSearchParams(url.split('?')[1]).get('filename')
     if (originalFileName) {
@@ -200,14 +200,14 @@ export class LoaderManager implements LoaderManagerInterface {
 
   private isSupportedExtension(extension: string): boolean {
     return this.adapters.some((adapter) =>
-      adapter.extensions.includes(extension)
+      adapter.extensions.includes(extension),
     )
   }
 
   private handleLoadError(
     error: unknown,
     loadId: number,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): LoadModelOutcome {
     if (loadId !== this.currentLoadId) return 'cancelled'
     this.eventManager.emitEvent('modelLoadingEnd', null)
@@ -222,7 +222,7 @@ export class LoaderManager implements LoaderManagerInterface {
   }
 
   private disposeLoadResult(
-    result: ModelLoadResult & { adapter: ModelAdapter }
+    result: ModelLoadResult & { adapter: ModelAdapter },
   ): void {
     result.adapter.disposeModel?.(result.object)
     disposeObject3D(result.object, this.modelManager.standardMaterial)
@@ -230,10 +230,10 @@ export class LoaderManager implements LoaderManagerInterface {
 
   private async pickAdapter(
     extension: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<ModelAdapter | null> {
     const candidates = this.adapters.filter((a) =>
-      a.extensions.includes(extension)
+      a.extensions.includes(extension),
     )
     for (const adapter of candidates) {
       if (!adapter.matches) return adapter
@@ -244,7 +244,7 @@ export class LoaderManager implements LoaderManagerInterface {
 
   private createLoadContext(
     loadId: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): ModelLoadContext {
     const mm = this.modelManager
     // Adapters write to modelManager synchronously during adapter.load(),
@@ -264,7 +264,7 @@ export class LoaderManager implements LoaderManagerInterface {
       },
       get materialMode() {
         return mm.materialMode
-      }
+      },
     }
   }
 
@@ -273,7 +273,7 @@ export class LoaderManager implements LoaderManagerInterface {
     fileExtension: string,
     loadId: number,
     silent?: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<{
     object: THREE.Object3D
     adapter: ModelAdapter
@@ -306,7 +306,7 @@ export class LoaderManager implements LoaderManagerInterface {
         this.host.fetchApi,
         path,
         filename,
-        signal
+        signal,
       ))
 
     const adapter = await this.pickAdapter(fileExtension, fetchBytes)
@@ -318,13 +318,13 @@ export class LoaderManager implements LoaderManagerInterface {
       path,
       filename,
       fetchBytes,
-      fileExtension
+      fileExtension,
     )
     return loadResult
       ? {
           object: loadResult.object,
           capabilities: loadResult.capabilities,
-          adapter
+          adapter,
         }
       : null
   }

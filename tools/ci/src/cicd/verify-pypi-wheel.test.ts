@@ -4,7 +4,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -51,18 +51,18 @@ const DEFAULT_ENTRIES: WheelEntry[] = [
   { name: 'comfyui_frontend_package/static/index.html', content: '<html>' },
   {
     name: 'comfyui_frontend_package/static/assets/index-abc123.js',
-    content: 'console.log(1)'
+    content: 'console.log(1)',
   },
   {
     name: 'comfyui_frontend_package-1.62.3.dist-info/METADATA',
-    content: 'Metadata-Version: 2.1\nName: comfyui-frontend-package\n'
-  }
+    content: 'Metadata-Version: 2.1\nName: comfyui-frontend-package\n',
+  },
 ]
 
 function writeWheel(
   dir: string,
   filename = WHEEL_NAME,
-  entries: WheelEntry[] = DEFAULT_ENTRIES
+  entries: WheelEntry[] = DEFAULT_ENTRIES,
 ): string {
   const wheelPath = path.join(dir, filename)
   const py = `
@@ -77,7 +77,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as zf:
   const result = spawnSync(
     python3(),
     ['-c', py, wheelPath, JSON.stringify(entries)],
-    { encoding: 'utf8' }
+    { encoding: 'utf8' },
   )
   if (result.status !== 0) {
     throw new Error(`Failed to write fixture wheel: ${result.stderr}`)
@@ -88,23 +88,23 @@ with zipfile.ZipFile(sys.argv[1], "w") as zf:
 function runVerify(args: string[]) {
   return spawnSync(python3(), [SCRIPT, ...args], {
     cwd: REPO_ROOT,
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
 }
 
 const StepSchema = z.object({
   name: z.string().optional(),
-  env: z.record(z.string(), z.string()).optional()
+  env: z.record(z.string(), z.string()).optional(),
 })
 
 function loadJobSteps(workflowRelPath: string, jobName: string) {
   const doc = parseDocument(
-    readFileSync(path.join(REPO_ROOT, workflowRelPath), 'utf8')
+    readFileSync(path.join(REPO_ROOT, workflowRelPath), 'utf8'),
   )
   const steps = doc.getIn(['jobs', jobName, 'steps'])
   if (!isSeq(steps)) {
     throw new Error(
-      `Expected steps sequence in ${workflowRelPath} job ${jobName}`
+      `Expected steps sequence in ${workflowRelPath} job ${jobName}`,
     )
   }
   return z.array(StepSchema).parse(steps.toJSON())
@@ -138,8 +138,8 @@ describe('verify-pypi-wheel.py', () => {
       ...DEFAULT_ENTRIES,
       {
         name: 'comfyui_frontend_package/static/assets/big.bin',
-        storedBytes: 20 * MIB + 1
-      }
+        storedBytes: 20 * MIB + 1,
+      },
     ])
 
     expect(runVerify([dist]).status).toBe(0)
@@ -147,12 +147,12 @@ describe('verify-pypi-wheel.py', () => {
 
   it.for([
     'comfyui_frontend_package/static/assets/index-abc123.js.map',
-    'comfyui_frontend_package/static/assets/INDEX-ABC123.JS.MAP'
+    'comfyui_frontend_package/static/assets/INDEX-ABC123.JS.MAP',
   ])('fails when the wheel contains %s', (mapEntry) => {
     const dist = ownedTempDir('pypi-wheel-map-')
     writeWheel(dist, WHEEL_NAME, [
       ...DEFAULT_ENTRIES,
-      { name: mapEntry, content: '{"version":3}' }
+      { name: mapEntry, content: '{"version":3}' },
     ])
 
     const result = runVerify([dist])
@@ -168,20 +168,20 @@ describe('verify-pypi-wheel.py', () => {
         writeWheel(dist)
         writeFileSync(
           path.join(dist, 'comfyui_frontend_package-1.62.3.tar.gz'),
-          'sdist'
+          'sdist',
         )
       },
-      expectedError: 'comfyui_frontend_package-1.62.3.tar.gz'
+      expectedError: 'comfyui_frontend_package-1.62.3.tar.gz',
     },
     {
       caseName: 'only a .tar.gz sdist',
       setup: (dist: string) => {
         writeFileSync(
           path.join(dist, 'comfyui_frontend_package-1.62.3.tar.gz'),
-          'sdist'
+          'sdist',
         )
       },
-      expectedError: 'Expected exactly 1 .whl artifact'
+      expectedError: 'Expected exactly 1 .whl artifact',
     },
     {
       caseName: 'an unexpected extra file alongside the wheel',
@@ -189,12 +189,12 @@ describe('verify-pypi-wheel.py', () => {
         writeWheel(dist)
         writeFileSync(path.join(dist, 'README.txt'), 'unexpected')
       },
-      expectedError: 'README.txt'
+      expectedError: 'README.txt',
     },
     {
       caseName: 'zero wheels in an empty dist dir',
       setup: () => {},
-      expectedError: 'found 0'
+      expectedError: 'found 0',
     },
     {
       caseName: 'multiple wheels in dist dir',
@@ -202,14 +202,14 @@ describe('verify-pypi-wheel.py', () => {
         writeWheel(dist, WHEEL_NAME)
         writeWheel(dist, 'comfyui_frontend_package-1.62.4-py3-none-any.whl')
       },
-      expectedError: 'found 2'
+      expectedError: 'found 2',
     },
     {
       caseName: 'a corrupt wheel archive',
       setup: (dist: string) => {
         writeFileSync(path.join(dist, WHEEL_NAME), 'not a zip archive')
       },
-      expectedError: 'Invalid wheel archive'
+      expectedError: 'Invalid wheel archive',
     },
     {
       caseName: 'a wheel whose entry payload fails its CRC',
@@ -217,30 +217,30 @@ describe('verify-pypi-wheel.py', () => {
         const wheelPath = writeWheel(dist, WHEEL_NAME, [
           {
             name: 'comfyui_frontend_package/static/index.html',
-            storedBytes: 64
-          }
+            storedBytes: 64,
+          },
         ])
         const bytes = readFileSync(wheelPath)
         bytes[bytes.indexOf(Buffer.alloc(64))] = 1
         writeFileSync(wheelPath, bytes)
       },
       expectedError:
-        'has a corrupt entry: comfyui_frontend_package/static/index.html'
+        'has a corrupt entry: comfyui_frontend_package/static/index.html',
     },
     {
       caseName: 'an empty zip wheel archive',
       setup: (dist: string) => {
         writeWheel(dist, WHEEL_NAME, [])
       },
-      expectedError: 'missing comfyui_frontend_package/static/index.html'
+      expectedError: 'missing comfyui_frontend_package/static/index.html',
     },
     {
       caseName: 'a wheel without the frontend index.html',
       setup: (dist: string) => {
         writeWheel(dist, WHEEL_NAME, DEFAULT_ENTRIES.slice(1))
       },
-      expectedError: 'missing comfyui_frontend_package/static/index.html'
-    }
+      expectedError: 'missing comfyui_frontend_package/static/index.html',
+    },
   ])('fails on $caseName', ({ setup, expectedError }) => {
     const dist = ownedTempDir('pypi-wheel-layout-')
     setup(dist)
@@ -264,7 +264,7 @@ describe('verify-pypi-wheel.py', () => {
       const result = runVerify([dist, '--max-bytes', badLimit])
       expect(result.status).toBe(2)
       expect(result.stderr).toContain('must be a positive integer')
-    }
+    },
   )
 })
 
@@ -273,18 +273,18 @@ describe('PyPI publish workflows', () => {
     {
       workflow: '.github/workflows/release-weekly-comfyui.yaml',
       buildJob: 'publish-pypi',
-      publishJob: 'publish-pypi'
+      publishJob: 'publish-pypi',
     },
     {
       workflow: '.github/workflows/release-pypi-dev.yaml',
       buildJob: 'build',
-      publishJob: 'publish_pypi'
-    }
+      publishJob: 'publish_pypi',
+    },
   ])(
     '$workflow builds without sourcemaps and verifies the wheel before publishing',
     ({ workflow, buildJob, publishJob }) => {
       const buildProject = loadJobSteps(workflow, buildJob).find(
-        (step) => step.name === 'Build project'
+        (step) => step.name === 'Build project',
       )
       expect(buildProject?.env?.GENERATE_SOURCEMAP).toBe('false')
 
@@ -294,14 +294,14 @@ describe('PyPI publish workflows', () => {
           [
             'Build pypi package',
             'Verify pypi package',
-            'Publish pypi package'
-          ].includes(name ?? '')
+            'Publish pypi package',
+          ].includes(name ?? ''),
         )
       expect(publishStepNames).toEqual([
         'Build pypi package',
         'Verify pypi package',
-        'Publish pypi package'
+        'Publish pypi package',
       ])
-    }
+    },
   )
 })

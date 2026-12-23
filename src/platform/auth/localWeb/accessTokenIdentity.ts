@@ -4,7 +4,7 @@ const zClaims = z.object({
   sub: z.string().min(1),
   email: z.string().optional(),
   name: z.string().optional(),
-  workspace_id: z.string().optional()
+  workspace_id: z.string().optional(),
 })
 
 export interface AccessTokenIdentity {
@@ -26,7 +26,7 @@ function decodeSegment(segment: string): unknown {
  * signature on every request.
  */
 export function readAccessTokenIdentity(
-  accessToken: string
+  accessToken: string,
 ): AccessTokenIdentity | undefined {
   const payload = accessToken.split('.').at(1)
   if (payload === undefined) return undefined

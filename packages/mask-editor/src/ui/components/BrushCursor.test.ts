@@ -11,7 +11,7 @@ const styleOf = (el: Element): string => el.getAttribute('style') ?? ''
 
 const renderCursor = (containerRef?: HTMLElement) =>
   render(BrushCursor, {
-    props: containerRef ? { containerRef } : {}
+    props: containerRef ? { containerRef } : {},
   })
 
 const getBrushEl = (): HTMLElement => screen.getByTestId('brush-cursor')
@@ -30,11 +30,11 @@ describe('BrushCursor', () => {
         size: 20,
         opacity: 0.7,
         hardness: 1,
-        stepSize: 5
+        stepSize: 5,
       },
       zoomRatio: 1,
       cursorPoint: { x: 100, y: 50 },
-      panOffset: { x: 0, y: 0 }
+      panOffset: { x: 0, y: 0 },
     })
   })
 
@@ -116,7 +116,7 @@ describe('BrushCursor', () => {
 
       const container = document.createElement('div')
       vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(
-        DOMRect.fromRect({ x: 30, y: 60 })
+        DOMRect.fromRect({ x: 30, y: 60 }),
       )
 
       renderCursor(container)
@@ -166,7 +166,7 @@ describe('BrushCursor', () => {
       // keeps a mousemove down to a single forced layout.
       expect(
         readRect,
-        'left and top come from the same rect; reading it twice is two forced layouts per mousemove'
+        'left and top come from the same rect; reading it twice is two forced layouts per mousemove',
       ).toHaveBeenCalledTimes(1)
 
       mockStore.cursorPoint = { x: 101, y: 51 }

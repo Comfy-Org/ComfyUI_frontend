@@ -6,7 +6,7 @@
 export type BillingRefreshScope = 'account' | 'subscription'
 
 type BillingRefreshListener = (
-  scope: BillingRefreshScope
+  scope: BillingRefreshScope,
 ) => Promise<unknown> | void
 
 type CheckoutOperationReader = () => Promise<boolean>
@@ -30,7 +30,7 @@ export function onBillingRefresh(listener: BillingRefreshListener): () => void {
 /** Starts every registered reader's refetch; settles once they all have. */
 export function refreshBilling(scope: BillingRefreshScope): Promise<unknown> {
   return Promise.allSettled(
-    Array.from(listeners, (listener) => listener(scope))
+    Array.from(listeners, (listener) => listener(scope)),
   )
 }
 
@@ -39,7 +39,7 @@ export function refreshBilling(scope: BillingRefreshScope): Promise<unknown> {
  * rail that serves the checkout. Only one context exists at a time.
  */
 export function provideCheckoutOperationReader(
-  reader: CheckoutOperationReader
+  reader: CheckoutOperationReader,
 ): () => void {
   checkoutOperationReader = reader
   return () => {

@@ -1,35 +1,34 @@
-import type { ComponentProps } from 'vue-component-type-helpers'
-
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 import UserAvatar from './UserAvatar.vue'
 
 describe('UserAvatar', () => {
   function renderComponent(
-    props: Partial<ComponentProps<typeof UserAvatar>> = {}
+    props: Partial<ComponentProps<typeof UserAvatar>> = {},
   ) {
     return render(UserAvatar, {
-      props: { label: 'User Avatar', ...props }
+      props: { label: 'User Avatar', ...props },
     })
   }
 
   it('renders correctly with photo Url', () => {
     renderComponent({
-      photoUrl: 'https://example.com/avatar.jpg'
+      photoUrl: 'https://example.com/avatar.jpg',
     })
 
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      'https://example.com/avatar.jpg'
+      'https://example.com/avatar.jpg',
     )
     expect(screen.queryByTestId('avatar-icon')).not.toBeInTheDocument()
   })
 
   it('renders with default icon when no photo Url is provided', () => {
     renderComponent({
-      photoUrl: undefined
+      photoUrl: undefined,
     })
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -39,7 +38,7 @@ describe('UserAvatar', () => {
   it('renders slotted fallback content instead of the default icon', () => {
     render(UserAvatar, {
       props: { label: 'User Avatar', photoUrl: null },
-      slots: { default: '<span>M</span>' }
+      slots: { default: '<span>M</span>' },
     })
 
     expect(screen.getByText('M')).toBeInTheDocument()
@@ -48,7 +47,7 @@ describe('UserAvatar', () => {
 
   it('renders with default icon when provided photo Url is null', () => {
     renderComponent({
-      photoUrl: null
+      photoUrl: null,
     })
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -57,7 +56,7 @@ describe('UserAvatar', () => {
 
   it('falls back on image error and retries when the photo URL changes', async () => {
     const { rerender } = renderComponent({
-      photoUrl: 'https://example.com/broken-image.jpg'
+      photoUrl: 'https://example.com/broken-image.jpg',
     })
 
     const img = screen.getByRole('img')
@@ -75,7 +74,7 @@ describe('UserAvatar', () => {
     await rerender({ photoUrl: 'https://example.com/replacement.jpg' })
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      'https://example.com/replacement.jpg'
+      'https://example.com/replacement.jpg',
     )
     expect(screen.queryByTestId('avatar-icon')).not.toBeInTheDocument()
 
@@ -86,7 +85,7 @@ describe('UserAvatar', () => {
   it('uses provided label', () => {
     renderComponent({
       photoUrl: 'https://example.com/avatar.jpg',
-      label: 'Custom Label'
+      label: 'Custom Label',
     })
 
     expect(screen.getByLabelText('Custom Label')).toBeInTheDocument()

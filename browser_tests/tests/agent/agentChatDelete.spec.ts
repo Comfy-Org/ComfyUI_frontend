@@ -1,14 +1,13 @@
+import { agentChatDeleteTest as test } from '@e2e/fixtures/agentChatDeleteFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentChatDeleteTest as test } from '@e2e/fixtures/agentChatDeleteFixture'
 
 test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
   test('P2-01: deleting the open chat sends DELETE, opens new chat, and removes it from History', async ({
     page,
     agentPanel,
-    chatDeleteServer
+    chatDeleteServer,
   }) => {
     await agentPanel.openChatFromHistory('Duck workflow chat')
     await agentPanel.expectUserMessages(['Build a duck'])
@@ -28,8 +27,8 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     await expect(
       agentPanel.root.getByRole('button', {
         name: 'Duck workflow chat',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toHaveCount(0)
   })
 
@@ -37,14 +36,14 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     page,
     agentPanel,
     chatDeleteServer,
-    toast
+    toast,
   }) => {
     chatDeleteServer.setFailDeletes(true)
     await agentPanel.historyButton.click()
 
     const rowTitle = agentPanel.historyRecentRegion.getByRole('button', {
       name: 'Duck workflow chat',
-      exact: true
+      exact: true,
     })
     await expect(rowTitle).toBeVisible()
     await agentPanel.historyRecentRegion
@@ -70,8 +69,8 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     await expect(
       agentPanel.root.getByRole('button', {
         name: 'Duck workflow chat',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toHaveCount(0)
   })
 })

@@ -51,15 +51,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import {
   defaultSurveyDeliveryDeps,
-  gateSurveyDelivery
+  gateSurveyDelivery,
 } from '@/platform/messaging/surveyDelivery'
 
+import { isSurveyActive } from './surveyActivity'
 import TypeformEmbed from './TypeformEmbed.vue'
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
 import { useSurveyEligibility } from './useSurveyEligibility'
@@ -88,7 +89,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { isEligible, delayMs, markSurveyShown, optOut } = useSurveyEligibility(
-  () => config
+  () => config,
 )
 
 const hasOpenedOnce = ref(openModel.value)
@@ -104,7 +105,7 @@ let showTimeout: ReturnType<typeof setTimeout> | null = null
 const wantedFeature = ref<string | null>(null)
 const delivery = gateSurveyDelivery(
   computed(() => (mode === 'eligible' ? wantedFeature.value : null)),
-  defaultSurveyDeliveryDeps()
+  defaultSurveyDeliveryDeps(),
 )
 
 watch(
@@ -125,11 +126,12 @@ watch(
     showTimeout = setTimeout(() => {
       showTimeout = null
       if (!isTypeformIdValid(config.typeformId)) return
+      if (!isSurveyActive(config)) return
       if (openModel.value) return
       wantedFeature.value = config.featureId
     }, delayMs.value)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(delivery.allowed, async (allowed) => {
@@ -139,6 +141,12 @@ watch(delivery.allowed, async (allowed) => {
     return
   }
   if (allowed !== wantedFeature.value || openModel.value) return
+  if (!isSurveyActive(config)) {
+    // Not shown yet: dropping the wanted feature lets the gate cancel the
+    // attempt and free the slot. dismiss() only ends shown deliveries.
+    wantedFeature.value = null
+    return
+  }
   openModel.value = true
   await nextTick()
   delivery.confirmShown()

@@ -23,7 +23,7 @@
             :class="
               cn(
                 'text-2xl font-medium text-foreground',
-                state.kind === 'unavailable' && 'text-muted-foreground'
+                state.kind === 'unavailable' && 'text-muted-foreground',
               )
             "
             data-testid="billing-credits-available"
@@ -50,7 +50,7 @@
               $t(
                 'workspacePanel.billingTab.credits.overdrawn',
                 { count: credits(-state.availableCents) },
-                overdrawnCredits
+                overdrawnCredits,
               )
             }}
           </p>
@@ -62,7 +62,7 @@
               $t(
                 'workspacePanel.billingTab.credits.pendingUsage',
                 { count: pendingUsageCredits.toLocaleString(locale) },
-                pendingUsageCredits
+                pendingUsageCredits,
               )
             }}
           </p>
@@ -145,27 +145,27 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
   centsToCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
+import type { AddCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import AddCreditsButton from '@/platform/billing/legacy160/platform/billing/components/AddCreditsButton.vue'
 import AddCreditsRefusalReason from '@/platform/billing/legacy160/platform/billing/components/AddCreditsRefusalReason.vue'
-import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import BillingCreditsPlanCell from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingCreditsPlanCell.vue'
+import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import type { CreditsCardState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
-import type { AddCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 
 const {
   state,
   addCredits,
   planCreditNote,
-  addCreditsVariant = 'secondary'
+  addCreditsVariant = 'secondary',
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
@@ -188,15 +188,15 @@ function credits(cents: number) {
   return formatCreditsFromCents({
     cents,
     locale: locale.value,
-    numberOptions: WHOLE
+    numberOptions: WHOLE,
   })
 }
 
 const overdrawnCredits = computed(() =>
-  state.kind === 'unavailable' ? 0 : centsToCredits(-state.availableCents)
+  state.kind === 'unavailable' ? 0 : centsToCredits(-state.availableCents),
 )
 
 const pendingUsageCredits = computed(() =>
-  state.kind === 'plan' ? centsToCredits(state.pendingChargesCents ?? 0) : 0
+  state.kind === 'plan' ? centsToCredits(state.pendingChargesCents ?? 0) : 0,
 )
 </script>

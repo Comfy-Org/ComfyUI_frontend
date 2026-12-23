@@ -1,9 +1,9 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { groupBy } from 'es-toolkit'
 import { onScopeDispose, shallowReactive } from 'vue'
 
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 interface RootGraphCandidate {
   nodeId?: SerializedNodeId
@@ -25,7 +25,7 @@ function candidateKey(candidate: RootGraphCandidate) {
 
 /** Missing-resource candidates and verifications of each live root graph; call from a setup store. */
 export function useRootGraphCandidates<T extends RootGraphCandidate>({
-  onRemoved
+  onRemoved,
 }: RootGraphCandidatesOptions<T> = {}) {
   const candidatesByRoot = shallowReactive(new Map<RootGraphId, T[]>())
   const verifications = new Map<RootGraphId, AbortController>()
@@ -41,7 +41,7 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
   function candidatesOnWidget(
     rootGraphId: RootGraphId,
     nodeId: string,
-    widgetName: string
+    widgetName: string,
   ): T[] {
     const candidates = candidatesByRoot.get(rootGraphId)
     if (!candidates) return []
@@ -74,7 +74,7 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
 
   function retainCandidates(
     rootGraphId: RootGraphId,
-    keep: (candidate: T) => boolean
+    keep: (candidate: T) => boolean,
   ) {
     const current = candidatesByRoot.get(rootGraphId)
     if (!current) return
@@ -88,11 +88,11 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
   function removeCandidatesByWidget(
     rootGraphId: RootGraphId,
     nodeId: string,
-    widgetName: string
+    widgetName: string,
   ) {
     retainCandidates(
       rootGraphId,
-      (c) => !(String(c.nodeId) === nodeId && c.widgetName === widgetName)
+      (c) => !(String(c.nodeId) === nodeId && c.widgetName === widgetName),
     )
   }
 
@@ -102,18 +102,18 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
 
   function removeCandidatesInContainer(
     rootGraphId: RootGraphId,
-    executionId: string
+    executionId: string,
   ) {
     const prefix = `${executionId}:`
     retainCandidates(
       rootGraphId,
-      (c) => c.nodeId == null || !String(c.nodeId).startsWith(prefix)
+      (c) => c.nodeId == null || !String(c.nodeId).startsWith(prefix),
     )
   }
 
   function endVerification(
     rootGraphId: RootGraphId,
-    controller: AbortController
+    controller: AbortController,
   ) {
     if (verifications.get(rootGraphId) === controller)
       runningVerifications.delete(rootGraphId)
@@ -159,6 +159,6 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
     endVerification,
     isVerifying,
     abortVerification,
-    clear
+    clear,
   }
 }

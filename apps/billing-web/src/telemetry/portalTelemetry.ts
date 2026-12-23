@@ -1,18 +1,18 @@
 import type {
   BillingFailure,
   BillingPortalTarget,
-  BillingTelemetryFailure
+  BillingTelemetryFailure,
 } from '@comfyorg/account-core/billing'
 
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 
 function failureOfPortalRefusal({
   code,
-  httpStatus
+  httpStatus,
 }: BillingFailure): BillingTelemetryFailure {
   if (code === 'MALFORMED_RESPONSE') return { failure_category: 'unknown' }
   return {
-    failure_category: httpStatus === undefined ? 'network' : 'api_rejected'
+    failure_category: httpStatus === undefined ? 'network' : 'api_rejected',
   }
 }
 
@@ -23,7 +23,7 @@ type PortalStage =
 
 export function reportPortal(
   target: BillingPortalTarget,
-  event: PortalStage
+  event: PortalStage,
 ): void {
   const base = { operation: 'portal', target, billing_client: 'sdk' } as const
   billingWebTelemetry.trackBillingEvent(
@@ -32,8 +32,8 @@ export function reportPortal(
           ...base,
           stage: 'failed',
           outcome: 'failure',
-          ...failureOfPortalRefusal(event.refusal)
+          ...failureOfPortalRefusal(event.refusal),
         }
-      : { ...base, stage: event.stage, outcome: 'pending' }
+      : { ...base, stage: event.stage, outcome: 'pending' },
   )
 }

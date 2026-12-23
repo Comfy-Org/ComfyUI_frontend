@@ -5,7 +5,7 @@ interface RgbaImage extends Readonly<Size2D> {
 }
 
 const PNG_SIGNATURE = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ])
 
 const CRC_TABLE = new Uint32Array(256)
@@ -32,20 +32,20 @@ function u32be(value: number): Uint8Array<ArrayBuffer> {
     (value >>> 24) & 0xff,
     (value >>> 16) & 0xff,
     (value >>> 8) & 0xff,
-    value & 0xff
+    value & 0xff,
   ])
 }
 
 function pngChunk(
   type: string,
-  data: Uint8Array<ArrayBuffer>
+  data: Uint8Array<ArrayBuffer>,
 ): Uint8Array<ArrayBuffer>[] {
   const typeBytes = new TextEncoder().encode(type)
   return [u32be(data.length), typeBytes, data, u32be(crc32(typeBytes, data))]
 }
 
 async function zlibDeflate(
-  bytes: Uint8Array<ArrayBuffer>
+  bytes: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const compressor = new CompressionStream('deflate')
   const writer = compressor.writable.getWriter()
@@ -94,16 +94,16 @@ export async function encodeRgbaAsPng(image: RgbaImage): Promise<Blob> {
       PNG_SIGNATURE,
       ...pngChunk('IHDR', ihdr),
       ...pngChunk('IDAT', idat),
-      ...pngChunk('IEND', new Uint8Array(0))
+      ...pngChunk('IEND', new Uint8Array(0)),
     ],
-    { type: 'image/png' }
+    { type: 'image/png' },
   )
 }
 
 export async function insertPngTextChunk(
   png: Blob,
   keyword: string,
-  text: string
+  text: string,
 ): Promise<Blob> {
   const ihdrLength = await png
     .slice(PNG_SIGNATURE.length, PNG_SIGNATURE.length + 4)
@@ -114,6 +114,6 @@ export async function insertPngTextChunk(
 
   return new Blob(
     [png.slice(0, ihdrEnd), ...pngChunk('iTXt', data), png.slice(ihdrEnd)],
-    { type: 'image/png' }
+    { type: 'image/png' },
   )
 }

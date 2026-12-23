@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
@@ -15,8 +16,8 @@ test.describe(
       initialSettings: {
         'Comfy.Canvas.SelectionToolbox': true,
         'Comfy.Canvas.NavigationMode': 'standard',
-        'Comfy.Graph.LiveSelection': false
-      }
+        'Comfy.Graph.LiveSelection': false,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -25,7 +26,7 @@ test.describe(
     })
 
     test('plain title click replaces the previous node selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -33,18 +34,18 @@ test.describe(
       await a.title.click()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '1'
+        '1',
       )
       await b.title.click()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '2'
+        '2',
       )
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
     })
 
     test('shift-click adds a node and shows the multi-selection toolbox', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -59,7 +60,7 @@ test.describe(
     })
 
     test('control-click removes only the clicked selected node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -72,12 +73,12 @@ test.describe(
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '2'
+        '2',
       )
     })
 
     test('empty canvas click clears Ctrl+A selection and hides the toolbox', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.keyboard.selectAll()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(3)
@@ -90,7 +91,7 @@ test.describe(
     })
 
     test('selectItems with an empty array clears selection and hides the toolbox', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       await a.title.click()
@@ -105,7 +106,7 @@ test.describe(
     })
 
     test('marquee selects enclosed nodes and replaces the previous selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const pair = comfyPage.vueNodes.getNodeByTitle(/^Node [BC]$/)
@@ -118,7 +119,7 @@ test.describe(
     })
 
     test('shift-marquee adds enclosed nodes to the existing selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const pair = comfyPage.vueNodes.getNodeByTitle(/^Node [BC]$/)
@@ -136,7 +137,7 @@ test.describe(
 
     test('dragging an unselected node replaces selection and moves only that node', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -156,19 +157,19 @@ test.describe(
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '2'
+        '2',
       )
       await expect(a.root).toHaveBounds(aBefore)
       await expect(c.root).toHaveBounds(cBefore)
       await expect(b.root).toHaveBounds({
         ...bBefore,
         x: bBefore.x + 80,
-        y: bBefore.y + 40
+        y: bBefore.y + 40,
       })
     })
 
     test('group title selects only the group when child selection is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const title = await getGroupTitlePosition(comfyPage, 'Pair')
       await comfyPage.page.mouse.click(title.x, title.y)
@@ -179,8 +180,8 @@ test.describe(
       await expect
         .poll(() =>
           comfyPage.page.evaluate(() =>
-            [...window.app!.canvas.selectedItems].map((item) => item.id)
-          )
+            [...window.app!.canvas.selectedItems].map((item) => item.id),
+          ),
         )
         .toEqual([1])
     })
@@ -191,19 +192,19 @@ test.describe(
           'Comfy.Canvas.SelectionToolbox': true,
           'Comfy.Canvas.NavigationMode': 'standard',
           'LiteGraph.Group.SelectChildrenOnClick': true,
-          'Comfy.Graph.LiveSelection': false
-        }
+          'Comfy.Graph.LiveSelection': false,
+        },
       })
 
       test('shift-toggling a group off also deselects its cascaded children', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const title = await getGroupTitlePosition(comfyPage, 'Pair')
         await comfyPage.page.mouse.click(title.x, title.y)
         await comfyPage.nextFrame()
         await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
         await expect(
-          comfyPage.vueNodes.getNodeLocator('1')
+          comfyPage.vueNodes.getNodeLocator('1'),
         ).not.toHaveAttribute('data-emphasized', 'true')
         await expect(comfyPage.selectionToolbox).toBeVisible()
 
@@ -218,7 +219,7 @@ test.describe(
       })
 
       test('right-click replaces child selection with the Vue group menu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.vueNodes.selectNodes(['2', '3'])
         await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
@@ -228,15 +229,15 @@ test.describe(
 
         await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
         await expect(
-          comfyPage.contextMenu.menuItem('Fit Group To Nodes')
+          comfyPage.contextMenu.menuItem('Fit Group To Nodes'),
         ).toBeVisible()
         await expect(comfyPage.contextMenu.litegraphContextMenu).toBeHidden()
         await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
         await expect
           .poll(() =>
             comfyPage.page.evaluate(() =>
-              [...window.app!.canvas.selectedItems].map((item) => item.id)
-            )
+              [...window.app!.canvas.selectedItems].map((item) => item.id),
+            ),
           )
           .toEqual([1])
 
@@ -247,7 +248,7 @@ test.describe(
     })
 
     test('switching workflow tabs leaves no selection from the previous workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       await a.title.click()
@@ -262,12 +263,12 @@ test.describe(
     test.describe('subgraph boundary', () => {
       test.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
       })
 
       test('subgraph selection does not leak back to the parent', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.vueNodes.enterSubgraph('11')
         const inner = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -278,11 +279,11 @@ test.describe(
         await comfyPage.page.getByTestId(TestIds.breadcrumb.back).click()
         await comfyPage.nextFrame()
         await expect(
-          comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+          comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
         ).toBeVisible()
         await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
         await expect(comfyPage.selectionToolbox).toBeHidden()
       })
     })
-  }
+  },
 )

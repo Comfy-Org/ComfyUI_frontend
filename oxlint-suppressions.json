@@ -2014,6 +2014,11 @@
       "count": 1
     }
   },
+  "packages/account-ui/src/billing/tab/BillingCreditsBreakdown.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "packages/account-ui/src/billing/tab/BillingCreditsCard.test.ts": {
     "typescript/no-restricted-types": {
       "count": 7
@@ -3113,9 +3118,14 @@
       "count": 3
     }
   },
+  "packages/viewport3d/src/load3d/GizmoManager.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "packages/viewport3d/src/load3d/GizmoManager.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 6
     }
   },
   "packages/viewport3d/src/load3d/HDRIManager.test.ts": {
@@ -3400,6 +3410,16 @@
   "scripts/i18n/update-locales.ts": {
     "typescript/no-restricted-types": {
       "count": 6
+    }
+  },
+  "scripts/outside-contributor-approvals.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "scripts/outside-contributor-approvals.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
     }
   },
   "scripts/pendingServerFacts.ts": {
@@ -3703,7 +3723,7 @@
   },
   "src/components/graph/NodeTooltip.vue": {
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/components/graph/SelectionRectangle.vue": {
@@ -4240,7 +4260,7 @@
   },
   "src/composables/useUrlActionLoaders.ts": {
     "typescript/no-restricted-types": {
-      "count": 19
+      "count": 20
     }
   },
   "src/composables/useWaveAudioPlayer.test.ts": {
@@ -4533,7 +4553,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 7
+      "count": 5
     },
     "typescript/no-restricted-types": {
       "count": 1
@@ -5636,8 +5656,11 @@
     "comfy/no-new-error-throw": {
       "count": 2
     },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    },
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 3
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphOutput.ts": {
@@ -5661,6 +5684,11 @@
   "src/lib/litegraph/src/subgraph/subgraphDeduplication.ts": {
     "typescript/no-restricted-types": {
       "count": 1
+    }
+  },
+  "src/lib/litegraph/src/subgraph/subgraphIoNodeDefaults.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
     }
   },
   "src/lib/litegraph/src/subgraph/subgraphUtils.ts": {
@@ -6052,7 +6080,7 @@
     }
   },
   "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
+    "typescript/no-restricted-types": {
       "count": 2
     }
   },
@@ -6093,6 +6121,11 @@
   },
   "src/platform/assets/composables/useAssetsQuery.test.ts": {
     "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/assets/composables/useCloudAssetIdentity.ts": {
+    "typescript/no-restricted-types": {
       "count": 1
     }
   },
@@ -6163,6 +6196,11 @@
       "count": 1
     }
   },
+  "src/platform/assets/integration/shownNodeOutput.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/platform/assets/integration/useAssetsSidebarTab.test.ts": {
     "typescript/no-restricted-types": {
       "count": 3
@@ -6170,6 +6208,16 @@
   },
   "src/platform/assets/integration/useModelLibrarySidebarTab.test.ts": {
     "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/assets/lineage/ranWorkflow.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/assets/lineage/useLineageOrigin.ts": {
+    "typescript/no-restricted-types": {
       "count": 1
     }
   },
@@ -6551,7 +6599,7 @@
       "count": 26
     },
     "typescript/no-restricted-types": {
-      "count": 7
+      "count": 8
     },
     "vitest/no-conditional-expect": {
       "count": 14
@@ -7087,11 +7135,6 @@
       "count": 1
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
@@ -7284,11 +7327,6 @@
   "src/platform/billing/legacy160/platform/billing/composables/usePlanCheckoutBanner.ts": {
     "typescript/no-restricted-types": {
       "count": 2
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.test.ts": {
@@ -8804,7 +8842,7 @@
   },
   "src/platform/telemetry/initSentry.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 3
     }
   },
   "src/platform/telemetry/initTelemetry.ts": {
@@ -9041,7 +9079,7 @@
       "count": 3
     },
     "typescript/no-restricted-types": {
-      "count": 22
+      "count": 23
     }
   },
   "src/platform/workflow/management/stores/newTabStartStore.ts": {
@@ -9322,6 +9360,11 @@
       "count": 1
     }
   },
+  "src/platform/workflow/sharing/services/sharedWorkflowLoadError.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/workflow/sharing/services/workflowShareService.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -9332,7 +9375,7 @@
       "count": 8
     },
     "typescript/no-restricted-types": {
-      "count": 11
+      "count": 9
     }
   },
   "src/platform/workflow/sharing/types/comfyHubTypes.ts": {
@@ -10286,6 +10329,11 @@
   "src/platform/workspace/projects/projectSwitchStore.ts": {
     "typescript/no-restricted-types": {
       "count": 4
+    }
+  },
+  "src/platform/workspace/projects/projectWorkflowRegistry.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/platform/workspace/projects/projectWorkflowsStore.test.ts": {
@@ -11883,7 +11931,7 @@
   },
   "src/scripts/changeTracker.ts": {
     "typescript/no-restricted-types": {
-      "count": 10
+      "count": 11
     }
   },
   "src/scripts/clipspace.ts": {
@@ -12217,7 +12265,7 @@
       "count": 9
     },
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/stores/systemStatsStore.ts": {
@@ -12446,7 +12494,7 @@
       "count": 1
     },
     "typescript/no-restricted-types": {
-      "count": 4
+      "count": 3
     }
   },
   "src/utils/mathUtil.ts": {
@@ -12606,7 +12654,7 @@
   },
   "src/workbench/extensions/agent/agentPageOpMinter.ts": {
     "typescript/no-restricted-types": {
-      "count": 5
+      "count": 6
     }
   },
   "src/workbench/extensions/agent/agentPageSession.ts": {
@@ -13078,7 +13126,7 @@
   },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowSelection.ts": {
     "typescript/no-restricted-types": {
-      "count": 10
+      "count": 11
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAskAgentAboutIssues.ts": {
@@ -13250,6 +13298,11 @@
       "count": 13
     }
   },
+  "src/workbench/extensions/agent/crdt/agentSubgraphInteriorFollower.rejectedAdd.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/workbench/extensions/agent/crdt/agentSubgraphInteriorOrder.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -13306,12 +13359,12 @@
       "count": 2
     },
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/workbench/extensions/agent/crdt/docOpMinter.ts": {
     "typescript/no-restricted-types": {
-      "count": 39
+      "count": 40
     }
   },
   "src/workbench/extensions/agent/crdt/documentSlotAddress.test.ts": {
@@ -13363,9 +13416,6 @@
     }
   },
   "src/workbench/extensions/agent/crdt/liveGraphApplier.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
-    },
     "comfy/prefer-array-containing": {
       "count": 1
     }
@@ -13375,7 +13425,7 @@
       "count": 3
     },
     "typescript/no-restricted-types": {
-      "count": 19
+      "count": 24
     }
   },
   "src/workbench/extensions/agent/crdt/loadImageLivePreview.test.ts": {

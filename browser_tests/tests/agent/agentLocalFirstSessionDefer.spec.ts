@@ -1,7 +1,6 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const FIRST_SESSION_DEFERRED_STORAGE_KEY =
   'Comfy.AgentPanel.firstSessionDeferred'
@@ -19,18 +18,18 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/PM-2647/desktop-agent-defer-the-agent-pop-up-and-panel-open-to-the-second'
-    }
+        'https://linear.app/comfyorg/issue/PM-2647/desktop-agent-defer-the-agent-pop-up-and-panel-open-to-the-second',
+    },
   },
   () => {
     test.use({
       agentConsentAccepted: false,
-      initialSettings: { 'Comfy.TutorialCompleted': false }
+      initialSettings: { 'Comfy.TutorialCompleted': false },
     })
 
     test('shows only the start screen on the first launch, then opens the Agent on the next', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
       const page = comfyPage.page
@@ -44,7 +43,7 @@ test.describe(
             async () =>
               (await deferralRecorded()) !== null ||
               (await agentPanel.root.count()) > 0,
-            { message: 'the Agent settles its startup decision' }
+            { message: 'the Agent settles its startup decision' },
           )
           .toBe(true)
         await expect(agentPanel.root).toHaveCount(0)
@@ -56,7 +55,7 @@ test.describe(
         await expect(agentPanel.openButton).toBeVisible()
         await expect(agentPanel.openButton).toHaveAttribute(
           'aria-pressed',
-          'false'
+          'false',
         )
         await expect(agentPanel.root).toHaveCount(0)
         await expect(agentPanel.consentDialog).toHaveCount(0)
@@ -67,7 +66,7 @@ test.describe(
         await expect(agentPanel.root).toBeVisible()
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -76,12 +75,12 @@ test.describe(
   () => {
     test.use({
       agentConsentAccepted: false,
-      initialSettings: { 'Comfy.TutorialCompleted': false }
+      initialSettings: { 'Comfy.TutorialCompleted': false },
     })
 
     test('still asks for consent when the user opens the Agent', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.newTabStart.dismiss()
       await expect(agentPanel.consentDialog).toHaveCount(0)
@@ -89,7 +88,7 @@ test.describe(
       await agentPanel.openButton.click()
       await expect(agentPanel.consentDialog).toBeVisible()
     })
-  }
+  },
 )
 
 test.describe(
@@ -100,12 +99,12 @@ test.describe(
       agentConsentAccepted: false,
       agentPanelInitiallyOpen: true,
       initialLocalStorage: { 'Comfy.AgentPanel.activationVisits': '2' },
-      initialSettings: { 'Comfy.TutorialCompleted': false }
+      initialSettings: { 'Comfy.TutorialCompleted': false },
     })
 
     test('stays hidden on the first launch and is restored on the next', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -123,5 +122,5 @@ test.describe(
         await expect(agentPanel.root).toBeVisible()
       })
     })
-  }
+  },
 )

@@ -6,7 +6,7 @@ import {
   compareRankScores,
   defaultRankWeights,
   rankScore,
-  unmatchedTier
+  unmatchedTier,
 } from '@/platform/searchRanking/rankedSearch'
 
 interface FilterItem {
@@ -15,12 +15,12 @@ interface FilterItem {
 
 const makeSearch = <T extends { name: string }>(
   data: T[] = [],
-  tieBreaker?: () => (item: T) => number
+  tieBreaker?: () => (item: T) => number,
 ) =>
   new RankedSearch<T>(data, {
     keys: ['name'],
     advancedScoring: true,
-    tieBreaker
+    tieBreaker,
   })
 
 describe('RankedSearch', () => {
@@ -32,7 +32,7 @@ describe('RankedSearch', () => {
     words: 4,
     wordStarts: 3,
     substrings: 2,
-    deprecated: 0
+    deprecated: 0,
   }
 
   it.for([
@@ -44,7 +44,7 @@ describe('RankedSearch', () => {
     { query: 'batch latent', item: 'LatentBatch', tier: tierWeights.words },
     { query: 'prev ima', item: 'Preview Image', tier: tierWeights.wordStarts },
     { query: 'ew age', item: 'Preview Image', tier: tierWeights.substrings },
-    { query: 'vae', item: 'KSampler', tier: unmatchedTier }
+    { query: 'vae', item: 'KSampler', tier: unmatchedTier },
   ])('ranks "$query" against $item at tier $tier', ({ query, item, tier }) => {
     expect(rankScore(query, item, tierWeights)[0]).toBe(tier)
   })
@@ -56,12 +56,12 @@ describe('RankedSearch', () => {
     const prefix = { name: 'Load Image Advanced', category: 'loaders' }
     const search = new RankedSearch([prefix, deprecatedExact], {
       keys: ['name', 'category'],
-      advancedScoring: true
+      advancedScoring: true,
     })
 
     expect(makeSearch([deprecatedPrefix, substring]).search('image')).toEqual([
       substring,
-      deprecatedPrefix
+      deprecatedPrefix,
     ])
     expect(search.search('load image')).toEqual([deprecatedExact, prefix])
   })
@@ -73,20 +73,20 @@ describe('RankedSearch', () => {
     const deprecatedExact = { name: 'Image', category: 'deprecated' }
     const search = new RankedSearch(
       [deprecatedPrefix, prefix, deprecatedExact],
-      { keys: ['name', 'category'], advancedScoring: true, weights }
+      { keys: ['name', 'category'], advancedScoring: true, weights },
     )
 
     expect(search.search('image')).toEqual([
       deprecatedExact,
       prefix,
-      deprecatedPrefix
+      deprecatedPrefix,
     ])
     expect(
       new RankedSearch([prefix, deprecatedPrefix], {
         keys: ['name', 'category'],
         advancedScoring: true,
-        weights: { ...weights, deprecated: 0 }
-      }).search('image')
+        weights: { ...weights, deprecated: 0 },
+      }).search('image'),
     ).toEqual([deprecatedPrefix, prefix])
   })
 
@@ -96,7 +96,7 @@ describe('RankedSearch', () => {
     const search = new RankedSearch([substring, deprecatedExact], {
       keys: ['name', 'category'],
       advancedScoring: true,
-      weights: { ...defaultRankWeights, exact: 2 }
+      weights: { ...defaultRankWeights, exact: 2 },
     })
 
     expect(search.search('crop')).toEqual([deprecatedExact, substring])
@@ -109,8 +109,8 @@ describe('RankedSearch', () => {
     expect(
       makeSearch(
         [rare, frequent],
-        () => (item) => (item === frequent ? -100 : 0)
-      ).search('image')
+        () => (item) => (item === frequent ? -100 : 0),
+      ).search('image'),
     ).toEqual([frequent, rare])
   })
 
@@ -125,7 +125,7 @@ describe('RankedSearch', () => {
       deprecated,
       camelCaseWord,
       prefix,
-      exact
+      exact,
     ])
 
     expect(search.search('image')).toEqual([
@@ -133,14 +133,14 @@ describe('RankedSearch', () => {
       prefix,
       camelCaseWord,
       substring,
-      deprecated
+      deprecated,
     ])
     expect(search.explain('image').map(({ reason }) => reason)).toEqual([
       'exact',
       'prefix',
       'word',
       'substring',
-      'prefix'
+      'prefix',
     ])
   })
 
@@ -151,8 +151,8 @@ describe('RankedSearch', () => {
     expect(
       makeSearch(
         [frequentTypo, literal],
-        () => (item) => (item === frequentTypo ? -100 : 0)
-      ).search('checkpoint')
+        () => (item) => (item === frequentTypo ? -100 : 0),
+      ).search('checkpoint'),
     ).toEqual([literal, frequentTypo])
   })
 
@@ -167,22 +167,22 @@ describe('RankedSearch', () => {
       [
         [1, 4],
         [1, 2],
-        [0, 99]
-      ].sort(compareRankScores)
+        [0, 99],
+      ].sort(compareRankScores),
     ).toEqual([
       [0, 99],
       [1, 2],
-      [1, 4]
+      [1, 4],
     ])
 
     expect(
       [
         [1, 2, 0],
-        [1, 2]
-      ].sort(compareRankScores)
+        [1, 2],
+      ].sort(compareRankScores),
     ).toEqual([
       [1, 2],
-      [1, 2, 0]
+      [1, 2, 0],
     ])
   })
 })
@@ -195,11 +195,11 @@ describe('OptionFilter', () => {
       id: 'type',
       name: 'Type',
       invokeSequence: 't',
-      getItemOptions: (item) => item.options
+      getItemOptions: (item) => item.options,
     })
 
     expect(filter.getAllNodeOptions([imageItem, modelItem, imageItem])).toEqual(
-      ['IMAGE', 'LATENT', 'MODEL']
+      ['IMAGE', 'LATENT', 'MODEL'],
     )
     expect(filter.matches(imageItem, 'IMAGE')).toBe(true)
     expect(filter.matches(imageItem, 'MODEL')).toBe(false)
@@ -207,7 +207,7 @@ describe('OptionFilter', () => {
     expect(filter.matches(modelItem, '*', { wildcard: '*' })).toBe(true)
     expect(filter.matches(imageItem, 'MODEL', { wildcard: 'IMAGE' })).toBe(true)
     expect(filter.matches(modelItem, 'MODEL', { wildcard: 'IMAGE' })).toBe(
-      false
+      false,
     )
   })
 
@@ -218,8 +218,8 @@ describe('OptionFilter', () => {
         id: 'type',
         name: 'Type',
         invokeSequence: 't',
-        getItemOptions: (item) => item.options
-      }
+        getItemOptions: (item) => item.options,
+      },
     )
 
     expect(filter.optionSearch.search('acme_image')[0]).toBe('ACME_IMAGE')

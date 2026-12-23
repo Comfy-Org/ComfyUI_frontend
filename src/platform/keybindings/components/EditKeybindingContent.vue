@@ -42,6 +42,7 @@ const { dialogState, onUpdateCombo, existingKeybindingOnCombo } = defineProps<{
 }>()
 
 function captureKeybinding(event: KeyboardEvent) {
+  if (typeof event.key !== 'string' || event.key === '') return
   if (!event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
     if (event.key === 'Escape') return
   }

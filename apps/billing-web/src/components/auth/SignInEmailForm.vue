@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { createAuthSchemas } from '@comfyorg/account-core/signInSchemas'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { createAuthSchemas } from '@comfyorg/account-core/signInSchemas'
 
 import { CLOUD_FORGOT_PASSWORD_URL } from '@/config/env'
 
@@ -23,7 +22,7 @@ const emailTouched = ref(false)
 const passwordTouched = ref(false)
 
 const { signInSchema } = createAuthSchemas((key, params) =>
-  t(key, params ?? {})
+  t(key, params ?? {}),
 )
 
 type SignInField = 'email' | 'password'
@@ -31,7 +30,7 @@ type SignInField = 'email' | 'password'
 const issues = computed<Partial<Record<SignInField, string>>>(() => {
   const parsed = signInSchema.safeParse({
     email: email.value,
-    password: password.value
+    password: password.value,
   })
   if (parsed.success) return {}
   const collected: Partial<Record<SignInField, string>> = {}
@@ -44,10 +43,10 @@ const issues = computed<Partial<Record<SignInField, string>>>(() => {
 })
 
 const emailError = computed(() =>
-  emailTouched.value ? issues.value.email : undefined
+  emailTouched.value ? issues.value.email : undefined,
 )
 const passwordError = computed(() =>
-  passwordTouched.value ? issues.value.password : undefined
+  passwordTouched.value ? issues.value.password : undefined,
 )
 
 const fieldClass =

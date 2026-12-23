@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { i18n } from '@/i18n'
-import { api } from '@/scripts/api'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { api } from '@/scripts/api'
 
 const sourceMocks = vi.hoisted(() => ({
   source: 'static' as 'catalog' | 'static',
@@ -12,11 +12,11 @@ const sourceMocks = vi.hoisted(() => ({
   telemetry: true,
   fallBackToStatic: vi.fn(),
   retryCatalog: vi.fn(),
-  attempt: 0
+  attempt: 0,
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => (sourceMocks.telemetry ? {} : null)
+  useTelemetry: () => (sourceMocks.telemetry ? {} : null),
 }))
 
 beforeEach(() => {
@@ -35,27 +35,27 @@ vi.mock(
       retryCatalog: sourceMocks.retryCatalog,
       attempt: () => sourceMocks.attempt,
       endpointUrl: '/api/v1/catalog/templates',
-      usageSource: 'comfy-cloud'
-    })
-  })
+      usageSource: 'comfy-cloud',
+    }),
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const apiMocks = vi.hoisted(() => {
   const getCoreWorkflowTemplates = vi.fn(
-    async (_locale?: string): Promise<unknown[]> => []
+    async (_locale?: string): Promise<unknown[]> => [],
   )
   return {
     getCoreWorkflowTemplates,
     fetchCoreWorkflowTemplates: vi.fn(
       async (
-        locale?: string
+        locale?: string,
       ): Promise<
         { ok: true; templates: unknown[] } | { ok: false; error: unknown }
-      > => ({ ok: true, templates: await getCoreWorkflowTemplates(locale) })
+      > => ({ ok: true, templates: await getCoreWorkflowTemplates(locale) }),
     ),
-    fetchApi: vi.fn(async () => new Response(null, { status: 200 }))
+    fetchApi: vi.fn(async () => new Response(null, { status: 200 })),
   }
 })
 
@@ -68,8 +68,8 @@ vi.mock<unknown>(import('@/scripts/api'), () => ({
     fetchApi: apiMocks.fetchApi,
     getServerFeature: (name: string, fallback?: unknown) =>
       name === 'template_catalog' ? sourceMocks.serverCatalog : fallback,
-    serverFeatureFlagsSettled: { value: true }
-  }
+    serverFeatureFlagsSettled: { value: true },
+  },
 }))
 
 describe('workflowTemplatesStore', () => {
@@ -78,20 +78,20 @@ describe('workflowTemplatesStore', () => {
       availability: 'available',
       isLoaded: true,
       requested: 'all',
-      expected: 'all'
+      expected: 'all',
     },
     {
       availability: 'stale with Popular available',
       isLoaded: true,
       requested: 'removed-category',
-      expected: 'popular'
+      expected: 'popular',
     },
     {
       availability: 'unavailable before categories load',
       isLoaded: false,
       requested: 'removed-category',
-      expected: 'all'
-    }
+      expected: 'all',
+    },
   ])(
     'resolves an $availability requested category to $expected',
     ({ isLoaded, requested, expected }) => {
@@ -99,13 +99,13 @@ describe('workflowTemplatesStore', () => {
       store.isLoaded = isLoaded
 
       expect(store.resolveCategoryId(requested)).toBe(expected)
-    }
+    },
   )
 
   it('preserves a loaded extension category ID', async () => {
     vi.mocked(fetch).mockImplementation(async () => Response.json({}))
     vi.spyOn(api, 'getWorkflowTemplates').mockResolvedValue({
-      'custom-module': ['example']
+      'custom-module': ['example'],
     })
     vi.spyOn(api, 'getCoreWorkflowTemplates').mockResolvedValue([])
     const store = useWorkflowTemplatesStore()
@@ -113,7 +113,7 @@ describe('workflowTemplatesStore', () => {
     await store.loadWorkflowTemplates()
 
     expect(store.resolveCategoryId('extension-custom-module')).toBe(
-      'extension-custom-module'
+      'extension-custom-module',
     )
   })
 })
@@ -121,7 +121,7 @@ describe('workflowTemplatesStore', () => {
 describe('workflowTemplatesStore logos', () => {
   async function loadWithCatalogLogos() {
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' })
+      Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' }),
     )
     const store = useWorkflowTemplatesStore()
     await store.loadWorkflowTemplates()
@@ -133,33 +133,33 @@ describe('workflowTemplatesStore logos', () => {
     sourceMocks.source = 'catalog'
     const store = await loadWithCatalogLogos()
     expect(store.getLogoUrl('OpenAI')).toBe(
-      'https://cloud.example/api/v1/catalog/media/logo-uid/1'
+      'https://cloud.example/api/v1/catalog/media/logo-uid/1',
     )
 
     sourceMocks.source = 'static'
 
     expect(store.getLogoUrl('OpenAI')).toBe(
-      'https://cloud.example/templates/logo/openai.png'
+      'https://cloud.example/templates/logo/openai.png',
     )
   })
 
   it('uses a catalog logo only for the providers the catalog lists', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' })
+      Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' }),
     )
     const store = useWorkflowTemplatesStore()
     await store.loadWorkflowTemplates()
     store.setCatalogLogoUrls({
       OpenAI: '/api/v1/catalog/media/logo-uid/1',
-      Unsafe: 'https://example.com/logo.png'
+      Unsafe: 'https://example.com/logo.png',
     })
 
     expect(store.getLogoUrl('OpenAI')).toBe(
-      'https://cloud.example/api/v1/catalog/media/logo-uid/1'
+      'https://cloud.example/api/v1/catalog/media/logo-uid/1',
     )
     expect(store.getLogoUrl('Google')).toBe(
-      'https://cloud.example/templates/logo/google.png'
+      'https://cloud.example/templates/logo/google.png',
     )
     expect(store.getLogoUrl('Unsafe')).toBe('')
   })
@@ -179,14 +179,14 @@ describe('workflowTemplatesStore templates by name', () => {
     thumbnailUrls: [],
     inputUrls: {},
     inputSha256: {},
-    category: { key: 'foundation-image', title: 'Image' }
+    category: { key: 'foundation-image', title: 'Image' },
   }
 
   function requestedNames(): string[][] {
     return vi
       .mocked(fetch)
       .mock.calls.map(([input]) =>
-        new URL(String(input), 'https://x').searchParams.getAll('name')
+        new URL(String(input), 'https://x').searchParams.getAll('name'),
       )
   }
 
@@ -203,7 +203,7 @@ describe('workflowTemplatesStore templates by name', () => {
   it('asks once by name for a miss and then reads it from the store', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] }),
     )
     const store = useWorkflowTemplatesStore()
 
@@ -216,7 +216,7 @@ describe('workflowTemplatesStore templates by name', () => {
       sourceModule: 'default',
       category: 'Image',
       size: 7,
-      isPartnerNode: true
+      isPartnerNode: true,
     })
     expect(store.isKnownTemplateName('catalog-only')).toBe(true)
   })
@@ -224,7 +224,7 @@ describe('workflowTemplatesStore templates by name', () => {
   it('asks once for each name and leaves out names the endpoint refuses', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ snapshot_id: 's', total: 0, items: [] })
+      Response.json({ snapshot_id: 's', total: 0, items: [] }),
     )
     const store = useWorkflowTemplatesStore()
 
@@ -236,7 +236,7 @@ describe('workflowTemplatesStore templates by name', () => {
   it('stops reading catalog templates after the session falls back', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] }),
     )
     const store = useWorkflowTemplatesStore()
     await store.resolveTemplatesByName(['catalog-only'])
@@ -255,7 +255,7 @@ describe('workflowTemplatesStore templates by name', () => {
     await store.resolveTemplatesByName(['catalog-only'])
 
     expect(sourceMocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ reason: 'http', status: 503 })
+      expect.objectContaining({ reason: 'http', status: 503 }),
     )
   })
 
@@ -263,13 +263,13 @@ describe('workflowTemplatesStore templates by name', () => {
     {
       lookup: 'name',
       run: (store: ReturnType<typeof useWorkflowTemplatesStore>) =>
-        store.resolveTemplatesByName(['catalog-only'])
+        store.resolveTemplatesByName(['catalog-only']),
     },
     {
       lookup: 'popular',
       run: (store: ReturnType<typeof useWorkflowTemplatesStore>) =>
-        store.resolvePopularTemplates(5)
-    }
+        store.resolvePopularTemplates(5),
+    },
   ])(
     'keeps the catalog when a $lookup lookup from before a retry fails after it',
     async ({ run }) => {
@@ -284,7 +284,7 @@ describe('workflowTemplatesStore templates by name', () => {
 
       expect(sourceMocks.fallBackToStatic).not.toHaveBeenCalled()
       expect(apiMocks.getCoreWorkflowTemplates).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('loads the static index after a name lookup moves the session to it', async () => {
@@ -295,7 +295,7 @@ describe('workflowTemplatesStore templates by name', () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes('/api/v1/catalog/templates')
         ? new Response('', { status: 503 })
-        : Response.json({})
+        : Response.json({}),
     )
     apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
     const store = useWorkflowTemplatesStore()
@@ -310,7 +310,7 @@ describe('workflowTemplatesStore templates by name', () => {
   it('lists popular catalog templates for screens that need a backfill', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] })
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] }),
     )
     const store = useWorkflowTemplatesStore()
 
@@ -318,13 +318,13 @@ describe('workflowTemplatesStore templates by name', () => {
 
     const params = new URL(
       String(vi.mocked(fetch).mock.calls[0]?.[0]),
-      'https://x'
+      'https://x',
     ).searchParams
     expect(params.get('category')).toBe('popular')
     expect(params.get('sort')).toBe('popular')
     expect(params.get('limit')).toBe('5')
     expect(store.catalogTemplateList.map(({ name }) => name)).toEqual([
-      'catalog-only'
+      'catalog-only',
     ])
   })
 
@@ -350,14 +350,16 @@ describe('workflowTemplatesStore templates by name', () => {
     const down = new Error('Network Error')
     apiMocks.fetchCoreWorkflowTemplates.mockResolvedValueOnce({
       ok: false,
-      error: down
+      error: down,
     })
 
     await store.loadStaticTemplates()
 
     expect(reportError).toHaveBeenCalledWith(
       down,
-      expect.objectContaining({ errorType: 'failure_loading_static_templates' })
+      expect.objectContaining({
+        errorType: 'failure_loading_static_templates',
+      }),
     )
     apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
     await store.loadStaticTemplates()
@@ -375,7 +377,7 @@ describe('workflowTemplatesStore in catalog mode', () => {
 
     expect(apiMocks.getCoreWorkflowTemplates).not.toHaveBeenCalled()
     expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain(
-      '/templates/index_logo.json'
+      '/templates/index_logo.json',
     )
     expect(store.isLoaded).toBe(true)
   })
@@ -388,8 +390,8 @@ describe('workflowTemplatesStore in catalog mode', () => {
       Response.json({
         snapshot_id: 's',
         total: 1,
-        items: [{ ...catalogItemEn, tags: ['Image'], models: ['Flux'] }]
-      })
+        items: [{ ...catalogItemEn, tags: ['Image'], models: ['Flux'] }],
+      }),
     )
     const store = useWorkflowTemplatesStore()
 
@@ -398,13 +400,13 @@ describe('workflowTemplatesStore in catalog mode', () => {
     expect(
       new URL(
         String(vi.mocked(fetch).mock.calls[0]?.[0]),
-        'https://x'
-      ).searchParams.get('locale')
+        'https://x',
+      ).searchParams.get('locale'),
     ).toBe('en')
     expect(store.getEnglishMetadata('catalog-only')).toMatchObject({
       category: 'Image',
       tags: ['Image'],
-      models: ['Flux']
+      models: ['Flux'],
     })
     i18n.global.locale.value = 'en'
   })
@@ -421,8 +423,8 @@ describe('workflowTemplatesStore in catalog mode', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_loading_catalog_english_templates',
-        tags: { reason: 'http' }
-      })
+        tags: { reason: 'http' },
+      }),
     )
     expect(sourceMocks.fallBackToStatic).not.toHaveBeenCalled()
     i18n.global.locale.value = 'en'
@@ -446,13 +448,13 @@ describe('workflowTemplatesStore in catalog mode', () => {
     const { i18n } = await import('@/i18n')
     i18n.global.locale.value = 'ja'
     vi.mocked(fetch).mockImplementation(async () =>
-      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] })
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] }),
     )
     const store = useWorkflowTemplatesStore()
 
     await Promise.all([
       store.resolveEnglishTemplates(['catalog-only']),
-      store.resolveEnglishTemplates(['catalog-only'])
+      store.resolveEnglishTemplates(['catalog-only']),
     ])
 
     expect(fetch).toHaveBeenCalledOnce()
@@ -512,7 +514,7 @@ describe('workflowTemplatesStore in catalog mode', () => {
         () =>
           new Promise<Response>((resolve) => {
             finishCatalogLogos = resolve
-          })
+          }),
       )
       .mockImplementation(async () => Response.json({}))
     apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
@@ -538,17 +540,17 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
         moduleName: 'default',
         title: 'Image',
         templates: [{ ...catalogItemEn, name: 'cached-one' }].map(
-          ({ category: _category, ...template }) => template
-        )
-      }
-    ]
+          ({ category: _category, ...template }) => template,
+        ),
+      },
+    ],
   }
 
   function respondToFullList(fullListResponse: () => Response) {
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes('view=full')
         ? fullListResponse()
-        : Response.json({})
+        : Response.json({}),
     )
   }
 
@@ -570,10 +572,10 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
 
     expect(apiMocks.getCoreWorkflowTemplates).not.toHaveBeenCalled()
     expect(store.getTemplateByName('cached-one')?.workflowUrl).toBe(
-      '/api/v1/catalog/media/uid/1'
+      '/api/v1/catalog/media/uid/1',
     )
     expect(store.getLogoUrl('OpenAI')).toBe(
-      'https://cloud.example/api/v1/catalog/media/logo-uid/1'
+      'https://cloud.example/api/v1/catalog/media/logo-uid/1',
     )
   })
 
@@ -583,7 +585,7 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes('view=full')
         ? new Response(null, { status: 503 })
-        : Response.json({ OpenAI: 'logo/openai.png' })
+        : Response.json({ OpenAI: 'logo/openai.png' }),
     )
     apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
     const store = useWorkflowTemplatesStore()
@@ -592,7 +594,7 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
     await store.loadWorkflowTemplates()
 
     expect(store.getLogoUrl('OpenAI')).toBe(
-      'https://cloud.example/templates/logo/openai.png'
+      'https://cloud.example/templates/logo/openai.png',
     )
   })
 
@@ -616,21 +618,21 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
           headers: {
             'X-Comfy-Template-Source': 'cache',
             'X-Comfy-Template-Fetched-At': '1796000000',
-            'X-Catalog-Snapshot': 's'
-          }
+            'X-Catalog-Snapshot': 's',
+          },
         }),
       origin: { source: 'cache', fetchedAt: 1796000000, snapshotId: 's' },
       telemetry: {
         template_catalog_source: 'cache',
-        template_catalog_version: 's'
-      }
+        template_catalog_version: 's',
+      },
     },
     {
       name: 'the package',
       response: () => new Response(null, { status: 503 }),
       origin: { source: 'bundled' },
-      telemetry: { template_catalog_source: 'bundled' }
-    }
+      telemetry: { template_catalog_source: 'bundled' },
+    },
   ])(
     'records where the list came from for $name',
     async ({ response, origin, telemetry }) => {
@@ -644,7 +646,7 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
 
       expect(store.catalogListOrigin).toEqual(origin)
       expect(store.catalogTelemetry('static-one')).toEqual(telemetry)
-    }
+    },
   )
 
   it('asks the server to check the catalog again and returns to the catalog on retry', async () => {
@@ -658,7 +660,7 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
 
     expect(apiMocks.fetchApi).toHaveBeenCalledExactlyOnceWith(
       '/templates/refresh',
-      { method: 'POST' }
+      { method: 'POST' },
     )
     expect(sourceMocks.retryCatalog).toHaveBeenCalledOnce()
     expect(store.catalogListOrigin).toBeUndefined()
@@ -675,15 +677,15 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: expect.stringContaining('429') }),
       expect.objectContaining({
-        errorType: 'failure_refreshing_template_catalog'
-      })
+        errorType: 'failure_refreshing_template_catalog',
+      }),
     )
     expect(sourceMocks.retryCatalog).toHaveBeenCalledOnce()
   })
 
   it.for([
     { telemetry: true, expected: ['ja', 'en'] },
-    { telemetry: false, expected: ['ja'] }
+    { telemetry: false, expected: ['ja'] },
   ])(
     'loads the English list only when telemetry is sent ($telemetry)',
     async ({ telemetry, expected }) => {
@@ -700,7 +702,7 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
       expect(fullListLocales()).toEqual(expect.arrayContaining(expected))
       expect(fullListLocales()).toHaveLength(expected.length)
       i18n.global.locale.value = 'en'
-    }
+    },
   )
 })
 
@@ -713,10 +715,10 @@ const staticIndex = [
         name: 'static-one',
         description: 'From the static index',
         mediaType: 'image',
-        mediaSubtype: 'webp'
-      }
-    ]
-  }
+        mediaSubtype: 'webp',
+      },
+    ],
+  },
 ]
 
 const catalogItemEn = {
@@ -730,7 +732,7 @@ const catalogItemEn = {
   thumbnailUrls: [],
   inputUrls: {},
   inputSha256: {},
-  category: { key: 'foundation-image', title: 'Image' }
+  category: { key: 'foundation-image', title: 'Image' },
 }
 
 describe('workflowTemplatesStore catalog telemetry', () => {
@@ -740,10 +742,14 @@ describe('workflowTemplatesStore catalog telemetry', () => {
       serverCatalog: true,
       expected: {
         template_catalog_source: 'catalog',
-        template_catalog_version: 'snap-9'
-      }
+        template_catalog_version: 'snap-9',
+      },
     },
-    { name: 'a server without the catalog', serverCatalog: false, expected: {} }
+    {
+      name: 'a server without the catalog',
+      serverCatalog: false,
+      expected: {},
+    },
   ])('names the catalog snapshot on $name', ({ serverCatalog, expected }) => {
     sourceMocks.source = 'catalog'
     sourceMocks.serverCatalog = serverCatalog
@@ -762,12 +768,12 @@ describe('workflowTemplatesStore catalog telemetry', () => {
     store.rememberCatalogTemplates([catalogItemEn], 'snap-1')
     store.rememberCatalogTemplates(
       [{ ...catalogItemEn, name: 'catalog-later' }],
-      'snap-2'
+      'snap-2',
     )
 
     expect(store.catalogTelemetry('catalog-only')).toEqual({
       template_catalog_source: 'catalog',
-      template_catalog_version: 'snap-1'
+      template_catalog_version: 'snap-1',
     })
   })
 
@@ -775,7 +781,11 @@ describe('workflowTemplatesStore catalog telemetry', () => {
     sourceMocks.source = 'catalog'
     sourceMocks.serverCatalog = true
     vi.mocked(fetch).mockResolvedValue(
-      Response.json({ snapshot_id: 'snap-7', total: 1, items: [catalogItemEn] })
+      Response.json({
+        snapshot_id: 'snap-7',
+        total: 1,
+        items: [catalogItemEn],
+      }),
     )
     const store = useWorkflowTemplatesStore()
 
@@ -783,7 +793,7 @@ describe('workflowTemplatesStore catalog telemetry', () => {
 
     expect(store.catalogTelemetry('catalog-only')).toEqual({
       template_catalog_source: 'catalog',
-      template_catalog_version: 'snap-7'
+      template_catalog_version: 'snap-7',
     })
   })
 })

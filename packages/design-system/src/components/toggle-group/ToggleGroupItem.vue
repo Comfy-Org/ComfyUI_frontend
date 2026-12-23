@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ToggleGroupItemProps } from 'reka-ui'
 import { ToggleGroupItem, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { computed, inject, ref } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import type { ToggleGroupItemVariants } from './toggleGroup.variants'
 import {
   toggleGroupItemVariants,
-  toggleGroupVariantKey
+  toggleGroupVariantKey,
 } from './toggleGroup.variants'
 
 interface Props extends ToggleGroupItemProps {
@@ -30,7 +29,7 @@ const contextVariant = inject(toggleGroupVariantKey, ref('default'))
 const forwardedProps = useForwardProps(restProps)
 
 const resolvedVariant = computed(
-  () => variant ?? contextVariant.value ?? 'default'
+  () => variant ?? contextVariant.value ?? 'default',
 )
 </script>
 
@@ -41,7 +40,7 @@ const resolvedVariant = computed(
       cn(
         toggleGroupItemVariants({ variant: resolvedVariant, size }),
         'min-w-0 flex-none',
-        className
+        className,
       )
     "
   >

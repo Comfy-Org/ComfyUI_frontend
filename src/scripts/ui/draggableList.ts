@@ -54,7 +54,7 @@ export class DraggableList extends EventTarget {
   getAllItems() {
     if (!this.items.length) {
       this.items = Array.from(
-        this.listContainer.querySelectorAll(this.itemSelector)
+        this.listContainer.querySelectorAll(this.itemSelector),
       )
       this.items.forEach((element) => {
         element.classList.add('is-idle')
@@ -65,7 +65,7 @@ export class DraggableList extends EventTarget {
 
   getIdleItems() {
     return this.getAllItems().filter((item) =>
-      item.classList.contains('is-idle')
+      item.classList.contains('is-idle'),
     )
   }
 
@@ -81,7 +81,7 @@ export class DraggableList extends EventTarget {
     source: EventTarget,
     event: string,
     listener: (event: Event) => void,
-    options?: AddEventListenerOptions | boolean
+    options?: AddEventListenerOptions | boolean,
   ) {
     const boundListener = listener.bind(this)
     source.addEventListener(event, boundListener, options)
@@ -114,16 +114,16 @@ export class DraggableList extends EventTarget {
 
     this.offDrag.push(this.on(document, 'mousemove', this.drag))
     this.offDrag.push(
-      this.on(document, 'touchmove', this.drag, { passive: false })
+      this.on(document, 'touchmove', this.drag, { passive: false }),
     )
 
     this.dispatchEvent(
       new CustomEvent('dragstart', {
         detail: {
           element: this.draggableItem,
-          position: this.getAllItems().indexOf(this.draggableItem)
-        }
-      })
+          position: this.getAllItems().indexOf(this.draggableItem),
+        },
+      }),
     )
   }
 
@@ -254,7 +254,7 @@ export class DraggableList extends EventTarget {
 
     const items = Array.from(
       { length: allItems.length },
-      (_, index) => reorderedItems[index] ?? draggableItem
+      (_, index) => reorderedItems[index] ?? draggableItem,
     )
     return { items, oldPosition }
   }
@@ -272,9 +272,9 @@ export class DraggableList extends EventTarget {
         detail: {
           element: draggableItem,
           oldPosition,
-          newPosition: items.indexOf(draggableItem)
-        }
-      })
+          newPosition: items.indexOf(draggableItem),
+        },
+      }),
     )
   }
 
