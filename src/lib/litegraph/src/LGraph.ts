@@ -780,7 +780,7 @@ export class LGraph
     function findLink(
       scope: GraphScope,
       id: LinkId,
-      { floating }: { floating: boolean }
+      { floating }: { floating: boolean },
     ) {
       const topology = linkStore.getTopology(scope.rootGraphId, id)
       if (

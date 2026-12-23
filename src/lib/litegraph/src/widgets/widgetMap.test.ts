@@ -104,7 +104,7 @@ describe('toConcreteWidget', () => {
     expect(result).toBe(widget)
     expect(result).toBeInstanceOf(LegacyWidget)
     expect(
-      toConcreteWidget(result, node, { wrapLegacyWidgets: false })
+      toConcreteWidget(result, node, { wrapLegacyWidgets: false }),
     ).toBeUndefined()
   })
 
