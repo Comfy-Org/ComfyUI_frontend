@@ -449,6 +449,9 @@ export const useModelStore = defineStore('models', () => {
       if (modelFolderNames.value.length > 0) break
       if (await loadModelFolders()) break
     }
+    // An unreadable inventory cannot establish that a model is absent.
+    if (!modelFolderNames.value.length && modelFoldersLoadFailed.value)
+      return null
     return Promise.all(modelFolders.value.map((folder) => folder.load()))
   }
 
