@@ -80,11 +80,16 @@ test(
       window.app!.graph.add(node)
       return String(node.id)
     }, type)
-    await expect.poll(() => socket.humanOpOutcomes()).toHaveLength(1)
+    await expect
+      .poll(() => socket.humanOpOutcomes().map((op) => op.outcome))
+      .toEqual(['applied'])
     // The host uses catalog order to project the named values into a saved array.
-    const probe = host.projection().nodes[0]
-    expect(probe.widgets_values).toEqual(['original', 'preserve me'])
-    expect(probe.widgets_values_form).toBeUndefined()
+    const probe = host
+      .projection()
+      .nodes.find((entry) => String(entry.id) === id)
+    expect(probe, `Added node ${id} missing from host projection`).toBeDefined()
+    expect(probe?.widgets_values).toEqual(['original', 'preserve me'])
+    expect(probe?.widgets_values_form).toBeUndefined()
     const node = new VueNodeHelpers(page).getNodeLocator(id)
     const prompt = node.getByLabel('prompt', { exact: true })
     const detail = node.getByLabel('detail', { exact: true })
@@ -117,7 +122,9 @@ test(
       })
     }
     checkSavedValues()
+    const gets = persistence.servedContentGets()
     await comfyPage.workflow.openPersistedWorkflow(name)
+    await expect.poll(persistence.servedContentGets).toBeGreaterThan(gets)
 
     await expect(prompt).toHaveValue('accepted edit')
     await expect(detail).toHaveValue('preserve me')
