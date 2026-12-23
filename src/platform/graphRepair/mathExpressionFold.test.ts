@@ -1,10 +1,17 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { assert, beforeEach, describe, expect, it } from 'vitest'
 
+import {
+  connectGetter,
+  getConnectableNames,
+  isUnboundGetter,
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
 import { planExpressionFold } from './expressionFold'
 import { applyGraphRewrite } from './graphRewrite'
@@ -239,6 +246,63 @@ function expressions(graph: LGraph) {
 }
 
 describe('folding pack math nodes into Math Expression', () => {
+  it('keeps named getters bound to the replacement typed output', () => {
+    const graph = new LGraph()
+    const x = source(graph, 'X', 'INT')
+    const sum = mathNode(graph, 'JWIntegerAdd', { a: x, b: 7 })
+    const reader = sink(graph, sum)
+    connectGetter(
+      graph,
+      { node: sum, slot: 0 },
+      { node: reader, slot: 0 },
+      'Total',
+    )
+
+    convertAll(graph)
+
+    const link = inputLink(graph, reader.id, 0)
+    assert.exists(link)
+    const replacement = graph.getNodeById(link.origin_id)
+    assert.exists(replacement)
+    expect(replacement.type).toBe('ComfyMathExpression')
+    expect(link.origin_slot).toBe(1)
+    expect(
+      isUnboundGetter(
+        graph,
+        link,
+        useLinkPresentationStore().getPresentation(
+          graphScopeOf(graph),
+          link.id,
+        ),
+      ),
+    ).toBe(false)
+    expect(getConnectableNames(graph, { node: reader, slot: 0 })).toEqual([
+      { node: replacement, slot: 1, label: 'Total' },
+    ])
+  })
+
+  it('keeps and reports a widget-only upstream node while converting its reader', () => {
+    const graph = new LGraph()
+    const constant = mathNode(graph, 'JWIntegerAdd', { a: 2, b: 3 })
+    const x = source(graph, 'X', 'INT')
+    mathNode(graph, 'JWIntegerAdd', { a: constant, b: x })
+    const before = constant.serialize()
+
+    const { plan, applied } = convertAll(graph)
+
+    expect(applied).toEqual([true])
+    expect(plan.skipped).toEqual([{ node: constant, reason: 'noLinkedInput' }])
+    expect(constant.graph).toBe(graph)
+    expect(constant.serialize()).toEqual(before)
+    expect(expressions(graph)).toEqual([
+      {
+        expression: 'a + b',
+        values: { 'values.a': 'JWIntegerAdd', 'values.b': 'X' },
+        linkedOutputs: [],
+      },
+    ])
+  })
+
   it('writes a chain across both packs with the grouping the old nodes implied', () => {
     const graph = new LGraph()
     const x = source(graph, 'X', 'INT')
