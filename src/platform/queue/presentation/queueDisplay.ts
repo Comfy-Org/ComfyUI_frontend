@@ -264,6 +264,11 @@ export type JobListItem = {
   id: string
   title: string
   meta: string
+  /** The workflow name, for a run that has no result to show. */
+  runName?: string
+  /** Why a waiting run waits, or its place in the queue. */
+  queuedSubtitle?: string
+  isDownloadingModel?: boolean
   state: JobState
   iconName?: string
   iconImageUrl?: string

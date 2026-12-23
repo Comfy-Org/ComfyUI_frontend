@@ -253,6 +253,67 @@ describe('useJobList', () => {
     ])
   })
 
+  it('lists running, then waiting runs in start order, then the newest results', async () => {
+    const now = Date.now()
+    useQueueStore().pendingTasks = [
+      createTask({ id: 'waiting-2', create_time: now }),
+      createTask({ id: 'waiting-1', create_time: now - 1 }),
+    ]
+    useQueueStore().runningTasks = [
+      createTask({
+        id: 'running-2',
+        status: 'in_progress',
+        create_time: now - 2,
+      }),
+      createTask({
+        id: 'running-1',
+        status: 'in_progress',
+        create_time: now - 3,
+      }),
+    ]
+    useQueueStore().historyTasks = [
+      createTask({ id: 'done-1', status: 'completed', create_time: now - 5 }),
+      createTask({ id: 'done-2', status: 'completed', create_time: now - 4 }),
+    ]
+
+    const { groupedJobItems } = initComposable()
+    await flush()
+
+    expect(
+      groupedJobItems.value.flatMap(({ items }) => items.map(({ id }) => id)),
+    ).toEqual([
+      'running-1',
+      'running-2',
+      'waiting-1',
+      'waiting-2',
+      'done-2',
+      'done-1',
+    ])
+  })
+
+  it('names runs by their workflow and finds them by that name', async () => {
+    useExecutionStore().jobIdToSessionWorkflowPath = new Map([
+      ['a', 'workflows/Portrait.json'],
+      ['b', 'workflows/Poster.json'],
+    ])
+    useQueueStore().pendingTasks = [
+      createTask({ id: 'a', create_time: 1000 }),
+      createTask({ id: 'b', create_time: 2000 }),
+    ]
+
+    const { jobItems, filteredTasks, searchQuery } = initComposable()
+    await flush()
+    expect(jobItems.value.map(({ runName }) => runName)).toEqual([
+      'Poster',
+      'Portrait',
+    ])
+
+    searchQuery.value = 'portr'
+    await flush()
+    await vi.advanceTimersByTimeAsync(150)
+    expect(filteredTasks.value.map(({ jobId }) => jobId)).toEqual(['a'])
+  })
+
   it('filters by job tab and resets failed tab when failures disappear', async () => {
     useQueueStore().historyTasks = [
       createTask({ id: 'c', priority: 3, status: 'completed' }),

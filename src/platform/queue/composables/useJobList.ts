@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 
 import { isCloud } from '@/platform/distribution/types'
 import { useWaitReasons } from '@/platform/queue/components/capacity/useRunCapacity'
+import { queuedSubtitles } from '@/platform/queue/components/status/queuedSubtitles'
+import { useRunNames } from '@/platform/queue/components/status/useRunNames'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import {
   buildJobDisplay,
@@ -96,6 +98,16 @@ function progressFills(
   }
 }
 
+/** Running, then waiting, both in start order like the card, then the rest. */
+function activeRunsFirst(items: JobListItem[]): JobListItem[] {
+  const active = items.filter(({ state }) => isActiveJobState(state)).reverse()
+  return [
+    ...active.filter(({ state }) => state !== 'pending'),
+    ...active.filter(({ state }) => state === 'pending'),
+    ...items.filter(({ state }) => !isActiveJobState(state)),
+  ]
+}
+
 /**
  * Builds the reactive job list, filters, and grouped view for the queue overlay.
  */
@@ -107,6 +119,7 @@ export function useJobList() {
   const jobPreviewStore = useJobPreviewStore()
   const workflowStore = useWorkflowStore()
   const waitReasons = useWaitReasons()
+  const { runName } = useRunNames()
 
   const seenPendingIds = ref<Set<string>>(new Set())
   const recentlyAddedPendingIds = ref<Set<string>>(new Set())
@@ -306,6 +319,18 @@ export function useJobList() {
       : undefined
   }
 
+  /** Counts every waiting run, also the ones that a filter hides. */
+  const waitingSubtitles = computed(() =>
+    queuedSubtitles(
+      tasksWithJobState.value
+        .filter(({ state }) => state === 'pending')
+        .map(({ task }) => task.jobId)
+        .reverse(),
+      waitReasons.value,
+      t,
+    ),
+  )
+
   const jobItems = computed<JobListItem[]>(() => {
     return filteredTaskEntries.value.map(({ task, state }) => {
       const isFocused =
@@ -342,6 +367,9 @@ export function useJobList() {
         id: task.jobId,
         title: display.primary,
         meta: withDeploymentBuildName(display.secondary, task, t),
+        runName: state === 'completed' ? undefined : runName(task.jobId),
+        queuedSubtitle: waitingSubtitles.value.get(task.jobId),
+        isDownloadingModel: modelDownload !== undefined,
         state,
         iconName: display.iconName,
         iconImageUrl: promptPreviewUrl ?? display.iconImageUrl,
@@ -381,13 +409,11 @@ export function useJobList() {
         return taskId.includes(normalizedSearchQuery.value)
       }
 
-      const title = item.title.toLocaleLowerCase()
-      const meta = item.meta.toLocaleLowerCase()
-      return (
-        title.includes(normalizedSearchQuery.value) ||
-        meta.includes(normalizedSearchQuery.value) ||
-        taskId.includes(normalizedSearchQuery.value)
-      )
+      return [item.runName, item.queuedSubtitle, item.title, item.meta, taskId]
+        .filter((text) => text !== undefined)
+        .some((text) =>
+          text.toLocaleLowerCase().includes(normalizedSearchQuery.value),
+        )
     })
   })
 
@@ -433,6 +459,10 @@ export function useJobList() {
 
       groups.forEach((group) => {
         group.items.sort(sortByExecutionTimeDesc)
+      })
+    } else {
+      groups.forEach((group) => {
+        group.items = activeRunsFirst(group.items)
       })
     }
 

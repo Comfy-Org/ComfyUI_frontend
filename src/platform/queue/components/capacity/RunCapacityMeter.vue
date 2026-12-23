@@ -8,7 +8,7 @@
     class="flex min-w-0 items-center gap-2 text-xs/4 text-muted-foreground tabular-nums"
     data-testid="run-capacity-meter"
   >
-    <RunCapacityGauge :capacity />
+    <RunCapacityGauge v-if="!textOnly" :capacity />
     <span class="flex min-w-0 gap-1">
       <span :class="cn('truncate', full && 'text-foreground')">{{
         label
@@ -27,10 +27,12 @@ import type { RunCapacity } from './runCapacity'
 import { capacityCountKey, isAtCapacity } from './runCapacity'
 import RunCapacityGauge from './RunCapacityGauge.vue'
 
-const { capacity, queued } = defineProps<{
+const { capacity, queued, textOnly } = defineProps<{
   capacity: RunCapacity
   /** Every queued run, when some wait on something other than the limit. */
   queued?: number
+  /** Leaves out the gauge where the count alone is enough. */
+  textOnly?: boolean
 }>()
 
 const { t } = useI18n()
