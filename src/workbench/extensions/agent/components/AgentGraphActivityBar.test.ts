@@ -8,6 +8,7 @@ import { markRaw, nextTick } from 'vue'
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyApp } from '@/scripts/app'
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
@@ -64,6 +65,7 @@ const canvas = markRaw(
     canvas: canvasElement,
     ds: dragAndScale,
     animateToBounds: vi.fn(),
+    setDirty: vi.fn(),
   }),
 )
 node.graph = canvas.graph
@@ -92,6 +94,12 @@ function mountGraphCanvasPanel() {
 
 function setPanelRect(rect: DOMRect) {
   graphCanvasPanel.getBoundingClientRect = () => rect
+}
+
+function zoomAfterMove() {
+  const [bounds, options] = vi.mocked(canvas.animateToBounds).mock.lastCall!
+  dragAndScale.fitToBounds(bounds, options)
+  return dragAndScale.scale
 }
 
 async function settle() {
@@ -175,6 +183,56 @@ describe('AgentGraphActivityBar', () => {
       Array.from(vi.mocked(canvas.animateToBounds).mock.calls[0][0]),
       'the camera must fit every node of the batch, not only the first to arrive',
     ).toEqual([6960, 6460, 580, 160])
+    view.unmount()
+  })
+
+  it('shows a small first node at 100%, and leaves the view there as more arrive', async () => {
+    node.pos = [7000, 6500]
+    graph.nodes.splice(0, graph.nodes.length, node)
+    const view = mount()
+    const activity = useAgentGraphActivityStore()
+    activity.startTurn()
+    activity.recordMaterialized(TARGET, [toNodeId(1)])
+    await settle()
+    expect(zoomAfterMove()).toBe(1)
+
+    graph.nodes.push(secondNode)
+    activity.recordMaterialized(TARGET, [toNodeId(2)])
+    await settle()
+    expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
+    view.unmount()
+  })
+
+  it('still zooms out to fit a first batch larger than the view', async () => {
+    node.pos = [5000, 6500]
+    const view = mount()
+    const activity = useAgentGraphActivityStore()
+    activity.startTurn()
+    activity.recordMaterialized(TARGET, [toNodeId(1), toNodeId(2)])
+    await settle()
+
+    expect(zoomAfterMove()).toBeCloseTo(
+      (0.75 * UNCOVERED_PANEL_RECT.width) / 2580,
+    )
+    view.unmount()
+  })
+
+  it('jumps to the first node when animations are off', async () => {
+    vi.spyOn(useSettingStore(), 'get').mockImplementation(
+      (key) => key === 'Comfy.Appearance.DisableAnimations',
+    )
+    node.pos = [7000, 6500]
+    graph.nodes.splice(0, graph.nodes.length, node)
+    const view = mount()
+    const activity = useAgentGraphActivityStore()
+    activity.startTurn()
+    activity.recordMaterialized(TARGET, [toNodeId(1)])
+    await settle()
+
+    expect(canvas.animateToBounds).not.toHaveBeenCalled()
+    expect(dragAndScale.scale).toBe(1)
+    expect(dragAndScale.offset).toEqual([400 - 7050, 400 - 6540])
+    expect(activity.currentTurnFramed).toBe(true)
     view.unmount()
   })
 

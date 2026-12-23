@@ -54,7 +54,9 @@ returns true only when all of these hold:
 
 `AgentGraphActivityBar` then calls the same `animateToBounds` path the "View
 nodes" button already used, and records the turn as framed only when that call
-actually started a camera move.
+actually started a camera move. Unlike the button, this move never zooms in
+past 100%, so a batch of one small node leaves room for the nodes that follow,
+and it jumps instead of animating when the user prefers reduced motion.
 
 Everything outside that intersection is unchanged. A batch landing beside
 content the user is already looking at does not move the camera:
