@@ -3621,13 +3621,15 @@ function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
 ): boolean {
-  const live = serializableWidgets(node)
   if (Array.isArray(widgets)) {
+    const live = serializableWidgets(node)
     return (
       widgets.length > 0 &&
       widgets.every((value, index) => isEqual(live[index]?.value, value))
     )
   }
+  // Named values can be replicated even when a widget opts out of positional saves.
+  const live = node.widgets ?? []
   const named = Object.entries(widgets ?? {})
   return (
     named.length > 0 &&
@@ -3733,8 +3735,21 @@ class InteriorPairing {
  */
 function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
   const available =
-    hasNoWidgets(interior.widgets) && !serializableWidgets(node).length ? 1 : 2
+    hasNoWidgets(interior.widgets) && !carriesDocumentWidgets(node) ? 1 : 2
   return interiorEvidence(interior, node) >= (interior.stamped ? available : 1)
+}
+
+/**
+ * Whether the node saves a widget value the document could carry. Buttons are
+ * never replicated, and a node without `serialize_widgets` saves no values.
+ */
+function carriesDocumentWidgets(node: LGraphNode): boolean {
+  return (
+    !!node.serialize_widgets &&
+    serializableWidgets(node).some(
+      (widget) => isReplicatedValueWidget(widget) && widget.type !== 'button',
+    )
+  )
 }
 
 function hasNoWidgets(widgets: DocInterior['widgets']): boolean {
