@@ -9,12 +9,13 @@ import EssentialNodesPanel from './EssentialNodesPanel.vue'
 vi.mock<unknown>(import('./EssentialNodeCard.vue'), () => ({
   default: {
     props: ['tile', 'previewPanel'],
-    template: '<div data-testid="essential-node-card">{{ tile.nodeName }}</div>'
-  }
+    template:
+      '<div data-testid="essential-node-card">{{ tile.nodeName }}</div>',
+  },
 }))
 
 function createMediaFilters(
-  overrides: Partial<Record<EssentialsMediaType, boolean>> = {}
+  overrides: Partial<Record<EssentialsMediaType, boolean>> = {},
 ): Record<EssentialsMediaType, boolean> {
   return {
     image: true,
@@ -22,21 +23,21 @@ function createMediaFilters(
     text: true,
     audio: true,
     '3d': true,
-    ...overrides
+    ...overrides,
   }
 }
 
 describe('EssentialNodesPanel', () => {
   function renderComponent({
     searchQuery = '',
-    mediaFilters = createMediaFilters()
+    mediaFilters = createMediaFilters(),
   } = {}) {
     return render(EssentialNodesPanel, {
       global: { plugins: [i18n] },
       props: {
         searchQuery,
-        mediaFilters
-      }
+        mediaFilters,
+      },
     })
   }
 
@@ -87,7 +88,7 @@ describe('EssentialNodesPanel', () => {
     it('should render nothing when no tile matches', () => {
       renderComponent({ searchQuery: 'zzz-no-match' })
       expect(
-        screen.queryByTestId('essential-node-card')
+        screen.queryByTestId('essential-node-card'),
       ).not.toBeInTheDocument()
     })
   })

@@ -1,11 +1,9 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ToastCloseProps } from 'reka-ui'
 import { ToastClose, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 const { class: className, ...restProps } = defineProps<
   ToastCloseProps & { class?: HTMLAttributes['class'] }

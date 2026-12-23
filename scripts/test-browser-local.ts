@@ -11,9 +11,9 @@ const result = spawnSync(invocation.command, invocation.args, {
     PLAYWRIGHT_TEST_URL:
       configuredUrl && configuredUrl.trim()
         ? configuredUrl
-        : 'http://localhost:5173'
+        : 'http://localhost:5173',
   },
-  stdio: 'inherit'
+  stdio: 'inherit',
 })
 
 if (result.error) throw result.error

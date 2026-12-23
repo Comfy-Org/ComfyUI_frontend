@@ -68,6 +68,7 @@ Compose the parts. The trigger child must render a single element:
 
 - Uninterrupted hover or keyboard focus opens the tooltip. Touch requires a
   stationary long press; releasing, moving, or cancelling the touch closes it.
+  Releasing a long press that opened the tooltip does not click the trigger.
 - Pointer-caused focus and moving in with a mouse button held, such as a link
   drag, do not open tooltips. Using a widget cancels its hint until a fresh hover.
 - Moving between triggers does not skip the hover delay.

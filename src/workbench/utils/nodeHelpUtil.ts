@@ -1,6 +1,6 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { NodeSourceType } from '@/types/nodeSource'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
+import { NodeSourceType } from '@/types/nodeSource'
 
 export function getNodeHelpBaseUrl(node: ComfyNodeDefImpl): string {
   if (node.python_module.split('.')[0] === 'blueprint') {

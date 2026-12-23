@@ -4,26 +4,26 @@ import { describe, expect, it } from 'vitest'
 import type {
   DeploymentRowAction,
   DeploymentStart,
-  DeploymentStartEvent
+  DeploymentStartEvent,
 } from './deploymentStartState'
 import {
   deploymentRowAction,
   deploymentRowReason,
-  reduceDeploymentStarts
+  reduceDeploymentStarts,
 } from './deploymentStartState'
 
 const ID = 'dep-a1a1a1a1-0000-4000-8000-000000000001'
 
 function deploymentAt(
   status: WorkspaceDeployment['status'],
-  canStart = false
+  canStart = false,
 ): WorkspaceDeployment {
   return {
     deployment_id: ID,
     release_id: 'r-1',
     status,
     can_start: canStart,
-    created_at: '2026-10-01T00:00:00Z'
+    created_at: '2026-10-01T00:00:00Z',
   }
 }
 
@@ -34,7 +34,7 @@ function startsWith(start?: DeploymentStart) {
 const refused: DeploymentStart = {
   phase: 'refused',
   reason: 'noCredits',
-  message: 'No credits'
+  message: 'No credits',
 }
 
 describe('reduceDeploymentStarts', () => {
@@ -48,19 +48,19 @@ describe('reduceDeploymentStarts', () => {
       name: 'a Start is asked for',
       before: undefined,
       event: { type: 'requested', deploymentId: ID },
-      after: { phase: 'requested' }
+      after: { phase: 'requested' },
     },
     {
       name: 'a retry after a refusal',
       before: refused,
       event: { type: 'requested', deploymentId: ID },
-      after: { phase: 'requested' }
+      after: { phase: 'requested' },
     },
     {
       name: 'the server takes the Start and the listing after it lands',
       before: { phase: 'requested' },
       event: { type: 'taken', deploymentId: ID },
-      after: undefined
+      after: undefined,
     },
     {
       name: 'the server refuses the Start',
@@ -69,9 +69,9 @@ describe('reduceDeploymentStarts', () => {
         type: 'refused',
         deploymentId: ID,
         reason: 'noCredits',
-        message: 'No credits'
+        message: 'No credits',
       },
-      after: refused
+      after: refused,
     },
     {
       name: 'a refusal for a Start no longer asked for',
@@ -80,37 +80,37 @@ describe('reduceDeploymentStarts', () => {
         type: 'refused',
         deploymentId: ID,
         reason: 'failed',
-        message: null
+        message: null,
       },
-      after: undefined
+      after: undefined,
     },
     {
       name: 'a listing while the Start is asked for',
       before: { phase: 'requested' },
       event: { type: 'listed', deployments: [deploymentAt('stopped', true)] },
-      after: { phase: 'requested' }
+      after: { phase: 'requested' },
     },
     {
       name: 'a listing that says the refused deployment can still start',
       before: refused,
       event: { type: 'listed', deployments: [deploymentAt('failed', true)] },
-      after: refused
+      after: refused,
     },
     {
       name: 'a listing that shows the refused deployment started elsewhere',
       before: refused,
       event: { type: 'listed', deployments: [deploymentAt('queued')] },
-      after: undefined
+      after: undefined,
     },
     {
       name: 'a listing without the deployment',
       before: { phase: 'requested' },
       event: { type: 'listed', deployments: [] },
-      after: undefined
-    }
+      after: undefined,
+    },
   ])('$name', ({ before, event, after }) => {
     expect(reduceDeploymentStarts(startsWith(before), event).get(ID)).toEqual(
-      after
+      after,
     )
   })
 
@@ -118,7 +118,7 @@ describe('reduceDeploymentStarts', () => {
     const starts = startsWith({ phase: 'requested' })
 
     expect(
-      reduceDeploymentStarts(starts, { type: 'requested', deploymentId: ID })
+      reduceDeploymentStarts(starts, { type: 'requested', deploymentId: ID }),
     ).toBe(starts)
   })
 })
@@ -135,63 +135,63 @@ describe('deploymentRowAction', () => {
       name: 'a ready deployment is picked',
       deployment: deploymentAt('ready'),
       startOffered: true,
-      action: 'pick'
+      action: 'pick',
     },
     {
       name: 'one the listing says can start offers Start',
       deployment: deploymentAt('stopped', true),
       startOffered: true,
-      action: 'start'
+      action: 'start',
     },
     {
       name: 'one the listing says can start opens the Developer Platform while Start is not offered',
       deployment: deploymentAt('failed', true),
       startOffered: false,
-      action: 'open'
+      action: 'open',
     },
     {
       name: 'one the listing says cannot start does nothing, whatever its status',
       deployment: deploymentAt('stopped'),
       startOffered: true,
-      action: 'none'
+      action: 'none',
     },
     {
       name: 'one on its way up does nothing',
       deployment: deploymentAt('provisioning'),
       startOffered: true,
-      action: 'none'
+      action: 'none',
     },
     {
       name: 'one whose Start is asked for does nothing',
       deployment: deploymentAt('stopped', true),
       start: { phase: 'requested' },
       startOffered: true,
-      action: 'none'
+      action: 'none',
     },
     {
       name: 'a refused Start is retried',
       deployment: deploymentAt('stopped', true),
       start: refused,
       startOffered: true,
-      action: 'retry'
+      action: 'retry',
     },
     {
       name: 'a Start this editor cannot ask for opens the Developer Platform',
       deployment: deploymentAt('stopped', true),
       start: { phase: 'refused', reason: 'unavailable', message: null },
       startOffered: true,
-      action: 'open'
+      action: 'open',
     },
     {
       name: 'a refused Start opens the Developer Platform once Start is not offered',
       deployment: deploymentAt('stopped', true),
       start: refused,
       startOffered: false,
-      action: 'open'
-    }
+      action: 'open',
+    },
   ])('$name', ({ deployment, start, startOffered, action }) => {
     expect(deploymentRowAction(deployment, start, { startOffered })).toBe(
-      action
+      action,
     )
   })
 })
@@ -208,52 +208,52 @@ describe('deploymentRowReason', () => {
       name: 'a ready row needs none',
       deployment: deploymentAt('ready'),
       action: 'pick',
-      reason: null
+      reason: null,
     },
     {
       name: 'a refused row says why in its own text',
       deployment: deploymentAt('stopped', true),
       action: 'retry',
       start: refused,
-      reason: null
+      reason: null,
     },
     {
       name: 'a row whose Start is asked for is starting',
       deployment: deploymentAt('stopped', true),
       action: 'none',
       start: { phase: 'requested' },
-      reason: 'starting'
+      reason: 'starting',
     },
     {
       name: 'a row on its way up is starting',
       deployment: deploymentAt('queued'),
       action: 'none',
-      reason: 'starting'
+      reason: 'starting',
     },
     {
       name: 'a stopped row offering Start is stopped',
       deployment: deploymentAt('stopped', true),
       action: 'start',
-      reason: 'stopped'
+      reason: 'stopped',
     },
     {
       name: 'a failed row offering Start failed',
       deployment: deploymentAt('failed', true),
       action: 'start',
-      reason: 'failed'
+      reason: 'failed',
     },
     {
       name: 'a row opening the Developer Platform says to start it there',
       deployment: deploymentAt('stopped', true),
       action: 'open',
-      reason: 'startElsewhere'
+      reason: 'startElsewhere',
     },
     {
       name: 'any other row is not ready',
       deployment: deploymentAt('stopping'),
       action: 'none',
-      reason: 'notReady'
-    }
+      reason: 'notReady',
+    },
   ])('$name', ({ deployment, action, start, reason }) => {
     expect(deploymentRowReason(deployment, action, start)).toBe(reason)
   })

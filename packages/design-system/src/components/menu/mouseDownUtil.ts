@@ -3,7 +3,7 @@ import { useEventListener } from '@vueuse/core'
 export const whileMouseDown = (
   elementOrEvent: HTMLElement | Event,
   callback: (iteration: number) => void,
-  interval: number = 30
+  interval: number = 30,
 ) => {
   const element =
     elementOrEvent instanceof HTMLElement
@@ -26,6 +26,6 @@ export const whileMouseDown = (
   const disposeLocal = useEventListener(element, 'mouseup', dispose)
 
   return {
-    dispose: dispose
+    dispose: dispose,
   }
 }

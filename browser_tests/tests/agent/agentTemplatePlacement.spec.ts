@@ -1,27 +1,26 @@
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type {
   AgentCancelAccepted,
   AgentMessages,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { nextFrame } from '@e2e/fixtures/utils/timing'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
-
-// Agent template placement (ADR-CRDT-PLACEMENT-0035): when the in-app Comfy
+// Agent template placement (ADR-CRDT-PLACEMENT-agent-inserted-nodes-land-near-existing-content): when the in-app Comfy
 // Agent inserts a workflow template onto a canvas that already has a node on
 // it, the template's raw baked-in absolute coordinates must not be forwarded
 // verbatim -- a batch landing disconnected from and offscreen of existing
@@ -55,7 +54,7 @@ const TEMPLATE_ORIGIN: [number, number] = [7000, 6500]
 const TEMPLATE_NODE_POSITIONS: Record<number, [number, number]> = {
   101: [TEMPLATE_ORIGIN[0], TEMPLATE_ORIGIN[1]],
   102: [TEMPLATE_ORIGIN[0] + 350, TEMPLATE_ORIGIN[1]],
-  103: [TEMPLATE_ORIGIN[0] + 700, TEMPLATE_ORIGIN[1]]
+  103: [TEMPLATE_ORIGIN[0] + 700, TEMPLATE_ORIGIN[1]],
 }
 
 // A generous notion of "not absurdly far": within a handful of default
@@ -75,7 +74,7 @@ function markdownNode(id: number, pos: [number, number], text: string) {
     inputs: [],
     outputs: [],
     properties: {},
-    widgets_values: [text]
+    widgets_values: [text],
   }
 }
 
@@ -88,11 +87,11 @@ const SEED_WORKFLOW = {
       markdownNode(
         EXISTING_NODE_ID,
         EXISTING_NODE_POS,
-        'Existing node (e.g. Load Image) the user just placed'
-      )
+        'Existing node (e.g. Load Image) the user just placed',
+      ),
     ],
-    links: []
-  }
+    links: [],
+  },
 }
 
 function templateAddNodeOps() {
@@ -104,7 +103,7 @@ function templateAddNodeOps() {
       pos,
       node,
       node_id: id,
-      class_type: 'MarkdownNote'
+      class_type: 'MarkdownNote',
     }
   })
 }
@@ -121,7 +120,7 @@ class TemplatePlacementHarness {
     this.host = new HostDoc(
       SEED_WORKFLOW.id,
       SEED_WORKFLOW.seed,
-      SEED_WORKFLOW.catalog
+      SEED_WORKFLOW.catalog,
     )
     this.hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, this.host)
   }
@@ -133,8 +132,8 @@ class TemplatePlacementHarness {
     await bootAgentApp(this.page, true, {
       settings: {
         'Comfy.VueNodes.Enabled': true,
-        'Comfy.Graph.CanvasInfo': false
-      }
+        'Comfy.Graph.CanvasInfo': false,
+      },
     })
 
     await new AgentPanel(this.page).open()
@@ -157,8 +156,8 @@ class TemplatePlacementHarness {
     this.send(
       this.stampEvent({
         type: 'agent_active_tab',
-        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME }
-      })
+        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME },
+      }),
     )
     await this.hostSocket.waitForSubscribe()
     // The subscribe catch-up (the user's pre-existing canvas) must be applied
@@ -169,14 +168,14 @@ class TemplatePlacementHarness {
       (id) =>
         !!window.app &&
         window.app.graph.nodes.some((node) => String(node.id) === id),
-      String(EXISTING_NODE_ID)
+      String(EXISTING_NODE_ID),
     )
     this.send(this.host.apply(templateAddNodeOps()))
     this.send(
       this.stampEvent({
         type: 'agent_message_done',
-        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
-      })
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
+      }),
     )
   }
 
@@ -189,7 +188,7 @@ class TemplatePlacementHarness {
   private async mockAgentApi(): Promise<void> {
     const { page } = this
     await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(emptyAgentThreadList()))
+      route.fulfill(jsonRoute(emptyAgentThreadList())),
     )
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() === 'POST') {
@@ -199,24 +198,24 @@ class TemplatePlacementHarness {
           body: JSON.stringify({
             thread_id: THREAD_ID,
             message_id: MESSAGE_ID,
-            workflow_id: WORKFLOW_ID
-          })
+            workflow_id: WORKFLOW_ID,
+          }),
         })
       }
       const history: AgentMessages = []
       return route.fulfill(jsonRoute(history))
     })
     await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-      const cancelled: AgentCancelAccepted = { status: 'cancelling' }
-      return route.fulfill(jsonRoute(cancelled))
+      const canceled: AgentCancelAccepted = { status: 'cancelling' }
+      return route.fulfill(jsonRoute(canceled))
     })
     await page.route('**/api/workflows**', (route) =>
       route.fulfill(
         jsonRoute({
           data: [],
-          pagination: { has_more: false, limit: 100, offset: 0, total: 0 }
-        })
-      )
+          pagination: { has_more: false, limit: 100, offset: 0, total: 0 },
+        }),
+      ),
     )
   }
 
@@ -226,12 +225,12 @@ class TemplatePlacementHarness {
   }): AgentWsEvent {
     const stamped = {
       type: event.type,
-      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { ...event.data, message_id: MESSAGE_ID, thread_id: THREAD_ID },
     }
     const parsed = parseAgentWsEvent(stamped)
     if (!parsed.success)
       throw new Error(
-        `hand-built ${event.type} frame is not a valid agent event: ${parsed.error.message}`
+        `hand-built ${event.type} frame is not a valid agent event: ${parsed.error.message}`,
       )
     return parsed.data
   }
@@ -247,7 +246,7 @@ test.describe(
   () => {
     // Driven through the real CRDT follower onto a real canvas.
     test('positions inserted template nodes relative to the existing node, not at the raw template coordinates', async ({
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(60_000)
       const harness = new TemplatePlacementHarness(page)
@@ -261,15 +260,15 @@ test.describe(
         return Object.fromEntries(
           ids.map((id) => [
             id,
-            graph.nodes.find((node) => String(node.id) === id)?.pos
-          ])
+            graph.nodes.find((node) => String(node.id) === id)?.pos,
+          ]),
         )
       }, TEMPLATE_NODE_IDS.map(String))
 
       for (const id of TEMPLATE_NODE_IDS)
         expect(
           positions[id],
-          `template node ${id} should be on the canvas`
+          `template node ${id} should be on the canvas`,
         ).toBeDefined()
 
       // Visual proof, from two lenses on the same real canvas.
@@ -280,14 +279,14 @@ test.describe(
         canvas.ds.scale = 0.5
         canvas.ds.offset = [
           200 - pos[0],
-          window.innerHeight / 2 / canvas.ds.scale - pos[1]
+          window.innerHeight / 2 / canvas.ds.scale - pos[1],
         ]
         canvas.setDirty(true, true)
       }, EXISTING_NODE_POS)
       await nextFrame(page)
       await testInfo.attach('existing-node-viewport.png', {
         body: await page.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       // Lens 2: centered on the template's own baked-in origin, now empty --
@@ -297,30 +296,30 @@ test.describe(
         canvas.ds.scale = 0.5
         canvas.ds.offset = [
           window.innerWidth / 2 / canvas.ds.scale - pos[0],
-          window.innerHeight / 2 / canvas.ds.scale - pos[1]
+          window.innerHeight / 2 / canvas.ds.scale - pos[1],
         ]
         canvas.setDirty(true, true)
       }, TEMPLATE_ORIGIN)
       await nextFrame(page)
       await testInfo.attach('template-origin-viewport.png', {
         body: await page.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       for (const id of TEMPLATE_NODE_IDS) {
         const pos = positions[id]!
         const distance = Math.hypot(
           pos[0] - EXISTING_NODE_POS[0],
-          pos[1] - EXISTING_NODE_POS[1]
+          pos[1] - EXISTING_NODE_POS[1],
         )
         expect(
           distance,
           `template node ${id} landed ${distance.toFixed(0)}px from the ` +
             `existing node; expected the frontend to keep it within ` +
             `${REASONABLE_PLACEMENT_MARGIN_PX}px instead of forwarding the ` +
-            `template's raw absolute coordinates verbatim`
+            `template's raw absolute coordinates verbatim`,
         ).toBeLessThan(REASONABLE_PLACEMENT_MARGIN_PX)
       }
     })
-  }
+  },
 )

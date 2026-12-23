@@ -1,6 +1,6 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
@@ -12,13 +12,16 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return mockData.isDesktop
   },
-  isCloud: false
+  isCloud: false,
 }))
 
 describe('useSystemStatsStore', () => {
   let store: ReturnType<typeof useSystemStatsStore>
 
+  const reportError = vi.fn()
+
   beforeEach(() => {
+    vi.stubGlobal('reportError', reportError)
     // Mock API to prevent automatic fetch on store creation
     vi.mocked(api.getSystemStats).mockResolvedValue(null!)
     store = useSystemStatsStore()
@@ -47,9 +50,9 @@ describe('useSystemStatsStore', () => {
           required_frontend_version: '1.24.0',
           argv: [],
           ram_total: 16000000000,
-          ram_free: 8000000000
+          ram_free: 8000000000,
         },
-        devices: []
+        devices: [],
       }
 
       vi.mocked(api.getSystemStats).mockResolvedValue(mockStats)
@@ -72,6 +75,26 @@ describe('useSystemStatsStore', () => {
       expect(store.systemStats).toBeNull() // Initial value stays null on error
       expect(store.isLoading).toBe(false)
       expect(store.error).toEqual(error) // useAsyncState stores the actual error object
+    })
+
+    it('should not report a fetch timeout as an unhandled error', async () => {
+      vi.mocked(api.getSystemStats).mockRejectedValue(
+        new DOMException('Fetch timeout', 'TimeoutError'),
+      )
+
+      await store.refetchSystemStats()
+
+      expect(store.error).toBeInstanceOf(DOMException)
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('should still report a non-timeout failure', async () => {
+      const error = new SyntaxError('Unexpected token < in JSON')
+      vi.mocked(api.getSystemStats).mockRejectedValue(error)
+
+      await store.refetchSystemStats()
+
+      expect(reportError).toHaveBeenCalledWith(error)
     })
 
     it('should handle non-Error objects', async () => {
@@ -109,9 +132,9 @@ describe('useSystemStatsStore', () => {
           required_frontend_version: '1.25.0',
           argv: [],
           ram_total: 16000000000,
-          ram_free: 7000000000
+          ram_free: 7000000000,
         },
-        devices: []
+        devices: [],
       }
 
       vi.mocked(api.getSystemStats).mockResolvedValue(updatedStats)
@@ -145,9 +168,9 @@ describe('useSystemStatsStore', () => {
           pytorch_version: '2.0.0',
           argv: [],
           ram_total: 16000000000,
-          ram_free: 8000000000
+          ram_free: 8000000000,
         } as Partial<SystemStats['system']> as SystemStats['system'],
-        devices: []
+        devices: [],
       }
 
       expect(store.getFormFactor()).toBe('other')
@@ -168,9 +191,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('desktop-windows')
@@ -186,9 +209,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('desktop-mac')
@@ -204,9 +227,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('desktop-mac')
@@ -222,9 +245,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('other')
@@ -246,9 +269,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('git-windows')
@@ -264,9 +287,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('git-mac')
@@ -282,9 +305,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('git-linux')
@@ -300,9 +323,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('other')
@@ -324,9 +347,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('git-windows')
@@ -342,9 +365,9 @@ describe('useSystemStatsStore', () => {
             pytorch_version: '2.0.0',
             argv: [],
             ram_total: 16000000000,
-            ram_free: 8000000000
+            ram_free: 8000000000,
           },
-          devices: []
+          devices: [],
         }
 
         expect(store.getFormFactor()).toBe('git-linux')

@@ -13,67 +13,75 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
     namespace: PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
     keys: ['workflowId'],
     rejectRepeated: true,
-    markEmpty: true
+    markEmpty: true,
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.TEMPLATE,
-    keys: ['template', 'source', 'mode']
+    keys: ['template', 'source', 'mode'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.SHARE,
-    keys: ['share']
+    keys: ['share'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.INVITE,
-    keys: ['invite']
+    keys: ['invite'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.CREATE_WORKSPACE,
-    keys: ['create_workspace']
+    keys: ['create_workspace'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.OAUTH,
-    keys: ['oauth_request_id']
+    keys: ['oauth_request_id'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.PRICING,
     keys: ['pricing', 'stop', 'cycle'],
-    requiredKey: 'pricing'
+    requiredKey: 'pricing',
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.TOPUP,
-    keys: ['topup']
+    keys: ['topup'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.SETTINGS,
-    keys: ['settings']
+    keys: ['settings'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.ASSETS,
-    keys: ['assets']
+    keys: ['assets'],
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN,
     keys: ['desktop_login_code'],
-    stripAfterCapture: true
+    stripAfterCapture: true,
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.WORKSPACE,
     keys: ['workspace'],
-    rejectRepeated: true
+    rejectRepeated: true,
+    markEmpty: true,
+  },
+  {
+    namespace: PRESERVED_QUERY_NAMESPACES.PROJECT,
+    keys: ['project', 'workflowId'],
+    requiredKey: 'project',
+    rejectRepeated: true,
+    markEmpty: true,
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
     keys: ['deployment'],
-    rejectRepeated: true
+    rejectRepeated: true,
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
     keys: ['workflows'],
-    rejectRepeated: true
+    rejectRepeated: true,
   },
   {
     namespace: PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF,
-    keys: ['from_local']
-  }
+    keys: ['from_local'],
+  },
 ]

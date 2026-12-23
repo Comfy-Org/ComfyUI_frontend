@@ -20,7 +20,7 @@ function publishCurrentInset(): void {
   const width = Math.max(...widths)
   document.documentElement.style.setProperty(
     WORKSPACE_INSET_RIGHT,
-    `${width}px`
+    `${width}px`,
   )
 }
 

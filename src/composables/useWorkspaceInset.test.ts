@@ -3,7 +3,7 @@ import { effectScope, nextTick, ref } from 'vue'
 
 import {
   WORKSPACE_INSET_RIGHT,
-  useWorkspaceInsetRight
+  useWorkspaceInsetRight,
 } from './useWorkspaceInset'
 
 function readInset(): string {

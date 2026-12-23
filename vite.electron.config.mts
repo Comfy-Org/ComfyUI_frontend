@@ -75,15 +75,15 @@ const mockElectronAPI: Plugin = {
             }
           },
           setMetricsConsent: (consent) => {}
-        };`
-      }
+        };`,
+      },
     ]
-  }
+  },
 }
 
 export default mergeConfig(
   baseConfig,
   defineConfig({
-    plugins: [mockElectronAPI]
-  })
+    plugins: [mockElectronAPI],
+  }),
 )

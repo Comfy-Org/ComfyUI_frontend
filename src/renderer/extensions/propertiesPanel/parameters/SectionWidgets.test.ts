@@ -1,3 +1,8 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -5,29 +10,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import '@/scripts/changeTracker'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { app } from '@/scripts/app'
-import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 
 import SectionWidgets from './SectionWidgets.vue'
 
@@ -47,13 +48,13 @@ const WidgetItemStub = defineComponent({
       data-testid="widget-edit"
       @click="$emit('update:widget-value', 'real_model.safetensors')"
     />
-  `
+  `,
 })
 
 const PropertiesAccordionItemStub = defineComponent({
   inheritAttrs: false,
   emits: ['update:collapse'],
-  template: '<section><slot name="label" /><slot /></section>'
+  template: '<section><slot name="label" /><slot /></section>',
 })
 
 const i18n = createI18n({
@@ -65,10 +66,10 @@ const i18n = createI18n({
         inputs: 'Inputs',
         resetAllParameters: 'Reset all',
         locateNode: 'Locate',
-        seeError: 'See error'
-      }
-    }
-  }
+        seeError: 'See error',
+      },
+    },
+  },
 })
 
 function createHostWithPromotedModel(): {
@@ -91,17 +92,17 @@ function createHostWithPromotedModel(): {
     'ckpt_name',
     'missing_model.safetensors',
     () => {},
-    { values: ['real_model.safetensors'] }
+    { values: ['real_model.safetensors'] },
   )
   sourceInput.widget = { name: sourceWidget.name }
   subgraph.add(sourceNode)
 
   expect(
-    promoteValueWidgetViaSubgraphInput(host, sourceNode, sourceWidget).ok
+    promoteValueWidgetViaSubgraphInput(host, sourceNode, sourceWidget).ok,
   ).toBe(true)
 
   const promotedWidget = host.widgets.find(
-    (widget) => widget.name === sourceWidget.name
+    (widget) => widget.name === sourceWidget.name,
   )
   if (!promotedWidget) throw new Error('Expected promoted widget')
 
@@ -117,7 +118,7 @@ function createHostWithPromotedModel(): {
     promotedWidget,
     sourceWidget,
     sourceExecutionId,
-    hostExecutionId
+    hostExecutionId,
   }
 }
 
@@ -128,9 +129,9 @@ describe('SectionWidgets', () => {
       graph: fromPartial({
         id: 'root',
         rootGraph: { id: 'root' },
-        getNodeById
+        getNodeById,
       }),
-      animateToBounds
+      animateToBounds,
     })
   })
 
@@ -140,43 +141,47 @@ describe('SectionWidgets', () => {
       promotedWidget,
       sourceWidget,
       sourceExecutionId,
-      hostExecutionId
+      hostExecutionId,
     } = createHostWithPromotedModel()
-    const executionErrorStore = useExecutionErrorStore()
-    const clearSpy = vi.spyOn(executionErrorStore, 'clearWidgetRelatedErrors')
+    const rootGraphId = toRootGraphId(host.rootGraph.id)
+    useExecutionErrorStore().recordNodeErrors(rootGraphId, {
+      [sourceExecutionId]: nodeError(
+        [validationError('value_not_in_list', sourceWidget.name)],
+        'CheckpointLoaderSimple',
+      ),
+    })
+    useMissingModelStore().setMissingModels(rootGraphId, [
+      {
+        nodeId: hostExecutionId,
+        nodeType: host.type,
+        widgetName: promotedWidget.name,
+        name: 'missing_model.safetensors',
+        isMissing: true,
+        isAssetSupported: false,
+      },
+    ])
     const user = userEvent.setup()
 
     render(SectionWidgets, {
       props: {
-        widgets: [{ widget: promotedWidget, node: host }]
+        widgets: [{ widget: promotedWidget, node: host }],
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetItem: WidgetItemStub,
-          PropertiesAccordionItem: PropertiesAccordionItemStub
-        }
-      }
+          PropertiesAccordionItem: PropertiesAccordionItemStub,
+        },
+      },
     })
 
     await user.click(screen.getByTestId('widget-edit'))
 
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      1,
-      sourceExecutionId,
-      sourceWidget.name,
-      sourceWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      2,
-      hostExecutionId,
-      promotedWidget.name,
-      promotedWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
+    expect({
+      nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
+      missingModels:
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId) ?? [],
+    }).toEqual({ nodeErrors: null, missingModels: [] })
   })
 
   function createSimpleNodeWithWidget(): {
@@ -190,7 +195,7 @@ describe('SectionWidgets', () => {
       'ckpt_name',
       'model.safetensors',
       () => {},
-      { values: ['model.safetensors'] }
+      { values: ['model.safetensors'] },
     )
     return { node, widget }
   }
@@ -201,23 +206,23 @@ describe('SectionWidgets', () => {
     render(SectionWidgets, {
       props: {
         widgets: [{ widget, node }],
-        isDraggable: true
+        isDraggable: true,
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetItem: WidgetItemStub,
-          PropertiesAccordionItem: PropertiesAccordionItemStub
-        }
-      }
+          PropertiesAccordionItem: PropertiesAccordionItemStub,
+        },
+      },
     })
 
     await waitFor(() =>
       expect(
         screen
           .getByTestId('section-widgets-list')
-          .getAttribute('data-draggable-ready')
-      ).toBe('true')
+          .getAttribute('data-draggable-ready'),
+      ).toBe('true'),
     )
   })
 
@@ -230,24 +235,24 @@ describe('SectionWidgets', () => {
     render(SectionWidgets, {
       props: {
         widgets: [{ widget, node }],
-        showLocateButton: true
+        showLocateButton: true,
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetItem: WidgetItemStub,
-          PropertiesAccordionItem: PropertiesAccordionItemStub
-        }
-      }
+          PropertiesAccordionItem: PropertiesAccordionItemStub,
+        },
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Locate' }))
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'right_side_panel_locate_node_clicked',
-      element_group: 'right_side_panel_nodes'
+      element_group: 'right_side_panel_nodes',
     })
     expect(getNodeById).toHaveBeenCalledWith(node.id)
     expect(animateToBounds).toHaveBeenCalledWith(boundingRect)
@@ -259,8 +264,8 @@ describe('SectionWidgets', () => {
       menu: 'Disabled',
       isOpen: false,
       activeTab: 'parameters',
-      focusedNodeId: null
-    }
+      focusedNodeId: null,
+    },
   ] as const)(
     'See error with the $menu menu sets panel open=$isOpen and focused node $focusedNodeId',
     async ({ menu, isOpen, activeTab, focusedNodeId }) => {
@@ -271,28 +276,31 @@ describe('SectionWidgets', () => {
         settingValues: {
           'Comfy.UseNewMenu': menu,
           'Comfy.RightSidePanel.IsOpen': false,
-          'Comfy.RightSidePanel.ShowErrorsTab': true
-        }
+          'Comfy.RightSidePanel.ShowErrorsTab': true,
+        },
       })
-      useExecutionErrorStore().recordNodeErrors({
-        '7': nodeError(
-          [validationError('value_not_in_list', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
-      })
+      useExecutionErrorStore().recordNodeErrors(
+        toRootGraphId(app.rootGraph.id),
+        {
+          '7': nodeError(
+            [validationError('value_not_in_list', 'ckpt_name')],
+            'CheckpointLoaderSimple',
+          ),
+        },
+      )
       const user = userEvent.setup()
 
       render(SectionWidgets, {
         props: {
-          widgets: [{ widget, node }]
+          widgets: [{ widget, node }],
         },
         global: {
           plugins: [i18n],
           stubs: {
             WidgetItem: WidgetItemStub,
-            PropertiesAccordionItem: PropertiesAccordionItemStub
-          }
-        }
+            PropertiesAccordionItem: PropertiesAccordionItemStub,
+          },
+        },
       })
 
       await user.click(screen.getByRole('button', { name: 'See error' }))
@@ -301,7 +309,7 @@ describe('SectionWidgets', () => {
       expect(propertiesPanelStore.isOpen).toBe(isOpen)
       expect(propertiesPanelStore.activeTab).toBe(activeTab)
       expect(useErrorsTabRequestStore().focusedNodeId).toBe(focusedNodeId)
-    }
+    },
   )
 
   it('tracks and resets all widgets when the Reset all button is clicked', async () => {
@@ -309,30 +317,30 @@ describe('SectionWidgets', () => {
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: widget.name,
       type: 'COMBO',
-      default: 'default_model.safetensors'
+      default: 'default_model.safetensors',
     })
     const user = userEvent.setup()
 
     render(SectionWidgets, {
       props: {
-        widgets: [{ widget, node }]
+        widgets: [{ widget, node }],
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetItem: WidgetItemStub,
-          PropertiesAccordionItem: PropertiesAccordionItemStub
-        }
-      }
+          PropertiesAccordionItem: PropertiesAccordionItemStub,
+        },
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Reset all' }))
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'right_side_panel_reset_all_parameters_clicked',
-      element_group: 'right_side_panel_nodes'
+      element_group: 'right_side_panel_nodes',
     })
     expect(widget.value).toBe('default_model.safetensors')
   })

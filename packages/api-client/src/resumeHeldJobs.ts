@@ -1,6 +1,6 @@
 import type {
   BudgetHeldJobNotResumed,
-  BudgetHeldJobsResumeRequest
+  BudgetHeldJobsResumeRequest,
 } from '@comfyorg/ingest-types'
 import { zBudgetHeldJobsResumeResult } from '@comfyorg/ingest-types/zod'
 import { chunk } from 'es-toolkit'
@@ -15,24 +15,29 @@ interface HeldJobsResumed {
 /** What one resume run moved and left held, or why the server refused it. */
 export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
-  | { ok: false; reason: 'rejected' | 'malformed'; status: number }
+  | ({
+      ok: false
+      reason: 'rejected' | 'malformed' | 'unreachable'
+      status: number
+    } & HeldJobsResumed)
 
 type FetchApi = (url: string, init?: RequestInit) => Promise<Response>
 
 async function postResume(
   fetchApi: FetchApi,
-  body: BudgetHeldJobsResumeRequest
+  body: BudgetHeldJobsResumeRequest,
 ) {
   const res = await fetchApi('/billing/budgets/held-jobs/resume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  })
+    body: JSON.stringify(body),
+  }).catch(() => undefined)
+  if (!res) return { ok: false, reason: 'unreachable', status: 0 } as const
   if (!res.ok) {
     return { ok: false, reason: 'rejected', status: res.status } as const
   }
   const parsed = zBudgetHeldJobsResumeResult.safeParse(
-    await res.json().catch(() => undefined)
+    await res.json().catch(() => undefined),
   )
   return parsed.success
     ? ({ ok: true, ...parsed.data } as const)
@@ -57,18 +62,18 @@ async function* pagesForAllHeld(fetchApi: FetchApi) {
 }
 
 async function collectPages(
-  pages: AsyncIterable<ResumePage>
+  pages: AsyncIterable<ResumePage>,
 ): Promise<HeldJobsResumeOutcome> {
   const resumedPages: HeldJobsResumed[] = []
+  const completed = () => ({
+    resumed: resumedPages.flatMap((page) => page.resumed),
+    not_resumed: resumedPages.flatMap((page) => page.not_resumed),
+  })
   for await (const page of pages) {
-    if (!page.ok) return page
+    if (!page.ok) return { ...page, ...completed() }
     resumedPages.push(page)
   }
-  return {
-    ok: true,
-    resumed: resumedPages.flatMap((page) => page.resumed),
-    not_resumed: resumedPages.flatMap((page) => page.not_resumed)
-  }
+  return { ok: true, ...completed() }
 }
 
 /**
@@ -77,9 +82,9 @@ async function collectPages(
  */
 export function resumeHeldJobs(
   fetchApi: FetchApi,
-  jobIds?: string[]
+  jobIds?: string[],
 ): Promise<HeldJobsResumeOutcome> {
   return collectPages(
-    jobIds?.length ? pagesForIds(fetchApi, jobIds) : pagesForAllHeld(fetchApi)
+    jobIds?.length ? pagesForIds(fetchApi, jobIds) : pagesForAllHeld(fetchApi),
   )
 }

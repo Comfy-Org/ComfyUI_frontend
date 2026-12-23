@@ -20,9 +20,9 @@ const namesRegisteredOnImport = await namesRegisteredByImporting(
       './*.ts',
       './load3d/*.ts',
       '!./*.test.ts',
-      '!./load3d/*.test.ts'
-    ])
-  )
+      '!./load3d/*.test.ts',
+    ]),
+  ),
 )
 const { registerCoreExtensions } = await import('./index')
 
@@ -36,6 +36,7 @@ describe('core extensions', () => {
     await registerCoreExtensions()
 
     expect(registeredNames()).toEqual([
+      'Comfy.Chat',
       'Comfy.Clipspace',
       'Comfy.ContextMenuFilter',
       'Comfy.CreateBoundingBoxes',
@@ -67,7 +68,7 @@ describe('core extensions', () => {
       'Comfy.UploadImage',
       'Comfy.WebcamCapture',
       'Comfy.NodeTemplates',
-      'Comfy.AgentPanel'
+      'Comfy.AgentPanel',
     ])
   })
 })
