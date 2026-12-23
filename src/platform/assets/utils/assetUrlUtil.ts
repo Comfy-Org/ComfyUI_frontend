@@ -7,6 +7,7 @@ import { scopeMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -52,6 +53,19 @@ export function getAssetViewUrl(asset: AssetItem): string {
   })
   if (slash > 0) params.set('subfolder', asset.loader_path.slice(0, slash))
   return api.apiURL(`/view?${params}`)
+}
+
+function isLocalJxl(filename: string) {
+  return !isCloud && filename.toLowerCase().endsWith('.jxl')
+}
+
+export function getAssetMediaType(filename: string) {
+  return isLocalJxl(filename) ? 'image' : getMediaTypeFromFilename(filename)
+}
+
+export function getLocalJxlPreviewUrl(asset: AssetItem): string | undefined {
+  if (!isLocalJxl(asset.name)) return
+  return getAssetViewUrl(asset) + '&preview=webp&prefer_original=jxl'
 }
 
 /**

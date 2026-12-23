@@ -215,7 +215,10 @@ import { openDedicatedViewer } from '@/platform/assets/integration/openDedicated
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetContentId,
+  getAssetMediaType,
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal,
@@ -228,10 +231,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
-import {
-  getMediaTypeFromFilename,
-  isPreviewableMediaType,
-} from '@/utils/formatUtil'
+import { isPreviewableMediaType } from '@/utils/formatUtil'
 import { WrappedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
@@ -539,7 +539,7 @@ const { marqueeStyle } = useAssetGridSelection({
 
 const previewableVisibleAssets = computed(() =>
   visibleAssets.value.filter((asset) =>
-    isPreviewableMediaType(getMediaTypeFromFilename(asset.name)),
+    isPreviewableMediaType(getAssetMediaType(asset.name)),
   ),
 )
 
@@ -810,7 +810,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         label: t('mediaAsset.actions.inspect'),
         icon: 'icon-[lucide--zoom-in]',
         visible:
-          isPreviewableMediaType(getMediaTypeFromFilename(asset.name)) ||
+          isPreviewableMediaType(getAssetMediaType(asset.name)) ||
           isHdrImageFilename(asset.name),
         command: () => handleZoomClick(asset),
       },
@@ -938,7 +938,7 @@ const handleZoomClick = async (asset: AssetItem) => {
 
   if (openDedicatedViewer(asset)) return
 
-  const mediaType = getMediaTypeFromFilename(asset.name)
+  const mediaType = getAssetMediaType(asset.name)
   if (!isPreviewableMediaType(mediaType)) {
     return
   }

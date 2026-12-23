@@ -83,12 +83,15 @@ import type { OutputStackListItem } from '@/platform/assets/composables/useOutpu
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetMediaType as getAssetMediaTypeFromFilename,
+  getLocalJxlPreviewUrl,
+  resolveMediaSrc,
+} from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import {
   formatDuration,
   formatSize,
-  getMediaTypeFromFilename,
   truncateFilename,
 } from '@/utils/formatUtil'
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
@@ -136,7 +139,7 @@ function getAssetPrimaryText(asset: AssetItem): string {
 }
 
 function getAssetMediaType(asset: AssetItem) {
-  return getMediaTypeFromFilename(asset.name)
+  return getAssetMediaTypeFromFilename(asset.name)
 }
 
 function isVideoAsset(asset: AssetItem): boolean {
@@ -144,6 +147,8 @@ function isVideoAsset(asset: AssetItem): boolean {
 }
 
 function getAssetPreviewUrl(asset: AssetItem): string {
+  const jxlPreview = getLocalJxlPreviewUrl(asset)
+  if (jxlPreview) return jxlPreview
   const mediaType = getAssetMediaType(asset)
   if (asset.preview_id && isHdrImageFilename(asset.name))
     return hdrPreviewAssetUrl(asset.preview_id)

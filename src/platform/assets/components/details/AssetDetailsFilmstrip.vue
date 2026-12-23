@@ -82,7 +82,6 @@
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
-import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import {
@@ -101,7 +100,9 @@ import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDe
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import {
   getAssetInlineMediaUrl,
+  getLocalJxlPreviewUrl,
   resolveMediaSrc,
+  getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { parseUrl } from '@/utils/urlSafety'
 
@@ -236,7 +237,7 @@ function isPictureUrl(url: string) {
   const parsed = parseUrl(url, location.href)
   if (!parsed) return false
   const name = parsed.searchParams.get('filename') ?? parsed.pathname
-  return getMediaTypeFromFilename(name) === 'image'
+  return getAssetMediaType(name) === 'image'
 }
 
 function videoThumbnailOf(asset: AssetItem): Thumbnail {
@@ -252,9 +253,11 @@ function videoThumbnailOf(asset: AssetItem): Thumbnail {
 
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
-  const mediaType = getMediaTypeFromFilename(asset.name)
+  const mediaType = getAssetMediaType(asset.name)
   if (mediaType === 'video') return videoThumbnailOf(asset)
-  const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+  const src =
+    getLocalJxlPreviewUrl(asset) ||
+    resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
   return mediaType === 'image' && src
     ? { kind: 'image', src }
     : { kind: 'tile' }
@@ -264,7 +267,7 @@ const thumbnails = computed(() =>
   assets.map((item) => {
     const thumbnail = thumbnailOf(item)
     const loadsInView =
-      getMediaTypeFromFilename(item.name) === 'video' &&
+      getAssetMediaType(item.name) === 'video' &&
       thumbnail.kind !== 'image' &&
       !failedIds.value.has(item.id)
     return { item, thumbnail, videoId: loadsInView ? item.id : undefined }

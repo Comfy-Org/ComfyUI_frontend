@@ -177,6 +177,24 @@ describe('AssetDetailsModal', () => {
     expect(screen.getByTestId(viewer)).toBeVisible()
   })
 
+  it('shows local JPEG XL through the image viewer and filmstrip', async () => {
+    const jxl = asset('photo.JXL', { loader_path: 'folder/photo.JXL' })
+    await renderModal(jxl, [jxl, image])
+
+    const preview =
+      '/api/view?filename=photo.JXL&type=output&subfolder=folder&preview=webp&prefer_original=jxl'
+    const viewer = screen.getByTestId('asset-details-image')
+    expect(viewer).toHaveAttribute('src', expect.stringContaining(preview))
+    expect(
+      within(screen.getByRole('button', { name: 'photo.JXL' })).getByTestId(
+        'asset-details-thumb-image',
+      ),
+    ).toHaveAttribute('src', expect.stringContaining(preview))
+
+    await fireEvent.error(viewer)
+    expect(screen.getByText('Image failed to load')).toBeVisible()
+  })
+
   it('offers zoom for an image, starting at fit', async () => {
     await renderModal(image)
 

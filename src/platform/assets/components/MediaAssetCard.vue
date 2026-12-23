@@ -176,17 +176,18 @@ import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
   getAssetUrl,
+  getLocalJxlPreviewUrl,
   resolveMediaSrc,
+  getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
 import {
   formatDuration,
   formatSize,
   getFilenameDetails,
-  getMediaTypeFromFilename,
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
 
-type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
+type PreviewKind = ReturnType<typeof getAssetMediaType>
 
 const mediaComponents = {
   top: {
@@ -248,14 +249,14 @@ const assetType = computed(() => {
 
 // Determine file type from extension
 const fileKind = computed((): MediaKind => {
-  return getMediaTypeFromFilename(asset?.name || '')
+  return getAssetMediaType(asset?.name || '')
 })
 
 const isHdr = computed(() => isHdrImageFilename(asset?.name))
 
 const previewKind = computed((): PreviewKind => {
   if (asset?.preview_url && isHdr.value) return 'image'
-  return getMediaTypeFromFilename(asset?.name || '')
+  return getAssetMediaType(asset?.name || '')
 })
 
 const canInspect = computed(
@@ -284,7 +285,8 @@ const adaptedAsset = computed(() => {
     src:
       fileKind.value === '3D'
         ? getAssetUrl(asset)
-        : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+        : getLocalJxlPreviewUrl(asset) ||
+          resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
           (loadsOwnFile(fileKind.value) ? getAssetInlineMediaUrl(asset) : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,

@@ -7,8 +7,10 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getAssetFileUrl,
   getAssetInlineMediaUrl,
+  getAssetMediaType,
   getAssetUrl,
   getAssetViewUrl,
+  getLocalJxlPreviewUrl,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { api } from '@/scripts/api'
 
@@ -90,6 +92,62 @@ describe('getAssetUrl', () => {
   it('omits the subfolder param for an asset at the type root', () => {
     expect(getAssetUrl(createAsset())).not.toContain('subfolder')
   })
+})
+
+function queryParams(url?: string) {
+  return url === undefined
+    ? undefined
+    : Object.fromEntries(new URL(url).searchParams)
+}
+
+describe('local Media Assets routing model', () => {
+  const fileKinds = [
+    { suffix: 'jxl', local: 'image', cloud: 'other', localPreview: true },
+    { suffix: 'JXL', local: 'image', cloud: 'other', localPreview: true },
+    { suffix: 'webp', local: 'image', cloud: 'image', localPreview: false },
+    { suffix: 'jxl.txt', local: 'text', cloud: 'text', localPreview: false },
+  ]
+  const cases = [false, true].flatMap((cloud) =>
+    ['input', 'output'].flatMap((type) =>
+      [false, true].flatMap((nested) =>
+        fileKinds.map((kind) => {
+          const name = `Indexed.${kind.suffix}`
+          const filename = nested ? `original #1.${kind.suffix}` : name
+          const subfolder = 'nested & folder'
+          const file = nested
+            ? { filename, type, subfolder }
+            : { filename, type }
+          return {
+            cloud,
+            type,
+            nested,
+            kind,
+            asset: createAsset({
+              name,
+              loader_path: nested ? `${subfolder}/${filename}` : undefined,
+              tags: [type],
+            }),
+            file,
+            mediaType: cloud ? kind.cloud : kind.local,
+            preview:
+              !cloud && kind.localPreview
+                ? { ...file, preview: 'webp', prefer_original: 'jxl' }
+                : undefined,
+          }
+        }),
+      ),
+    ),
+  )
+
+  it.for(cases)(
+    'routes $kind.suffix (cloud=$cloud, type=$type, nested=$nested)',
+    ({ cloud, asset, file, mediaType, preview }) => {
+      mockIsCloud.value = cloud
+      expect(getAssetMediaType(asset.name)).toBe(mediaType)
+      expect(queryParams(getAssetViewUrl(asset))).toEqual(file)
+      expect(queryParams(getLocalJxlPreviewUrl(asset))).toEqual(preview)
+    },
+  )
 })
 
 describe('getAssetViewUrl', () => {

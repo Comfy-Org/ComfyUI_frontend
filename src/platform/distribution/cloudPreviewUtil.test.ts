@@ -38,6 +38,7 @@ describe('appendCloudResParam', () => {
     'audio.wav',
     'model.glb',
     'icon.svg',
+    'file.JXL',
   ])('does not set res for %s in cloud mode', (name) => {
     mockIsCloud.value = true
     expect(buildParams(name).has('res')).toBe(false)
