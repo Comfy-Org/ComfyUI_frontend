@@ -5,6 +5,7 @@ import type { PanZoom as DragAndScaleState } from '@comfyorg/shared-frontend-uti
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { useRouteHash } from '@vueuse/router'
+import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 import {
@@ -16,6 +17,11 @@ import {
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
+import {
+  BILLING_WEB_RETURN_PARAMS,
+  STRIPE_RETURN_PARAMS,
+} from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -505,6 +511,11 @@ export const useSubgraphNavigationStore = defineStore(
       pendingRouteWrites.set(writeId, hash)
       const target = {
         hash,
+        query: omit(router.currentRoute.value.query, [
+          ...PRESERVED_QUERY_DEFINITIONS.flatMap(({ keys }) => keys),
+          ...STRIPE_RETURN_PARAMS,
+          ...BILLING_WEB_RETURN_PARAMS,
+        ]),
         state: { [routeWriteStateKey]: writeId },
       }
       try {

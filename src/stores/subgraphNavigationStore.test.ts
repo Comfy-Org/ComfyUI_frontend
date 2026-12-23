@@ -91,6 +91,7 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: routerPush,
     replace: routerReplace,
+    currentRoute: { value: { query: {} } },
     options: { history: routerHistory },
   }),
 }))
