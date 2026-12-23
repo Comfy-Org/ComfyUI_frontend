@@ -49,6 +49,23 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
     })
   })
 
+  test('shows the input tooltip on a linked widget socket', async ({
+    comfyPage,
+  }) => {
+    await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
+    const tooltip = new Tooltip(comfyPage.page).open
+
+    await comfyPage.vueNodes
+      .getNodeLocator('10')
+      .locator('[data-widget-name="seed"]')
+      .getByTestId(TestIds.node.slotConnectionDot)
+      .hover()
+
+    await expect(tooltip).toHaveText(
+      'The random seed used for creating the noise.',
+    )
+  })
+
   for (const widgetTop of [350, 44]) {
     test(`keeps widget hints clear of the slot drop area at y=${widgetTop}`, async ({
       comfyPage,
