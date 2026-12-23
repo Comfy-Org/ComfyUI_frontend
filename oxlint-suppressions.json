@@ -1751,7 +1751,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 5
+      "count": 2
     }
   },
   "src/core/graph/widgets/revealDynamicInputSlot.test.ts": {
@@ -2163,7 +2163,7 @@
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
     "comfy/no-new-error-throw": {
-      "count": 4
+      "count": 3
     }
   },
   "src/lib/litegraph/src/extensionPersistence.ts": {

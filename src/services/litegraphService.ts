@@ -1022,6 +1022,21 @@ export const useLitegraphService = () => {
     }
   }
 
+  function getBlueprintItems(nodeType: string): ClipboardItems | null {
+    const blueprint = useSubgraphStore().getBlueprint(nodeType)
+    if (!blueprint) return null
+
+    const rootNode =
+      blueprint.nodes.length === 1 ? blueprint.nodes[0] : undefined
+    const subgraphs = blueprint.definitions?.subgraphs
+    if (!rootNode || !subgraphs?.some(({ id }) => id === rootNode.type)) {
+      console.error(new Error('Cannot add invalid subgraph blueprint'))
+      return null
+    }
+
+    return workflowToClipboardItems(blueprint)
+  }
+
   function foreignSubgraphCopyItems(type: string): ClipboardItems | undefined {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph || rootGraph.subgraphs.has(type)) return undefined
@@ -1110,10 +1125,10 @@ export const useLitegraphService = () => {
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {
-      const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      if (!bp) return null
+      const items = getBlueprintItems(nodeDef.name)
+      if (!items) return null
       return insertSubgraphItems({
-        items: workflowToClipboardItems(bp),
+        items,
         options,
         addOptions,
         insertFailure: [
