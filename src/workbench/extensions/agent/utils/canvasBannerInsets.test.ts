@@ -55,4 +55,15 @@ describe('canvasBannerInsets', () => {
       bottom: 32,
     })
   })
+
+  it('keeps the banner usable when the minimap would leave it no room', () => {
+    const panel = new DOMRect(100, 0, 400, 800)
+    const minimap = new DOMRect(250, 500, 250, 200)
+
+    expect(canvasBannerInsets({ panel, minimap })).toEqual({
+      left: 8,
+      right: 8,
+      bottom: 32,
+    })
+  })
 })

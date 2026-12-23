@@ -14,6 +14,7 @@ const SIDE_INSET = 8
 const BOTTOM_INSET = 32
 const GAP = 8
 const MIN_CENTERED_WIDTH = 360
+const MIN_BANNER_WIDTH = 240
 
 function isRendered(
   rect: DOMRectReadOnly | undefined,
@@ -46,8 +47,11 @@ export function canvasBannerInsets({
   minimap,
   toastStack,
 }: CanvasBannerObstacles): CanvasBannerInsets {
-  const right = minimapReserve(panel, minimap)
-  const left =
-    panel.width - 2 * right >= MIN_CENTERED_WIDTH ? right : SIDE_INSET
-  return { left, right, bottom: toastClearance(panel, toastStack) }
+  const bottom = toastClearance(panel, toastStack)
+  const reserve = minimapReserve(panel, minimap)
+  if (panel.width - 2 * reserve >= MIN_CENTERED_WIDTH)
+    return { left: reserve, right: reserve, bottom }
+  if (panel.width - reserve - SIDE_INSET >= MIN_BANNER_WIDTH)
+    return { left: SIDE_INSET, right: reserve, bottom }
+  return { left: SIDE_INSET, right: SIDE_INSET, bottom }
 }

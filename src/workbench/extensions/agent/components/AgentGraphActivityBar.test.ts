@@ -207,6 +207,7 @@ describe('AgentGraphActivityBar', () => {
     await settle()
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
 
+    activity.finishTurn()
     activity.startTurn(toTurnId('turn-2'))
     activity.recordMaterialized(
       TARGET,
@@ -228,6 +229,7 @@ describe('AgentGraphActivityBar', () => {
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
     expect(activity.currentTurnFramed).toBe(false)
 
+    activity.finishTurn()
     dragAndScale.offset = [-2000, -2000]
     await vi.advanceTimersByTimeAsync(1_000 + BATCH_SETTLED_MS)
 
