@@ -431,6 +431,7 @@ describe('TelemetryRegistry', () => {
     } satisfies AgentMessageFeedbackMetadata
     const panelOpenedMetadata = {
       source: 'topbar_button',
+      auth_state: 'signed_out',
     } satisfies AgentPanelOpenedMetadata
     const panelClosedMetadata = {
       source: 'close_button',

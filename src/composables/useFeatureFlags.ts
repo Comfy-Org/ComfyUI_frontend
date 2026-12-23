@@ -444,6 +444,14 @@ export function useFeatureFlags() {
     get assetSearchEnabled(): boolean {
       return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
+    get lineagePanelEnabled() {
+      if (!isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.LINEAGE_PANEL_ENABLED,
+        remoteConfig().lineage_panel_enabled,
+      )
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
@@ -534,6 +542,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
+      [ServerFeatureFlag.LINEAGE_PANEL_ENABLED]: flags.lineagePanelEnabled,
       assets: flags.assetsEnabled,
     }
 

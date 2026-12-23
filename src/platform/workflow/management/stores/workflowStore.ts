@@ -250,17 +250,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
         })
         const current = getProjectWorkflowMeta(workflow.instanceId)
         if (current) {
+          const savedContentStillLoaded =
+            workflow.changeTracker === savingTracker
           setProjectWorkflowMeta(workflow.instanceId, {
             ...current,
             latestVersion: Math.max(
               current.latestVersion,
               saved.latest_version,
             ),
-            loadedVersion: saved.latest_version,
-            versionId:
-              workflow.changeTracker === savingTracker
-                ? saved.id
-                : current.versionId,
+            ...(savedContentStillLoaded && {
+              loadedVersion: saved.latest_version,
+              versionId: saved.id,
+            }),
           })
         }
         return {
