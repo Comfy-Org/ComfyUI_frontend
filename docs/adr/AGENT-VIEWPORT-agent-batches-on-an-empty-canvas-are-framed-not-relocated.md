@@ -108,11 +108,11 @@ same turn. Presentation-only phase changes do not schedule another attempt.
 The component reacts to the canvas store's displayed-graph identity and
 revalidates that identity when its debounce fires, so subgraph navigation
 cannot apply cached root-graph bounds to another camera. Separately,
-`viewNodes()` can return without moving anything: no `.graph-canvas-panel`, no
-measurable bounds, or a zero-area panel, including the graph canvas hidden in
-linear mode. It reports whether it started the animation and the turn is marked
-framed only then. Otherwise a later materialization or return to the target
-graph retries.
+`moveToFirstBatch()` can return without moving anything: no
+`.graph-canvas-panel`, no measurable bounds, or a zero-area panel, including the
+graph canvas hidden in linear mode. It reports whether it moved the camera, or
+started to, and the turn is marked framed only then. Otherwise a later
+materialization or return to the target graph retries.
 
 ## Alternatives considered
 
