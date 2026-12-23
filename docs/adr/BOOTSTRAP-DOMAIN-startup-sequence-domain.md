@@ -59,10 +59,12 @@ reused without reconfiguration is reported as the `workflow_switch` vital
 instead, because it runs no configure and its cost has a different shape.
 Both vitals time only the work inside the graph load queue, not the wait for
 it. Their context always has `outcome` (`loaded`, `skipped`, or `failed`);
-`node_count` counts root and subgraph nodes and is present only when a graph
-was shown, so skipped and failed operations omit it. A switch that cannot
-reuse its graph reports a skipped `workflow_switch` and then the
-`workflow_load` that reconfigures it. A later load or switch is a discrete
+`node_count` counts root and subgraph nodes and is present only when the
+operation produced a graph, including a background load that configures a
+graph without showing it, so skipped and failed operations omit it. A switch
+to a tab whose graph is in memory but cannot be reused reports a skipped
+`workflow_switch` and then the `workflow_load` that reconfigures it; a tab
+whose graph is no longer in memory reports only the `workflow_load`. A later load or switch is a discrete
 operation inside a view, the case
 [ADR-TELEMETRY-STARTUP-production-startup-telemetry](TELEMETRY-STARTUP-production-startup-telemetry.md)
 reserves duration vitals for, so it adds no phase and does not reopen the
