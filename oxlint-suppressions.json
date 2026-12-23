@@ -1774,14 +1774,6 @@
       "count": 1
     }
   },
-  "src/extensions/core/groupNode.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    },
-    "vitest/no-conditional-expect": {
-      "count": 3
-    }
-  },
   "src/extensions/core/index.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
