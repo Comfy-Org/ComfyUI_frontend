@@ -21,6 +21,17 @@ function normalizeTimestamp(value: number | string): number {
   return value
 }
 
+/** A refused user data load, delete or rename; no file path, so reports group. */
+export class UserFileRequestError extends Error {
+  constructor(
+    readonly action: 'load' | 'delete' | 'rename',
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Failed to ${action} file: ${status} ${statusText}`)
+  }
+}
+
 export interface UserFileSaveOptions {
   force?: boolean
   overwrite?: boolean
@@ -112,13 +123,16 @@ export class UserFile {
       return this as LoadedUserFile
 
     this.isLoading = true
-    const resp = await api.getUserData(this.path)
-    if (resp.status !== 200) {
-      throw new Error(`Failed to load file: ${resp.status} ${resp.statusText}`)
+    try {
+      const resp = await api.getUserData(this.path)
+      if (resp.status !== 200) {
+        throw new UserFileRequestError('load', resp.status, resp.statusText)
+      }
+      this.content = await resp.text()
+      this.originalContent = this.content
+    } finally {
+      this.isLoading = false
     }
-    this.content = await resp.text()
-    this.originalContent = this.content
-    this.isLoading = false
     return this as LoadedUserFile
   }
 
@@ -171,9 +185,7 @@ export class UserFile {
 
     const resp = await api.deleteUserData(this.path)
     if (resp.status !== 204) {
-      throw new Error(
-        `Failed to delete file '${this.path}': ${resp.status} ${resp.statusText}`,
-      )
+      throw new UserFileRequestError('delete', resp.status, resp.statusText)
     }
   }
 
@@ -185,9 +197,7 @@ export class UserFile {
 
     const resp = await api.moveUserData(this.path, newPath)
     if (resp.status !== 200) {
-      throw new Error(
-        `Failed to rename file '${this.path}': ${resp.status} ${resp.statusText}`,
-      )
+      throw new UserFileRequestError('rename', resp.status, resp.statusText)
     }
     this.updatePath(newPath)
     // Note: Backend supports full_info=true feature after
