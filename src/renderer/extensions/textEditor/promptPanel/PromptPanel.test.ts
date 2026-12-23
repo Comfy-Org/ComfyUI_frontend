@@ -1,22 +1,21 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
 import { i18n } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const telemetry = vi.mocked(useTelemetry)()
 assert.exists(telemetry)
@@ -24,7 +23,7 @@ assert.exists(telemetry)
 function addNode(
   graph: ReturnType<typeof createTestRootGraph>,
   title: string,
-  prompt?: string
+  prompt?: string,
 ) {
   const node = new LGraphNode(title)
   node.title = title
@@ -52,8 +51,8 @@ beforeEach(() => {
     changeTracker: {
       captureCanvasState: vi.fn(),
       markModified: vi.fn(),
-      updateModified: vi.fn()
-    }
+      updateModified: vi.fn(),
+    },
   })
 })
 
@@ -63,7 +62,7 @@ describe('PromptPanel', () => {
 
     expect(screen.getByText('text · Positive')).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'text' })).toHaveValue(
-      'a portrait'
+      'a portrait',
     )
   })
 
@@ -142,7 +141,7 @@ describe('PromptPanel', () => {
     usePropertiesPanelStore().activeTab = 'errors'
 
     await userEvent.click(
-      screen.getAllByRole('button', { name: 'Node settings' })[0]
+      screen.getAllByRole('button', { name: 'Node settings' })[0],
     )
 
     expect(promptPanelStore.isPromptViewShown).toBe(false)
@@ -155,15 +154,15 @@ describe('PromptPanel', () => {
     renderOpenPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand to focus view' })
+      screen.getByRole('button', { name: 'Expand to focus view' }),
     )
 
     expect(
-      await screen.findByRole('button', { name: 'Restore dialog' })
+      await screen.findByRole('button', { name: 'Restore dialog' }),
     ).toBeVisible()
     expect(telemetry.trackPromptEditorOpened).toHaveBeenLastCalledWith({
       surface: 'dialog',
-      trigger: 'focus_view'
+      trigger: 'focus_view',
     })
   })
 
@@ -171,7 +170,7 @@ describe('PromptPanel', () => {
     render(GlobalDialog, { global: { plugins: [i18n] } })
     const { graph, promptPanelStore } = renderOpenPanel()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand to focus view' })
+      screen.getByRole('button', { name: 'Expand to focus view' }),
     )
     await screen.findByRole('button', { name: 'Restore dialog' })
     const negative = addNode(graph, 'Negative', 'blurry')
@@ -181,8 +180,8 @@ describe('PromptPanel', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Restore dialog' })
-      ).not.toBeInTheDocument()
+        screen.queryByRole('button', { name: 'Restore dialog' }),
+      ).not.toBeInTheDocument(),
     )
   })
 
@@ -191,7 +190,7 @@ describe('PromptPanel', () => {
     const { node, promptPanelStore } = renderOpenPanel()
     const [widget] = node.widgets ?? []
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand to focus view' })
+      screen.getByRole('button', { name: 'Expand to focus view' }),
     )
     const dialog = await screen.findByRole('dialog')
     node.widgets?.splice(0, 1)
@@ -210,7 +209,7 @@ describe('PromptPanel', () => {
     target.widget.disabled = true
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand to focus view' })
+      screen.getByRole('button', { name: 'Expand to focus view' }),
     )
 
     const dialog = await screen.findByRole('dialog')
@@ -225,7 +224,7 @@ describe('PromptPanel', () => {
     Object.assign(target.widget.options, { maxlength: 12 })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Expand to focus view' })
+      screen.getByRole('button', { name: 'Expand to focus view' }),
     )
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByRole('textbox'), ', oil paint')
@@ -237,7 +236,7 @@ describe('PromptPanel', () => {
     const { promptPanelStore } = renderOpenPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Toggle properties panel' })
+      screen.getByRole('button', { name: 'Toggle properties panel' }),
     )
 
     expect(usePropertiesPanelStore().isOpen).toBe(false)

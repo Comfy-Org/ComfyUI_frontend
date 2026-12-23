@@ -1,10 +1,10 @@
-import { toRaw } from 'vue'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type {
   RunImageOutputMetadata,
-  RunImageOutputOutcome
+  RunImageOutputOutcome,
 } from '@comfyorg/telemetry/types'
+import { toRaw } from 'vue'
 
 const DEADLINE_MS = 120_000
 const MAX_EARLY_PROMPTS = 32
@@ -118,7 +118,7 @@ export function createRunImageOutputTracker() {
 
   function reconcileQueueClear(
     response: Promise<boolean>,
-    readStatus: ReadClearStatus
+    readStatus: ReadClearStatus,
   ): void {
     const confirmed = response.catch(() => undefined)
     const clear = { at: performance.now(), confirmed, readStatus }
@@ -132,7 +132,7 @@ export function createRunImageOutputTracker() {
     if (early.size >= MAX_EARLY_PROMPTS) {
       const unexposed = [...early].find(
         ([, observations]) =>
-          !observations.some(({ outcome }) => outcome === 'image_visible')
+          !observations.some(({ outcome }) => outcome === 'image_visible'),
       )?.[0]
       const evicted =
         unexposed ??
@@ -153,7 +153,7 @@ export function createRunImageOutputTracker() {
 
   function repeatsEarlyObservation(
     observations: readonly Observation[],
-    event: ObservationEvent
+    event: ObservationEvent,
   ) {
     return observations.some((observation) => {
       if (event.outcome === 'image_visible')
@@ -203,7 +203,7 @@ export function createRunImageOutputTracker() {
       nodes:
         nodes && (!previous || previous.nodes)
           ? new Set([...(previous?.nodes ?? []), ...nodes])
-          : undefined
+          : undefined,
     })
   }
 
@@ -211,7 +211,7 @@ export function createRunImageOutputTracker() {
     promptId: string,
     requested: readonly string[],
     nodeErrors: unknown,
-    submittedAt: number
+    submittedAt: number,
   ): readonly string[] {
     const responseSkips = skippedOutputIds(nodeErrors)
     const buffered = earlySkips.get(promptId)
@@ -219,7 +219,7 @@ export function createRunImageOutputTracker() {
       buffered && buffered.at >= submittedAt ? buffered : undefined
     if (!responseSkips || (socketSkips && !socketSkips.nodes)) return []
     return requested.filter(
-      (id) => !responseSkips.has(id) && !socketSkips?.nodes?.has(id)
+      (id) => !responseSkips.has(id) && !socketSkips?.nodes?.has(id),
     )
   }
 
@@ -235,7 +235,7 @@ export function createRunImageOutputTracker() {
   function start(
     executionMode: RunImageOutputMetadata['execution_mode'],
     emit: (event: RunImageOutputMetadata) => void,
-    startedAt = performance.now()
+    startedAt = performance.now(),
   ): RunImageOutputAttempt {
     const isCloudRun = executionMode === 'cloud'
     const deadlineAt = startedAt + DEADLINE_MS
@@ -243,7 +243,7 @@ export function createRunImageOutputTracker() {
       started_at_unix_ms: performance.timeOrigin + startedAt,
       execution_mode: executionMode,
       surface: 'vue_graph',
-      output_kind: 'persisted_image'
+      output_kind: 'persisted_image',
     } as const
     let state: AttemptState = { kind: 'queued' }
     let executionCompleted = false
@@ -301,7 +301,7 @@ export function createRunImageOutputTracker() {
 
     function resolve(
       outcome: RunImageOutputOutcome,
-      at = performance.now()
+      at = performance.now(),
     ): void {
       if (state.kind === 'resolved') return
       const finishedPrompt =
@@ -320,7 +320,7 @@ export function createRunImageOutputTracker() {
         ...cohort,
         phase: 'resolved',
         outcome: resolvedOutcome,
-        duration_ms: at >= deadlineAt ? DEADLINE_MS : Math.max(1, elapsed)
+        duration_ms: at >= deadlineAt ? DEADLINE_MS : Math.max(1, elapsed),
       })
     }
 
@@ -374,7 +374,7 @@ export function createRunImageOutputTracker() {
         clearStatusUnknown && !executionCompleted
           ? 'queue_status_unknown'
           : 'timed_out',
-        deadlineAt
+        deadlineAt,
       )
     }
 
@@ -394,7 +394,7 @@ export function createRunImageOutputTracker() {
         const promptId = pendingClearPromptId()
         if (!promptId) return
         const status = await readStatus(promptId).catch(
-          () => 'unknown' as const
+          () => 'unknown' as const,
         )
         if (!pendingClearPromptId()) return
         if (status === 'cancelled') resolve('queue_status_unknown', deadlineAt)
@@ -408,7 +408,7 @@ export function createRunImageOutputTracker() {
     function registerAcceptance(
       promptId: string,
       saveImageNodeIds: readonly string[],
-      observed: Observation[]
+      observed: Observation[],
     ) {
       state = { kind: 'accepted', promptId, saveImageNodeIds }
       accepted.set(promptId, {
@@ -418,7 +418,7 @@ export function createRunImageOutputTracker() {
           state.saveImageNodeIds.includes(nodeId),
         settle: settleObservation,
         skip: settleSkippedOutputs,
-        checkClear
+        checkClear,
       })
       notifyTrackingChanged()
       if (!isCloudRun) emitStart()
@@ -478,12 +478,12 @@ export function createRunImageOutputTracker() {
               promptId,
               state.saveImageNodeIds,
               nodeErrors,
-              state.at
+              state.at,
             )
           : []
         const submittedAt = state.at
         const observed = (early.get(promptId) ?? []).filter(
-          ({ at }) => at >= submittedAt && at < deadlineAt
+          ({ at }) => at >= submittedAt && at < deadlineAt,
         )
         releaseSubmission()
         early.delete(promptId)
@@ -495,13 +495,13 @@ export function createRunImageOutputTracker() {
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
-      }
+      },
     }
   }
 
   function recordCachedNodes(
     promptId: string,
-    nodes: readonly (string | number)[]
+    nodes: readonly (string | number)[],
   ): void {
     if (
       cachedNodes.has(promptId) ||
@@ -510,14 +510,14 @@ export function createRunImageOutputTracker() {
       return
     observe(promptId, {
       outcome: 'cache_recorded',
-      nodes: new Set(nodes.map(String))
+      nodes: new Set(nodes.map(String)),
     })
   }
 
   function recordOutput(
     promptId: string,
     node: string | number,
-    output: unknown
+    output: unknown,
   ): void {
     const nodeId = String(node)
     if (
@@ -543,7 +543,7 @@ export function createRunImageOutputTracker() {
 
   function mirrorImageOrigins(
     sourceImages: readonly ResultItem[] | undefined,
-    mirrorImages: readonly ResultItem[] | undefined
+    mirrorImages: readonly ResultItem[] | undefined,
   ): void {
     if (
       !Array.isArray(sourceImages) ||
@@ -561,7 +561,7 @@ export function createRunImageOutputTracker() {
   function projectImage(
     outputImages: readonly (ResultItem | null)[] | undefined,
     parsed: AugmentedResultItem,
-    projected: AugmentedResultItem
+    projected: AugmentedResultItem,
   ): void {
     if (!accepted.size && !pendingSubmissions.size) return
     if (
@@ -574,7 +574,7 @@ export function createRunImageOutputTracker() {
       (source) =>
         source?.type === 'output' &&
         source.filename === parsed.filename &&
-        (source.subfolder ?? '') === parsed.subfolder
+        (source.subfolder ?? '') === parsed.subfolder,
     )
     if (sources?.length !== 1 || !sources[0]) return
     const origin = images.get(toRaw(sources[0]))
@@ -607,7 +607,7 @@ export function createRunImageOutputTracker() {
 
   function isSameTrackedImage(
     image: ResultItem,
-    current: ResultItem | undefined
+    current: ResultItem | undefined,
   ): boolean {
     const origin = images.get(toRaw(image))
     return (
@@ -622,7 +622,7 @@ export function createRunImageOutputTracker() {
     if (origin)
       observe(origin.promptId, {
         outcome: 'image_visible',
-        nodeId: origin.nodeId
+        nodeId: origin.nodeId,
       })
   }
 
@@ -647,7 +647,7 @@ export function createRunImageOutputTracker() {
     observeVisibleImage,
     observeExecutionCompleted,
     reconcileQueueClear,
-    observeFailure
+    observeFailure,
   }
 }
 

@@ -133,9 +133,6 @@
       "path": "src/utils/categoryUtil.ts"
     },
     {
-      "path": "src/utils/fuseUtil.ts"
-    },
-    {
       "path": "src/utils/nodeTitleUtil.ts"
     },
     {
@@ -216,8 +213,8 @@
       ]
     },
     {
-      "name": "Node search ranks and filters node definitions",
-      "checks": ["src/utils/fuseUtil.test.ts", "src/utils/categoryUtil.test.ts"]
+      "name": "Node categories map to their icons and provider styles",
+      "checks": ["src/utils/categoryUtil.test.ts"]
     },
     {
       "name": "Library items preview and drag onto the canvas as nodes, including model drags",

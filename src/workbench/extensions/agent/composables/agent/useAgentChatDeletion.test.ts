@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, effectScope } from 'vue'
+import { effectScope } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 
 import { useAgentChatDeletion } from './useAgentChatDeletion'
-
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function makeSession(id: string) {
   return {
@@ -17,7 +13,7 @@ function makeSession(id: string) {
     title: `Title ${id}`,
     updatedAt: 1_000,
     titleSource: 'server' as const,
-    workflowId: 'wf-1'
+    workflowId: 'wf-1',
   }
 }
 
@@ -25,7 +21,6 @@ describe('useAgentChatDeletion', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
-    useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-1' }))
     vi.useFakeTimers()
   })
 
@@ -44,8 +39,8 @@ describe('useAgentChatDeletion', () => {
         onOptimisticDelete,
         onCommitDelete,
         onDeleteFailed,
-        onFallbackRefresh
-      })
+        onFallbackRefresh,
+      }),
     )
     if (!deletion) throw new Error('expected deletion composable')
     return {
@@ -55,7 +50,7 @@ describe('useAgentChatDeletion', () => {
       onDeleteFailed,
       onFallbackRefresh,
       scope,
-      deletion
+      deletion,
     }
   }
 
@@ -65,7 +60,7 @@ describe('useAgentChatDeletion', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveDelete = resolve
-        })
+        }),
     )
     const { history, onOptimisticDelete, onDeleteFailed, deletion } =
       setup(deleteThread)
@@ -74,7 +69,7 @@ describe('useAgentChatDeletion', () => {
 
     const pending = deletion.deleteChat('th-1')
     expect(onOptimisticDelete).toHaveBeenCalledExactlyOnceWith('th-1', {
-      previousActiveId: 'th-1'
+      previousActiveId: 'th-1',
     })
     expect(history.activeId).toBeNull()
     expect(history.sessions).toEqual([])
@@ -86,10 +81,9 @@ describe('useAgentChatDeletion', () => {
     expect(history.sessions).toEqual([])
     expect(
       JSON.parse(
-        localStorage.getItem(
-          StorageKeys.agentDeletedThreads(accountScope('user-1', 'personal')!)
-        ) ?? '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual([])
     expect(onDeleteFailed).not.toHaveBeenCalled()
   })
@@ -109,7 +103,7 @@ describe('useAgentChatDeletion', () => {
       expect(history.isDeleted('th-1')).toBe(true)
       history.replaceAll([makeSession('th-1')])
       expect(history.sessions).toEqual([])
-    }
+    },
   )
 
   it('P2-02: retries 503 with Retry-After after the given delay, at most twice, and succeeds if retry returns 204', async () => {
@@ -158,11 +152,11 @@ describe('useAgentChatDeletion', () => {
   it.for([
     {
       name: '503 without Retry-After',
-      err: () => new AgentApiError('unavailable', 503, {})
+      err: () => new AgentApiError('unavailable', 503, {}),
     },
     { name: '500', err: () => new AgentApiError('boom', 500, {}) },
     { name: '400', err: () => new AgentApiError('bad request', 400, {}) },
-    { name: 'network error', err: () => new TypeError('offline') }
+    { name: 'network error', err: () => new TypeError('offline') },
   ])(
     'P2-03: restores chat and notifies failure without retrying on $name',
     async ({ err }) => {
@@ -184,7 +178,7 @@ describe('useAgentChatDeletion', () => {
       retry()
       await vi.advanceTimersByTimeAsync(0)
       expect(history.sessions).toEqual([])
-    }
+    },
   )
 
   it('retries 503 when Retry-After is at the 30s cap', async () => {
@@ -222,7 +216,7 @@ describe('useAgentChatDeletion', () => {
       expect(history.sessions.map(({ id }) => id)).toEqual(['th-1'])
       expect(history.isDeleted('th-1')).toBe(false)
       expect(onDeleteFailed).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('commits deletion in history when scope is disposed while DELETE is in flight and succeeds', async () => {
@@ -231,7 +225,7 @@ describe('useAgentChatDeletion', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveDelete = resolve
-        })
+        }),
     )
     const { history, onDeleteFailed, onFallbackRefresh, scope, deletion } =
       setup(deleteThread)
@@ -256,7 +250,7 @@ describe('useAgentChatDeletion', () => {
       () =>
         new Promise<void>((_resolve, reject) => {
           rejectDelete = reject
-        })
+        }),
     )
     const { history, onDeleteFailed, onFallbackRefresh, scope, deletion } =
       setup(deleteThread)
@@ -310,13 +304,13 @@ describe('useAgentChatDeletion', () => {
         () =>
           new Promise<void>((_resolve, reject) => {
             rejectDelete = reject
-          })
+          }),
       )
       .mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             resolveDelete = resolve
-          })
+          }),
       )
     const { history, onCommitDelete, onDeleteFailed, deletion } =
       setup(deleteThread)
@@ -343,8 +337,8 @@ describe('useAgentChatDeletion', () => {
     {
       name: '404 tombstone',
       settle: (_res: () => void, rej: (error: unknown) => void) =>
-        rej(new AgentApiError('not found', 404, {}))
-    }
+        rej(new AgentApiError('not found', 404, {})),
+    },
   ])(
     'runs onCommitDelete after scope disposal when in-flight DELETE finishes with $name',
     async ({ settle }) => {
@@ -355,7 +349,7 @@ describe('useAgentChatDeletion', () => {
           new Promise<void>((resolve, reject) => {
             resolveDelete = resolve
             rejectDelete = reject
-          })
+          }),
       )
       const { history, onCommitDelete, scope, deletion } = setup(deleteThread)
       history.replaceAll([makeSession('th-1')])
@@ -368,7 +362,7 @@ describe('useAgentChatDeletion', () => {
       await pending
 
       expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
-    }
+    },
   )
 
   it('commits cleanup without error toast if the chat workflow was dropped while a failing DELETE was in flight', async () => {
@@ -377,7 +371,7 @@ describe('useAgentChatDeletion', () => {
       () =>
         new Promise<void>((_resolve, reject) => {
           rejectDelete = reject
-        })
+        }),
     )
     const { history, onCommitDelete, onDeleteFailed, deletion } =
       setup(deleteThread)
@@ -413,8 +407,8 @@ describe('useAgentChatDeletion', () => {
         history,
         onOptimisticDelete,
         onCommitDelete,
-        onDeleteFailed
-      })
+        onDeleteFailed,
+      }),
     )!
     onTestFinished(() => scope.stop())
 
@@ -425,14 +419,14 @@ describe('useAgentChatDeletion', () => {
     expect(onDeleteFailed).toHaveBeenCalledExactlyOnceWith(
       'th-1',
       expect.any(Function),
-      optimisticError
+      optimisticError,
     )
 
     shouldThrow = false
     const retry = onDeleteFailed.mock.calls[0][1] as () => void
     retry()
     await vi.waitFor(() =>
-      expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
+      expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1'),
     )
     expect(deleteThread).toHaveBeenCalledExactlyOnceWith('th-1')
     expect(history.sessions).toEqual([])

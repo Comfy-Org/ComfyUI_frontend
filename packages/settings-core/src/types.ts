@@ -1,7 +1,8 @@
 import type { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
 import type { Keybinding } from '@comfyorg/keybindings/types'
 import type { NodeBadgeMode } from '@comfyorg/object-info-parser'
+import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
+
 import type { LinkReleaseTriggerAction } from './searchBoxTypes'
 
 export type BookmarkCustomization = {
@@ -127,6 +128,7 @@ export type Settings = {
   'Comfy.Extension.SeenAgentExtensions': Array<string>
   'Comfy.Extension.DisabledPacks': Array<string>
   'Comfy.LinkRenderMode': number
+  'Comfy.Canvas.RevealHiddenLinks': boolean
   'Comfy.Node.AutoSnapLinkToSlot': boolean
   'Comfy.Node.SnapHighlightsNode': boolean
   'Comfy.Server.ServerConfigValues': Record<string, ServerConfigValue>
@@ -140,6 +142,7 @@ export type Settings = {
   'Comfy.Canvas.SelectionToolbox': boolean
   'LiteGraph.Node.TooltipDelay': number
   'LiteGraph.ContextMenu.Scaling': boolean
+  'LiteGraph.Reroute.PreferLinkReroutes': boolean
   'LiteGraph.Reroute.SplineOffset': number
   'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': number
   'Comfy.Toast.DisableReconnectingToast': boolean
@@ -228,7 +231,7 @@ type SettingCustomRenderer = (
   name: string,
   setter: (v: unknown) => void,
   value: unknown,
-  attrs?: Record<string, unknown>
+  attrs?: Record<string, unknown>,
 ) => HTMLElement
 
 export interface SettingOption {

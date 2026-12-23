@@ -2,35 +2,39 @@ import { createEventHook, until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  useAccountScope,
-  useAccountStorage
-} from '@/platform/workflow/persistence/composables/useAccountStorage'
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRunModePreference,
-  AgentRunModeValue
+  AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
-  createAgentRestClient
+  createAgentRestClient,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+
 import { useAgentSendGateStore } from './agentSendGateStore'
 
 const DEFAULT_PREFERENCE: AgentRunModePreference = {
   mode: 'ask_approval',
-  credit_limit: null
+  credit_limit: null,
 }
 
 export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const api = createAgentRestClient()
-  const scope = useAccountScope()
-  const preference = useAccountStorage<AgentRunModePreference>(
-    StorageKeys.agentRunModePreference,
+  clearLegacyAgentStorage()
+  const preference = useSafeLocalStorage<AgentRunModePreference>(
+    () => StorageKeys.agentRunModePreference(getAccountStorageScope()),
     DEFAULT_PREFERENCE,
     {
+      writeDefaults: false,
+      listenToStorageChanges: false,
       serializer: {
         read: (value) => {
           try {
@@ -41,10 +45,9 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
             return DEFAULT_PREFERENCE
           }
         },
-        write: JSON.stringify
-      }
+        write: JSON.stringify,
+      },
     },
-    scope
   )
   const mode = computed(() => preference.value.mode)
   const creditLimit = computed(() => preference.value.credit_limit)
@@ -65,13 +68,13 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   }
 
   async function load(): Promise<void> {
-    const owner = scope.value
+    const owner = getAccountStorageScope()
     const revision = saveRevision
     const appliedRevision = appliedSaveRevision
     try {
       const serverPreference = await api.getRunMode()
       if (
-        owner === scope.value &&
+        owner === getAccountStorageScope() &&
         revision === saveRevision &&
         appliedRevision === appliedSaveRevision
       )
@@ -84,16 +87,17 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
 
   async function save(
     nextMode: AgentRunModeValue,
-    nextLimit: number | null
+    nextLimit: number | null,
   ): Promise<void> {
-    const owner = scope.value
+    const owner = getAccountStorageScope()
     const next = zAgentRunMode.parse({
       mode: nextMode,
-      credit_limit: nextLimit
+      credit_limit: nextLimit,
     })
     const revision = ++saveRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {
-      if (owner !== scope.value || revision <= appliedSaveRevision) return
+      if (owner !== getAccountStorageScope() || revision <= appliedSaveRevision)
+        return
       appliedSaveRevision = revision
       apply(savedPreference)
       void userSaved.trigger(savedPreference)
@@ -101,7 +105,8 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     try {
       const sendGate = useAgentSendGateStore()
       if (sendGate.isSending) await until(() => sendGate.isSending).toBe(false)
-      if (owner !== scope.value || revision !== saveRevision) return
+      if (owner !== getAccountStorageScope() || revision !== saveRevision)
+        return
       applySaved(await api.putRunMode(next))
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error

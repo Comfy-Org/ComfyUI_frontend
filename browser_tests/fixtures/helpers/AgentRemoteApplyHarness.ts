@@ -1,13 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-import { escapeRegExp } from 'es-toolkit'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type {
-  AgentTurnAccepted,
-  AgentWsEvent
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -16,14 +6,23 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { catalog, emptySeed } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
-import { catalog, emptySeed } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { escapeRegExp } from 'es-toolkit'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type {
+  AgentTurnAccepted,
+  AgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
 const THREAD_ID = '5c4b3a29-8d7e-4f60-9a1b-2c3d4e5f6a7b'
@@ -46,6 +45,11 @@ const MESSAGE_ID = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a'
  */
 export class AgentRemoteApplyHarness {
   private readonly host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
+  readonly turn = {
+    thread_id: THREAD_ID,
+    message_id: MESSAGE_ID,
+    workflow_id: WORKFLOW_ID,
+  } satisfies AgentTurnAccepted
   readonly hostSocket: AgentFollowerHostSocket
   readonly agentPanel: AgentPanel
   readonly vueNodes: VueNodeHelpers
@@ -62,17 +66,17 @@ export class AgentRemoteApplyHarness {
     this.sendButton = this.agentPanel.sendButton
     this.stopButton = this.panel.getByRole('button', {
       name: enMessages.agent.stop,
-      exact: true
+      exact: true,
     })
     this.workSummary = this.panel.getByRole('button', {
       name: new RegExp(
         `^(${[
           enMessages.agent.worked,
-          enMessages.agent.workedNotConfirmedOnCanvas
+          enMessages.agent.workedNotConfirmedOnCanvas,
         ]
           .map(escapeRegExp)
-          .join('|')})`
-      )
+          .join('|')})`,
+      ),
     })
   }
 
@@ -117,23 +121,18 @@ export class AgentRemoteApplyHarness {
     const { page } = this
 
     await page.route('**/api/object_info', (route) =>
-      route.fulfill(jsonRoute(agentReplayNodeDefs))
+      route.fulfill(jsonRoute(agentReplayNodeDefs)),
     )
 
     await this.hostSocket.install()
 
-    const accepted: AgentTurnAccepted = {
-      thread_id: THREAD_ID,
-      message_id: MESSAGE_ID,
-      workflow_id: WORKFLOW_ID
-    }
-    await mockAgentTurnApi(page, accepted)
+    await mockAgentTurnApi(page, this.turn)
 
     await bootAgentApp(page, true, {
       objectInfo: 'server',
       settings: {
-        'Comfy.Graph.CanvasInfo': false
-      }
+        'Comfy.Graph.CanvasInfo': false,
+      },
     })
     await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -153,7 +152,7 @@ export class AgentRemoteApplyHarness {
   async sendPrompt(text: string): Promise<void> {
     await this.agentPanel.sendMessage(text)
     await expect(this.panel.getByTestId('user-message-bubble')).toHaveText([
-      text
+      text,
     ])
   }
 
@@ -167,8 +166,8 @@ export class AgentRemoteApplyHarness {
         status: 'success',
         duration_ms: 120,
         thread_id: THREAD_ID,
-        message_id: MESSAGE_ID
-      }
+        message_id: MESSAGE_ID,
+      },
     })
   }
 
@@ -201,7 +200,7 @@ export class AgentRemoteApplyHarness {
     await expect
       .poll(() => this.hostSocket.subscribeCount(), {
         message: 'the follower never resubscribed after the socket dropped',
-        timeout: 30_000
+        timeout: 30_000,
       })
       .toBeGreaterThan(before)
   }
@@ -216,12 +215,12 @@ export class AgentRemoteApplyHarness {
     const ids = { thread_id: THREAD_ID, message_id: MESSAGE_ID }
     const delta: AgentWsEvent = {
       type: 'agent_message_delta',
-      data: { delta: reply, ...ids }
+      data: { delta: reply, ...ids },
     }
     this.hostSocket.send(delta)
     this.hostSocket.send({
       type: 'agent_message_done',
-      data: { ...ids, usage: null }
+      data: { ...ids, usage: null },
     })
   }
 

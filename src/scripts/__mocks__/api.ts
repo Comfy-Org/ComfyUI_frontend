@@ -24,7 +24,7 @@ function createState(): ApiState {
     initialClientId: null,
     user: '',
     api_host: 'localhost:3000',
-    api_base: ''
+    api_base: '',
   }
 }
 
@@ -95,7 +95,7 @@ const actions = vi.mockObject<
       state().events.removeEventListener(
         type,
         callback as EventListener,
-        options
+        options,
       ),
     dispatchEvent: (event) => state().events.dispatchEvent(event),
     dispatchCustomEvent: (type: string, detail?: unknown) =>
@@ -149,9 +149,9 @@ const actions = vi.mockObject<
     async getShareableAssets() {
       assert.fail('Configure api.getShareableAssets for this test')
     },
-    socketAuthParams: async () => new URLSearchParams()
+    socketAuthParams: async () => new URLSearchParams(),
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const api = {
@@ -192,5 +192,5 @@ export const api = {
   },
   set api_base(value: ApiState['api_base']) {
     state().api_base = value
-  }
+  },
 }

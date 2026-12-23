@@ -1,12 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 import { createI18n } from 'vue-i18n'
 
-import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const i18n = createI18n({
@@ -14,19 +12,19 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: { g: { cancel: 'Cancel', close: 'Close' } } },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderConfirm(
   onConfirm: () => unknown = vi.fn(),
-  optionsDisabled = false
+  optionsDisabled = false,
 ) {
   render(
     {
       components: { GlobalDialog },
-      template: '<button>Open</button><GlobalDialog />'
+      template: '<button>Open</button><GlobalDialog />',
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   const opener = screen.getByRole('button', { name: 'Open' })
   opener.focus()
@@ -41,8 +39,8 @@ function renderConfirm(
       confirmText: 'Delete',
       optionsDisabled,
       onCancel: () => dialogStore.closeDialog(dialog),
-      onConfirm
-    }
+      onConfirm,
+    },
   })
   return { opener, dialogStore }
 }
@@ -73,8 +71,8 @@ describe('showConfirmDialog', () => {
 
     await waitFor(() =>
       expect(
-        within(dialog).getByRole('button', { name: 'Close' })
-      ).toHaveFocus()
+        within(dialog).getByRole('button', { name: 'Close' }),
+      ).toHaveFocus(),
     )
   })
 
@@ -82,13 +80,13 @@ describe('showConfirmDialog', () => {
     {
       dismissal: 'Escape',
       dismiss: (user: ReturnType<typeof userEvent.setup>) =>
-        user.keyboard('{Escape}')
+        user.keyboard('{Escape}'),
     },
     {
       dismissal: 'an overlay click',
       dismiss: (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByTestId('dialog-overlay'))
-    }
+        user.click(screen.getByTestId('dialog-overlay')),
+    },
   ])(
     'closes on $dismissal without confirming and returns focus to the opener',
     async ({ dismiss }) => {
@@ -100,12 +98,12 @@ describe('showConfirmDialog', () => {
       await dismiss(user)
 
       await waitFor(() =>
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       )
       expect(dialogStore.isDialogOpen('confirm-test')).toBe(false)
       expect(onConfirm).not.toHaveBeenCalled()
       await waitFor(() => expect(opener).toHaveFocus())
-    }
+    },
   )
 
   it('confirms exactly once when the confirm button is activated repeatedly', async () => {

@@ -4,11 +4,9 @@ import {
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuRoot,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
 } from 'reka-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -19,15 +17,15 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } }
+    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const Body = defineComponent({
   name: 'Body',
-  setup: () => () => h('p', 'body content')
+  setup: () => () => h('p', 'body content'),
 })
 
 const menuOpen = ref(false)
@@ -39,17 +37,17 @@ const BodyWithMenu = defineComponent({
       DropdownMenuRoot,
       {
         open: menuOpen.value,
-        'onUpdate:open': (open: boolean) => (menuOpen.value = open)
+        'onUpdate:open': (open: boolean) => (menuOpen.value = open),
       },
       () => [
         h(DropdownMenuTrigger, null, () => 'open menu'),
         h(DropdownMenuPortal, null, () =>
           h(DropdownMenuContent, null, () =>
-            h(DropdownMenuItem, null, () => 'item')
-          )
-        )
-      ]
-    )
+            h(DropdownMenuItem, null, () => 'item'),
+          ),
+        ),
+      ],
+    ),
 })
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -62,12 +60,12 @@ function mountDialogHost() {
 function openModal(
   store: ReturnType<typeof useDialogStore>,
   key: string,
-  component = Body
+  component = Body,
 ) {
   store.showDialog({
     key,
     title: key,
-    component
+    component,
   })
 }
 

@@ -1,21 +1,24 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
 import { computed, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { AGENT_COST_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
-
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import { useAccountStorage } from '@/platform/workflow/persistence/composables/useAccountStorage'
 
 const emit = defineEmits<{ notice: [metadata: AgentFreeUseNoticeMetadata] }>()
 const placement = 'near-composer' as const
 
 const { isAuthInitialized } = useCurrentUser()
-const dismissed = useAccountStorage(
-  StorageKeys.agentFreeUseNoticeDismissed,
-  false
+const dismissed = useSafeLocalStorage(
+  () => StorageKeys.agentFreeUseNoticeDismissed(getAccountStorageScope()),
+  false,
+  { writeDefaults: false, listenToStorageChanges: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)
@@ -25,7 +28,7 @@ watch(
   (onScreen) => {
     if (onScreen) emit('notice', { action: 'shown', placement })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onDismiss(): void {

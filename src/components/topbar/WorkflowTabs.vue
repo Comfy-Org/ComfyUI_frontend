@@ -3,7 +3,7 @@
     :class="
       cn(
         'workflow-tabs-container flex h-full flex-auto flex-row gap-1 overflow-hidden bg-background px-1',
-        isDesktop ? 'max-w-[env(titlebar-area-width,100vw)]' : 'max-w-full'
+        isDesktop ? 'max-w-[env(titlebar-area-width,100vw)]' : 'max-w-full',
       )
     "
   >
@@ -27,7 +27,7 @@
               'workflow-tabs h-full flex-nowrap gap-1',
               isOverflowing &&
                 'after:-ml-1 after:h-px after:w-px after:shrink-0 after:content-[\'\']',
-              props.class
+              props.class,
             )
           "
         >
@@ -50,7 +50,7 @@
               @close-others="
                 closeWorkflows([
                   ...options.slice(index + 1),
-                  ...options.slice(0, index)
+                  ...options.slice(0, index),
                 ])
               "
             />
@@ -91,23 +91,22 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Tabs from '@comfyorg/design-system/tabs/Tabs'
+import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 
-import TopbarActions from '@/components/TopbarActions.vue'
 import WorkflowTab from '@/components/topbar/WorkflowTab.vue'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Tabs from '@comfyorg/design-system/tabs/Tabs'
-import TabsList from '@comfyorg/design-system/tabs/TabsList'
-import { useWorkflowStatusDismissal } from '@/composables/useWorkflowStatusDismissal'
+import TopbarActions from '@/components/TopbarActions.vue'
 import { useOverflowObserver } from '@/composables/element/useOverflowObserver'
+import { useWorkflowStatusDismissal } from '@/composables/useWorkflowStatusDismissal'
 import { isDesktop } from '@/platform/distribution/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
@@ -138,12 +137,12 @@ const tabTriggerId = (index: number) =>
 const options = computed<WorkflowOption[]>(() =>
   workflowStore.openWorkflows.map((workflow) => ({
     value: workflow.path,
-    workflow
-  }))
+    workflow,
+  })),
 )
 
 const tabTriggerIds = computed(() =>
-  options.value.map((_, index) => tabTriggerId(index)).join(' ')
+  options.value.map((_, index) => tabTriggerId(index)).join(' '),
 )
 
 async function openWorkflowByPath(path: string | number) {
@@ -155,7 +154,7 @@ async function openWorkflowByPath(path: string | number) {
 const closeWorkflows = (options: WorkflowOption[]) =>
   workflowService.closeWorkflows(
     options.map(({ workflow }) => workflow),
-    { warnIfUnsaved: !workspaceStore.shiftDown, initiator: 'user' }
+    { warnIfUnsaved: !workspaceStore.shiftDown, initiator: 'user' },
   )
 
 const onCloseWorkflow = async (option: WorkflowOption) => {
@@ -181,7 +180,7 @@ async function revealActiveTab() {
   await nextTick()
   const strip = tabStripRef.value
   const activeTab = strip?.querySelector<HTMLElement>(
-    '[role="tab"][aria-selected="true"]'
+    '[role="tab"][aria-selected="true"]',
   )
   if (!strip || !activeTab) return
   activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -195,7 +194,7 @@ async function revealActiveTab() {
 }
 
 const { isOverflowing, checkOverflow } = useOverflowObserver(tabStripRef, {
-  useResizeObserver: false
+  useResizeObserver: false,
 })
 
 useResizeObserver(tabStripRef, () => {
@@ -209,7 +208,7 @@ watch(
     await revealActiveTab()
     checkOverflow()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function handleTabResize(event: TransitionEvent) {

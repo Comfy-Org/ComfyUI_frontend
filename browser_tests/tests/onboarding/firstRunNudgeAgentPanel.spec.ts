@@ -1,15 +1,14 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { OnboardingCoachmarks } from '@e2e/fixtures/components/Tour'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
 
 const GETTING_STARTED_TITLE = enMessages.gettingStarted.title
@@ -27,12 +26,12 @@ async function settledBox(element: Locator) {
 
 async function skipTheFirstRunTour(page: Page): Promise<void> {
   const gettingStarted = page.getByRole('dialog', {
-    name: GETTING_STARTED_TITLE
+    name: GETTING_STARTED_TITLE,
   })
   await expect(gettingStarted).toBeVisible()
 
   const cards = page.locator(
-    '[data-testid^="getting-started-card-"]:not([data-testid*="-skeleton-"])'
+    '[data-testid^="getting-started-card-"]:not([data-testid*="-skeleton-"])',
   )
   await expect(cards.first()).toBeVisible()
   await cards.first().click()
@@ -46,7 +45,7 @@ async function skipTheFirstRunTour(page: Page): Promise<void> {
 
 async function hideServerTemplateGraph(page: Page): Promise<void> {
   await page.addStyleTag({
-    content: `#graph-canvas, [data-testid="transform-pane"], [data-testid="minimap-container"] { visibility: hidden !important; }`
+    content: `#graph-canvas, [data-testid="transform-pane"], [data-testid="minimap-container"] { visibility: hidden !important; }`,
   })
 }
 
@@ -62,16 +61,16 @@ test.describe(
         annotation: {
           type: 'regression',
           description:
-            'https://linear.app/comfyorg/issue/PM-1872/test-signup-templates-pop-up-covers-part-of-the-agent-panel'
-        }
+            'https://linear.app/comfyorg/issue/PM-1872/test-signup-templates-pop-up-covers-part-of-the-agent-panel',
+        },
       },
       async ({ page }) => {
         await bootAgentApp(page, true, {
           objectInfo: 'server',
           settings: { 'Comfy.TutorialCompleted': false },
           features: {
-            subscription_required: true
-          }
+            subscription_required: true,
+          },
         })
 
         await skipTheFirstRunTour(page)
@@ -80,7 +79,7 @@ test.describe(
         await agentPanel.open()
         await expect(
           page.getByTestId('agent-panel-resize-handle'),
-          'the reported case requires a docked, non-overlay Agent panel'
+          'the reported case requires a docked, non-overlay Agent panel',
         ).toBeVisible()
 
         const nudge = page.getByTestId('first-run-nudge')
@@ -91,7 +90,7 @@ test.describe(
 
         expect(
           nudgeBox.x + nudgeBox.width,
-          'the nudge must sit left of the docked Agent panel, not over its starter prompts and composer (PM-1872)'
+          'the nudge must sit left of the docked Agent panel, not over its starter prompts and composer (PM-1872)',
         ).toBeLessThanOrEqual(panelBox.x)
 
         await hideServerTemplateGraph(page)
@@ -100,15 +99,15 @@ test.describe(
           page,
           [
             new OnboardingCoachmarks(page).coachAnchor(
-              FIRST_RUN_COACH_IDS.templatesButton
+              FIRST_RUN_COACH_IDS.templatesButton,
             ),
             nudge,
-            agentPanel.dockedPanel
+            agentPanel.dockedPanel,
           ],
           'first-run-nudge-beside-agent-panel.png',
-          { padding: 0 }
+          { padding: 0 },
         )
-      }
+      },
     )
-  }
+  },
 )

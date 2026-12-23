@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import { useAccountStorage } from '@/platform/workflow/persistence/composables/useAccountStorage'
-import Button from '@comfyorg/design-system/button/Button'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 
 import RunNoticeAction from './RunNoticeAction.vue'
 
@@ -12,7 +15,7 @@ const {
   workflowName,
   genericNoticeReady = false,
   hideIntro = false,
-  context
+  context,
 } = defineProps<{
   expanded?: boolean
   workflowName?: string
@@ -22,21 +25,25 @@ const {
 }>()
 
 const emit = defineEmits<{ showTarget: []; newChat: [] }>()
-const dismissed = useAccountStorage(StorageKeys.agentRunNoticeDismissed, false)
+const dismissed = useSafeLocalStorage(
+  () => StorageKeys.agentRunNoticeDismissed(getAccountStorageScope()),
+  false,
+  { writeDefaults: false, listenToStorageChanges: false },
+)
 const contextMessages = {
   mismatch: 'agent.viewingDifferentWorkflow',
   unavailable: 'agent.targetWorkflowUnavailable',
-  emptyCanvas: 'agent.canvasIsEmptyAfterTurn'
+  emptyCanvas: 'agent.canvasIsEmptyAfterTurn',
 } as const satisfies Record<NonNullable<typeof context>, string>
 const defaultNotice = computed(() =>
-  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice'
+  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice',
 )
 const canShowGenericNotice = computed(
-  () => !context && !hideIntro && genericNoticeReady
+  () => !context && !hideIntro && genericNoticeReady,
 )
 
 const visible = computed(
-  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value)
+  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value),
 )
 const liveness = computed(() => (context ? 'polite' : undefined))
 const contextAction = computed(() => {
@@ -47,13 +54,13 @@ const contextAction = computed(() => {
         name: 'agent.showTargetWorkflow',
         workflowName,
         icon: 'icon-[lucide--arrow-up-right]',
-        run: () => emit('showTarget')
+        run: () => emit('showTarget'),
       }
     case 'unavailable':
       return {
         label: 'agent.newChat',
         name: 'agent.startNewChat',
-        run: () => emit('newChat')
+        run: () => emit('newChat'),
       }
     default:
       return undefined

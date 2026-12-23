@@ -1,92 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
-import {
-  getWorkspaceId,
-  StorageKeys
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import type { ChatSession } from './agentChatHistoryStore'
-import {
-  groupSessionsByRecency,
-  useAgentChatHistoryStore
-} from './agentChatHistoryStore'
+import { useAgentChatHistoryStore } from './agentChatHistoryStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0).getTime()
-const DAY = 86_400_000
-const PERSONAL_SCOPE = accountScope('user-1', 'personal')!
 
 const session = (
   id: string,
   updatedAt: number,
-  titleSource: ChatSession['titleSource'] = 'server'
+  titleSource: ChatSession['titleSource'] = 'server',
 ): ChatSession => ({
   id,
   title: id,
   updatedAt,
-  titleSource
-})
-
-describe('groupSessionsByRecency', () => {
-  it('buckets by recency, newest first, with the active session as Current', () => {
-    const sessions = [
-      session('now', NOW - 1_000),
-      session('active', NOW - 5 * DAY),
-      session('earlyToday', NOW - 6 * 3_600_000),
-      session('yesterday', NOW - DAY),
-      session('lastWeek', NOW - 4 * DAY)
-    ]
-    const groups = groupSessionsByRecency(sessions, 'active', NOW)
-
-    expect(groups.current.map((s) => s.id)).toEqual(['active'])
-    expect(groups.today.map((s) => s.id)).toEqual(['now', 'earlyToday'])
-    expect(groups.yesterday.map((s) => s.id)).toEqual(['yesterday'])
-    expect(groups.earlier.map((s) => s.id)).toEqual(['lastWeek'])
-  })
-
-  it('places everything in earlier when nothing is recent and none is active', () => {
-    const groups = groupSessionsByRecency(
-      [session('old', NOW - 30 * DAY)],
-      null,
-      NOW
-    )
-    expect(groups.current).toHaveLength(0)
-    expect(groups.earlier.map((s) => s.id)).toEqual(['old'])
-  })
-
-  it('buckets the prior evening as yesterday across a spring-forward midnight', () => {
-    const now = new Date(2026, 2, 8, 2, 30).getTime()
-    const priorEvening = new Date(2026, 2, 7, 23, 30).getTime()
-    const groups = groupSessionsByRecency(
-      [session('priorEvening', priorEvening)],
-      null,
-      now
-    )
-
-    expect(groups.yesterday.map((s) => s.id)).toEqual(['priorEvening'])
-    expect(groups.earlier).toHaveLength(0)
-  })
+  titleSource,
 })
 
 describe('useAgentChatHistoryStore', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
-    useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-1' }))
-    vi.spyOn(
-      useTeamWorkspaceStore(),
-      'activeWorkspaceId',
-      'get'
-    ).mockImplementation(getWorkspaceId)
   })
 
-  it('overlays a rename onto the grouped list and titleFor', () => {
+  it('overlays a rename onto titledSessions and titleFor', () => {
     const store = useAgentChatHistoryStore()
     store.replaceAll([session('a', NOW - 1_000)])
     store.setActive('a')
@@ -94,9 +34,9 @@ describe('useAgentChatHistoryStore', () => {
     store.rename('a', '  Duck pipeline  ')
 
     expect(store.titleFor('a')).toBe('Duck pipeline')
-    expect(store.grouped.current[0]).toMatchObject({
+    expect(store.titledSessions[0]).toMatchObject({
       id: 'a',
-      title: 'Duck pipeline'
+      title: 'Duck pipeline',
     })
   })
 
@@ -150,11 +90,11 @@ describe('useAgentChatHistoryStore', () => {
     const forWorkflow = (
       id: string,
       workflowId: string,
-      lastActivityAt?: number
+      lastActivityAt?: number,
     ): ChatSession => ({
       ...session(id, lastActivityAt ?? NOW),
       lastActivityAt,
-      workflowId
+      workflowId,
     })
 
     it('lists only the chats of one workflow, by last activity, with the renamed titles', () => {
@@ -163,13 +103,13 @@ describe('useAgentChatHistoryStore', () => {
         forWorkflow('older', 'wf-a', 1),
         forWorkflow('elsewhere', 'wf-b', 9),
         forWorkflow('newer', 'wf-a', 3),
-        { ...session('unbound', 7), lastActivityAt: 7 }
+        { ...session('unbound', 7), lastActivityAt: 7 },
       ])
       store.rename('older', 'Duck pipeline')
 
       expect(store.sessionsFor('wf-a')).toMatchObject([
         { id: 'newer', title: 'newer' },
-        { id: 'older', title: 'Duck pipeline' }
+        { id: 'older', title: 'Duck pipeline' },
       ])
     })
 
@@ -177,12 +117,12 @@ describe('useAgentChatHistoryStore', () => {
       const store = useAgentChatHistoryStore()
       store.replaceAll([
         forWorkflow('stampless', 'wf-a'),
-        forWorkflow('stamped', 'wf-a', 1)
+        forWorkflow('stamped', 'wf-a', 1),
       ])
 
       expect(store.sessionsFor('wf-a').map(({ id }) => id)).toEqual([
         'stamped',
-        'stampless'
+        'stampless',
       ])
     })
 
@@ -190,7 +130,7 @@ describe('useAgentChatHistoryStore', () => {
       const store = useAgentChatHistoryStore()
       store.replaceAll([
         forWorkflow('a', 'wf-a', 1),
-        forWorkflow('b', 'wf-a', 2)
+        forWorkflow('b', 'wf-a', 2),
       ])
 
       store.remove('b')
@@ -202,30 +142,30 @@ describe('useAgentChatHistoryStore', () => {
   it('restores titles and tombstones only from the current scope', () => {
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'workspace-b' })
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
     localStorage.setItem(
-      StorageKeys.agentChatTitles(accountScope('user-1', 'workspace-b')!),
-      JSON.stringify({ a: 'Scoped title' })
+      StorageKeys.agentChatTitles('workspace-b'),
+      JSON.stringify({ a: 'Scoped title' }),
     )
     localStorage.setItem(
-      StorageKeys.agentDeletedThreads(accountScope('user-1', 'workspace-b')!),
-      JSON.stringify(['deleted'])
+      StorageKeys.agentDeletedThreads('workspace-b'),
+      JSON.stringify(['deleted']),
     )
     localStorage.setItem(
       'Comfy.Agent.ChatTitles',
-      JSON.stringify({ a: 'Legacy title' })
+      JSON.stringify({ a: 'Legacy title' }),
     )
     localStorage.setItem(
       'Comfy.Agent.DeletedThreads',
-      JSON.stringify(['visible'])
+      JSON.stringify(['visible']),
     )
 
     const store = useAgentChatHistoryStore()
     store.replaceAll([
       session('a', 1),
       session('deleted', 2),
-      session('visible', 3)
+      session('visible', 3),
     ])
 
     expect(store.titleFor('a')).toBe('Scoped title')
@@ -237,15 +177,15 @@ describe('useAgentChatHistoryStore', () => {
   it('does not apply titles or tombstones from another workspace', () => {
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'workspace-b' })
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
     localStorage.setItem(
-      StorageKeys.agentChatTitles(accountScope('user-1', 'workspace-a')!),
-      JSON.stringify({ a: 'Workspace A title' })
+      StorageKeys.agentChatTitles('workspace-a'),
+      JSON.stringify({ a: 'Workspace A title' }),
     )
     localStorage.setItem(
-      StorageKeys.agentDeletedThreads(accountScope('user-1', 'workspace-a')!),
-      JSON.stringify(['a'])
+      StorageKeys.agentDeletedThreads('workspace-a'),
+      JSON.stringify(['a']),
     )
 
     const store = useAgentChatHistoryStore()
@@ -294,9 +234,9 @@ describe('useAgentChatHistoryStore', () => {
     expect(store.activeId).toBeNull()
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads(PERSONAL_SCOPE)) ??
-          '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual([])
 
     store.replaceAll([target, session('b', 20)])
@@ -305,13 +245,18 @@ describe('useAgentChatHistoryStore', () => {
     store.restoreDelete('a', snapshot)
 
     expect(store.sessions.map(({ id }) => id)).toEqual(['a', 'b'])
-    expect(store.grouped.earlier.map(({ id }) => id)).toEqual(['b', 'a'])
+    expect(
+      store.titledSessions.map(({ id, title }) => ({ id, title })),
+    ).toEqual([
+      { id: 'a', title: 'Custom title' },
+      { id: 'b', title: 'b' },
+    ])
     expect(store.titleFor('a')).toBe('Custom title')
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads(PERSONAL_SCOPE)) ??
-          '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual([])
   })
 
@@ -323,9 +268,9 @@ describe('useAgentChatHistoryStore', () => {
     store.commitDelete('a')
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads(PERSONAL_SCOPE)) ??
-          '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual([])
 
     store.beginDelete('b')
@@ -334,9 +279,9 @@ describe('useAgentChatHistoryStore', () => {
     expect(store.sessions).toEqual([])
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads(PERSONAL_SCOPE)) ??
-          '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual(['b'])
   })
 
@@ -345,7 +290,7 @@ describe('useAgentChatHistoryStore', () => {
     store.replaceAll([
       { ...session('a', 1), workflowId: 'wf-deleted' },
       { ...session('b', 2), workflowId: 'wf-deleted' },
-      { ...session('c', 3), workflowId: 'wf-keep' }
+      { ...session('c', 3), workflowId: 'wf-keep' },
     ])
     store.rename('a', 'Custom A')
 
@@ -356,9 +301,9 @@ describe('useAgentChatHistoryStore', () => {
     expect(store.titleFor('a')).toBeUndefined()
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads(PERSONAL_SCOPE)) ??
-          '[]'
-      )
+        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+          '[]',
+      ),
     ).toEqual([])
   })
 
@@ -393,7 +338,7 @@ describe('useAgentChatHistoryStore', () => {
     const keep = { ...session('keep', 10), workflowId: 'wf-keep' }
     const staleFromDeleted = {
       ...session('stale-deleted', 20),
-      workflowId: 'wf-deleted'
+      workflowId: 'wf-deleted',
     }
     store.replaceAll([keep])
 
@@ -404,5 +349,24 @@ describe('useAgentChatHistoryStore', () => {
 
     store.rememberSession(staleFromDeleted)
     expect(store.sessions.map(({ id }) => id)).toEqual(['keep'])
+  })
+
+  it('retains observed workflow names across reads and clears them when a workflow is dropped', () => {
+    const store = useAgentChatHistoryStore()
+
+    store.rememberWorkflowName('wf-scratch', '  Scratch Draft  ')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Scratch Draft')
+
+    store.rememberWorkflowName('wf-scratch', '   ')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Scratch Draft')
+
+    store.rememberWorkflowName('wf-scratch', 'Renamed Draft')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Renamed Draft')
+
+    store.dropByWorkflow('wf-scratch')
+    expect(store.workflowNameFor('wf-scratch')).toBeUndefined()
+
+    store.rememberWorkflowName('wf-scratch', 'After drop')
+    expect(store.workflowNameFor('wf-scratch')).toBeUndefined()
   })
 })

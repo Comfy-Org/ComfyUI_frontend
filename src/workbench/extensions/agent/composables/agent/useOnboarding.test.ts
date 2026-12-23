@@ -1,11 +1,15 @@
-import { nextTick, ref } from 'vue'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
-
-import type { reportError } from '@comfyorg/telemetry/reportError'
+import { nextTick, ref } from 'vue'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { adoptUserScopedAgentFlags } from '@/platform/workflow/persistence/base/storageIO'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 import type { CoachStep } from './useOnboarding'
@@ -14,8 +18,10 @@ import {
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
-  useOnboarding
+  useOnboarding,
 } from './useOnboarding'
+
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const KEY = 'test.onboarded'
 const STEPS: CoachStep[] = Array.from({ length: 4 }, (_, index) => ({
@@ -23,7 +29,7 @@ const STEPS: CoachStep[] = Array.from({ length: 4 }, (_, index) => ({
   target: `#target-${index}`,
   title: `Card ${index + 1}`,
   body: `Description ${index + 1}`,
-  placement: 'left-center'
+  placement: 'left-center',
 }))
 
 describe('useOnboarding', () => {
@@ -34,7 +40,7 @@ describe('useOnboarding', () => {
 
   it('ignores a settings value that is not a list', () => {
     Object.assign(useSettingStore().settingValues, {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: true
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: true,
     })
 
     expect(hasSeenCoach(KEY)).toBe(false)
@@ -52,15 +58,15 @@ describe('useOnboarding', () => {
     await vi.waitFor(() =>
       expect(api.storeSetting).toHaveBeenCalledWith(
         AGENT_ONBOARDED_SCOPES_SETTING_ID,
-        [KEY]
-      )
+        [KEY],
+      ),
     )
     expect(api.storeSetting).toHaveBeenCalledTimes(1)
   })
 
   it('adds the scope to the scopes already loaded', async () => {
     Object.assign(useSettingStore().settingValues, {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded']
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded'],
     })
 
     useOnboarding(STEPS, KEY).finish()
@@ -68,14 +74,14 @@ describe('useOnboarding', () => {
     await vi.waitFor(() =>
       expect(api.storeSetting).toHaveBeenCalledWith(
         AGENT_ONBOARDED_SCOPES_SETTING_ID,
-        ['other.onboarded', KEY]
-      )
+        ['other.onboarded', KEY],
+      ),
     )
   })
 
   it('removes only this scope on restart', async () => {
     Object.assign(useSettingStore().settingValues, {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded', KEY]
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded', KEY],
     })
 
     useOnboarding(STEPS, KEY).restart()
@@ -83,8 +89,8 @@ describe('useOnboarding', () => {
     await vi.waitFor(() =>
       expect(api.storeSetting).toHaveBeenCalledWith(
         AGENT_ONBOARDED_SCOPES_SETTING_ID,
-        ['other.onboarded']
-      )
+        ['other.onboarded'],
+      ),
     )
   })
 
@@ -96,8 +102,8 @@ describe('useOnboarding', () => {
     await vi.waitFor(() =>
       expect(api.storeSetting).toHaveBeenCalledWith(
         AGENT_ONBOARDED_SCOPES_SETTING_ID,
-        [KEY]
-      )
+        [KEY],
+      ),
     )
   })
 
@@ -170,7 +176,7 @@ describe('useOnboarding', () => {
       expect(tour.index.value).toBe(index)
       await nextTick()
       expect(useOnboarding(STEPS, KEY).active.value).toBe(false)
-    }
+    },
   )
 
   it('starts again at the first card after an unfinished tour remounts', async () => {
@@ -181,35 +187,23 @@ describe('useOnboarding', () => {
     expect(resumed.step.value).toEqual(STEPS[0])
   })
 
-  it('honors the existing account completion key', () => {
-    localStorage.setItem(
-      'Comfy.AgentPanel.onboarded.user-a.workspace-a',
-      'true'
-    )
-    const tour = useOnboarding(
-      STEPS,
-      scopedOnboardingKey('user-a', 'workspace-a')!
-    )
-    expect(tour.active.value).toBe(false)
-    tour.next()
-    expect(tour.index.value).toBe(0)
-  })
-
   it('reflects translated step updates without resetting progress', () => {
     const steps = ref(STEPS)
     const tour = useOnboarding(steps, KEY)
     tour.next()
     steps.value = STEPS.map((step) => ({
       ...step,
-      title: `Translated ${step.title}`
+      title: `Translated ${step.title}`,
     }))
     expect(tour.index.value).toBe(1)
     expect(tour.step.value.title).toBe('Translated Card 2')
   })
 
-  it('scopes the stored flag to the account and workspace', () => {
-    expect(scopedOnboardingKey('user-a', 'workspace-a')).toBe(
-      'Comfy.AgentPanel.onboarded:%5B%22workspace-a%22%2C%22user-a%22%5D'
+  it('scopes the stored flag to the signed-in account and workspace', () => {
+    setStorageAccountSubject('user-a')
+
+    expect(scopedOnboardingKey('user-a', 'personal')).toBe(
+      StorageKeys.agentOnboarded('user-a:personal'),
     )
   })
 
@@ -218,41 +212,48 @@ describe('useOnboarding', () => {
     expect(scopedOnboardingKey('user-a', null)).toBeNull()
   })
 
-  it('does not assign a device-wide completion to the next account', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  it('carries the per-user flag onto the account scope in front of the user', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.personal', 'true')
 
-    expect(hasSeenCoach(scopedOnboardingKey('user-a', 'workspace-a')!)).toBe(
-      false
-    )
-    expect(localStorage.getItem('Comfy.AgentPanel.onboarded')).toBeNull()
+    adoptUserScopedAgentFlags('user-a', 'personal')
+
+    expect(
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
+    ).toBe('true')
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.personal'),
+    ).toBeNull()
   })
 
-  it('leaves a workspace the user has not seen clear of the old flag', () => {
+  it('leaves another workspace clear of a flag the user earned elsewhere', () => {
+    setStorageAccountSubject('user-a')
     localStorage.setItem(
       'Comfy.AgentPanel.onboarded.user-a.workspace-a',
-      'true'
-    )
-    expect(hasSeenCoach(scopedOnboardingKey('user-a', 'workspace-a')!)).toBe(
-      true
+      'true',
     )
 
-    expect(hasSeenCoach(scopedOnboardingKey('user-a', 'workspace-b')!)).toBe(
-      false
-    )
+    adoptUserScopedAgentFlags('user-a', 'personal')
+
+    expect(
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
+    ).toBeNull()
   })
 
   it('runs the tour again for another account in the same browser and workspace', async () => {
+    setStorageAccountSubject('user-a')
     const first = useOnboarding(
       STEPS,
-      scopedOnboardingKey('user-a', 'workspace-a')!
+      scopedOnboardingKey('user-a', 'personal')!,
     )
     first.finish()
     expect(first.active.value).toBe(false)
     await nextTick()
 
+    setStorageAccountSubject('user-b')
     const second = useOnboarding(
       STEPS,
-      scopedOnboardingKey('user-b', 'workspace-a')!
+      scopedOnboardingKey('user-b', 'personal')!,
     )
 
     expect(second.active.value).toBe(true)
@@ -293,17 +294,21 @@ describe('useOnboarding settings write failures', () => {
     onboarding.useOnboarding(STEPS, KEY).finish()
     await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(1))
     await vi.waitFor(() =>
-      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toBeUndefined()
+      expect(
+        settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID],
+      ).toBeUndefined(),
     )
 
     onboarding.useOnboarding(STEPS, KEY)
     await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(2))
     await vi.waitFor(() =>
-      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toBeUndefined()
+      expect(
+        settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID],
+      ).toBeUndefined(),
     )
     expect(storeSetting).toHaveBeenLastCalledWith(
       AGENT_ONBOARDED_SCOPES_SETTING_ID,
-      [KEY]
+      [KEY],
     )
     expect(reportFailure).toHaveBeenCalledTimes(1)
     expect(reportFailure).toHaveBeenCalledWith(
@@ -311,8 +316,8 @@ describe('useOnboarding settings write failures', () => {
       {
         surface: 'agent',
         errorType: 'failure_persisting_agent_onboarding_completion',
-        level: 'warning'
-      }
+        level: 'warning',
+      },
     )
   })
 
@@ -320,14 +325,14 @@ describe('useOnboarding settings write failures', () => {
     {
       failure: 'its write threw',
       fail: () => storeSetting.mockRejectedValueOnce(offline),
-      report: offline
+      report: offline,
     },
     {
       failure: 'the server answered 5xx',
       fail: () =>
         storeSetting.mockResolvedValueOnce(new Response(null, { status: 503 })),
-      report: 'Failed to store onboarded scopes (503)'
-    }
+      report: 'Failed to store onboarded scopes (503)',
+    },
   ])(
     'sends a completion again on the next mount when $failure',
     async ({ fail, report }) => {
@@ -340,7 +345,7 @@ describe('useOnboarding settings write failures', () => {
 
       tour.finish()
       await vi.waitFor(() =>
-        expect(reportFailure).toHaveBeenCalledWith(report, expect.anything())
+        expect(reportFailure).toHaveBeenCalledWith(report, expect.anything()),
       )
       expect(reportFailure).toHaveBeenCalledTimes(1)
       expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toEqual([KEY])
@@ -349,18 +354,18 @@ describe('useOnboarding settings write failures', () => {
       await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(2))
       expect(storeSetting).toHaveBeenLastCalledWith(
         AGENT_ONBOARDED_SCOPES_SETTING_ID,
-        [KEY]
+        [KEY],
       )
 
       onboarding.useOnboarding(STEPS, KEY)
       await nextTick()
       expect(storeSetting).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('sends a replay clear again on the next mount when its write threw', async () => {
     Object.assign(settingValues(), {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY]
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY],
     })
     storeSetting.mockRejectedValueOnce(new Error('offline'))
 
@@ -371,13 +376,13 @@ describe('useOnboarding settings write failures', () => {
     await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(2))
     expect(storeSetting).toHaveBeenLastCalledWith(
       AGENT_ONBOARDED_SCOPES_SETTING_ID,
-      []
+      [],
     )
   })
 
   it('drops an unsaved replay clear once a later completion is saved', async () => {
     Object.assign(settingValues(), {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY]
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY],
     })
     storeSetting.mockRejectedValueOnce(new Error('offline'))
     const tour = onboarding.useOnboarding(STEPS, KEY)
@@ -395,7 +400,7 @@ describe('useOnboarding settings write failures', () => {
 
   it('keeps a replay running when the server refuses to clear the completion', async () => {
     Object.assign(settingValues(), {
-      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY]
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [KEY],
     })
     storeSetting.mockResolvedValue(new Response(null, { status: 400 }))
     const tour = onboarding.useOnboarding(STEPS, KEY)
@@ -405,7 +410,7 @@ describe('useOnboarding settings write failures', () => {
 
     await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(1))
     await vi.waitFor(() =>
-      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toEqual([KEY])
+      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toEqual([KEY]),
     )
     expect(tour.active.value).toBe(true)
     expect(onboarding.hasSeenCoach(KEY)).toBe(false)
@@ -416,7 +421,7 @@ describe('useOnboarding settings write failures', () => {
     storeSetting.mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         settleFinish = resolve
-      })
+      }),
     )
     const tour = onboarding.useOnboarding(STEPS, KEY)
 
@@ -431,10 +436,10 @@ describe('useOnboarding settings write failures', () => {
     await vi.waitFor(() => expect(storeSetting).toHaveBeenCalledTimes(2))
     expect(storeSetting).toHaveBeenLastCalledWith(
       AGENT_ONBOARDED_SCOPES_SETTING_ID,
-      []
+      [],
     )
     await vi.waitFor(() =>
-      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toEqual([])
+      expect(settingValues()[AGENT_ONBOARDED_SCOPES_SETTING_ID]).toEqual([]),
     )
   })
 })

@@ -12,7 +12,7 @@ type LegacyAutoQueueState = {
 
 export function setupLegacyAutoQueue(
   state: LegacyAutoQueueState,
-  signal: AbortSignal
+  signal: AbortSignal,
 ) {
   api.addEventListener(
     'autoQueueGraphChanged',
@@ -21,20 +21,20 @@ export function setupLegacyAutoQueue(
         if (state.lastQueueSize === 0) {
           state.graphHasChanged = false
           void state.app.queuePrompt(0, state.batchCount, {
-            intent: { trigger_source: 'auto_queue' }
+            intent: { trigger_source: 'auto_queue' },
           })
         } else {
           state.graphHasChanged = true
         }
       }
     },
-    { signal }
+    { signal },
   )
 }
 
 export function updateLegacyAutoQueueStatus(
   state: LegacyAutoQueueState,
-  queueRemaining: number
+  queueRemaining: number,
 ) {
   if (
     state.lastQueueSize != 0 &&
@@ -44,7 +44,7 @@ export function updateLegacyAutoQueueStatus(
     !state.app.lastExecutionError
   ) {
     void state.app.queuePrompt(0, state.batchCount, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
     state.graphHasChanged = false
     state.lastQueueSize = queueRemaining + state.batchCount

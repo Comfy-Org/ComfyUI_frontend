@@ -37,7 +37,7 @@
                   'size-full shrink-0 cursor-default text-foreground transition-colors hover:bg-accent',
                   row.job.state === 'running' && 'bg-secondary',
                   row.job.isFocused && 'ring-1 ring-primary ring-inset',
-                  row.job.canFocus && 'cursor-pointer'
+                  row.job.canFocus && 'cursor-pointer',
                 )
               "
               :preview-url="getJobPreviewUrl(row.job)"
@@ -125,33 +125,33 @@
 </template>
 
 <script setup lang="ts">
-import type { VirtualItem } from '@tanstack/vue-virtual'
-import type { CSSProperties } from 'vue'
-import { useVirtualizer } from '@tanstack/vue-virtual'
-import { useI18n } from 'vue-i18n'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-
-import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
-import type {
-  JobGroup,
-  JobListItem
-} from '@/platform/queue/presentation/queueDisplay'
-import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 import {
   isImageResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
-import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { VirtualItem } from '@tanstack/vue-virtual'
+import { useVirtualizer } from '@tanstack/vue-virtual'
+import type { CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
+import type {
+  JobGroup,
+  JobListItem,
+} from '@/platform/queue/presentation/queueDisplay'
 import {
   iconForJobState,
-  isActiveJobState
+  isActiveJobState,
 } from '@/platform/queue/presentation/queueDisplay'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useExecutionStore } from '@/stores/executionStore'
+import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
 import type { VirtualJobRow } from './buildVirtualJobRows'
@@ -163,13 +163,13 @@ const DETAILS_SHOW_DELAY_MS = 200
 const DETAILS_HIDE_DELAY_MS = 150
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const {
   displayedJobGroups,
   heldJobActions = false,
-  reserveSelectionBarSpace = false
+  reserveSelectionBarSpace = false,
 } = defineProps<{
   displayedJobGroups: JobGroup[]
   heldJobActions?: boolean
@@ -177,7 +177,7 @@ const {
 }>()
 
 const selectedJobIds = defineModel<string[]>('selectedJobIds', {
-  default: () => []
+  default: () => [],
 })
 
 const emit = defineEmits<{
@@ -201,7 +201,7 @@ const hideTimerJobId = ref<string | null>(null)
 const showTimer = ref<number | null>(null)
 const flatRows = computed(() => buildVirtualJobRows(displayedJobGroups))
 const hasJobRows = computed(() =>
-  flatRows.value.some((row) => row.type === 'job')
+  flatRows.value.some((row) => row.type === 'job'),
 )
 const virtualizer = useVirtualizer({
   get count(): number {
@@ -217,7 +217,7 @@ const virtualizer = useVirtualizer({
   getScrollElement() {
     return scrollContainer.value
   },
-  overscan: 12
+  overscan: 12,
 })
 const virtualRows = computed(() => {
   const rows = flatRows.value
@@ -232,8 +232,8 @@ const virtualWrapperStyle = computed<CSSProperties>(() => ({
   position: 'relative',
   width: '100%',
   ...(flatRows.value.length > 0 && {
-    height: `${virtualizer.value.getTotalSize()}px`
-  })
+    height: `${virtualizer.value.getTotalSize()}px`,
+  }),
 }))
 function getVirtualRowStyle(virtualItem: VirtualItem): CSSProperties {
   return {
@@ -243,14 +243,14 @@ function getVirtualRowStyle(virtualItem: VirtualItem): CSSProperties {
     width: '100%',
     height: `${virtualItem.size}px`,
     transform: `translateY(${virtualItem.start}px)`,
-    overflowAnchor: 'none'
+    overflowAnchor: 'none',
   }
 }
 
 function getRowHeight(
   row: VirtualJobRow,
   index: number,
-  rows: VirtualJobRow[]
+  rows: VirtualJobRow[],
 ): number {
   if (row.type === 'header') {
     return HEADER_ROW_HEIGHT
@@ -299,7 +299,7 @@ function resetActiveDetails() {
 
 function hasDisplayedJob(jobId: string) {
   return displayedJobGroups.some((group) =>
-    group.items.some((item) => item.id === jobId)
+    group.items.some((item) => item.id === jobId),
   )
 }
 
@@ -361,7 +361,7 @@ function onJobEnter(job: JobListItem, event: MouseEvent) {
   activeRowElement.value = rowElement
   const nextActive = {
     jobId: job.id,
-    workflowId: job.taskRef?.workflowId
+    workflowId: job.taskRef?.workflowId,
   }
 
   if (isDetailsOpen.value && activeDetails.value?.jobId === job.id) {
@@ -439,7 +439,7 @@ async function focusJob(job: JobListItem) {
   const workflow = executionStore.openWorkflowForJob(job.id)
   if (!workflow) return
   const opened = await useWorkflowService().openWorkflow(workflow, {
-    initiator: 'user'
+    initiator: 'user',
   })
   if (opened) executionStore.focusJob(job.id)
 }
@@ -497,7 +497,7 @@ watch(
     if (!hasDisplayedJob(currentActive.jobId)) {
       resetActiveDetails()
     }
-  }
+  },
 )
 
 onBeforeUnmount(resetActiveDetails)

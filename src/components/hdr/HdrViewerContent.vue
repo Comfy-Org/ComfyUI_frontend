@@ -202,11 +202,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
-import Button from '@comfyorg/design-system/button/Button'
 import type { ChannelMode } from '@/composables/useHdrViewer'
 import { CHANNEL_MODES, useHdrViewer } from '@/composables/useHdrViewer'
 import { GAMUT_NAMES } from '@/renderer/hdr/colorGamut'
@@ -227,7 +227,7 @@ const exposureLabel = computed(() => {
 })
 
 const histogramPath = computed(() =>
-  viewer.histogram.value ? histogramToPath(viewer.histogram.value) : ''
+  viewer.histogram.value ? histogramToPath(viewer.histogram.value) : '',
 )
 
 const histogramColorClass = computed(() => {
@@ -249,7 +249,7 @@ const channelLabels = computed<Record<ChannelMode, string>>(() => ({
   g: t('hdrViewer.channels.g'),
   b: t('hdrViewer.channels.b'),
   a: t('hdrViewer.channels.a'),
-  luminance: t('hdrViewer.channels.luminance')
+  luminance: t('hdrViewer.channels.luminance'),
 }))
 
 function formatNum(value: number): string {

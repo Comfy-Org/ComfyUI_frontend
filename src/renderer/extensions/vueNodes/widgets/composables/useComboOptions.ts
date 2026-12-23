@@ -1,17 +1,13 @@
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { countBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
-import {
-  matchesSearchTerms,
-  toSearchTerms,
-  toSearchText
-} from '@/renderer/extensions/vueNodes/widgets/utils/looseSearch'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 interface ComboOption {
   kind: 'value'
@@ -37,7 +33,7 @@ export function useComboOptions(
     filenameSummary: () => boolean
     lockedDirectory: Ref<string[] | undefined>
     onSelect: (option: ComboOption) => void
-  }
+  },
 ) {
   const settings = useSettingStore()
   const options = toRef(getOptions)
@@ -45,7 +41,7 @@ export function useComboOptions(
   const directory = ref<string[]>([])
   const revision = ref(0)
   const summarizeFilename = computed(
-    () => config.filenameSummary() && !options.value?.getOptionLabel
+    () => config.filenameSummary() && !options.value?.getOptionLabel,
   )
   const normalized = computed(() => {
     void revision.value
@@ -55,24 +51,24 @@ export function useComboOptions(
       : resolved
   })
   const dynamicOptions = computed(
-    () => typeof options.value?.values === 'function'
+    () => typeof options.value?.values === 'function',
   )
   const hasFolders = computed(
     () =>
       !options.value?.getOptionLabel &&
-      normalized.value.some((option) => fileParts(option.value))
+      normalized.value.some((option) => fileParts(option.value)),
   )
   const isFilterable = computed(
     () =>
       hasFolders.value ||
       Boolean(config.lockedDirectory.value) ||
-      normalized.value.length > 4
+      normalized.value.length > 4,
   )
   const selectedValue = computed(() =>
-    value.value == null ? undefined : String(value.value)
+    value.value == null ? undefined : String(value.value),
   )
   const selectedOption = computed(() =>
-    normalized.value.find((option) => option.value === selectedValue.value)
+    normalized.value.find((option) => option.value === selectedValue.value),
   )
   const showContainingPath = computed(() => {
     const mode = settings.get('Comfy.VueNodes.ShowNestedValuePath')
@@ -91,7 +87,7 @@ export function useComboOptions(
     return {
       option,
       invalid,
-      summary: summarizeFilename.value ? summarizeModelLabel(label) : label
+      summary: summarizeFilename.value ? summarizeModelLabel(label) : label,
     }
   })
   const labels = computed(() => normalized.value.map(({ label }) => label))
@@ -107,7 +103,7 @@ export function useComboOptions(
     disabled: () => Boolean(options.value?.disabled),
     dynamicOptions,
     refreshOptions,
-    onSelect: config.onSelect
+    onSelect: config.onSelect,
   })
   const openingDirectory = computed(() => {
     const selected = selection.value.option?.value ?? ''
@@ -118,28 +114,20 @@ export function useComboOptions(
         ? (fileParts(selected)?.slice(0, -1) ?? [])
         : []
   })
-  const searchIndex = computed(() =>
-    scoped.value.map((option) => ({
-      option,
-      fields: [toSearchText(option.value), toSearchText(option.label)]
-    }))
+  const search = computed(() =>
+    createTermSearch(scoped.value, (option) => [option.value, option.label]),
   )
-  const browseOptions = computed(() => {
-    const terms = toSearchTerms(searchQuery.value)
-    if (!hasFolders.value || terms.length)
-      return terms.length
-        ? searchIndex.value
-            .filter(({ fields }) => matchesSearchTerms(terms, fields))
-            .map(({ option }) => option)
-        : scoped.value
-    return getComboFolderRows(scoped.value, directory.value)
-  })
+  const browseOptions = computed(() =>
+    !hasFolders.value || searchQuery.value.trim()
+      ? search.value(searchQuery.value)
+      : getComboFolderRows(scoped.value, directory.value),
+  )
   const parentDirectory = computed(() =>
     hasFolders.value &&
     !searchQuery.value.trim() &&
     directory.value.length > (config.lockedDirectory.value?.length ?? 0)
       ? directory.value.slice(0, -1)
-      : undefined
+      : undefined,
   )
   function refreshOptions() {
     revision.value++
@@ -165,12 +153,12 @@ export function useComboOptions(
     openingDirectory,
     browseOptions,
     parentDirectory,
-    refreshOptions
+    refreshOptions,
   }
 }
 
 export function resolveComboValues(
-  values: unknown
+  values: unknown,
 ): NonNullable<WidgetValue>[] {
   try {
     const resolved = typeof values === 'function' ? values() : values
@@ -191,7 +179,7 @@ function resolveOptions(options: IWidgetOptions | undefined): ComboOption[] {
       key: `value:${value}`,
       value,
       rawValue,
-      label: getOptionLabel(value, options?.getOptionLabel)
+      label: getOptionLabel(value, options?.getOptionLabel),
     }
   })
 }
@@ -207,7 +195,7 @@ function toWidgetValue(value: unknown): NonNullable<WidgetValue> {
 
 function getOptionLabel(
   value: string,
-  labeler: IWidgetOptions['getOptionLabel']
+  labeler: IWidgetOptions['getOptionLabel'],
 ) {
   try {
     return labeler?.(value) || value
@@ -240,7 +228,7 @@ function isInDirectory(value: string, path: string[]) {
 
 function getComboFolderRows(
   options: ComboOption[],
-  directory: string[]
+  directory: string[],
 ): (ComboOption | ComboFolder)[] {
   const children = new Map<string, ComboFolder>()
   const files: ComboOption[] = []
@@ -257,7 +245,7 @@ function getComboFolderRows(
         kind: 'folder',
         key: `folder:${path.join('/')}`,
         label,
-        directory: path
+        directory: path,
       })
     }
   }
@@ -267,7 +255,7 @@ function getComboFolderRows(
     ...files.map((option) =>
       labelCounts[option.label] > 1
         ? { ...option, label: option.value }
-        : option
-    )
+        : option,
+    ),
   ]
 }

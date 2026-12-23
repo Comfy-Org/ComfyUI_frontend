@@ -1,17 +1,16 @@
-import { computed, shallowReadonly, shallowRef } from 'vue'
-
 import type { PreviewSubscribeResult } from '@comfyorg/account-core/billing'
+import { computed, shallowReadonly, shallowRef } from 'vue'
 
 import type {
   PromoEntry,
   PromoEntryEvent,
-  PromoPrefill
+  PromoPrefill,
 } from '@/checkout/promoEntry'
 import {
   hasUnappliedDraft,
   initialPromoEntry,
   promoRejectionOf,
-  reducePromoEntry
+  reducePromoEntry,
 } from '@/checkout/promoEntry'
 import type { PromoMemory, PromoRemoval } from '@/checkout/promoMemory'
 import { codeToRemember } from '@/checkout/promoMemory'
@@ -39,7 +38,7 @@ export function useCheckoutPromo({
   live,
   requote,
   memory,
-  removal
+  removal,
 }: CheckoutPromoOptions) {
   const entry = shallowRef<PromoEntry>(
     initialPromoEntry(
@@ -47,8 +46,8 @@ export function useCheckoutPromo({
         removal?.removed(prefill.promotionCode)
         ? undefined
         : prefill,
-      memory.recall()
-    )
+      memory.recall(),
+    ),
   )
 
   function isCarriedCode(code: string): boolean {
@@ -85,7 +84,7 @@ export function useCheckoutPromo({
     dispatch(
       code === undefined
         ? { type: 'applyRejected', reason: 'invalid' }
-        : { type: 'applyAccepted', code }
+        : { type: 'applyAccepted', code },
     )
   }
 
@@ -110,7 +109,7 @@ export function useCheckoutPromo({
     dispatch({ type: 'removeRequested' })
     const result = await requote()
     dispatch({
-      type: result.status === 'ok' ? 'removeSettled' : 'removeFailed'
+      type: result.status === 'ok' ? 'removeSettled' : 'removeFailed',
     })
     if (result.status === 'ok' && isCarriedCode(current.code))
       removal?.remember(current.code)
@@ -120,11 +119,11 @@ export function useCheckoutPromo({
     entry: shallowReadonly(entry),
     /** A re-quote for the code is in flight, so the price on screen is not final. */
     busy: computed(
-      () => entry.value.kind === 'applying' || entry.value.kind === 'removing'
+      () => entry.value.kind === 'applying' || entry.value.kind === 'removing',
     ),
     unapplied: computed(() => hasUnappliedDraft(entry.value)),
     appliedCode: computed(() =>
-      entry.value.kind === 'applied' ? entry.value.code : undefined
+      entry.value.kind === 'applied' ? entry.value.code : undefined,
     ),
     open: () => intend({ type: 'opened' }),
     edit: (draft: string) => intend({ type: 'edited', draft }),
@@ -135,6 +134,6 @@ export function useCheckoutPromo({
     remove,
     expire: () => dispatch({ type: 'expired' }),
     /** The quote takes no code, so whatever the link carried is dropped. */
-    withdraw: () => dispatch({ type: 'dismissed' })
+    withdraw: () => dispatch({ type: 'dismissed' }),
   }
 }

@@ -1,27 +1,28 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, ref } from 'vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 import { useAgentComposerStore } from './agentComposerStore'
 import { useAgentRunModeStore } from './agentRunModeStore'
 import { useAgentSendGateStore } from './agentSendGateStore'
 
-const STORAGE_KEY = StorageKeys.agentRunModePreference(
-  accountScope('user-1', 'personal')!
-)
+const STORAGE_KEY = StorageKeys.agentRunModePreference('personal')
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -29,13 +30,12 @@ describe('agentRunModeStore', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.mocked(api.fetchApi).mockReset()
-    useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-1' }))
   })
 
   it('uses the safe fallback when loading gets 404 with invalid local state', async () => {
     localStorage.setItem(STORAGE_KEY, '{invalid')
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(404, { error: 'not found' })
+      jsonResponse(404, { error: 'not found' }),
     )
 
     const store = useAgentRunModeStore()
@@ -45,42 +45,13 @@ describe('agentRunModeStore', () => {
     expect(store.creditLimit).toBeNull()
   })
 
-  it.for(['load', 'save'] as const)(
-    'does not apply a previous account response from %s',
-    async (operation) => {
-      const identity = ref({ id: 'user-1' })
-      useCurrentUser().resolvedUserInfo = computed(() => identity.value)
-      let complete!: (response: Response) => void
-      vi.mocked(api.fetchApi).mockReturnValue(
-        new Promise((resolve) => {
-          complete = resolve
-        })
-      )
-      const store = useAgentRunModeStore()
-      const pending =
-        operation === 'load' ? store.load() : store.save('auto', null)
-      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalled())
-      identity.value = { id: 'user-2' }
-      complete(jsonResponse(200, { mode: 'auto', credit_limit: null }))
-      await pending
-      expect(store.mode).toBe('ask_approval')
-      expect(
-        localStorage.getItem(
-          StorageKeys.agentRunModePreference(
-            accountScope('user-2', 'personal')!
-          )
-        )
-      ).toBeNull()
-    }
-  )
-
   it('reports a user save but not a load from the server', async () => {
     vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
-        jsonResponse(200, { mode: 'auto', credit_limit: null })
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
       )
       .mockResolvedValueOnce(
-        jsonResponse(200, { mode: 'auto', credit_limit: null })
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
       )
     const store = useAgentRunModeStore()
     const saved = vi.fn()
@@ -93,7 +64,7 @@ describe('agentRunModeStore', () => {
     await store.save('auto', null)
     expect(saved).toHaveBeenCalledExactlyOnceWith({
       mode: 'auto',
-      credit_limit: null
+      credit_limit: null,
     })
   })
 
@@ -101,7 +72,7 @@ describe('agentRunModeStore', () => {
     localStorage.setItem('Comfy.Agent.RunMode', 'auto-limit')
     localStorage.setItem('Comfy.Agent.RunCreditLimit', '75')
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(404, { error: 'not found' })
+      jsonResponse(404, { error: 'not found' }),
     )
 
     const store = useAgentRunModeStore()
@@ -133,9 +104,46 @@ describe('agentRunModeStore', () => {
     expect(localStorage.getItem('Comfy.Agent.RunCreditLimit')).toBeNull()
   })
 
+  it.for([
+    { operation: 'load', run: (store) => store.load() },
+    { operation: 'save', run: (store) => store.save('auto', null) },
+  ] satisfies {
+    operation: string
+    run: (store: ReturnType<typeof useAgentRunModeStore>) => Promise<void>
+  }[])(
+    'does not apply a previous account response from $operation',
+    async ({ run }) => {
+      distribution.isCloud = true
+      setStorageAccountSubject('user-1')
+      onTestFinished(() => {
+        distribution.isCloud = false
+        setStorageAccountSubject(undefined)
+      })
+      let complete!: (response: Response) => void
+      vi.mocked(api.fetchApi).mockReturnValue(
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+      )
+      const store = useAgentRunModeStore()
+      const pending = run(store)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalled())
+      setStorageAccountSubject('user-2')
+      complete(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+      await pending
+      await nextTick()
+      expect(store.mode).toBe('ask_approval')
+      expect(
+        localStorage.getItem(
+          StorageKeys.agentRunModePreference('user-2:personal'),
+        ),
+      ).toBeNull()
+    },
+  )
+
   it('loads the server preference as the source of truth', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 })
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
     )
 
     const store = useAgentRunModeStore()
@@ -143,7 +151,7 @@ describe('agentRunModeStore', () => {
 
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/agent/run-mode',
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({ method: 'GET' }),
     )
     expect(store.mode).toBe('auto_limited')
     expect(store.creditLimit).toBe(25)
@@ -157,7 +165,7 @@ describe('agentRunModeStore', () => {
     vi.mocked(api.fetchApi).mockImplementation((_route, init) => {
       if (init?.method === 'GET') return getResponse
       return Promise.resolve(
-        jsonResponse(200, { mode: 'auto_limited', credit_limit: 20 })
+        jsonResponse(200, { mode: 'auto_limited', credit_limit: 20 }),
       )
     })
     const store = useAgentRunModeStore()
@@ -166,8 +174,8 @@ describe('agentRunModeStore', () => {
     await vi.waitFor(() =>
       expect(api.fetchApi).toHaveBeenCalledWith(
         '/agent/run-mode',
-        expect.objectContaining({ method: 'GET' })
-      )
+        expect.objectContaining({ method: 'GET' }),
+      ),
     )
     await store.save('auto_limited', 20)
     resolveGet(jsonResponse(200, { mode: 'ask_approval', credit_limit: null }))
@@ -187,11 +195,11 @@ describe('agentRunModeStore', () => {
       resolvePut = resolve
     })
     vi.mocked(api.fetchApi).mockImplementation((_route, init) =>
-      init?.method === 'GET' ? getResponse : putResponse
+      init?.method === 'GET' ? getResponse : putResponse,
     )
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ mode: 'auto', credit_limit: null })
+      JSON.stringify({ mode: 'auto', credit_limit: null }),
     )
     const store = useAgentRunModeStore()
 
@@ -214,13 +222,13 @@ describe('agentRunModeStore', () => {
         () =>
           new Promise<Response>((resolve) => {
             resolveFirst = resolve
-          })
+          }),
       )
       .mockImplementationOnce(
         () =>
           new Promise<Response>((resolve) => {
             resolveSecond = resolve
-          })
+          }),
       )
     const store = useAgentRunModeStore()
 
@@ -244,13 +252,13 @@ describe('agentRunModeStore', () => {
         () =>
           new Promise<Response>((resolve) => {
             resolveFirst = resolve
-          })
+          }),
       )
       .mockImplementationOnce(
         () =>
           new Promise<Response>((resolve) => {
             resolveSecond = resolve
-          })
+          }),
       )
     const store = useAgentRunModeStore()
 
@@ -270,12 +278,12 @@ describe('agentRunModeStore', () => {
   it('keeps a valid local preference when the endpoint is unavailable', async () => {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ mode: 'auto_limited', credit_limit: 50 })
+      JSON.stringify({ mode: 'auto_limited', credit_limit: 50 }),
     )
     localStorage.setItem('Comfy.Agent.RunMode', 'ask')
     localStorage.setItem('Comfy.Agent.RunCreditLimit', '300')
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(404, { error: 'not found' })
+      jsonResponse(404, { error: 'not found' }),
     )
 
     const store = useAgentRunModeStore()
@@ -289,7 +297,7 @@ describe('agentRunModeStore', () => {
 
   it('saves through the endpoint and applies its canonical response', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(200, { mode: 'auto_limited', credit_limit: 20 })
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 20 }),
     )
 
     const store = useAgentRunModeStore()
@@ -300,7 +308,7 @@ describe('agentRunModeStore', () => {
     expect(init?.method).toBe('PUT')
     expect(JSON.parse(init?.body as string)).toEqual({
       mode: 'auto_limited',
-      credit_limit: 20
+      credit_limit: 20,
     })
     expect(store.mode).toBe('auto_limited')
     expect(store.creditLimit).toBe(20)
@@ -308,7 +316,7 @@ describe('agentRunModeStore', () => {
 
   it('keeps a saved choice locally when the endpoint returns 404', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(404, { error: 'not found' })
+      jsonResponse(404, { error: 'not found' }),
     )
 
     const store = useAgentRunModeStore()
@@ -318,7 +326,7 @@ describe('agentRunModeStore', () => {
     expect(store.creditLimit).toBeNull()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       mode: 'auto',
-      credit_limit: null
+      credit_limit: null,
     })
   })
 
@@ -327,7 +335,7 @@ describe('agentRunModeStore', () => {
     ['auto', 1],
     ['auto_limited', null],
     ['auto_limited', 0],
-    ['auto_limited', 1.5]
+    ['auto_limited', 1.5],
   ] as const)(
     'rejects mode %s with credit limit %s before sending',
     async ([mode, creditLimit]) => {
@@ -335,7 +343,7 @@ describe('agentRunModeStore', () => {
 
       await expect(store.save(mode, creditLimit)).rejects.toThrow()
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   // PM-1660: the composer clears on the send click but the POST waits on the
@@ -344,10 +352,10 @@ describe('agentRunModeStore', () => {
   it('holds a mode change back until the in-flight send settles', async () => {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ mode: 'auto', credit_limit: null })
+      JSON.stringify({ mode: 'auto', credit_limit: null }),
     )
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse(200, { mode: 'ask_approval', credit_limit: null })
+      jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
     )
     const sendGate = useAgentSendGateStore()
     const releaseSend = sendGate.begin()
@@ -364,7 +372,7 @@ describe('agentRunModeStore', () => {
 
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/agent/run-mode',
-      expect.objectContaining({ method: 'PUT' })
+      expect.objectContaining({ method: 'PUT' }),
     )
     expect(store.mode).toBe('ask_approval')
   })
@@ -374,7 +382,7 @@ describe('agentRunModeStore', () => {
   // spending. Keying the wait on the draft let a later mode change overtake it.
   it('keeps holding a mode change after the composer submission is discarded', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse(200, { mode: 'auto', credit_limit: null })
+      jsonResponse(200, { mode: 'auto', credit_limit: null }),
     )
     const composer = useAgentComposerStore()
     composer.startGateHold('cm-1')
@@ -401,7 +409,7 @@ describe('agentRunModeStore', () => {
   // await: a missing backstop then fails here rather than by test timeout.
   it('recovers the run-mode control from a send that never settles', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse(200, { mode: 'ask_approval', credit_limit: null })
+      jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
     )
     const sendGate = useAgentSendGateStore()
     sendGate.begin()
@@ -451,7 +459,7 @@ describe('agentRunModeStore', () => {
   // last — which is not necessarily the mode the user picked last.
   it('sends only the latest of two picks parked on one send', async () => {
     vi.mocked(api.fetchApi).mockImplementation(async (_route, init) =>
-      jsonResponse(200, JSON.parse(String(init?.body)))
+      jsonResponse(200, JSON.parse(String(init?.body))),
     )
     const releaseSend = useAgentSendGateStore().begin()
     const store = useAgentRunModeStore()
@@ -465,14 +473,14 @@ describe('agentRunModeStore', () => {
     expect(
       vi
         .mocked(api.fetchApi)
-        .mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+        .mock.calls.map(([, init]) => JSON.parse(String(init?.body))),
     ).toEqual([{ mode: 'auto_limited', credit_limit: 40 }])
     expect(store.mode).toBe('auto_limited')
   })
 
   it('surfaces non-404 failures without changing the saved preference', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      jsonResponse(500, { error: 'failed' })
+      jsonResponse(500, { error: 'failed' }),
     )
     const store = useAgentRunModeStore()
 

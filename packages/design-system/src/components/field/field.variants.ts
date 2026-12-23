@@ -6,10 +6,10 @@ export const fieldVariants = cva({
   variants: {
     orientation: {
       vertical: 'flex-col *:w-full [&>.sr-only]:w-auto',
-      horizontal: 'flex-row items-center *:data-[slot=field-label]:flex-auto'
-    }
+      horizontal: 'flex-row items-center *:data-[slot=field-label]:flex-auto',
+    },
   },
-  defaultVariants: { orientation: 'vertical' }
+  defaultVariants: { orientation: 'vertical' },
 })
 
 export type FieldVariants = VariantProps<typeof fieldVariants>

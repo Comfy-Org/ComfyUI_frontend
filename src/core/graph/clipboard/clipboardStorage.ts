@@ -19,7 +19,7 @@ function invalidationFor(serialized: string): { key: string; value: string } {
     ) {
       return {
         key: `${invalidationPrefix}id:${payload.clipboardId}`,
-        value: '1'
+        value: '1',
       }
     }
   } catch {
@@ -36,7 +36,7 @@ function reportStorageError(error: unknown): void {
     return
   reportError(error, {
     errorType: 'error_writing_clipboard_storage',
-    surface: 'graph'
+    surface: 'graph',
   })
 }
 
@@ -61,7 +61,7 @@ function reportReadError(error: unknown): void {
   if (error instanceof DOMException && error.name === 'SecurityError') return
   reportError(error, {
     errorType: 'error_reading_clipboard_storage',
-    surface: 'graph'
+    surface: 'graph',
   })
 }
 

@@ -1,7 +1,7 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -9,7 +9,7 @@ import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTa
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   PreparedWorkflowTemplate,
-  useTemplateWorkflows
+  useTemplateWorkflows,
 } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import type { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -28,10 +28,9 @@ const mocks = vi.hoisted(() => ({
   prepareWorkflowTemplate:
     vi.fn<TemplateWorkflows['prepareWorkflowTemplate']>(),
   offersChoice: false,
-  needsSetup: false
+  needsSetup: false,
 }))
 
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'),
@@ -39,18 +38,18 @@ vi.mock(
     useOpenAgentPanel: () => ({
       enabled: ref(true),
       isOpening: ref(false),
-      open: mocks.open
-    })
-  })
+      open: mocks.open,
+    }),
+  }),
 )
 vi.mock(
   import('@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'),
   () => ({
     useWorkflowTemplateSelectorDialog: () => ({
       show: mocks.showDialog,
-      hide: vi.fn()
-    })
-  })
+      hide: vi.fn(),
+    }),
+  }),
 )
 vi.mock<{
   useTemplateWorkflows: () => Pick<
@@ -69,17 +68,17 @@ vi.mock<{
       prepareWorkflowTemplate: mocks.prepareWorkflowTemplate,
       openPreparedWorkflowTemplate: vi.fn(async () => 'loaded' as const),
       discardPreparedWorkflowTemplate: vi.fn(),
-      loadingTemplateId: computed(() => null)
-    })
-  })
+      loadingTemplateId: computed(() => null),
+    }),
+  }),
 )
 vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateModelAvailability'),
   () => ({
     useTemplateModelAvailability: () => ({
-      resolveAvailability: vi.fn(async () => [])
-    })
-  })
+      resolveAvailability: vi.fn(async () => []),
+    }),
+  }),
 )
 vi.mock(
   import('@/platform/workflow/templates/utils/templateAssetSetup'),
@@ -87,15 +86,15 @@ vi.mock(
     offersTemplateAssetChoice: () => mocks.offersChoice,
     needsTemplateAssetSetup: () => mocks.needsSetup,
     resolvePreparedInputAssets: vi.fn(async () => []),
-    getPreparedSampleInputs: vi.fn(() => [])
-  })
+    getPreparedSampleInputs: vi.fn(() => []),
+  }),
 )
 
 const flux: TemplateInfo = {
   name: 'flux',
   description: '',
   mediaType: 'image',
-  mediaSubtype: 'webp'
+  mediaSubtype: 'webp',
 }
 
 function openTab(path: string): ComfyWorkflow {
@@ -111,7 +110,7 @@ function setup() {
   useNewTabStartStore().offer(startTab)
   return {
     actions: effectScope().run(() => useStartScreenActions())!,
-    startTab
+    startTab,
   }
 }
 
@@ -131,18 +130,18 @@ describe('useStartScreenActions', () => {
     {
       name: 'trims and sends a text prompt',
       draft: { text: '  a knitted octopus  ', attachments: [] },
-      sent: { text: 'a knitted octopus', attachments: [] }
+      sent: { text: 'a knitted octopus', attachments: [] },
     },
     {
       name: 'sends an attachment-only draft',
       draft: { text: '', attachments: [attachment] },
-      sent: { text: '', attachments: [attachment] }
+      sent: { text: '', attachments: [attachment] },
     },
     {
       name: 'ignores an empty draft',
       draft: { text: '  ', attachments: [] },
-      sent: null
-    }
+      sent: null,
+    },
   ])('$name', async ({ draft, sent }) => {
     const { actions, startTab } = setup()
 
@@ -152,7 +151,7 @@ describe('useStartScreenActions', () => {
       expect(mocks.open).toHaveBeenCalledWith(
         sent,
         expect.any(Function),
-        'send'
+        'send',
       )
       expect(useNewTabStartStore().isOffered(startTab)).toBe(false)
     } else {
@@ -175,7 +174,7 @@ describe('useStartScreenActions', () => {
     const { actions, startTab } = setup()
     mocks.loadWorkflowTemplate.mockImplementationOnce(async () => {
       useWorkflowStore().activeWorkflow = openTab(
-        'workflows/flux.json'
+        'workflows/flux.json',
       ) as LoadedComfyWorkflow
       return 'loaded'
     })
@@ -184,7 +183,7 @@ describe('useStartScreenActions', () => {
 
     expect(mocks.showDialog).not.toHaveBeenCalled()
     expect(useWorkflowService().closeWorkflow).toHaveBeenCalledWith(startTab, {
-      warnIfUnsaved: false
+      warnIfUnsaved: false,
     })
   })
 
@@ -200,8 +199,8 @@ describe('useStartScreenActions', () => {
       data: {
         json: { version: 0.4, nodes: [] },
         strict: false,
-        template: undefined
-      }
+        template: undefined,
+      },
     }
     mocks.prepareWorkflowTemplate.mockResolvedValueOnce(prepared)
 
@@ -209,7 +208,7 @@ describe('useStartScreenActions', () => {
 
     expect(mocks.showDialog).toHaveBeenCalledWith(
       'new_tab',
-      expect.objectContaining({ initialTemplate: 'flux' })
+      expect.objectContaining({ initialTemplate: 'flux' }),
     )
     expect(mocks.loadWorkflowTemplate).not.toHaveBeenCalled()
   })
@@ -219,14 +218,14 @@ describe('useStartScreenActions', () => {
 
     actions.browseTemplates()
     useWorkflowStore().activeWorkflow = openTab(
-      'workflows/flux.json'
+      'workflows/flux.json',
     ) as LoadedComfyWorkflow
     mocks.showDialog.mock.lastCall?.[1]?.afterClose?.()
     await vi.waitFor(() =>
       expect(useWorkflowService().closeWorkflow).toHaveBeenCalledWith(
         startTab,
-        { warnIfUnsaved: false }
-      )
+        { warnIfUnsaved: false },
+      ),
     )
   })
 

@@ -1,22 +1,22 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { isCloud } from '@/platform/distribution/types'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import {
   requiresHostProactiveGreetingAdmission,
-  supportsHostProactiveGreeting
+  supportsHostProactiveGreeting,
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { enrollHostProactiveGreeting } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { adoptUserScopedAgentFlags } from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
-
 import type OnboardingCoach from '@/workbench/extensions/agent/components/agent/OnboardingCoach.vue'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
@@ -26,7 +26,7 @@ import {
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
-  trackCoachDeferral
+  trackCoachDeferral,
 } from './useOnboarding'
 import type { CoachStep } from './useOnboarding'
 import { useProactiveGreeting } from './useProactiveGreeting'
@@ -39,6 +39,7 @@ interface AgentOnboardingPresentationOptions {
   linearMode: () => boolean
   coach: () => InstanceType<typeof OnboardingCoach> | null | undefined
   proactiveAssignment: () => AgentGreetingAssignment | undefined
+  greetingVisible: () => boolean
   getUsageStatus: ProactiveGreetingOptions['getUsageStatus']
 }
 
@@ -49,7 +50,8 @@ export function useAgentOnboardingPresentation({
   linearMode,
   coach,
   proactiveAssignment,
-  getUsageStatus
+  greetingVisible,
+  getUsageStatus,
 }: AgentOnboardingPresentationOptions) {
   const { t, locale, te } = useI18n()
   const workspaceStore = useTeamWorkspaceStore()
@@ -59,7 +61,17 @@ export function useAgentOnboardingPresentation({
   const { activeTour } = storeToRefs(useOnboardingTourStore())
 
   const onboardingKey = computed(() =>
-    scopedOnboardingKey(userId(), workspaceStore.activeWorkspaceId)
+    scopedOnboardingKey(userId(), workspaceStore.activeWorkspaceId),
+  )
+  watch(
+    onboardingKey,
+    (key) => {
+      const user = userId()
+      const workspaceId = workspaceStore.activeWorkspaceId
+      if (key && user && workspaceId)
+        adoptUserScopedAgentFlags(user, workspaceId)
+    },
+    { immediate: true },
   )
   const coachDeferredBy = computed(() =>
     linearMode()
@@ -68,14 +80,14 @@ export function useAgentOnboardingPresentation({
         ? 'tour_active'
         : dialogStore.dialogStack.length > 0
           ? 'dialog_open'
-          : null
+          : null,
   )
   watch(
     [consentAccepted, onboardingKey, coachDeferredBy],
     ([accepted, key, reason]) => {
       if (accepted && key && !hasSeenCoach(key)) trackCoachDeferral(key, reason)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   function restartCoach(): void {
@@ -90,14 +102,14 @@ export function useAgentOnboardingPresentation({
       target: '#agent-panel-root',
       placement: 'left-center',
       title: t('agent.coachTitle'),
-      body: t('agent.coachBody')
+      body: t('agent.coachBody'),
     },
     {
       card: 'workflow',
       target: '#agent-composer',
       placement: 'left-end',
       title: t('agent.coachWorkflowTitle'),
-      body: t('agent.coachWorkflowBody')
+      body: t('agent.coachWorkflowBody'),
     },
     {
       card: 'history',
@@ -105,30 +117,30 @@ export function useAgentOnboardingPresentation({
       placement: 'left-start',
       tooltip: t('agent.showChatHistory'),
       title: t('agent.coachHistoryTitle'),
-      body: t('agent.coachHistoryBody')
-    }
+      body: t('agent.coachHistoryBody'),
+    },
   ])
 
   function hasNodes(
-    state: { nodes?: readonly unknown[] } | null | undefined
+    state: { nodes?: readonly unknown[] } | null | undefined,
   ): boolean {
     return (state?.nodes?.length ?? 0) > 0
   }
   const greetingCanvasHasNodes = ref(false)
   function refreshGreetingCanvas(): void {
     greetingCanvasHasNodes.value = hasNodes(
-      workflowStore.activeWorkflow?.activeState
+      workflowStore.activeWorkflow?.activeState,
     )
   }
   watch(() => workflowStore.activeWorkflow, refreshGreetingCanvas, {
-    immediate: true
+    immediate: true,
   })
   useEventListener(
     api,
     'graphChanged',
     (event: CustomEvent<ComfyWorkflowJSON>) => {
       greetingCanvasHasNodes.value = hasNodes(event.detail)
-    }
+    },
   )
   const proactive = useProactiveGreeting({
     assignment: () =>
@@ -138,11 +150,12 @@ export function useAgentOnboardingPresentation({
         : undefined,
     identity: () => ({
       userId: userId() ?? null,
-      workspaceId: workspaceStore.activeWorkspaceId ?? null
+      workspaceId: workspaceStore.activeWorkspaceId ?? null,
     }),
     requireLocalInstallation: !isCloud,
     active: () =>
       agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
+    visible: greetingVisible,
     canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
     copyLocale: (greeting) =>
       resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
@@ -151,7 +164,7 @@ export function useAgentOnboardingPresentation({
       requiresHostProactiveGreetingAdmission()
         ? enrollHostProactiveGreeting(metadata, signal)
         : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
-          false)
+          false),
   })
 
   return {
@@ -159,6 +172,6 @@ export function useAgentOnboardingPresentation({
     coachDeferredBy,
     coachSteps,
     restartCoach,
-    proactive
+    proactive,
   }
 }

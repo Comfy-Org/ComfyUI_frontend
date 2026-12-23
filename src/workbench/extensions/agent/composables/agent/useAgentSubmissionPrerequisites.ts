@@ -2,11 +2,12 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { watch } from 'vue'
 
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import type { useAgentSendGates } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
 import {
   ensureSignedIn,
-  hasAgentCredential
+  hasAgentCredential,
 } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -41,22 +42,22 @@ export function useAgentSubmissionPrerequisites({
   withConsent,
   coachDeferred,
   panelVisible,
-  funds
+  funds,
 }: AgentSubmissionPrerequisitesOptions) {
   const composerStore = useAgentComposerStore()
   const agentPanelStore = useAgentPanelStore()
   const { accepted: consentAccepted, identity: consentIdentity } = storeToRefs(
-    useAgentConsentStore()
+    useAgentConsentStore(),
   )
 
   let consentHeldSubmissionId: number | undefined
 
   async function holdSendForConsent(
     clientMessageId: string,
-    onAccept: () => void
+    onAccept: () => void,
   ): Promise<void> {
     const offer: { accepted: boolean; exit?: 'declined' | 'dismissed' } = {
-      accepted: false
+      accepted: false,
     }
     sendGates.hold('consent', clientMessageId)
     try {
@@ -69,8 +70,8 @@ export function useAgentSubmissionPrerequisites({
         {
           onExit: (consentExit) => {
             offer.exit = consentExit
-          }
-        }
+          },
+        },
       )
     } finally {
       sendGates.end(
@@ -79,20 +80,20 @@ export function useAgentSubmissionPrerequisites({
           : {
               gate: 'consent',
               outcome: 'dropped',
-              reason: offer.exit ?? 'not_completed'
+              reason: offer.exit ?? 'not_completed',
             },
-        clientMessageId
+        clientMessageId,
       )
     }
   }
 
   async function consentAllowsSubmission(
     submissionId: number | undefined,
-    clientMessageId: string
+    clientMessageId: string,
   ): Promise<boolean> {
     const decision: { accepted: boolean; identity: string | null } = {
       accepted: false,
-      identity: null
+      identity: null,
     }
     consentHeldSubmissionId = submissionId
     try {
@@ -114,7 +115,7 @@ export function useAgentSubmissionPrerequisites({
 
   async function signedInForSend(
     submissionId: number | undefined,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const identityBeforeSignIn = consentIdentity.value
     if (!(await ensureSignedIn())) return false
@@ -129,7 +130,7 @@ export function useAgentSubmissionPrerequisites({
   async function ensureSendAllowed(
     submissionId: number | undefined,
     clientMessageId: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     if (
       !consentAccepted.value &&
@@ -145,7 +146,7 @@ export function useAgentSubmissionPrerequisites({
   }
 
   async function sendWithFundsRecheck(
-    send: (onAccepted: () => void) => Promise<boolean>
+    send: (onAccepted: () => void) => Promise<boolean>,
   ): Promise<boolean> {
     if (!funds.workspaceBilling() || funds.agentHasFunds() !== false)
       return send(() => undefined)
@@ -163,14 +164,14 @@ export function useAgentSubmissionPrerequisites({
       sent = await send(() => {
         recheck.admitted = true
         recheck.id = agentPanelStore.beginFundsRecheck(funds.identity(), () =>
-          recheck.stopAdoptionWatch?.()
+          recheck.stopAdoptionWatch?.(),
         )
         recheck.stopAdoptionWatch = watch(
           [funds.subscription, funds.identity],
           settle,
           {
-            flush: 'sync'
-          }
+            flush: 'sync',
+          },
         )
       })
     } finally {
@@ -180,7 +181,8 @@ export function useAgentSubmissionPrerequisites({
     void funds.refresh().catch((error: unknown) => {
       reportError(error, {
         surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
+        errorType: 'error_refreshing_agent_billing_status',
+        ...transientReadReporting(error),
       })
     })
     return sent
@@ -191,7 +193,7 @@ export function useAgentSubmissionPrerequisites({
    * Mode deferred the coach while the panel stays visible.
    */
   function dropConsentHoldOnPanelClose(
-    withdraw: (held: HeldSubmission) => void
+    withdraw: (held: HeldSubmission) => void,
   ): void {
     if (
       (!coachDeferred() || !panelVisible()) &&
@@ -200,10 +202,10 @@ export function useAgentSubmissionPrerequisites({
       sendGates.end({
         gate: 'consent',
         outcome: 'dropped',
-        reason: 'panel_closed'
+        reason: 'panel_closed',
       })
-      const cancelled = composerStore.cancelGateHold()
-      if (cancelled !== null) withdraw(cancelled)
+      const canceled = composerStore.cancelGateHold()
+      if (canceled !== null) withdraw(canceled)
     }
   }
 
@@ -211,6 +213,6 @@ export function useAgentSubmissionPrerequisites({
     ensureSendAllowed,
     ensureRetryAllowed,
     sendWithFundsRecheck,
-    dropConsentHoldOnPanelClose
+    dropConsentHoldOnPanelClose,
   }
 }

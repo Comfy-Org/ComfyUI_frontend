@@ -1,13 +1,13 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted } from 'vue'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useReleaseStore } from '@/platform/updates/common/releaseStore'
-import { useHelpCenterStore } from '@/stores/helpCenterStore'
+import { useNodeConflictDialog } from '@/platform/customNodes/manager/composables/dialogs/useNodeConflictDialog'
 import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
-import { useNodeConflictDialog } from '@/platform/customNodes/manager/composables/dialogs/useNodeConflictDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { useHelpCenterStore } from '@/stores/helpCenterStore'
 
 export function useHelpCenter() {
   const settingStore = useSettingStore()
@@ -30,7 +30,7 @@ export function useHelpCenter() {
   })
 
   const sidebarLocation = computed(() =>
-    settingStore.get('Comfy.Sidebar.Location')
+    settingStore.get('Comfy.Sidebar.Location'),
   )
 
   /**
@@ -39,7 +39,7 @@ export function useHelpCenter() {
   const toggleHelpCenter = () => {
     useTelemetry()?.trackUiButtonClicked({
       button_id: 'sidebar_help_center_toggled',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
     helpCenterStore.toggle()
   }
@@ -74,8 +74,8 @@ export function useHelpCenter() {
       dialogComponentProps: {
         onClose: () => {
           markConflictsAsSeen()
-        }
-      }
+        },
+      },
     })
   }
 
@@ -91,6 +91,6 @@ export function useHelpCenter() {
     sidebarLocation,
     toggleHelpCenter,
     closeHelpCenter,
-    handleWhatsNewDismissed
+    handleWhatsNewDismissed,
   }
 }

@@ -9,12 +9,13 @@ import FreeUseNotice from './FreeUseNotice.vue'
 
 function clearFreeUseNoticeDismissals() {
   for (const key of Object.keys(localStorage)) {
-    if (key.startsWith(StorageKeys.agentFreeUseNoticeDismissed(''))) {
+    if (key.startsWith(StorageKeys.prefixes.agentFreeUseNoticeDismissed)) {
       localStorage.removeItem(key)
     }
   }
   return {
-    template: '<div class="agent-scope w-[388px] bg-background"><story /></div>'
+    template:
+      '<div class="agent-scope w-[388px] bg-background"><story /></div>',
   }
 }
 
@@ -25,7 +26,7 @@ const meta: Meta<typeof FreeUseNotice> = {
   parameters: { layout: 'centered' },
   globals: { theme: 'dark' },
   args: { onNotice: fn() },
-  decorators: [clearFreeUseNoticeDismissals]
+  decorators: [clearFreeUseNoticeDismissals],
 }
 
 export default meta
@@ -39,5 +40,5 @@ export const Default: Story = {}
 // export to get visual coverage at all — as in RunNoticeBanner and
 // AgentConsentCard beside it.
 export const DefaultLight: Story = {
-  globals: { theme: 'light' }
+  globals: { theme: 'light' },
 }

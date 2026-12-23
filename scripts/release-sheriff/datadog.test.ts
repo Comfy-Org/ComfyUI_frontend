@@ -7,8 +7,8 @@ const env = {
   DATADOG_APP_KEY: 'test-app-key',
   RELEASE_SHERIFF_DIRECTORY: JSON.stringify([
     { datadog_email: 'alex@example.test', github_login: 'Alex' },
-    { datadog_email: 'sam@example.test', github_login: 'sam' }
-  ])
+    { datadog_email: 'sam@example.test', github_login: 'sam' },
+  ]),
 }
 
 function responders(position: 'current' | 'next', emails: string[]) {
@@ -18,9 +18,9 @@ function responders(position: 'current' | 'next', emails: string[]) {
       shift: {
         type: 'shifts',
         id,
-        relationships: { user: { data: { type: 'users', id } } }
+        relationships: { user: { data: { type: 'users', id } } },
       },
-      user: { type: 'users', id, attributes: { email } }
+      user: { type: 'users', id, attributes: { email } },
     }
   })
   return [
@@ -29,11 +29,11 @@ function responders(position: 'current' | 'next', emails: string[]) {
       attributes: { position },
       relationships: {
         shifts: {
-          data: shifts.map(({ shift }) => ({ type: shift.type, id: shift.id }))
-        }
-      }
+          data: shifts.map(({ shift }) => ({ type: shift.type, id: shift.id })),
+        },
+      },
     },
-    ...shifts.flatMap(({ shift, user }) => [shift, user])
+    ...shifts.flatMap(({ shift, user }) => [shift, user]),
   ]
 }
 
@@ -43,25 +43,25 @@ describe('resolveReleaseSheriff', () => {
       Response.json({
         included: [
           ...responders('next', ['sam@example.test']),
-          ...responders('current', ['Alex@Example.test'])
-        ]
-      })
+          ...responders('current', ['Alex@Example.test']),
+        ],
+      }),
     )
 
     await expect(resolveReleaseSheriff(env)).resolves.toEqual({
       sheriff: 'Alex',
-      nextSheriff: 'sam'
+      nextSheriff: 'sam',
     })
     expect(fetch).toHaveBeenCalledWith(
       new URL(
-        'https://api.us5.datadoghq.com/api/v2/on-call/schedules/f3258942-c040-4c33-8228-63a03e9092d6/responders?include=responders.shifts.user&filter%5Bposition%5D=current%2Cnext'
+        'https://api.us5.datadoghq.com/api/v2/on-call/schedules/f3258942-c040-4c33-8228-63a03e9092d6/responders?include=responders.shifts.user&filter%5Bposition%5D=current%2Cnext',
       ),
       expect.objectContaining({
         headers: expect.objectContaining({
           'DD-API-KEY': env.DATADOG_API_KEY,
-          'DD-APPLICATION-KEY': env.DATADOG_APP_KEY
-        })
-      })
+          'DD-APPLICATION-KEY': env.DATADOG_APP_KEY,
+        }),
+      }),
     )
   })
 
@@ -70,12 +70,12 @@ describe('resolveReleaseSheriff', () => {
     [
       'overlapping responders',
       ['alex@example.test', 'sam@example.test'],
-      /one current responder/
+      /one current responder/,
     ],
-    ['an unmapped responder', ['unknown@example.test'], /no GitHub login/]
+    ['an unmapped responder', ['unknown@example.test'], /no GitHub login/],
   ] as const)('fails with %s', async ([, emails, message]) => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      Response.json({ included: responders('current', [...emails]) })
+      Response.json({ included: responders('current', [...emails]) }),
     )
 
     await expect(resolveReleaseSheriff(env)).rejects.toThrow(message)
@@ -83,17 +83,17 @@ describe('resolveReleaseSheriff', () => {
 
   it('reports a Datadog authorization failure without exposing the response body', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response('internal details', { status: 403 })
+      new Response('internal details', { status: 403 }),
     )
 
     await expect(resolveReleaseSheriff(env)).rejects.toThrow(
-      'Datadog Release Sheriff lookup returned HTTP 403.'
+      'Datadog Release Sheriff lookup returned HTTP 403.',
     )
   })
 
   it('fails before making a request when the directory is missing', async () => {
     await expect(
-      resolveReleaseSheriff({ ...env, RELEASE_SHERIFF_DIRECTORY: '' })
+      resolveReleaseSheriff({ ...env, RELEASE_SHERIFF_DIRECTORY: '' }),
     ).rejects.toThrow('RELEASE_SHERIFF_DIRECTORY is missing.')
     expect(fetch).not.toHaveBeenCalled()
   })
