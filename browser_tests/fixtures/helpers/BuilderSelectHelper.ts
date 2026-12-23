@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly vueNodes: VueNodeHelpers

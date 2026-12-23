@@ -2,9 +2,9 @@ import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { BUDGET_CAP_HOLD_REASONS } from '@/platform/queue/presentation/queueDisplay'
 
 type HeldJobsEvent = Extract<BillingTelemetryEvent, { operation: 'held_jobs' }>

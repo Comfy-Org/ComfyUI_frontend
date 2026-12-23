@@ -3,6 +3,7 @@ import type {
   InsertWorkflowOp,
   WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -17,7 +18,6 @@ import {
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

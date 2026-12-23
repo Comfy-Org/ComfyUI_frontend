@@ -1,16 +1,15 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import { getWav } from '@e2e/fixtures/components/AudioPreview'
+import type { WorkflowTemplates } from '@comfyorg/api-client/templateTypes'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { getWav } from '@e2e/fixtures/components/AudioPreview'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   hasElementFlashed,
   trackElementFlash,
 } from '@e2e/fixtures/utils/flashDetector'
-import type { WorkflowTemplates } from '@comfyorg/api-client/templateTypes'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 async function checkTemplateFileExists(
   page: Page,

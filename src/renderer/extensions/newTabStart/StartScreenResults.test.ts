@@ -1,14 +1,14 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { i18n } from '@/i18n'
 
-import StartScreenResults from './StartScreenResults.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { groupStartScreenResults } from './search/startScreenResults'
+import StartScreenResults from './StartScreenResults.vue'
 
 const template = (
   name: string,

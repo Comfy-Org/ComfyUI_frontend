@@ -1,18 +1,15 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { until } from '@vueuse/core'
 import { computed, reactive, toValue, watch } from 'vue'
-
 import type { MaybeRefOrGetter } from 'vue'
 
-import { until } from '@vueuse/core'
-
+import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
-import type { SystemStats } from '@comfyorg/api-client/types'
 
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'

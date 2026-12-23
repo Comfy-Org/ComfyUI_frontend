@@ -1,9 +1,9 @@
-import { api } from '@/scripts/api'
-
 import type {
   TelemetryProvider,
   WorkflowImportMetadata,
 } from '@comfyorg/telemetry/types'
+
+import { api } from '@/scripts/api'
 
 export class ClickHouseTelemetryProvider implements TelemetryProvider {
   trackWorkflowImported(metadata: WorkflowImportMetadata): void {

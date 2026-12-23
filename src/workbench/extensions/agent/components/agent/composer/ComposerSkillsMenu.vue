@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import MenuContent from '@comfyorg/design-system/menu/MenuContent'
 import { cn } from '@comfyorg/tailwind-utils'
+import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type {
   BuiltinSkillCatalogStatus,
   SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import ComposerSkillsMenuBody from './ComposerSkillsMenuBody.vue'
 
 const {

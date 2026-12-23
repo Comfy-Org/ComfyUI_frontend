@@ -5,8 +5,6 @@ import type {
   CapabilitiesReadOptions,
   CreditsReadOptions,
 } from '@comfyorg/account-core/billing'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesRead,
@@ -15,6 +13,8 @@ import type {
   BillingStatusResponse,
   SavedPaymentMethod,
 } from '@comfyorg/billing-core'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 export interface BillingReadRail {
   readStatus: (

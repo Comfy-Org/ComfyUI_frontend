@@ -1,15 +1,15 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
+import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { retry } from 'es-toolkit'
 import { cloneDeep } from 'es-toolkit/compat'
-import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { compare, valid } from 'semver'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { CANVAS_NAVIGATION_PRESETS } from './canvasNavigation'
 import type { SettingParams, Settings } from './types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
 
 export const getSettingInfo = (setting: SettingParams) => {
   const parts = setting.category || setting.id.split('.')

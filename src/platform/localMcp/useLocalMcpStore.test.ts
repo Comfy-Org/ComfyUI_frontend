@@ -1,14 +1,13 @@
-import { nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { LOCAL_MCP_USAGE_SOURCE } from '@/platform/localMcp/localMcpConnection'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 vi.mock(import('@comfyorg/telemetry'))

@@ -2,8 +2,8 @@ import { groupBy } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
-import type { KeyComboImpl } from './keyCombo'
 import { KeybindingImpl } from './keybinding'
+import type { KeyComboImpl } from './keyCombo'
 import type { KeybindingPreset } from './types'
 
 type KeybindingMap = Partial<Record<string, KeybindingImpl>>

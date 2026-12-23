@@ -1,41 +1,39 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
-import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, nextTick } from 'vue'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import type { SubscriptionState } from '@comfyorg/ingest-types'
-
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useDialogService } from '@/services/dialogService'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import type {
   BillingSubscriptionStatus,
   TeamCreditStops,
   TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
+import type { SubscriptionState } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, nextTick } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { onBillingRefresh } from '@/platform/billing/billingRefresh'
+import { openBillingUrl } from '@/platform/billing/billingTab'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
+import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 import {
   getPendingSubscriptionCheckout,
   savePendingSubscriptionCheckout,
 } from '@/platform/billing/utils/pendingSubscriptionCheckout'
-
-import { openBillingUrl } from '@/platform/billing/billingTab'
-import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { onBillingRefresh } from '@/platform/billing/billingRefresh'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogService } from '@/services/dialogService'
+
 import { useFreeTierQuota } from './useFreeTierQuota'
 import { useSubscriptionDialog } from './useSubscriptionDialog'
 

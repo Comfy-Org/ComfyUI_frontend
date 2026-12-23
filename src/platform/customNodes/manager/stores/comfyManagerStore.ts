@@ -1,27 +1,26 @@
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener, whenever } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import { computed, ref, watch } from 'vue'
 
-import { t } from '@/i18n'
-import { useCachedRequest } from '@/composables/useCachedRequest'
-import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { api } from '@/scripts/api'
-import { useApp } from '@/scripts/appInstance'
-import { useComfyRegistryService } from '@/services/comfyRegistryService'
-
-import { normalizePackKeys } from '@/platform/customNodes/manager/utils/packUtils'
+import { useCachedRequest } from '@/composables/useCachedRequest'
+import { t } from '@/i18n'
 import { useManagerQueue } from '@/platform/customNodes/manager/composables/useManagerQueue'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 import type {
   NodePackId,
   RegistryPack,
   TaskLog,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { versionStatusFilters } from '@/platform/customNodes/manager/utils/nodePackVersionUtil'
+import { normalizePackKeys } from '@/platform/customNodes/manager/utils/packUtils'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+import { useComfyRegistryService } from '@/services/comfyRegistryService'
 
 type InstallPackParams = components['schemas']['InstallPackParams']
 type InstalledPacksResponse = components['schemas']['InstalledPacksResponse']

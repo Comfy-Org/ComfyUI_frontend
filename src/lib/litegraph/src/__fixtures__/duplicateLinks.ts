@@ -1,8 +1,9 @@
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
 export const duplicateLinksRoot: SerialisableGraph = {
   id: 'dd000000-0000-4000-8000-000000000001',

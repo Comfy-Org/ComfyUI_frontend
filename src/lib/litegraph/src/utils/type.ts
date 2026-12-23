@@ -1,8 +1,7 @@
 import type { NodeBindable } from '@comfyorg/graph-model/nodeBindable'
 export type { NodeBindable } from '@comfyorg/graph-model/nodeBindable'
-import { without } from 'es-toolkit'
-
 import type { IColorable, ISlotType } from '@comfyorg/graph-model/interfaces'
+import { without } from 'es-toolkit'
 
 /** Widens `value` to include `undefined`, for runtime data that may violate its declared type. */
 export function runtimeOptional<T>(value: T): T | undefined {

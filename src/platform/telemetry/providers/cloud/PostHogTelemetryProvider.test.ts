@@ -3,16 +3,6 @@ import type {
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
-import type { CaptureResult, PostHog } from 'posthog-js'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ref } from 'vue'
-import { computed, nextTick, ref } from 'vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
@@ -22,6 +12,15 @@ import type {
   RunOnCloudTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import type { CaptureResult, PostHog } from 'posthog-js'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const hoisted = vi.hoisted(() => {
   const mockCapture = vi.fn()

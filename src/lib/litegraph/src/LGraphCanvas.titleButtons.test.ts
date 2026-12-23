@@ -1,3 +1,4 @@
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -6,7 +7,6 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 const GAP_BETWEEN_TITLE_BUTTONS = 2
 const DEFAULT_TITLE_BUTTON_HEIGHT = 20

@@ -1,20 +1,13 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useApp } from '@/scripts/appInstance'
-
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import type {
   DraftEvictionPolicy,
   StoredDraft,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
-import type {
-  DraftEntryMeta,
-  DraftIndexV2,
-  DraftLineage,
-  DraftPayloadV2,
-} from '@/platform/workflow/persistence/base/draftTypes'
 import {
   adoptContendedSlot,
   createEmptyIndex,
@@ -28,11 +21,18 @@ import {
   touchOrder,
   upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
-  getWorkflowPersistenceScope,
-  getWorkspaceId,
-} from '@/platform/workflow/persistence/base/storageKeys'
+  draftPayloadStorage,
+  isDraftPayloadStoreReady,
+  mirroredPayloadBytes,
+  reclaimMirroredPayload,
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
+import type {
+  DraftEntryMeta,
+  DraftIndexV2,
+  DraftLineage,
+  DraftPayloadV2,
+} from '@/platform/workflow/persistence/base/draftTypes'
 import {
   deleteOrphanPayloads,
   deletePayload,
@@ -46,11 +46,10 @@ import {
   writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  draftPayloadStorage,
-  isDraftPayloadStoreReady,
-  mirroredPayloadBytes,
-  reclaimMirroredPayload,
-} from '@/platform/workflow/persistence/base/draftPayloadStore'
+  getWorkflowPersistenceScope,
+  getWorkspaceId,
+} from '@/platform/workflow/persistence/base/storageKeys'
+import { useApp } from '@/scripts/appInstance'
 
 interface DraftMeta {
   name: string

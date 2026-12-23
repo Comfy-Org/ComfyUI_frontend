@@ -4,8 +4,8 @@ import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useReconnectingNotification } from '@/composables/useReconnectingNotification'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

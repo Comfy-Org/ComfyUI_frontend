@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { billingIntentPath } from '@comfyorg/billing-contract'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-
-import { billingIntentPath } from '@comfyorg/billing-contract'
 
 import { safeReturnTo } from '@/auth/returnTo'
 import BillingShell from '@/components/BillingShell.vue'

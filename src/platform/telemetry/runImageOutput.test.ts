@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { createRunImageOutputTracker } from './runImageOutput'
 
 const image: ResultItem = { filename: 'example.png', type: 'output' }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { SummaryLedger } from '@/checkout/summaryLedger'
 import LedgerDeduction from '@/components/fullPage/summary/LedgerDeduction.vue'

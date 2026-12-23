@@ -1,6 +1,5 @@
 import { groupBy, uniqBy } from 'es-toolkit/compat'
 
-import { normalizePackId } from '@/platform/customNodes/manager/utils/packUtils'
 import type {
   RegistryAccelerator,
   RegistryOS,
@@ -10,6 +9,7 @@ import type {
   ConflictDetectionResult,
   SystemEnvironment,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
+import { normalizePackId } from '@/platform/customNodes/manager/utils/packUtils'
 import {
   checkAcceleratorCompatibility,
   checkOSCompatibility,

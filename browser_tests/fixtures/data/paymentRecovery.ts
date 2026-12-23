@@ -3,12 +3,11 @@ import type {
   BillingStatusResponse,
   RenewalInvoice,
 } from '@comfyorg/ingest-types'
-
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { TEAM_BILLING_STATUS } from '@e2e/fixtures/data/cloudWorkspace'
+
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 export const PAYMENT_PORTAL_URL = 'https://billing.example/portal/e2e_recovery'
 

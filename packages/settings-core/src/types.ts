@@ -1,7 +1,8 @@
 import type { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
 import type { Keybinding } from '@comfyorg/keybindings/types'
 import type { NodeBadgeMode } from '@comfyorg/object-info-parser'
+import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
+
 import type { LinkReleaseTriggerAction } from './searchBoxTypes'
 
 export type BookmarkCustomization = {

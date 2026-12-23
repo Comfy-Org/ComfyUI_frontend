@@ -1,11 +1,11 @@
-// oxlint-disable no-empty-pattern
-import { test as baseTest, describe, expect, vi } from 'vitest'
-
-import { Rectangle } from '@/lib/litegraph/src/litegraph'
 import type {
   PointTuple as Point,
   SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
+// oxlint-disable no-empty-pattern
+import { test as baseTest, describe, expect, vi } from 'vitest'
+
+import { Rectangle } from '@/lib/litegraph/src/litegraph'
 
 const test = baseTest.extend<{ rect: Rectangle }>({
   rect: async ({}, use) => {

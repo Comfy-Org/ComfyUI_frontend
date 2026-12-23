@@ -5,13 +5,13 @@ import { t } from '@/i18n'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackCopyOpened } from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   getProjectWorkflowMeta,
   projectWorkflowPath,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { trackCopyOpened } from '@/platform/workspace/projects/projectsTelemetry'
 import type { ToastId } from '@/types/toastId'
 import { isAbortError } from '@/utils/typeGuardUtil'
 

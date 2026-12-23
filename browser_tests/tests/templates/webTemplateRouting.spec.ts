@@ -1,7 +1,4 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-import type { Page } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
@@ -11,6 +8,8 @@ import {
   hasElementFlashed,
   trackElementFlash,
 } from '@e2e/fixtures/utils/flashDetector'
+import type { Page } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, templateApiFixture)
 

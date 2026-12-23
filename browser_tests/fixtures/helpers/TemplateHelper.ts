@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import type {
   TemplateInfo,
   WorkflowTemplates,
@@ -10,6 +7,8 @@ import {
   mockTemplateIndex,
 } from '@e2e/fixtures/data/templateFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const ROUTE_PATTERN_WORKFLOW_TEMPLATES = /\/api\/workflow_templates(?:\?.*)?$/
 const ROUTE_PATTERN_TEMPLATE_INDEX = /\/templates\/index\.json(?:\?.*)?$/

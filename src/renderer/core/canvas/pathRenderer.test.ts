@@ -1,3 +1,4 @@
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,7 +6,6 @@ import type {
   LinkRenderData,
   RenderContext,
 } from '@/renderer/core/canvas/pathRenderer'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   CanvasPathRenderer,
   dustWithChalk,

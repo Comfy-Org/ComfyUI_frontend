@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import ImageCompare from '@comfyorg/design-system/media/ImageCompare'
+import ImageCompareDialog from '@comfyorg/design-system/media/ImageCompareDialog'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   computed,
   defineAsyncComponent,
@@ -17,17 +21,12 @@ import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
 import type { ModelThumbnailResult } from '@/extensions/core/load3d/components/modelThumbnail'
 import { generateModelThumbnail } from '@/extensions/core/load3d/components/modelThumbnail'
-import Button from '@comfyorg/design-system/button/Button'
-import ImageCompare from '@comfyorg/design-system/media/ImageCompare'
-import ImageCompareDialog from '@comfyorg/design-system/media/ImageCompareDialog'
 import {
   findOutputAsset,
   findServerPreviewUrl,
   isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { useDialogStore } from '@/stores/dialogStore'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import {
   AGENT_TURN_COMPARE_PAIRS,
   useBoundComparePairs,
@@ -45,6 +44,7 @@ import {
   isReplyVisualAsset,
   replyAssetResultItem,
 } from '@/workbench/extensions/agent/utils/replyAssets'
+
 import ReplyAudioAssetGroup from './ReplyAudioAssetGroup.vue'
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
 

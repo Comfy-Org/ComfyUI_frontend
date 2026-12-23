@@ -1,5 +1,5 @@
-import { computed } from 'vue'
 import { customStorageEventName } from '@vueuse/core'
+import { computed } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'

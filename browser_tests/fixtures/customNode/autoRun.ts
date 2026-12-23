@@ -1,6 +1,5 @@
-import { chunk } from 'es-toolkit'
-
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
+import { chunk } from 'es-toolkit'
 
 type AutoRunClass =
   | 'AUTO_RUNNABLE'

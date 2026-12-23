@@ -1,7 +1,6 @@
 #!/usr/bin/env tsx
 
 import './vite-define-shim'
-
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -9,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 
 import { z } from 'zod'
 
+import { zAgentTurnAccepted } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   RecordRefusal,
   assembleConversation,
@@ -16,7 +16,6 @@ import {
   refuse,
   zSeedFixture,
 } from './agentConversationAssemble'
-import { zAgentTurnAccepted } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   RawCapture,
   RecordedFrame,

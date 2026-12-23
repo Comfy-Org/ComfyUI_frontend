@@ -1,3 +1,7 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -10,16 +14,11 @@ import {
 } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { api } from '@/scripts/api'
@@ -27,6 +26,7 @@ import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useMinimap } from './useMinimap'
 

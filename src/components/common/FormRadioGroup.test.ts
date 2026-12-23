@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import type { SettingOption } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
-
-import type { SettingOption } from '@comfyorg/settings-core/types'
 
 import FormRadioGroup from './FormRadioGroup.vue'
 

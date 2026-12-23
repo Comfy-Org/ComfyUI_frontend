@@ -1,17 +1,16 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { webSocketFixture } from '@e2e/fixtures/ws'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   cleanupFakeModel,
   loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest, pushAgentEvent } from '@e2e/tests/agent/agentPanelMocks'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
+import { expect, mergeTests } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const test = mergeTests(agentTest, webSocketFixture)
 

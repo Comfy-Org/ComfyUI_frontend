@@ -1,14 +1,14 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
   CANVAS_CLIPBOARD_KEY,
 } from '@/core/graph/clipboard/clipboardStorage'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { app } from '@/scripts/app'
 import {
   createMockCanvasRenderingContext2D,

@@ -1,14 +1,14 @@
+import {
+  Alignment,
+  LinkDirection,
+  hasFlag,
+} from '@comfyorg/graph-model/globalEnums'
 import type {
   HasBoundingRect,
   PointTuple as Point,
   ReadOnlyRect,
   Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import {
-  Alignment,
-  LinkDirection,
-  hasFlag,
-} from '@comfyorg/graph-model/globalEnums'
 
 export function distance(a: Readonly<Point>, b: Readonly<Point>): number {
   return Math.sqrt(

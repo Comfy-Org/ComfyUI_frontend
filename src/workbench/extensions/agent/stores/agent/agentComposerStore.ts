@@ -1,5 +1,7 @@
+import type { AgentInputMethod } from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
+import { v4 as uuidv4 } from 'uuid'
 import {
   computed,
   onScopeDispose,
@@ -8,7 +10,6 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
 import {
@@ -20,15 +21,13 @@ import {
   getAccountStorageSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
-import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-
-import type { AgentInputMethod } from '@comfyorg/telemetry/types'
-
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
-import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import { findLast } from '@/utils/arrayUtil'
+import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type {
   ComposerCaretRequest,
   ComposerInsertionPoint,
@@ -46,9 +45,8 @@ import {
   insertComposerReference,
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
-import { findLast } from '@/utils/arrayUtil'
-import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
+import { createVideoThumbnail } from '@/workbench/extensions/agent/utils/videoThumbnail'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 import { matchesHydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 

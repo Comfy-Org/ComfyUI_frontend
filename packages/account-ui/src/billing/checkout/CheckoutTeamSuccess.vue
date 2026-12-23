@@ -66,19 +66,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-
 import type {
   SubscriptionPreview,
   WorkspaceInvite,
   WorkspaceInviteCommands,
 } from '@comfyorg/account-core/billing'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutInviteForm from './CheckoutInviteForm.vue'
-import CheckoutSuccess from './CheckoutSuccess.vue'
 import type { CheckoutInviteCopy, CheckoutSuccessCopy } from './checkoutCopy'
+import CheckoutInviteForm from './CheckoutInviteForm.vue'
 import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import CheckoutSuccess from './CheckoutSuccess.vue'
 import {
   isValidEmail,
   normalizeEmail,

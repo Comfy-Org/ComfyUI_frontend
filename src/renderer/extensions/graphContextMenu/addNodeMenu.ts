@@ -1,15 +1,14 @@
-import { partition, sortBy } from 'es-toolkit'
-
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { partition, sortBy } from 'es-toolkit'
 
-import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { st, t } from '@/i18n'
 import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
 import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { RankedSearch } from '@/platform/searchRanking/rankedSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 
 import {
   setLegacyMenuFilter,

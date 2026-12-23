@@ -1,5 +1,5 @@
-import { assert, expect, it, onTestFinished, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   CANVAS_CLIPBOARD_ID_KEY,

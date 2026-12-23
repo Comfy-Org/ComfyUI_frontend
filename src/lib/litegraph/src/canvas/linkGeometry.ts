@@ -8,8 +8,8 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
 import {

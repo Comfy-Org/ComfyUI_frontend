@@ -1,12 +1,11 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import type { PlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planCheckoutBanner'
-
 import BillingPlanCheckoutBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanCheckoutBanner.vue'
+import type { PlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planCheckoutBanner'
 
 function renderBanner(banner: PlanCheckoutBanner) {
   return render(BillingPlanCheckoutBanner, {

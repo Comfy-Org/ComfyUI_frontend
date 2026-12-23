@@ -1,9 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { cleanup, render, screen, waitFor } from '@testing-library/vue'
-import { nextTick, ref } from 'vue'
-import type { VNode } from 'vue'
-
 import type {
   BillingOperationReceipt,
   BillingOperationState,
@@ -26,9 +20,13 @@ import {
   parseBillingEntry,
   parseReturnResult,
 } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { cleanup, render, screen, waitFor } from '@testing-library/vue'
+import { nextTick, ref } from 'vue'
+import type { VNode } from 'vue'
 
 import type { OperationNotice } from '@/checkout/operationChannel'
-
 import type { ServedPromotion } from '@/config/checkoutUi'
 import {
   awaitCheckoutUiVariant,

@@ -1,12 +1,12 @@
 import { isHtmlMenuLabel, sanitizeMenuLabelHtml } from '@/base/dom/menuLabel'
 
+import { graphMenuHooks } from './canvas/graphMenuHooks'
+import { litegraph } from './litegraphInstance'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
   IContextMenuValue,
 } from './types/contextMenu'
-import { graphMenuHooks } from './canvas/graphMenuHooks'
-import { litegraph } from './litegraphInstance'
 
 const HOVER_OPEN_DELAY_MS = 150
 

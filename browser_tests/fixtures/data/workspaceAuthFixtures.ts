@@ -1,6 +1,6 @@
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 export const mockWorkspacesRemoteConfig: RemoteConfig = {}
 

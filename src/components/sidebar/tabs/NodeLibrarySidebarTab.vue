@@ -262,8 +262,14 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { storeToRefs } from 'pinia'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { Ref } from 'vue'
 import {
@@ -277,19 +283,17 @@ import {
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
 import type { SearchFilter } from '@/components/common/SearchFilterChip.vue'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
 import TreeExplorerTreeNode from '@/components/common/TreeExplorerTreeNode.vue'
 import NodePreview from '@/components/node/NodePreview.vue'
 import { renderNodePreview } from '@/components/node/renderNodePreview'
 import NodeSearchFilter from '@/components/searchbox/NodeSearchFilter.vue'
-import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
-import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import NodeHelpPage from '@/components/sidebar/tabs/nodeLibrary/NodeHelpPage.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
+import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
-import { useTelemetry } from '@comfyorg/telemetry'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
@@ -299,9 +303,7 @@ import {
   DEFAULT_SORTING_ID,
   nodeOrganizationService,
 } from '@/services/nodeOrganizationService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useNodeHelpStore } from '@/stores/workspace/nodeHelpStore'
@@ -310,8 +312,6 @@ import type {
   SortingStrategyId,
 } from '@/types/nodeOrganizationTypes'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
-import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import NodeBookmarkTreeExplorer from './nodeLibrary/NodeBookmarkTreeExplorer.vue'
 

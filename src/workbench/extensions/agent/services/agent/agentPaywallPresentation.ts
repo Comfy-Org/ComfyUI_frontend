@@ -1,9 +1,9 @@
 import type { SubscriptionTier } from '@comfyorg/ingest-types'
-
 import type {
   AgentPaywallCta,
   AgentPaywallReason,
 } from '@comfyorg/telemetry/types'
+
 import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
 

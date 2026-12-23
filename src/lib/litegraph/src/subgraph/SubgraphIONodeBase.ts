@@ -4,34 +4,40 @@ import type {
   SubgraphInput,
   SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { toSelectableKey } from '@/core/selection/selectionState'
-import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
+import type {
+  Hoverable,
+  CanvasPointerEvent,
+} from '@comfyorg/graph-model/events'
+import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
   DefaultConnectionColors,
   Positionable,
   CanvasColour,
 } from '@comfyorg/graph-model/interfaces'
+import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ExportedSubgraphIONode,
+  Serializable,
+} from '@comfyorg/graph-model/serialisation'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
 import type {
   Bounds,
   PointTuple as Point,
   Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-import type {
-  Hoverable,
-  CanvasPointerEvent,
-} from '@comfyorg/graph-model/events'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot,
-} from '@comfyorg/graph-model/slots'
+
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { snapPoint } from '@/lib/litegraph/src/measure'
 import {
   attachIoNodeLayout,
   nodeGeometryBuffer,
@@ -42,12 +48,6 @@ import {
   setNodeSize,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { snapPoint } from '@/lib/litegraph/src/measure'
-import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
-import type {
-  ExportedSubgraphIONode,
-  Serializable,
-} from '@comfyorg/graph-model/serialisation'
 
 import type { EmptySubgraphInput } from './EmptySubgraphInput'
 import type { EmptySubgraphOutput } from './EmptySubgraphOutput'

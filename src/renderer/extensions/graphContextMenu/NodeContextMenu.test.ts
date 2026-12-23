@@ -1,30 +1,30 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  showGraphMenuItems,
-  showNodeOptions,
-  toggleNodeOptions,
-} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { setBackendNodeText } from '@/i18n'
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { setBackendNodeText } from '@/i18n'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  showGraphMenuItems,
+  showNodeOptions,
+  toggleNodeOptions,
+} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import NodeContextMenu from './NodeContextMenu.vue'
 

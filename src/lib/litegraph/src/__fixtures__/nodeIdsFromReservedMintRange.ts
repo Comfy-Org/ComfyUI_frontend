@@ -1,8 +1,9 @@
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
 const OBSERVED_HIGH_RANGE_LAST_NODE_ID = 4_462_758_126_524_329
 const MINT_SUCCESSOR_RESERVED_TO_FORCE_COLLISION =

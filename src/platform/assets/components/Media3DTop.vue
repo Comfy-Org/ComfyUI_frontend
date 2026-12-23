@@ -21,10 +21,10 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { useIntersectionObserver } from '@vueuse/core'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import type { AssetMeta } from '@comfyorg/assets-core/media'
 import {
   findServerPreviewUrl,
   isAssetPreviewSupported,

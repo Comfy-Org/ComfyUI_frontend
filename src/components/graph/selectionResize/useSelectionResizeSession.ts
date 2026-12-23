@@ -1,7 +1,3 @@
-import { tryOnScopeDispose } from '@vueuse/core'
-import { noop } from 'es-toolkit'
-import { computed, shallowRef, watch } from 'vue'
-
 import { placeBox } from '@comfyorg/graph-model/arrange/arrange'
 import type { Placement } from '@comfyorg/graph-model/arrange/arrange'
 import { selectionResizer } from '@comfyorg/graph-model/arrange/selectionResize'
@@ -14,6 +10,10 @@ import type {
   Point2D,
   Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { tryOnScopeDispose } from '@vueuse/core'
+import { noop } from 'es-toolkit'
+import { computed, shallowRef, watch } from 'vue'
+
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { isResizable, nodeBox } from '@/lib/litegraph/src/utils/arrange'

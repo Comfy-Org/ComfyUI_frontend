@@ -1,8 +1,8 @@
-import { parseUrl } from '@/utils/urlSafety'
 import {
   configValueOrDefault,
   useRemoteConfigStore,
 } from '@/platform/remoteConfig/remoteConfigStore'
+import { parseUrl } from '@/utils/urlSafety'
 
 const PROD_API_BASE_URL = 'https://api.comfy.org'
 const STAGING_API_BASE_URL = 'https://stagingapi.comfy.org'

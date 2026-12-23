@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'vitest'
-
 import { toLinkId } from '@comfyorg/graph-model/linkId'
-
-import { normalizeConfiguredTopology } from './linkDeduplication'
 import type {
   ExportedSubgraph,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { describe, expect, it } from 'vitest'
+
+import { normalizeConfiguredTopology } from './linkDeduplication'
 
 type Graph = SerialisableGraph & Partial<ExportedSubgraph>
 type Mode = 'replace' | 'remove'

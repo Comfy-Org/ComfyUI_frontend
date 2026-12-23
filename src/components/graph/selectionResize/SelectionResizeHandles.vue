@@ -32,12 +32,12 @@
 </template>
 
 <script setup lang="ts">
+import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selectionResize'
 import { cn } from '@comfyorg/tailwind-utils'
 import { isEqual } from 'es-toolkit'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selectionResize'
 import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
 import {

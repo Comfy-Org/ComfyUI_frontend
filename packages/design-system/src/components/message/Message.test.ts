@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import Message from '@comfyorg/design-system/message/Message'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import Message from '@comfyorg/design-system/message/Message'
 
 describe('Message', () => {
   it.for(['error', 'warning', 'info'] as const)(

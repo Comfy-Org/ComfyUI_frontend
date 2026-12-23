@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
 
+import type {
+  JobDetail,
+  RawJobListItem,
+} from '@comfyorg/api-client/jobs/jobTypes'
 import { assetsStartupFixture } from '@e2e/fixtures/assetsStartupFixture'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   PM_1150_JOB_ID,
   pm1150Job,
@@ -18,11 +21,8 @@ import {
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
-import type {
-  JobDetail,
-  RawJobListItem,
-} from '@comfyorg/api-client/jobs/jobTypes'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const test = mergeTests(
   comfyPageFixture,

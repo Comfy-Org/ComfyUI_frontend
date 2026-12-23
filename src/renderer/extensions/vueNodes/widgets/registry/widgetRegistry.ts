@@ -1,6 +1,6 @@
+import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
-import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
 
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 
