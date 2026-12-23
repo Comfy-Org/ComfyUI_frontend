@@ -33,7 +33,7 @@ import { addBreadcrumb } from '@sentry/vue'
 import axios from 'axios'
 import { trimEnd } from 'es-toolkit'
 import { get } from 'es-toolkit/compat'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { combineAbortSignals, createTimeoutSignal } from './abortSignal'
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
@@ -66,6 +66,7 @@ import type {
   ProgressWsMessage,
   StatusWsMessage,
   StatusWsMessageStatus,
+  TaskOutput,
 } from './executionTypes'
 import { getFetchRouteTemplate } from './fetchRouteTemplate'
 import { retryingSend } from './fetchWithRetry'
@@ -75,6 +76,7 @@ import {
   fetchJobAssets,
   fetchHeldJobs,
   fetchJobDetail,
+  fetchJobOutputDescriptors,
   fetchQueue,
 } from './jobs/fetchJobs'
 import type {
@@ -1869,6 +1871,58 @@ export class ComfyApi extends EventTarget {
     } catch {
       return undefined
     }
+  }
+
+  private waitForServerFeatureFlags(signal?: AbortSignal): Promise<void> {
+    if (this.serverFeatureFlagsSettled.value || signal?.aborted) {
+      return Promise.resolve()
+    }
+    return new Promise((resolve) => {
+      const finish = () => {
+        stop()
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', finish)
+        resolve()
+      }
+      const stop = watch(this.serverFeatureFlagsSettled, (settled) => {
+        if (settled) finish()
+      })
+      const timer = setTimeout(finish, SERVER_FEATURE_FLAGS_TIMEOUT_MS)
+      signal?.addEventListener('abort', finish, { once: true })
+    })
+  }
+
+  async getJobOutputDescriptors(
+    jobId: string,
+    signal?: AbortSignal,
+    revision?: string,
+  ): Promise<TaskOutput | undefined> {
+    if (
+      !this.ports.isCloud &&
+      !revision &&
+      this.socket &&
+      !this.serverFeatureFlagsSettled.value
+    ) {
+      await this.waitForServerFeatureFlags(signal)
+    }
+    if (signal?.aborted) return undefined
+    if (
+      !this.ports.isCloud &&
+      (revision || this.getServerFeature('job_output_descriptors') === true)
+    ) {
+      return fetchJobOutputDescriptors(
+        this.fetchApi.bind(this),
+        jobId,
+        signal,
+        revision,
+      )
+    }
+    const detail = this.ports.isCloud
+      ? await this.getJobDetail(jobId, signal)
+      : await fetchJobDetail(this.fetchApi.bind(this), jobId, signal, {
+          throwOnError: true,
+        })
+    return detail?.outputs
   }
 
   /**
