@@ -1,12 +1,13 @@
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { GraphDiagnostics } from '@/platform/execution/diagnostics/graphDiagnostics'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { locatorIdFromState } from '@/utils/graphTraversalUtil'
 
 function hasNodeErrorIn(
   diagnostics: GraphDiagnostics,
   state: NodeState,
-  node: LGraphNode | null
+  node: LGraphNode | null,
 ): boolean {
   const locatorId = locatorIdFromState(state, diagnostics.rootGraphId)
   const hasNodeScopedError =
@@ -29,7 +30,7 @@ function hasNodeErrorIn(
 export function nodeHasError(
   state: NodeState,
   diagnostics: GraphDiagnostics | null,
-  node: LGraphNode | null
+  node: LGraphNode | null,
 ): boolean {
   return !!diagnostics && hasNodeErrorIn(diagnostics, state, node)
 }
@@ -39,7 +40,7 @@ export type NodeErrorSeverity = 'none' | 'warning' | 'missing' | 'error'
 export function getNodeErrorSeverity(
   state: NodeState,
   diagnostics: GraphDiagnostics | null,
-  node: LGraphNode | null
+  node: LGraphNode | null,
 ): NodeErrorSeverity {
   if (!diagnostics) return 'none'
   const locator = locatorIdFromState(state, diagnostics.rootGraphId)

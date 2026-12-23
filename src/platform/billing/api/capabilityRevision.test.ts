@@ -1,14 +1,14 @@
 import type {
   AxiosInstance,
   AxiosResponse,
-  InternalAxiosRequestConfig
+  InternalAxiosRequestConfig,
 } from 'axios'
 import axios, { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   attachCapabilityRevisionInterceptor,
-  onCapabilityRevision
+  onCapabilityRevision,
 } from '@/platform/remote/ingest/capabilityRevision'
 
 const unsubscribes: Array<() => void> = []
@@ -21,7 +21,7 @@ function subscribe() {
 
 function clientRespondingWith(
   status: number,
-  headers: Record<string, string>
+  headers: Record<string, string>,
 ): AxiosInstance {
   const client = axios.create()
   client.defaults.adapter = (config: InternalAxiosRequestConfig) => {
@@ -30,7 +30,7 @@ function clientRespondingWith(
       status,
       statusText: '',
       headers: new AxiosHeaders(headers),
-      config
+      config,
     }
     return status >= 400
       ? Promise.reject(
@@ -39,8 +39,8 @@ function clientRespondingWith(
             'ERR_BAD_REQUEST',
             config,
             {},
-            response
-          )
+            response,
+          ),
         )
       : Promise.resolve(response)
   }
@@ -57,7 +57,7 @@ describe('capabilityRevision', () => {
     const listener = subscribe()
 
     await clientRespondingWith(200, { 'X-Capability-Revision': '42' }).post(
-      '/api/billing/subscribe'
+      '/api/billing/subscribe',
     )
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(42)
@@ -68,8 +68,8 @@ describe('capabilityRevision', () => {
 
     await expect(
       clientRespondingWith(402, { 'X-Capability-Revision': '43' }).post(
-        '/api/billing/subscribe'
-      )
+        '/api/billing/subscribe',
+      ),
     ).rejects.toBeInstanceOf(AxiosError)
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(43)
@@ -81,18 +81,18 @@ describe('capabilityRevision', () => {
       const listener = subscribe()
 
       await clientRespondingWith(200, {
-        'X-Capability-Revision': '11'
+        'X-Capability-Revision': '11',
       }).request({ method, url: '/api/workspaces/workspace-1' })
 
       expect(listener).toHaveBeenCalledExactlyOnceWith(11)
-    }
+    },
   )
 
   it('publishes nothing for a read that reports its own revision', async () => {
     const listener = subscribe()
 
     await clientRespondingWith(200, { 'X-Capability-Revision': '44' }).get(
-      '/api/billing/capabilities'
+      '/api/billing/capabilities',
     )
 
     expect(listener).not.toHaveBeenCalled()
@@ -102,7 +102,7 @@ describe('capabilityRevision', () => {
     const listener = subscribe()
 
     await clientRespondingWith(200, { 'x-capability-revision': '7' }).post(
-      '/api/billing/topup'
+      '/api/billing/topup',
     )
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(7)
@@ -124,7 +124,7 @@ describe('capabilityRevision', () => {
     attachCapabilityRevisionInterceptor(client)
 
     await expect(client.post('/api/billing/subscribe')).rejects.toBeInstanceOf(
-      AxiosError
+      AxiosError,
     )
 
     expect(listener).not.toHaveBeenCalled()
@@ -136,11 +136,11 @@ describe('capabilityRevision', () => {
       const listener = subscribe()
 
       await clientRespondingWith(200, {
-        'X-Capability-Revision': value
+        'X-Capability-Revision': value,
       }).post('/api/billing/subscribe')
 
       expect(listener).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('stops publishing to a listener once it unsubscribes', async () => {
@@ -148,7 +148,7 @@ describe('capabilityRevision', () => {
     onCapabilityRevision(listener)()
 
     await clientRespondingWith(200, { 'X-Capability-Revision': '9' }).post(
-      '/api/billing/subscribe'
+      '/api/billing/subscribe',
     )
 
     expect(listener).not.toHaveBeenCalled()

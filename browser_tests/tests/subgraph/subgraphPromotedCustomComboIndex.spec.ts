@@ -1,8 +1,7 @@
+import type { PromptResponse } from '@comfyorg/api-client/types'
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { Request } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import type { PromptResponse } from '@comfyorg/api-client/types'
 
 // Repro fixture for https://github.com/Comfy-Org/ComfyUI/issues/15060 (FE-1456):
 // a Custom Combo node's `choice` widget promoted through a subgraph boundary,
@@ -18,7 +17,7 @@ test.describe(
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('serializes INDEX from the promoted choice widget into the queued prompt', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -28,7 +27,7 @@ test.describe(
       await comfyPage.vueNodes.selectComboOption(
         SUBGRAPH_NODE_TITLE,
         'choice',
-        'four'
+        'four',
       )
 
       let queuedRequest: Request | undefined
@@ -36,12 +35,12 @@ test.describe(
         queuedRequest = route.request()
         const promptResponse: PromptResponse = {
           prompt_id: '1',
-          node_errors: {}
+          node_errors: {},
         }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(promptResponse)
+          body: JSON.stringify(promptResponse),
         })
       })
 
@@ -56,5 +55,5 @@ test.describe(
       // "four" is index 3 of ["one", "two", "three", "four"].
       expect(promptInputs.index).toBe(3)
     })
-  }
+  },
 )

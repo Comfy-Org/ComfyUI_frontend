@@ -23,12 +23,15 @@
       :slot-key
       class="w-3 translate-x-1/2"
       :slot-data
+      :connected
       @pointerdown="onPointerDown"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -39,8 +42,6 @@ import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useN
 import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
@@ -60,7 +61,7 @@ const hasNoLabel = computed(
   () =>
     !props.slotData.label &&
     !props.slotData.localized_name &&
-    props.slotData.name === ''
+    props.slotData.name === '',
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 // Error boundary implementation
@@ -70,19 +71,19 @@ const { toastErrorHandler } = useErrorHandling()
 
 const { getOutputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
 const tooltipText = computed(() =>
-  getOutputSlotTooltip(props.slotData, props.index)
+  getOutputSlotTooltip(props.slotData, props.index),
 )
 
 const { onContextMenu } = useSlotContextMenu({
   nodeId: props.nodeId,
   index: props.index,
-  direction: 'output'
+  direction: 'output',
 })
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 
 onErrorCaptured((error) => {
@@ -94,7 +95,7 @@ onErrorCaptured((error) => {
 
 const { state: dragState } = useSlotLinkDragUIState()
 const slotKey = computed(() =>
-  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined
+  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined,
 )
 const shouldDim = computed(() => {
   if (!dragState.active) return false
@@ -109,14 +110,14 @@ const slotWrapperClass = computed(() =>
     {
       'lg-slot--connected': props.connected,
       'lg-slot--compatible': props.compatible,
-      'opacity-40': shouldDim.value
-    }
-  )
+      'opacity-40': shouldDim.value,
+    },
+  ),
 )
 
 const { onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 </script>

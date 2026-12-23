@@ -15,7 +15,7 @@ expectTypeOf<Portal['url']>().toEqualTypeOf<string>()
 describe('payment portal contract', () => {
   it('accepts a response carrying only the portal url', () => {
     expect(zPaymentPortalResponse.safeParse(portalResponse())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
@@ -25,10 +25,10 @@ describe('payment portal contract', () => {
 
   it('validates the url no further than a string, so the command checks the scheme itself', () => {
     expect(
-      zPaymentPortalResponse.safeParse(portalResponse({ url: 'http://host' }))
+      zPaymentPortalResponse.safeParse(portalResponse({ url: 'http://host' })),
     ).toMatchObject({ success: true })
     expect(
-      zPaymentPortalResponse.safeParse(portalResponse({ url: 'not-a-url' }))
+      zPaymentPortalResponse.safeParse(portalResponse({ url: 'not-a-url' })),
     ).toMatchObject({ success: true })
   })
 })

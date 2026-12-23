@@ -1,3 +1,4 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { watch } from 'vue'
 import type { Ref } from 'vue'
 
@@ -7,7 +8,6 @@ import { getMinimapExecutionStates } from '@/renderer/extensions/minimap/data/mi
 import type { MinimapChange } from '@/renderer/extensions/minimap/types'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 function quantize(value: number): number {
   return Number.isFinite(value) ? Math.round(value * 8) : 0
@@ -18,7 +18,7 @@ function readGraphState(graph: LGraph) {
   const nodes: [number, boolean, string, string][] = []
   const executionStates = getMinimapExecutionStates(
     useExecutionStore().nodeLocationProgressStates,
-    graph.isRootGraph ? null : graph.id
+    graph.isRootGraph ? null : graph.id,
   )
 
   for (const node of graph._nodes) {
@@ -29,13 +29,13 @@ function readGraphState(graph: LGraph) {
       quantize(x),
       quantize(y),
       quantize(width),
-      quantize(height)
+      quantize(height),
     ])
     nodes.push([
       node.mode,
       !!node.has_errors,
       node.bgcolor ?? '',
-      executionStates.get(node.id) ?? ''
+      executionStates.get(node.id) ?? '',
     ])
   }
 
@@ -44,7 +44,7 @@ function readGraphState(graph: LGraph) {
     quantize(group.pos[1]),
     quantize(group.size[0]),
     quantize(group.size[1]),
-    group.color ?? ''
+    group.color ?? '',
   ])
 
   const scope = graphScopeOf(graph)
@@ -59,7 +59,7 @@ function readGraphState(graph: LGraph) {
       link.originNodeId,
       link.originSlot,
       link.targetNodeId,
-      link.targetSlot
+      link.targetSlot,
     ])
   }
 
@@ -68,7 +68,7 @@ function readGraphState(graph: LGraph) {
     picture: JSON.stringify([nodes, groups, links]),
     nodeGeometryVersion: layoutStore.nodeGeometryVersion,
     rootGraphId: scope.rootGraphId,
-    owningGraphId: scope.owningGraphId
+    owningGraphId: scope.owningGraphId,
   }
 }
 
@@ -106,7 +106,7 @@ export function useMinimapGraph(graph: Readonly<Ref<LGraph | undefined>>) {
         return current.picture !== previous.picture ? 'picture' : 'none'
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { checkForChanges: (): MinimapChange => checkForChanges() }

@@ -21,7 +21,7 @@ export {
   mapLiveWidgetsById,
   migrateWidgetsValues,
   resolveComboValues,
-  resolveNodeWidget
+  resolveNodeWidget,
 } from '@/utils/litegraphUtil'
 
 export const resolveNode = vi.fn<typeof realResolveNode>(() => undefined)

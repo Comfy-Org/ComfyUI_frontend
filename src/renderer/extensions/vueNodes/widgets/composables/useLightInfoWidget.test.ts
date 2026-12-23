@@ -1,6 +1,6 @@
+import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
 import { describe, expect, it } from 'vitest'
 
-import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { useLightInfoWidget } from './useLightInfoWidget'
@@ -10,7 +10,7 @@ function addEditorWidget(defaultValue: unknown) {
   const widget = useLightInfoWidget()(node, {
     type: 'LIGHT_INFO_PREVIEW',
     name: 'editor_state',
-    default: defaultValue
+    default: defaultValue,
   })
   return { node, widget }
 }
@@ -34,8 +34,8 @@ describe('useLightInfoWidget', () => {
     { source: 'an empty default', defaultValue: [] },
     {
       source: 'only invalid entries',
-      defaultValue: [{ type: 'laser' }, 'junk']
-    }
+      defaultValue: [{ type: 'laser' }, 'junk'],
+    },
   ])('seeds an empty light list from $source', ({ defaultValue }) => {
     const { widget } = addEditorWidget(defaultValue)
 

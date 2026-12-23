@@ -21,7 +21,7 @@ function createSharedGL(): SharedGL | undefined {
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: false,
-    preserveDrawingBuffer: true
+    preserveDrawingBuffer: true,
   })
   if (!gl) return undefined
 
@@ -53,6 +53,6 @@ export function acquireSharedGL(): SharedGLHandle | undefined {
       if (entry.refs > 0) return
       if (current === entry) current = undefined
       loseContext(entry.gl)
-    }
+    },
   }
 }

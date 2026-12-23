@@ -1,7 +1,6 @@
-import type { BrowserContext, WebSocketRoute } from '@playwright/test'
-
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { BrowserContext, WebSocketRoute } from '@playwright/test'
 
 /**
  * The connections the page opens on one routed socket URL, in order. A
@@ -16,7 +15,7 @@ interface WebSocketTracker {
 async function trackWebSocket(
   context: BrowserContext,
   url: RegExp,
-  { connectToServer }: { connectToServer: boolean }
+  { connectToServer }: { connectToServer: boolean },
 ): Promise<WebSocketTracker> {
   let current: WebSocketRoute | undefined
   const waiters = new Set<(ws: WebSocketRoute) => void>()
@@ -41,7 +40,7 @@ async function trackWebSocket(
   return {
     current: () => current,
     waitForNext: () =>
-      new Promise<WebSocketRoute>((resolve) => waiters.add(resolve))
+      new Promise<WebSocketRoute>((resolve) => waiters.add(resolve)),
   }
 }
 
@@ -64,21 +63,21 @@ export const webSocketFixture = base.extend<{
     async ({ context, connectWebSocketToServer }, use) => {
       await use(
         await trackWebSocket(context, /\/ws/, {
-          connectToServer: connectWebSocketToServer
-        })
+          connectToServer: connectWebSocketToServer,
+        }),
       )
     },
-    { auto: true }
+    { auto: true },
   ],
   agentSocketTracker: [
     async ({ context }, use) => {
       await use(
         await trackWebSocket(context, AGENT_SOCKET_URL, {
-          connectToServer: false
-        })
+          connectToServer: false,
+        }),
       )
     },
-    { auto: true }
+    { auto: true },
   ],
   getWebSocket: async ({ webSocketTracker }, use) => {
     await use(() => currentOrNext(webSocketTracker))
@@ -95,5 +94,5 @@ export const webSocketFixture = base.extend<{
   },
   nextAgentSocket: async ({ agentSocketTracker }, use) => {
     await use(() => agentSocketTracker.waitForNext())
-  }
+  },
 })

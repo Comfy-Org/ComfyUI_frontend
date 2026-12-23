@@ -24,25 +24,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import FormItem from '@/components/common/FormItem.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { st } from '@/i18n'
-import {
-  ASK_BEFORE_CLOUD_CHECK,
-  saveAskBeforeCloudCheck
-} from '@/platform/openOnCloud/cloudCheckConsent'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   SettingOption,
   SettingParams,
-  Settings
+  Settings,
 } from '@comfyorg/settings-core/types'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import FormItem from '@/components/common/FormItem.vue'
+import { st } from '@/i18n'
+import {
+  ASK_BEFORE_CLOUD_CHECK,
+  saveAskBeforeCloudCheck,
+} from '@/platform/openOnCloud/cloudCheckConsent'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 const props = defineProps<{
@@ -54,7 +54,7 @@ const { t } = useI18n()
 function translateOptions(
   options:
     | (SettingOption | string)[]
-    | ((value: unknown) => (SettingOption | string)[])
+    | ((value: unknown) => (SettingOption | string)[]),
 ) {
   if (typeof options === 'function') {
     return translateOptions(options(settingValue.value))
@@ -67,9 +67,9 @@ function translateOptions(
     return {
       text: t(
         `settings.${normalizeI18nKey(props.setting.id)}.options.${normalizeI18nKey(optionLabel)}`,
-        optionLabel
+        optionLabel,
       ),
-      value: optionValue
+      value: optionValue,
     }
   })
 }
@@ -84,7 +84,7 @@ const formItem = computed(() => {
       : undefined,
     options: props.setting.options
       ? translateOptions(props.setting.options)
-      : undefined
+      : undefined,
   }
 })
 
@@ -97,7 +97,7 @@ async function updateSettingValue(newValue: unknown) {
   }
   await settingStore.set(
     props.setting.id,
-    newValue as Settings[typeof props.setting.id]
+    newValue as Settings[typeof props.setting.id],
   )
 }
 </script>

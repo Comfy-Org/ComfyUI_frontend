@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
-import type { Locator } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Position } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Locator } from '@playwright/test'
 
 test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   const getHeaderPos = async (
     comfyPage: ComfyPage,
-    title: string
+    title: string,
   ): Promise<{ x: number; y: number }> => {
     const box = await comfyPage.vueNodes
       .getNodeByTitle(title)
@@ -35,7 +35,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
 
   const deltaBetween = (before: Position, after: Position) => ({
     x: after.x - before.x,
-    y: after.y - before.y
+    y: after.y - before.y,
   })
 
   const expectSameDelta = (a: Position, b: Position, tol = 2) => {
@@ -48,11 +48,11 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     if (!box) throw new Error('Tab button has no bounding box')
     const start = {
       x: box.x + box.width / 2,
-      y: box.y + box.height * 0.75
+      y: box.y + box.height * 0.75,
     }
     await comfyPage.canvasOps.dragAndDrop(start, {
       x: start.x + 120,
-      y: start.y + 80
+      y: start.y + 80,
     })
   }
 
@@ -65,7 +65,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   const moveAdvancedButtonRightEdgePastCanvas = async (
     comfyPage: ComfyPage,
     button: Locator,
-    overflow: number
+    overflow: number,
   ) => {
     const box = await button.boundingBox()
     const canvasBox = await comfyPage.canvas.boundingBox()
@@ -80,14 +80,14 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
         canvas.ds.offset[0] += deltaX / scale
         canvas.setDirty(true, true)
       },
-      { deltaX, scale }
+      { deltaX, scale },
     )
     await comfyPage.idleFrames(2)
   }
 
   test('should allow moving nodes by dragging', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     const initialHeaderPos = await getLoadCheckpointHeaderPos(comfyPage)
     const node = await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
@@ -98,7 +98,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   })
 
   test('should move node when pointer moves beyond drag threshold', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const headerPos = await getLoadCheckpointHeaderPos(comfyPage)
 
@@ -106,7 +106,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     await comfyPage.page.mouse.move(headerPos.x, headerPos.y)
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(headerPos.x + 50, headerPos.y + 50, {
-      steps: 20
+      steps: 20,
     })
     await comfyPage.page.mouse.up()
     await comfyPage.nextFrame()
@@ -116,19 +116,19 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   })
 
   test('should not toggle advanced inputs when dragging by the Advanced button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'Comfy.Node.AlwaysShowAdvancedWidgets',
-      false
+      false,
     )
     await comfyPage.nodeOps.addNode(
       'ModelSamplingFlux',
       {},
       {
         x: 500,
-        y: 200
-      }
+        y: 200,
+      },
     )
 
     const node = comfyPage.vueNodes.getNodeByTitle('ModelSamplingFlux')
@@ -158,15 +158,15 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Node.AlwaysShowAdvancedWidgets',
-        false
+        false,
       )
       await comfyPage.nodeOps.addNode(
         'ModelSamplingFlux',
         {},
         {
           x: 500,
-          y: 200
-        }
+          y: 200,
+        },
       )
 
       const node = comfyPage.vueNodes.getNodeByTitle('ModelSamplingFlux')
@@ -176,7 +176,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await moveAdvancedButtonRightEdgePastCanvas(
         comfyPage,
         showButton,
-        advancedButtonOverflowPx
+        advancedButtonOverflowPx,
       )
 
       const buttonBox = await showButton.boundingBox()
@@ -188,28 +188,28 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       const buttonRight = buttonBox.x + buttonBox.width
       expect(
         buttonRight,
-        'Advanced button should extend past the canvas right edge'
+        'Advanced button should extend past the canvas right edge',
       ).toBeGreaterThan(canvasRight)
 
       const holdPoint = {
         x: canvasRight - holdPointCanvasInsetPx,
-        y: buttonBox.y + buttonBox.height / 2
+        y: buttonBox.y + buttonBox.height / 2,
       }
       expect(
         holdPoint.x,
-        'Hold point should stay inside the visible part of the Advanced button'
+        'Hold point should stay inside the visible part of the Advanced button',
       ).toBeGreaterThanOrEqual(buttonBox.x)
       expect(
         holdPoint.x,
-        'Hold point should stay inside the visible canvas'
+        'Hold point should stay inside the visible canvas',
       ).toBeLessThanOrEqual(canvasRight)
       expect(
         holdPoint.y,
-        'Hold point should stay inside the Advanced button height'
+        'Hold point should stay inside the Advanced button height',
       ).toBeGreaterThanOrEqual(buttonBox.y)
       expect(
         holdPoint.y,
-        'Hold point should stay inside the Advanced button height'
+        'Hold point should stay inside the Advanced button height',
       ).toBeLessThanOrEqual(buttonBox.y + buttonBox.height)
 
       const beforeOffset = await comfyPage.canvasOps.getOffset()
@@ -225,11 +225,11 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       const afterOffset = await comfyPage.canvasOps.getOffset()
       expect(afterOffset[0]).toBeCloseTo(beforeOffset[0], 3)
       expect(afterOffset[1]).toBeCloseTo(beforeOffset[1], 3)
-    }
+    },
   )
 
   test('should not enter subgraph when dragging by the Enter Subgraph button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -238,7 +238,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
 
     await dragFromTabButton(
       comfyPage,
-      comfyPage.vueNodes.getSubgraphEnterButton('2')
+      comfyPage.vueNodes.getSubgraphEnterButton('2'),
     )
 
     expect(await comfyPage.subgraph.isInSubgraph()).toBe(false)
@@ -248,7 +248,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
   })
 
   test('should move all selected nodes together when dragging one with Meta held', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const checkpointBefore = await getHeaderPos(comfyPage, 'Load Checkpoint')
     const ksamplerBefore = await getHeaderPos(comfyPage, 'KSampler')
@@ -279,7 +279,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.mouse.down()
       await comfyPage.nextFrame()
       await comfyPage.page.mouse.move(headerPos.x + dx, headerPos.y + dy, {
-        steps: 20
+        steps: 20,
       })
       await comfyPage.page.mouse.up()
       await comfyPage.nextFrame()
@@ -326,8 +326,8 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.mouse.move(400, 400, { steps: 20 })
       await ksampler.header.evaluate((node) =>
         node.dispatchEvent(
-          new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })
-        )
+          new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }),
+        ),
       )
     })
 
@@ -340,7 +340,7 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
 
   test('dragging a node moves all selected items', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     const samplerLocator = comfyPage.vueNodes.getNodeByTitle('KSampler')
     const ksampler = new VueNodeFixture(samplerLocator)
@@ -416,10 +416,10 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await comfyPage.canvasOps.panWithTouch(
         {
           x: 64,
-          y: 64
+          y: 64,
         },
         nodeHeaderPos,
-        10
+        10,
       )
 
       await expect
@@ -428,6 +428,6 @@ test.describe('Vue Node Moving', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => getHeaderPos(comfyPage, 'Save Image').then((p) => p.y))
         .toBeCloseTo(nodeHeaderPos.y + 64, 0)
-    }
+    },
   )
 })

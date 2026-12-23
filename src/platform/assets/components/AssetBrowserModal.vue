@@ -112,19 +112,20 @@
 </template>
 
 <script setup lang="ts">
-import {
-  MODEL_SEARCH_ROW_KEYS,
-  modelSearchAgentContext
-} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { getPrimaryCategoryTag } from '@comfyorg/assets-core/metadata'
+import Button from '@comfyorg/design-system/button/Button'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import Button from '@comfyorg/design-system/button/Button'
-import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
-import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext,
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import AssetFilterBar from '@/platform/assets/components/AssetFilterBar.vue'
 import AssetGrid from '@/platform/assets/components/AssetGrid.vue'
@@ -133,12 +134,11 @@ import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBro
 import { useAssetBrowser } from '@/platform/assets/composables/useAssetBrowser'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
-import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
-import { getPrimaryCategoryTag } from '@comfyorg/assets-core/metadata'
-import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
+import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
@@ -162,17 +162,17 @@ const cacheKey = computed(() => {
 })
 
 const fetchedAssets = computed(
-  () => props.overrideAssets ?? assetStore.getAssets(cacheKey.value)
+  () => props.overrideAssets ?? assetStore.getAssets(cacheKey.value),
 )
 
 const loadError = computed(() =>
-  props.overrideAssets ? undefined : assetStore.getError(cacheKey.value)
+  props.overrideAssets ? undefined : assetStore.getError(cacheKey.value),
 )
 
 const isStoreLoading = computed(() => assetStore.isModelLoading(cacheKey.value))
 
 const isLoading = computed(
-  () => isStoreLoading.value && fetchedAssets.value.length === 0
+  () => isStoreLoading.value && fetchedAssets.value.length === 0,
 )
 
 async function refreshAssets(): Promise<void> {
@@ -200,14 +200,14 @@ const {
   categoryFilteredAssets,
   filteredAssets,
   isImportedSelected,
-  updateFilters
+  updateFilters,
 } = useAssetBrowser(fetchedAssets)
 
 const focusedAssetId = ref<string | null>(null)
 const focusedAsset = computed(
   () =>
     filteredAssets.value.find((asset) => asset.id === focusedAssetId.value) ??
-    null
+    null,
 )
 const isRightPanelOpen = ref(false)
 
@@ -262,7 +262,7 @@ const shouldShowLeftPanel = computed(() => {
 const showOwnershipFilter = computed(
   () =>
     !shouldShowLeftPanel.value ||
-    (selectedNavItem.value !== 'all' && selectedNavItem.value !== 'imported')
+    (selectedNavItem.value !== 'all' && selectedNavItem.value !== 'imported'),
 )
 
 const emptyMessage = computed(() => {
@@ -284,7 +284,7 @@ function handleClose() {
 
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
-  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : '',
 )
 
 function askAgentAboutSearch() {
@@ -294,8 +294,8 @@ function askAgentAboutSearch() {
   void askAgentPort.askAgentAboutIssues(
     modelSearchAgentContext(query, {
       folder: activeCategoryTag.value,
-      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined
-    })
+      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined,
+    }),
   )
 }
 

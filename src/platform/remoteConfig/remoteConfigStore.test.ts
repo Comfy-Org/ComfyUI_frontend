@@ -20,7 +20,7 @@ describe('useRemoteConfigStore', () => {
       const store = useRemoteConfigStore()
       store.acceptConfig(
         { assets: false, 'agent-in-app-experience': true },
-        true
+        true,
       )
 
       store.failLoad(true, { reason: 'http', status })
@@ -28,24 +28,24 @@ describe('useRemoteConfigStore', () => {
       expect(store.config).toEqual({ assets: false })
       expect(store.agentGrant).toBeUndefined()
       expect(store.errorStatus).toBe(status)
-    }
+    },
   )
 
   it.for([
     {
       name: 'unloaded',
       act: (store: RemoteConfigStore) => store.invalidate(),
-      loaded: false
+      loaded: false,
     },
     {
       name: 'anonymous',
       act: (store: RemoteConfigStore) => store.acceptConfig({}, false),
-      loaded: false
+      loaded: false,
     },
     {
       name: 'authenticated',
       act: (store: RemoteConfigStore) => store.acceptConfig({}, true),
-      loaded: true
+      loaded: true,
     },
     {
       name: 'authenticated then reloading',
@@ -53,7 +53,7 @@ describe('useRemoteConfigStore', () => {
         store.acceptConfig({}, true)
         store.beginAuthenticatedLoad()
       },
-      loaded: false
+      loaded: false,
     },
     {
       name: 'authenticated then an anonymous read failed',
@@ -61,7 +61,7 @@ describe('useRemoteConfigStore', () => {
         store.acceptConfig({}, true)
         store.failLoad(false)
       },
-      loaded: true
+      loaded: true,
     },
     {
       name: 'authenticated then an authenticated read failed',
@@ -69,8 +69,8 @@ describe('useRemoteConfigStore', () => {
         store.acceptConfig({}, true)
         store.failLoad(true)
       },
-      loaded: false
-    }
+      loaded: false,
+    },
   ])('isAuthenticatedConfigLoaded is $loaded when $name', ({ act, loaded }) => {
     const store = useRemoteConfigStore()
 

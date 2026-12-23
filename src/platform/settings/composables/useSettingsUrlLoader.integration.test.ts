@@ -18,13 +18,13 @@ vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 function createAppLikeRouter(): Router {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
   })
   installPreservedQueryTracker(router, [
     {
       namespace: PRESERVED_QUERY_NAMESPACES.SETTINGS,
-      keys: ['settings']
-    }
+      keys: ['settings'],
+    },
   ])
   return router
 }
@@ -36,9 +36,9 @@ function mountSettingsUrlLoader() {
       setup() {
         result = useSettingsUrlLoader()
         return () => null
-      }
+      },
     },
-    { global: { plugins: [testRouter] } }
+    { global: { plugins: [testRouter] } },
   )
 
   if (!result) throw new Error('Failed to mount settings URL loader')
@@ -59,10 +59,10 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
     await loadSettingsFromUrl()
 
     expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(
-      'workspace'
+      'workspace',
     )
     await vi.waitFor(() =>
-      expect(testRouter.currentRoute.value.fullPath).toBe('/?keep=1')
+      expect(testRouter.currentRoute.value.fullPath).toBe('/?keep=1'),
     )
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
@@ -70,7 +70,7 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
   it('restores the deep link through a login redirect that drops the query', async () => {
     await testRouter.push('/?settings=plan-credits')
     expect(sessionStorage.getItem(STORAGE_KEY)).toBe(
-      JSON.stringify({ settings: 'plan-credits' })
+      JSON.stringify({ settings: 'plan-credits' }),
     )
 
     await testRouter.push('/cloud/login')
@@ -80,10 +80,10 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
     await loadSettingsFromUrl()
 
     expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(
-      'workspace'
+      'workspace',
     )
     await vi.waitFor(() =>
-      expect(testRouter.currentRoute.value.fullPath).toBe('/')
+      expect(testRouter.currentRoute.value.fullPath).toBe('/'),
     )
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
@@ -94,7 +94,7 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
     const firstMount = mountSettingsUrlLoader()
     await firstMount.loadSettingsFromUrl()
     await vi.waitFor(() =>
-      expect(testRouter.currentRoute.value.fullPath).toBe('/')
+      expect(testRouter.currentRoute.value.fullPath).toBe('/'),
     )
     firstMount.unmount()
     vi.mocked(useSettingsDialog().show).mockClear()
@@ -113,7 +113,7 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
 
     expect(useSettingsDialog().show).not.toHaveBeenCalled()
     await vi.waitFor(() =>
-      expect(testRouter.currentRoute.value.fullPath).toBe('/')
+      expect(testRouter.currentRoute.value.fullPath).toBe('/'),
     )
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
@@ -129,7 +129,7 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
 
       expect(useSettingsDialog().show).not.toHaveBeenCalled()
       await vi.waitFor(() =>
-        expect(testRouter.currentRoute.value.fullPath).toBe('/?keep=1')
+        expect(testRouter.currentRoute.value.fullPath).toBe('/?keep=1'),
       )
       expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
 

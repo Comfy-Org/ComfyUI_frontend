@@ -19,7 +19,7 @@ describe('workspaceAvatarStyle', () => {
 
     expect(workspaceAvatarStyle('Acme', 'STANDARD')).toEqual(creatorStyle)
     expect(workspaceAvatarStyle('Acme', 'FOUNDERS_EDITION')).toEqual(
-      creatorStyle
+      creatorStyle,
     )
     expect(creatorStyle).not.toEqual(workspaceAvatarStyle('Acme', null))
   })

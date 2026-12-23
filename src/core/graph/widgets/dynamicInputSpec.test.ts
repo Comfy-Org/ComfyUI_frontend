@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
-
 import type { ComfyInputsSpec, InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
+import { describe, expect, it } from 'vitest'
 
 import { resolveDynamicInputSpec } from './dynamicInputSpec'
 
@@ -14,20 +13,20 @@ const inputs: ComfyInputsSpec = {
         max: 3,
         template: {
           required: { name: ['COMBO', { options: ['A', 'B'] }] },
-          optional: { strength: ['FLOAT', { default: 1 }] }
-        }
-      }
-    ]
-  }
+          optional: { strength: ['FLOAT', { default: 1 }] },
+        },
+      },
+    ],
+  },
 }
 
 describe('DynamicGroup input specifications', () => {
   it('resolves required fields independently of the minimum row count', () => {
     expect(
-      resolveDynamicInputSpec(inputs, 'loras.5.name', () => undefined)
+      resolveDynamicInputSpec(inputs, 'loras.5.name', () => undefined),
     ).toEqual({ spec: ['COMBO', { options: ['A', 'B'] }], isOptional: false })
     expect(
-      resolveDynamicInputSpec(inputs, 'loras.2.strength', () => undefined)
+      resolveDynamicInputSpec(inputs, 'loras.2.strength', () => undefined),
     ).toEqual({ spec: ['FLOAT', { default: 1 }], isOptional: true })
   })
 
@@ -35,19 +34,19 @@ describe('DynamicGroup input specifications', () => {
     'does not resolve invalid field name %s',
     (name) => {
       expect(
-        resolveDynamicInputSpec(inputs, name, () => undefined)
+        resolveDynamicInputSpec(inputs, name, () => undefined),
       ).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     'constructor',
     'toString',
     'loras.0.constructor',
-    'loras.0.toString'
+    'loras.0.toString',
   ])('does not resolve inherited property %s', (name) => {
     expect(
-      resolveDynamicInputSpec(inputs, name, () => undefined)
+      resolveDynamicInputSpec(inputs, name, () => undefined),
     ).toBeUndefined()
   })
 
@@ -60,15 +59,15 @@ describe('DynamicGroup input specifications', () => {
         resolveDynamicInputSpec(
           {
             required: {
-              loras: ['COMFY_DYNAMICGROUP_V3', { template: { optional } }]
+              loras: ['COMFY_DYNAMICGROUP_V3', { template: { optional } }],
             },
-            optional
+            optional,
           },
           name,
-          () => undefined
-        )
+          () => undefined,
+        ),
       ).toEqual({ spec: ['STRING', {}], isOptional: true })
-    }
+    },
   )
 
   it('requires a separator before a numeric field name', () => {
@@ -76,15 +75,15 @@ describe('DynamicGroup input specifications', () => {
       required: {
         loras: [
           'COMFY_DYNAMICGROUP_V3',
-          { template: { required: { '10': ['STRING', {}] } } }
-        ]
-      }
+          { template: { required: { '10': ['STRING', {}] } } },
+        ],
+      },
     }
     expect(
-      resolveDynamicInputSpec(numeric, 'loras.10', () => undefined)
+      resolveDynamicInputSpec(numeric, 'loras.10', () => undefined),
     ).toBeUndefined()
     expect(
-      resolveDynamicInputSpec(numeric, 'loras.1.10', () => undefined)?.spec
+      resolveDynamicInputSpec(numeric, 'loras.1.10', () => undefined)?.spec,
     ).toEqual(['STRING', {}])
   })
 
@@ -96,17 +95,17 @@ describe('DynamicGroup input specifications', () => {
           {
             options: [
               { key: 'on', inputs },
-              { key: 'off', inputs: {} }
-            ]
-          }
-        ]
-      }
+              { key: 'off', inputs: {} },
+            ],
+          },
+        ],
+      },
     }
     expect(
-      resolveDynamicInputSpec(combo, 'mode.loras.0.name', () => 'on')?.spec
+      resolveDynamicInputSpec(combo, 'mode.loras.0.name', () => 'on')?.spec,
     ).toEqual(['COMBO', { options: ['A', 'B'] }])
     expect(
-      resolveDynamicInputSpec(combo, 'mode.loras.0.name', () => 'off')
+      resolveDynamicInputSpec(combo, 'mode.loras.0.name', () => 'off'),
     ).toBeUndefined()
   })
 
@@ -118,10 +117,10 @@ describe('DynamicGroup input specifications', () => {
           'COMFY_DYNAMICGROUP_V3',
           {
             template: { required: { value: ['STRING', {}] } },
-            ...bounds
-          }
-        ]).success
+            ...bounds,
+          },
+        ]).success,
       ).toBe(false)
-    }
+    },
   )
 })

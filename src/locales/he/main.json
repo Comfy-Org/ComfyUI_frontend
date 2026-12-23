@@ -41,6 +41,7 @@
       "label": "הפעלת טעינה אוטומטית",
       "limit": "מגבלה חודשית",
       "limitHint": "הסכום המרבי שניתן להגדיר כאן: {max} בחודש.",
+      "limitIncludesTax": "המגבלה החודשית שלך כוללת מס. תקבלו קרדיטים עבור המחיר לפני מס.",
       "limitOff": "עד {max} בחודש, הסכום המרבי. הפעילו כדי להגדיר מגבלה נמוכה יותר.",
       "manage": "ניהול",
       "target": "טעינה עד ל-",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "הקרדיטים שלך נוספו. הגדר טעינה אוטומטית בחיוב כדי לנסות שוב.",
+      "consentChanged": "הקרדיטים שלך נוספו. לא הפעלנו טעינה אוטומטית כי ההגדרות, הכרטיס או מגבלת ההוצאות השתנו במהלך התשלום.",
       "title": "הטעינה האוטומטית לא הופעלה"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "לא בוצע חיוב. נסה שוב.",
+      "enrollment": "לא חויבתם. נסו שוב, או בטלו את הסימון של טעינה אוטומטית כדי לרכוש קרדיטים בלבד.",
       "title": "לא ניתן היה לפתוח את דף התשלום"
     },
     "choosePlan": "בחר תוכנית",
@@ -109,12 +112,20 @@
       "amount": "סכום",
       "body": "הקרדיטים מתווספים לסביבת עבודה זו מיד לאחר שהתשלום שלך מאושר.",
       "credits": "קרדיטים",
+      "estimatedTax": "מס משוער",
       "reopen": "פתחו מחדש את דף התשלום",
+      "subtotal": "סכום ביניים",
+      "taxNote": "המס תלוי בכתובת החיוב שלך. Stripe מציג את הסכום המדויק לפני התשלום.",
+      "taxShownOnStripe": "מוצג ב-Stripe",
       "title": "דף התשלום נפתח בלשונית חדשה",
-      "titleBrowser": "דף התשלום נפתח בדפדפן שלך"
+      "titleBrowser": "דף התשלום נפתח בדפדפן שלך",
+      "topUpCredits": "טעינת קרדיטים",
+      "totalDue": "סה״כ לתשלום",
+      "totalPlusTax": "{amount} + מס"
     },
     "opening": "פתיחה…",
     "paidAtCheckout": "{amount}, לתשלום בקופה",
+    "paymentUnverified": "לא הצלחנו לאשר תשלום זה. בדקו את החיוב לפני שתשלמו שוב.",
     "planLine": {
       "ended": "רכישת קרדיטים אינה מפעילה מחדש את התוכנית שלך.",
       "ended_sales_managed": "רכישת קרדיטים אינה מפעילה מחדש את התוכנית שלך. צור קשר עם מחלקת המכירות כדי לחדש אותה.",
@@ -128,11 +139,13 @@
       "no_plan": "דרושה לך תוכנית Cloud כדי להפעיל תהליכי עבודה ב-Cloud"
     },
     "plansOpenFailed": "לא ניתן לפתוח את התוכניות. נסה שוב.",
+    "plusTaxAtCheckout": "{amount} בתוספת מס בקופה",
     "processing": {
       "body": "אין צורך לשלם שוב.",
       "title": "התשלום בסך {amount} עדיין בעיבוד",
       "titleNoAmount": "התשלום עדיין בעיבוד"
     },
+    "purchaseReplaced": "קופה חדשה יותר החליפה קופה זו. בדקו את הטעינה שלכם לפני שתמשיכו.",
     "purchasesPaused": {
       "body": "נסה שוב מאוחר יותר, או {support}.",
       "title": "רכישת קרדיטים אינה זמינה כרגע"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} ועוד {count}",
     "attachmentTooLarge": "{name} גדול מ-{limit}",
     "attachmentTypeNotAccepted": "{name} אינו מסוג קובץ שהסוכן מקבל | {name} אינם מסוגי קבצים שהסוכן מקבל",
+    "attachmentUnreadable": "לא ניתן היה לקרוא את {name}. שמרו אותו במכשיר שלכם, ולאחר מכן צרפו אותו שוב.",
     "attachmentUnsupportedType": "{name} אינו מסוג קובץ שהסוכן מקבל. הסירו אותו ונסו קובץ אחר.",
     "attachmentUploadFailed": "לא ניתן היה להעלות את {name}",
     "attachmentsAlreadyAdded": "{name} כבר נמצא במגש הנכסים | דולגו על {count} נכסים כפולים",
@@ -879,6 +893,7 @@
     },
     "modelName": "שם המודל",
     "modelNamePlaceholder": "הזן שם עבור מודל זה",
+    "modelPrivateToProject": "רק אתם יכולים להשתמש במודל זה, ורק בפרויקט זה",
     "modelTypeNotAddable": "לא ניתן להוסיף סוג מודל זה לקנבס מספריית המודלים. הוסף צומת שטוען אותו ולאחר מכן בחר את המודל שם.",
     "modelTypeSelectorLabel": "איזה סוג מודל זה?",
     "modelTypeSelectorPlaceholder": "בחר סוג מודל",
@@ -1011,6 +1026,7 @@
       "contactSupport": "כדי למחוק את חשבונך, אנא פנה אל {email}",
       "deletedMessage": "ניתקנו אותך והתחלנו למחוק את הנתונים שלך. לא ניתן להתחבר שוב לחשבון זה.",
       "deletedTitle": "החשבון שלך נמצא בתהליך מחיקה",
+      "desktopApp": "אין אפשרות למחוק את החשבון שלך מיישום שולחן העבודה. פתחו את cloud.comfy.org בדפדפן האינטרנט, התחברו ולאחר מכן עברו אל הגדרות, חשבון.",
       "emailMismatch": "כתובת דוא\"ל זו אינה תואמת לחשבון שלך.",
       "failed": "לא הצלחנו למחוק את החשבון שלך",
       "irreversible": "לא ניתן לבטל פעולה זו.",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "RETARGET_TASK_ID",
     "RIG_TASK_ID": "RIG_TASK_ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "העתק",
     "copyInstall": "העתק פקודה",
     "description": "אפשר לסוכן AI כגון Claude או Cursor להריץ תהליכי עבודה ב-ComfyUI זה באמצעות Comfy MCP. הוא פועל במחשב שלך.",
+    "desktopInstalled": "Comfy MCP מותקן באפליקציה זו. אין צורך להתקין דבר נוסף.",
+    "desktopInstalling": "מתקינים את Comfy MCP באפליקציה זו…",
     "label": "סוכן",
     "locations": {
       "claudeDesktop": "הוסף אל claude_desktop_config.json (הגדרות > מפתחים > עריכת תצורה), ולאחר מכן הפעל מחדש את Claude Desktop.",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "חיפוש",
     "selectVersion": "בחירת גרסה",
     "selected": "נבחר",
+    "someTasksFailed": "{count} משימה נכשלה | {count} משימות נכשלו",
     "sort": {
       "created": "החדשים ביותר",
       "downloads": "הפופולריים ביותר",
@@ -4385,6 +4405,7 @@
     "Contact Support": "יצירת קשר עם התמיכה",
     "Convert Outputs of Selected Nodes to Named Links": "המרת הפלטים של הצמתים שנבחרו לקישורים בעלי שם",
     "Convert Selection to Subgraph": "המרת הבחירה לתת-גרף",
+    "Convert Set/Get Nodes to Named Links": "המרת צומתי Set/Get לקישורים בעלי שם",
     "Copy": "העתקה",
     "Custom Nodes (Legacy)": "צמתים מותאמים (גרסה ישנה)",
     "Custom Nodes Manager": "מנהל הצמתים המותאמים",
@@ -4540,6 +4561,10 @@
       "findSimilar": "בקש מהסוכן למצוא מודל דומה"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} דחו את המקור החדש, ולכן צומת ה-getter שלהם נותק. | {nodes} דחו את המקור החדש, ולכן {count} צמתי getter נותקו.",
+    "takeoverRefused": "צומת getter אחד או יותר אינם יכולים להתחבר למקור זה. בדקו את הגדרות הפקדים ואת מגבלות החיבור, או השתמשו בשם אחר."
+  },
   "newTabStart": {
     "addNodeHint": "לחץ לחיצה כפולה בכל מקום כדי להוסיף צומת",
     "askAgent": "שאל את הסוכן",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "מטא",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "לא ניתן לפתוח פריט זה",
+    "assetsVisibilityNotice": "כל מי שיש לו גישה לפרויקט זה יכול לראות מדיה שהועלתה או נוצרה כאן.",
     "copy": {
       "copied": "הועתק אל {project}",
       "copiedDescription": "{name} נמצא כעת ב-{project}. המקור לא השתנה.",
@@ -5286,6 +5313,7 @@
       "title": "העתקה לפרויקט"
     },
     "create": {
+      "buildNotAdded": "הפרויקט נוצר, אך לא ניתן היה להוסיף את הבנייה המותאמת אישית.",
       "created": "הפרויקט נוצר",
       "submit": "יצירת פרויקט",
       "switchFailed": "הפרויקט שלכם מוכן, אך לא הצלחנו לעבור אליו. בחרו אותו מתפריט הפרויקטים שבראש המסך.",
@@ -5312,13 +5340,20 @@
       "unknown": "משהו השתבש. נסה שוב."
     },
     "form": {
+      "customBuild": "בנייה מותאמת אישית",
+      "customBuildAdd": "הוספת בנייה מותאמת אישית",
+      "customBuildCloudHint": "אופציונלי. הרצות יכולות להשתמש ב-Comfy Cloud או בבנייה של פרויקט זה.",
+      "customBuildOwnHint": "הרצות בפרויקט זה משתמשות רק בבניות שלו. הוסיפו אחת כעת, או מאוחר יותר מתוך Deploy.",
+      "customBuildPending": "בנייה מותאמת אישית תתווסף לאחר יצירת הפרויקט.",
+      "customBuildRemove": "הסרה",
+      "customBuildRemoveLabel": "הסרת בנייה מותאמת אישית",
       "description": "תיאור",
       "descriptionPlaceholder": "למה מיועד פרויקט זה?",
       "members": "חברים",
       "name": "שם",
       "namePlaceholder": "ללא כותרת",
       "runOn": "הפעלה ב־",
-      "runOnOwn": "מחשבים בבעלותך בלבד",
+      "runOnOwn": "רק בניות שנוספו לפרויקט זה",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "ללא כותרת {number}",
       "workspace": "סביבת עבודה"
@@ -5342,7 +5377,7 @@
       "invite": "הזמנה",
       "noMatches": "לא נמצאו חברים תואמים",
       "owner": "בעלים",
-      "ownersSeeOutputs": "בעלי סביבת העבודה יכולים לראות את הפלטים של חברי סביבת העבודה.",
+      "ownersSeeOutputs": "בעלים של סביבת העבודה יכולים לראות נכסי פרויקט.",
       "remove": "הסרת {name}",
       "roleFor": "תפקיד עבור {name}",
       "roles": {
@@ -5484,7 +5519,7 @@
   },
   "rightSidePanel": {
     "addFavorite": "הוספה למועדפים",
-    "addMissingItems": "הוסף פריטים חסרים ל-Build",
+    "addMissingItems": "הוספת הפריטים החסרים לבנייה",
     "addMissingModelsToBuild": "הוסף את המודלים החסרים לבנייה",
     "addModelsToBuild": "הוסיפו את המודלים האלה ל-{build}.",
     "addModelsToDeploymentBuild": "הוסיפו את המודלים האלה לגרסת הבנייה של {deployment}.",
@@ -5882,6 +5917,9 @@
     "title": "מפעיל את ComfyUI",
     "troubleshoot": "פתרון בעיות"
   },
+  "setGetConversion": {
+    "convertAll": "המרת צומתי Set/Get לקישורים בעלי שם"
+  },
   "settingsCategories": {
     "3D": "תלת-ממד",
     "3DViewer": "מציג תלת-ממד",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "שיתוף תהליך עבודה",
     "mediaLabel": "{count} קובץ מדיה | {count} קובצי מדיה",
     "modelsLabel": "{count} מודל | {count} מודלים",
+    "noSavedVersion": "לתהליך עבודה זה אין גרסה שמורה. השתמשו באפשרות שמירה בשם כדי לשמור אותו בשם חדש, ולאחר מכן נסו שוב.",
     "privateAssetsDescription": "תהליך העבודה שלך מכיל מודלים ו/או קובצי מדיה פרטיים",
     "publishToHubTab": "פרסום",
     "publishedOn": "פורסם בתאריך {date}",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "הקבצים שלמטה שונו. האם ברצונך לשמור אותם לפני הסגירה?",
       "dirtyCloseAnyway": "סגור בכל זאת",
       "dirtyCloseHint": "החזק Shift כדי לסגור ללא בקשת אישור",
+      "dirtyCloseReadOnly": "אין לך הרשאה לשמור שינויים בקבצים שלהלן. הסגירה תבטל את השינויים שלא נשמרו.",
+      "dirtyCloseReadOnlyTitle": "לסגור ללא שמירה?",
       "dirtyCloseTitle": "לשמור את השינויים?",
       "renamedButBookmarksNotUpdated": "שם תהליך העבודה שונה, אך לא ניתן היה לעדכן את הסימניות שלך",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "אמצעי התשלום שלך נדחה 3 פעמים ברצף. עדכנו את אמצעי התשלום ולאחר מכן הפעילו מחדש טעינה אוטומטית.",
         "title": "הטעינה האוטומטית כובתה"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "שינוי המגבלה החודשית",
+        "noAddress": {
+          "body": "לא ניתן לחשב מס ללא כתובת חיוב, ולכן דילגנו על הטעינה הזו. לא חויבתם.",
+          "title": "טעינה אוטומטית דורשת את כתובת החיוב שלכם"
+        },
+        "overLimit": {
+          "body": "עלות הטעינה הזו, כולל מס, הייתה {attempted}, סכום הגבוה מהיתרה של {remaining} במגבלה החודשית שלכם. לא חויבתם.",
+          "title": "הטעינה האוטומטית דולגה"
+        }
+      },
+      "billingAddress": {
+        "action": "עדכון כתובת חיוב",
+        "body": "אנו זקוקים לכתובת חיוב תקפה כדי לחשב מס בחשבונית הבאה שלכם.",
+        "openFailed": "לא ניתן היה לפתוח את פרופיל החיוב שלכם. נסו שוב.",
+        "title": "עדכון כתובת החיוב",
+        "updated": "כתובת החיוב שלכם עודכנה."
+      },
       "ending": {
         "body": "לא תחויב שוב. לחברים תישמר גישה מלאה עד אז. חדש את התוכנית שלך כדי לשמור על הקרדיטים המשותפים של הצוות.",
         "contactSales": "יצירת קשר עם מחלקת המכירות",
@@ -7474,6 +7533,8 @@
         "limit": "מגבלה חודשית: נעשה שימוש ב-{spent} מתוך {limit}",
         "limitTooltip": "נספרים רק חיובים של טעינה אוטומטית. מתאפס ב-{date}.",
         "limitTooltipNoDate": "נספרים רק חיובים של טעינה אוטומטית.",
+        "limitTooltipWithTax": "נספרים רק חיובי טעינה אוטומטית, כולל מס. מתאפס ב-{date}.",
+        "limitTooltipWithTaxNoDate": "נספרים רק חיובי טעינה אוטומטית, כולל מס.",
         "maximumReached": "הגעת למקסימום החודשי. יתאפס ב-{date}.",
         "maximumReachedNoDate": "הגעת למקסימום החודשי.",
         "member": "ניתן לטעון קרדיטים אוטומטית כשהיתרה נמוכה. פנו לבעלים של סביבת העבודה כדי לנהל זאת.",
@@ -7597,6 +7658,49 @@
         "dismiss": "סגור",
         "title": "החברים יפסיקו לראות את יתרת הזיכויים"
       },
+      "taxExemption": {
+        "approved": "אין מס על רכישות מכוסות מ-{from} עד {to}.",
+        "contactSupport": "יצירת קשר עם התמיכה",
+        "declined": "לא יכולנו לקבל אישור זה, ולכן המס עדיין חל. צרו קשר עם התמיכה אם יש לכם שאלות.",
+        "dialog": {
+          "billingAccount": "חשבון חיוב",
+          "cancel": "ביטול",
+          "chooseFile": "בחרו קובץ",
+          "description": "העלו את אישור הפטור ממס שלכם לבדיקה. הטיפול הנוכחי במס יישאר בתוקף עד שנאמת ונחיל את הפטור.",
+          "dropOr": "גררו לכאן קובץ PDF או",
+          "failed": "ההעלאה לא הושלמה. בדקו את החיבור שלכם ונסו שוב.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "לא הצלחנו לקרוא את קובץ ה-PDF הזה. ייתכן שהוא פגום או מוגן בסיסמה. נסו קובץ אחר.",
+          "legalName": "שם משפטי",
+          "ready": "מוכן",
+          "send": "שליחה לבדיקה",
+          "title": "העלאת אישור פטור ממס",
+          "tooLarge": "הקובץ גדול מדי. בחרו קובץ PDF שגודלו פחות מ-3 MB.",
+          "tryAgain": "נסו שוב",
+          "wrongType": "קובץ זה אינו PDF. בחרו קובץ PDF במקום זאת."
+        },
+        "empty": "יש לך אישור פטור ממס? העלו אותו וצוות הכספים שלנו יבדוק אותו.",
+        "emptyReadOnly": "עדיין אין אישור פטור ממס. בקשו מבעלים של סביבת העבודה להעלות אישור.",
+        "expired": "תוקף אישור זה פג ב-{date}, ולכן המס חל שוב.",
+        "expiredRenew": "תוקף אישור זה פג ב-{date}, ולכן המס חל שוב. העלו אישור חדש כדי לחדש אותו.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} העלו גרסה חדשה כדי להמשיך.",
+        "received": "קיבלנו את האישור שלך. נבדוק אותו ונעדכן את הסטטוס שלו כאן.",
+        "refusedAlreadyUnderReview": "אישור כבר נמצא בבדיקה. נעדכן את הסטטוס שלו כאן.",
+        "refusedForbidden": "רק בעלים של סביבת העבודה יכולים להעלות אישור.",
+        "status": {
+          "approved": "אושר",
+          "declined": "נדחה",
+          "expired": "פג תוקף",
+          "needs_changes": "נדרשים שינויים",
+          "under_review": "בבדיקה"
+        },
+        "title": "פטורים ממס",
+        "underReview": "נשלח ב-{date}. המס הנוכחי שלך יישאר בתוקף עד שנאשר אותו.",
+        "uploadCertificate": "העלאת אישור",
+        "uploadNewCertificate": "העלאת אישור חדש",
+        "uploadNewVersion": "העלאת גרסה חדשה"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "הקרדיטים שלך מתווספים. לא תחויבו שוב.",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "הזמנת חבר",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} כבר חבר או שיש לו הזמנה ממתינה. | {emails} כבר חברים או שיש להם הזמנות ממתינות.",
       "failedCount": "לא ניתן היה לשלוח {count} הזמנה. נסה שוב. | לא ניתן היה לשלוח {count} הזמנות. נסה שוב.",
       "invalidEmailCount": "{count} כתובת דוא\"ל לא תקינה | {count} כתובות דוא\"ל לא תקינות",
       "invitedMessage": "הזמנה נשלחה אל {emails} | הזמנות נשלחו אל {emails}",

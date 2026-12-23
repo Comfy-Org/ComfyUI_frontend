@@ -60,7 +60,7 @@ describe('useTrimPlayback', () => {
 
   function createPlayback({
     frameToTime = (frame: number) => frame / 10,
-    frameMax = 100
+    frameMax = 100,
   } = {}) {
     const video = new MockVideoElement()
     const startFrame = ref(0)
@@ -76,8 +76,8 @@ describe('useTrimPlayback', () => {
         endFrame,
         playheadFrame,
         frameToTime,
-        timeToFrame: (time) => Math.round(time * 10)
-      })
+        timeToFrame: (time) => Math.round(time * 10),
+      }),
     )!
 
     return { video, startFrame, endFrame, playheadFrame, ...playback }
@@ -138,7 +138,7 @@ describe('useTrimPlayback', () => {
     'skips seeking when the frame maps to the non-finite time %s',
     async (mappedTime) => {
       const { video, isPlaying } = createPlayback({
-        frameToTime: () => mappedTime
+        frameToTime: () => mappedTime,
       })
       video.currentTime = 4
       await flushSeek()
@@ -148,12 +148,12 @@ describe('useTrimPlayback', () => {
 
       expect(video.currentTime).toBe(4)
       expect(video.paused).toBe(false)
-    }
+    },
   )
 
   it('leaves the playhead untouched when the frame maps to a non-finite time', async () => {
     const { video, playheadFrame, handleScrub } = createPlayback({
-      frameToTime: () => Number.NaN
+      frameToTime: () => Number.NaN,
     })
     video.currentTime = 4
     await flushSeek()
@@ -225,7 +225,7 @@ describe('useTrimPlayback', () => {
 
   it('keeps playing through timeupdates when the video has no frame model', async () => {
     const { video, endFrame, isPlaying, handleTimeUpdate } = createPlayback({
-      frameMax: 0
+      frameMax: 0,
     })
     endFrame.value = 0
     await nextTick()

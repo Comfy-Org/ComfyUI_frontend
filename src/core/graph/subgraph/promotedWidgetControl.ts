@@ -1,12 +1,13 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import {
   isValueControlWidget,
-  nextValueForLinkedTarget
+  nextValueForLinkedTarget,
 } from '@/core/graph/widgets/valueControl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 /**
@@ -20,7 +21,7 @@ interface PromotedControlTarget {
 }
 
 function collectPromotedControlTargets(
-  node: LGraphNode
+  node: LGraphNode,
 ): PromotedControlTarget[] {
   if (!node.isSubgraphNode()) return []
 
@@ -40,7 +41,7 @@ function collectPromotedControlTargets(
     const resolution = resolveConcretePromotedWidget(
       node,
       source.nodeId,
-      source.widgetName
+      source.widgetName,
     )
     if (resolution.status !== 'resolved') continue
 
@@ -59,7 +60,7 @@ function applyTarget(target: PromotedControlTarget, nodeId: unknown): void {
   const next = nextValueForLinkedTarget({
     target: target.hostWidget,
     linkedWidgets: target.linkedWidgets,
-    nodeId
+    nodeId,
   })
   if (next === undefined) return
 
@@ -92,7 +93,7 @@ const executedWidgets = new WeakSet<IBaseWidget>()
  */
 export function applyPromotedWidgetControl(
   node: LGraphNode,
-  phase: 'beforeQueued' | 'afterQueued'
+  phase: 'beforeQueued' | 'afterQueued',
 ): void {
   const runBefore = controlValueRunBefore()
   if (phase === 'beforeQueued' && !runBefore) return

@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position } from '@e2e/fixtures/types'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export class SelectionResizeHandles {
   public readonly all: Locator
@@ -16,19 +15,19 @@ export class SelectionResizeHandles {
     this.all = page.getByTestId(TestIds.selectionResize.handle)
     this.top = page.getByRole('button', {
       name: 'Resize selection from top',
-      exact: true
+      exact: true,
     })
     this.topRight = page.getByRole('button', {
       name: 'Resize selection from top-right corner',
-      exact: true
+      exact: true,
     })
     this.right = page.getByRole('button', {
       name: 'Resize selection from right',
-      exact: true
+      exact: true,
     })
     this.bottomRight = page.getByRole('button', {
       name: 'Resize selection from bottom-right corner',
-      exact: true
+      exact: true,
     })
   }
 
@@ -50,9 +49,9 @@ export class SelectionResizeHandles {
     expect(
       {
         x: point.x >= box.x && point.x <= box.x + box.width,
-        y: point.y >= box.y && point.y <= box.y + box.height
+        y: point.y >= box.y && point.y <= box.y + box.height,
       },
-      message
+      message,
     ).toEqual({ x: true, y: true })
   }
 

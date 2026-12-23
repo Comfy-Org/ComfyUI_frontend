@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import type { ServerFact } from '@/platform/serverFacts/serverFact'
 
 type LeaveWorkspaceGate =
   | { status: 'hidden' }
@@ -17,14 +17,14 @@ interface LeaveWorkspaceGateInput {
 
 const HIDDEN_DENIALS: ReadonlySet<string> = new Set([
   'not_a_member',
-  'personal_workspace_creator'
+  'personal_workspace_creator',
 ])
 
 const DENIAL_TOOLTIP_KEYS: Readonly<Record<string, string>> = {
   workspace_creator: 'workspacePanel.menu.leaveWorkspaceCreatorTooltip',
   only_owner: 'workspacePanel.menu.leaveWorkspaceOnlyOwnerTooltip',
   membership_managed_by_directory:
-    'workspacePanel.menu.leaveWorkspaceDirectoryTooltip'
+    'workspacePanel.menu.leaveWorkspaceDirectoryTooltip',
 }
 
 const GENERIC_TOOLTIP_KEY =
@@ -33,7 +33,7 @@ const GENERIC_TOOLTIP_KEY =
 function resolveLeaveWorkspaceGate({
   resolved,
   canLeave,
-  denial
+  denial,
 }: LeaveWorkspaceGateInput): LeaveWorkspaceGate {
   if (!resolved) return { status: 'hidden' }
   if (canLeave) return { status: 'enabled' }
@@ -52,8 +52,8 @@ export function useLeaveWorkspaceGate() {
     resolveLeaveWorkspaceGate({
       resolved: hasResolvedCapabilities.value,
       canLeave: canLeaveWorkspace.value,
-      denial: leaveWorkspaceDenial.value
-    })
+      denial: leaveWorkspaceDenial.value,
+    }),
   )
 
   const tooltip = computed(() => {
@@ -61,7 +61,7 @@ export function useLeaveWorkspaceGate() {
     if (current.status !== 'disabled') return undefined
     return t(
       (current.denial && DENIAL_TOOLTIP_KEYS[current.denial]) ||
-        GENERIC_TOOLTIP_KEY
+        GENERIC_TOOLTIP_KEY,
     )
   })
 

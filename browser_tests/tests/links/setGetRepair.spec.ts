@@ -1,10 +1,9 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { test as simulacraTest } from '@e2e/fixtures/ecosystemSimulacraFixture'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, simulacraTest)
 
@@ -14,10 +13,10 @@ test.use({
     'Comfy.Keybinding.NewBindings': [
       {
         commandId: 'Workspace.NextOpenedWorkflow',
-        combo: { key: 'j', ctrl: true, alt: true, shift: false }
-      }
-    ]
-  }
+        combo: { key: 'j', ctrl: true, alt: true, shift: false },
+      },
+    ],
+  },
 })
 
 test(
@@ -28,16 +27,16 @@ test(
     const topbar = menu.topbar
     const snapshot = async () => ({
       nodes: await page.evaluate(() =>
-        window.app!.rootGraph.nodes.map(({ id, title }) => [id, title])
+        window.app!.rootGraph.nodes.map(({ id, title }) => [id, title]),
       ),
-      undo: await workflow.getUndoQueueSize()
+      undo: await workflow.getUndoQueueSize(),
     })
 
     await workflow.loadWorkflow('links/kjnodes_set_get', {
-      fileName: 'Repair-A'
+      fileName: 'Repair-A',
     })
     await workflow.loadWorkflow('links/kjnodes_set_get', {
-      fileName: 'Repair-B'
+      fileName: 'Repair-B',
     })
     await expect(topbar.getActiveTab()).toContainText('Repair-B')
     const beforeB = await snapshot()
@@ -63,15 +62,15 @@ test(
       await repair.click()
       await workflow.waitForHistorySettled()
       expect(await snapshot(), 'the active workflow B is unchanged').toEqual(
-        beforeB
+        beforeB,
       )
 
       await tabA.click()
       await workflow.waitForWorkflowIdle()
       await expect(topbar.getActiveTab()).toContainText('Repair-A')
       expect(await snapshot(), 'the original workflow A is unchanged').toEqual(
-        beforeA
+        beforeA,
       )
     })
-  }
+  },
 )

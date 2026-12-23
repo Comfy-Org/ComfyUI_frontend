@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from 'vitest'
-import { useDialogStore } from '@/stores/dialogStore'
 
 import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
+import { useDialogStore } from '@/stores/dialogStore'
 
 describe('useManagerSurveyDialog', () => {
   it('show() opens the survey dialog under its own key', () => {
@@ -19,14 +19,14 @@ describe('useManagerSurveyDialog', () => {
     assert(typeof onClose === 'function', 'Missing survey onClose')
     onClose()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-manager-survey'
+      key: 'global-manager-survey',
     })
   })
 
   it('hide() closes the global-manager-survey dialog', () => {
     useManagerSurveyDialog().hide()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-manager-survey'
+      key: 'global-manager-survey',
     })
   })
 })

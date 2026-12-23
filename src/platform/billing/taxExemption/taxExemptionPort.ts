@@ -1,6 +1,6 @@
+import { zTaxExemption } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
-import { zTaxExemption } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
@@ -9,7 +9,7 @@ import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 const zTaxExemptionReceived = zTaxExemption.transform((exemption) => ({
   ...exemption,
-  can_upload: receiveServerFact('can_upload', exemption.can_upload)
+  can_upload: receiveServerFact('can_upload', exemption.can_upload),
 }))
 
 /** The workspace's tax exemption certificate review state, as served. */
@@ -30,7 +30,7 @@ export interface TaxExemptionPort {
 /** Reads a tax exemption body for `workspaceId`; anything malformed or about another workspace is `null`. */
 export function parseTaxExemption(
   body: unknown,
-  workspaceId: string
+  workspaceId: string,
 ): TaxExemption | null {
   const parsed = zTaxExemptionReceived.safeParse(body)
   return parsed.success && parsed.data.workspace_id === workspaceId
@@ -48,14 +48,14 @@ const UPLOAD_FAILURES: Partial<Record<number, TaxExemptionUploadFailure>> = {
   409: 'already_under_review',
   413: 'too_large',
   415: 'wrong_type',
-  422: 'invalid_pdf'
+  422: 'invalid_pdf',
 }
 
 /** Reads an upload response by its HTTP status and body. */
 export function parseTaxExemptionUpload(
   status: number,
   body: unknown,
-  workspaceId: string
+  workspaceId: string,
 ): TaxExemptionUpload {
   const failure = UPLOAD_FAILURES[status]
   if (failure) return failed(failure)
@@ -72,12 +72,12 @@ const UPLOAD_FAILURE = 'tax_exemption_upload_failure'
 function reportRouteFailure(
   errorType: string,
   detail: string,
-  sentryMode?: 'never'
+  sentryMode?: 'never',
 ) {
   reportError(new Error(`Tax exemption route failed: ${detail}`), {
     errorType,
     surface: 'billing',
-    ...(sentryMode && { sentryMode })
+    ...(sentryMode && { sentryMode }),
   })
 }
 
@@ -89,7 +89,7 @@ function settleBy<T>(work: Promise<T>, deadline: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     if (deadline.aborted) return reject(deadline.reason)
     deadline.addEventListener('abort', () => reject(deadline.reason), {
-      once: true
+      once: true,
     })
     work.then(resolve, reject)
   })
@@ -106,12 +106,12 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
     const deadline = new AbortController()
     const timer = setTimeout(
       () => deadline.abort(),
-      TAX_EXEMPTION_READ_DEADLINE_MS
+      TAX_EXEMPTION_READ_DEADLINE_MS,
     )
     try {
       const response = await api.fetchApi(
         `${ROUTE}?${new URLSearchParams({ workspace_id: workspaceId })}`,
-        { cache: 'no-store', signal: deadline.signal }
+        { cache: 'no-store', signal: deadline.signal },
       )
       if (response.status !== 200) {
         reportRouteFailure(READ_FAILURE, `HTTP ${response.status}`)
@@ -119,7 +119,7 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
       }
       const exemption = parseTaxExemption(
         await settleBy(readJson(response), deadline.signal),
-        workspaceId
+        workspaceId,
       )
       if (!exemption) reportRouteFailure(READ_FAILURE, 'unexpected body')
       return exemption
@@ -138,12 +138,12 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
       const response = await api.fetchApi(ROUTE, {
         method: 'POST',
         body,
-        timeoutMs: uploadTimeoutMs([file])
+        timeoutMs: uploadTimeoutMs([file]),
       })
       const upload = parseTaxExemptionUpload(
         response.status,
         response.status === 200 ? await readJson(response) : null,
-        workspaceId
+        workspaceId,
       )
       if (
         upload.kind === 'failed' &&
@@ -152,12 +152,12 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
       )
         reportRouteFailure(
           UPLOAD_FAILURE,
-          `${upload.reason} (HTTP ${response.status})`
+          `${upload.reason} (HTTP ${response.status})`,
         )
       return upload
     } catch {
       reportRouteFailure(UPLOAD_FAILURE, 'no response', 'never')
       return failed('server_error')
     }
-  }
+  },
 }

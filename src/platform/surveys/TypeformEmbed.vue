@@ -8,7 +8,7 @@ const {
   typeformId,
   hiddenFields,
   autoResize = false,
-  redirectTarget
+  redirectTarget,
 } = defineProps<{
   typeformId: string
   /** Comma-separated `key=value` tags passed to Typeform via `data-tf-hidden`. */
@@ -23,7 +23,7 @@ const { t } = useI18n()
 const typeformRef = useTemplateRef<HTMLDivElement>('typeformRef')
 const { typeformError, isValidTypeformId } = useTypeformEmbed(
   typeformRef,
-  () => typeformId
+  () => typeformId,
 )
 </script>
 

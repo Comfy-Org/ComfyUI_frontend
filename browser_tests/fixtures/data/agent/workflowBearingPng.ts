@@ -27,8 +27,8 @@ function textChunk(keyword: string, value: string): Buffer {
       Buffer.from([0, 0]),
       Buffer.alloc(1),
       Buffer.alloc(1),
-      Buffer.from(value, 'utf8')
-    ])
+      Buffer.from(value, 'utf8'),
+    ]),
   )
 }
 
@@ -48,12 +48,12 @@ function singlePixel(pixel: [number, number, number]): Buffer {
 /** A decodable 1x1 PNG carrying the given ComfyUI metadata. */
 export function createWorkflowBearingPng(
   metadata: { workflow?: unknown; prompt?: unknown },
-  options: { pixel?: [number, number, number] } = {}
+  options: { pixel?: [number, number, number] } = {},
 ): Buffer {
   const text = (['workflow', 'prompt'] as const).flatMap((key) =>
     metadata[key] === undefined
       ? []
-      : [textChunk(key, JSON.stringify(metadata[key]))]
+      : [textChunk(key, JSON.stringify(metadata[key]))],
   )
 
   return Buffer.concat([
@@ -61,6 +61,6 @@ export function createWorkflowBearingPng(
     chunk('IHDR', imageHeader()),
     ...text,
     chunk('IDAT', singlePixel(options.pixel ?? [0x40, 0x80, 0xc0])),
-    chunk('IEND', Buffer.alloc(0))
+    chunk('IEND', Buffer.alloc(0)),
   ])
 }
