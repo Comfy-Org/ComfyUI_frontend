@@ -1035,6 +1035,31 @@ describe('ImagePreview', () => {
       expect(describeImageLoadFailure).toHaveBeenCalledTimes(2)
     })
 
+    it('shows the recovered downscaled copy when the retried original fails first', async () => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:recovered-copy')
+      renderImagePreview({ items: [outputItem('late.png')] })
+      await failMainImage()
+
+      type DisplayCopy = { source: string; blob: Blob }
+      let resolve: (copy: DisplayCopy) => void = () => {}
+      const promise = new Promise<DisplayCopy>((settle) => {
+        resolve = settle
+      })
+      vi.mocked(useImagePreviewStore().getDisplayImage).mockReturnValue(promise)
+      window.dispatchEvent(new Event('online'))
+      await failMainImage()
+
+      resolve({ source: viewUrl('late.png'), blob: new Blob(['pixels']) })
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute(
+          'src',
+          'blob:recovered-copy',
+        ),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
     it('leaves a loaded image alone when the network comes back', async () => {
       renderImagePreview({ items: [outputItem('fine.png')] })
       const image = await screen.findByTestId('main-image')

@@ -552,6 +552,10 @@ watch(
   { immediate: true },
 )
 
+watch(mainImageSrc, (src, previousSrc) => {
+  if (src && src !== previousSrc) imageError.value = false
+})
+
 watch(
   [showFullResolution, mainImageSrc],
   ([fullRes, src], [previousFullRes, previousSrc]) => {
