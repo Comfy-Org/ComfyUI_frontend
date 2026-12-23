@@ -10,6 +10,7 @@ import {
   readInteriorLink,
 } from './agentSubgraphDefinitions'
 import type { InteriorLink } from './agentSubgraphDefinitions'
+import { attemptAgentEditReport } from './attemptAgentEditReport'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -42,7 +43,10 @@ export class DocChangeCollector {
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
 
-  constructor(doc: Y.Doc) {
+  constructor(
+    doc: Y.Doc,
+    private readonly collectsAgentEdits: () => boolean = () => false,
+  ) {
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
@@ -164,8 +168,10 @@ export class DocChangeCollector {
     const definitionId = path[nodesIndex - 1]
     const nodeId = path[nodesIndex + 1]
     const tail = path[nodesIndex + 2]
-    if (!isLinkReferenceEvent(event, path.slice(nodesIndex + 2)))
-      addKeyed(this.interiorNodeEdits, definitionId, nodeId)
+    this.collectForHighlight(() => {
+      if (!isLinkReferenceEvent(event, path.slice(nodesIndex + 2)))
+        addKeyed(this.interiorNodeEdits, definitionId, nodeId)
+    })
     if (tail === 'widgets' && event instanceof Y.YMapEvent) {
       this.markInterior(definitionId, nodeId, new Set(event.keysChanged))
       return
@@ -220,9 +226,21 @@ export class DocChangeCollector {
     if (!(event instanceof Y.YMapEvent)) return
     for (const [linkId, change] of event.changes.keys) {
       if (change.action === 'delete')
-        this.collectRemovedInteriorLink(definitionId, linkId, change.oldValue)
+        this.collectForHighlight(() =>
+          this.collectRemovedInteriorLink(
+            definitionId,
+            linkId,
+            change.oldValue,
+          ),
+        )
       else addKeyed(this.interiorLinkAdds, definitionId, linkId)
     }
+  }
+
+  private collectForHighlight(collect: () => void): void {
+    attemptAgentEditReport(() => {
+      if (this.collectsAgentEdits()) collect()
+    })
   }
 
   private collectRemovedInteriorLink(

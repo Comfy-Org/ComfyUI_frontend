@@ -352,9 +352,9 @@ describe(useAgentDocumentSync, () => {
         const highlight = enableHighlight()
         const atStart = {
           rootGraphId: toRootGraphId(id),
-          nodes: new Set([node]),
+          readNodes: () => new Set([node]),
         }
-        highlight.startTurn('thread-1', 'turn-1', () => atStart)
+        highlight.startTurn('thread-1', 'turn-1', atStart)
         const { events } = setup().followerOptions
 
         events?.onAgentEdit?.({
@@ -451,9 +451,11 @@ describe(useAgentDocumentSync, () => {
       openGraph()
       useAgentConversationStore().setThreadId('thread-1')
       const { events } = setup().followerOptions
+      expect(events?.collectsAgentEdits?.()).toBe(false)
       expect(events?.onBeforeAgentEdit?.('agent:thread-1:turn-1')).toBe(false)
 
       enableHighlight()
+      expect(events?.collectsAgentEdits?.()).toBe(true)
       expect(events?.onBeforeAgentEdit?.('agent:other:turn-1')).toBe(false)
     })
 

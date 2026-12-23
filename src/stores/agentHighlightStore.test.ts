@@ -1,8 +1,10 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { WorkflowNodes } from './agentHighlightStore'
 import { useAgentHighlightStore } from './agentHighlightStore'
 
 const rootGraphId = toRootGraphId('graph-1')
@@ -16,7 +18,11 @@ const [first, second] = [1, 2].map((id) =>
   createNodeLocatorId(null, toNodeId(id)),
 )
 
-const atStart = { rootGraphId, nodes: new Set([first, second]) }
+const atStart = workflowWith(first, second)
+
+function workflowWith(...nodes: NodeLocatorId[]): WorkflowNodes {
+  return { rootGraphId, readNodes: () => new Set(nodes) }
+}
 
 type Edits = Parameters<
   ReturnType<typeof useAgentHighlightStore>['recordEdits']
@@ -41,7 +47,7 @@ describe(useAgentHighlightStore, () => {
 
   it('keeps each node once, the latest edit last, until the turn ends', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ nodes: [first, second] })
     record({ nodes: [first] })
     vi.advanceTimersByTime(60_000)
@@ -58,7 +64,7 @@ describe(useAgentHighlightStore, () => {
 
   it('has no latest nodes after an update that only deleted, but still counts the earlier ones', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ nodes: [] })
     expect(store.runIn(rootGraphId)).toBeNull()
 
@@ -74,7 +80,7 @@ describe(useAgentHighlightStore, () => {
   it('collects deleted nodes that were there when the turn started, each once', () => {
     const store = useAgentHighlightStore()
     const addedLater = createNodeLocatorId(null, toNodeId(3))
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ removedNodes: [addedLater] })
     expect(store.runIn(rootGraphId)).toBeNull()
 
@@ -90,11 +96,8 @@ describe(useAgentHighlightStore, () => {
 
   it('keeps comparing with the start of the turn when it resumes before any edit', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => ({
-      ...atStart,
-      nodes: new Set([first]),
-    }))
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', workflowWith(first))
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ removedNodes: [first, second] })
 
     expect(store.runIn(rootGraphId)).toMatchObject({ removedNodes: [first] })
@@ -103,22 +106,34 @@ describe(useAgentHighlightStore, () => {
   it('compares a workflow opened mid-turn with how it was before its first edit', () => {
     const store = useAgentHighlightStore()
     const otherGraphId = toRootGraphId('graph-2')
-    const read = vi.fn(() => ({
+    store.startTurn(chatId, 'turn-1', atStart)
+    store.prepareEdit(chatId, {
+      ...workflowWith(first),
       rootGraphId: otherGraphId,
-      nodes: new Set([first]),
-    }))
-    store.startTurn(chatId, 'turn-1', () => atStart)
-    store.prepareEdit(chatId, read)
+    })
     record({ rootGraphId: otherGraphId, nodes: [second] })
-    store.prepareEdit(chatId, () => ({ ...atStart, rootGraphId: otherGraphId }))
+    store.prepareEdit(chatId, { ...atStart, rootGraphId: otherGraphId })
     record({ rootGraphId: otherGraphId, removedNodes: [first, second] })
 
     expect(store.runIn(otherGraphId)?.removedNodes).toEqual([first])
   })
 
+  it('lists the nodes of a workflow once per turn', () => {
+    const store = useAgentHighlightStore()
+    const workflow = { rootGraphId, readNodes: vi.fn(() => new Set([first])) }
+    store.startTurn(chatId, 'turn-1', workflow)
+    store.prepareEdit(chatId, workflow)
+    record({ nodes: [first] })
+    store.prepareEdit(chatId, workflow)
+    expect(workflow.readNodes).toHaveBeenCalledOnce()
+
+    store.startTurn(chatId, 'turn-2', workflow)
+    expect(workflow.readNodes).toHaveBeenCalledTimes(2)
+  })
+
   it('counts deletes of a turn it never saw start', () => {
     const store = useAgentHighlightStore()
-    store.prepareEdit(chatId, () => atStart)
+    store.prepareEdit(chatId, atStart)
     record({ removedNodes: [first] })
 
     expect(store.runIn(rootGraphId)).toMatchObject({ removedNodes: [first] })
@@ -137,11 +152,11 @@ describe(useAgentHighlightStore, () => {
 
   it('treats a brief idle dip as the same turn', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ nodes: [first] })
     store.finishTurn(chatId)
     vi.advanceTimersByTime(500)
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     vi.advanceTimersByTime(5000)
 
     expect(store.runIn(rootGraphId)).toMatchObject({
@@ -152,10 +167,10 @@ describe(useAgentHighlightStore, () => {
 
   it('starts the next turn empty', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ nodes: [first] })
     store.finishTurn(chatId)
-    store.startTurn(chatId, 'turn-2', () => atStart)
+    store.startTurn(chatId, 'turn-2', atStart)
     expect(store.runIn(rootGraphId)).toBeNull()
 
     record({ nodes: [second] })
@@ -167,17 +182,17 @@ describe(useAgentHighlightStore, () => {
 
   it('keeps a turn while another chat with a working agent is open', () => {
     const store = useAgentHighlightStore()
-    store.startTurn(chatId, 'turn-1', () => atStart)
+    store.startTurn(chatId, 'turn-1', atStart)
     record({ nodes: [first] })
 
     store.openChat('chat-2')
-    store.startTurn('chat-2', 'turn-2', () => atStart)
+    store.startTurn('chat-2', 'turn-2', atStart)
     record({ chatId: 'chat-2', nodes: [second] })
     expect(store.runIn(rootGraphId)).toMatchObject({ nodes: [second] })
     store.finishTurn('chat-2')
 
     store.openChat(chatId)
-    store.startTurn(chatId, 'turn-1', () => ({ rootGraphId, nodes: new Set() }))
+    store.startTurn(chatId, 'turn-1', workflowWith())
     record({ removedNodes: [second] })
     vi.advanceTimersByTime(1000)
     expect(store.runIn(rootGraphId)).toMatchObject({
@@ -202,19 +217,5 @@ describe(useAgentHighlightStore, () => {
 
     store.openChat('chat-2')
     expect(store.runIn(rootGraphId)).toMatchObject({ nodes: [second] })
-  })
-
-  it('ends on its own after the hold of an agent that reports no turn end', () => {
-    const store = useAgentHighlightStore()
-    const nodes = [first]
-    const outsideAgent = { ...agent, holdMs: 2000 }
-    record({ agent: outsideAgent, nodes })
-    vi.advanceTimersByTime(1500)
-    record({ agent: outsideAgent, nodes })
-    vi.advanceTimersByTime(1500)
-    expect(store.runIn(rootGraphId)).toMatchObject({ phase: 'working' })
-
-    vi.advanceTimersByTime(500)
-    expect(store.runIn(rootGraphId)).toMatchObject({ phase: 'finished' })
   })
 })

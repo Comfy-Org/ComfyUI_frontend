@@ -15432,6 +15432,41 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
+  it('counts the edits of the next turn from zero', async () => {
+    useRemoteConfigStore().acceptConfig(
+      { agent_highlight_enabled: true },
+      false,
+    )
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    const highlight = useAgentHighlightStore()
+    const rootGraphId = toRootGraphId('graph-1')
+    const [first, second] = [1, 2].map((id) =>
+      createNodeLocatorId(null, toNodeId(id)),
+    )
+    const edit = {
+      agent: { name: 'Agent', icon: '', color: { cursor: '', label: '' } },
+      chatId: 'th-1',
+      rootGraphId,
+      removedNodes: [],
+    }
+
+    await sendFromComposer('first turn')
+    highlight.recordEdits({ ...edit, nodes: [first] })
+    dispatchApiEvent('agent_message_done', {
+      message_id: 'm-1',
+      thread_id: 'th-1',
+    })
+    await screen.findByRole('button', { name: 'Send' })
+    expect(highlight.runIn(rootGraphId)?.nodes).toEqual([first])
+
+    await sendFromComposer('second turn')
+    highlight.recordEdits({ ...edit, nodes: [second] })
+
+    expect(highlight.runIn(rootGraphId)?.nodes).toEqual([second])
+  })
+
   it('starts a fresh activity report when the session starts its next turn', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')

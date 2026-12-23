@@ -111,7 +111,11 @@ function openFollowedWorkflow({ graphReady = true } = {}) {
           transport: socket.transport,
           getGraph: () => graph.value,
           isTargetActive: targetActive,
-          events: { onBeforeAgentEdit, onAgentEdit },
+          events: {
+            collectsAgentEdits: () => true,
+            onBeforeAgentEdit,
+            onAgentEdit,
+          },
         })
         return () => null
       },

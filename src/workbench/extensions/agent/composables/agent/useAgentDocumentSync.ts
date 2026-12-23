@@ -149,10 +149,12 @@ export function useAgentDocumentSync({
           if (isTurnIdle()) graphActivity.finishTurn()
         }
       },
+      collectsAgentEdits: () => flags.agentHighlightEnabled,
       onBeforeAgentEdit(actor) {
         const chatId = chatHighlighting(actor)
         if (chatId === null) return false
-        agentHighlight.prepareEdit(chatId, () =>
+        agentHighlight.prepareEdit(
+          chatId,
           workflowNodesOf(useApp().rootGraphOrUndefined),
         )
         return true
