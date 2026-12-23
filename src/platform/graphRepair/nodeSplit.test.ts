@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -231,14 +232,20 @@ describe('splitting one node into several linked nodes', () => {
     })
   })
 
-  it('leaves the graph unchanged when a link between the new nodes is refused', () => {
+  it('removes partially connected replacements when a later link is refused', () => {
     const graph = new LGraph()
     const old = oldLoader(graph)
     const imageSink = sink(graph, 'IMAGE')
     old.connect(0, imageSink, 0)
+    const originalLink = inputLink(graph, imageSink.id, 0)
+    assert.exists(originalLink)
     const mistyped: NodeSplitRule = {
       ...rule,
       connect: [
+        {
+          origin: { key: 'loader', output: 'model_3d' },
+          target: { key: 'render', input: 'model' },
+        },
         {
           origin: { key: 'loader', output: 'width' },
           target: { key: 'render', input: 'model' },
@@ -251,7 +258,13 @@ describe('splitting one node into several linked nodes', () => {
     const applied = applyGraphRewrite(graph, rewrite)
 
     expect(applied).toBe(false)
-    expect(graph.nodes.map((node) => node.type)).toEqual(['OldLoader', ''])
+    expect(graph.nodes).toEqual([old, imageSink])
+    expect([...graph.links.values()]).toEqual([originalLink])
+    expect(inputLink(graph, imageSink.id, 0)).toBe(originalLink)
+    expect(reportError).toHaveBeenCalledWith('link refused', {
+      surface: 'graph',
+      errorType: 'failure_connecting_graph_rewrite_nodes',
+    })
     expect(origin(graph, imageSink)).toEqual({
       type: 'OldLoader',
       output: 'image',

@@ -20,18 +20,15 @@ import type {
 
 interface SplitNode {
   type: string
-  /** Where the node goes, relative to the position of the replaced node. */
   offset(replaced: LGraphNode): readonly [number, number]
-  /** By widget name on this node: the replaced node's widget whose value it takes. */
   widgets: Readonly<Record<string, string>>
-  /** The replaced node's properties this node takes. */
   properties: readonly string[]
 }
 
 /** One node type replaced by several linked nodes: what each new node takes from it, how they link, and where its links land. */
 export interface NodeSplitRule {
   type: string
-  canRemove?: (node: LGraphNode) => boolean
+  blocker?: (node: LGraphNode) => NodeSplitSkipReason | undefined
   nodes: Readonly<Record<string, SplitNode>>
   connect: GraphRewrite['connect']
   /** By input name of the replaced node: the input its link moves to. */
@@ -45,6 +42,7 @@ type NodeSplitSkipReason =
   | 'unmappedLink'
   | 'outOfRange'
   | 'retainedData'
+  | 'unsupportedFormat'
 
 export interface NodeSplitPlan {
   rewrites: GraphRewrite[]
@@ -129,7 +127,8 @@ function splitRewrite(
 ): GraphRewrite | NodeSplitSkipReason {
   const blocker = rewriteBlocker(graph, node)
   if (blocker) return blocker
-  if (rule.canRemove && !rule.canRemove(node)) return 'retainedData'
+  const ruleBlocker = rule.blocker?.(node)
+  if (ruleBlocker) return ruleBlocker
   const rewire = rewiredLinks(graph, node, rule)
   if (!rewire) return 'unmappedLink'
   const add: GraphRewrite['add'] = Object.entries(rule.nodes).map(

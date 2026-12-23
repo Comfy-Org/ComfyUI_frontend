@@ -188,40 +188,72 @@ describe('retiring Load 3D', () => {
     ])
   })
 
-  it('can instead feed the model through Get 3D Components into Render Mesh at the same size', () => {
-    const graph = new LGraph()
-    const old = LiteGraph.createNode('Load3D')
-    assert.exists(old)
-    graph.add(old)
-    old.widgets![2].value = 512
-    old.widgets![3].value = 768
-    const imageSink = sink(graph, 'IMAGE')
-    old.connect('image', imageSink, 0)
+  it.for(['chair.fbx', 'scene.usdz', 'folder/CHAIR.FBX [input]'])(
+    'keeps %s when Get 3D Components cannot read it',
+    (filename) => {
+      const graph = new LGraph()
+      const old = LiteGraph.createNode('Load3D')
+      assert.exists(old)
+      graph.add(old)
+      old.widgets![0].value = filename
+      old.widgets![2].value = 512
+      old.widgets![3].value = 768
 
-    const [rewrite] = planNodeSplit(graph, [old], load3dMeshSplit).rewrites
-    assert.exists(rewrite)
-    expect(applyGraphRewrite(graph, rewrite)).toBe(true)
+      expect(planNodeSplit(graph, [old], load3dMeshSplit)).toEqual({
+        rewrites: [],
+        skipped: [{ node: old, reason: 'unsupportedFormat' }],
+      })
+      expect(graph.nodes).toEqual([old])
+      expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
+    },
+  )
 
-    const render = graph.nodes.find((node) => node.type === 'RenderMesh')
-    assert.exists(render)
-    expect(origin(graph, imageSink)).toBe('RenderMesh.image')
-    expect(
-      render.inputs.map((_, slot) => {
-        const link = inputLink(graph, render.id, slot)
-        const source = link && graph.getNodeById(link.origin_id)
-        return (
-          link && `${source?.type}.${source?.outputs[link.origin_slot].name}`
-        )
-      }),
-    ).toEqual([
-      'Get3DComponents.mesh',
-      'Load3DAdvanced.model_3d_info',
-      'Load3DAdvanced.camera_info',
-    ])
-    expect(
-      Object.fromEntries(render.widgets!.map((w) => [w.name, w.value])),
-    ).toMatchObject({ width: 512, height: 768 })
-  })
+  it.for([
+    '',
+    'none',
+    'chair.glb',
+    'chair.gltf',
+    'chair.obj',
+    'chair.stl',
+    'folder/CHAIR.GLB [output]',
+  ])(
+    'can feed %s through Get 3D Components into Render Mesh at the same size',
+    (filename) => {
+      const graph = new LGraph()
+      const old = LiteGraph.createNode('Load3D')
+      assert.exists(old)
+      graph.add(old)
+      old.widgets![0].value = filename
+      old.widgets![2].value = 512
+      old.widgets![3].value = 768
+      const imageSink = sink(graph, 'IMAGE')
+      old.connect('image', imageSink, 0)
+
+      const [rewrite] = planNodeSplit(graph, [old], load3dMeshSplit).rewrites
+      assert.exists(rewrite)
+      expect(applyGraphRewrite(graph, rewrite)).toBe(true)
+
+      const render = graph.nodes.find((node) => node.type === 'RenderMesh')
+      assert.exists(render)
+      expect(origin(graph, imageSink)).toBe('RenderMesh.image')
+      expect(
+        render.inputs.map((_, slot) => {
+          const link = inputLink(graph, render.id, slot)
+          const source = link && graph.getNodeById(link.origin_id)
+          return (
+            link && `${source?.type}.${source?.outputs[link.origin_slot].name}`
+          )
+        }),
+      ).toEqual([
+        'Get3DComponents.mesh',
+        'Load3DAdvanced.model_3d_info',
+        'Load3DAdvanced.camera_info',
+      ])
+      expect(
+        Object.fromEntries(render.widgets!.map((w) => [w.name, w.value])),
+      ).toMatchObject({ width: 512, height: 768 })
+    },
+  )
 
   it('leaves a Load 3D whose normal is used unchanged when converting to Render Mesh', () => {
     const graph = new LGraph()
