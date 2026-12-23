@@ -132,12 +132,13 @@ function at(id: number, subgraph: Subgraph | null = null): NodeLocatorId {
 }
 
 function expectOutlinesOn(canvas: LGraphCanvas, ...nodes: LGraphNode[]) {
-  const { offset, scale } = canvas.ds
+  const { offset } = canvas.ds
+  const scale = canvas.ds.scale / outlineStretch()
   const outlines = screen.getAllByTestId('agent-highlight-outline')
   expect(outlines).toHaveLength(nodes.length)
   const layer = translationOf(screen.getByTestId('agent-highlight-outlines'))
-  expect(layer.x).toBeCloseTo(offset[0] * scale)
-  expect(layer.y).toBeCloseTo(offset[1] * scale)
+  expect(layer.x).toBeCloseTo(offset[0] * canvas.ds.scale)
+  expect(layer.y).toBeCloseTo(offset[1] * canvas.ds.scale)
   nodes.forEach((node, index) => {
     const [x, y, width, height] = node.boundingRect
     expect(outlines[index]).toHaveStyle({
@@ -162,6 +163,12 @@ function expectCursorOn(canvas: LGraphCanvas, node: LGraphNode) {
 function cursorTip() {
   const pointer = screen.queryByTestId('agent-cursor-pointer')
   return pointer && translationOf(pointer)
+}
+
+/** How much a zoom has stretched the outlines since they were laid out. */
+function outlineStretch() {
+  const { transform } = screen.getByTestId('agent-highlight-outlines').style
+  return Number(transform.match(/scale\(([\d.]+)\)/)![1])
 }
 
 function translationOf(element: HTMLElement) {
@@ -504,6 +511,31 @@ describe('AgentEditsOverlay', () => {
       expect(after).toEqual(before)
     })
 
+    it('stretches the outlines while zooming, then lays them out again', async () => {
+      const { graph, canvas, edit, settleView, frame } = setup()
+      const node = addNode(graph, 1, [100, 100])
+      await edit(at(1))
+      await settleView()
+      const laidOut = outline()!.style.cssText
+
+      canvas.ds.scale = 0.9
+      await frame()
+      expect(outline()!.style.cssText).toBe(laidOut)
+      expect(outlineStretch()).toBeCloseTo(0.9)
+
+      canvas.ds.scale = 0.7
+      await frame()
+      expect(outlineStretch()).toBe(1)
+      expectOutlinesOn(canvas, node)
+
+      canvas.ds.scale = 0.75
+      await frame()
+      expect(outlineStretch()).toBeCloseTo(0.75 / 0.7)
+      await settleView()
+      expect(outlineStretch()).toBe(1)
+      expectOutlinesOn(canvas, node)
+    })
+
     it('outlines only nodes on the canvas, even barely, and others once the view reaches them', async () => {
       const { graph, canvas, edit, settleView, frame } = setup()
       const near = addNode(graph, 1, [100, 100])
@@ -516,7 +548,10 @@ describe('AgentEditsOverlay', () => {
 
       canvas.ds.offset = [-2300, 0]
       await frame()
-      expectOutlinesOn(canvas, near, far)
+      expectOutlinesOn(canvas, near, barely, far)
+
+      await settleView()
+      expectOutlinesOn(canvas, far)
     })
 
     it('does not brighten a node again when it comes back into view', async () => {

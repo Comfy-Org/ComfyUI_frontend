@@ -31,6 +31,8 @@ import { editedNode, editedNodesInGraph } from './editedNodeInGraph'
 const VIEW_SETTLE_MS = 150
 const CHROME_MAX_AGE_MS = 250
 const BANNER_LINGER_MS = 1000
+/** How much a zoom may stretch the outlines, border included, before they are laid out again. */
+const MAX_OUTLINE_STRETCH = 1.25
 
 type OutOfSight = 'offScreen' | 'outsideSubgraph'
 type EditPlace = 'inView' | OutOfSight
@@ -63,10 +65,13 @@ export interface EditsBanner {
 interface HighlightView {
   highlight: {
     agent: AgentEditRun['agent']
-    scale: number
     /** Where the canvas origin is on screen. */
     origin: Point
     outlines: NodeOutline[]
+    /** The zoom the outlines are laid out for. */
+    outlineScale: number
+    /** How far the view has zoomed since. */
+    outlineStretch: number
     cursor: CursorView | null
     /** The parts of the canvas where the cursor is not covered. */
     openAreas: ScreenRect[]
@@ -98,6 +103,7 @@ export function useAgentHighlight() {
   } | null = null
   let lastCamera = ''
   let outOfSight: OutOfSight | null = null
+  let outlineScale = 0
   const cursor = createAgentCursor()
   const viewSettling = useTimeoutFn(
     () => {
@@ -130,6 +136,13 @@ export function useAgentHighlight() {
     }
     bannerEnding.stop()
     if (!viewSettling.isPending.value) outOfSight = place
+  }
+
+  /** Laying outlines out again at each step of a zoom is slow, so they are stretched until the view is still. */
+  function layOutOutlines(scale: number): void {
+    const stretch = Math.max(scale / outlineScale, outlineScale / scale)
+    if (!viewSettling.isPending.value || stretch > MAX_OUTLINE_STRETCH)
+      outlineScale = scale
   }
 
   function measureChrome(canvas: LGraphCanvas) {
@@ -168,6 +181,7 @@ export function useAgentHighlight() {
     if (!canvas || !graph || !run || canvas.graph !== graph) {
       cursor.clear()
       clearOutOfSight()
+      outlineScale = 0
       return NOTHING_SHOWN
     }
     trackCamera(canvas)
@@ -226,17 +240,22 @@ export function useAgentHighlight() {
     })
     const outlines = shownOutlines(canvas, drawn, cursorView)
     if (outlines.length === 0 && !cursorView?.tip) return null
+    layOutOutlines(canvas.ds.scale)
     return {
       agent: run.agent,
-      scale: canvas.ds.scale,
       origin: toScreenPoint(canvas.ds, { x: 0, y: 0 }),
       outlines,
+      outlineScale,
+      outlineStretch: canvas.ds.scale / outlineScale,
       cursor: cursorView,
       openAreas,
     }
   }
 
-  /** Outlines on the canvas, and those the cursor reached: they glow once, and would again if they were taken away and put back. */
+  /**
+   * Outlines on the canvas. Two kinds stay on after they leave it: those the cursor reached, which would glow again
+   * once put back, and while the view moves all of them, because taking outlines away slows that frame down.
+   */
   function shownOutlines(
     canvas: LGraphCanvas,
     drawn: DrawnEdit[],
@@ -244,10 +263,12 @@ export function useAgentHighlight() {
   ): NodeOutline[] {
     const [width, height] = canvas.ds.getViewportSize()
     const area = { x: 0, y: 0, width, height }
+    const kept = new Set(cursorView?.reached)
+    if (viewSettling.isPending.value)
+      view.value.highlight?.outlines.forEach(({ nodeId }) => kept.add(nodeId))
     return drawn
       .filter(
-        ({ nodeId, rect }) =>
-          isOutlineVisible(rect, area) || cursorView?.reached.has(nodeId),
+        ({ nodeId, rect }) => kept.has(nodeId) || isOutlineVisible(rect, area),
       )
       .map(({ nodeId, bounds }) => ({ nodeId, bounds }))
   }

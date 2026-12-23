@@ -12,7 +12,8 @@
       <AgentNodeOutlines
         :outlines="view.highlight.outlines"
         :origin="view.highlight.origin"
-        :scale="view.highlight.scale"
+        :scale="view.highlight.outlineScale"
+        :stretch="view.highlight.outlineStretch"
         :glow-id-of
       />
       <AgentCursor
