@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
@@ -42,12 +43,39 @@ vi.mock(import('@/platform/assets/services/assetService'), () => ({
   assetService: fromPartial({ getAssetDetails }),
 }))
 
-const openWorkflow = vi.hoisted(() => vi.fn(async () => true))
-vi.mock(import('@/platform/assets/composables/useMediaAssetActions'), () => ({
-  useMediaAssetActions: () => fromPartial({ openWorkflow }),
+const JOB_WORKFLOW = fromPartial<ComfyWorkflowJSON>({ nodes: [], links: [] })
+const getJobWorkflow = vi.hoisted(() =>
+  vi.fn<(jobId: string) => Promise<ComfyWorkflowJSON | undefined>>(),
+)
+vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
+  getJobWorkflow,
+  getJobApiPrompt: async () => undefined,
 }))
 
-const FILE = fromPartial<AssetItem>({ id: 'a-1', name: 'harbor.png' })
+const openWorkflowAction = vi.hoisted(() =>
+  vi.fn(async () => ({ success: true })),
+)
+vi.mock(
+  import('@/platform/workflow/core/services/workflowActionsService'),
+  () => ({
+    useWorkflowActionsService: () => fromPartial({ openWorkflowAction }),
+  }),
+)
+
+const FILE = fromPartial<AssetItem>({
+  id: 'a-1',
+  name: 'harbor.mp4',
+  tags: ['output'],
+  job_id: 'job-1',
+})
+const UPLOAD = fromPartial<AssetItem>({
+  id: 'u-1',
+  name: 'with-workflow.png',
+  tags: ['input'],
+})
+const fileRequests = vi.fn<typeof fetch>(
+  async () => new Response(null, { status: 404 }),
+)
 
 const apps: App<Element>[] = []
 
@@ -84,6 +112,8 @@ describe('useAssetWorkflowUrlLoader', () => {
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue(null)
     getAssetDetails.mockResolvedValue(FILE)
+    getJobWorkflow.mockResolvedValue(JOB_WORKFLOW)
+    vi.mocked(fetch).mockImplementation(fileRequests)
     useToast().toasts.splice(0)
   })
 
@@ -96,8 +126,22 @@ describe('useAssetWorkflowUrlLoader', () => {
       query: { workspace: 'w-1' },
     })
     expect(getAssetDetails).toHaveBeenCalledWith('a-1')
-    expect(openWorkflow).toHaveBeenCalledWith(FILE)
-    expect(warnings()).toEqual([])
+    expect(getJobWorkflow).toHaveBeenCalledWith('job-1')
+    expect(openWorkflowAction).toHaveBeenCalledWith(JOB_WORKFLOW, 'harbor.json')
+    expect(warnings()).toEqual(['Workflow opened in new tab'])
+  })
+
+  it('reads the workflow embedded in an uploaded file', async () => {
+    getAssetDetails.mockResolvedValue(UPLOAD)
+    mockRouteQuery.value = { asset: 'u-1' }
+
+    await loadFromUrl()
+
+    expect(getJobWorkflow).not.toHaveBeenCalled()
+    expect(fileRequests).toHaveBeenCalledWith(
+      expect.stringContaining('with-workflow.png'),
+    )
+    expect(warnings()).toEqual(['No workflow data found in this asset'])
   })
 
   it('opens a link that waited out the sign-in', async () => {
@@ -107,7 +151,7 @@ describe('useAssetWorkflowUrlLoader', () => {
 
     await loadFromUrl()
 
-    expect(openWorkflow).toHaveBeenCalledWith(FILE)
+    expect(openWorkflowAction).toHaveBeenCalledWith(JOB_WORKFLOW, 'harbor.json')
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
       'asset',
     )
@@ -121,7 +165,9 @@ describe('useAssetWorkflowUrlLoader', () => {
 
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(getAssetDetails).not.toHaveBeenCalled()
-    expect(openWorkflow).not.toHaveBeenCalled()
+    expect(openWorkflowAction).not.toHaveBeenCalled()
+    expect(preservedQueryMocks.hydratePreservedQuery).not.toHaveBeenCalled()
+    expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
   })
 
   it('does nothing without a link', async () => {
@@ -149,7 +195,7 @@ describe('useAssetWorkflowUrlLoader', () => {
 
     await loadFromUrl()
 
-    expect(openWorkflow).not.toHaveBeenCalled()
+    expect(openWorkflowAction).not.toHaveBeenCalled()
     expect(warnings()).toEqual(['No workflow data found in this asset'])
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
   })

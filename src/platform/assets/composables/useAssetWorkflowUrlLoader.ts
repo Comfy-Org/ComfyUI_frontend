@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { mapOutputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { assetService } from '@/platform/assets/services/assetService'
 import {
@@ -35,11 +36,12 @@ export function useAssetWorkflowUrlLoader() {
 
   /** Reads `?asset=`, strips it, and opens the workflow of that file. */
   async function loadAssetWorkflowFromUrl() {
+    if (!flags.lineagePanelEnabled) return
     hydratePreservedQuery(NAMESPACE)
     const query =
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
     clearPreservedQuery(NAMESPACE)
-    if (!('asset' in query) || !flags.lineagePanelEnabled) return
+    if (!('asset' in query)) return
 
     const cleanQuery = { ...query }
     delete cleanQuery.asset
@@ -49,7 +51,7 @@ export function useAssetWorkflowUrlLoader() {
 
     const asset = await readAsset(query.asset)
     if (asset) {
-      await openWorkflow(asset)
+      await openWorkflow(mapOutputFileToAssetItem(asset))
       return
     }
     toast.warning(t('g.warning'), {

@@ -631,12 +631,25 @@ describe('useUrlActionLoaders', () => {
   })
 
   it('opens a file workflow only after the linked workflow has opened', async () => {
+    let openLinkedWorkflow = (_outcome: 'absent') => {}
+    workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          openLinkedWorkflow = resolve
+        }),
+    )
     const { runUrlActionLoaders } = useUrlActionLoaders()
-    await runUrlActionLoaders()
+    const run = runUrlActionLoaders()
 
-    expect(
-      workflowLinkUrlLoader.openWorkflowLinkFromUrl.mock.invocationCallOrder[0],
-    ).toBeLessThan(mocks.loadAssetWorkflow.mock.invocationCallOrder[0])
+    await vi.waitFor(() =>
+      expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).toHaveBeenCalled(),
+    )
+    expect(mocks.loadAssetWorkflow).not.toHaveBeenCalled()
+
+    openLinkedWorkflow('absent')
+    await run
+
+    expect(mocks.loadAssetWorkflow).toHaveBeenCalledOnce()
   })
 
   // With ?deployment the deployment link owns ?workspace too: the workspace
