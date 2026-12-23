@@ -6,7 +6,6 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.beforeEach(async ({ page }) => {
@@ -17,21 +16,6 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ path: assetPath('video/video-preview-wide.webm') }),
   )
 })
-
-async function selectNodeWithPan(comfyPage: ComfyPage, nodeRef: NodeReference) {
-  const nodePos = await nodeRef.getPosition()
-
-  await comfyPage.page.evaluate((pos) => {
-    const app = window.app!
-    const canvas = app.canvas
-    canvas.ds.offset[0] = -pos.x + canvas.canvas.width / 2
-    canvas.ds.offset[1] = -pos.y + canvas.canvas.height / 2 + 100
-    canvas.setDirty(true, true)
-  }, nodePos)
-
-  await comfyPage.nextFrame()
-  await nodeRef.click('title')
-}
 
 async function openSelectionToolboxHelp(
   comfyPage: ComfyPage,
@@ -65,7 +49,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
         'No KSampler nodes found in the workflow',
       )
 
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       await expect(helpPage).toContainText('KSampler')
@@ -158,7 +142,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       try {
@@ -185,7 +169,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       await expect(helpPage).toContainText('Description')
@@ -213,7 +197,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       await expect(helpPage).toContainText('KSampler Documentation')
@@ -254,7 +238,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
 
@@ -306,7 +290,7 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
 
@@ -366,7 +350,7 @@ This is English documentation.
         await comfyPage.workflow.loadWorkflow('default')
         const ksamplerNodes =
           await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-        await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+        await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
         const helpPage = await openSelectionToolboxHelp(comfyPage, 'ノード情報')
         await expect(helpPage).toContainText('KSamplerノード')
@@ -387,7 +371,7 @@ This is English documentation.
       await comfyPage.workflow.loadWorkflow('default')
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       const spinner = helpPage.getByRole('progressbar', { name: 'Loading' })
@@ -428,7 +412,7 @@ This is English documentation.
 
       const ksamplerNodes =
         await comfyPage.nodeOps.getNodeRefsByType('KSampler')
-      await selectNodeWithPan(comfyPage, ksamplerNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(ksamplerNodes[0])
 
       const helpPage = await openSelectionToolboxHelp(comfyPage)
       await expect(helpPage).toContainText('KSampler Help')
@@ -437,7 +421,7 @@ This is English documentation.
       const checkpointNodes = await comfyPage.nodeOps.getNodeRefsByType(
         'CheckpointLoaderSimple',
       )
-      await selectNodeWithPan(comfyPage, checkpointNodes[0])
+      await comfyPage.nodeOps.selectNodeWithPan(checkpointNodes[0])
 
       await expect(helpPage).toContainText('Checkpoint Loader Help')
       await expect(helpPage).toContainText(

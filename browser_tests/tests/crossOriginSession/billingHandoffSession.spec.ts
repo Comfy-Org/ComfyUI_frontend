@@ -5,7 +5,7 @@ import {
 } from '@e2e/fixtures/crossOriginSessionFixture'
 
 test.describe(
-  'Cross-origin session, billing-web handoff',
+  'Cross-origin session, billing-web handoff (Milestone 2 QA plan SS/SO cases)',
   { tag: ['@session', '@flag-on'] },
   () => {
     test.fixme(

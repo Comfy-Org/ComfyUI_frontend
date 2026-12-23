@@ -44,7 +44,7 @@ interface Load3dCapture {
   imageBytes: Uint8Array
 }
 
-function seedWorkflow(): WorkflowJSON {
+function hostSeedWithNamedWidgets(): WorkflowJSON {
   const { extra, ...parsed } = zComfyWorkflow.parse(load3dWorkflow)
   const load3dNodes = parsed.nodes.map((node) => ({
     ...node,
@@ -118,7 +118,7 @@ class Load3dAgentHarness {
 
   private readonly host = new HostDoc(
     WORKFLOW_ID,
-    seedWorkflow(),
+    hostSeedWithNamedWidgets(),
     LOAD3D_CATALOG,
   )
   private readonly hostSocket: AgentFollowerHostSocket

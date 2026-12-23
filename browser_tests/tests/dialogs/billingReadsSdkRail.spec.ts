@@ -24,7 +24,7 @@ import type { Locator, Page, Request } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
-const READ_ROUTES = [
+const PLAN_AND_CREDITS_PANEL_READ_ROUTES = [
   '/api/billing/status',
   '/api/billing/balance',
   '/api/billing/plans',
@@ -78,17 +78,19 @@ const BALANCE = {
   prepaid_balance_micros: 1_000,
 } satisfies BillingBalanceResponse
 
-const UNSAFE_BALANCE_BODY =
+const UNSAFE_BALANCE_AS_RAW_JSON_SO_NO_DIGIT_IS_ROUNDED =
   '{"amount_micros":9007199254740993,"currency":"usd",' +
   '"effective_balance_micros":9007199254740993,' +
   '"cloud_credit_balance_micros":5000,"prepaid_balance_micros":1000}'
+
+const ONLY_EVENT_TYPE_THAT_RENDERS_API_NAME = 'api_usage_completed'
 
 function eventsPage(page: number): BillingEventsResponse {
   return {
     events: [
       {
         event_id: `evt-${page}`,
-        event_type: 'api_usage_completed',
+        event_type: ONLY_EVENT_TYPE_THAT_RENDERS_API_NAME,
         createdAt: '2026-09-20T00:00:00Z',
         params: { api_name: `node-on-page-${page}` },
       },
@@ -118,7 +120,11 @@ async function mockCloudBoot(
   const eventPages: (string | null)[] = []
 
   const record = (request: Request) => {
-    if (READ_ROUTES.some((route) => request.url().includes(route))) {
+    if (
+      PLAN_AND_CREDITS_PANEL_READ_ROUTES.some((route) =>
+        request.url().includes(route),
+      )
+    ) {
       reads.push(request)
     }
   }
@@ -165,7 +171,7 @@ async function mockCloudBoot(
     return unsafeBalance
       ? r.fulfill({
           contentType: 'application/json',
-          body: UNSAFE_BALANCE_BODY,
+          body: UNSAFE_BALANCE_AS_RAW_JSON_SO_NO_DIGIT_IS_ROUNDED,
         })
       : r.fulfill(jsonRoute(BALANCE))
   })
@@ -228,7 +234,7 @@ async function openActivity(content: Locator) {
 
 function routesRead(reads: Request[]): Set<string> {
   return new Set(
-    READ_ROUTES.filter((route) =>
+    PLAN_AND_CREDITS_PANEL_READ_ROUTES.filter((route) =>
       reads.some((request) => request.url().includes(route)),
     ),
   )
@@ -252,7 +258,7 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
     await expect(content.getByText('node-on-page-1')).toBeVisible()
     await expect
       .poll(() => routesRead(routes.reads).size)
-      .toBe(READ_ROUTES.length)
+      .toBe(PLAN_AND_CREDITS_PANEL_READ_ROUTES.length)
     expect(routes.reads.map(billingClient)).not.toContain('legacy')
   })
 

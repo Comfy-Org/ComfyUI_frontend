@@ -23,6 +23,9 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
+const CLOUD_AUTH_HELPER_FIREBASE_UID = 'test-user-e2e'
+const BOOT_ACTIVE_PERSONAL_WORKSPACE_ID = workspace('personal', 'owner').id
+
 const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
 const RECOVERY_OPERATION_ID = 'op-e2e-rail-recover'
 
@@ -88,8 +91,8 @@ const PENDING_OPERATION = {
 
 const PENDING_CREATOR_CHECKOUT = {
   operationId: RECOVERY_OPERATION_ID,
-  workspaceId: workspace('personal', 'owner').id,
-  ownerUid: 'test-user-e2e',
+  workspaceId: BOOT_ACTIVE_PERSONAL_WORKSPACE_ID,
+  ownerUid: CLOUD_AUTH_HELPER_FIREBASE_UID,
   selection: {
     planMode: 'personal',
     tierKey: 'creator',
@@ -183,9 +186,13 @@ async function seedPendingCheckout(
 ) {
   await page.addInitScript(
     ({ key, seeded }) => {
+      const oneMinuteAgoWellInsideThe24hRecoveryCap = Date.now() - 60_000
       sessionStorage.setItem(
         key,
-        JSON.stringify({ ...seeded, attemptedAt: Date.now() - 60_000 }),
+        JSON.stringify({
+          ...seeded,
+          attemptedAt: oneMinuteAgoWellInsideThe24hRecoveryCap,
+        }),
       )
     },
     { key: PENDING_CHECKOUT_STORAGE_KEY, seeded: entry },
@@ -215,8 +222,14 @@ test.describe('Operation recovery rail (FE-2485)', { tag: '@cloud' }, () => {
     await cloudAppExpect
       .poll(() => routes.pollRequests.length)
       .toBeGreaterThan(0)
-    expect(new Set(routes.pollRequests.map(billingClient)).size).toBe(1)
-    expect(routes.pollRequests.map(billingClient)).not.toContain('legacy')
+    expect(
+      new Set(routes.pollRequests.map(billingClient)).size,
+      'exactly one adopter: two transports polling one operation is the double-poll FE-2484 prevents',
+    ).toBe(1)
+    expect(
+      routes.pollRequests.map(billingClient),
+      'checked after the one-adopter claim, which holds whichever rail wins',
+    ).not.toContain('legacy')
 
     await cloudAppExpect
       .poll(() => routes.pollRequests.length)

@@ -2,7 +2,7 @@ import type { Settings, SettingParams } from '@comfyorg/settings-core/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 
-type TestSettingId = keyof Settings
+type ArbitraryExtensionSettingId = keyof Settings
 
 test.describe('Topbar commands', () => {
   test('Should allow registering topbar commands', async ({ comfyPage }) => {
@@ -84,7 +84,7 @@ test.describe('Topbar commands', () => {
           name: 'TestExtension1',
           settings: [
             {
-              id: 'TestSetting' as TestSettingId,
+              id: 'TestSetting' as ArbitraryExtensionSettingId,
               name: 'Test Setting',
               type: 'text',
               defaultValue: 'Hello, world!',
@@ -96,7 +96,9 @@ test.describe('Topbar commands', () => {
         })
       })
       await expect
-        .poll(() => comfyPage.page.evaluate(() => window.changeCount))
+        .poll(() => comfyPage.page.evaluate(() => window.changeCount), {
+          message: 'onChange fires once when the setting is first added',
+        })
         .toBe(1)
       await expect
         .poll(() => comfyPage.settings.getSetting('TestSetting'))
@@ -117,7 +119,7 @@ test.describe('Topbar commands', () => {
           name: 'TestExtension1',
           settings: [
             {
-              id: 'Comfy.TestSetting' as TestSettingId,
+              id: 'Comfy.TestSetting' as ArbitraryExtensionSettingId,
               name: 'Test Setting',
               type: 'boolean',
               defaultValue: false,
@@ -209,7 +211,7 @@ test.describe('Topbar commands', () => {
               name: 'TestExtension1',
               settings: [
                 {
-                  id: 'Comfy.TestSetting' as TestSettingId,
+                  id: 'Comfy.TestSetting' as ArbitraryExtensionSettingId,
                   name: 'Test',
                   attrs: { disabled: true },
                   ...config,

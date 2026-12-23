@@ -118,6 +118,7 @@ test(
         name: LISTED_WORKFLOW.name,
         exact: true,
       }),
+      "this workflow has no tab, so its item can only come from the refreshed listing that holds the saved workflow's new id",
     ).toBeVisible()
     await expect(
       panel.root.getByRole('menuitem', { name: SAVED_NAME, exact: true }),

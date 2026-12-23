@@ -8,29 +8,34 @@ import { expect } from '@playwright/test'
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
-  for (const { name, shape } of [
-    { name: 'No shape specified', shape: undefined },
-    { name: 'Wrong shape specified', shape: RenderShape.GRID },
-    { name: 'Correct shape specified', shape: RenderShape.HollowCircle },
-  ]) {
-    test(name, async ({ comfyPage }) => {
-      await comfyPage.workflow.loadWorkflow('inputs/optional_input_no_shape', {
-        nodes: {
-          5: {
-            inputs: [
-              { name: 'required_input', type: 'IMAGE', link: null },
-              { name: 'optional_input', type: 'IMAGE', link: null, shape },
-            ],
+  test.describe('renders as a hollow circle whatever shape the workflow declares', () => {
+    for (const { name, shape } of [
+      { name: 'No shape specified', shape: undefined },
+      { name: 'Wrong shape specified', shape: RenderShape.GRID },
+      { name: 'Correct shape specified', shape: RenderShape.HollowCircle },
+    ]) {
+      test(name, async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'inputs/optional_input_no_shape',
+          {
+            nodes: {
+              5: {
+                inputs: [
+                  { name: 'required_input', type: 'IMAGE', link: null },
+                  { name: 'optional_input', type: 'IMAGE', link: null, shape },
+                ],
+              },
+            },
           },
-        },
+        )
+        await expectRegionScreenshot(
+          comfyPage.page,
+          await comfyPage.nodeOps.getAllNodeRefs(),
+          'optional_input.png',
+        )
       })
-      await expectRegionScreenshot(
-        comfyPage.page,
-        await comfyPage.nodeOps.getAllNodeRefs(),
-        'optional_input.png',
-      )
-    })
-  }
+    }
+  })
 
   test('Force input', async ({ comfyPage }) => {
     test.info().annotations.push({
@@ -73,9 +78,10 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
       comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeHidden()
 
-    await expect(comfyPage.page.locator('.comfy-multiline-input')).toHaveCount(
-      1,
-    )
+    await expect(
+      comfyPage.page.locator('.comfy-multiline-input'),
+      'a visible multiline text widget proves the node loaded',
+    ).toHaveCount(1)
   })
 
   test('Old workflow with converted input', async ({ comfyPage }) => {

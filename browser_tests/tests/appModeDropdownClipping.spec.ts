@@ -4,7 +4,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { Page } from '@playwright/test'
 
-const DEFAULT_INPUTS: [string, string][] = [
+const EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS: [string, string][] = [
   ['4', 'ckpt_name'],
   ['6', 'text'],
   ['7', 'text'],
@@ -59,7 +59,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
-      ...DEFAULT_INPUTS,
+      ...EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS,
       [saveVideoId, 'format'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)
@@ -105,7 +105,7 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     await comfyPage.nextFrame()
 
     const inputs: [string, string][] = [
-      ...DEFAULT_INPUTS,
+      ...EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS,
       [loadImageId, 'image'],
     ]
     await comfyPage.appMode.enterAppModeWithInputs(inputs)
@@ -113,9 +113,11 @@ test.describe('App mode dropdown clipping', { tag: '@ui' }, () => {
     await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
     const widgetList = comfyPage.appMode.linearWidgets
-    await widgetList.evaluate((el) =>
-      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }),
-    )
+
+    await test.step('scroll to the bottom so the image widget sits at the clipping edge', () =>
+      widgetList.evaluate((el) =>
+        el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }),
+      ))
 
     const imageInput = comfyPage.appMode.widgets.getSelectDropdown(
       `${loadImageId}:image`,

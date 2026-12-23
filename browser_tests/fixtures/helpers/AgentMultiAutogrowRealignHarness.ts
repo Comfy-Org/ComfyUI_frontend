@@ -38,6 +38,7 @@ import {
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
@@ -453,16 +454,18 @@ export class AgentMultiAutogrowRealignHarness {
       (route) => route.fulfill({ status: 409 }),
     )
 
-    await this.page.evaluate(() => {
-      for (const key of Object.keys(localStorage)) {
-        if (
-          key.startsWith('Comfy.Workflow.Draft') ||
-          key.startsWith('Comfy.Agent.ThreadId:')
-        ) {
-          localStorage.removeItem(key)
+    await test.step('evict local drafts so only the reopened GET can satisfy the values', () =>
+      this.page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) {
+          if (
+            key.startsWith('Comfy.Workflow.Draft') ||
+            key.startsWith('Comfy.Agent.ThreadId:')
+          ) {
+            localStorage.removeItem(key)
+          }
         }
-      }
-    })
+      }))
+
     await this.page.reload()
 
     await expect(this.topbar.integratedTabBarActions).toHaveAttribute(
@@ -481,6 +484,8 @@ export class AgentMultiAutogrowRealignHarness {
 
     await expect
       .poll(() => this.persistence?.servedContentGets() ?? 0, {
+        message:
+          'the reopen must read the saved bytes from the server, not a draft or cache',
         timeout: RELOAD_READY_TIMEOUT,
       })
       .toBeGreaterThan(getsBeforeReload)

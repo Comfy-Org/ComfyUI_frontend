@@ -418,7 +418,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       )
       await expect(strip).toBeVisible()
       await expect(strip).toContainText('1 issue')
-      await expect(mediaRows).toHaveCount(2)
+      await expect(
+        mediaRows,
+        'selection no longer filters rows; the context strip surfaces it instead',
+      ).toHaveCount(2)
 
       await comfyPage.canvas.click({ position: { x: 400, y: 600 } })
       await expect(strip).toContainText('2 nodes — 2 items')
@@ -449,7 +452,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       await expect(strip).toContainText('2 nodes — 2 items')
 
       const mediaNode = await comfyPage.nodeOps.getNodeRefById('10')
-      await mediaNode.centerOnNode()
+
+      await test.step('center the node, which sits near the canvas top where overlays intercept clicks', () =>
+        mediaNode.centerOnNode())
+
       await mediaNode.click('title')
 
       await expect(missingNodeCard).toBeHidden()
@@ -748,8 +754,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       await subgraphNode.navigateIntoSubgraph()
 
-      await comfyPage.keyboard.selectAll()
-      await comfyPage.page.keyboard.press('Delete')
+      await test.step('delete by select-all, since configure may reassign interior ids that collide with root ids', async () => {
+        await comfyPage.keyboard.selectAll()
+        await comfyPage.page.keyboard.press('Delete')
+      })
 
       await expect(missingModelGroup).toBeHidden()
     })
@@ -776,8 +784,10 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       await subgraphNode.navigateIntoSubgraph()
 
-      await comfyPage.keyboard.selectAll()
-      await comfyPage.page.keyboard.press('Delete')
+      await test.step('delete by select-all, since configure may reassign interior ids that collide with root ids', async () => {
+        await comfyPage.keyboard.selectAll()
+        await comfyPage.page.keyboard.press('Delete')
+      })
 
       await expect(missingNodeGroup).toBeHidden()
     })

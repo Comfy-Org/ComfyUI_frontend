@@ -10,6 +10,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const OPEN_AGENT_LABEL = enMessages.agent.entryButton
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
+const VIEWPORT_WIDTH_LEAVING_CANVAS_NARROWER_THAN_TOOLBAR = 1300
 
 test.describe(
   'In-App Agent panel lifecycle and accessibility',
@@ -251,13 +252,17 @@ test.describe(
 
       await expect(
         panel.getByRole('button', { name: enMessages.agent.minimize }),
+        'still maximized, so the header offers minimize rather than maximize',
       ).toBeVisible()
     })
 
     test('keeps the canvas toolbar clear of the sidebar as the panel squeezes it', async ({
       page,
     }) => {
-      await page.setViewportSize({ width: 1300, height: 900 })
+      await page.setViewportSize({
+        width: VIEWPORT_WIDTH_LEAVING_CANVAS_NARROWER_THAN_TOOLBAR,
+        height: 900,
+      })
       await bootAgentApp(page, true)
 
       await new AgentPanel(page).open()
@@ -281,7 +286,10 @@ test.describe(
       expect(toolbarBox!.x).toBeGreaterThanOrEqual(
         sideToolbarBox!.x + sideToolbarBox!.width - 1,
       )
-      expect(toolbarBox!.width).toBeGreaterThan(64)
+      expect(
+        toolbarBox!.width,
+        'position alone passes a toolbar squeezed to nothing; its end controls must survive',
+      ).toBeGreaterThan(64)
       await expect(
         toolbar.getByRole('button', { name: enMessages.zoomControls.label }),
       ).toBeVisible()

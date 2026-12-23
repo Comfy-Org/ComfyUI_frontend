@@ -893,6 +893,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     ).toBeVisible()
     await expect(
       confirmationDialog.getByText('1,772,400', { exact: true }).last(),
+      'last(): the embedded PricingTableWorkspace behind the dialog renders the yearly figure too',
     ).toBeVisible()
     expect(subscribeRequests).toHaveLength(0)
     await expect(page).toHaveURL(/[?&]keep=1(?:&|$)/)

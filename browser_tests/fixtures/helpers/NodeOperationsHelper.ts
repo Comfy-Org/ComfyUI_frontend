@@ -7,6 +7,7 @@ import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPosit
 import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
@@ -300,7 +301,8 @@ export class NodeOperationsHelper {
     }
     const nodeRef = nodeRefs[0]
 
-    await nodeRef.centerOnNode()
+    await test.step('center the node so a saved pan cannot push a downward drag offscreen', () =>
+      nodeRef.centerOnNode())
 
     const node = await this.comfyPage.vueNodes.getFixtureByTitle(title)
     const sizeBefore = await nodeRef.getSize()

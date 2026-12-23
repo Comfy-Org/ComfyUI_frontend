@@ -95,9 +95,11 @@ export class Load3DHelper {
   }
 
   get gizmoToggleButton(): Locator {
+    const onlyTheToggleNotTheGizmoCategoryChipIsPressable =
+      this.node.locator('[aria-pressed]')
     return this.node
       .getByRole('button', { name: 'Gizmo' })
-      .and(this.node.locator('[aria-pressed]'))
+      .and(onlyTheToggleNotTheGizmoCategoryChipIsPressable)
   }
 
   get gizmoModeMenuButton(): Locator {

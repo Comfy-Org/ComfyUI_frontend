@@ -116,7 +116,7 @@ test.describe(
       )
     })
 
-    test('Can delete link that is connected to two reroutes', async ({
+    test('Can delete link that is connected to two reroutes (#4695)', async ({
       comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
@@ -131,16 +131,17 @@ test.describe(
       const positiveClipInput = await positiveClipNode.getInputByName('clip')
       const negativeClipInput = await negativeClipNode.getInputByName('clip')
 
-      const middlePoint = await comfyPage.page.waitForFunction(() => {
+      const checkpointToNegativeClipLinkId = 5
+      const middlePoint = await comfyPage.page.waitForFunction((linkId) => {
         const canvas = window['app']?.canvas
         if (!canvas?.renderedPaths) return null
         for (const segment of canvas.renderedPaths) {
-          if (segment.id === 5) {
+          if (segment.id === linkId) {
             return { x: segment._pos[0], y: segment._pos[1] }
           }
         }
         return null
-      })
+      }, checkpointToNegativeClipLinkId)
       const pos = await middlePoint.jsonValue()
       assert(pos, 'Rendered midpoint for link 5 was not found')
 

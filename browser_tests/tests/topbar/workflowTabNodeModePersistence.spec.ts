@@ -5,7 +5,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
-  'Workflow tab switch preserves node mode',
+  'Workflow tab switch preserves node mode (#18441 regression guard)',
   { tag: '@canvas' },
   () => {
     test('bypassed node stays bypassed after switching workflow tabs and back', async ({
