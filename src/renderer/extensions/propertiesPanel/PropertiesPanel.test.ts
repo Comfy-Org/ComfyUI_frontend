@@ -398,7 +398,8 @@ describe('PropertiesPanel global parameters tab', () => {
     const workflowStore = useWorkflowStore()
     workflowStore.provideChangeTracker(ChangeTracker)
     workflowStore.activeWorkflow = activeWorkflowPath
-      ? await workflowStore.createTemporary(activeWorkflowPath).load()
+      ? ((await workflowStore.createTemporary(activeWorkflowPath).load()) ??
+        null)
       : null
 
     const rendered = render(PropertiesPanel, {
@@ -424,9 +425,9 @@ describe('PropertiesPanel global parameters tab', () => {
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(1)
 
     const workflowStore = useWorkflowStore()
-    workflowStore.activeWorkflow = await workflowStore
-      .createTemporary('b.json')
-      .load()
+    const loadedWorkflow = await workflowStore.createTemporary('b.json').load()
+    assert.exists(loadedWorkflow)
+    workflowStore.activeWorkflow = loadedWorkflow
     await nextTick()
 
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(2)

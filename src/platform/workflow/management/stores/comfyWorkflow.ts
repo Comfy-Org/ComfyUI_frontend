@@ -35,7 +35,10 @@ function ownedGraphOf(workflow: ComfyWorkflow): ShallowRef<Raw<LGraph> | null> {
   ownedGraphs.set(raw, owned)
   return owned
 }
-const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
+const pendingLoads = new WeakMap<
+  ComfyWorkflow,
+  Promise<LoadedComfyWorkflow | undefined>
+>()
 
 /** Releases `graph`'s per-root state and clears it. */
 export function disposeRootGraph(graph: LGraph): void {
@@ -408,21 +411,17 @@ async function loadStoredWorkflowContent(
   runtime: WorkflowRuntime,
   force: boolean,
   loadUserData: () => Promise<unknown>,
-): Promise<void> {
-  if (workflow.isTemporary || (!force && workflow.content !== null)) {
-    await loadUserData()
-    return
-  }
+): Promise<boolean> {
+  if (workflow.isTemporary || (!force && workflow.content !== null))
+    return Boolean(await loadUserData())
   workflow.isLoading = true
   try {
     const remote = await runtime.loadRemote?.(workflow)
-    if (!remote) {
-      await loadUserData()
-      return
-    }
+    if (!remote) return Boolean(await loadUserData())
     workflow.content = remote.content
     workflow.originalContent = remote.content
     workflow.lastModified = remote.lastModified
+    return true
   } finally {
     workflow.isLoading = false
   }
@@ -554,11 +553,12 @@ export class ComfyWorkflow extends UserFile {
    * @returns this
    */
   override load({ force = false }: { force?: boolean } = {}): Promise<
-    this & LoadedComfyWorkflow
+    (this & LoadedComfyWorkflow) | undefined
   > {
     const key = toRaw(this)
     const pending = force ? undefined : pendingLoads.get(key)
-    if (pending) return pending as Promise<this & LoadedComfyWorkflow>
+    if (pending)
+      return pending as Promise<(this & LoadedComfyWorkflow) | undefined>
     const loading = (async () => {
       if (!force && this.isLoaded && this.changeTracker) {
         return this as this & LoadedComfyWorkflow
@@ -570,11 +570,25 @@ export class ComfyWorkflow extends UserFile {
           ? readUsableDraft(runtime, this)
           : null
 
-      await loadStoredWorkflowContent(this, runtime, force, () =>
-        super.load({ force }),
+      const previousContent = this.content
+      const previousOriginalContent = this.originalContent
+      const contentLoaded = await loadStoredWorkflowContent(
+        this,
+        runtime,
+        force,
+        () => super.load({ force }),
       )
+      if (!contentLoaded) return
 
-      const initialState = parseStoredWorkflow(this)
+      let initialState: ComfyWorkflowJSON | undefined
+      try {
+        initialState = parseStoredWorkflow(this)
+      } finally {
+        if (!initialState) {
+          this.content = previousContent
+          this.originalContent = previousOriginalContent
+        }
+      }
       const previousTracker = this.changeTracker
       this.changeTracker = markRaw(
         runtime.createChangeTracker(this, initialState),
@@ -666,7 +680,7 @@ export class ComfyWorkflow extends UserFile {
     return result
   }
 
-  override async rename(newPath: string): Promise<UserFile> {
+  override async rename(newPath: string): Promise<boolean> {
     if (this.isTemporary) {
       return super.rename(newPath)
     }
@@ -674,14 +688,14 @@ export class ComfyWorkflow extends UserFile {
     if (remote) {
       this.updatePath(newPath)
       this.lastModified = remote.lastModified
-      return this
+      return true
     }
     return super.rename(newPath)
   }
 
-  override async delete(): Promise<void> {
-    if (this.isTemporary) return
-    if (await workflowRuntime().deleteRemote?.(this)) return
+  override async delete(): Promise<boolean> {
+    if (this.isTemporary) return true
+    if (await workflowRuntime().deleteRemote?.(this)) return true
     return super.delete()
   }
 

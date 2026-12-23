@@ -15,6 +15,7 @@ import AppBuilder from './AppBuilder.vue'
 beforeEach(async () => {
   useWorkflowStore().provideChangeTracker(ChangeTracker)
   const workflow = await useWorkflowStore().createTemporary('test.json').load()
+  assert(workflow)
   workflow.activeMode = 'builder:inputs'
   useWorkflowStore().activeWorkflow = workflow
 })

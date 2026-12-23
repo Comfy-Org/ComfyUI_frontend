@@ -83,6 +83,7 @@ import type {
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
 import type {
   SyncWorkflowsOutcome,
+  WorkflowDeleteResult,
   WorkflowRenameResult,
   WorkflowStore,
 } from './workflowStoreTypes'
@@ -427,13 +428,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ).filter(isValidPath)
   }
 
-  /**
-   * Set the workflow as the active workflow.
-   * @param workflow The workflow to open.
-   */
   const openWorkflow = async (
     workflow: ComfyWorkflow,
-  ): Promise<LoadedComfyWorkflow> => {
+  ): Promise<LoadedComfyWorkflow | undefined> => {
     if (isActive(workflow)) {
       const isActiveInstance = toRaw(activeWorkflow.value) === toRaw(workflow)
       if (isActiveInstance && workflow.isLoaded)
@@ -447,19 +444,15 @@ export const useWorkflowStore = defineStore('workflow', () => {
         )
     }
 
-    const addedTab = !openWorkflowPaths.value.includes(workflow.path)
-    if (addedTab) openWorkflowPaths.value.push(workflow.path)
     const graphState = useApp().rootGraphOrUndefined?.state
-    const loadedWorkflow = await workflow.load().catch((error: unknown) => {
-      if (addedTab) {
-        openWorkflowPaths.value = openWorkflowPaths.value.filter(
-          (path) => path !== workflow.path,
-        )
-      }
-      throw error
-    })
+    const loadedWorkflow = await workflow.load()
+    if (!loadedWorkflow) return
     if (graphState !== useApp().rootGraphOrUndefined?.state) {
       throw new DOMException('Workflow load was replaced', 'AbortError')
+    }
+    workflowLookup.value[workflow.path] = loadedWorkflow
+    if (!openWorkflowPaths.value.includes(workflow.path)) {
+      openWorkflowPaths.value.push(workflow.path)
     }
     activeWorkflow.value = loadedWorkflow
     if (!isProjectSwitching() && !loadedWorkflow.isTemporary) {
@@ -468,14 +461,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
     useApp().canvas.bg_tint = loadedWorkflow.tintCanvasBg
 
-    const historyIndex = tabActivationHistory.value.indexOf(workflow.path)
-    if (historyIndex !== -1) {
-      tabActivationHistory.value.splice(historyIndex, 1)
-    }
-    tabActivationHistory.value.push(workflow.path)
-    if (tabActivationHistory.value.length > MAX_HISTORY_SIZE) {
-      tabActivationHistory.value.shift()
-    }
+    tabActivationHistory.value = [
+      ...tabActivationHistory.value.filter((path) => path !== workflow.path),
+      workflow.path,
+    ].slice(-MAX_HISTORY_SIZE)
 
     return loadedWorkflow
   }
@@ -1167,7 +1156,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const oldDraftKey = projectWorkflowDraftKey(workflow)
       const draftStore = useWorkflowDraftStoreV2()
 
-      await workflow.rename(newPath)
+      if (!(await workflow.rename(newPath))) return false
       void workflowRenamed.trigger(workflow)
 
       if (toRaw(workflowLookup.value[oldPath]) === toRaw(workflow))
@@ -1200,14 +1189,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     { onFileRemoved }: { onFileRemoved?: () => void } = {},
-  ) => {
+  ): Promise<WorkflowDeleteResult> => {
     isBusy.value = true
     try {
       const isProjectWorkflow = Boolean(
         getProjectWorkflowMeta(workflow.instanceId),
       )
       const draftKey = projectWorkflowDraftKey(workflow)
-      await workflow.delete()
+      if (!(await workflow.delete())) return false
       onFileRemoved?.()
       useWorkflowDraftStoreV2().removeDraft(draftKey)
       const unbookmarked = isProjectWorkflow
@@ -1215,7 +1204,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         : await bookmarkStore.setBookmarked(workflow.path, false)
       clearThumbnail(workflow.key)
       detachWorkflow(workflow)
-      return unbookmarked
+      return unbookmarked ? true : 'bookmarks-not-updated'
     } finally {
       isBusy.value = false
     }

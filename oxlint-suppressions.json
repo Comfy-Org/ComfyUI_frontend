@@ -2507,7 +2507,7 @@
   },
   "src/platform/assets/services/assetService.ts": {
     "comfy/no-new-error-throw": {
-      "count": 24
+      "count": 22
     }
   },
   "src/platform/assets/services/modelFileUploadApi.test.ts": {
@@ -2827,7 +2827,7 @@
   },
   "src/platform/billing/composables/useSubscriptionCheckout.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 5
     }
   },
   "src/platform/billing/composables/useSubscriptionPaymentRecovery.test.ts": {
@@ -3483,7 +3483,7 @@
   },
   "src/platform/workflow/management/stores/workflowStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     },
     "comfy/no-reexports": {
       "count": 2
@@ -4551,17 +4551,12 @@
   },
   "src/stores/subgraphStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 6
+      "count": 4
     }
   },
   "src/stores/systemStatsStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
-    }
-  },
-  "src/stores/userFileStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
     }
   },
   "src/stores/widgetValueStore.test.ts": {

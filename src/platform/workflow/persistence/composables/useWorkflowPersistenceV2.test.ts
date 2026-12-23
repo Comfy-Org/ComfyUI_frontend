@@ -1,6 +1,6 @@
 import {
-  assert,
   afterEach,
+  assert,
   beforeEach,
   describe,
   expect,
@@ -206,6 +206,7 @@ describe('useWorkflowPersistenceV2', () => {
   beforeEach(() => {
     storageIO.resetStorageAvailable()
     useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    openWorkflowMock.mockResolvedValue(true)
     mocks.state.currentGraph = { initial: true }
     mocks.serializeMock.mockImplementation(() => mocks.state.currentGraph)
     api.clientId = 'test-client'
@@ -336,6 +337,7 @@ describe('useWorkflowPersistenceV2', () => {
       const workflow = await workflowStore
         .createTemporary('Current.json')
         .load()
+      assert.exists(workflow)
       await workflowStore.openWorkflow(workflow)
       mountWorkflowPersistence()
       await nextTick()
@@ -1266,6 +1268,7 @@ describe('useWorkflowPersistenceV2', () => {
     async (hasPreview) => {
       const workflowStore = useWorkflowStore()
       const workflow = await workflowStore.createTemporary('Draft.json').load()
+      assert.exists(workflow)
       workflowStore.activeWorkflow = workflow
       mountWorkflowPersistence()
       await nextTick()
@@ -1297,6 +1300,7 @@ describe('useWorkflowPersistenceV2', () => {
   it('skips a cyclic graph without throwing and keeps the last good draft', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     await nextTick()
@@ -1321,6 +1325,7 @@ describe('useWorkflowPersistenceV2', () => {
   it('keeps the last saved edit after an index write fails during a newer edit', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     await nextTick()
@@ -1358,6 +1363,7 @@ describe('useWorkflowPersistenceV2', () => {
   it('backs off repeated quota writes and reports one toast per failure episode', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     await nextTick()
@@ -1401,6 +1407,7 @@ describe('useWorkflowPersistenceV2', () => {
     const modified = Date.now() + 60_000
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
     const workflow = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    assert.exists(workflow)
     workflow.isModified = true
     useWorkflowStore().activeWorkflow = workflow
     mountWorkflowPersistence()
@@ -1415,12 +1422,14 @@ describe('useWorkflowPersistenceV2', () => {
 
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
     const reopened = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    assert.exists(reopened)
     expect(reopened.activeState.extra?.marker).toBe('new edit')
   })
 
   it('does not flush a pending workflow edit after disposal', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
 
@@ -1449,6 +1458,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('LogoutAborted.json')
       .load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     await nextTick()
@@ -1481,6 +1491,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('LogoutCompleted.json')
       .load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
 
@@ -1501,6 +1512,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('LogoutInFlight.json')
       .load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
 
@@ -1562,6 +1574,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('WorkspaceA.json')
       .load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
 
@@ -1716,6 +1729,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('LogoutRecovery.json')
       .load()
+    assert.exists(workflow)
     workflowStore.activeWorkflow = workflow
     mountWorkflowPersistence()
     mocks.state.currentGraph = { marker: 'stale-source-edit' }
@@ -1773,6 +1787,7 @@ describe('useWorkflowPersistenceV2', () => {
     const sourceWorkflow = await workflowStore
       .createTemporary('AccountA.json')
       .load()
+    assert.exists(sourceWorkflow)
     workflowStore.activeWorkflow = sourceWorkflow
     mountWorkflowPersistence()
 
@@ -2045,6 +2060,7 @@ describe('useWorkflowPersistenceV2', () => {
     mocks.state.currentGraph = sharedGraph
 
     const workflowA = await workflowStore.createTemporary('Shared.json').load()
+    assert.exists(workflowA)
     workflowStore.activeWorkflow = workflowA
     mountWorkflowPersistence()
     await nextTick()
@@ -2085,6 +2101,7 @@ describe('useWorkflowPersistenceV2', () => {
     const workflow = await workflowStore
       .createTemporary('Unsaved Workflow.json')
       .load()
+    assert.exists(workflow)
     draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
       name: workflow.key,
       isTemporary: true,

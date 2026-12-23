@@ -734,6 +734,7 @@ describe('project workflows panel integration', () => {
     const defaultWorkflow = store.getWorkflowByPath('workflows/shared.json')
     assert.exists(defaultWorkflow)
     const loadedDefault = await defaultWorkflow.load()
+    assert.exists(loadedDefault)
     store.activeWorkflow = loadedDefault
 
     useProjectsStore().select('proj-studio')
@@ -822,6 +823,7 @@ describe('project workflows panel integration', () => {
     })
 
     const loadedBrand = await brandA.load()
+    assert.exists(loadedBrand)
     expect(loadedBrand.isModified).toBe(false)
     expect(loadedBrand.activeState.extra).toEqual({ savedIn: 'brand' })
 
@@ -866,7 +868,9 @@ describe('project workflows panel integration', () => {
       created_by: 'u-alice',
       workflow_json: structuredClone(defaultGraph),
     })
-    store.activeWorkflow = await studioFoo.load()
+    const loadedWorkflow = await studioFoo.load()
+    assert.exists(loadedWorkflow)
+    store.activeWorkflow = loadedWorkflow
 
     useProjectsStore().select(listProjectsByRole.owner.projects[0].id)
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
@@ -903,11 +907,14 @@ describe('project workflows panel integration', () => {
     assert.exists(other)
 
     const loadedEdited = await edited.load()
+    assert.exists(loadedEdited)
     loadedEdited.isModified = true
     store.openWorkflowsInBackground({
       right: [edited.path, other.path],
     })
-    store.activeWorkflow = await other.load()
+    const loadedWorkflow2 = await other.load()
+    assert.exists(loadedWorkflow2)
+    store.activeWorkflow = loadedWorkflow2
 
     useProjectsStore().select('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([])
@@ -940,6 +947,7 @@ describe('project workflows panel integration', () => {
       workflow_json: structuredClone(defaultGraph),
     })
     const loaded = await workflow.load()
+    assert.exists(loaded)
     loaded.changeTracker.activeState = {
       ...structuredClone(defaultGraph),
       extra: { unsavedEdit: true },
@@ -983,7 +991,9 @@ describe('project workflows panel integration', () => {
       created_by: 'u-alice',
       workflow_json: structuredClone(defaultGraph),
     })
-    store.activeWorkflow = await workflow.load()
+    const loadedWorkflow3 = await workflow.load()
+    assert.exists(loadedWorkflow3)
+    store.activeWorkflow = loadedWorkflow3
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
       row('wf-1', 'conflict-flow', {
@@ -1036,7 +1046,9 @@ describe('project workflows panel integration', () => {
       created_by: 'u-alice',
       workflow_json: structuredClone(defaultGraph),
     })
-    store.activeWorkflow = await workflow.load()
+    const loadedWorkflow4 = await workflow.load()
+    assert.exists(loadedWorkflow4)
+    store.activeWorkflow = loadedWorkflow4
     expect(projectWorkflowRunIds(workflow)).toEqual({
       workflowId: 'wf-1',
       workflowVersionId: 'ver-2',
@@ -1081,7 +1093,9 @@ describe('project workflows panel integration', () => {
       created_by: 'u-alice',
       workflow_json: structuredClone(defaultGraph),
     })
-    store.activeWorkflow = await workflow.load()
+    const loadedWorkflow5 = await workflow.load()
+    assert.exists(loadedWorkflow5)
+    store.activeWorkflow = loadedWorkflow5
     const pendingSave = deferred<WorkflowVersionResponse>()
     vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
       pendingSave.promise,
@@ -1263,6 +1277,7 @@ describe('project workflows panel integration', () => {
       workflow_json: structuredClone(defaultGraph),
     })
     const loadedDirty = await studioDirty.load()
+    assert.exists(loadedDirty)
     loadedDirty.isModified = true
 
     useProjectsStore().select(listProjectsByRole.owner.projects[0].id)
@@ -1361,6 +1376,7 @@ describe('project workflows panel integration', () => {
       defaultGraph,
     )
     const loadedLocal = await localWorkflow.load()
+    assert.exists(loadedLocal)
     loadedLocal.isModified = true
     store.openWorkflowsInBackground({ right: [localWorkflow.path] })
     store.activeWorkflow = loadedLocal
@@ -1386,6 +1402,7 @@ describe('project workflows panel integration', () => {
     expect(draftStore.getDraft('workflows/first-save.json')).toBeNull()
 
     const loaded = await temp.load()
+    assert.exists(loaded)
     loaded.isModified = true
     store.openWorkflowsInBackground({ right: [temp.path] })
     store.activeWorkflow = loaded
@@ -1423,6 +1440,7 @@ describe('project workflows panel integration', () => {
 
     const workflow = store.createNewTemporary('uncommitted.json', defaultGraph)
     const loaded = await workflow.load()
+    assert.exists(loaded)
     loaded.isModified = true
     store.openWorkflowsInBackground({ right: [workflow.path] })
     store.activeWorkflow = loaded
@@ -1444,12 +1462,14 @@ describe('project workflows panel integration', () => {
 
     const temp = store.createNewTemporary('Unsaved Workflow.json', defaultGraph)
     const loadedTemp = await temp.load()
+    assert.exists(loadedTemp)
     loadedTemp.isModified = true
     store.openWorkflowsInBackground({ right: [temp.path] })
     store.activeWorkflow = loadedTemp
 
     const foo = store.createNewTemporary('foo.json', defaultGraph)
     const loadedFoo = await foo.load()
+    assert.exists(loadedFoo)
     store.openWorkflowsInBackground({ right: [foo.path] })
     vi.mocked(api.storeUserData).mockResolvedValueOnce(
       new Response(
@@ -1544,6 +1564,7 @@ describe('project workflows panel integration', () => {
 
     const temp = store.createNewTemporary('fail-replace.json', defaultGraph)
     const loaded = await temp.load()
+    assert.exists(loaded)
     draftStore.saveDraft(
       temp.path,
       JSON.stringify(defaultGraph),
@@ -1591,6 +1612,7 @@ describe('project workflows panel integration', () => {
       defaultGraph,
     )
     const loaded = await holding.load()
+    assert.exists(loaded)
     const originalDraft = {
       ...structuredClone(defaultGraph),
       extra: { originalDraft: true },
@@ -1643,6 +1665,7 @@ describe('project workflows panel integration', () => {
 
     const temp = store.createNewTemporary('guarded-skip.json', defaultGraph)
     const loaded = await temp.load()
+    assert.exists(loaded)
     const preSaveDraft = {
       ...structuredClone(defaultGraph),
       extra: { preSave: true },
@@ -1799,6 +1822,7 @@ describe('project workflows panel integration', () => {
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
+      assert.exists(loadedReused)
       loadedReused.changeTracker.activeState = newBlankEdit
       loadedReused.isModified = true
       currentSerializedGraph = newBlankEdit
@@ -1989,6 +2013,7 @@ describe('project workflows panel integration', () => {
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
+      assert.exists(loadedReused)
       loadedReused.changeTracker.activeState = newTempEdit
       loadedReused.isModified = true
       currentSerializedGraph = newTempEdit
@@ -2114,6 +2139,7 @@ describe('project workflows panel integration', () => {
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
+      assert.exists(loadedReused)
       loadedReused.changeTracker.activeState = newTempEdit
       loadedReused.isModified = true
       currentSerializedGraph = newTempEdit
@@ -2297,6 +2323,7 @@ describe('project workflows panel integration', () => {
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
+      assert.exists(loadedReused)
       await nextTick()
       loadedReused.changeTracker.activeState = newTempEdit
       loadedReused.isModified = true
@@ -2682,6 +2709,7 @@ describe('project workflows panel integration', () => {
       expect(reusedB.path).not.toBe(pathB)
       reusedB.lastModified = Date.now() + 60_000
       const loadedReusedB = await store.openWorkflow(reusedB)
+      assert.exists(loadedReusedB)
       loadedReusedB.changeTracker.activeState = editedB
       loadedReusedB.isModified = true
 
@@ -2934,6 +2962,7 @@ describe('project workflows panel integration', () => {
       const restoredTemp = store.getWorkflowByPath(tempPath)
       assert.exists(restoredTemp)
       const loadedTemp = await restoredTemp.load()
+      assert.exists(loadedTemp)
       expect(loadedTemp.activeState.extra).toEqual({
         marker: 'orphan-original-payload',
       })
@@ -3028,6 +3057,7 @@ describe('project workflows panel integration', () => {
       const restoredTemp = store.getWorkflowByPath(tempPath)
       assert.exists(restoredTemp)
       const loadedTemp = await restoredTemp.load()
+      assert.exists(loadedTemp)
       expect(loadedTemp.activeState.extra).toEqual({
         marker: 'orphan-switch-payload',
       })
@@ -3162,6 +3192,7 @@ describe('project workflows panel integration', () => {
 
       created.lastModified = Date.now() + 60_000
       const loaded = await store.openWorkflow(created)
+      assert.exists(loaded)
       loaded.changeTracker.activeState = newTabEdit
       loaded.isModified = true
       harness.flushAutosave(newTabEdit)
@@ -3208,6 +3239,7 @@ describe('project workflows panel integration', () => {
     try {
       const temp = store.createNewTemporary('my-temp.json', defaultGraph)
       const loaded = await store.openWorkflow(temp)
+      assert.exists(loaded)
 
       expect(await store.renameWorkflow(loaded, protectedPath)).toBe(false)
       expect(loaded.path).toBe('workflows/my-temp.json')

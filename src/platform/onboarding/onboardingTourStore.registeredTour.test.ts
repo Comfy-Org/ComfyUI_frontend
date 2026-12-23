@@ -338,9 +338,11 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     const store = mountStore()
     await store.startTour('firstRun')
     useWorkflowStore().provideChangeTracker(ChangeTracker)
-    useWorkflowStore().activeWorkflow = await useWorkflowStore()
+    const loadedWorkflow = await useWorkflowStore()
       .createTemporary('test.json')
       .load()
+    assert.exists(loadedWorkflow)
+    useWorkflowStore().activeWorkflow = loadedWorkflow
     useAppMode().setMode('app')
     Object.assign(useAppModeStore(), { hasOutputs: true })
     await nextTick()

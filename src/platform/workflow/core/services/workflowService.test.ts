@@ -1055,7 +1055,7 @@ describe('useWorkflowService', () => {
         exit: 'the refetch fails',
         status: 404,
         currentAfterFetch: true,
-        expected: 'Error: Failed to load file: 404 Not Found',
+        expected: false,
       },
       {
         exit: 'the refetch is superseded',
@@ -1203,7 +1203,7 @@ describe('useWorkflowService', () => {
   })
 
   describe('openWorkflow ordering', () => {
-    it.fails('does not transform the graph when the workflow cannot be loaded', async () => {
+    it('does not transform the graph when the workflow cannot be loaded', async () => {
       const workflow = createModeTestWorkflow({
         path: 'workflows/unavailable.json',
         loaded: false,
@@ -1223,9 +1223,9 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(1)
       expect(reportErrorMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: "Failed to load workflow 'workflows/unavailable.json'",
+          message: 'Failed to load workflow',
         }),
-        { errorType: 'workflow_load_failure' },
+        { surface: 'graph', errorType: 'workflow_load_failure' },
       )
     })
 
@@ -3604,7 +3604,7 @@ describe('useWorkflowService', () => {
     ])('$name', async ({ silent, expectedPaths }) => {
       const { byName, activated } = openThreeTabs()
       Object.defineProperty(byName('first'), 'delete', {
-        value: vi.fn(async () => {}),
+        value: vi.fn(async () => true),
       })
 
       await expect(
@@ -3994,8 +3994,8 @@ describe('useWorkflowService', () => {
         }),
       )
 
-      await expect(useWorkflowService().openWorkflow(workflow)).rejects.toThrow(
-        '500 Internal Server Error',
+      await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
+        false,
       )
 
       expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
@@ -4584,7 +4584,7 @@ describe('useWorkflowService', () => {
         path: 'workflows/deleted-while-saving.json',
       })
       Object.defineProperty(workflow, 'delete', {
-        value: vi.fn(async () => {}),
+        value: vi.fn(async () => true),
       })
       let finishFirst!: () => void
       vi.mocked(workflowStore.saveWorkflow)
@@ -4648,7 +4648,7 @@ describe('useWorkflowService', () => {
         path: 'workflows/cleanup-failed.json',
       })
       Object.defineProperty(workflow, 'delete', {
-        value: vi.fn(async () => {}),
+        value: vi.fn(async () => true),
       })
       vi.mocked(useWorkflowDraftStoreV2().removeDraft).mockImplementation(
         () => {
@@ -5116,7 +5116,7 @@ describe('useWorkflowService', () => {
   })
 
   describe('duplicateWorkflow', () => {
-    it.fails('does not duplicate a workflow that fails to load', async () => {
+    it('does not duplicate a workflow that fails to load', async () => {
       const workflowStore = useWorkflowStore()
       const source = createModeTestWorkflow({
         path: 'workflows/source.json',
@@ -6256,7 +6256,7 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
-    it.fails('shows an error and does not save when renaming fails', async () => {
+    it('shows an error and does not save when renaming fails', async () => {
       const workflow = createTemporaryWorkflow()
       Object.defineProperty(workflowStore, 'renameWorkflow', {
         configurable: true,
@@ -6834,7 +6834,7 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
-    it.fails('does not save and shows an error when an extension rename fails', async () => {
+    it('does not save and shows an error when an extension rename fails', async () => {
       const workflow = createSaveableWorkflow('workflows/test.json')
       workflow.initialMode = 'app'
       Object.defineProperty(workflowStore, 'renameWorkflow', {
@@ -6941,7 +6941,7 @@ describe('useWorkflowService', () => {
   })
 
   describe('deleteWorkflow', () => {
-    it.fails('does not report success when persistence fails', async () => {
+    it('does not report success when persistence fails', async () => {
       const workflowStore = useWorkflowStore()
       const workflow = createModeTestWorkflow()
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
@@ -7133,6 +7133,7 @@ describe('useWorkflowService', () => {
       const holding = await workflowStore
         .createTemporary('Unsaved Workflow.json')
         .load()
+      assert.exists(holding)
       workflowStore.activeWorkflow = holding
       markUnrecoveredDraftPaths('personal~proj-studio', [holding.path])
       onTestFinished(() => clearUnrecoveredDraftPaths('personal~proj-studio'))

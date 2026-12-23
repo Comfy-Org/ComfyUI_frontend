@@ -2,6 +2,7 @@ import { MISSING_TAG } from '@comfyorg/assets-core/metadata'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import type { AssetUpdated } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -94,6 +95,7 @@ function validAsset(overrides: Partial<AssetItem> = {}): AssetItem {
 }
 
 beforeEach(() => {
+  respondToFetch('/internal/files/input', () => Response.json([]))
   useNodeDefStore().nodeDefsByName = Object.fromEntries(
     [
       'CheckpointLoaderSimple',
@@ -1214,7 +1216,7 @@ describe(assetService.seedModelAssets, () => {
 })
 
 describe(assetService.updateAsset, () => {
-  it.fails('returns unknown server state when the request reports failure', async () => {
+  it('returns unknown server state when the request reports failure', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({}, { ok: false, status: 500 }),
     )
@@ -1225,7 +1227,7 @@ describe(assetService.updateAsset, () => {
     expect(console.error).toHaveBeenCalledOnce()
   })
 
-  it.fails('returns unknown server state when the response body is invalid', async () => {
+  it('returns unknown server state when the response body is invalid', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildResponse({ name: 'no-id-field.safetensors' }),
     )
@@ -1257,9 +1259,13 @@ describe(assetService.updateAsset, () => {
       name: 'renamed.safetensors',
     })
 
-    expect(result).toEqual(
-      expect.objectContaining({ id: 'asset-1', name: 'renamed.safetensors' }),
-    )
+    expect(result).toEqual({
+      kind: 'updated',
+      asset: expect.objectContaining({
+        id: 'asset-1',
+        name: 'renamed.safetensors',
+      }),
+    })
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/assets/asset-1',
       expect.objectContaining({

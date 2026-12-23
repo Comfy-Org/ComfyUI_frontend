@@ -40,7 +40,9 @@ function setup({
   const service = useWorkflowService()
   vi.mocked(service.openWorkflow).mockImplementation(async (workflow) => {
     workflows.openWorkflowsInBackground({ right: [workflow.path] })
-    workflows.activeWorkflow = await workflow.load()
+    const loadedWorkflow = await workflow.load()
+    assert.exists(loadedWorkflow)
+    workflows.activeWorkflow = loadedWorkflow
     return true
   })
   vi.mocked(service.closeWorkflow).mockResolvedValue(true)

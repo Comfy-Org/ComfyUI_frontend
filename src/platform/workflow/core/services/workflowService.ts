@@ -206,7 +206,14 @@ function holdQueuedSaveForDeletion<T>(
     if (ticket) ticket.cancelled = true
   }
   const deletion = deleteFile(cancel)
-  ticket?.deletions.push(deletion.then(cancel, () => {}))
+  ticket?.deletions.push(
+    deletion.then(
+      (result) => {
+        if (result !== false) cancel()
+      },
+      () => {},
+    ),
+  )
   return deletion
 }
 
@@ -537,7 +544,7 @@ export const useWorkflowService = () => {
 
   async function loadForSave(workflow: ComfyWorkflow): Promise<boolean> {
     if (workflow.isLoaded || workflowStore.isActive(workflow)) return true
-    await loadWorkflowInBackground(workflow)
+    if (!(await loadWorkflowInBackground(workflow))) return false
     if (!lostUnsavedEdits(workflow)) return true
     reportWorkflowStateAnomaly(
       'Modified saved workflow lost its edits before saving',
@@ -665,7 +672,7 @@ export const useWorkflowService = () => {
       !occupiedByOther &&
       !existingWorkflow.isTemporary
 
-    if (existingWorkflow && !existingWorkflow.isTemporary) {
+    if (existingWorkflow?.isPersisted) {
       if ((await confirmOverwrite(newPath)) !== true) return false
 
       const stillTarget = () => {
@@ -681,14 +688,10 @@ export const useWorkflowService = () => {
       }
     }
 
-    if (isSelfOverwrite) {
-      workflow.changeTracker?.prepareForSave()
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      let target: ComfyWorkflow
+    let target = workflow
+    if (!isSelfOverwrite) {
       if (workflow.isTemporary) {
         if (!(await renameWorkflow(workflow, newPath))) return false
-        target = workflow
       } else {
         target = workflowStore.saveAs(workflow, newPath)
         await openWorkflow(target)
@@ -698,9 +701,10 @@ export const useWorkflowService = () => {
         useApp().rootGraph.extra.linearMode = isApp
         target.initialMode = isApp ? 'app' : 'graph'
       }
-      target.changeTracker?.prepareForSave()
-      if (!(await saveNewWorkflowFile(target, newPath))) return false
     }
+    target.changeTracker?.prepareForSave()
+    if (isSelfOverwrite) await workflowStore.saveWorkflow(target)
+    else if (!(await saveNewWorkflowFile(target, newPath))) return false
 
     useTelemetry()?.trackWorkflowSaved({ is_app: isApp, is_new: true })
     return true
@@ -728,17 +732,13 @@ export const useWorkflowService = () => {
       workflowStore.isPathClaimable(workflow, expectedPath)
     ) {
       const existing = workflowStore.getWorkflowByPath(expectedPath)
-      if (existing && !existing.isTemporary) {
-        if ((await confirmOverwrite(expectedPath)) !== true) {
-          await workflowStore.saveWorkflow(workflow)
-          return true
-        }
-        await deleteWorkflow(existing, true)
-      }
-      if (!(await renameWorkflow(workflow, expectedPath))) {
+      const replacesSaved = existing !== null && !existing.isTemporary
+      if (replacesSaved && (await confirmOverwrite(expectedPath)) !== true) {
         await workflowStore.saveWorkflow(workflow)
         return true
       }
+      if (replacesSaved && !(await deleteWorkflow(existing, true))) return false
+      if (!(await renameWorkflow(workflow, expectedPath))) return false
       toast.info(
         t(
           isApp
@@ -877,6 +877,7 @@ export const useWorkflowService = () => {
         const app = useApp()
         presentRootGraph(app, graph)
         const loaded = await workflowStore.openWorkflow(workflow)
+        if (!loaded) return false
         bindCanvasTracker(loaded.changeTracker)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
         loaded.changeTracker.restore()
@@ -988,6 +989,8 @@ export const useWorkflowService = () => {
       if (options.failure) options.failure.reason = reason
       return false
     }
+    const failUnlessSuperseded = (reason: OpenWorkflowFailure) =>
+      fail(options.isCurrent?.() === false ? 'superseded' : reason)
     if (options.isCurrent?.() === false)
       return Promise.resolve(fail('superseded'))
     if (closingWorkflowCounts.has(closingKey(workflow)))
@@ -1003,6 +1006,54 @@ export const useWorkflowService = () => {
       if (options.initiator === 'user')
         workflowStore.reportUserActivation(workflow)
       return Promise.resolve(true)
+    }
+
+    const loadAndActivate = async (
+      navigationIntentId: number,
+    ): Promise<boolean> => {
+      const loadFromRemote = !workflow.isLoaded
+      const wasModified = workflow.isModified
+      if (loadFromRemote && !(await workflow.load())) {
+        reportError(new Error('Failed to load workflow'), {
+          surface: 'graph',
+          errorType: 'workflow_load_failure',
+        })
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        return fail('load_failed')
+      }
+      if (options.isCurrent?.() === false) {
+        if (loadFromRemote) discardSupersededLoad(workflow, wasModified)
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        return fail('superseded')
+      }
+
+      const reusesScans = !loadFromRemote && !options.force
+      const attempt = { skipped: false }
+      const loaded = await loadWorkflowState(
+        workflow,
+        { ...options, loadFromRemote, wasModified },
+        reusesScans,
+        navigationIntentId,
+        attempt,
+      )
+      if (loaded === false) {
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        if (attempt.skipped) return failUnlessSuperseded('load_skipped')
+        if (options.isCurrent?.() === false) {
+          await restoreRetainedWorkflow(workflow)
+          return fail('superseded')
+        }
+        await restoreRetainedWorkflow(workflow)
+        return fail('load_failed')
+      }
+      dismissUnreadableWorkflowToast(workflow)
+      completeActivation(
+        workflow,
+        options.initiator,
+        reusesScans,
+        options.opening,
+      )
+      return true
     }
 
     const navigationIntentId =
@@ -1031,47 +1082,7 @@ export const useWorkflowService = () => {
           return true
         }
 
-        const loadFromRemote = !workflow.isLoaded
-        const wasModified = workflow.isModified
-        if (loadFromRemote) {
-          await workflow.load()
-        }
-        if (options.isCurrent?.() === false) {
-          if (loadFromRemote) discardSupersededLoad(workflow, wasModified)
-          useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-          return fail('superseded')
-        }
-
-        const reusesScans = !loadFromRemote && !options.force
-        const attempt = { skipped: false }
-        const loaded = await loadWorkflowState(
-          workflow,
-          { ...options, loadFromRemote, wasModified },
-          reusesScans,
-          navigationIntentId,
-          attempt,
-        )
-        if (loaded === false) {
-          useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-          if (attempt.skipped)
-            return fail(
-              options.isCurrent?.() === false ? 'superseded' : 'load_skipped',
-            )
-          if (options.isCurrent?.() === false) {
-            await restoreRetainedWorkflow(workflow)
-            return fail('superseded')
-          }
-          await restoreRetainedWorkflow(workflow)
-          return fail('load_failed')
-        }
-        dismissUnreadableWorkflowToast(workflow)
-        completeActivation(
-          workflow,
-          options.initiator,
-          reusesScans,
-          options.opening,
-        )
-        return true
+        return await loadAndActivate(navigationIntentId)
       } catch (error) {
         useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
         if (error instanceof UnreadableWorkflowError) {
@@ -1314,13 +1325,14 @@ export const useWorkflowService = () => {
    */
   const loadWorkflowInBackground = (
     workflow: ComfyWorkflow,
-  ): Promise<ComfyWorkflow> =>
+  ): Promise<ComfyWorkflow | undefined> =>
     queueWorkflowLoad(async () => {
-      const loaded: ComfyWorkflow = await workflow.load()
+      const loaded = await workflow.load()
+      if (!loaded) return
       if (loaded.initialMode === undefined)
         loaded.initialMode =
-          linearModeToAppMode(loaded.initialState?.extra?.linearMode) ??
-          linearModeToAppMode(loaded.activeState?.extra?.linearMode)
+          linearModeToAppMode(loaded.initialState.extra?.linearMode) ??
+          linearModeToAppMode(loaded.activeState.extra?.linearMode)
       return loaded
     }, workflow.path)
 
@@ -1330,9 +1342,12 @@ export const useWorkflowService = () => {
   ): Promise<boolean> => {
     const result = await workflowStore.renameWorkflow(workflow, newPath)
     if (result === false) {
-      toast.error(t('g.error'), {
-        description: t('workflowService.pathInUse', { path: newPath }),
-      })
+      const occupant = workflowStore.getWorkflowByPath(newPath)
+      if (occupant && toRaw(occupant) !== toRaw(workflow))
+        toast.error(t('g.error'), {
+          description: t('workflowService.pathInUse', { path: newPath }),
+        })
+      else toast.error(t('workflowService.renameFailed'))
       return false
     }
     if (result === 'bookmarks-not-updated') {
@@ -1432,18 +1447,23 @@ export const useWorkflowService = () => {
       if (workflowStore.isOpen(workflow)) return false
     }
     if (!stillTarget()) return false
-    const unbookmarked = await holdQueuedSaveForDeletion(
-      workflow,
-      (onFileRemoved) =>
-        workflowStore.deleteWorkflow(workflow, { onFileRemoved }),
+    const result = await holdQueuedSaveForDeletion(workflow, (onFileRemoved) =>
+      workflowStore.deleteWorkflow(workflow, { onFileRemoved }),
     )
-    if (projectDelete && !silent) trackWorkflowDeleted(restorable)
-    if (!unbookmarked) {
+    if (projectDelete && !silent && result !== false)
+      trackWorkflowDeleted(restorable)
+    if (result === 'bookmarks-not-updated')
       toast.warning(t('sideToolbar.workflowTab.deletedButBookmarksNotUpdated'))
-    } else if (!silent) {
+    else if (!silent) reportDeleteOutcome(result)
+    return result !== false
+  }
+
+  const reportDeleteOutcome = (deleted: boolean) => {
+    if (deleted) {
       toast.info(t('sideToolbar.workflowTab.deleted'), { duration: 1000 })
+    } else {
+      toast.error(t('workflowService.deleteFailed'))
     }
-    return true
   }
 
   /**
@@ -1550,6 +1570,7 @@ export const useWorkflowService = () => {
 
     async function bindToCanvas(workflow: ComfyWorkflow) {
       const loadedWorkflow = await workflowStore.openWorkflow(workflow)
+      if (!loadedWorkflow) return null
       if (useApp().rootGraphOrUndefined !== graph) return null
       bindCanvasTracker(loadedWorkflow.changeTracker)
       activateLoadedGraph(loadedWorkflow)
@@ -1655,6 +1676,10 @@ export const useWorkflowService = () => {
     const canvas = useApp().canvas
     const graph = canvas.graph
     const loadedWorkflow = await workflow.load()
+    if (!loadedWorkflow) {
+      toast.error(t('workflowService.loadFailed'))
+      return
+    }
     if (useApp().canvas !== canvas || canvas.graph !== graph) {
       const replacementKind = useApp().canvas !== canvas ? 'canvas' : 'graph'
       reportError(
@@ -1763,7 +1788,10 @@ export const useWorkflowService = () => {
       await openWorkflow(forked, options)
       return
     }
-    if (!workflow.isLoaded) await workflow.load()
+    if (!workflow.isLoaded && !(await workflow.load())) {
+      toast.error(t('workflowService.loadFailed'))
+      return
+    }
     const state = JSON.parse(JSON.stringify(workflow.activeState))
     // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
