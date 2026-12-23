@@ -1,3 +1,10 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -11,18 +18,11 @@ import {
 } from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import * as graphTraversalUtil from '@/utils/graphTraversalUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'

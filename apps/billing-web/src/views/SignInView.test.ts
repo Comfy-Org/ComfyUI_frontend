@@ -1,8 +1,7 @@
+import type { SessionErrorCode } from '@comfyorg/account-core/session'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { createMemoryHistory } from 'vue-router'
-
-import type { SessionErrorCode } from '@comfyorg/account-core/session'
 
 import type { SignInState } from '@/auth/signInState'
 import { recordBillingEntry } from '@/entry/billingEntry'

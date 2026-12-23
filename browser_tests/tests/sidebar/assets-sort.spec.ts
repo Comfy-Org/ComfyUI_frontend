@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const JOB_UUIDS: Record<string, string> = {
   'job-001': '00000000-0000-4000-a000-000000000001',

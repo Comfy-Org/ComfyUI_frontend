@@ -273,6 +273,20 @@
 </template>
 
 <script setup lang="ts">
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type {
+  CompassCorners,
+  Size2D,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
@@ -288,38 +302,35 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import type {
-  CompassCorners,
-  Size2D,
-} from '@comfyorg/shared-frontend-utils/geometry'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
-import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
-import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
-import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
@@ -328,12 +339,15 @@ import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeExecutionState } from '@/renderer/extensions/vueNodes/execution/useNodeExecutionState'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
+import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
+import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import {
   growableRegionsKey,
   useGrowableRegions,
   userHeightTrack,
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
-import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type {
   BodyItem,
@@ -355,51 +369,36 @@ import {
   nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
-import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
   stripGraphPrefix,
   useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { isVideoOutput } from '@/utils/litegraphUtil'
 import {
   getNodeByLocatorId,
   locatorIdFromState,
 } from '@/utils/graphTraversalUtil'
-import { cn } from '@comfyorg/tailwind-utils'
-import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { isVideoOutput } from '@/utils/litegraphUtil'
 
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-
-import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
-import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
-import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
-import LivePreview from './LivePreview.vue'
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
-import NodeContent from './NodeContent.vue'
-import NodeHeader from './NodeHeader.vue'
-import NodeFooter from './NodeFooter.vue'
-import NodeResizeHandle from './NodeResizeHandle.vue'
-import NodeProgressBar from './NodeProgressBar.vue'
-import NodeSlots from './NodeSlots.vue'
-import NodeWidgets from './NodeWidgets.vue'
 import {
   IMAGE_PREVIEW_HEIGHT_RESERVE,
   NODE_CONTENT_GAP,
 } from './imagePreviewLayout'
+import LivePreview from './LivePreview.vue'
+import NodeContent from './NodeContent.vue'
+import NodeFooter from './NodeFooter.vue'
+import NodeHeader from './NodeHeader.vue'
+import NodeProgressBar from './NodeProgressBar.vue'
+import NodeResizeHandle from './NodeResizeHandle.vue'
+import NodeSlots from './NodeSlots.vue'
+import NodeWidgets from './NodeWidgets.vue'
 
 const { nodeData } = defineProps<{
   nodeData: NodeState

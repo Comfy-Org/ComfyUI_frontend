@@ -1,20 +1,20 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import { computed } from 'vue'
+import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import OAuthConsentView from '@/platform/cloud/oauth/OAuthConsentView.vue'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   OAuthApiError,
   submitOAuthConsentDecision,
 } from '@/platform/cloud/oauth/oauthApi'
 import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
+import OAuthConsentView from '@/platform/cloud/oauth/OAuthConsentView.vue'
 
 vi.mock(import('@/platform/cloud/oauth/oauthApi'), { spy: true })
 vi.mock(import('@/platform/auth/composables/useAuthActions'))

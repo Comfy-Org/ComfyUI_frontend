@@ -1,12 +1,12 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { zJobDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { resultItemUrl } from '@/utils/resultItemUrl'
-import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { formatDuration, formatSize } from '@/utils/formatUtil'
 import { clampPercentInt, formatPercent0 } from '@/utils/numberUtil'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 export type BuildJobDisplayCtx = {
   t: (k: string, v?: Record<string, unknown>) => string
   locale: string

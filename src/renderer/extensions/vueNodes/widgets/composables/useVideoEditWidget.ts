@@ -1,4 +1,3 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IVideoEditWidget,
   IWidgetVideoEditOptions,
@@ -8,6 +7,8 @@ import type {
   InputSpec as InputSpecV2,
   VideoEditInputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 export const useVideoEditWidget = (): ComfyWidgetConstructorV2 => {

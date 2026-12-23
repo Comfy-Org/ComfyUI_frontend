@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
   comfyPageFixture,
@@ -11,6 +9,7 @@ import {
   promptEditorEvents,
   promptNodes,
 } from '@e2e/fixtures/utils/promptEditorExperiment'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, hostTelemetryFixture).extend<{
   promptEditorArm: 'control' | 'panel'

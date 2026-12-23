@@ -71,6 +71,8 @@
 </template>
 
 <script lang="ts" setup>
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import {
   useDraggable,
   useEventListener,
@@ -82,22 +84,20 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
-import QueueControls from '@/platform/queue/components/QueueControls.vue'
-import QueueInlineProgress from '@/platform/queue/components/QueueInlineProgress.vue'
-import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
-import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
 import { showServedBudgetRefusal } from '@/platform/billing/budgetRefusalDialog'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useTeamOrEnterprisePlan } from '@/platform/billing/composables/useTeamOrEnterprisePlan'
+import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
+import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
+import { vCoachmark } from '@/platform/onboarding/vCoachmark'
+import QueueControls from '@/platform/queue/components/QueueControls.vue'
+import QueueInlineProgress from '@/platform/queue/components/QueueInlineProgress.vue'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import DeploymentSwitcher from '@/platform/workspace/components/DeploymentSwitcher.vue'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
-import { vCoachmark } from '@/platform/onboarding/vCoachmark'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import ComfyRunButton from './ComfyRunButton/ComfyRunButton.vue'
 

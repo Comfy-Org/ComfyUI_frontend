@@ -1,24 +1,14 @@
+import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { encodeRgbaAsPng } from '@comfyorg/mask-editor/pngEncodeUtil'
-
-import { downloadBlob } from '@/base/common/downloadUtil'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getFromPngBuffer } from '@/scripts/metadata/png'
-import { useDialogService } from '@/services/dialogService'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import {
-  clearUnrecoveredDraftPaths,
-  markUnrecoveredDraftPaths,
-} from '@/platform/workspace/projects/projectSwitchState'
-import {
-  deleteProjectWorkflowMeta,
-  setProjectWorkflowMeta,
-} from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
-
+import { useTelemetry } from '@comfyorg/telemetry'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   afterEach,
   assert,
@@ -30,10 +20,36 @@ import {
   vi,
 } from 'vitest'
 
-import { fromAny } from '@total-typescript/shoehorn'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
+import { downloadBlob } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAppMode } from '@/composables/useAppMode'
+import { t } from '@/i18n'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import {
+  graphsAwaitingNodeTypes,
+  nodeTypesMayStillArrive,
+} from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  bindCanvasTracker,
+  canCaptureCanvas,
+  invalidateCanvasTracker,
+  isCanvasOwner,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
+import {
+  isUnreadableWorkflow,
+  resetWorkflowLoadQueueForTests,
+  useWorkflowService,
+} from '@/platform/workflow/core/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import type {
   LoadedComfyWorkflow,
   PendingWarnings,
@@ -43,62 +59,42 @@ import {
   resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  isUnreadableWorkflow,
-  resetWorkflowLoadQueueForTests,
-  useWorkflowService,
-} from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
-  graphsAwaitingNodeTypes,
-  nodeTypesMayStillArrive,
-} from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { app } from '@/scripts/app'
+  clearUnrecoveredDraftPaths,
+  markUnrecoveredDraftPaths,
+} from '@/platform/workspace/projects/projectSwitchState'
+import {
+  deleteProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
 import { api } from '@/scripts/api'
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
-import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
+import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import {
-  bindCanvasTracker,
-  canCaptureCanvas,
-  invalidateCanvasTracker,
-  isCanvasOwner,
-} from '@/platform/workflow/core/canvasTrackerOwnership'
-import { useAppMode } from '@/composables/useAppMode'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
+import { getFromPngBuffer } from '@/scripts/metadata/png'
+import { useDialogService } from '@/services/dialogService'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { isValidUuid } from '@/utils/formatUtil'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { t } from '@/i18n'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 

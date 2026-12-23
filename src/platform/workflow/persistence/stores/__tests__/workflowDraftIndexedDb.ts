@@ -1,7 +1,5 @@
 import { afterEach, assert, beforeEach, onTestFinished, vi } from 'vitest'
 
-import { api } from '@/scripts/api'
-
 import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   hydrateDraftPayloads,
@@ -12,6 +10,7 @@ import { isDraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import { resetStorageAvailable } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { api } from '@/scripts/api'
 
 export function createIndexedDbDraftHarness(localStorage: Storage) {
   const WORKSPACE = 'personal'

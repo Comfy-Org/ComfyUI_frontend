@@ -1,10 +1,8 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { PromptFailureResponse } from '@comfyorg/api-client/types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 test.describe('Subscription paywall on queue', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })

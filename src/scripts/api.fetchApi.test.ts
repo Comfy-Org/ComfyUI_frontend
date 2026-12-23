@@ -1,3 +1,13 @@
+import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import {
+  DEFAULT_RETRY_POLICY,
+  NO_RETRY_POLICY,
+} from '@comfyorg/api-client/retryPolicy'
+import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -9,20 +19,10 @@ import {
   vi,
 } from 'vitest'
 
-import type { ApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
-import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import {
-  DEFAULT_RETRY_POLICY,
-  NO_RETRY_POLICY,
-} from '@comfyorg/api-client/retryPolicy'
-import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 
 const { addBreadcrumb } = vi.hoisted(() => ({
   addBreadcrumb: vi.fn(),

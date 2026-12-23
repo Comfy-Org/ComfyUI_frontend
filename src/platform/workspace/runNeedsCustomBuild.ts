@@ -1,9 +1,9 @@
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   ExecutionTriggerSource,
   WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   isInstantRunningMode,
@@ -11,11 +11,11 @@ import {
 } from '@/platform/queue/stores/queueSettingsStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
-import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
   openWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 
 const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
   'button',

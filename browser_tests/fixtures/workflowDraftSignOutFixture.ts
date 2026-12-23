@@ -1,11 +1,10 @@
 import { readFile } from 'node:fs/promises'
 
-import type { Page } from '@playwright/test'
-
 import { comfyPageFixture as base } from '@e2e/fixtures/ComfyPage'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page } from '@playwright/test'
 
 class WorkflowDraftSignOutHelper {
   constructor(

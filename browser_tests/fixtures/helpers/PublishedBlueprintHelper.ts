@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import type { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import type { Page } from '@playwright/test'
 
 export class PublishedBlueprintHelper {
   readonly name = `test-persist-${Date.now()}`

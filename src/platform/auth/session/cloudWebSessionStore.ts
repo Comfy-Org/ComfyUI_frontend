@@ -1,28 +1,3 @@
-import { createEventHook, until } from '@vueuse/core'
-import {
-  awaitWithAbort,
-  createTimeoutSignal,
-} from '@comfyorg/api-client/abortSignal'
-import { zGetUserResponse } from '@comfyorg/ingest-types/zod'
-import type { User } from 'firebase/auth'
-import { defineStore } from 'pinia'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-
-import type {
-  RememberedLogin,
-  WebSessionAccountChange,
-  WebSessionIdentity,
-  WebSessionIdentityState,
-  WebSessionSharedMessage,
-} from '@comfyorg/account-core/webSessionIdentity'
-import type {
-  WebSession,
-  WebSessionCommandResult,
-  WebSessionErrorCode,
-  WebSessionFailure,
-  WebSessionOptions,
-  WebSessionResult,
-} from '@comfyorg/account-core/webSession'
 import type { RequestAuthorizer } from '@comfyorg/account-core/requestAuth'
 import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
 import type {
@@ -33,30 +8,56 @@ import {
   createSessionTokenMint,
   SessionTokenError,
 } from '@comfyorg/account-core/sessionTokenMint'
-import {
-  classifyWebSessionFailure,
-  readWebSession,
-  revokeAllWebSessions,
-} from '@comfyorg/account-core/webSession'
-import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
 import { webSessionTelemetryHooks } from '@comfyorg/account-core/telemetry'
 import {
   createWebCrossTabRefreshPort,
   createWebVisibilityPort,
 } from '@comfyorg/account-core/web'
+import type {
+  WebSession,
+  WebSessionCommandResult,
+  WebSessionErrorCode,
+  WebSessionFailure,
+  WebSessionOptions,
+  WebSessionResult,
+} from '@comfyorg/account-core/webSession'
+import {
+  classifyWebSessionFailure,
+  readWebSession,
+  revokeAllWebSessions,
+} from '@comfyorg/account-core/webSession'
+import type {
+  RememberedLogin,
+  WebSessionAccountChange,
+  WebSessionIdentity,
+  WebSessionIdentityState,
+  WebSessionSharedMessage,
+} from '@comfyorg/account-core/webSessionIdentity'
+import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
+import {
+  awaitWithAbort,
+  createTimeoutSignal,
+} from '@comfyorg/api-client/abortSignal'
+import type { WebSessionRequestScope } from '@comfyorg/api-client/webSessionFetch'
+import {
+  fetchOnWebSession,
+  provideWebSessionRequests,
+  WebSessionTokenError,
+} from '@comfyorg/api-client/webSessionFetch'
+import { zGetUserResponse } from '@comfyorg/ingest-types/zod'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { createEventHook, until } from '@vueuse/core'
+import type { User } from 'firebase/auth'
+import { defineStore } from 'pinia'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
-import { isCloud } from '@/platform/distribution/types'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
-import {
-  endSsoFlow,
-  trackSsoSignInCompleted,
-} from '@/platform/auth/sso/ssoTelemetry'
-import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
-import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { getDesktopInstallId } from '@/platform/auth/session/desktopInstallId'
 import {
   clearInteractiveSignIn,
@@ -68,24 +69,22 @@ import {
   isSsoSession,
   rememberSignedInSession,
 } from '@/platform/auth/session/ssoReentryStorage'
-import type { WebSessionRequestScope } from '@comfyorg/api-client/webSessionFetch'
+import { webSessionUser } from '@/platform/auth/session/webSessionUser'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
+import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
-  fetchOnWebSession,
-  provideWebSessionRequests,
-  WebSessionTokenError,
-} from '@comfyorg/api-client/webSessionFetch'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
+  endSsoFlow,
+  trackSsoSignInCompleted,
+} from '@/platform/auth/sso/ssoTelemetry'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { isCloud } from '@/platform/distribution/types'
 import {
   abortWorkflowStorageAuthFence,
   fenceWorkflowStorageForAuthState,
 } from '@/platform/workflow/persistence/base/storageIO'
 import type { WorkflowStorageAuthFence } from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { api } from '@/scripts/api'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 
 interface InteractiveSignIn {
   readonly uid: string

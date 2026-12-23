@@ -1,10 +1,15 @@
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import type { DetachedWindowAPI } from 'happy-dom'
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   assert,
   beforeEach,
@@ -14,47 +19,41 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import type { DetachedWindowAPI } from 'happy-dom'
 import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
-
-import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   loadedEvent,
   reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { openDeployCustomNodesDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { useExecutionStore } from '@/stores/executionStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { app } from '@/scripts/app'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 vi.mock(import('firebase/auth'))
 
 const mockData = vi.hoisted(() => ({

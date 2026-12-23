@@ -1,39 +1,38 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   Asset,
   GetAllSettingsResponse,
   GetSettingByIdResponse,
   ListAssetsResponse,
 } from '@comfyorg/ingest-types'
-
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import {
   assetRequestIncludesTag,
   createCloudAssetsFixture,
 } from '@e2e/fixtures/assetApiFixture'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
-import type { WorkspaceStore } from '@e2e/types/globals'
-import {
-  routeObjectInfoFromSetupApi,
-  setComboInputOptions,
-} from '@e2e/fixtures/utils/objectInfo'
 import { loadWorkflowAndOpenErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
-import {
-  selectVuePromotedMediaByTitle,
-  setPromotedMediaHostOptionsAndValue,
-} from '@e2e/fixtures/utils/promotedMissingMedia'
 import {
   createRouteMockJob,
   jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  routeObjectInfoFromSetupApi,
+  setComboInputOptions,
+} from '@e2e/fixtures/utils/objectInfo'
+import {
+  selectVuePromotedMediaByTitle,
+  setPromotedMediaHostOptionsAndValue,
+} from '@e2e/fixtures/utils/promotedMissingMedia'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
-import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
-import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const ossTest = mergeTests(test, jobsRouteFixture)
 

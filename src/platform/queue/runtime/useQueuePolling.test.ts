@@ -1,6 +1,6 @@
 import { render } from '@testing-library/vue'
-import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useQueuePolling } from '@/platform/queue/runtime/useQueuePolling'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'

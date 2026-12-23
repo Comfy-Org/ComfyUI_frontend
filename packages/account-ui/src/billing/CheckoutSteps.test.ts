@@ -1,8 +1,3 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import { h } from 'vue'
-
 import type {
   BillingOperationState,
   BillingRecoveryAction,
@@ -12,6 +7,10 @@ import {
   DEFAULT_PAYMENT_COPY,
   projectPaymentStep,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { h } from 'vue'
 
 import CheckoutSteps from './CheckoutSteps.vue'
 

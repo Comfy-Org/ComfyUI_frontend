@@ -49,14 +49,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import type { AlignAction } from '@comfyorg/graph-model/arrange/arrange'
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import { useAlignSelection } from '@/renderer/core/canvas/smartGuides/useAlignSelection'
-import type { AlignAction } from '@comfyorg/graph-model/arrange/arrange'
 
 const { t } = useI18n()
 

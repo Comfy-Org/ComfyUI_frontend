@@ -1,13 +1,12 @@
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import { h } from 'vue'
-import { createI18n } from 'vue-i18n'
-
 import type {
   PlanRowAction,
   PlanRowState,
 } from '@comfyorg/account-core/billing'
 import { BillingPlanRow } from '@comfyorg/account-ui/billing'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { h } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
 

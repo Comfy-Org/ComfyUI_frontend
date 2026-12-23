@@ -1,11 +1,4 @@
-import { watchDebounced } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
-import type { Ref } from 'vue'
-
-import {
-  createTemplateSearchIndex,
-  searchTemplates,
-} from '@comfyorg/shared-frontend-utils/templateSearch'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   RUNS_ON_COMFYUI,
   RUNS_ON_EXTERNAL_API,
@@ -19,19 +12,26 @@ import type {
   TemplateBrowseSort,
   TemplateSortMode,
 } from '@comfyorg/shared-frontend-utils/templateFilters'
+import {
+  createTemplateSearchIndex,
+  searchTemplates,
+} from '@comfyorg/shared-frontend-utils/templateSearch'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { watchDebounced } from '@vueuse/core'
+import { debounce } from 'es-toolkit/compat'
+import { computed, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import {
   trackSearchQuery,
   useSearchQueryTracking,
 } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
-import { debounce } from 'es-toolkit/compat'
 import type { CatalogAnswer } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
+import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 export type LocalTelemetryMode = 'send' | 'skip' | 'hold'
 

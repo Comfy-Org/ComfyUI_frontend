@@ -1,15 +1,15 @@
-import { clamp } from 'es-toolkit/compat'
-
 import type {
   IKnobWidget,
   WidgetLayoutSize,
 } from '@comfyorg/graph-model/widgets'
+import { clamp } from 'es-toolkit/compat'
+
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue,
   snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'

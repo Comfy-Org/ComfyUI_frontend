@@ -1,12 +1,17 @@
-import { createTestingPinia } from '@pinia/testing'
-import { isEqual } from 'es-toolkit'
-import { setActivePinia } from 'pinia'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { createTestingPinia } from '@pinia/testing'
+import { isEqual } from 'es-toolkit'
+import { setActivePinia } from 'pinia'
 import { vi } from 'vitest'
 
-import defaultWorkflow from '../../browser_tests/assets/default.json'
 import type {
   ISerialisedGraph,
   ISerialisedNode,
@@ -14,18 +19,15 @@ import type {
   LGraphCanvas,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetFormProof } from '@/lib/litegraph/src/widgets/widgetFormProof'
 import {
   needsFormButHasNone,
   proveWidgetForm,
 } from '@/lib/litegraph/src/widgets/widgetFormProof'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type * as WidgetValuesForm from '@/workbench/extensions/agent/crdt/widgetValuesForm'
+
+import defaultWorkflow from '../../browser_tests/assets/default.json'
 
 const S = (v: unknown) => JSON.stringify(v)
 const errMsg = (e: unknown) =>

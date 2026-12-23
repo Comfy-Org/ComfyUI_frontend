@@ -1,5 +1,9 @@
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import {
+  DEFAULT_RETRY_POLICY,
+  NO_RETRY_POLICY,
+} from '@comfyorg/api-client/retryPolicy'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AxiosAdapter } from 'axios'
 import axios, { AxiosError } from 'axios'
 import {
@@ -13,23 +17,18 @@ import {
   vi,
 } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import * as distributionTypes from '@/platform/distribution/types'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
-import { useDialogStore } from '@/stores/dialogStore'
-
 import {
   attachUnifiedRemintInterceptor,
   cloudRetryPolicy,
   fetchWithUnifiedRemint,
 } from '@/platform/auth/unified/remintRetry'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import * as distributionTypes from '@/platform/distribution/types'
+import { useDialogStore } from '@/stores/dialogStore'
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
-import {
-  DEFAULT_RETRY_POLICY,
-  NO_RETRY_POLICY,
-} from '@comfyorg/api-client/retryPolicy'
 
 vi.mock(import('@comfyorg/telemetry'))
 

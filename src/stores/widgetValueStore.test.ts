@@ -1,18 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
-
-import type { UUID } from '@/utils/uuid'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
+import { describe, expect, it, vi } from 'vitest'
 
-import { stripGraphPrefix, useWidgetValueStore } from './widgetValueStore'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
+import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
+import type { UUID } from '@/utils/uuid'
+
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
+import { stripGraphPrefix, useWidgetValueStore } from './widgetValueStore'
 
 function state<T>(
   type: string,

@@ -97,10 +97,6 @@
 </template>
 
 <script setup lang="ts">
-import type { Project } from '@comfyorg/ingest-types'
-import { DropdownMenuItemIndicator, DropdownMenuRadioGroup } from 'reka-ui'
-import { computed, ref, useTemplateRef } from 'vue'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
@@ -110,6 +106,10 @@ import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type { Project } from '@comfyorg/ingest-types'
+import { DropdownMenuItemIndicator, DropdownMenuRadioGroup } from 'reka-ui'
+import { computed, ref, useTemplateRef } from 'vue'
+
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { trackManageProjectClicked } from '@/platform/workspace/projects/projectsTelemetry'
 import {

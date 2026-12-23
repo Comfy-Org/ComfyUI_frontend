@@ -1,3 +1,8 @@
+import type {
+  ExecutedWsMessage,
+  JobId,
+} from '@comfyorg/api-client/executionTypes'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -5,11 +10,6 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { flattenNodeOutput } from '@/renderer/extensions/linearMode/flattenNodeOutput'
 import type { InProgressItem } from '@/renderer/extensions/linearMode/linearModeTypes'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import type {
-  ExecutedWsMessage,
-  JobId,
-} from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionStore } from '@/stores/executionStore'

@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import type {
   OAuthTokens,
   TokenFailureReason,
@@ -14,6 +12,7 @@ import {
   refreshAccessToken,
   revokeRefreshToken,
 } from '@comfyorg/account-core/oauthPkce'
+import { z } from 'zod'
 
 import type {
   DesktopHostAuthBridge,

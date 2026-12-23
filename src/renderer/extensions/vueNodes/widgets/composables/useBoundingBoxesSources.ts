@@ -1,17 +1,17 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { isBoundingBox } from '@/composables/boundingBoxes/boundingBoxesUtil'
+import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import {
   isWidgetInputConnected,
   resolveWidgetInputSource,
   useWidgetInputImageUrl,
 } from '@/composables/widgetInputSource'
-import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const BACKGROUND_INPUT = 'background'
 const BBOXES_INPUT = 'bboxes'

@@ -1,5 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import {
@@ -8,6 +6,7 @@ import {
   routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect, mergeTests } from '@playwright/test'
 
 const HELD_JOBS = Array.from({ length: 30 }, (_, index) =>
   createRouteMockJob({

@@ -1,9 +1,8 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import { TestIds } from '@e2e/fixtures/selectors'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly appMode: {

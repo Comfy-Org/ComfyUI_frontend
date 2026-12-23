@@ -3,18 +3,18 @@ import type {
   LLink,
   Reroute,
 } from '@comfyorg/graph-model/entityRegistry'
-import { st } from '@/i18n'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
+import { st } from '@/i18n'
 import {
   cancelLinkHideTransition,
   startLinkHideTransitions,
 } from '@/lib/litegraph/src/canvas/linkHideTransition'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
 export interface LinkMutationHost {
   emitBeforeChange(): void

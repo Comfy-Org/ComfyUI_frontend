@@ -141,9 +141,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import type { Component } from 'vue'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AddCreditsBounds,
@@ -162,11 +159,13 @@ import {
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, watch } from 'vue'
+import type { Component } from 'vue'
 
 import AddCreditsAmountStep from './AddCreditsAmountStep.vue'
 import AddCreditsAutoTopUpCard from './AddCreditsAutoTopUpCard.vue'
-import AddCreditsAutoTopUpResultStep from './AddCreditsAutoTopUpResultStep.vue'
 import AddCreditsAutoTopUpOfferStep from './AddCreditsAutoTopUpOfferStep.vue'
+import AddCreditsAutoTopUpResultStep from './AddCreditsAutoTopUpResultStep.vue'
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import AddCreditsBlockedStep from './AddCreditsBlockedStep.vue'
 import AddCreditsOpenedStep from './AddCreditsOpenedStep.vue'
@@ -175,8 +174,8 @@ import type {
   AddCreditsUi,
 } from './addCreditsPresentation'
 import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
-import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsAutoTopUp } from './useAddCreditsAutoTopUp'
+import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsDialog } from './useAddCreditsDialog'
 
 const {

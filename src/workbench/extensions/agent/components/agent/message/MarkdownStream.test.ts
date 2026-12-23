@@ -1,12 +1,11 @@
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import userEvent from '@testing-library/user-event'
 import { render as renderComponent, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-
 import { api } from '@/scripts/api'
 import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'

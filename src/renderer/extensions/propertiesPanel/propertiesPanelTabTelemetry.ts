@@ -1,4 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 
 const TAB_OPENED_BUTTON_IDS: Partial<Record<PropertiesPanelTab, string>> = {

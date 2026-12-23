@@ -1,8 +1,8 @@
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -13,7 +13,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
 import { createUuidv4 } from '@/utils/uuid'
-
 import type { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import {

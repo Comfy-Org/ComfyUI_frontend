@@ -1,18 +1,17 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { i18n } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
 

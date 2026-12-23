@@ -1,8 +1,8 @@
-import Fuse from 'fuse.js'
 import type {
   SurveyResponses,
   SurveyResponsesNormalized,
 } from '@comfyorg/telemetry/types'
+import Fuse from 'fuse.js'
 
 interface CategoryMapping {
   name: string

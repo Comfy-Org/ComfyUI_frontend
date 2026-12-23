@@ -1,12 +1,12 @@
+import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { Token } from 'marked'
 
-import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { isLoopbackHost } from '@/utils/loopbackHost'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaType } from '@/utils/formatUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 type ReplyAssetKind = Extract<MediaType, 'image' | 'video' | 'audio' | '3D'>
 

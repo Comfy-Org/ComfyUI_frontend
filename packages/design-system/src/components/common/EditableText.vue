@@ -25,9 +25,8 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-
 import Input from '@comfyorg/design-system/input/Input'
+import { nextTick, ref, watch } from 'vue'
 
 const {
   modelValue,

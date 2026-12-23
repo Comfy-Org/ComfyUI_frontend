@@ -1,3 +1,4 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
 
@@ -16,7 +17,6 @@ import {
 } from '@/platform/workflow/core/utils/pendingWarnings'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 interface MissingNodesError {
   message: string

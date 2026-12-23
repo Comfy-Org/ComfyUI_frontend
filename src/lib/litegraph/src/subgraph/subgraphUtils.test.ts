@@ -13,13 +13,13 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { useLinkStore } from '@/stores/linkStore'
 
-import type { SubgraphInput } from './SubgraphInput'
-import { reorderSubgraphInputs, reorderSubgraphOutputs } from './subgraphUtils'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
+import type { SubgraphInput } from './SubgraphInput'
+import { reorderSubgraphInputs, reorderSubgraphOutputs } from './subgraphUtils'
 
 describe('subgraphUtils', () => {
   beforeEach(() => {

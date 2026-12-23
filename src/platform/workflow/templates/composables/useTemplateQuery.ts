@@ -10,7 +10,6 @@ import {
 } from 'vue'
 import type { Ref } from 'vue'
 
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import {
   catalogDistribution,
@@ -23,6 +22,7 @@ import type {
   CatalogTemplateQuery,
   CatalogTemplatesPage,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 const SEARCH_DEBOUNCE_MS = 250
 const PAGE_SIZE = 24

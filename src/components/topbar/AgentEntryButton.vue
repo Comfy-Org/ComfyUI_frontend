@@ -41,9 +41,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 
 const {

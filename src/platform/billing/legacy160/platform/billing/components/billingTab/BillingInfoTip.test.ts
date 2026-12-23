@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 

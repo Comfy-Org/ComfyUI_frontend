@@ -1,10 +1,8 @@
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import type { MockInstance } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
-import { useApp } from '@/scripts/appInstance'
-
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   createEmptyIndex,
   upsertEntry,
@@ -16,7 +14,9 @@ import {
   resetStorageAvailable,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 vi.mock(import('@/scripts/api'))

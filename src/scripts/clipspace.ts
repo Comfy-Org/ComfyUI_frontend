@@ -1,6 +1,7 @@
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'

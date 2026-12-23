@@ -2,7 +2,6 @@ import { cloneDeep } from 'es-toolkit'
 import { vi } from 'vitest'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   listProjectsAtLimit,
   listProjectsByRole,
@@ -12,6 +11,7 @@ import {
   workspaceAdminMember,
   workspaceMember,
 } from '@/platform/workspace/api/__fixtures__/projects'
+import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/projectsApi'
 
 function projectNotFound() {
   return new WorkspaceApiError('Not Found', 404, 'not_found', undefined, 'get')

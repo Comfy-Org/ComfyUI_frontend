@@ -1,11 +1,12 @@
-import { getActivePinia } from 'pinia'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
 
-import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import type { useExternalLink } from '@/composables/useExternalLink'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -31,7 +32,6 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
 

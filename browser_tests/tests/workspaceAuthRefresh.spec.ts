@@ -1,6 +1,4 @@
 import { zExchangeTokenRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   makeWorkspaceTokenResponse,
@@ -8,6 +6,7 @@ import {
 } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { WorkspaceAuthHelper } from '@e2e/fixtures/helpers/WorkspaceAuthHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const test = comfyPageFixture.extend<{ workspaceAuth: WorkspaceAuthHelper }>({
   page: async ({ page }, use) => {

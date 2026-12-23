@@ -22,10 +22,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { PasswordRule } from '@comfyorg/account-core/signInSchemas'
 import { passwordRuleChecks } from '@comfyorg/account-core/signInSchemas'
+import { computed } from 'vue'
 
 export type PasswordRulesCopy = Readonly<
   Record<PasswordRule | 'requirements', string>

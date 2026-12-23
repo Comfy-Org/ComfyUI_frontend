@@ -1,17 +1,19 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
-import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { getAssetStoredFilename } from '@/platform/assets/utils/assetStoragePolicy'
 import {
   getOutputSubfolder,
   getAssetType,
 } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'
 import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/clearNodePreviewCacheForValues'
+import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
+import { getAssetStoredFilename } from '@/platform/assets/utils/assetStoragePolicy'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowActionsService } from '@/platform/workflow/core/services/workflowActionsService'
 import type { WorkflowOpenResult } from '@/platform/workflow/core/services/workflowActionsService'
@@ -26,8 +28,6 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
-import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 

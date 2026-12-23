@@ -76,14 +76,14 @@
 </template>
 
 <script setup lang="ts">
-import { createTermMatcher } from '@/platform/searchRanking/termSearch'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onScopeDispose, ref, useId, watch } from 'vue'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
 import WorkspaceLibraryShelf from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibraryShelf.vue'
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import {
   WORKER_MODEL_FOLDERS,
   deploymentDownloads,

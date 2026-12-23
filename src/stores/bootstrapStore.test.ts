@@ -1,4 +1,12 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { AxiosResponse } from 'axios'
+import { AxiosError, CanceledError } from 'axios'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { mergeCustomNodesI18n } from '@/i18n'
+import * as i18nModule from '@/i18n'
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
@@ -8,17 +16,9 @@ import {
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { USER_STYLESHEET_ID } from '@/platform/localUsers/userStylesheet'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import type { AxiosResponse } from 'axios'
-import { AxiosError, CanceledError } from 'axios'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { mergeCustomNodesI18n } from '@/i18n'
-import * as i18nModule from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 
 import { useBootstrapStore } from './bootstrapStore'

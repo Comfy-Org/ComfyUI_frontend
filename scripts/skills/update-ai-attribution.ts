@@ -14,9 +14,9 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { applyEdits, modify, parse } from 'jsonc-parser'
 import type { FormattingOptions, ParseError } from 'jsonc-parser'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 type SettingValue = boolean | string
 type Tool = 'amp' | 'claude' | 'codex'

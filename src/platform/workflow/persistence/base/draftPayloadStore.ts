@@ -1,6 +1,5 @@
-import { isEqual } from 'es-toolkit/compat'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual } from 'es-toolkit/compat'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 

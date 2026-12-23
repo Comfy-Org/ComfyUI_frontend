@@ -1,6 +1,3 @@
-import { createSharedComposable, useTimestamp } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
-
 import { deriveBillingStatusBanner } from '@comfyorg/account-core/billing'
 import type {
   BillingStatusBannerAudience,
@@ -8,15 +5,18 @@ import type {
   BillingStatusBannerKind,
   EnterpriseEndingNotice,
 } from '@comfyorg/account-core/billing'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { createSharedComposable, useTimestamp } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { hasEndingNoticeStarted } from '@/platform/billing/subscription/constants/tierPricing'
-import { isCloud } from '@/platform/distribution/types'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
-import { isTopUpDeniedPastDue } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { isTopUpDeniedPastDue } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
+import { hasEndingNoticeStarted } from '@/platform/billing/subscription/constants/tierPricing'
+import { isCloud } from '@/platform/distribution/types'
 
 function toBannerAudience(
   served: 'none' | BillingStatusBannerAudience | null,

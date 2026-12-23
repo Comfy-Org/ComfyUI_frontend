@@ -1,7 +1,7 @@
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequirements'
 
 const STORAGE_KEY = 'Comfy.FeatureFlagOverride'

@@ -1,6 +1,5 @@
-import { clamp } from 'es-toolkit'
-
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import { clamp } from 'es-toolkit'
 
 const MIN_POSITION_WITH_FINITE_GAMMA = 0.001
 const MAX_POSITION_WITH_NONZERO_GAMMA = 0.999

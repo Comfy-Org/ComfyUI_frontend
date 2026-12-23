@@ -1,14 +1,12 @@
 <script setup lang="ts">
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
+import { cn } from '@comfyorg/tailwind-utils'
 import { createReusableTemplate } from '@vueuse/core'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from 'reka-ui'
 import { computed, onBeforeUnmount, toValue } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
-import { whileMouseDown } from './mouseDownUtil'
-
 import { menuItemClass } from './menuStyles'
+import { whileMouseDown } from './mouseDownUtil'
 import type { MenuItemAction } from './types'
 
 const { allowCommandless = false, item } = defineProps<{

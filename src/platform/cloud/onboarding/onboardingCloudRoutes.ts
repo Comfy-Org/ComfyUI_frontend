@@ -1,7 +1,7 @@
 import type { LocationQuery, RouteRecordRaw } from 'vue-router'
 
-import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 export async function oauthConsentRedirect(query: LocationQuery = {}) {
   const oauthRequestId = getOAuthRequestId()

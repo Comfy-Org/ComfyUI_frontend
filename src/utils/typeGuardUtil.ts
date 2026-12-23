@@ -1,10 +1,10 @@
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type {
   LGraph,
   LGraphNode,
   Subgraph,
 } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 
 export const isAbortError = (
   err: unknown,

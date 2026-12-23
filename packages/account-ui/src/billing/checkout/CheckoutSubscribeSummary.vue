@@ -80,10 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { CheckoutCopy } from './checkoutCopy'
 import type {
