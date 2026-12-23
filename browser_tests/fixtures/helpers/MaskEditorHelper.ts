@@ -1,5 +1,5 @@
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -140,7 +140,9 @@ class MaskEditorHelper {
   }
 
   /** Records the `original_ref` each uploaded layer names, keyed by layer; uploads still reach the backend. */
-  async recordOriginalRefs(): Promise<ReadonlyMap<string, unknown>> {
+  async recordOriginalRefs(
+    comfyFiles: ComfyFiles,
+  ): Promise<ReadonlyMap<string, unknown>> {
     const originalRefs = new Map<string, unknown>()
     await this.page.route('**/upload/image', async (route) => {
       const request = route.request()
@@ -155,6 +157,11 @@ class MaskEditorHelper {
       const image = form.get('image')
       const originalRef = form.get('original_ref')
       if (image instanceof File) {
+        comfyFiles.deleteAfterTest({
+          filename: image.name,
+          subfolder: 'clipspace',
+          type: 'input',
+        })
         originalRefs.set(
           image.name.replace(/-\d+\.png$/, ''),
           typeof originalRef === 'string' ? JSON.parse(originalRef) : null,

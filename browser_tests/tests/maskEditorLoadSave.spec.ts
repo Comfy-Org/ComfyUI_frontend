@@ -55,11 +55,12 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
   })
 
   test('Save names the source image on both masked uploads', async ({
+    comfyFiles,
     maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     await maskEditor.drawStrokeAndExpectPixels(dialog)
-    const originalRefs = await maskEditor.recordOriginalRefs()
+    const originalRefs = await maskEditor.recordOriginalRefs(comfyFiles)
 
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toBeHidden()

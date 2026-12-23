@@ -85,9 +85,11 @@ export class AssetLineageHelper {
     })
   }
 
-  /** Resolves on the release notes read, which startup sends once its URL actions are done. */
+  /** Resolves on the blueprint read, which startup sends only once its URL actions are done. */
   async waitForStartup(): Promise<void> {
-    await this.page.waitForResponse('**/releases**', { timeout: 45_000 })
+    await this.page.waitForResponse('**/api/global_subgraphs', {
+      timeout: 45_000,
+    })
   }
 
   async openGeneratedFile() {
