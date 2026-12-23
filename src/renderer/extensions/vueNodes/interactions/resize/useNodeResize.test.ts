@@ -260,7 +260,7 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.height).toBe(150)
-      expect(payload.position!.y).toBe(450)
+      expect(payload.position!.y).toBe(200 + 400 - 150)
     })
   })
 
@@ -309,7 +309,7 @@ describe('useNodeResize', () => {
 
       const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
       expect(payload.size.height).toBe(150)
-      expect(payload.position!.y).toBe(450)
+      expect(payload.position!.y).toBe(200 + 400 - 150)
     })
   })
 
@@ -366,7 +366,10 @@ describe('useNodeResize', () => {
 
       simulateMove(0, -300)
       const secondPayload = cb.mock.calls.at(-1)![0]
-      expect(secondPayload.size.height).toBe(280)
+      expect(
+        secondPayload.size.height,
+        'a later move clamps to the re-measured minimum, not the one captured at drag start',
+      ).toBe(280)
     })
 
     it('also re-measures for N corners and updates the y-position clamp', async () => {
@@ -382,14 +385,14 @@ describe('useNodeResize', () => {
       simulateMove(0, 500)
       const firstPayload = cb.mock.calls.at(-1)![0]
       expect(firstPayload.size.height).toBe(150)
-      expect(firstPayload.position!.y).toBe(450)
+      expect(firstPayload.position!.y).toBe(200 + 400 - 150)
 
       currentMinHeight = 220
 
       simulateMove(0, 500)
       const secondPayload = cb.mock.calls.at(-1)![0]
       expect(secondPayload.size.height).toBe(220)
-      expect(secondPayload.position!.y).toBe(380)
+      expect(secondPayload.position!.y).toBe(200 + 400 - 220)
     })
 
     it('stops responding to pointermove after pointerup', async () => {

@@ -41,7 +41,7 @@ class ConversionContext {
   rerouteByNodeId: Record<SerializedNodeId, Reroute>
   linkExtensions: LinkExtension[]
 
-  validReroutes: Set<Reroute>
+  reroutesWithValidLinkThrough: Set<Reroute>
 
   private _rerouteIdCounter = 0
 
@@ -71,7 +71,7 @@ class ConversionContext {
     this.rerouteById = keyBy(reroutes, 'id')
 
     this.linkExtensions = []
-    this.validReroutes = new Set()
+    this.reroutesWithValidLinkThrough = new Set()
   }
 
   private _getRerouteChain(node: RerouteNode): RerouteNode[] {
@@ -96,7 +96,7 @@ class ConversionContext {
   private _connectRerouteChain(rerouteNodes: RerouteNode[]): Reroute[] {
     const reroutes = rerouteNodes.map((node) => this.rerouteByNodeId[node.id])
     for (const reroute of reroutes) {
-      this.validReroutes.add(reroute)
+      this.reroutesWithValidLinkThrough.add(reroute)
     }
 
     for (let i = 0; i < rerouteNodes.length - 1; i++) {
@@ -281,7 +281,7 @@ class ConversionContext {
       floatingLinks: floatingLinks.length > 0 ? floatingLinks : undefined,
       extra: {
         ...this.workflow.extra,
-        reroutes: Array.from(this.validReroutes).map(
+        reroutes: Array.from(this.reroutesWithValidLinkThrough).map(
           (reroute) => omit(reroute, 'nodeId') as Reroute,
         ),
         linkExtensions: this.linkExtensions,

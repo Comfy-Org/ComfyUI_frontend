@@ -778,7 +778,7 @@ describe('graphTraversalUtil', () => {
         ])
 
         const found = getNodeByExecutionId(graph, '123:789')
-        expect(found).toBeNull()
+        expect(found, 'no root node 123 starts this path').toBeNull()
       })
 
       it('should return null for invalid execution ID', () => {
@@ -900,7 +900,7 @@ describe('graphTraversalUtil', () => {
         )
       })
 
-      it('works when node is detached (node.graph = null)', () => {
+      it('works when node is detached (node.graph = null), as in onNodeRemoved after LiteGraph nulls it', () => {
         const interior = createMockNode('63')
         const subgraph = createMockSubgraph('sub-uuid', [interior])
         const subgraphNode = createMockNode('65', {
@@ -1055,6 +1055,7 @@ describe('graphTraversalUtil', () => {
             nodeId: toNodeId('65:63'),
             isMissing: true,
           }),
+          'a container bypassed after the pipeline-start filter must not resurface the candidate',
         ).toBe(false)
       })
 
@@ -1505,7 +1506,10 @@ describe('graphTraversalUtil', () => {
           initialContext: 0,
         })
 
-        expect(visited).toEqual(['2:0', 'sub1:1', '1:0'])
+        expect(
+          visited,
+          'a subgraph node is followed by its children before the next sibling',
+        ).toEqual(['2:0', 'sub1:1', '1:0'])
       })
 
       it('should skip subgraphs when expandSubgraphs is false', () => {
@@ -1528,7 +1532,10 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: false,
         })
 
-        expect(visited).toEqual(['2', '1'])
+        expect(
+          visited,
+          'stack-based DFS visits siblings last-in-first-out',
+        ).toEqual(['2', '1'])
         expect(contexts).toEqual([null, null])
         expect(visited).not.toContain('sub1')
       })
@@ -1576,7 +1583,10 @@ describe('graphTraversalUtil', () => {
           initialContext: null,
         })
 
-        expect(results).toEqual(['node-3', 'node-2', 'node-1'])
+        expect(
+          results,
+          'stack-based DFS visits siblings last-in-first-out',
+        ).toEqual(['node-3', 'node-2', 'node-1'])
       })
 
       it('should filter out null results', () => {
@@ -1592,7 +1602,10 @@ describe('graphTraversalUtil', () => {
           initialContext: null,
         })
 
-        expect(results).toEqual(['node-3', 'node-2'])
+        expect(
+          results,
+          'stack-based DFS visits siblings last-in-first-out',
+        ).toEqual(['node-3', 'node-2'])
       })
 
       it('should collect from subgraphs with context', () => {
@@ -1610,7 +1623,12 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: true,
         })
 
-        expect(results).toEqual(['node-2', 'node-2-10', 'node-2-11', 'node-1'])
+        expect(results, 'subgraph children keep their original order').toEqual([
+          'node-2',
+          'node-2-10',
+          'node-2-11',
+          'node-1',
+        ])
       })
 
       it('should not expand subgraphs when expandSubgraphs is false', () => {
@@ -1628,7 +1646,10 @@ describe('graphTraversalUtil', () => {
           expandSubgraphs: false,
         })
 
-        expect(results).toEqual(['2', '1'])
+        expect(
+          results,
+          'stack-based DFS visits siblings last-in-first-out',
+        ).toEqual(['2', '1'])
       })
     })
 
@@ -1641,7 +1662,10 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual(['789', '456', '123'])
+        expect(
+          executionIds,
+          'stack-based DFS visits siblings last-in-first-out',
+        ).toEqual(['789', '456', '123'])
       })
 
       it('should keep a colon-bearing root node ID whole', () => {
@@ -1662,7 +1686,10 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual(['2', '2:10', '2:11', '1'])
+        expect(
+          executionIds,
+          'a subgraph node is followed by its children before the next sibling',
+        ).toEqual(['2', '2:10', '2:11', '1'])
       })
 
       it('should handle deeply nested subgraphs correctly', () => {
@@ -1698,7 +1725,10 @@ describe('graphTraversalUtil', () => {
 
         const executionIds = getExecutionIdsForSelectedNodes(graph.nodes)
 
-        expect(executionIds).toEqual(['3', '2', '2:100', '2:101', '1'])
+        expect(
+          executionIds,
+          'subgraph children keep their original order',
+        ).toEqual(['3', '2', '2:100', '2:101', '1'])
       })
 
       it('should handle empty selection', () => {

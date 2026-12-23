@@ -50,6 +50,8 @@ function setZoom(scale: number) {
   )
 }
 
+const PAST_DELAYED_LOADER_TIMEOUT_MS = 300
+
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
@@ -542,7 +544,7 @@ describe('ImagePreview', () => {
     )
     renderImagePreview({ items: [outputItem('large.png')] })
 
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
     expect(screen.queryByTestId('main-image')).not.toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
 
@@ -646,7 +648,7 @@ describe('ImagePreview', () => {
     await fireEvent.load(image)
 
     await rerender({ items, fullResolution: true })
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
 
     expect(screen.getByTestId('main-image')).toBe(image)
     expect(
@@ -860,7 +862,7 @@ describe('ImagePreview', () => {
 
   it('offers the HDR viewer without a persistent loader for exr outputs', async () => {
     renderImagePreview({ items: [outputItem('out.exr')] })
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
 
     expect(screen.getByTestId('hdr-open-button')).toBeInTheDocument()
     expect(screen.queryByTestId('main-image')).not.toBeInTheDocument()
@@ -946,6 +948,7 @@ describe('ImagePreview', () => {
     await vi.waitFor(() =>
       expect(
         useTelemetry()?.trackImageLoadFailed,
+        'the failure is reported only after its diagnostic probe settles',
       ).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           source: 'node_image_preview',
@@ -1290,7 +1293,7 @@ describe('ImagePreview', () => {
       await user.click(dots[1])
       await nextTick()
 
-      await vi.advanceTimersByTimeAsync(300)
+      await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
       await nextTick()
 
       expect(
@@ -1318,7 +1321,7 @@ describe('ImagePreview', () => {
       await rerender({ items: items.map((item) => ({ ...item })) })
       await nextTick()
 
-      await vi.advanceTimersByTimeAsync(300)
+      await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
       await nextTick()
 
       expect(
@@ -1344,7 +1347,7 @@ describe('ImagePreview', () => {
       await rerender({ items: [outputItem('different.png')] })
       await nextTick()
 
-      await vi.advanceTimersByTimeAsync(300)
+      await vi.advanceTimersByTimeAsync(PAST_DELAYED_LOADER_TIMEOUT_MS)
       await nextTick()
 
       expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()

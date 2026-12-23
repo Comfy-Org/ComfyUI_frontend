@@ -111,6 +111,12 @@ function applyRouteTarget(target: VueRouter.RouteLocationRaw): void {
   routeHashRef.value = getRouteTargetHash(target)
 }
 
+function consumeInitialLoadHashSwallow(
+  store: ReturnType<typeof useSubgraphNavigationStore>,
+) {
+  return store.updateHash('graph', undefined, app.rootGraph)
+}
+
 async function flushHashWatcher() {
   await nextTick()
   await Promise.resolve()
@@ -881,7 +887,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const subgraph = makeSubgraph(ids.validSubgraph)
     app.rootGraph.subgraphs.set(subgraph.id, subgraph)
     const store = useSubgraphNavigationStore()
-    await store.updateHash('graph', undefined, app.rootGraph)
+    await consumeInitialLoadHashSwallow(store)
 
     useCanvasStore().currentGraph = subgraph
     await vi.waitFor(() => {
@@ -900,7 +906,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const subgraph = makeSubgraph(ids.validSubgraph)
     app.rootGraph.subgraphs.set(subgraph.id, subgraph)
     const store = useSubgraphNavigationStore()
-    await store.updateHash('graph', undefined, app.rootGraph)
+    await consumeInitialLoadHashSwallow(store)
 
     app.canvas.graph = subgraph
     store.saveCurrentViewport(true)
@@ -910,9 +916,10 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await store.updateHash('graph', undefined, app.rootGraph)
 
     await vi.waitFor(() => {
-      expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${ids.root}` }),
-      )
+      expect(
+        routerMocks.replace,
+        'a workflow switch armed the suppression inside a subgraph and the load failed, so only the stale finally-publish ran; it must not strand the suppression and swallow this root publish',
+      ).toHaveBeenCalledWith(expect.objectContaining({ hash: `#${ids.root}` }))
     })
   })
 

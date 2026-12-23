@@ -65,8 +65,8 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   }
 
   const toggleBottomPanel = () => {
-    const terminalPanel = panels.value.terminal
-    if (terminalPanel.tabs.length > 0) {
+    const terminalTabsHaveLoaded = panels.value.terminal.tabs.length > 0
+    if (terminalTabsHaveLoaded) {
       togglePanel('terminal')
     } else {
       togglePanel('shortcuts')

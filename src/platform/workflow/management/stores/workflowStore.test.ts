@@ -169,6 +169,8 @@ function serveBookmarkIndex(
   }
 }
 
+const PERSISTED_FILE_SIZE = 1
+
 describe('useWorkflowStore', () => {
   let store: ReturnType<typeof useWorkflowStore>
   let bookmarkStore: ReturnType<typeof useWorkflowBookmarkStore>
@@ -178,7 +180,7 @@ describe('useWorkflowStore', () => {
       filenames.map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1,
+        size: PERSISTED_FILE_SIZE,
       })),
     )
     return await store.syncWorkflows()

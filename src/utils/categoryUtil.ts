@@ -39,6 +39,8 @@ export const getCategoryIcon = (categoryId: string): string => {
   return iconMap[categoryId.toLowerCase()] || 'icon-[lucide--folder]'
 }
 
+const NEUTRAL_600 = '#525252'
+
 const PROVIDER_COLORS: Record<string, string | [string, string]> = {
   anthropic: '#D97757',
   bfl: '#ffffff',
@@ -88,7 +90,7 @@ export function getProviderBorderStyle(providerName: string): string {
   const colors = PROVIDER_COLORS[iconKey]
 
   if (!colors) {
-    return '#525252'
+    return NEUTRAL_600
   }
 
   if (Array.isArray(colors)) {

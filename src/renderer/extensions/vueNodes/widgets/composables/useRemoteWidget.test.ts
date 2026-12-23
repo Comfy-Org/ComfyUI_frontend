@@ -525,7 +525,10 @@ describe('useRemoteWidget', () => {
       resolvePromise!({ data: ['delayed data'] })
       const data = await getResolvedValue(hook)
 
-      expect(data).toEqual(DEFAULT_VALUE)
+      expect(
+        data,
+        'refreshValue cleared the cache and aborted the fetch, so the default remains',
+      ).toEqual(DEFAULT_VALUE)
       expect(hook.getCachedValue()).toBe(DEFAULT_VALUE)
     })
 

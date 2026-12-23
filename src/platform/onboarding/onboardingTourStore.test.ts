@@ -100,6 +100,9 @@ beforeEach(() => {
   Object.assign(useAppModeStore(), { hasOutputs: false })
 })
 
+const DEFERRED_TARGET_TIMEOUT_MS = 8000
+const MAX_STEPS_BEFORE_STUCK = 12
+
 describe('onboardingTourStore', () => {
   const appendedTargets: HTMLElement[] = []
   const restoreOnEnter: (() => void)[] = []
@@ -378,7 +381,7 @@ describe('onboardingTourStore', () => {
       store.replayTour('appMode')
       await vi.advanceTimersByTimeAsync(0)
       store.next()
-      await vi.advanceTimersByTimeAsync(8000)
+      await vi.advanceTimersByTimeAsync(DEFERRED_TARGET_TIMEOUT_MS)
 
       expect(
         store.lastEnding,
@@ -414,7 +417,11 @@ describe('onboardingTourStore', () => {
       store.replayTour('appMode')
       await nextTick()
 
-      for (let i = 0; i < 12 && !seenTours().includes('appMode'); i++) {
+      for (
+        let i = 0;
+        i < MAX_STEPS_BEFORE_STUCK && !seenTours().includes('appMode');
+        i++
+      ) {
         store.next()
         await nextTick()
       }
@@ -464,13 +471,16 @@ describe('onboardingTourStore', () => {
     await vi.advanceTimersByTimeAsync(0)
     store.next()
     expect(store.waitingForTarget).toBe(true)
-    await vi.advanceTimersByTimeAsync(8000)
+    await vi.advanceTimersByTimeAsync(DEFERRED_TARGET_TIMEOUT_MS)
     expect(seenTours()).not.toContain('appMode')
 
     const skipped = trackOnboardingTour.mock.calls.find(
       ([stage]) => stage === 'skipped',
     )
-    expect(skipped?.[1]).toMatchObject({
+    expect(
+      skipped?.[1],
+      'the skip names the timed-out step, not the landing, and blames the timeout',
+    ).toMatchObject({
       step_number: 1,
       coach_id: 'inputs-list',
       skip_reason: 'target_timeout',
@@ -520,7 +530,7 @@ describe('onboardingTourStore', () => {
     expect(store.waitingForTarget).toBe(true)
 
     store.skip()
-    await vi.advanceTimersByTimeAsync(8000)
+    await vi.advanceTimersByTimeAsync(DEFERRED_TARGET_TIMEOUT_MS)
 
     const skipped = trackOnboardingTour.mock.calls.filter(
       ([stage]) => stage === 'skipped',
@@ -560,7 +570,7 @@ describe('onboardingTourStore', () => {
     expect(store.waitingForTarget).toBe(true)
 
     enterApp('graph', true)
-    await vi.advanceTimersByTimeAsync(8000)
+    await vi.advanceTimersByTimeAsync(DEFERRED_TARGET_TIMEOUT_MS)
 
     expect(useToast().toasts).toHaveLength(0)
     const skipReasons = trackOnboardingTour.mock.calls
@@ -583,7 +593,11 @@ describe('onboardingTourStore', () => {
     store.replayTour('appMode')
     await nextTick()
 
-    for (let i = 0; i < 12 && !seenTours().includes('appMode'); i++) {
+    for (
+      let i = 0;
+      i < MAX_STEPS_BEFORE_STUCK && !seenTours().includes('appMode');
+      i++
+    ) {
       store.next()
       await nextTick()
     }

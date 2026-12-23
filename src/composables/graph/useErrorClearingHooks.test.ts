@@ -2092,6 +2092,7 @@ describe('scan skips interior of bypassed subgraph containers', () => {
 
     expect(
       useMissingModelStore().missingModelCandidatesFor(rootIdOf(rootGraph)),
+      'the scanner reports a missing model, so only the bypassed-ancestor guard keeps it out',
     ).toBeNull()
   })
 

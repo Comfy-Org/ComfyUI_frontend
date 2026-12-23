@@ -11,21 +11,21 @@ interface CachedMedia {
 
 interface MediaCacheOptions {
   maxSize?: number
-  maxAge?: number
-  preloadDistance?: number
+  maxAgeMs?: number
+  preloadDistancePx?: number
 }
 
 class MediaCacheService {
   public cache = reactive(new Map<string, CachedMedia>())
   private readonly maxSize: number
-  private readonly maxAge: number
+  private readonly maxAgeMs: number
   private cleanupInterval: number | null = null
   private urlRefCount = new Map<string, number>()
   private readonly destroyOnUnload = () => this.destroy()
 
   constructor(options: MediaCacheOptions = {}) {
     this.maxSize = options.maxSize ?? 100
-    this.maxAge = options.maxAge ?? 30 * 60 * 1000
+    this.maxAgeMs = options.maxAgeMs ?? 30 * 60 * 1000
     this.startCleanupInterval()
     window.addEventListener('beforeunload', this.destroyOnUnload)
   }
@@ -44,7 +44,7 @@ class MediaCacheService {
     const keysToDelete: string[] = []
 
     for (const [key, entry] of Array.from(this.cache.entries())) {
-      if (now - entry.lastAccessed > this.maxAge) {
+      if (now - entry.lastAccessed > this.maxAgeMs) {
         if (entry.objectUrl) {
           const refCount = this.urlRefCount.get(entry.objectUrl) || 0
           if (refCount === 0) {

@@ -490,7 +490,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     const runtimeTier = (tier: string) =>
       tier as unknown as SubscriptionInfo['tier']
 
-    function useSalesManagedCapabilities() {
+    function useCapabilitiesAsBillingApiHidesLifecycle() {
       useBillingCapabilities().canCancel = computed(() => false)
       useBillingCapabilities().canReactivate = computed(() => false)
       useBillingCapabilities().canChangeSeats = computed(() => false)
@@ -507,7 +507,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       mockSubscriptionTier.value = 'ENTERPRISE'
       mockPlanSlug.value = 'enterprise_monthly'
       mockCurrentTeamCreditStop.value = null
-      useSalesManagedCapabilities()
+      useCapabilitiesAsBillingApiHidesLifecycle()
     }
 
     it('renders Enterprise without price, benefits, or a plan-change action', () => {
@@ -596,7 +596,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       ).not.toBeInTheDocument()
     })
 
-    describe('end-dated Enterprise plan still running', () => {
+    describe('end-dated Enterprise plan still running, whose sales-agreed end never takes the self-serve cancelled treatment', () => {
       const NOW = new Date('2026-09-03T12:00:00Z')
       const DAY = 24 * 60 * 60 * 1000
 
@@ -780,7 +780,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       mockSubscriptionTier.value = runtimeTier('GALACTIC')
       mockPlanSlug.value = 'galactic_monthly'
       mockCurrentTeamCreditStop.value = null
-      useSalesManagedCapabilities()
+      useCapabilitiesAsBillingApiHidesLifecycle()
       renderComponent()
 
       expect(screen.getByText('Current plan')).toBeInTheDocument()

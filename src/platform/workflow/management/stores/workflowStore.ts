@@ -515,11 +515,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const existingWorkflow = workflows.value.find(
         (w) => w.fullFilename === path,
       )
+      const isOutsideWorkflowsDirectory = (workflow: ComfyWorkflow) =>
+        !workflow.directory.startsWith(ComfyWorkflow.basePath.slice(0, -1))
       if (
         existingWorkflow?.changeTracker &&
-        !existingWorkflow.directory.startsWith(
-          ComfyWorkflow.basePath.slice(0, -1),
-        ) &&
+        isOutsideWorkflowsDirectory(existingWorkflow) &&
         areWorkflowIdsEquivalent(
           existingWorkflow.activeState?.id,
           workflowData.id,
@@ -909,6 +909,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
+  const isExcludedFromSync = (workflow: ComfyWorkflow) => workflow.isTemporary
+
+  const beforeDeletingRemovedWorkflow = (
+    workflow: ComfyWorkflow,
+    path: string,
+  ) => {
+    if (isActive(workflow)) return false
+    openWorkflowPaths.value = openWorkflowPaths.value.filter(
+      (openPath) => openPath !== path,
+    )
+    workflow.unload()
+    deleteProjectWorkflowMeta(workflow.instanceId)
+    return true
+  }
+
   const syncUserDataWorkflows = async (
     dir: string,
     generation: number,
@@ -926,16 +941,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
             size: file.size,
           }),
         updateSyncedUserDataWorkflow,
-        (workflow) => workflow.isTemporary,
-        (workflow, path) => {
-          if (isActive(workflow)) return false
-          openWorkflowPaths.value = openWorkflowPaths.value.filter(
-            (openPath) => openPath !== path,
-          )
-          workflow.unload()
-          deleteProjectWorkflowMeta(workflow.instanceId)
-          return true
-        },
+        isExcludedFromSync,
+        beforeDeletingRemovedWorkflow,
       )
       return
     }
