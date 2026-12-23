@@ -27,6 +27,7 @@ import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import { api } from '@/scripts/api'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
@@ -957,6 +958,73 @@ describe('ImagePreview', () => {
         }),
       ),
     )
+  })
+
+  describe('recovering a failed preview (FRONT-4617)', () => {
+    async function failMainImage() {
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute('src'),
+      )
+      await fireEvent.error(screen.getByTestId('main-image'))
+      await nextTick()
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    }
+
+    it('retries the image when the network comes back online', async () => {
+      renderImagePreview({ items: [outputItem('saved.png')] })
+      await failMainImage()
+
+      window.dispatchEvent(new Event('online'))
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute(
+          'src',
+          viewUrl('saved.png'),
+        ),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('retries the image after a run finishes, e.g. once a missing input was uploaded', async () => {
+      renderImagePreview({
+        items: [outputItem('example.png', { type: 'input' })],
+      })
+      await failMainImage()
+
+      api.dispatchCustomEvent('execution_success', {
+        prompt_id: 'run-1',
+        timestamp: 0,
+      })
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('reports the failure once when a retry fails again', async () => {
+      renderImagePreview({ items: [outputItem('gone.png')] })
+      await failMainImage()
+      await vi.waitFor(() =>
+        expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledOnce(),
+      )
+
+      window.dispatchEvent(new Event('online'))
+      await failMainImage()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledOnce()
+    })
+
+    it('leaves a loaded image alone when the network comes back', async () => {
+      renderImagePreview({ items: [outputItem('fine.png')] })
+      const image = await screen.findByTestId('main-image')
+
+      window.dispatchEvent(new Event('online'))
+      await nextTick()
+
+      expect(screen.getByTestId('main-image')).toBe(image)
+    })
   })
 
   it('handles download button click', async () => {

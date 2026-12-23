@@ -269,6 +269,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import {
   computedAsync,
   useElementSize,
+  useEventListener,
   useObjectUrl,
   useTimeoutFn,
   whenever,
@@ -295,6 +296,7 @@ import {
   DISPLAY_MAX_EDGE,
   useImagePreviewStore,
 } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import { api } from '@/scripts/api'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
@@ -354,6 +356,8 @@ const imageError = ref(false)
 const showLoader = ref(false)
 const imageAspectRatio = ref(1)
 const failedHdrPreviews = ref<boolean[]>([])
+const retryAttempt = ref(0)
+let reportedFailureKey: string | undefined
 
 const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   () => {
@@ -409,6 +413,7 @@ const awaitingBudget = computed(
 )
 let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
+  void retryAttempt.value
   const source = currentImageUrl.value
   if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
   if (!showFullResolution.value) {
@@ -624,9 +629,26 @@ async function handleImageError(failedUrl: string) {
   imageError.value = true
   actualDimensions.value = null
 
+  if (reportedFailureKey === currentImageKey.value) return
+  reportedFailureKey = currentImageKey.value
   const metadata = await describeImageLoadFailure(failedUrl)
   useTelemetry()?.trackImageLoadFailed(metadata)
 }
+
+/**
+ * A failed preview otherwise stays failed until its URL changes, even after
+ * the file becomes available: a Save Image output fetched while the network
+ * was down, or a Load Image input that was missing until it was uploaded
+ * under the same name (FRONT-4617). Retry when either can have changed.
+ */
+function retryFailedImage() {
+  if (!imageError.value) return
+  imageError.value = false
+  retryAttempt.value++
+  startDelayedLoader()
+}
+useEventListener(window, 'online', retryFailedImage)
+useEventListener(api, 'execution_success', retryFailedImage)
 
 function handleEditMask() {
   if (!nodeId) return
