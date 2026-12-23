@@ -3724,11 +3724,12 @@ class InteriorPairing {
 
 /**
  * A stamped node may be a new peer, so it needs every piece of evidence that
- * exists. When neither side has widgets, type and position are all there is.
+ * exists. When neither side has saved widgets, type and position are all there
+ * is: a mounted preview is display-only and never reaches the document.
  */
 function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
   const available =
-    hasNoWidgets(interior.widgets) && !node.widgets?.length ? 1 : 2
+    hasNoWidgets(interior.widgets) && !serializableWidgets(node).length ? 1 : 2
   return interiorEvidence(interior, node) >= (interior.stamped ? available : 1)
 }
 

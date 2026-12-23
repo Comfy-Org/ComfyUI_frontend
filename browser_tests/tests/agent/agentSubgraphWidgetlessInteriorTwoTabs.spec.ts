@@ -1,7 +1,9 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
 // A reopened tab pairs stamped document interiors with its live nodes. A node
-// with no widgets has only its type and position as evidence, and must still
-// pair instead of being built a second time.
+// with no saved widgets has only its type and position as evidence, and must
+// still pair instead of being built a second time, including when an image
+// preview (a display-only widget the node never saves) is mounted on it.
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -99,6 +101,54 @@ interface Tab {
   nodes: VueNodeHelpers
 }
 
+const PREVIEW_WIDGET = '$$canvas-image-preview'
+
+/**
+ * Shows an image preview on every interior sink through the app's own
+ * draw-time preview path, as after a run, so each sink carries the
+ * display-only `$$canvas-image-preview` widget before the document arrives.
+ */
+async function mountSinkPreviews(page: Page): Promise<void> {
+  const mounted = await page.evaluate(async (name) => {
+    const image = new Image()
+    image.src =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+    await image.decode()
+    const subgraph = [...window.app!.rootGraph.subgraphs.values()][0]
+    const sinks = subgraph.nodes.filter((n) => n.type === 'AgentLatentSink')
+    for (const sink of sinks) {
+      sink.imgs = [image]
+      sink.onDrawBackground?.(
+        document.createElement('canvas').getContext('2d')!,
+      )
+    }
+    return sinks.filter((n) =>
+      n.widgets?.some((w) => w.name === name && w.serialize === false),
+    ).length
+  }, PREVIEW_WIDGET)
+  expect(mounted, 'sinks showing a display-only preview').toBe(2)
+}
+
+/** How many sinks in the open subgraph still show their preview. */
+function previewedSinks(page: Page): Promise<number> {
+  return page.evaluate(
+    (name) =>
+      window
+        .app!.canvas.graph!.nodes.filter((n) => n.type === 'AgentLatentSink')
+        .filter((n) => n.widgets?.some((w) => w.name === name)).length,
+    PREVIEW_WIDGET,
+  )
+}
+
+/** Every tab shows `count` sink previews, the ones mounted before the document arrived. */
+function expectPreviews(tabs: Tab[], count: number): Promise<unknown> {
+  return Promise.all(
+    tabs.map(({ page }) =>
+      expect.poll(() => previewedSinks(page), { timeout: 15_000 }).toBe(count),
+    ),
+  )
+}
+
 function expectEveryTab(tabs: Tab[], value: unknown): Promise<unknown> {
   return Promise.all(
     tabs.map(({ page }) =>
@@ -112,6 +162,7 @@ async function openTwoTabs(
   agentFlagEnabled: boolean,
   host: HostDoc,
   saved: typeof seed,
+  { preview = false }: { preview?: boolean } = {},
 ) {
   const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
@@ -145,6 +196,7 @@ async function openTwoTabs(
       },
     })
     await loadSeedIntoActiveTab(page, saved)
+    if (preview) await mountSinkPreviews(page)
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await agentPanel.sendMessage('Edit inside the subgraph')
@@ -230,66 +282,84 @@ test.describe(
   'Agent widgetless subgraph interiors across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    for (const { label, host } of [
-      { label: 'added by a peer', host: () => hostWithAddedSinks(LOWER_ID) },
-      {
-        label: 'restored by an undo',
-        host: () => hostWithRestoredSink(LOWER_ID),
-      },
-    ])
-      test(`a remapped widgetless sink ${label} is not duplicated and takes later edits`, async ({
+    for (const { shows, preview, previews } of [
+      { shows: '', preview: false, previews: 0 },
+      { shows: ' showing an image preview', preview: true, previews: 2 },
+    ]) {
+      for (const { label, host } of [
+        { label: 'added by a peer', host: () => hostWithAddedSinks(LOWER_ID) },
+        {
+          label: 'restored by an undo',
+          host: () => hostWithRestoredSink(LOWER_ID),
+        },
+      ])
+        test(`a remapped widgetless sink${shows} ${label} is not duplicated and takes later edits`, async ({
+          browser,
+          agentFlagEnabled,
+        }) => {
+          test.setTimeout(90000)
+          const doc = host()
+          const fresh = await openTwoTabs(
+            browser,
+            agentFlagEnabled,
+            doc,
+            seed,
+            {
+              preview,
+            },
+          )
+          try {
+            await expectEveryTab(
+              fresh.tabs,
+              expected({}, AGENT_SUBGRAPH_INITIAL_TEXT),
+            )
+            await expectPreviews(fresh.tabs, previews)
+            fresh.broadcast(feedSink(doc, LOWER_ID, 40))
+            await expectEveryTab(
+              fresh.tabs,
+              expected({ lower: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
+            )
+            fresh.broadcast(setPromptText(doc, 'edited prompt'))
+            await expectEveryTab(
+              fresh.tabs,
+              expected({ lower: true }, 'edited prompt'),
+            )
+            await expectPreviews(fresh.tabs, previews)
+          } finally {
+            await fresh.close()
+          }
+        })
+
+      test(`two added widgetless sinks of one type${shows} keep edits on the intended sink after an undo reorders them`, async ({
         browser,
         agentFlagEnabled,
       }) => {
         test.setTimeout(90000)
-        const doc = host()
-        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, seed)
+        const doc = hostWithAddedSinks(UPPER_ID, LOWER_ID)
+        // An undo re-appends the restored sink at the end of the live node
+        // list, and autosave keeps that order. The document order differs.
+        const saved = structuredClone(seed)
+        const nodes = saved.definitions.subgraphs[0].nodes
+        nodes.push(...nodes.splice(2, 1))
+        expect(nodes.map((n) => n.id)).toEqual([10, 11, LOWER_ID, UPPER_ID])
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved, {
+          preview,
+        })
         try {
           await expectEveryTab(
             fresh.tabs,
             expected({}, AGENT_SUBGRAPH_INITIAL_TEXT),
           )
-          fresh.broadcast(feedSink(doc, LOWER_ID, 40))
+          await expectPreviews(fresh.tabs, previews)
+          fresh.broadcast(feedSink(doc, UPPER_ID, 41))
           await expectEveryTab(
             fresh.tabs,
-            expected({ lower: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
-          )
-          fresh.broadcast(setPromptText(doc, 'edited prompt'))
-          await expectEveryTab(
-            fresh.tabs,
-            expected({ lower: true }, 'edited prompt'),
+            expected({ upper: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
           )
         } finally {
           await fresh.close()
         }
       })
-
-    test('two added widgetless sinks of one type keep edits on the intended sink after an undo reorders them', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(90000)
-      const doc = hostWithAddedSinks(UPPER_ID, LOWER_ID)
-      // An undo re-appends the restored sink at the end of the live node
-      // list, and autosave keeps that order. The document order differs.
-      const saved = structuredClone(seed)
-      const nodes = saved.definitions.subgraphs[0].nodes
-      nodes.push(...nodes.splice(2, 1))
-      expect(nodes.map((n) => n.id)).toEqual([10, 11, LOWER_ID, UPPER_ID])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
-      try {
-        await expectEveryTab(
-          fresh.tabs,
-          expected({}, AGENT_SUBGRAPH_INITIAL_TEXT),
-        )
-        fresh.broadcast(feedSink(doc, UPPER_ID, 41))
-        await expectEveryTab(
-          fresh.tabs,
-          expected({ upper: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
-        )
-      } finally {
-        await fresh.close()
-      }
-    })
+    }
   },
 )
