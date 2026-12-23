@@ -23,6 +23,7 @@ import { createI18n } from 'vue-i18n'
 import { downloadFile } from '@/base/common/downloadUtil'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
@@ -45,6 +46,10 @@ vi.mock(import('@/services/hdrViewerService'), () => ({
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
+
+vi.mock(import('@/platform/telemetry/imageFailureDiagnostics'), {
+  spy: true,
+})
 
 function setZoom(scale: number) {
   useTransformState().syncWithCanvas(
@@ -1005,15 +1010,29 @@ describe('ImagePreview', () => {
     it('reports the failure once when a retry fails again', async () => {
       renderImagePreview({ items: [outputItem('gone.png')] })
       await failMainImage()
-      await vi.waitFor(() =>
-        expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledOnce(),
-      )
+      expect(describeImageLoadFailure).toHaveBeenCalledOnce()
 
       window.dispatchEvent(new Event('online'))
       await failMainImage()
-      await new Promise((resolve) => setTimeout(resolve, 0))
 
-      expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledOnce()
+      expect(describeImageLoadFailure).toHaveBeenCalledOnce()
+    })
+
+    it('reports each distinct image once when switching between failed images', async () => {
+      renderImagePreview({
+        items: [outputItem('first.png'), outputItem('second.png')],
+      })
+      const user = userEvent.setup()
+      await switchToGallery(user)
+      const dots = () => screen.getAllByRole('button', { name: /View image/ })
+
+      await failMainImage()
+      await user.click(dots()[1])
+      await failMainImage()
+      await user.click(dots()[0])
+      await failMainImage()
+
+      expect(describeImageLoadFailure).toHaveBeenCalledTimes(2)
     })
 
     it('leaves a loaded image alone when the network comes back', async () => {

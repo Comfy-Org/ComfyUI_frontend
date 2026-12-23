@@ -357,7 +357,7 @@ const showLoader = ref(false)
 const imageAspectRatio = ref(1)
 const failedHdrPreviews = ref<boolean[]>([])
 const retryAttempt = ref(0)
-let reportedFailureKey: string | undefined
+const reportedFailureKeys = new Set<string>()
 
 const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   () => {
@@ -629,8 +629,9 @@ async function handleImageError(failedUrl: string) {
   imageError.value = true
   actualDimensions.value = null
 
-  if (reportedFailureKey === currentImageKey.value) return
-  reportedFailureKey = currentImageKey.value
+  const failureKey = currentImageKey.value
+  if (reportedFailureKeys.has(failureKey)) return
+  reportedFailureKeys.add(failureKey)
   const metadata = await describeImageLoadFailure(failedUrl)
   useTelemetry()?.trackImageLoadFailed(metadata)
 }
