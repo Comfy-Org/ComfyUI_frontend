@@ -5,7 +5,7 @@
     "suite": "agent",
     "case_id": "agent-rec-failed-job-timing",
     "response_side": "recorded",
-    "note": "RECORDED from the Comfy-Org/cloud agent service on a local full stack (not a production capture); model claude-haiku-4-5-20251001; recorded turns target the seeded workflow explicitly. Raw capture sha256 10b30f5a0eac1ce83c608f47a82aba7dde5c1240cebc8bd0c4336407b3f0bbd7",
+    "note": "RECORDED from the Comfy-Org/cloud agent service on a local full stack (not a production capture); cloud commit 06c7b1d80de1b6060da4382ec7beaa38fc1aacc8 (Comfy-Org/cloud#24003); model claude-haiku-4-5-20251001; recorded turns target the seeded workflow explicitly. Parent audit row 49959998-290d-48ed-a788-20d8e11535d3. Raw capture sha256 10b30f5a0eac1ce83c608f47a82aba7dde5c1240cebc8bd0c4336407b3f0bbd7",
     "capture": {
       "backend": "Comfy-Org/cloud",
       "thread_id": "2d28a24b-d088-491d-9086-30002c6cbd03",
