@@ -4,7 +4,11 @@ Date: 2026-08-23
 
 ## Status
 
-Proposed
+Superseded (2026-12-23). Not accepted. Review favored the alternative where
+the workflow file is itself the execution payload, with no frontend transform
+(see Alternatives considered and open question 7). Kept as a record of the
+proposal and the review discussion; a new ADR should capture that direction
+when it is designed.
 
 ## Context
 
