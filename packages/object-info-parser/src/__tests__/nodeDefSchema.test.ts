@@ -6,8 +6,8 @@ import type { ComfyNodeDef } from '#/schemas/nodeDefSchema'
 const EXAMPLE_NODE_DEF: ComfyNodeDef = {
   input: {
     required: {
-      ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}]
-    }
+      ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}],
+    },
   },
   output: ['MODEL', 'CLIP', 'VAE'],
   output_is_list: [false, false, false],
@@ -19,7 +19,7 @@ const EXAMPLE_NODE_DEF: ComfyNodeDef = {
   category: 'loaders',
   output_node: false,
   experimental: false,
-  deprecated: false
+  deprecated: false,
 }
 
 describe('validateNodeDef', () => {
@@ -35,10 +35,10 @@ describe('validateNodeDef', () => {
         required: {
           nested: [
             'COMFY_DYNAMICGROUP_V3',
-            { min: 1, template: { required: { value: ['STRING', {}] } } }
-          ]
-        }
-      }
+            { min: 1, template: { required: { value: ['STRING', {}] } } },
+          ],
+        },
+      },
     },
     { template: { required: { nested: ['COMFY_AUTOGROW_V3', {}] } } },
     { template: { required: { nested: ['COMFY_DYNAMICCOMBO_V3', {}] } } },
@@ -47,9 +47,9 @@ describe('validateNodeDef', () => {
     {
       template: {
         required: { value: ['STRING', {}] },
-        optional: { value: ['STRING', {}] }
-      }
-    }
+        optional: { value: ['STRING', {}] },
+      },
+    },
   ])(
     'rejects malformed DynamicGroup definitions at the boundary: %j',
     (options) => {
@@ -63,32 +63,35 @@ describe('validateNodeDef', () => {
                   'COMFY_DYNAMICGROUP_V3',
                   {
                     template: { required: { value: ['STRING', {}] } },
-                    ...options
-                  }
-                ]
-              }
-            }
+                    ...options,
+                  },
+                ],
+              },
+            },
           },
-          () => {}
-        )
+          () => {},
+        ),
       ).toBeNull()
-    }
+    },
   )
 
   it('retains valid DynamicGroup template options and supplies count defaults', () => {
     const template = {
       required: {
-        model: ['COMBO', { remote: { route: '/models', refresh_button: true } }]
+        model: [
+          'COMBO',
+          { remote: { route: '/models', refresh_button: true } },
+        ],
       },
-      optional: { strength: ['FLOAT', { default: 1 }] }
+      optional: { strength: ['FLOAT', { default: 1 }] },
     }
     const parsed = validateComfyNodeDef({
       ...EXAMPLE_NODE_DEF,
-      input: { required: { rows: ['COMFY_DYNAMICGROUP_V3', { template }] } }
+      input: { required: { rows: ['COMFY_DYNAMICGROUP_V3', { template }] } },
     })
     expect(parsed?.input?.required?.rows).toEqual([
       'COMFY_DYNAMICGROUP_V3',
-      { template, min: 0, max: 20 }
+      { template, min: 0, max: 20 },
     ])
   })
 
@@ -102,10 +105,10 @@ describe('validateNodeDef', () => {
     [{ ckpt_name: ['INT', { bar: 1 }] }, ['INT', { bar: 1 }]],
     [
       { ckpt_name: ['INT', { default: 0, display: 'color' }] },
-      ['INT', { default: 0, display: 'color' }]
+      ['INT', { default: 0, display: 'color' }],
     ],
     [{ ckpt_name: [[1, 2, 3], { bar: 1 }] }, [[1, 2, 3], { bar: 1 }]],
-    [{ ckpt_name: ['IMAGE'] }, ['IMAGE']]
+    [{ ckpt_name: ['IMAGE'] }, ['IMAGE']],
   ])(
     'validateComfyNodeDef with various input spec formats',
     ([inputSpec, expected]) => {
@@ -113,12 +116,12 @@ describe('validateNodeDef', () => {
         const parsed = validateComfyNodeDef({
           ...EXAMPLE_NODE_DEF,
           input: {
-            required: inputSpec
-          }
+            required: inputSpec,
+          },
         })
         expect(parsed?.input?.required?.ckpt_name).toEqual(expected)
       })
-    }
+    },
   )
 
   describe.for([
@@ -126,16 +129,16 @@ describe('validateNodeDef', () => {
     [{ ckpt_name: ['*', ''] }],
     [{ ckpt_name: ['foo', { default: 1 }, { default: 2 }] }],
     [{ ckpt_name: ['INT', { default: '124' }] }],
-    [{ ckpt_name: ['FLOAT', { display: 'color' }] }]
+    [{ ckpt_name: ['FLOAT', { display: 'color' }] }],
   ])('validateComfyNodeDef rejects invalid input specs', ([inputSpec]) => {
     it(`rejects input spec format: ${JSON.stringify(inputSpec)}`, () => {
       expect(
         validateComfyNodeDef({
           ...EXAMPLE_NODE_DEF,
           input: {
-            required: inputSpec
-          }
-        })
+            required: inputSpec,
+          },
+        }),
       ).toBeNull()
     })
   })

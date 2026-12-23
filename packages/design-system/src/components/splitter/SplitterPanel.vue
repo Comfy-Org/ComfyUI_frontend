@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SplitterPanelEmits, SplitterPanelProps } from 'reka-ui'
 import { SplitterPanel, useForwardExpose, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className, ...restProps } = defineProps<
   SplitterPanelProps & { class?: HTMLAttributes['class'] }

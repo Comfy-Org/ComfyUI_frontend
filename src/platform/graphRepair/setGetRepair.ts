@@ -5,14 +5,14 @@ import {
   convertSetGetNodesToNamedLinks,
   countConvertibleSetGetNodes,
   setGetNodesIn,
-  setGetSkipReason
+  setGetSkipReason,
 } from '@/core/graph/namedOutputs/setGetMigration'
 import type { SetGetSkipReason } from '@/core/graph/namedOutputs/setGetMigration'
 import { t } from '@/i18n'
 import type {
   LGraph,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { createToastId } from '@/types/toastId'
 
@@ -23,13 +23,13 @@ function unchangedSummary(unchanged: SetGetSkipReason[]): string | undefined {
   const reasons = Object.entries(countBy(unchanged, (reason) => reason))
     .map(
       ([reason, count]) =>
-        `${t(`setGetConversion.reasons.${reason}`)} (${count})`
+        `${t(`setGetConversion.reasons.${reason}`)} (${count})`,
     )
     .join(', ')
   return t(
     'setGetConversion.leftUnchanged',
     { count: unchanged.length, reasons },
-    unchanged.length
+    unchanged.length,
   )
 }
 
@@ -39,12 +39,12 @@ function reportConversion(converted: number, unchanged: SetGetSkipReason[]) {
   const options = {
     id: conversionToast,
     description,
-    duration: description ? 5000 : 3000
+    duration: description ? 5000 : 3000,
   }
   if (converted)
     toast.success(
       t('setGetConversion.converted', { count: converted }, converted),
-      options
+      options,
     )
   else if (description) toast.warning(t('setGetConversion.title'), options)
   else toast.dismiss(conversionToast)
@@ -54,7 +54,7 @@ function reportConversion(converted: number, unchanged: SetGetSkipReason[]) {
 export function convertSetGetNodes(
   canvas: LGraphCanvas,
   root: LGraph,
-  scope?: readonly LGraphNode[]
+  scope?: readonly LGraphNode[],
 ): void {
   const before = setGetNodesIn(root, scope).length
   convertSetGetNodesToNamedLinks(canvas, root, scope)
@@ -67,7 +67,7 @@ function repairItem(
   canvas: LGraphCanvas,
   graph: LGraph,
   label: (count: number) => string,
-  scope?: readonly LGraphNode[]
+  scope?: readonly LGraphNode[],
 ) {
   const root = graph.rootGraph
   const count = countConvertibleSetGetNodes(root, scope)
@@ -83,26 +83,26 @@ function repairItem(
       )
         return
       convertSetGetNodes(canvas, root, scope)
-    }
+    },
   }
 }
 
 export function nodeSetGetRepair(
   canvas: LGraphCanvas,
   graph: LGraph,
-  nodes: readonly LGraphNode[]
+  nodes: readonly LGraphNode[],
 ) {
   return repairItem(
     'convertSetGetNodes',
     canvas,
     graph,
     (count) => t('setGetConversion.convertSelected', { count }, count),
-    nodes
+    nodes,
   )
 }
 
 export function canvasSetGetRepair(canvas: LGraphCanvas, graph: LGraph) {
   return repairItem('convertAllSetGetNodes', canvas, graph, () =>
-    t('setGetConversion.convertAll')
+    t('setGetConversion.convertAll'),
   )
 }

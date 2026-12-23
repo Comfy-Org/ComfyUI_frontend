@@ -12,14 +12,14 @@ import {
   maskBounds,
   polygonMask,
   rectMask,
-  shrinkMask
+  shrinkMask,
 } from './selectionMath'
 import type { FloodSource, GrayMask } from './selectionMath'
 
 function maskOf(
   width: number,
   height: number,
-  on: Array<[number, number]>
+  on: Array<[number, number]>,
 ): GrayMask {
   const m = emptyMask(width, height)
   for (const [x, y] of on) m.data[y * width + x] = 1
@@ -39,11 +39,11 @@ function selectedCells(m: GrayMask): Array<[number, number]> {
 describe('combineMasks (GIMP gimp-gegl-mask-combine semantics)', () => {
   const base = maskOf(4, 1, [
     [0, 0],
-    [1, 0]
+    [1, 0],
   ])
   const addOn = maskOf(4, 1, [
     [1, 0],
-    [2, 0]
+    [2, 0],
   ])
 
   it('replace takes the add-on', () => {
@@ -54,12 +54,12 @@ describe('combineMasks (GIMP gimp-gegl-mask-combine semantics)', () => {
   })
   it('subtract is clamped difference', () => {
     expect([...combineMasks(base, addOn, 'subtract').data]).toEqual([
-      1, 0, 0, 0
+      1, 0, 0, 0,
     ])
   })
   it('intersect is min', () => {
     expect([...combineMasks(base, addOn, 'intersect').data]).toEqual([
-      0, 1, 0, 0
+      0, 1, 0, 0,
     ])
   })
 })
@@ -82,7 +82,7 @@ describe('shape masks', () => {
     const m = polygonMask(10, 10, [
       { x: 1, y: 1 },
       { x: 9, y: 1 },
-      { x: 1, y: 9 }
+      { x: 1, y: 9 },
     ])
     expect(m.data[2 * 10 + 2]).toBeGreaterThan(0.5)
     expect(m.data[8 * 10 + 8]).toBe(0)
@@ -188,7 +188,7 @@ describe('floodSelectMask (GIMP scanline segment flood)', () => {
   function source(
     width: number,
     height: number,
-    painter: (x: number, y: number) => [number, number, number]
+    painter: (x: number, y: number) => [number, number, number],
   ): FloodSource {
     const data = new Uint8ClampedArray(width * height * 4)
     for (let y = 0; y < height; y++) {
@@ -215,7 +215,7 @@ describe('floodSelectMask (GIMP scanline segment flood)', () => {
 
   it('U-shaped region floods around the barrier', () => {
     const src = source(5, 5, (x, y) =>
-      x === 2 && y < 4 ? [255, 255, 255] : [0, 0, 0]
+      x === 2 && y < 4 ? [255, 255, 255] : [0, 0, 0],
     )
     const m = floodSelectMask(src, { x: 0, y: 0 }, 0.1, false, true)!
     expect(m.data[0]).toBe(1)
@@ -225,7 +225,7 @@ describe('floodSelectMask (GIMP scanline segment flood)', () => {
 
   it('non-contiguous mode matches the whole image by color', () => {
     const src = source(6, 1, (x) =>
-      x % 2 === 0 ? [10, 10, 10] : [200, 200, 200]
+      x % 2 === 0 ? [10, 10, 10] : [200, 200, 200],
     )
     const m = floodSelectMask(src, { x: 0, y: 0 }, 0.1, false, false)!
     expect(selectedCells(m).map(([x]) => x)).toEqual([0, 2, 4])

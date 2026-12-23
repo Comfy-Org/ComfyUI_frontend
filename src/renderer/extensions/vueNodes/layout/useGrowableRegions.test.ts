@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -6,8 +8,6 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { useGrowableRegions } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const regionId = (name: string) => widgetId('graph', toNodeId('1'), name)
 
@@ -15,29 +15,29 @@ function collapsible(
   element: HTMLElement,
   nodeElement: HTMLElement,
   property: string,
-  { height, collapsed }: { height: number; collapsed: number }
+  { height, collapsed }: { height: number; collapsed: number },
 ) {
   Object.defineProperty(element, 'offsetHeight', {
     get: () =>
       nodeElement.style.getPropertyValue(property) === '0px'
         ? collapsed
-        : height
+        : height,
   })
 }
 
 function mediaImage(
   nodeElement: HTMLElement,
-  [naturalWidth, naturalHeight]: [number, number]
+  [naturalWidth, naturalHeight]: [number, number],
 ) {
   const image = document.createElement('img')
   Object.defineProperties(image, {
     naturalWidth: { value: naturalWidth },
     naturalHeight: { value: naturalHeight },
-    offsetWidth: { value: 280 }
+    offsetWidth: { value: 280 },
   })
   collapsible(image, nodeElement, '--user-height-probe', {
     height: 150,
-    collapsed: 120
+    collapsed: 120,
   })
   return image
 }
@@ -45,7 +45,7 @@ function mediaImage(
 function renderNode({
   images = [],
   maxHeight,
-  widgetHeights
+  widgetHeights,
 }: {
   images?: [number, number][]
   maxHeight?: number
@@ -62,18 +62,18 @@ function renderNode({
   region.dataset.mediaRegion = regionName
   region.append(
     ...images.map((natural) => mediaImage(nodeElement, natural)),
-    handle
+    handle,
   )
   nodeElement.append(region)
   document.body.append(nodeElement)
 
   collapsible(nodeElement, nodeElement, '--node-height', {
     height: 500,
-    collapsed: 260
+    collapsed: 260,
   })
   collapsible(region, nodeElement, '--user-height-probe', {
     height: 100,
-    collapsed: 40
+    collapsed: 40,
   })
 
   for (const [name, height] of Object.entries(widgetHeights ?? {}))
@@ -90,10 +90,10 @@ function renderNode({
 
   function drag(deltaY: number) {
     growable.handle.start(handleEvent('pointerdown', 200), regionName, {
-      maxHeight
+      maxHeight,
     })
     handle.dispatchEvent(
-      new PointerEvent('pointermove', { clientY: 200 + deltaY })
+      new PointerEvent('pointermove', { clientY: 200 + deltaY }),
     )
   }
 
@@ -110,7 +110,7 @@ function renderNode({
     handle,
     nodeElement,
     drag,
-    reset
+    reset,
   }
 }
 
@@ -122,14 +122,14 @@ describe('useGrowableRegions', () => {
       scale: 2,
       deltaY: 50,
       height: 125,
-      nodeHeight: 525
+      nodeHeight: 525,
     },
     {
       name: 'stops at its content minimum',
       scale: 1,
       deltaY: -200,
       height: 40,
-      nodeHeight: 440
+      nodeHeight: 440,
     },
     {
       name: 'stops at its declared maximum',
@@ -137,22 +137,22 @@ describe('useGrowableRegions', () => {
       deltaY: 200,
       maxHeight: 180,
       height: 180,
-      nodeHeight: 580
-    }
+      nodeHeight: 580,
+    },
   ])(
     'dragging an edge $name, saving the region height on the node and moving the node by the same amount',
     ({ scale, deltaY, maxHeight, height, nodeHeight }) => {
       useTransformState().syncWithCanvas(
-        fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale } })
+        fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale } }),
       )
       onTestFinished(() =>
         useTransformState().syncWithCanvas(
-          fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale: 1 } })
-        )
+          fromPartial<LGraphCanvas>({ ds: { offset: [0, 0], scale: 1 } }),
+        ),
       )
       const { growable, resizeNode, drag } = renderNode({
         maxHeight,
-        widgetHeights: { other: 70 }
+        widgetHeights: { other: 70 },
       })
 
       drag(deltaY)
@@ -160,7 +160,7 @@ describe('useGrowableRegions', () => {
       expect(growable.heightOf('prompt')).toBe(height)
       expect(growable.heightOf('other')).toBe(70)
       expect(resizeNode).toHaveBeenLastCalledWith(nodeHeight)
-    }
+    },
   )
 
   it('records the drag once and ignores pointer moves after the handle loses pointer capture', () => {
@@ -190,11 +190,11 @@ describe('useGrowableRegions', () => {
     {
       name: 'leaves the node width alone when not widening',
       widen: false,
-      nodeWidth: undefined
-    }
+      nodeWidth: undefined,
+    },
   ])('fitting a node holding a wide image $name', ({ widen, nodeWidth }) => {
     const { growable, resizeNode, nodeElement } = renderNode({
-      images: [[1600, 400]]
+      images: [[1600, 400]],
     })
 
     growable.fitNode(nodeElement, { widen })
@@ -209,10 +209,10 @@ describe('useGrowableRegions', () => {
       name: 'holding several images',
       images: [
         [500, 1000],
-        [1600, 400]
-      ]
+        [1600, 400],
+      ],
     },
-    { name: 'whose image has not loaded', images: [[0, 0]] }
+    { name: 'whose image has not loaded', images: [[0, 0]] },
   ] satisfies { name: string; images: [number, number][] }[])(
     'double-clicking the edge of a region $name forgets its saved height',
     ({ images }) => {
@@ -222,10 +222,10 @@ describe('useGrowableRegions', () => {
         growable,
         reset,
         regionName,
-        otherRegionName
+        otherRegionName,
       } = renderNode({
         images,
-        widgetHeights: { prompt: 90, [CANVAS_IMAGE_PREVIEW_WIDGET]: 90 }
+        widgetHeights: { prompt: 90, [CANVAS_IMAGE_PREVIEW_WIDGET]: 90 },
       })
 
       reset()
@@ -234,7 +234,7 @@ describe('useGrowableRegions', () => {
       expect(growable.heightOf(otherRegionName)).toBe(90)
       expect(resizeNode).not.toHaveBeenCalled()
       expect(onCommit).toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
@@ -243,15 +243,15 @@ describe('useGrowableRegions', () => {
       natural: [500, 1000],
       regionHeight: 510,
       nodeHeight: 910,
-      nodeWidth: 300
+      nodeWidth: 300,
     },
     {
       name: 'a wide image keeps its minimum height and widens the node',
       natural: [1600, 400],
       regionHeight: 70,
       nodeHeight: 470,
-      nodeWidth: 500
-    }
+      nodeWidth: 500,
+    },
   ] satisfies {
     name: string
     natural: [number, number]
@@ -262,13 +262,13 @@ describe('useGrowableRegions', () => {
     'double-clicking the edge of a single-media region fits it to its aspect ratio: $name',
     ({ natural, regionHeight, nodeHeight, nodeWidth }) => {
       const { growable, resizeNode, reset } = renderNode({
-        images: [natural]
+        images: [natural],
       })
 
       reset()
 
       expect(growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET)).toBe(regionHeight)
       expect(resizeNode).toHaveBeenCalledWith(nodeHeight, nodeWidth)
-    }
+    },
   )
 })

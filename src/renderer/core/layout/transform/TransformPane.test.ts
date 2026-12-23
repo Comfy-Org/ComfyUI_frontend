@@ -1,13 +1,13 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type { Settings } from '@comfyorg/settings-core/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import TransformPane from './TransformPane.vue'
 
@@ -19,14 +19,14 @@ const NodeTooltip = defineComponent({
       <TooltipTrigger as-child><button>{{ label }}</button></TooltipTrigger>
       <TooltipContent>{{ label }} tooltip</TooltipContent>
     </Tooltip>
-  `
+  `,
 })
 
 describe('TransformPane', () => {
   it('has ph-no-capture class to exclude from PostHog session recording', () => {
     render(TransformPane)
     expect(screen.getByTestId('transform-pane').classList).toContain(
-      'ph-no-capture'
+      'ph-no-capture',
     )
   })
 
@@ -36,16 +36,16 @@ describe('TransformPane', () => {
       <K extends keyof Settings>(key: K): Settings[K] =>
         (key === 'LiteGraph.Node.TooltipDelay'
           ? 1000
-          : undefined) as Settings[K]
+          : undefined) as Settings[K],
     )
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(TransformPane, {
       slots: {
         default: () => [
           h(NodeTooltip, { label: 'Title' }),
-          h(NodeTooltip, { label: 'Slot' })
-        ]
-      }
+          h(NodeTooltip, { label: 'Slot' }),
+        ],
+      },
     })
 
     await user.hover(screen.getByRole('button', { name: 'Title' }))

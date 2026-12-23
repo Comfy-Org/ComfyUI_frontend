@@ -1,19 +1,18 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { NodeError } from '@comfyorg/api-client/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import {
-  interceptClipboardWrite,
-  getClipboardText
-} from '@e2e/fixtures/utils/clipboardSpy'
 import {
   cleanupFakeModel,
   loadWorkflowAndOpenErrorsTab,
-  openErrorsTab
+  openErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  interceptClipboardWrite,
+  getClipboardText,
+} from '@e2e/fixtures/utils/clipboardSpy'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const FAKE_MODEL_NAME = 'fake_model.safetensors'
 const GATED_MODEL_REPO_URL = 'https://huggingface.co/comfy-e2e/gated-test'
@@ -24,7 +23,7 @@ function getModelLabel(group: Locator, modelName: string = FAKE_MODEL_NAME) {
 
 async function expectReferenceBadge(group: Locator, count: number) {
   await expect(
-    group.getByTestId(TestIds.dialogs.missingModelReferenceCount)
+    group.getByTestId(TestIds.dialogs.missingModelReferenceCount),
   ).toHaveText(String(count))
 }
 
@@ -36,16 +35,16 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
   })
 
   test('Should show missing models group in errors tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
     const missingModelsGroup = comfyPage.page.getByTestId(
-      TestIds.dialogs.missingModelsGroup
+      TestIds.dialogs.missingModelsGroup,
     )
     await expect(missingModelsGroup).toBeVisible()
     await expect(
-      missingModelsGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage)
+      missingModelsGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage),
     ).toHaveText(/\S/)
   })
 
@@ -53,32 +52,32 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
     await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
     const modelsGroup = comfyPage.page.getByTestId(
-      TestIds.dialogs.missingModelsGroup
+      TestIds.dialogs.missingModelsGroup,
     )
     await expect(getModelLabel(modelsGroup)).toBeVisible()
     await expect(modelsGroup.getByText('checkpoints')).toBeVisible()
   })
 
   test('Should expand model row to show referencing nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await loadWorkflowAndOpenErrorsTab(
       comfyPage,
-      'missing/missing_models_with_nodes'
+      'missing/missing_models_with_nodes',
     )
 
     const modelsGroup = comfyPage.page.getByTestId(
-      TestIds.dialogs.missingModelsGroup
+      TestIds.dialogs.missingModelsGroup,
     )
     const expandButton = modelsGroup.getByTestId(
-      TestIds.dialogs.missingModelExpand
+      TestIds.dialogs.missingModelExpand,
     )
     await expect(expandButton.first()).toBeVisible()
     await expectReferenceBadge(modelsGroup, 2)
     await expandButton.first().click()
 
     await expect(
-      modelsGroup.getByTestId(TestIds.dialogs.missingModelLocate)
+      modelsGroup.getByTestId(TestIds.dialogs.missingModelLocate),
     ).toHaveCount(2)
   })
 
@@ -108,13 +107,13 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
             nodeBox.x + nodeBox.width / 2 - (canvasBox.x + panelBox.x) / 2,
             nodeBox.y +
               nodeBox.height / 2 -
-              (canvasBox.y + canvasBox.height / 2)
+              (canvasBox.y + canvasBox.height / 2),
           )
           return {
             centred: distance < 2,
             fits:
               nodeBox.width < panelBox.x - canvasBox.x &&
-              nodeBox.height < canvasBox.height
+              nodeBox.height < canvasBox.height,
           }
         }
         expect((await framing()).centred).toBe(false)
@@ -125,7 +124,7 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
           .click()
 
         await expect.poll(framing).toEqual({ centred: true, fits: true })
-      }
+      },
     )
   })
 
@@ -133,8 +132,8 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
     test.use({
       initialSettings: {
         'Comfy.RightSidePanel.ShowErrorsTab': true,
-        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -150,21 +149,21 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
               details: '',
               extra_info: {
                 input_name: 'ckpt_name',
-                received_value: FAKE_MODEL_NAME
-              }
-            }
-          ]
-        }
+                received_value: FAKE_MODEL_NAME,
+              },
+            },
+          ],
+        },
       } satisfies Record<string, NodeError>
       await new ExecutionHelper(comfyPage).mockValidationFailure(nodeErrors)
     })
 
     test('Should keep an absorbed missing-model validation failure amber across workflow switches', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -172,36 +171,36 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
         .click()
 
       await expect(
-        comfyPage.page.locator('section[data-testid^="error-group-"]')
+        comfyPage.page.locator('section[data-testid^="error-group-"]'),
       ).toHaveCount(1)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
       ).toBeVisible()
       await expect(
         comfyPage.page
           .getByTestId(TestIds.dialogs.missingModelsGroup)
-          .getByTestId(TestIds.propertiesPanel.blockedLastRunIndicator)
+          .getByTestId(TestIds.propertiesPanel.blockedLastRunIndicator),
       ).toBeVisible()
       const hero = comfyPage.page.getByTestId(
-        TestIds.propertiesPanel.errorsSummaryHero
+        TestIds.propertiesPanel.errorsSummaryHero,
       )
       await expect(hero).toContainText('Setup required')
       await expect(
         comfyPage.page.getByTestId(
-          TestIds.propertiesPanel.errorsSummaryFilters
+          TestIds.propertiesPanel.errorsSummaryFilters,
         ),
-        'fully absorbed run has one severity, so no filter chips render'
+        'fully absorbed run has one severity, so no filter chips render',
       ).toBeHidden()
       await expect(
         comfyPage.page
           .getByTestId(TestIds.propertiesPanel.errorsTab)
-          .getByTestId(TestIds.propertiesPanel.tabIcon)
+          .getByTestId(TestIds.propertiesPanel.tabIcon),
       ).toHaveAccessibleName('Setup required')
 
       await comfyPage.menu.workflowsTab.open()
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
       ).toBeHidden()
 
       await comfyPage.menu.workflowsTab.open()
@@ -209,12 +208,12 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
       await openErrorsTab(comfyPage)
 
       await expect(
-        comfyPage.page.locator('section[data-testid^="error-group-"]')
+        comfyPage.page.locator('section[data-testid^="error-group-"]'),
       ).toHaveCount(1)
       await expect(
         comfyPage.page
           .getByTestId(TestIds.dialogs.missingModelsGroup)
-          .getByTestId(TestIds.propertiesPanel.blockedLastRunIndicator)
+          .getByTestId(TestIds.propertiesPanel.blockedLastRunIndicator),
       ).toBeVisible()
       await expect(hero).toContainText('Setup required')
     })
@@ -225,7 +224,7 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
     await interceptClipboardWrite(comfyPage.page)
 
     const copyButton = comfyPage.page.getByRole('button', {
-      name: 'Copy URL'
+      name: 'Copy URL',
     })
     await expect(copyButton.first()).toBeVisible()
     await copyButton.first().dispatchEvent('click')
@@ -236,18 +235,18 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
 
   test.describe('OSS-specific', { tag: '@oss' }, () => {
     test('Should show Copy URL button for non-asset models', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       const copyUrlButton = comfyPage.page.getByRole('button', {
-        name: 'Copy URL'
+        name: 'Copy URL',
       })
       await expect(copyUrlButton.first()).toBeVisible()
     })
 
     test('Should probe and show Download for the devtools model fixture', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await Promise.all([
         comfyPage.page.waitForResponse(
@@ -255,36 +254,36 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
             response.request().method() === 'HEAD' &&
             response.url() ===
               'http://localhost:8188/api/devtools/fake_model.safetensors' &&
-            response.ok()
+            response.ok(),
         ),
-        loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
+        loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models'),
       ])
 
       const downloadButton = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelDownload
+        TestIds.dialogs.missingModelDownload,
       )
       await expect(downloadButton.first()).toBeVisible()
       await expect(downloadButton.first()).toHaveText('Download')
     })
 
     test('Should render Download all and Refresh actions for one downloadable model', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelActions)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelActions),
       ).toBeVisible()
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelDownloadAll)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelDownloadAll),
       ).toBeVisible()
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelRefresh)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelRefresh),
       ).toBeVisible()
     })
 
     test('Should clear resolved missing model when Refresh is clicked', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
       await comfyPage.page.route(/\/object_info$/, async (route) => {
@@ -301,12 +300,12 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
         return url.pathname.endsWith('/object_info') && response.ok()
       })
       const refreshButton = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelRefresh
+        TestIds.dialogs.missingModelRefresh,
       )
 
       await Promise.all([objectInfoResponse, refreshButton.click()])
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
       ).toBeHidden()
     })
 
@@ -321,41 +320,41 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
                 headers: {
                   'Access-Control-Allow-Origin': '*',
                   'Access-Control-Expose-Headers': 'X-Error-Code',
-                  'X-Error-Code': 'GatedRepo'
-                }
+                  'X-Error-Code': 'GatedRepo',
+                },
               })
             }
 
             return route.fulfill({
               status: 200,
               contentType: 'text/html',
-              body: '<html><body>stub repo page</body></html>'
+              body: '<html><body>stub repo page</body></html>',
             })
           })
         await loadWorkflowAndOpenErrorsTab(
           comfyPage,
-          'missing/missing_models_gated'
+          'missing/missing_models_gated',
         )
       })
 
       test('Should classify a 403 model as gated', async ({ comfyPage }) => {
         await expect(
-          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedAccess)
+          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedAccess),
         ).toBeVisible()
         await expect(
-          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedHint)
+          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedHint),
         ).toBeVisible()
       })
 
       test('Should keep Download available for a gated model', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expect(
-          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedAccess)
+          comfyPage.page.getByTestId(TestIds.dialogs.missingModelGatedAccess),
         ).toBeVisible()
 
         const downloadButton = comfyPage.page.getByTestId(
-          TestIds.dialogs.missingModelDownload
+          TestIds.dialogs.missingModelDownload,
         )
 
         await expect(downloadButton).toBeVisible()
@@ -364,7 +363,7 @@ test.describe('Errors tab - Missing models', { tag: '@ui' }, () => {
       })
 
       test('Should open the gated repository with the browser fallback', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const pagePromise = comfyPage.page.context().waitForEvent('page')
         await comfyPage.page

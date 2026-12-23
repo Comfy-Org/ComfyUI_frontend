@@ -1,8 +1,8 @@
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -13,13 +13,12 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
 import { createUuidv4 } from '@/utils/uuid'
-
 import type { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import {
   agentAttachRefVerdict,
   agentAttachVerdict,
-  isValidAgentAttachment
+  isValidAgentAttachment,
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
 import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
@@ -27,7 +26,7 @@ import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS,
-  useAttachment
+  useAttachment,
 } from './useAttachment'
 
 interface AgentAttachmentsOptions {
@@ -40,7 +39,7 @@ interface AgentAttachmentsOptions {
 export function useAgentAttachments({
   uploadImage,
   draftScope,
-  userId
+  userId,
 }: AgentAttachmentsOptions) {
   const { t } = useI18n()
   const toast = useToast()
@@ -66,9 +65,9 @@ export function useAgentAttachments({
       t(
         'agent.attachmentsAlreadyAdded',
         { name: names[0], count: names.length },
-        names.length
+        names.length,
       ),
-      { duration: 3500 }
+      { duration: 3500 },
     )
   }
 
@@ -82,8 +81,8 @@ export function useAgentAttachments({
         url: isHdrImageFilename(file.name)
           ? undefined
           : api.apiURL(
-              `/view?filename=${encodeURIComponent(filename)}&type=input`
-            )
+              `/view?filename=${encodeURIComponent(filename)}&type=input`,
+            ),
       }
     },
     resolveStoredPreview: async (file, ref) =>
@@ -100,21 +99,21 @@ export function useAgentAttachments({
     stagedForSource: composerStore.attachmentsOwning,
     stageForSource: composerStore.addAttachmentForSource,
     update: composerStore.updateAttachment,
-    remove: composerStore.removeAttachment
+    remove: composerStore.removeAttachment,
   })
 
   watch(
     [
       userId,
       () => workspaceStore.activeWorkspaceId,
-      () => assetsStore.deletingAssetIds.size
+      () => assetsStore.deletingAssetIds.size,
     ],
-    attachment.forgetUploads
+    attachment.forgetUploads,
   )
 
   async function attachErrorReportFile(
     file: File,
-    chipId: string
+    chipId: string,
   ): Promise<boolean> {
     const attachmentId = await attachment.addFile(file)
     if (!attachmentId) return false
@@ -130,7 +129,7 @@ export function useAgentAttachments({
   function stageAcceptedAssetCard(
     asset: DroppedAsset,
     ref: string,
-    sourceKey: string
+    sourceKey: string,
   ): boolean {
     if (composerStore.attachments.some((item) => item.ref === ref)) {
       notifyDuplicateAttachments([asset.name])
@@ -138,7 +137,7 @@ export function useAgentAttachments({
     }
     if (composerStore.attachments.length >= MAX_TURN_ATTACHMENTS) {
       warnAttachment(
-        t('agent.attachmentCountExceeded', { count: MAX_TURN_ATTACHMENTS })
+        t('agent.attachmentCountExceeded', { count: MAX_TURN_ATTACHMENTS }),
       )
       return false
     }
@@ -149,14 +148,14 @@ export function useAgentAttachments({
       sourceKey,
       previewUrl: ownApiUrl(asset.previewUrl),
       mediaUrl: ownApiUrl(asset.mediaUrl),
-      mediaKind: asset.kind
+      mediaKind: asset.kind,
     })
     if (!added) notifyDuplicateAttachments([asset.name])
     return added
   }
 
   async function attachDroppedAsset(
-    dataTransfer: DataTransfer | null
+    dataTransfer: DataTransfer | null,
   ): Promise<boolean> {
     let asset: DroppedAsset | undefined
     try {
@@ -174,12 +173,12 @@ export function useAgentAttachments({
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'error_attaching_dropped_agent_asset'
+        errorType: 'error_attaching_dropped_agent_asset',
       })
       warnAttachment(
         asset
           ? t('agent.assetLoadFailed', { name: asset.name })
-          : t('agent.assetNotAttachable')
+          : t('agent.assetNotAttachable'),
       )
       return false
     }
@@ -201,9 +200,9 @@ export function useAgentAttachments({
         fetchDroppedFile(asset, {
           signal,
           nameFromSource: true,
-          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES
+          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
         }),
-      sourceKey
+      sourceKey,
     )
     if (result === 'fetch_failed')
       warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))
@@ -216,6 +215,6 @@ export function useAgentAttachments({
     attachErrorReportFile,
     cancelUpload: attachment.cancelUpload,
     cancelAllUploads: attachment.cancelAllUploads,
-    derivingWorkflow: attachment.derivingWorkflow
+    derivingWorkflow: attachment.derivingWorkflow,
   }
 }

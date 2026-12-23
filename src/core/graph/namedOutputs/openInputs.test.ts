@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
@@ -19,7 +18,7 @@ function createHost(events: string[] = []) {
     emitBeforeChange: vi.fn(() => events.push('before')),
     emitAfterChange: vi.fn(() => events.push('after')),
     setDirty: vi.fn(),
-    deselectAll: vi.fn()
+    deselectAll: vi.fn(),
   }
 }
 
@@ -28,7 +27,7 @@ function openInputsOption(graph: LGraph, node: LGraphNode, events?: string[]) {
     createHost(events),
     graph,
     { node, slot: 0, direction: 'output' },
-    { goTo: vi.fn() }
+    { goTo: vi.fn() },
   ).find(({ id }) => id === 'connectToOpenInputs')
 }
 
@@ -37,11 +36,11 @@ function feeds(graph: LGraph, node: LGraphNode, slot: number) {
   if (!link) return undefined
   const presentation = useLinkPresentationStore().getPresentation(
     graphScopeOf(graph),
-    link.id
+    link.id,
   )
   return {
     from: link.origin_id,
-    getter: presentation?.hidden ? presentation.label : undefined
+    getter: presentation?.hidden ? presentation.label : undefined,
   }
 }
 
@@ -79,7 +78,7 @@ describe('Connect to Open Inputs', () => {
       widget: feeds(graph, nodes.widget, 0),
       wildcard: feeds(graph, nodes.wildcard, 0),
       clip: feeds(graph, nodes.clip, 0),
-      wired: feeds(graph, nodes.wired, 0)?.from === loader.id
+      wired: feeds(graph, nodes.wired, 0)?.from === loader.id,
     }).toEqual({
       encodeImage: undefined,
       encodeVae: { from: loader.id, getter: undefined },
@@ -88,7 +87,7 @@ describe('Connect to Open Inputs', () => {
       widget: undefined,
       wildcard: undefined,
       clip: undefined,
-      wired: false
+      wired: false,
     })
     expect(openInputsOption(graph, loader)).toBeUndefined()
   })
@@ -110,39 +109,47 @@ describe('Connect to Open Inputs', () => {
     const option = openInputsOption(graph, loader)
     expect(option?.submenu?.map(({ label }) => label)).toEqual([
       'vae',
-      'sdxl vae'
+      'sdxl vae',
     ])
     option?.submenu?.[1].action?.()
 
     expect(feeds(graph, encode, 1)).toEqual({
       from: loader.id,
-      getter: 'sdxl vae'
+      getter: 'sdxl vae',
     })
   })
 
   it.for([
-    { output: 'a plain output', name: undefined },
-    { output: 'a named output', name: 'vae' }
-  ])('warns once when a node refuses a link from $output', ({ name }) => {
-    const { graph, loader, encode } = encodeGraph()
-    if (name)
-      setOutputName(createHost(), graph, { node: loader, slot: 0 }, name)
-    const refusing = createTestNode(graph, ['VAE'], [], 'Refusing Encode')
-    refusing.onConnectInput = () => false
-    const events: string[] = []
+    { output: 'a plain output', name: undefined, nameOutput: () => {} },
+    {
+      output: 'a named output',
+      name: 'vae',
+      nameOutput: (graph: LGraph, loader: LGraphNode) =>
+        setOutputName(createHost(), graph, { node: loader, slot: 0 }, 'vae'),
+    },
+  ])(
+    'warns once when a node refuses a link from $output',
+    ({ name, nameOutput }) => {
+      const { graph, loader, encode } = encodeGraph()
+      nameOutput(graph, loader)
+      const refusing = createTestNode(graph, ['VAE'], [], 'Refusing Encode')
+      refusing.onConnectInput = () => false
+      const events: string[] = []
 
-    openInputsOption(graph, loader, events)?.action?.()
+      openInputsOption(graph, loader, events)?.action?.()
 
-    expect(events).toEqual(['before', 'after'])
-    expect(feeds(graph, encode, 1)).toEqual({ from: loader.id, getter: name })
-    expect(feeds(graph, refusing, 0)).toBeUndefined()
-    expect(useToast().toasts).toEqual([
-      expect.objectContaining({
-        kind: 'warning',
-        title: 'Connected 1 of 2 open inputs. The other nodes refused the link.'
-      })
-    ])
-  })
+      expect(events).toEqual(['before', 'after'])
+      expect(feeds(graph, encode, 1)).toEqual({ from: loader.id, getter: name })
+      expect(feeds(graph, refusing, 0)).toBeUndefined()
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title:
+            'Connected 1 of 2 open inputs. The other nodes refused the link.',
+        }),
+      ])
+    },
+  )
 
   it('reports one failure per action and keeps connecting after nodes refuse by throwing', () => {
     const graph = new LGraph()
@@ -164,18 +171,19 @@ describe('Connect to Open Inputs', () => {
     expect(feeds(graph, encode, 0)).toEqual({ from: loader.id })
     expect(throwing.map((node) => feeds(graph, node, 0))).toEqual([
       undefined,
-      undefined
+      undefined,
     ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'graph',
       errorType: 'failure_connecting_open_input',
-      context: { failures: 2, offered: 3 }
+      context: { failures: 2, offered: 3 },
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Connected 1 of 3 open inputs. The other nodes refused the link.'
-      })
+        title:
+          'Connected 1 of 3 open inputs. The other nodes refused the link.',
+      }),
     ])
   })
 
@@ -220,10 +228,10 @@ describe('Connect to Open Inputs', () => {
     openInputsOption(graph, loader)?.action?.()
     expect({
       anySink: feeds(graph, anySink, 0),
-      encode: feeds(graph, encode, 0)
+      encode: feeds(graph, encode, 0),
     }).toEqual({
       anySink: undefined,
-      encode: { from: loader.id, getter: undefined }
+      encode: { from: loader.id, getter: undefined },
     })
   })
 })

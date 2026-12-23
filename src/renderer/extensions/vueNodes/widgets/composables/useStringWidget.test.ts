@@ -1,18 +1,18 @@
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { app } from '@/scripts/app'
-import { isDOMWidget } from '@/scripts/domWidget'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
 import {
   useDOMWidgetTestNodes,
-  stubWidgetValueCallbacks
+  stubWidgetValueCallbacks,
 } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
+import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
+import { app } from '@/scripts/app'
+import { isDOMWidget } from '@/scripts/domWidget'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
 
@@ -23,7 +23,7 @@ function createStringWidget(node: LGraphNode) {
     type: 'STRING',
     name: 'prompt',
     default: '',
-    multiline: true
+    multiline: true,
   }
   const widget = useStringWidget()(node, inputSpec)
   assert(isDOMWidget(widget))
@@ -54,7 +54,7 @@ describe('useStringWidget (multiline)', () => {
   it('writes the value into the store when no entry exists yet', () => {
     const { widget, callback } = setup()
     expect(useWidgetValueStore().getNodeWidgets('root', toNodeId(1))).toEqual(
-      []
+      [],
     )
     widget.value = 'from-execution'
 
@@ -74,17 +74,17 @@ describe('useStringWidget (multiline)', () => {
 
     const store = useWidgetValueStore()
     expect(
-      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value
+      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value,
     ).toBe('edited')
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
-      undefined
+      undefined,
     )
     widget.element.value = 'written to the element'
     expect(
-      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value
+      store.getWidget(widgetId(graph.id, node.id, 'loras.1.text'))?.value,
     ).toBe('written to the element')
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
-      undefined
+      undefined,
     )
   })
 
@@ -98,11 +98,11 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'mine'
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt#1'))
-        ?.value
+        ?.value,
     ).toBe('mine')
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt'))
-        ?.value
+        ?.value,
     ).toBe('sibling')
   })
 
@@ -117,10 +117,10 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'hidden edit'
 
     expect(
-      store.getWidget(widgetId(graph.id, node.id, 'prompt#1'))?.value
+      store.getWidget(widgetId(graph.id, node.id, 'prompt#1'))?.value,
     ).toBe('hidden edit')
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))?.value).toBe(
-      'sibling'
+      'sibling',
     )
     node.widgets!.push(widget)
     expect(widget.value).toBe('hidden edit')
@@ -137,10 +137,10 @@ describe('useStringWidget (multiline)', () => {
 
     const store = useWidgetValueStore()
     expect(store.getWidget(widgetId(graph.id, node.id, 'renamed'))?.value).toBe(
-      'after'
+      'after',
     )
     expect(store.getWidget(widgetId(graph.id, node.id, 'prompt'))).toBe(
-      undefined
+      undefined,
     )
   })
 
@@ -156,7 +156,7 @@ describe('useStringWidget (multiline)', () => {
     widget.value = 'late'
     expect(
       useWidgetValueStore().getWidget(widgetId(graph.id, node.id, 'prompt'))
-        ?.value
+        ?.value,
     ).toBe('other')
   })
 

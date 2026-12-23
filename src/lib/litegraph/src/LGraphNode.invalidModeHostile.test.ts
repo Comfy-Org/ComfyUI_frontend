@@ -1,6 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { expect, it, vi } from 'vitest'
 
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraph, LGraphNode } from './litegraph'
 
 const reportError = vi.hoisted(() => vi.fn())
@@ -26,8 +26,8 @@ it('reports only the first rejected mode, even when its constructor getter throw
       errorType: 'invalid_node_mode',
       context: expect.objectContaining({
         valueType: 'object',
-        valueConstructor: undefined
-      })
-    })
+        valueConstructor: undefined,
+      }),
+    }),
   )
 })

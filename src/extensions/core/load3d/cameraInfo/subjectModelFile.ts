@@ -1,7 +1,7 @@
-import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
-import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SubjectModelSource } from '@comfyorg/viewport3d/cameraInfo/subjectModel'
+import { LOAD3D_NONE_MODEL } from '@comfyorg/viewport3d/load3d/constants'
+
 import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -21,14 +21,14 @@ function modelFileOf(node: LGraphNode): string | undefined {
 
 export function resolveSubjectModelFile(
   node: LGraphNode,
-  renderedNodeId: NodeId
+  renderedNodeId: NodeId,
 ): string | undefined {
   const components = resolveWidgetInputSource(node, MESH_INPUT, renderedNodeId)
   if (components?.type !== COMPONENTS_NODE_TYPE) return undefined
   const loader = resolveWidgetInputSource(
     components,
     MODEL_3D_INPUT,
-    renderedNodeId
+    renderedNodeId,
   )
   return loader && modelFileOf(loader)
 }

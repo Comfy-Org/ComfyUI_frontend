@@ -5,17 +5,17 @@ import { normalizeMarqueeRect, selectMarqueeIds } from './selection'
 const ID_POOL = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const
 const arbPoint = fc.record({
   x: fc.integer({ min: -100, max: 100 }),
-  y: fc.integer({ min: -100, max: 100 })
+  y: fc.integer({ min: -100, max: 100 }),
 })
 const arbRect = fc
   .tuple(arbPoint, arbPoint)
   .map(([start, end]) => normalizeMarqueeRect(start, end))
 const arbCards: fc.Arbitrary<MarqueeCard[]> = fc.uniqueArray(
   fc.record({ id: fc.constantFrom(...ID_POOL), rect: arbRect }),
-  { selector: (card) => card.id, maxLength: ID_POOL.length }
+  { selector: (card) => card.id, maxLength: ID_POOL.length },
 )
 const arbBaseIds = fc.uniqueArray(fc.constantFrom(...ID_POOL), {
-  maxLength: ID_POOL.length
+  maxLength: ID_POOL.length,
 })
 describe('marqueeSelectionUtil properties', () => {
   it('additive result is the union of the base and the covered ids', () => {
@@ -26,7 +26,7 @@ describe('marqueeSelectionUtil properties', () => {
         const expected = [...new Set([...base, ...covered])]
         expect([...result]).toEqual(expect.arrayContaining(expected))
         expect(result.size).toBe(expected.length)
-      })
+      }),
     )
   })
   it('subtractive result is the base minus the covered ids', () => {
@@ -37,7 +37,7 @@ describe('marqueeSelectionUtil properties', () => {
         const expected = base.filter((id) => !covered.has(id))
         expect([...result]).toEqual(expect.arrayContaining(expected))
         expect(result.size).toBe(expected.length)
-      })
+      }),
     )
   })
   it('subtractive mode preserves the base order of surviving ids', () => {
@@ -46,7 +46,7 @@ describe('marqueeSelectionUtil properties', () => {
         const covered = selectMarqueeIds(cards, marquee)
         const result = selectMarqueeIds(cards, marquee, base, true)
         expect([...result]).toEqual(base.filter((id) => !covered.has(id)))
-      })
+      }),
     )
   })
   it('never mutates baseIds in either mode', () => {
@@ -60,8 +60,8 @@ describe('marqueeSelectionUtil properties', () => {
           const original = [...base]
           selectMarqueeIds(cards, marquee, base, subtract)
           expect(base).toEqual(original)
-        }
-      )
+        },
+      ),
     )
   })
   it('normalizeMarqueeRect always yields ordered edges containing both points', () => {
@@ -76,7 +76,7 @@ describe('marqueeSelectionUtil properties', () => {
           expect(point.y).toBeGreaterThanOrEqual(rect.top)
           expect(point.y).toBeLessThanOrEqual(rect.bottom)
         }
-      })
+      }),
     )
   })
 })

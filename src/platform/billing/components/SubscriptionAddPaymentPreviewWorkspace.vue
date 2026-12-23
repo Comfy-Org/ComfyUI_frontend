@@ -18,20 +18,20 @@
 <script setup lang="ts">
 /**
  * The cloud app's binding of the shared new-subscription confirm: its tier
- * and team-stop catalog and its translations (ADR BILLING-WEB-0038).
+ * and team-stop catalog and its translations (ADR BILLING-WEB-checkout-only-hosts-own-plan-selection).
  */
 import { CheckoutSubscribeConfirm } from '@comfyorg/account-ui/billing/checkout'
+import type {
+  BillingAuthenticationState,
+  PreviewSubscribeResponse,
+} from '@comfyorg/billing-core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import type {
-  BillingAuthenticationState,
-  PreviewSubscribeResponse
-} from '@comfyorg/billing-core'
-import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 
 interface Props {
   /** Personal-tier checkout. Required unless `teamPlan` is set. */
@@ -54,7 +54,7 @@ const {
   teamPlan = null,
   actionUrl = null,
   authenticationState = null,
-  parkedCheckoutRecovery = false
+  parkedCheckoutRecovery = false,
 } = defineProps<Props>()
 
 const emit = defineEmits<{

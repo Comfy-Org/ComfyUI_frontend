@@ -5,7 +5,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import {
   resolveSubjectModelFile,
-  toSubjectModelSource
+  toSubjectModelSource,
 } from './subjectModelFile'
 
 vi.mock(import('@/scripts/api'))
@@ -21,7 +21,7 @@ function buildGraph(modelFile: string = '3d/frog.obj') {
   const loader = new LGraphNode('Load3DAdvanced')
   loader.addOutput('model_3d', 'FILE_3D')
   loader.addWidget('combo', 'model_file', modelFile, () => {}, {
-    values: [modelFile]
+    values: [modelFile],
   })
   graph.add(loader)
 
@@ -80,7 +80,7 @@ describe('resolveSubjectModelFile', () => {
       components.connect(0, camera, 0)
 
       expect(resolveSubjectModelFile(camera, camera.id)).toBeUndefined()
-    }
+    },
   )
 
   it('follows connection and file changes reactively', () => {
@@ -104,24 +104,24 @@ describe('toSubjectModelSource', () => {
   it.for([
     {
       modelFile: 'frog.obj',
-      source: { rootFolder: 'input', subfolder: '', filename: 'frog.obj' }
+      source: { rootFolder: 'input', subfolder: '', filename: 'frog.obj' },
     },
     {
       modelFile: '3d/props/frog.obj',
       source: {
         rootFolder: 'input',
         subfolder: '3d/props',
-        filename: 'frog.obj'
-      }
+        filename: 'frog.obj',
+      },
     },
     {
       modelFile: '3d/frog.glb [output]',
-      source: { rootFolder: 'output', subfolder: '3d', filename: 'frog.glb' }
+      source: { rootFolder: 'output', subfolder: '3d', filename: 'frog.glb' },
     },
     {
       modelFile: 'frog.glb [temp]',
-      source: { rootFolder: 'temp', subfolder: '', filename: 'frog.glb' }
-    }
+      source: { rootFolder: 'temp', subfolder: '', filename: 'frog.glb' },
+    },
   ])('reads $modelFile', ({ modelFile, source }) => {
     expect(toSubjectModelSource(modelFile)).toEqual(source)
   })

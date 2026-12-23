@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
@@ -24,8 +24,8 @@ const dotColor = computed(() => {
 const label = computed(() =>
   t('actionbar.freeTierRuns', {
     available: available.value,
-    MAX_AVAILABLE: maxAvailable.value
-  })
+    MAX_AVAILABLE: maxAvailable.value,
+  }),
 )
 </script>
 <template>
@@ -50,7 +50,7 @@ const label = computed(() =>
           :class="
             cn(
               'size-1.5 rounded-full',
-              index > available ? 'bg-muted' : dotColor
+              index > available ? 'bg-muted' : dotColor,
             )
           "
         />

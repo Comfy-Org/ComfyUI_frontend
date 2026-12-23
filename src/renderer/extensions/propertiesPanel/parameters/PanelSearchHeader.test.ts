@@ -1,26 +1,26 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
 
 import PanelSearchHeader from './PanelSearchHeader.vue'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { searchPlaceholder: 'Search', clear: 'Clear' } } }
+  messages: { en: { g: { searchPlaceholder: 'Search', clear: 'Clear' } } },
 })
 
 function renderHeader(
   searcher: (
     query: string,
-    onCleanup: (fn: () => void) => void
-  ) => Promise<void>
+    onCleanup: (fn: () => void) => void,
+  ) => Promise<void>,
 ) {
   return render(PanelSearchHeader, {
     props: { searcher, updateKey: [], modelValue: '' },
     slots: { default: () => h('button', { 'data-testid': 'slot' }, 'toggle') },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -30,7 +30,7 @@ describe('PanelSearchHeader', () => {
     renderHeader(searcher)
 
     await waitFor(() =>
-      expect(searcher).toHaveBeenCalledWith('', expect.any(Function))
+      expect(searcher).toHaveBeenCalledWith('', expect.any(Function)),
     )
   })
 

@@ -35,7 +35,7 @@ function parseDirectory(raw: string | undefined) {
     const existing = directory.get(email)
     if (existing && existing.toLowerCase() !== github_login.toLowerCase()) {
       throw new Error(
-        'RELEASE_SHERIFF_DIRECTORY has conflicting user mappings.'
+        'RELEASE_SHERIFF_DIRECTORY has conflicting user mappings.',
       )
     }
     directory.set(email, github_login)
@@ -56,7 +56,7 @@ function responderEmails(payload: unknown, position: 'current' | 'next') {
     (resource) =>
       resource.type === 'schedule_oncall_responder' &&
       isRecord(resource.attributes) &&
-      resource.attributes.position === position
+      resource.attributes.position === position,
   )
   const refs = group && relationship(group, 'shifts')
   if (!Array.isArray(refs)) return []
@@ -67,7 +67,7 @@ function responderEmails(payload: unknown, position: 'current' | 'next') {
     const userRef = shift && relationship(shift, 'user')
     if (!isRecord(userRef) || typeof userRef.id !== 'string') return ''
     const user = resources.find(
-      (r) => r.type === 'users' && r.id === userRef.id
+      (r) => r.type === 'users' && r.id === userRef.id,
     )
     return isRecord(user?.attributes)
       ? normalizeEmail(user.attributes.email)
@@ -79,14 +79,14 @@ export async function resolveReleaseSheriff(env: NodeJS.ProcessEnv) {
   const {
     DATADOG_API_KEY: apiKey,
     DATADOG_APP_KEY: appKey,
-    RELEASE_SHERIFF_DIRECTORY: rawDirectory
+    RELEASE_SHERIFF_DIRECTORY: rawDirectory,
   } = env
   if (!apiKey || !appKey) {
     throw new Error('DATADOG_API_KEY or DATADOG_APP_KEY is missing.')
   }
   const directory = parseDirectory(rawDirectory)
   const url = new URL(
-    `https://api.us5.datadoghq.com/api/v2/on-call/schedules/${FRONTEND_SCHEDULE_ID}/responders`
+    `https://api.us5.datadoghq.com/api/v2/on-call/schedules/${FRONTEND_SCHEDULE_ID}/responders`,
   )
   url.searchParams.set('include', 'responders.shifts.user')
   url.searchParams.set('filter[position]', 'current,next')
@@ -95,18 +95,18 @@ export async function resolveReleaseSheriff(env: NodeJS.ProcessEnv) {
     headers: {
       Accept: 'application/json',
       'DD-API-KEY': apiKey,
-      'DD-APPLICATION-KEY': appKey
+      'DD-APPLICATION-KEY': appKey,
     },
     redirect: 'error',
-    signal: AbortSignal.timeout(15_000)
+    signal: AbortSignal.timeout(15_000),
   }).catch(() => {
     throw new Error(
-      'Could not reach Datadog to read the Release Sheriff schedule.'
+      'Could not reach Datadog to read the Release Sheriff schedule.',
     )
   })
   if (!response.ok) {
     throw new Error(
-      `Datadog Release Sheriff lookup returned HTTP ${response.status}.`
+      `Datadog Release Sheriff lookup returned HTTP ${response.status}.`,
     )
   }
   const payload: unknown = await response.json().catch(() => {
@@ -116,18 +116,18 @@ export async function resolveReleaseSheriff(env: NodeJS.ProcessEnv) {
   const current = [...new Set(responderEmails(payload, 'current'))]
   if (current.length !== 1 || !current[0]) {
     throw new Error(
-      'The Datadog Release Sheriff schedule must have one current responder.'
+      'The Datadog Release Sheriff schedule must have one current responder.',
     )
   }
   const sheriff = directory.get(current[0])
   if (!sheriff) {
     throw new Error(
-      'The current Datadog release sheriff has no GitHub login in RELEASE_SHERIFF_DIRECTORY.'
+      'The current Datadog release sheriff has no GitHub login in RELEASE_SHERIFF_DIRECTORY.',
     )
   }
   const next = [...new Set(responderEmails(payload, 'next'))]
   return {
     sheriff,
-    nextSheriff: next.length === 1 ? directory.get(next[0]) : undefined
+    nextSheriff: next.length === 1 ? directory.get(next[0]) : undefined,
   }
 }

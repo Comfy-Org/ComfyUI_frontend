@@ -76,30 +76,30 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { useAsyncState } from '@vueuse/core'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
-import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import ComfyHubPublishNav from '@/platform/workflow/sharing/components/publish/ComfyHubPublishNav.vue'
 import ComfyHubPublishWizardContent from '@/platform/workflow/sharing/components/publish/ComfyHubPublishWizardContent.vue'
+import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import { useComfyHubPublishSubmission } from '@/platform/workflow/sharing/composables/useComfyHubPublishSubmission'
 import {
   cachePublishPrefill,
   getCachedPrefill,
-  useComfyHubPublishWizard
+  useComfyHubPublishWizard,
 } from '@/platform/workflow/sharing/composables/useComfyHubPublishWizard'
-import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
-import { useErrorHandling } from '@/composables/useErrorHandling'
 
 const { onClose } = defineProps<{
   onClose: () => void
@@ -123,7 +123,7 @@ const {
   goBack,
   openProfileCreationStep,
   closeProfileCreationStep,
-  applyPrefill
+  applyPrefill,
 } = useComfyHubPublishWizard()
 const isPublishing = ref(false)
 const isAlreadyPublished = ref(false)
@@ -132,7 +132,7 @@ const workflowName = ref('')
 const nameInputRef = ref<InstanceType<typeof Input> | null>(null)
 
 const isTemporary = computed(
-  () => workflowStore.activeWorkflow?.isTemporary ?? false
+  () => workflowStore.activeWorkflow?.isTemporary ?? false,
 )
 
 function checkNeedsSave() {
@@ -163,7 +163,7 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
 
     const saved = workflow.isTemporary
       ? await workflowService.saveWorkflowAs(workflow, {
-          filename: workflowName.value.trim()
+          filename: workflowName.value.trim(),
         })
       : await workflowService.saveWorkflow(workflow)
     if (!saved) return
@@ -174,8 +174,8 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   undefined,
   {
     immediate: false,
-    onError: toastErrorHandler
-  }
+    onError: toastErrorHandler,
+  },
 )
 
 function handlePublishGateComplete() {
@@ -201,7 +201,7 @@ async function handlePublish(): Promise<void> {
     const outcome = await submitToComfyHub(formData.value)
     if (!outcome.ok) {
       toast.error(t('comfyHubPublish.publishFailedTitle'), {
-        description: outcome.message
+        description: outcome.message,
       })
       return
     }
@@ -211,7 +211,7 @@ async function handlePublish(): Promise<void> {
     }
     toast.success(t('comfyHubPublish.publishSuccessTitle'), {
       description: t('comfyHubPublish.publishSuccessDescription'),
-      duration: 5000
+      duration: 5000,
     })
     onClose()
   } catch (error) {
@@ -220,7 +220,7 @@ async function handlePublish(): Promise<void> {
     toast.error(t('comfyHubPublish.publishFailedTitle'), {
       description: reason
         ? t('comfyHubPublish.publishFailedDescriptionWithReason', { reason })
-        : t('comfyHubPublish.publishFailedDescription')
+        : t('comfyHubPublish.publishFailedDescription'),
     })
   } finally {
     isPublishing.value = false
@@ -273,7 +273,7 @@ watch(
     if (!newPath || newPath === oldPath) return
     syncWorkflowName()
     void fetchPublishPrefill()
-  }
+  },
 )
 
 onBeforeUnmount(() => {

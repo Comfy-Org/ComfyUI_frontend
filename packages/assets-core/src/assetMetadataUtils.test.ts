@@ -27,7 +27,7 @@ import {
   resolveDisplayImageDimensions,
   resolveModelTypeTagUpdate,
   stripModelTypePrefix,
-  toModelTypeTag
+  toModelTypeTag,
 } from './metadata'
 describe('assetMetadataUtils', () => {
   const mockAsset: AssetItem = {
@@ -39,17 +39,17 @@ describe('assetMetadataUtils', () => {
     tags: ['models', 'checkpoints'],
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    last_access_time: '2024-01-01T00:00:00Z'
+    last_access_time: '2024-01-01T00:00:00Z',
   }
   describe('getAssetDescription', () => {
     it.for([
       {
         name: 'returns string description when present',
         description: 'A test model',
-        expected: 'A test model'
+        expected: 'A test model',
       },
       { name: 'returns null for non-string', description: 123, expected: null },
-      { name: 'returns null for null', description: null, expected: null }
+      { name: 'returns null for null', description: null, expected: null },
     ])('$name', ({ description, expected }) => {
       const asset = { ...mockAsset, user_metadata: { description } }
       expect(getAssetDescription(asset)).toBe(expected)
@@ -63,10 +63,10 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns string base_model when present',
         base_model: 'SDXL',
-        expected: 'SDXL'
+        expected: 'SDXL',
       },
       { name: 'returns null for non-string', base_model: 123, expected: null },
-      { name: 'returns null for null', base_model: null, expected: null }
+      { name: 'returns null for null', base_model: null, expected: null },
     ])('$name', ({ base_model, expected }) => {
       const asset = { ...mockAsset, user_metadata: { base_model } }
       expect(getAssetBaseModel(asset)).toBe(expected)
@@ -81,32 +81,32 @@ describe('assetMetadataUtils', () => {
         name: 'returns name from user_metadata when present',
         user_metadata: { name: 'My Custom Name' },
         display_name: 'ComfyUI_00001_.png',
-        expected: 'My Custom Name'
+        expected: 'My Custom Name',
       },
       {
         name: 'returns display_name when user_metadata.name is absent',
         user_metadata: undefined,
         display_name: 'ComfyUI_00001_.png',
-        expected: 'ComfyUI_00001_.png'
+        expected: 'ComfyUI_00001_.png',
       },
       {
         name: 'falls back to asset name when both are absent',
         user_metadata: undefined,
         display_name: undefined,
-        expected: 'test-model'
+        expected: 'test-model',
       },
       {
         name: 'skips non-string user_metadata.name',
         user_metadata: { name: 123 },
         display_name: 'ComfyUI_00001_.png',
-        expected: 'ComfyUI_00001_.png'
+        expected: 'ComfyUI_00001_.png',
       },
       {
         name: 'falls back to asset name when display_name is empty',
         user_metadata: undefined,
         display_name: '',
-        expected: 'test-model'
-      }
+        expected: 'test-model',
+      },
     ])('$name', ({ user_metadata, display_name, expected }) => {
       const asset = { ...mockAsset, user_metadata, display_name }
       expect(getAssetDisplayName(asset)).toBe(expected)
@@ -117,14 +117,14 @@ describe('assetMetadataUtils', () => {
       {
         name: 'constructs URL from civitai format',
         source_arn: 'civitai:model:123:version:456',
-        expected: 'https://civitai.com/models/123?modelVersionId=456'
+        expected: 'https://civitai.com/models/123?modelVersionId=456',
       },
       { name: 'returns null for non-string', source_arn: 123, expected: null },
       {
         name: 'returns null for unrecognized format',
         source_arn: 'unknown:format',
-        expected: null
-      }
+        expected: null,
+      },
     ])('$name', ({ source_arn, expected }) => {
       const asset = { ...mockAsset, user_metadata: { source_arn } }
       expect(getAssetSourceUrl(asset)).toBe(expected)
@@ -138,18 +138,18 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns array when array present',
         trained_words: ['phrase1', 'phrase2'],
-        expected: ['phrase1', 'phrase2']
+        expected: ['phrase1', 'phrase2'],
       },
       {
         name: 'wraps single string in array',
         trained_words: 'single phrase',
-        expected: ['single phrase']
+        expected: ['single phrase'],
       },
       {
         name: 'filters non-string values from array',
         trained_words: ['valid', 123, 'also valid', null],
-        expected: ['valid', 'also valid']
-      }
+        expected: ['valid', 'also valid'],
+      },
     ])('$name', ({ trained_words, expected }) => {
       const asset = { ...mockAsset, user_metadata: { trained_words } }
       expect(getAssetTriggerPhrases(asset)).toEqual(expected)
@@ -163,18 +163,18 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns array of tags when present',
         additional_tags: ['tag1', 'tag2'],
-        expected: ['tag1', 'tag2']
+        expected: ['tag1', 'tag2'],
       },
       {
         name: 'filters non-string values from array',
         additional_tags: ['valid', 123, 'also valid'],
-        expected: ['valid', 'also valid']
+        expected: ['valid', 'also valid'],
       },
       {
         name: 'returns empty array for non-array',
         additional_tags: 'not an array',
-        expected: []
-      }
+        expected: [],
+      },
     ])('$name', ({ additional_tags, expected }) => {
       const asset = { ...mockAsset, user_metadata: { additional_tags } }
       expect(getAssetAdditionalTags(asset)).toEqual(expected)
@@ -188,23 +188,23 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns Civitai for civitai.com',
         url: 'https://civitai.com/models/123',
-        expected: 'Civitai'
+        expected: 'Civitai',
       },
       {
         name: 'returns Civitai for civitai.red',
         url: 'https://civitai.red/models/123',
-        expected: 'Civitai'
+        expected: 'Civitai',
       },
       {
         name: 'returns Hugging Face for huggingface.co',
         url: 'https://huggingface.co/org/model',
-        expected: 'Hugging Face'
+        expected: 'Hugging Face',
       },
       {
         name: 'returns Source for unknown URLs',
         url: 'https://example.com/model',
-        expected: 'Source'
-      }
+        expected: 'Source',
+      },
     ])('$name', ({ url, expected }) => {
       expect(getSourceName(url)).toBe(expected)
     })
@@ -214,24 +214,24 @@ describe('assetMetadataUtils', () => {
       {
         name: 'array of strings',
         base_model: ['SDXL', 'SD1.5', 'Flux'],
-        expected: ['SDXL', 'SD1.5', 'Flux']
+        expected: ['SDXL', 'SD1.5', 'Flux'],
       },
       {
         name: 'filters non-string entries',
         base_model: ['SDXL', 123, 'SD1.5', null, undefined],
-        expected: ['SDXL', 'SD1.5']
+        expected: ['SDXL', 'SD1.5'],
       },
       {
         name: 'single string wrapped in array',
         base_model: 'SDXL',
-        expected: ['SDXL']
+        expected: ['SDXL'],
       },
       {
         name: 'non-array/string returns empty',
         base_model: 123,
-        expected: []
+        expected: [],
       },
-      { name: 'undefined returns empty', base_model: undefined, expected: [] }
+      { name: 'undefined returns empty', base_model: undefined, expected: [] },
     ])('$name', ({ base_model, expected }) => {
       const asset = { ...mockAsset, user_metadata: { base_model } }
       expect(getAssetBaseModels(asset)).toEqual(expected)
@@ -245,29 +245,29 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns model type from tags',
         tags: ['models', 'checkpoints'],
-        expected: 'checkpoints'
+        expected: 'checkpoints',
       },
       {
         name: 'returns full path for path-style tags',
         tags: ['models', 'diffusers/Kolors/text_encoder'],
-        expected: 'diffusers/Kolors/text_encoder'
+        expected: 'diffusers/Kolors/text_encoder',
       },
       {
         name: 'returns null when only models tag',
         tags: ['models'],
-        expected: null
+        expected: null,
       },
       { name: 'returns null when tags empty', tags: [], expected: null },
       {
         name: 'never returns a raw model_type: literal (no round-trip into edit widgets)',
         tags: ['models', 'model_type:checkpoints'],
-        expected: null
+        expected: null,
       },
       {
         name: 'skips model_type: tags in favour of the bare twin',
         tags: ['models', 'model_type:checkpoints', 'checkpoints'],
-        expected: 'checkpoints'
-      }
+        expected: 'checkpoints',
+      },
     ])('$name', ({ tags, expected }) => {
       const asset = { ...mockAsset, tags }
       expect(getAssetModelType(asset)).toBe(expected)
@@ -278,19 +278,19 @@ describe('assetMetadataUtils', () => {
       {
         name: 'returns description when present',
         user_description: 'A custom user description',
-        expected: 'A custom user description'
+        expected: 'A custom user description',
       },
       {
         name: 'returns empty for non-string',
         user_description: 123,
-        expected: ''
+        expected: '',
       },
       { name: 'returns empty for null', user_description: null, expected: '' },
       {
         name: 'returns empty for undefined',
         user_description: undefined,
-        expected: ''
-      }
+        expected: '',
+      },
     ])('$name', ({ user_description, expected }) => {
       const asset = { ...mockAsset, user_metadata: { user_description } }
       expect(getAssetUserDescription(asset)).toBe(expected)
@@ -305,7 +305,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         user_metadata: { filename: 'from_user.png' },
         metadata: { filename: 'from_meta.png' },
-        display_name: 'from_display.png'
+        display_name: 'from_display.png',
       }
       expect(getAssetFilename(asset)).toBe('from_user.png')
     })
@@ -314,7 +314,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         user_metadata: {},
         metadata: {},
-        display_name: 'from_display.png'
+        display_name: 'from_display.png',
       }
       expect(getAssetFilename(asset)).toBe(mockAsset.name)
     })
@@ -325,7 +325,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         user_metadata: { filename: 'from_user.png' },
         metadata: { filename: 'from_meta.png' },
-        display_name: 'from_display.png'
+        display_name: 'from_display.png',
       }
       expect(getAssetDisplayFilename(asset)).toBe('from_user.png')
     })
@@ -334,7 +334,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         user_metadata: {},
         metadata: {},
-        display_name: 'ComfyUI_00001_.png'
+        display_name: 'ComfyUI_00001_.png',
       }
       expect(getAssetDisplayFilename(asset)).toBe('ComfyUI_00001_.png')
     })
@@ -348,7 +348,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         name: 'lora_v1.safetensors',
         user_metadata: { name: 'My Favorite LoRA' },
-        metadata: { filename: 'lora_v1.safetensors' }
+        metadata: { filename: 'lora_v1.safetensors' },
       }
       expect(getAssetCardTitle(asset)).toBe('My Favorite LoRA')
     })
@@ -356,7 +356,7 @@ describe('assetMetadataUtils', () => {
       const asset = {
         ...mockAsset,
         name: 'model_file.safetensors',
-        metadata: { name: 'Curated Model' }
+        metadata: { name: 'Curated Model' },
       }
       expect(getAssetCardTitle(asset)).toBe('Curated Model')
     })
@@ -366,7 +366,7 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         name: HASH,
         user_metadata: { name: HASH },
-        metadata: { filename: 'sunset.png' }
+        metadata: { filename: 'sunset.png' },
       }
       expect(getAssetCardTitle(asset)).toBe('sunset.png')
     })
@@ -374,7 +374,7 @@ describe('assetMetadataUtils', () => {
       const asset = {
         ...mockAsset,
         name: 'hash.png',
-        display_name: 'pretty.png'
+        display_name: 'pretty.png',
       }
       expect(getAssetCardTitle(asset)).toBe('pretty.png')
     })
@@ -385,13 +385,13 @@ describe('assetMetadataUtils', () => {
       id: 'cloud-asset-id',
       name: 'blake3:abc1234567890def.png',
       hash: 'blake3:abc1234567890def.png',
-      display_name: 'sunset.png'
+      display_name: 'sunset.png',
     }
     const ossShape: AssetItem = {
       ...mockAsset,
       id: 'oss-asset-id',
       name: 'sunset.png',
-      display_name: undefined
+      display_name: undefined,
     }
     it('renders the same label for the Cloud and OSS shapes via getAssetDisplayFilename', () => {
       expect(getAssetDisplayFilename(cloudShape)).toBe('sunset.png')
@@ -404,7 +404,7 @@ describe('assetMetadataUtils', () => {
     it('honours OSS-emitted display_name when present', () => {
       const ossWithDisplayName: AssetItem = {
         ...ossShape,
-        display_name: 'Curated Sunset'
+        display_name: 'Curated Sunset',
       }
       expect(getAssetDisplayFilename(ossWithDisplayName)).toBe('Curated Sunset')
     })
@@ -414,7 +414,7 @@ describe('assetMetadataUtils', () => {
       const asset = { ...mockAsset, metadata: { width: 1024, height: 768 } }
       expect(getAssetMetadataDimensions(asset)).toEqual({
         width: 1024,
-        height: 768
+        height: 768,
       })
     })
     it.for([
@@ -422,13 +422,13 @@ describe('assetMetadataUtils', () => {
       {
         name: 'Infinity height',
         width: 1024,
-        height: Number.POSITIVE_INFINITY
+        height: Number.POSITIVE_INFINITY,
       },
       { name: 'zero width', width: 0, height: 768 },
       { name: 'negative height', width: 1024, height: -1 },
       { name: 'fractional width', width: 1024.5, height: 768 },
       { name: 'string width', width: '1024', height: 768 },
-      { name: 'missing width', width: undefined, height: 768 }
+      { name: 'missing width', width: undefined, height: 768 },
     ])('returns undefined for invalid shape: $name', ({ width, height }) => {
       const asset = { ...mockAsset, metadata: { width, height } }
       expect(getAssetMetadataDimensions(asset)).toBeUndefined()
@@ -446,7 +446,7 @@ describe('assetMetadataUtils', () => {
       const asset = { ...mockAsset, metadata: { width: 1920, height: 1080 } }
       expect(resolveDisplayImageDimensions(asset, rendered)).toEqual({
         width: 1920,
-        height: 1080
+        height: 1080,
       })
     })
     it('prefers metadata even when a downscaled thumbnail was rendered', () => {
@@ -454,11 +454,11 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         thumbnail_url: 'https://cdn.example/thumb.webp?res=512',
         preview_url: 'https://cdn.example/original.webp',
-        metadata: { width: 1920, height: 1080 }
+        metadata: { width: 1920, height: 1080 },
       }
       expect(resolveDisplayImageDimensions(asset, rendered)).toEqual({
         width: 1920,
-        height: 1080
+        height: 1080,
       })
     })
     it('falls back to the rendered natural size when no thumbnail was shown (original served)', () => {
@@ -471,7 +471,7 @@ describe('assetMetadataUtils', () => {
       const asset = {
         ...mockAsset,
         thumbnail_url: fullResUrl,
-        preview_url: fullResUrl
+        preview_url: fullResUrl,
       }
       expect(resolveDisplayImageDimensions(asset, rendered)).toEqual(rendered)
     })
@@ -479,7 +479,7 @@ describe('assetMetadataUtils', () => {
       const asset = {
         ...mockAsset,
         thumbnail_url: 'https://cdn.example/thumb.webp?res=512',
-        preview_url: 'https://cdn.example/original.webp'
+        preview_url: 'https://cdn.example/original.webp',
       }
       expect(resolveDisplayImageDimensions(asset, rendered)).toBeUndefined()
     })
@@ -488,14 +488,14 @@ describe('assetMetadataUtils', () => {
         ...mockAsset,
         thumbnail_url: 'https://cdn.example/thumb.webp?res=512',
         preview_url: 'https://cdn.example/original.webp',
-        metadata: { width: 0, height: 1080 }
+        metadata: { width: 0, height: 1080 },
       }
       expect(resolveDisplayImageDimensions(asset, rendered)).toBeUndefined()
     })
     it('suppresses the fallback when thumbnail_url is present but preview_url is absent', () => {
       const asset = {
         ...mockAsset,
-        thumbnail_url: 'https://cdn.example/thumb.webp'
+        thumbnail_url: 'https://cdn.example/thumb.webp',
       }
       expect(resolveDisplayImageDimensions(asset, rendered)).toBeUndefined()
     })
@@ -505,12 +505,12 @@ describe('assetMetadataUtils', () => {
     })
     it('returns undefined when neither metadata nor a rendered size is available', () => {
       expect(
-        resolveDisplayImageDimensions(mockAsset, undefined)
+        resolveDisplayImageDimensions(mockAsset, undefined),
       ).toBeUndefined()
     })
     it('returns the rendered size when asset is undefined (no thumbnail to guard against)', () => {
       expect(resolveDisplayImageDimensions(undefined, rendered)).toEqual(
-        rendered
+        rendered,
       )
     })
   })
@@ -520,37 +520,37 @@ describe('getAssetCategories', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('uses model_type:* values as the group and disregards other tags in model_type mode', () => {
     expect(
       getAssetCategories(
         asset(['models', 'model_type:checkpoints', 'sdxl']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['checkpoints'])
   })
   it('preserves the model_type value casing', () => {
     expect(
-      getAssetCategories(asset(['models', 'model_type:LLM']), true)
+      getAssetCategories(asset(['models', 'model_type:LLM']), true),
     ).toEqual(['LLM'])
   })
   it('routes an uncovered asset by its bare tags in model_type mode', () => {
     expect(getAssetCategories(asset(['models', 'checkpoints']), true)).toEqual([
-      'checkpoints'
+      'checkpoints',
     ])
   })
   it('ignores model_type: and uses bare-tag grouping when mode is off', () => {
     expect(
       getAssetCategories(
         asset(['models', 'model_type:checkpoints', 'sdxl']),
-        false
-      )
+        false,
+      ),
     ).toEqual(['model_type:checkpoints', 'sdxl'])
   })
   it('never surfaces namespace residue as a category for uncovered assets in mode', () => {
     expect(
-      getAssetCategories(asset(['models', 'model_type:', 'sdxl']), true)
+      getAssetCategories(asset(['models', 'model_type:', 'sdxl']), true),
     ).toEqual(['sdxl'])
   })
 })
@@ -559,26 +559,26 @@ describe('getPrimaryCategoryTag', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('uses the model_type value a covered asset groups under', () => {
     expect(
-      getPrimaryCategoryTag(asset(['models', 'sdxl', 'model_type:vae']), true)
+      getPrimaryCategoryTag(asset(['models', 'sdxl', 'model_type:vae']), true),
     ).toBe('vae')
   })
   it('keeps the legacy verbatim tag for an uncovered hierarchical asset', () => {
     expect(
-      getPrimaryCategoryTag(asset(['models', 'Chatterbox/sub/model']), true)
+      getPrimaryCategoryTag(asset(['models', 'Chatterbox/sub/model']), true),
     ).toBe('Chatterbox/sub/model')
   })
   it('skips namespace residue instead of titling off a raw model_type: tag', () => {
     expect(
-      getPrimaryCategoryTag(asset(['models', 'model_type:']), true)
+      getPrimaryCategoryTag(asset(['models', 'model_type:']), true),
     ).toBeUndefined()
   })
   it('returns the legacy first non-models tag when mode is off', () => {
     expect(
-      getPrimaryCategoryTag(asset(['models', 'model_type:vae']), false)
+      getPrimaryCategoryTag(asset(['models', 'model_type:vae']), false),
     ).toBe('model_type:vae')
   })
 })
@@ -587,80 +587,83 @@ describe('getAssetNodeCategoryCandidates', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('orders the most specific (deepest) tag ahead of a flat model_type value', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'model_type:LLM', 'LLM/Qwen-VL/Qwen3-0.6B']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['LLM/Qwen-VL/Qwen3-0.6B', 'LLM'])
   })
   it("orders a QwenVL asset's deep model directory tag ahead of its shallow LLM tag, so node resolution tries the specific loader first", () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'LLM/Qwen-VL/Qwen3-VL-8B-Instruct', 'LLM']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['LLM/Qwen-VL/Qwen3-VL-8B-Instruct', 'LLM'])
   })
   it('strips the model_type: prefix when it is the only candidate', () => {
     expect(
-      getAssetNodeCategoryCandidates(asset(['models', 'model_type:vae']), true)
+      getAssetNodeCategoryCandidates(asset(['models', 'model_type:vae']), true),
     ).toEqual(['vae'])
   })
   it('keeps a model_type value ahead of an equally-deep bare tag', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'model_type:checkpoints', 'sdxl']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['checkpoints', 'sdxl'])
   })
   it('demotes an unrelated deeper bare tag below the model_type value', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'model_type:vae', 'foo/bar']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['vae', 'foo/bar'])
   })
   it('keeps unrelated bare tags as trailing fallbacks rather than dropping them', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'model_type:LLM', 'LLM/Qwen-VL', 'foo/bar/baz']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['LLM/Qwen-VL', 'LLM', 'foo/bar/baz'])
   })
   it('keeps a hierarchical tag intact', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'chatterbox/chatterbox_vc']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['chatterbox/chatterbox_vc'])
   })
   it('does not repeat a bare tag that duplicates its model_type value', () => {
     expect(
       getAssetNodeCategoryCandidates(
         asset(['models', 'model_type:LLM', 'LLM']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['LLM'])
   })
   it('returns no candidates when only reserved tags are present', () => {
     expect(
-      getAssetNodeCategoryCandidates(asset(['models', 'missing']), true)
+      getAssetNodeCategoryCandidates(asset(['models', 'missing']), true),
     ).toEqual([])
   })
   it('uses the first non-reserved tag verbatim when mode is off', () => {
     expect(
-      getAssetNodeCategoryCandidates(asset(['models', 'model_type:vae']), false)
+      getAssetNodeCategoryCandidates(
+        asset(['models', 'model_type:vae']),
+        false,
+      ),
     ).toEqual(['model_type:vae'])
     expect(
-      getAssetNodeCategoryCandidates(asset(['models', 'checkpoints']), false)
+      getAssetNodeCategoryCandidates(asset(['models', 'checkpoints']), false),
     ).toEqual(['checkpoints'])
   })
 })
@@ -669,19 +672,19 @@ describe('getAssetTypeBadges', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('strips the model_type: prefix in model_type mode (no raw leak)', () => {
     expect(
       getAssetTypeBadges(
         asset(['models', 'model_type:checkpoints', 'sdxl']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['checkpoints'])
   })
   it('badges the model_type value even when a bare tag comes first, matching the grouping', () => {
     expect(
-      getAssetTypeBadges(asset(['models', 'foo', 'model_type:bar']), true)
+      getAssetTypeBadges(asset(['models', 'foo', 'model_type:bar']), true),
     ).toEqual(['bar'])
   })
   it('badges every category a shared multi-type asset groups under', () => {
@@ -690,30 +693,30 @@ describe('getAssetTypeBadges', () => {
         asset([
           'models',
           'model_type:checkpoints',
-          'model_type:diffusion_models'
+          'model_type:diffusion_models',
         ]),
-        true
-      )
+        true,
+      ),
     ).toEqual(['checkpoints', 'diffusion_models'])
   })
   it('falls back to the bare tag for an uncovered asset in model_type mode', () => {
     expect(getAssetTypeBadges(asset(['models', 'sdxl']), true)).toEqual([
-      'sdxl'
+      'sdxl',
     ])
   })
   it('returns no badge rather than a blank one for a malformed empty model_type: tag', () => {
     expect(getAssetTypeBadges(asset(['models', 'model_type:']), true)).toEqual(
-      []
+      [],
     )
   })
   it('leaks the literal model_type: tag when mode is off', () => {
     expect(
-      getAssetTypeBadges(asset(['models', 'model_type:checkpoints']), false)
+      getAssetTypeBadges(asset(['models', 'model_type:checkpoints']), false),
     ).toEqual(['model_type:checkpoints'])
   })
   it('shows the segment after the first slash for a bare hierarchical tag', () => {
     expect(
-      getAssetTypeBadges(asset(['models', 'checkpoint/xl']), false)
+      getAssetTypeBadges(asset(['models', 'checkpoint/xl']), false),
     ).toEqual(['xl'])
   })
   it('returns no badges when only the models tag is present', () => {
@@ -734,15 +737,15 @@ describe('reserved tag mirrors', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it("treats assetService's canonical reserved tags as reserved (locals must not drift)", () => {
     expect(getAssetCategories(asset([MODELS_TAG, 'x']), false)).toEqual(['x'])
     expect(
       getAssetNodeCategoryCandidates(
         asset([MODELS_TAG, MISSING_TAG, 'x']),
-        true
-      )
+        true,
+      ),
     ).toEqual(['x'])
     expect(getAssetTypeBadges(asset([MODELS_TAG, 'x']), false)).toEqual(['x'])
     expect(getAssetModelType(asset([MODELS_TAG]))).toBeNull()
@@ -752,12 +755,12 @@ describe('toModelTypeTag', () => {
   it('prefixes a folder_name with the model_type namespace', () => {
     expect(toModelTypeTag('checkpoints')).toBe('model_type:checkpoints')
     expect(toModelTypeTag('ultralytics_bbox')).toBe(
-      'model_type:ultralytics_bbox'
+      'model_type:ultralytics_bbox',
     )
   })
   it('returns an already-namespaced value unchanged instead of double-prefixing', () => {
     expect(toModelTypeTag('model_type:checkpoints')).toBe(
-      'model_type:checkpoints'
+      'model_type:checkpoints',
     )
   })
 })
@@ -766,27 +769,27 @@ describe('getEditableModelType', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('prefers the model_type value over a distinct bare tag in model_type mode', () => {
     expect(
       getEditableModelType(
         asset(['models', 'checkpoints', 'model_type:loras']),
-        true
-      )
+        true,
+      ),
     ).toBe('loras')
   })
   it('returns the model_type value even when no bare twin is present', () => {
     expect(
-      getEditableModelType(asset(['models', 'model_type:loras']), true)
+      getEditableModelType(asset(['models', 'model_type:loras']), true),
     ).toBe('loras')
   })
   it('ignores an empty model_type value and falls back to the bare tag', () => {
     expect(
       getEditableModelType(
         asset(['models', 'checkpoints', 'model_type:']),
-        true
-      )
+        true,
+      ),
     ).toBe('checkpoints')
   })
   it('resolves the same primary model_type regardless of tag array order', () => {
@@ -794,7 +797,7 @@ describe('getEditableModelType', () => {
     const reversed = [
       'models',
       'model_type:unet',
-      'model_type:diffusion_models'
+      'model_type:diffusion_models',
     ]
     expect(getEditableModelType(asset(forward), true)).toBe('diffusion_models')
     expect(getEditableModelType(asset(reversed), true)).toBe('diffusion_models')
@@ -804,7 +807,7 @@ describe('getEditableModelType', () => {
   })
   it('uses the legacy first-non-models tag when mode is off', () => {
     expect(
-      getEditableModelType(asset(['models', 'checkpoints', 'sdxl']), false)
+      getEditableModelType(asset(['models', 'checkpoints', 'sdxl']), false),
     ).toBe('checkpoints')
   })
   it('returns null when only the models tag is present', () => {
@@ -816,11 +819,11 @@ describe('buildModelTypeTagUpdate', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('swaps the bare subtype tag when mode is off', () => {
     expect(
-      buildModelTypeTagUpdate(asset(['models', 'checkpoints']), 'loras', false)
+      buildModelTypeTagUpdate(asset(['models', 'checkpoints']), 'loras', false),
     ).toEqual(['models', 'loras'])
   })
   it('preserves user labels and swaps only the subtype tag when mode is off', () => {
@@ -828,8 +831,8 @@ describe('buildModelTypeTagUpdate', () => {
       buildModelTypeTagUpdate(
         asset(['models', 'checkpoints', 'sdxl']),
         'loras',
-        false
-      )
+        false,
+      ),
     ).toEqual(['models', 'sdxl', 'loras'])
   })
   it('drops the primary model_type form and its stale bare twin for a covered asset', () => {
@@ -837,8 +840,8 @@ describe('buildModelTypeTagUpdate', () => {
       buildModelTypeTagUpdate(
         asset(['models', 'checkpoints', 'model_type:checkpoints']),
         'loras',
-        true
-      )
+        true,
+      ),
     ).toEqual(['models', 'model_type:loras'])
   })
   it('replaces only the primary membership, preserving sibling model_type memberships', () => {
@@ -848,11 +851,11 @@ describe('buildModelTypeTagUpdate', () => {
           'models',
           'diffusion_models',
           'model_type:diffusion_models',
-          'model_type:unet_gguf'
+          'model_type:unet_gguf',
         ]),
         'loras',
-        true
-      )
+        true,
+      ),
     ).toEqual(['models', 'model_type:unet_gguf', 'model_type:loras'])
   })
   it('replaces the deterministic primary regardless of model_type tag order', () => {
@@ -861,11 +864,11 @@ describe('buildModelTypeTagUpdate', () => {
         asset([
           'models',
           'model_type:unet_gguf',
-          'model_type:diffusion_models'
+          'model_type:diffusion_models',
         ]),
         'loras',
-        true
-      )
+        true,
+      ),
     ).toEqual(['models', 'model_type:unet_gguf', 'model_type:loras'])
   })
   it('does not duplicate when re-typing to an existing sibling membership', () => {
@@ -873,13 +876,13 @@ describe('buildModelTypeTagUpdate', () => {
       buildModelTypeTagUpdate(
         asset(['models', 'model_type:diffusion_models', 'model_type:loras']),
         'loras',
-        true
-      )
+        true,
+      ),
     ).toEqual(['models', 'model_type:loras'])
   })
   it('drops the bare current type for an uncovered asset in model_type mode', () => {
     expect(
-      buildModelTypeTagUpdate(asset(['models', 'sam2']), 'loras', true)
+      buildModelTypeTagUpdate(asset(['models', 'sam2']), 'loras', true),
     ).toEqual(['models', 'model_type:loras'])
   })
   it('keeps user labels but drops the primary bare twin in model_type mode', () => {
@@ -887,8 +890,8 @@ describe('buildModelTypeTagUpdate', () => {
       buildModelTypeTagUpdate(
         asset(['models', 'checkpoints', 'model_type:checkpoints', 'sdxl']),
         'loras',
-        true
-      )
+        true,
+      ),
     ).toEqual(['models', 'sdxl', 'model_type:loras'])
   })
 })
@@ -897,7 +900,7 @@ describe('resolveModelTypeTagUpdate', () => {
     fromPartial({
       id: 'a',
       name: 'model.safetensors',
-      tags
+      tags,
     })
   it('returns null when the model type is not editable', () => {
     expect(
@@ -905,8 +908,8 @@ describe('resolveModelTypeTagUpdate', () => {
         asset(['models', 'checkpoints']),
         'loras',
         false,
-        true
-      )
+        true,
+      ),
     ).toBeNull()
   })
   it('returns null when the selected type is unchanged', () => {
@@ -915,14 +918,14 @@ describe('resolveModelTypeTagUpdate', () => {
         asset(['models', 'checkpoints']),
         'checkpoints',
         true,
-        false
-      )
+        false,
+      ),
     ).toBeNull()
   })
   it('delegates to buildModelTypeTagUpdate for an editable change', () => {
     const tags = ['models', 'checkpoints']
     expect(
-      resolveModelTypeTagUpdate(asset(tags), 'loras', true, false)
+      resolveModelTypeTagUpdate(asset(tags), 'loras', true, false),
     ).toEqual(buildModelTypeTagUpdate(asset(tags), 'loras', false))
   })
 })

@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
+import { expect } from '@playwright/test'
 
 const RGB_PAINT_TOOL_INDEX = 1 // RGB / color paint tool
 const ERASER_TOOL_INDEX = 2 // Eraser tool
@@ -16,7 +15,7 @@ test.describe(
     test.describe('Brush settings interaction', () => {
       test('Adjusting brush thickness slider changes stroke output', async ({
         comfyPage,
-        maskEditor
+        maskEditor,
       }) => {
         const dialog = await maskEditor.openDialog()
         const thicknessInput = maskEditor.brushInput(dialog, 'thickness')
@@ -47,7 +46,7 @@ test.describe(
 
     test.describe('Layer management', () => {
       test('Drawing on different tools produces independent mask data', async ({
-        maskEditor
+        maskEditor,
       }) => {
         const dialog = await maskEditor.openDialog()
 
@@ -61,7 +60,7 @@ test.describe(
         await expect(toolEntries).toHaveCount(5)
         await toolEntries.nth(RGB_PAINT_TOOL_INDEX).click()
         await expect(toolEntries.nth(RGB_PAINT_TOOL_INDEX)).toHaveClass(
-          /Selected/
+          /Selected/,
         )
 
         await maskEditor.drawStrokeOnPointerZone(dialog)
@@ -75,7 +74,7 @@ test.describe(
       })
 
       test("Switching between tools preserves previous tool's mask data", async ({
-        maskEditor
+        maskEditor,
       }) => {
         const dialog = await maskEditor.openDialog()
 
@@ -100,5 +99,5 @@ test.describe(
           .toBe(maskSnapshot)
       })
     })
-  }
+  },
 )

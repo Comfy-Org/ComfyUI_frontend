@@ -13,7 +13,7 @@ import { parseSlotTypes } from '@/lib/litegraph/src/strings'
 import {
   canHoldOutputName,
   getOutputLabels,
-  presentAsGetter
+  presentAsGetter,
 } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
 
@@ -57,8 +57,8 @@ export function getOpenInputs(graph: LGraph, output: SlotRef): SlotRef[] {
           !inputHasLink(graph, node.id, slot) &&
           output.node.canConnectTo(node, input, outputSlot)
             ? [{ node, slot }]
-            : []
-        )
+            : [],
+        ),
   )
 }
 
@@ -77,7 +77,7 @@ function attemptConnect(
   graph: LGraph,
   output: SlotRef,
   input: SlotRef,
-  label: string | undefined
+  label: string | undefined,
 ): ConnectAttempt {
   if (
     label &&
@@ -89,8 +89,8 @@ function attemptConnect(
       output.node.outputs[output.slot],
       input.node,
       input.node.inputs[input.slot],
-      undefined
-    )
+      undefined,
+    ),
   )
   const link = inputLink(graph, input.node.id, input.slot)
   if (link?.origin_id !== output.node.id || link.origin_slot !== output.slot)
@@ -104,22 +104,22 @@ export function connectToOpenInputs(
   host: LinkMutationHost,
   graph: LGraph,
   output: SlotRef,
-  label = getOutputLabels(graph, output)[0]
+  label = getOutputLabels(graph, output)[0],
 ): { offered: number; connected: number } {
   const targets = getOpenInputs(graph, output)
   if (!targets.length) return { offered: 0, connected: 0 }
   const attempts = mutateLink(host, () =>
-    targets.map((input) => attemptConnect(graph, output, input, label))
+    targets.map((input) => attemptConnect(graph, output, input, label)),
   )
   const failures = attempts.flatMap(({ failure }) => (failure ? [failure] : []))
   if (failures.length)
     reportError(failures[0].cause, {
       surface: 'graph',
       errorType: 'failure_connecting_open_input',
-      context: { failures: failures.length, offered: targets.length }
+      context: { failures: failures.length, offered: targets.length },
     })
   return {
     offered: targets.length,
-    connected: attempts.filter(({ connected }) => connected).length
+    connected: attempts.filter(({ connected }) => connected).length,
   }
 }

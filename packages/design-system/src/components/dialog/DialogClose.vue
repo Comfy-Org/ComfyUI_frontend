@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { DialogClose } from 'reka-ui'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { DialogClose } from 'reka-ui'
 </script>
 
 <template>

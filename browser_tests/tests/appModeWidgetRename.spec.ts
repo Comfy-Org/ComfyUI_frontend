@@ -1,19 +1,19 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   saveAndReopenInAppMode,
-  setupSubgraphBuilder
+  setupSubgraphBuilder,
 } from '@e2e/fixtures/utils/builderTestUtils'
 
 test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('Rename from builder input-select sidebar via menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await setupSubgraphBuilder(comfyPage)
@@ -32,12 +32,12 @@ test.describe('App mode widget rename', { tag: ['@ui', '@subgraph'] }, () => {
 
     await expect(appMode.linearWidgets).toBeVisible()
     await expect(
-      appMode.linearWidgets.getByText('Builder Input Seed')
+      appMode.linearWidgets.getByText('Builder Input Seed'),
     ).toBeVisible()
   })
 
   test('Rename from builder input-select sidebar via double-click', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     await setupSubgraphBuilder(comfyPage)

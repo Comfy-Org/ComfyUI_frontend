@@ -1,13 +1,13 @@
 import {
   draggable,
-  dropTargetForElements
+  dropTargetForElements,
 } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import { onBeforeUnmount, onMounted, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 export function usePragmaticDroppable(
   dropTargetElement: MaybeRefOrGetter<HTMLElement | null>,
-  options: Omit<Parameters<typeof dropTargetForElements>[0], 'element'>
+  options: Omit<Parameters<typeof dropTargetForElements>[0], 'element'>,
 ) {
   let cleanup = () => {}
 
@@ -18,7 +18,7 @@ export function usePragmaticDroppable(
         if (!element) return
         onCleanup(dropTargetForElements({ element, ...options }))
       },
-      { immediate: true, flush: 'post' }
+      { immediate: true, flush: 'post' },
     )
   })
 
@@ -29,7 +29,7 @@ export function usePragmaticDroppable(
 
 export function usePragmaticDraggable(
   draggableElement: MaybeRefOrGetter<HTMLElement | null>,
-  options: Omit<Parameters<typeof draggable>[0], 'element'>
+  options: Omit<Parameters<typeof draggable>[0], 'element'>,
 ) {
   let cleanup = () => {}
 
@@ -42,7 +42,7 @@ export function usePragmaticDraggable(
 
     cleanup = draggable({
       element,
-      ...options
+      ...options,
     })
     // TODO: Change to onScopeDispose
   })

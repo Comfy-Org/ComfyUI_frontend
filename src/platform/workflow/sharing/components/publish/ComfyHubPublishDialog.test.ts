@@ -1,18 +1,17 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import ComfyHubPublishDialog from '@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'
+import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 
 const mockFetchProfile = vi.hoisted(() => vi.fn())
 const mockGoToStep = vi.hoisted(() => vi.fn())
@@ -26,16 +25,16 @@ const mockGetCachedPrefill = vi.hoisted(() => vi.fn())
 const mockSubmitToComfyHub = vi.hoisted(() => vi.fn())
 const mockGetPublishStatus = vi.hoisted(() => vi.fn())
 const mockFormDataHolder = vi.hoisted(
-  (): { value: ComfyHubPublishFormData | null } => ({ value: null })
+  (): { value: ComfyHubPublishFormData | null } => ({ value: null }),
 )
 
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/composables/useComfyHubProfileGate'),
   () => ({
     useComfyHubProfileGate: () => ({
-      fetchProfile: mockFetchProfile
-    })
-  })
+      fetchProfile: mockFetchProfile,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -56,7 +55,7 @@ vi.mock<unknown>(
       comparisonAfterUrl: null,
       exampleImages: [],
       tutorialUrl: '',
-      metadata: {}
+      metadata: {},
     }
     return {
       useComfyHubPublishWizard: () => ({
@@ -69,30 +68,30 @@ vi.mock<unknown>(
         goBack: mockGoBack,
         openProfileCreationStep: mockOpenProfileCreationStep,
         closeProfileCreationStep: mockCloseProfileCreationStep,
-        applyPrefill: mockApplyPrefill
+        applyPrefill: mockApplyPrefill,
       }),
       cachePublishPrefill: mockCachePublishPrefill,
-      getCachedPrefill: mockGetCachedPrefill
+      getCachedPrefill: mockGetCachedPrefill,
     }
-  }
+  },
 )
 
 vi.mock(
   import('@/platform/workflow/sharing/composables/useComfyHubPublishSubmission'),
   () => ({
     useComfyHubPublishSubmission: () => ({
-      submitToComfyHub: mockSubmitToComfyHub
-    })
-  })
+      submitToComfyHub: mockSubmitToComfyHub,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/workflowShareService'),
   () => ({
     useWorkflowShareService: () => ({
-      getPublishStatus: mockGetPublishStatus
-    })
-  })
+      getPublishStatus: mockGetPublishStatus,
+    }),
+  }),
 )
 
 vi.mock(import('@/composables/useErrorHandling'))
@@ -110,7 +109,7 @@ function createTestI18n() {
       en: {
         shareWorkflow: {
           workflowNameLabel: 'Workflow name',
-          saveButton: 'Save workflow'
+          saveButton: 'Save workflow',
         },
         comfyHubPublish: {
           title: 'Publish to Comfy Workflows',
@@ -121,10 +120,10 @@ function createTestI18n() {
             'Something went wrong while publishing your workflow: {reason}',
           publishSuccessTitle: 'Published successfully',
           publishSuccessDescription:
-            'Your workflow is now live on Comfy Workflows.'
-        }
-      }
-    }
+            'Your workflow is now live on Comfy Workflows.',
+        },
+      },
+    },
   })
 }
 
@@ -141,12 +140,12 @@ describe('ComfyHubPublishDialog', () => {
       filename: 'test.json',
       directory: 'workflows',
       isTemporary: false,
-      isModified: false
+      isModified: false,
     })
     mockFetchProfile.mockResolvedValue(null)
     mockSubmitToComfyHub.mockResolvedValue({
       ok: true,
-      data: { id: 'wf-1', name: 'My Workflow' }
+      data: { id: 'wf-1', name: 'My Workflow' },
     })
     if (mockFormDataHolder.value) mockFormDataHolder.value.name = ''
     mockGetCachedPrefill.mockReturnValue(null)
@@ -155,7 +154,7 @@ describe('ComfyHubPublishDialog', () => {
       shareId: null,
       shareUrl: null,
       publishedAt: null,
-      prefill: null
+      prefill: null,
     })
   })
 
@@ -167,15 +166,15 @@ describe('ComfyHubPublishDialog', () => {
         stubs: {
           BaseModalLayout: {
             template:
-              '<div data-testid="base-modal-layout"><slot name="leftPanelHeaderTitle" /><slot name="leftPanel" /><slot name="header" /><slot name="content" /></div>'
+              '<div data-testid="base-modal-layout"><slot name="leftPanelHeaderTitle" /><slot name="leftPanel" /><slot name="header" /><slot name="content" /></div>',
           },
           ComfyHubPublishNav: {
             template: '<nav data-testid="publish-nav" />',
-            props: ['currentStep']
+            props: ['currentStep'],
           },
           'comfy-hub-publish-nav': {
             template: '<nav data-testid="publish-nav" />',
-            props: ['currentStep']
+            props: ['currentStep'],
           },
           ComfyHubPublishWizardContent: {
             template:
@@ -191,11 +190,11 @@ describe('ComfyHubPublishDialog', () => {
               'onPublish',
               'onRequireProfile',
               'onGateComplete',
-              'onGateClose'
-            ]
-          }
-        }
-      }
+              'onGateClose',
+            ],
+          },
+        },
+      },
     })
   }
 
@@ -246,7 +245,7 @@ describe('ComfyHubPublishDialog', () => {
       filename: 'Unsaved Workflow',
       directory: 'workflows',
       isTemporary: true,
-      isModified: false
+      isModified: false,
     }
 
     async function saveAs(name: string) {
@@ -254,7 +253,7 @@ describe('ComfyHubPublishDialog', () => {
       await userEvent.clear(nameInput)
       await userEvent.type(nameInput, name)
       await userEvent.click(
-        screen.getByRole('button', { name: 'Save workflow' })
+        screen.getByRole('button', { name: 'Save workflow' }),
       )
       await flushPromises()
     }
@@ -269,10 +268,10 @@ describe('ComfyHubPublishDialog', () => {
           setActiveWorkflow({
             ...temporaryWorkflow,
             path: `workflows/${options?.filename}.json`,
-            isTemporary: false
+            isTemporary: false,
           })
           return true
-        }
+        },
       )
       renderComponent()
       await flushPromises()
@@ -280,7 +279,7 @@ describe('ComfyHubPublishDialog', () => {
       await saveAs('portrait')
 
       expect(mockGetPublishStatus).toHaveBeenCalledWith(
-        'workflows/portrait.json'
+        'workflows/portrait.json',
       )
       expect(screen.getByTestId('publish')).toBeInTheDocument()
     })
@@ -293,7 +292,7 @@ describe('ComfyHubPublishDialog', () => {
       await saveAs('portrait')
 
       expect(
-        screen.getByRole('textbox', { name: 'Workflow name' })
+        screen.getByRole('textbox', { name: 'Workflow name' }),
       ).toHaveValue('portrait')
     })
 
@@ -304,10 +303,10 @@ describe('ComfyHubPublishDialog', () => {
             ...temporaryWorkflow,
             path: 'workflows/clients/portrait.json',
             directory: 'workflows/clients',
-            filename: 'portrait'
+            filename: 'portrait',
           })
           return false
-        }
+        },
       )
       renderComponent()
       await flushPromises()
@@ -315,7 +314,7 @@ describe('ComfyHubPublishDialog', () => {
       await saveAs('clients/portrait')
 
       expect(
-        screen.getByRole('textbox', { name: 'Workflow name' })
+        screen.getByRole('textbox', { name: 'Workflow name' }),
       ).toHaveValue('portrait')
       expect(mockGetPublishStatus).not.toHaveBeenCalled()
     })
@@ -355,7 +354,7 @@ describe('ComfyHubPublishDialog', () => {
     await flushPromises()
 
     expect(mockSubmitToComfyHub).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Published title' })
+      expect.objectContaining({ name: 'Published title' }),
     )
     expect(useWorkflowService().renameWorkflow).not.toHaveBeenCalled()
   })
@@ -371,7 +370,7 @@ describe('ComfyHubPublishDialog', () => {
 
     expect(mockSubmitToComfyHub).toHaveBeenCalledOnce()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'error' })
+      expect.objectContaining({ kind: 'error' }),
     ])
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -379,8 +378,8 @@ describe('ComfyHubPublishDialog', () => {
   it('shows the backend error message when publish rejects with an Error', async () => {
     mockSubmitToComfyHub.mockRejectedValueOnce(
       new Error(
-        'unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4'
-      )
+        'unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4',
+      ),
     )
     renderComponent()
     await flushPromises()
@@ -390,7 +389,7 @@ describe('ComfyHubPublishDialog', () => {
 
     expect(useToast().error).toHaveBeenCalledWith(expect.any(String), {
       description:
-        'Something went wrong while publishing your workflow: unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4'
+        'Something went wrong while publishing your workflow: unsupported content type "video/quicktime"; allowed: image/png, image/jpeg, video/mp4',
     })
   })
 
@@ -404,7 +403,7 @@ describe('ComfyHubPublishDialog', () => {
 
     expect(useToast().error).toHaveBeenCalledWith(expect.any(String), {
       description:
-        'Something went wrong while publishing your workflow. Please try again.'
+        'Something went wrong while publishing your workflow. Please try again.',
     })
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -414,12 +413,12 @@ describe('ComfyHubPublishDialog', () => {
       'Content in a project cannot be published. Switch to the default project to publish.'
     setActiveWorkflow({
       path: 'workflows/project-refusal.json',
-      filename: 'project-refusal'
+      filename: 'project-refusal',
     })
     mockSubmitToComfyHub.mockResolvedValueOnce({
       ok: false,
       reason: 'project_content_not_publishable',
-      message: refusalMessage
+      message: refusalMessage,
     })
 
     renderComponent()
@@ -432,7 +431,7 @@ describe('ComfyHubPublishDialog', () => {
     await flushPromises()
 
     expect(useToast().error).toHaveBeenCalledWith('Publish failed', {
-      description: refusalMessage
+      description: refusalMessage,
     })
     expect(useToast().success).not.toHaveBeenCalled()
     expect(mockCachePublishPrefill).not.toHaveBeenCalled()
@@ -458,7 +457,7 @@ describe('ComfyHubPublishDialog', () => {
 
     expect(mockCachePublishPrefill).toHaveBeenCalledWith(
       'workflows/test.json',
-      expect.objectContaining({ name: 'Published title' })
+      expect.objectContaining({ name: 'Published title' }),
     )
   })
 
@@ -473,8 +472,8 @@ describe('ComfyHubPublishDialog', () => {
         description: 'Existing description',
         tags: ['art', 'upscale'],
         thumbnailType: 'video',
-        sampleImageUrls: ['https://example.com/img1.png']
-      }
+        sampleImageUrls: ['https://example.com/img1.png'],
+      },
     })
 
     renderComponent()
@@ -485,7 +484,7 @@ describe('ComfyHubPublishDialog', () => {
       description: 'Existing description',
       tags: ['art', 'upscale'],
       thumbnailType: 'video',
-      sampleImageUrls: ['https://example.com/img1.png']
+      sampleImageUrls: ['https://example.com/img1.png'],
     })
   })
 
@@ -502,7 +501,7 @@ describe('ComfyHubPublishDialog', () => {
       shareId: 'abc123',
       shareUrl: 'http://localhost/?share=abc123',
       publishedAt: new Date(),
-      prefill: null
+      prefill: null,
     })
 
     renderComponent()
@@ -543,7 +542,7 @@ describe('ComfyHubPublishDialog', () => {
       filename: 'renamed.json',
       directory: 'workflows',
       isTemporary: false,
-      isModified: false
+      isModified: false,
     })
     await nextTick()
     await flushPromises()
@@ -561,7 +560,7 @@ describe('ComfyHubPublishDialog', () => {
       filename: 'test.json',
       directory: 'workflows',
       isTemporary: false,
-      isModified: true
+      isModified: true,
     })
     await nextTick()
     await flushPromises()
@@ -583,7 +582,7 @@ describe('ComfyHubPublishDialog', () => {
         shareId: 'fresh',
         shareUrl: null,
         publishedAt: new Date(),
-        prefill: { description: 'fresh' }
+        prefill: { description: 'fresh' },
       })
     })
 
@@ -595,7 +594,7 @@ describe('ComfyHubPublishDialog', () => {
       filename: 'renamed.json',
       directory: 'workflows',
       isTemporary: false,
-      isModified: false
+      isModified: false,
     })
     await nextTick()
     await flushPromises()
@@ -605,7 +604,7 @@ describe('ComfyHubPublishDialog', () => {
       shareId: 'stale',
       shareUrl: null,
       publishedAt: new Date(),
-      prefill: stalePrefill
+      prefill: stalePrefill,
     })
     await flushPromises()
 

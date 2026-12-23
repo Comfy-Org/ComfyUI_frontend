@@ -6,7 +6,7 @@ describe('toTitleCase', () => {
   it.for([
     ['STAGING ENVIRONMENT', 'Staging Environment'],
     ['DEV ENVIRONMENT', 'Dev Environment'],
-    ['PREVIEW ENVIRONMENT', 'Preview Environment']
+    ['PREVIEW ENVIRONMENT', 'Preview Environment'],
   ])('recases the shouted %s', ([shouted, expected]) => {
     expect(toTitleCase(shouted)).toBe(expected)
   })
@@ -17,7 +17,7 @@ describe('toTitleCase', () => {
 
   it('keeps punctuation that a word-splitting recase would drop', () => {
     expect(toTitleCase('STAGING ENVIRONMENT (US-EAST-1)')).toBe(
-      'Staging Environment (us-east-1)'
+      'Staging Environment (us-east-1)',
     )
   })
 })
