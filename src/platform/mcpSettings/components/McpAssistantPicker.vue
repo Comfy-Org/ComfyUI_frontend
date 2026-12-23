@@ -83,19 +83,20 @@
           {{ $t(block.labelKey) }}
         </span>
         <div
-          class="flex min-w-0 items-start gap-2 rounded-md bg-background p-2"
+          class="flex min-w-0 items-start gap-2 rounded-md bg-background p-1 pl-3"
         >
           <pre
-            class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-1.5 pl-1 font-mono text-xs"
+            class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-2 font-mono text-xs/4"
             >{{ block.code }}</pre>
           <Button
-            :variant="index === 0 ? 'inverted' : 'secondary'"
+            :variant="index === 0 ? 'inverted' : 'textonly'"
             class="shrink-0"
+            :aria-label="$t(block.copyLabelKey)"
             data-testid="mcp-copy-code"
             @click="copy(block.code, block.event)"
           >
             <i class="icon-[lucide--copy]" aria-hidden="true" />
-            {{ $t(block.copyLabelKey) }}
+            {{ $t('mcpSettings.cloud.copy') }}
           </Button>
         </div>
       </div>
@@ -107,19 +108,17 @@
         >
           {{ $t(plan.address.labelKey) }}
         </p>
-        <div class="flex min-w-0 items-center gap-2">
-          <div
-            class="flex h-8 min-w-0 flex-1 items-center rounded-md border border-border/60 px-3"
-            data-testid="mcp-cloud-address"
+        <div
+          class="flex min-w-0 items-center gap-2 rounded-md border border-border/60 p-1 pl-3"
+          data-testid="mcp-cloud-address"
+        >
+          <code
+            class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
           >
-            <code
-              class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-            >
-              {{ CLOUD_MCP_URL }}
-            </code>
-          </div>
+            {{ CLOUD_MCP_URL }}
+          </code>
           <Button
-            :variant="plan.blocks.length ? 'secondary' : 'inverted'"
+            :variant="plan.blocks.length ? 'textonly' : 'inverted'"
             class="shrink-0"
             :aria-label="$t('mcpSettings.cloud.copyAddress')"
             data-testid="mcp-copy-address"

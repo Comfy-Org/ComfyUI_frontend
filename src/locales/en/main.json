@@ -8020,7 +8020,7 @@
   },
   "mcpSettings": {
     "title": "AI assistants (MCP)",
-    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows. Comfy Cloud runs and partner models use your credits. Paid partner models need your approval.",
+    "description": "Run your workflows from assistants like Claude, ChatGPT or Cursor. Cloud runs and partner models use credits.",
     "local": {
       "notUsedYet": "Not used yet",
       "lastUsed": "Last used {time}",
