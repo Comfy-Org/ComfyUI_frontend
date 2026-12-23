@@ -1,23 +1,22 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { agentUserTranscript } from '@e2e/fixtures/data/agent/agentThreadList'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect, mergeTests } from '@playwright/test'
 import { z } from 'zod'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
-import { agentUserTranscript } from '@e2e/fixtures/data/agent/agentThreadList'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const zDraftNodes = z.object({ nodes: z.array(z.unknown()) }).passthrough()
 
 type PostedAgentMessage = {
   url: string
-  body: AgentPostMessageRequest
+  body: ParsedAgentPostMessageRequest
 }
 
 const test = mergeTests(agentTest, workflowSelectionTest).extend<{

@@ -32,30 +32,29 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import ComfyLogo from '@comfyorg/design-system/icon/ComfyLogo'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { SettingPanelType } from '@comfyorg/settings-core/types'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { snakeCase } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-import { snakeCase } from 'es-toolkit'
-
-import ComfyLogo from '@comfyorg/design-system/icon/ComfyLogo'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingPanelType } from '@comfyorg/settings-core/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useThemeService } from '@/platform/theme/themeService'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { backHomeAction } from '@/platform/distribution/backHome'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useThemeService } from '@/platform/theme/themeService'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import type { AppMenuItem } from '@/stores/menuItemStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
-import { backHomeAction } from '@/platform/distribution/backHome'
-import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const { tooltipSide = 'right' } = defineProps<{
   tooltipSide?: 'right' | 'bottom'
@@ -233,8 +232,8 @@ const translatedItems = computed<AppMenuItem[]>(() => {
   return [...backHomeItems.value, ...items]
 })
 
-const onNodes2ToggleChange = async (value: boolean) => {
-  await settingStore.set('Comfy.VueNodes.Enabled', value)
+const onNodes2ToggleChange = (value: boolean) => {
+  settingStore.setInBackground('Comfy.VueNodes.Enabled', value)
   telemetry?.trackUiButtonClicked({
     button_id: `menu_nodes_2.0_toggle_${value ? 'enabled' : 'disabled'}`,
     element_group: 'sidebar',

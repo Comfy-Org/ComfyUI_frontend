@@ -1,18 +1,17 @@
-import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, toValue } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import { useAppModeStore } from '@/stores/appModeStore'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useExecutionStore } from '@/stores/executionStore'
 
 const { history } = await vi.hoisted(async () => {
   const { mockPagedList } = await import('@/utils/__tests__/pagedListUtils')

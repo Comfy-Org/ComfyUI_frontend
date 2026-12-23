@@ -7,11 +7,10 @@ import type {
   BillingBannerCopy,
   BillingBannerView,
 } from '@comfyorg/account-ui/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { useTelemetry } from '@comfyorg/telemetry'
 
 import {
   centsToCredits,
@@ -31,21 +30,14 @@ import {
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { formatUsdCents } from '@/utils/numberUtil'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { formatUsdCents } from '@/utils/numberUtil'
 
 type CreditAction = 'addCredits' | 'updatePayment' | null
 
 const bs = 'workspacePanel.billingStatus'
-
-function cloudBillingSettingsUrl(workspaceId: string): string {
-  const url = new URL('/', window.location.origin)
-  url.searchParams.set('settings', 'plan-credits')
-  url.searchParams.set('workspace', workspaceId)
-  return url.href
-}
 
 /** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
@@ -245,27 +237,24 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     )
   }
 
-  function addressRecovery(permitted: boolean) {
-    const workspaceId = workspace.activeWorkspaceId
-    return permitted &&
-      workspaceId &&
-      billingAddressEditorWorkspaceId.value === workspaceId
-      ? {
-          action: 'updateBillingAddress' as const,
-          href: cloudBillingSettingsUrl(workspaceId),
-        }
-      : { action: null, href: null }
-  }
+  const addressBannerExplainsSkip = computed(
+    () =>
+      kind.value === 'autoTopUpSkipped' &&
+      skippedReload.value?.reason === 'billing_address_missing' &&
+      workspace.activeWorkspaceId !== null &&
+      billingAddressEditorWorkspaceId.value === workspace.activeWorkspaceId,
+  )
 
   function skippedView(): BillingBannerView | null {
     const skipped = skippedReload.value
-    if (!skipped) return null
+    if (!skipped || addressBannerExplainsSkip.value) return null
     if (skipped.reason === 'billing_address_missing') {
       return {
         kind: 'autoTopUpSkipped',
         title: t(`${bs}.autoTopUpSkipped.noAddress.title`),
         body: t(`${bs}.autoTopUpSkipped.noAddress.body`),
-        ...addressRecovery(skipped.action !== null),
+        action: null,
+        href: null,
       }
     }
     return {
@@ -308,14 +297,12 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     { immediate: true },
   )
 
-  function reportSkipRecovery(
-    action: 'change_monthly_limit' | 'update_billing_address',
-  ) {
+  function reportMonthlyLimitRecovery() {
     const skipped = skippedReload.value
     if (!skipped) return
     useTelemetry()?.trackAutoTopUpSkipRecoveryClicked({
       reason: skipped.reason,
-      action,
+      action: 'change_monthly_limit',
     })
   }
 
@@ -354,13 +341,18 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
     else if (action === 'changeMonthlyLimit') {
-      reportSkipRecovery('change_monthly_limit')
+      reportMonthlyLimitRecovery()
       limitLink.open()
-    } else if (action === 'updateBillingAddress')
-      reportSkipRecovery('update_billing_address')
-    else if (action === 'addCredits') void showTopUpCreditsDialog()
+    } else if (action === 'addCredits') void showTopUpCreditsDialog()
     else if (action === 'updatePayment') void updatePayment('credit_banner')
   }
 
-  return { view, copy, isUpdatingPayment, dismiss, act }
+  return {
+    view,
+    copy,
+    isUpdatingPayment,
+    dismiss,
+    act,
+    addressBannerExplainsSkip,
+  }
 }

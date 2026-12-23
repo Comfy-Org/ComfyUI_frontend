@@ -1,9 +1,10 @@
 import { effectScope, watch } from 'vue'
+
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useBootDeploymentFullLabel } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toTitleCase } from '@/utils/textCaseUtil'
 import type { ComfyExtension, TopbarBadge } from '@/types/comfy'
+import { toTitleCase } from '@/utils/textCaseUtil'
 
 function serverHealthBadges(): TopbarBadge[] {
   const result: TopbarBadge[] = []

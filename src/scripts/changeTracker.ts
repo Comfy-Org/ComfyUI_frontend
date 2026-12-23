@@ -1,11 +1,12 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 
 import { assert } from '@/base/assert'
-import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
-import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
-import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import {
   observeGroupId,
   observeLinkId,
@@ -13,34 +14,37 @@ import {
   observeRerouteId,
 } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
-import type {
-  ComfyWorkflow,
-  WorkflowChangeTracker,
-} from '@/platform/workflow/management/stores/comfyWorkflow'
-import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import {
-  collectSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions,
-} from '@/platform/workflow/core/utils/workflowFlattening'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   canCaptureCanvas,
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import {
+  collectSubgraphDefinitions,
+  parseFlattenableSubgraphDefinitions,
+} from '@/platform/workflow/core/utils/workflowFlattening'
+import type {
+  ComfyWorkflow,
+  WorkflowChangeTracker,
+} from '@/platform/workflow/management/stores/comfyWorkflow'
+import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
+import { useApp } from '@/scripts/appInstance'
+import { clipspace } from '@/scripts/clipspace'
+import { travelFocusedNodeHistory } from '@/scripts/focusedNodeHistory'
+import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
@@ -52,10 +56,6 @@ import {
   nodeHistoryValuesChanged,
   withNodeHistoryValuesFrom,
 } from './nodeHistoryWidgetValues'
-import { useApp } from '@/scripts/appInstance'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
-import { clipspace } from '@/scripts/clipspace'
-import { travelFocusedNodeHistory } from '@/scripts/focusedNodeHistory'
 
 function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj))
@@ -128,6 +128,15 @@ function keepingLiveNodeHistoryValues(
   if (!widgets.size) return target
   const live = clone(rootGraph.serialize()) as ComfyWorkflowJSON
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
+}
+
+function keepingLiveRootGraphId(
+  target: ComfyWorkflowJSON,
+  rootGraph: LGraph | null,
+): ComfyWorkflowJSON {
+  const liveId = rootGraph?.id
+  if (!liveId || !target.id || target.id === liveId) return target
+  return { ...target, id: liveId }
 }
 
 function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
@@ -714,8 +723,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const prevState = source.pop()
       if (prevState) {
         const previousState = this.activeState
-        const targetState = keepingLiveNodeHistoryValues(
-          prevState,
+        const targetState = keepingLiveRootGraphId(
+          keepingLiveNodeHistoryValues(prevState, this.workflow.graph),
           this.workflow.graph,
         )
         const restoresSavedState = ChangeTracker.graphEqual(
@@ -931,7 +940,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
       const detail = e.detail
       const executionStore = useExecutionStore()
-      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
+      const workflow = executionStore.openWorkflowForJob(detail.prompt_id)
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return

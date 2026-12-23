@@ -33,15 +33,15 @@
 </template>
 
 <script setup lang="ts">
+import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import { whenever } from '@vueuse/core'
 import { computed, ref, shallowRef, useId } from 'vue'
 
-import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import NodePreview from '@/components/node/NodePreview.vue'
+import { registryToFrontendV2NodeDef } from '@/platform/customNodes/manager/utils/mapperUtil'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components, operations } from '@/types/comfyRegistryTypes'
-import { registryToFrontendV2NodeDef } from '@/platform/customNodes/manager/utils/mapperUtil'
 
 type ListComfyNodesResponse =
   operations['ListComfyNodes']['responses'][200]['content']['application/json']['comfy_nodes']

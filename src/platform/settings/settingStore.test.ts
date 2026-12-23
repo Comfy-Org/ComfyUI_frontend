@@ -1,16 +1,15 @@
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { Keybinding } from '@comfyorg/keybindings/types'
+import type { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
+import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
+import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { NodeBadgeMode } from '@/types/nodeSource'
-import type { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { api } from '@/scripts/api'
+import type { NodeBadgeMode } from '@/types/nodeSource'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -1189,6 +1188,56 @@ describe('useSettingStore', () => {
       await vi.advanceTimersByTimeAsync(0)
       store.setInBackground('Comfy.Queue.History.Expanded', false)
       await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledTimes(2))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('setManyInBackground', () => {
+    beforeEach(() => {
+      store.addSetting({
+        id: 'Comfy.Release.Version',
+        name: 'Release version',
+        type: 'hidden',
+        defaultValue: '',
+      })
+      store.addSetting({
+        id: 'Comfy.Release.Status',
+        name: 'Release status',
+        type: 'hidden',
+        defaultValue: 'skipped',
+      })
+    })
+
+    it('reports a failed save once as a warning and keeps the new values', async () => {
+      const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+      vi.mocked(api.storeSettings).mockRejectedValueOnce(timeout)
+
+      store.setManyInBackground({
+        'Comfy.Release.Version': '1.2.3',
+        'Comfy.Release.Status': "what's new seen",
+      })
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+      expect(reportError).toHaveBeenCalledWith(timeout, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: 'Comfy.Release.Version' },
+      })
+      expect(store.get('Comfy.Release.Version')).toBe('1.2.3')
+      expect(store.get('Comfy.Release.Status')).toBe("what's new seen")
+    })
+
+    it('does not report a save the session ended for', async () => {
+      vi.mocked(api.storeSettings).mockRejectedValueOnce(
+        new UnauthorizedError('Session ended'),
+      )
+
+      store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
+      await vi.waitFor(() => expect(api.storeSettings).toHaveBeenCalled())
       await vi.advanceTimersByTimeAsync(0)
 
       expect(reportError).not.toHaveBeenCalled()

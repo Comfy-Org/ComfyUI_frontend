@@ -1,17 +1,15 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
 import {
   createPromotedMediaRuntime,
   seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-
-import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workflowErrors/missingMedia/missingMediaScan'), {
   spy: true,

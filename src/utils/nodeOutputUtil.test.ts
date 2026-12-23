@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import { describe, expect, it } from 'vitest'
 
 import { isInputPreviewOutput } from './nodeOutputUtil'
 

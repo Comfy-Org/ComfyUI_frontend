@@ -1,4 +1,8 @@
-import type { App } from 'vue'
+import {
+  REDACTION_SENTINEL,
+  redactTelemetryUrls,
+  redactTelemetryValues,
+} from '@comfyorg/telemetry/redactTelemetryUrls'
 import {
   browserApiErrorsIntegration,
   eventFiltersIntegration,
@@ -12,16 +16,13 @@ import type {
   EventHint,
   Exception,
 } from '@sentry/vue'
+import type { App } from 'vue'
 
 import { DISTRIBUTION } from '@/platform/distribution/types'
 
 import { sentryBeforeSend } from './sentryBeforeSend'
 import { capRepeatedSentryEvent } from './sentryRepeatCap'
-import {
-  REDACTION_SENTINEL,
-  redactTelemetryUrls,
-  redactTelemetryValues,
-} from '@comfyorg/telemetry/redactTelemetryUrls'
+import { tagRumSession } from './sentryRumSessionTag'
 
 /** `@sentry/vue` re-exports neither `TransactionEvent` nor `SpanJSON`. */
 type SentryOptions = NonNullable<Parameters<typeof sentryInit>[0]>
@@ -227,7 +228,9 @@ export function initSentry({
     tracesSampleRate: isCloud ? 1.0 : 0,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 0,
-    beforeSend: redactSentryEvent,
+    beforeSend: isCloud
+      ? (event, hint) => redactSentryEvent(tagRumSession(event), hint)
+      : redactSentryEvent,
     beforeSendTransaction: redactSentryTransaction,
     beforeBreadcrumb: redactSentryBreadcrumb,
     beforeSendSpan: redactSentrySpan,

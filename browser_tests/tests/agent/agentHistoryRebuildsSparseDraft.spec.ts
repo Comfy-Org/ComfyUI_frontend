@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import type {
   AgentDraftSnapshot,
   AgentMessage,
@@ -7,18 +5,18 @@ import type {
   WorkflowListResponse,
   WorkflowResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const THREAD_ID = '3b7e2d1c-9a4f-4e6b-8c2d-1f0e9d8c7b6a'
 const TURN_ID = '6c5b4a39-2817-4f6e-9d5c-4b3a29180716'
@@ -54,7 +52,10 @@ const MARKER_NODE = {
   size: [260, 60],
 }
 
-function agentDraft(node: Record<string, unknown>): AgentDraftSnapshot {
+function agentDraft(
+  node: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+): AgentDraftSnapshot {
   return {
     version: 3,
     content: {
@@ -63,6 +64,7 @@ function agentDraft(node: Record<string, unknown>): AgentDraftSnapshot {
       last_link_id: 0,
       nodes: [node],
       links: [],
+      ...extra,
     },
   }
 }
@@ -88,6 +90,33 @@ const AGENT_DRAFTS = [
             directory: 'checkpoints',
           },
           { name: 'lantern_glow.safetensors', directory: 'loras' },
+        ],
+      },
+    }),
+  },
+  {
+    shape: 'subgraph slot ids that are not GUIDs',
+    draft: agentDraft(MARKER_NODE, {
+      definitions: {
+        subgraphs: [
+          {
+            id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+            revision: 0,
+            name: 'Lantern glow',
+            version: 1,
+            state: {
+              lastGroupId: 0,
+              lastNodeId: 0,
+              lastLinkId: 0,
+              lastRerouteId: 0,
+            },
+            inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+            outputNode: { id: -20, bounding: [400, 0, 10, 10] },
+            inputs: [{ id: 'input_0', name: 'image', type: 'IMAGE' }],
+            outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
+            nodes: [],
+            links: [],
+          },
         ],
       },
     }),

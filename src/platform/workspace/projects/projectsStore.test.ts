@@ -4,20 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import {
-  listProjectsAtLimit,
-  listProjectsByRole,
-  projectAsOwner,
-} from '@/platform/workspace/api/__fixtures__/projects'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   currentProjectId,
   notifyProjectNotFound,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
+import {
+  listProjectsAtLimit,
+  listProjectsByRole,
+  projectAsOwner,
+} from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -69,6 +69,22 @@ describe('useProjectsStore load', () => {
     expect(store.available).toBe(false)
     expect(store.projects).toEqual([])
     expect(store.createEntry).toBe('hidden')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not report a load refused because the account is scheduled for deletion', async () => {
+    const store = useProjectsStore()
+    await store.load()
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+
+    await expect(store.load()).resolves.toBe('failed')
+
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -295,6 +311,22 @@ describe('useProjectsStore create', () => {
 
     expect(outcome).toEqual({ ok: false, failure: { kind: 'name_taken' } })
     expect(projectsApi.list).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not report a save refused because the account is scheduled for deletion', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+    const store = await availableStore()
+
+    const outcome = await store.create({ name: 'Brand' })
+
+    expect(outcome.ok).toBe(false)
     expect(reportError).not.toHaveBeenCalled()
   })
 

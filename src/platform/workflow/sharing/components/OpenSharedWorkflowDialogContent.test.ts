@@ -1,19 +1,22 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
 const mockGetSharedWorkflow = vi.fn()
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/workflowShareService'),
   () => ({
-    SharedWorkflowLoadError: class extends Error {},
     useWorkflowShareService: () => ({
       getSharedWorkflow: mockGetSharedWorkflow,
     }),
@@ -126,6 +129,29 @@ describe('OpenSharedWorkflowDialogContent', () => {
       const footerButtons = container.querySelectorAll('footer button')
       expect(footerButtons).toHaveLength(1)
       expect(footerButtons[0].textContent).toBe('Close')
+    })
+
+    it('reports a failed read through the app reporter, not the global one', async () => {
+      const failure = new SharedWorkflowLoadError(
+        null,
+        'Failed to load shared workflow: network error',
+      )
+      mockGetSharedWorkflow.mockRejectedValue(failure)
+      const globalReportError = vi.fn()
+      vi.stubGlobal('reportError', globalReportError)
+      renderComponent()
+      await flushPromises()
+
+      expect(globalReportError).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'error_loading_shared_workflow',
+          level: 'warning',
+          sentryMode: 'never',
+        }),
+      )
+      vi.unstubAllGlobals()
     })
 
     it('calls onCancel when close is clicked in error state', async () => {

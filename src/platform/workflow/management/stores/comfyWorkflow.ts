@@ -1,29 +1,29 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { markRaw, shallowRef, toRaw } from 'vue'
 import type { Raw, ShallowRef } from 'vue'
 
 import { assert } from '@/base/assert'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { withGraphIntentSourceForRootGraph } from '@/lib/litegraph/src/graphIntents'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
-import { UserFile } from '@/stores/userFileStore'
-import type { UserFileSaveOptions } from '@/stores/userFileStore'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { AppMode } from '@comfyorg/graph-model/appMode'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import {
   bindCanvasTracker,
   isCanvasOwner,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { UserFile } from '@/stores/userFileStore'
+import type { UserFileSaveOptions } from '@/stores/userFileStore'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const ownedGraphs = new WeakMap<ComfyWorkflow, ShallowRef<Raw<LGraph> | null>>()
 
@@ -530,6 +530,10 @@ export class ComfyWorkflow extends UserFile {
     return this.changeTracker?.initialState ?? null
   }
 
+  get insertionState(): ComfyWorkflowJSON | null {
+    return this.initialState
+  }
+
   override get isLoaded(): boolean {
     return this.changeTracker !== null
   }
@@ -692,5 +696,6 @@ export interface LoadedComfyWorkflow extends ComfyWorkflow {
   content: string
   changeTracker: WorkflowChangeTracker
   initialState: ComfyWorkflowJSON
+  insertionState: ComfyWorkflowJSON
   activeState: ComfyWorkflowJSON
 }

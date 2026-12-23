@@ -6,8 +6,8 @@ import {
   makeFetchTransport,
 } from '@sentry/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { createApp } from 'vue'
 import { assert, beforeEach, expect, it, vi } from 'vitest'
+import { createApp } from 'vue'
 
 vi.mock(import('@sentry/vue'), { spy: true })
 
@@ -424,4 +424,18 @@ it('reports a browser host and unknown platform when neither is exposed', () => 
       os_platform: 'unknown',
     },
   })
+})
+
+it('tags cloud Sentry events with the RUM session, not local ones', () => {
+  const cloudEvent = initOptions(true).beforeSend!(
+    fromPartial({ exception: { values: [] } }),
+    {},
+  ) as Event
+  expect(cloudEvent.tags).toHaveProperty('rum_session_id')
+
+  const localEvent = initOptions(false).beforeSend!(
+    fromPartial({ exception: { values: [] } }),
+    {},
+  ) as Event | null
+  expect(localEvent?.tags?.rum_session_id).toBeUndefined()
 })

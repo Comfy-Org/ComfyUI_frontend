@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { cloudRemoteConfigMissingExportTest as test } from '@e2e/fixtures/cloudRemoteConfigMissingExportFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
   'Cloud startup without the cloudRemoteConfig export',

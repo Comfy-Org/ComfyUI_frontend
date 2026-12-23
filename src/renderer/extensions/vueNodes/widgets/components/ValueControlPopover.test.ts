@@ -1,12 +1,12 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import ValueControlPopover from './ValueControlPopover.vue'
 

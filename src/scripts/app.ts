@@ -1,42 +1,57 @@
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import type {
+  ExecutionErrorWsMessage,
+  NodeExecutionOutput,
+} from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  getAncestorExecutionIds,
+  tryNormalizeNodeExecutionId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+  WorkflowJSON04,
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  zClipboardItems,
+  zNodePackMetadata,
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  isComboInputSpecV1,
+  isComboInputSpecV2,
+} from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  DroppedFileKind,
+  NodeAddSource,
+  WorkflowOpenSource,
+} from '@comfyorg/telemetry/types'
+import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
-import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
-import {
-  applyViewport,
-  measureViewportFromElement,
-} from '@/renderer/core/canvas/canvasViewport'
-import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-
-import {
-  createMissingNode,
-  loadSerializedNode,
-} from '@/platform/extensions/services/loadSerialisedNode'
-import {
-  isGraphConfiguring,
-  withGraphConfiguring,
-} from '@/platform/extensions/services/withGraphConfiguring'
-import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
-import { setBackendNodeText, st, t } from '@/i18n'
-import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
-import { launchYielding } from '@/utils/yieldToBrowser'
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { registerApp } from '@/scripts/appRegistry'
-import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
-import {
-  clipspace,
-  copyToClipspace,
-  pasteFromClipspace,
-} from '@/scripts/clipspace'
-import type { Clipspace } from '@/scripts/clipspace'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
+import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { setBackendNodeText, st, t } from '@/i18n'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
 import {
@@ -51,89 +66,120 @@ import type {
   Vector2,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { isCloud } from '@/platform/distribution/types'
-import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
-import {
-  graphsAwaitingNodeTypes,
-  markOpenGraphsAwaitingNodeTypes,
-} from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
-import type {
-  DroppedFileKind,
-  NodeAddSource,
-  WorkflowOpenSource,
-} from '@comfyorg/telemetry/types'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
   isUriOnlyDrop,
 } from '@/platform/assets/integration/assetDrop'
-import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
+import {
+  graphsAwaitingNodeTypes,
+  markOpenGraphsAwaitingNodeTypes,
+} from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import { isCloud } from '@/platform/distribution/types'
+import {
+  isGraphLoadHookOrigin,
+  useExtensionService,
+} from '@/platform/extensions/services/extensionService'
+import {
+  createMissingNode,
+  loadSerializedNode,
+} from '@/platform/extensions/services/loadSerialisedNode'
+import {
+  isGraphConfiguring,
+  withGraphConfiguring,
+} from '@/platform/extensions/services/withGraphConfiguring'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import {
   getDefaultWorkflow,
   initDefaultWorkflow,
 } from '@/platform/workflow/core/services/defaultWorkflowService'
-import {
-  ComfyWorkflow,
-  useWorkflowStore,
-} from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { isRootGraphIdHeld } from '@/stores/rekeyGraphId'
-import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON,
-  WorkflowJSON04,
-} from '@comfyorg/graph-model/workflowSchema'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { isWidgetId } from '@comfyorg/graph-model/widgetId'
-import {
-  zClipboardItems,
-  zNodePackMetadata,
-} from '@comfyorg/graph-model/workflowSchema'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
+import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
 import {
   buildSubgraphExecutionPaths,
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
-import type {
-  ExecutionErrorWsMessage,
-  NodeExecutionOutput,
-} from '@comfyorg/api-client/executionTypes'
-import type { NodeError } from '@comfyorg/api-client/types'
+import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
-  isComboInputSpecV1,
-  isComboInputSpecV2,
-} from '@comfyorg/object-info-parser'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+  ComfyWorkflow,
+  useWorkflowStore,
+} from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
+import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import {
+  refreshMissingModelPipeline,
+  runMissingModelPipeline,
+} from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type {
+  MissingModelCandidate,
+  MissingModelPipelineResult,
+} from '@/platform/workflowErrors/missingModel/types'
+import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import {
+  missingNodeReplacementFields,
+  refreshMissingNodeReplacements,
+} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
+import {
+  applyViewport,
+  measureViewportFromElement,
+} from '@/renderer/core/canvas/canvasViewport'
+import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
+import {
+  pasteAudioNode,
+  pasteAudioNodes,
+  pasteImageNode,
+  pasteImageNodes,
+  pasteVideoNode,
+  pasteVideoNodes,
+} from '@/renderer/core/clipboard/mediaClipboard'
+import { ensureCorrectLayoutScale } from '@/renderer/extensions/vueNodes/layout/ensureCorrectLayoutScale'
+import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
+import { registerApp } from '@/scripts/appRegistry'
+import {
+  clipspace,
+  copyToClipspace,
+  pasteFromClipspace,
+} from '@/scripts/clipspace'
+import type { Clipspace } from '@/scripts/clipspace'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   registerDomWidgets,
   unregisterDomWidgets,
 } from '@/scripts/rootGraphDomWidgets'
-import type { BaseDOMWidget } from '@/types/domWidget'
-import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
-import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { useDialogService } from '@/services/dialogService'
-import {
-  isGraphLoadHookOrigin,
-  useExtensionService,
-} from '@/platform/extensions/services/extensionService'
 import { beginChangeCaptureSuppression } from '@/services/changeCaptureSuppression'
+import { useDialogService } from '@/services/dialogService'
 import {
   isGraphLoadFailurePresented,
   markGraphLoadFailurePresented,
@@ -141,28 +187,15 @@ import {
 import { applyLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
-import {
-  getAncestorExecutionIds,
-  tryNormalizeNodeExecutionId,
-} from '@comfyorg/graph-model/nodeIdentification'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { SYSTEM_NODE_DEFS, useNodeDefStore } from '@/stores/nodeDefStore'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { isRootGraphIdHeld } from '@/stores/rekeyGraphId'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type {
@@ -174,80 +207,45 @@ import type {
   NodeDefsFetch,
   QueuePromptOptions,
 } from '@/types/comfy'
+import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ExtensionManager } from '@/types/extensionTypes'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
-import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
-import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import {
-  missingNodeReplacementFields,
-  refreshMissingNodeReplacements,
-} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
-import {
-  refreshMissingModelPipeline,
-  runMissingModelPipeline,
-} from '@/platform/workflowErrors/missingModel/missingModelPipeline'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type {
-  MissingModelCandidate,
-  MissingModelPipelineResult,
-} from '@/platform/workflowErrors/missingModel/types'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
-
-import { anyItemOverlapsRect } from '@/utils/mathUtil'
-import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import { warnAboutSlowHasSelectors } from '@/utils/slowHasSelectorUtil'
-import { ensureNonZeroUuid } from '@/utils/uuid'
-import {
-  forEachNode,
-  getNodeByExecutionId,
-  isAncestorPathActive,
-  triggerCallbackOnAllNodes,
-} from '@/utils/graphTraversalUtil'
-import { isImageNode, isSelectOnly, isVideoNode } from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
-import {
-  createSharedObjectUrl,
-  releaseSharedObjectUrl,
-} from '@/utils/objectUrlUtil'
-import {
-  findLegacyRerouteNodes,
-  migrateLegacyRerouteNodes,
-  noNativeReroutes,
-} from '@/utils/migration/migrateReroute'
-import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
-import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
-
-import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-import { api } from './api'
-import { importA1111 } from './pnginfo'
-import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
-import type { ComfyUI } from './ui'
-import type { ComfyAppMenu } from './ui/menu/index'
-import { clone } from './utils'
-import { ensureCorrectLayoutScale } from '@/renderer/extensions/vueNodes/layout/ensureCorrectLayoutScale'
 import {
   hasAudioType,
   hasImageType,
   hasVideoType,
   isMediaFile,
 } from '@/utils/eventUtils'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
+import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
 import {
-  pasteAudioNode,
-  pasteAudioNodes,
-  pasteImageNode,
-  pasteImageNodes,
-  pasteVideoNode,
-  pasteVideoNodes,
-} from '@/renderer/core/clipboard/mediaClipboard'
+  forEachNode,
+  getNodeByExecutionId,
+  isAncestorPathActive,
+  triggerCallbackOnAllNodes,
+} from '@/utils/graphTraversalUtil'
+import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
+import { isImageNode, isSelectOnly, isVideoNode } from '@/utils/litegraphUtil'
+import { anyItemOverlapsRect } from '@/utils/mathUtil'
+import {
+  findLegacyRerouteNodes,
+  migrateLegacyRerouteNodes,
+  noNativeReroutes,
+} from '@/utils/migration/migrateReroute'
+import {
+  createSharedObjectUrl,
+  releaseSharedObjectUrl,
+} from '@/utils/objectUrlUtil'
+import { warnAboutSlowHasSelectors } from '@/utils/slowHasSelectorUtil'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
+import { ensureNonZeroUuid } from '@/utils/uuid'
+import { launchYielding } from '@/utils/yieldToBrowser'
+
+import { api } from './api'
+import { importA1111 } from './pnginfo'
+import type { ComfyUI } from './ui'
+import type { ComfyAppMenu } from './ui/menu/index'
+import { clone } from './utils'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
@@ -1159,7 +1157,9 @@ export class ComfyApp implements IComfyApp {
 
     this.canvasElRef.value = canvasEl
 
-    const defaultWorkflowReady = initDefaultWorkflow()
+    const defaultWorkflowReady = isSignedOutPreview()
+      ? undefined
+      : initDefaultWorkflow()
 
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows(),

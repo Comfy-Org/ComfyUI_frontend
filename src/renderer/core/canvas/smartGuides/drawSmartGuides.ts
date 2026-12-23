@@ -1,6 +1,7 @@
 import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 const GAP_LABEL_FONT_SIZE = 10

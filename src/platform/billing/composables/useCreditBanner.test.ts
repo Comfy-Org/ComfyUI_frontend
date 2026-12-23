@@ -1,33 +1,31 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import type { SkippedAutoReload } from '@comfyorg/ingest-types'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json'
+import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
+import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type {
   BalanceInfo,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import enMessages from '@/locales/en/main.json'
-import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-
-import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
-import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
 
 const open = vi.fn()
 const telemetry = vi.mockObject(new TelemetryRegistry())
@@ -857,55 +855,43 @@ describe('useCreditBanner', () => {
       ).not.toBeInTheDocument()
     })
 
-    it.for([
-      {
-        case: 'over the monthly limit',
+    it('explains a reload over the monthly limit and links to its fix while the address editor is on screen', async () => {
+      arrange({
+        isCloud: true,
         skippedReload: OVER_LIMIT,
-        title: 'Auto top-up skipped',
-        body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
-        action: 'Change monthly limit',
-        href: 'https://platform.test/profile/billing',
-        opened: [{ target: 'auto_top_up', action: 'manage' }],
-      },
-      {
-        case: 'without a billing address',
-        skippedReload: NO_ADDRESS,
-        title: 'Auto top-up needs your billing address',
-        body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
-        action: 'Update billing address',
-        href: `${window.location.origin}/?settings=plan-credits&workspace=ws-billing`,
-        opened: [],
-      },
-    ] as const)(
-      'explains a reload skipped $case and links to its fix',
-      async ({ skippedReload, title, body, action, href, opened }) => {
-        arrange({ isCloud: true, skippedReload, linkPerDestination: true })
-        const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
-        const link = within(banner).getByRole('link', { name: action })
-        link.addEventListener('click', (event) => event.preventDefault())
+        linkPerDestination: true,
+      })
+      const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+      const link = within(banner).getByRole('link', {
+        name: 'Change monthly limit',
+      })
+      link.addEventListener('click', (event) => event.preventDefault())
 
-        await userEvent.click(link)
+      await userEvent.click(link)
 
-        expect(banner).toHaveTextContent(title)
-        expect(banner).toHaveTextContent(body)
-        expect(link).toHaveAttribute('href', href)
-        expect(openedDestinations()).toEqual(opened)
-      },
-    )
+      expect(banner).toHaveTextContent('Auto top-up skipped')
+      expect(banner).toHaveTextContent(
+        'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
+      )
+      expect(link).toHaveAttribute(
+        'href',
+        'https://platform.test/profile/billing',
+      )
+      expect(openedDestinations()).toEqual([
+        { target: 'auto_top_up', action: 'manage' },
+      ])
+    })
 
-    it.for([
-      { ...OVER_LIMIT, action: null },
-      { ...NO_ADDRESS, action: null },
-    ] as const)(
-      'offers no fix for $reason when billing permits none',
-      (skippedReload) => {
-        arrange({ isCloud: true, skippedReload })
+    it('offers no fix for a monthly limit skip when billing permits none', () => {
+      arrange({
+        isCloud: true,
+        skippedReload: { ...OVER_LIMIT, action: null },
+      })
 
-        const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
-        expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
-        expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
-      },
-    )
+      const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+      expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
+    })
 
     it.for([
       { case: 'no address editor is on screen', addressEditorWorkspace: null },
@@ -931,25 +917,30 @@ describe('useCreditBanner', () => {
       },
     )
 
-    it('adds the address link once this workspace’s editor becomes available', async () => {
+    it('leaves a missing address to the address banner once this workspace’s editor becomes available', async () => {
       arrange({
         isCloud: true,
         skippedReload: NO_ADDRESS,
         addressEditorWorkspace: null,
       })
-      const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
-      expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+      expect(
+        screen.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveTextContent('Auto top-up needs your billing address')
 
       setBillingAddressEditorWorkspace('ws-billing')
       await nextTick()
 
       expect(
-        within(banner).getByRole('link', { name: 'Update billing address' }),
-      ).toBeInTheDocument()
+        screen.queryByTestId('billing-banner-autoTopUpSkipped'),
+      ).not.toBeInTheDocument()
     })
 
     it('keeps a missing address apart from the monthly limit', () => {
-      arrange({ isCloud: true, skippedReload: NO_ADDRESS })
+      arrange({
+        isCloud: true,
+        skippedReload: NO_ADDRESS,
+        addressEditorWorkspace: null,
+      })
 
       const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
       expect(banner).not.toHaveTextContent('monthly limit')
@@ -999,39 +990,29 @@ describe('useCreditBanner', () => {
       ).not.toBeInTheDocument()
     })
 
-    it.for([
-      {
+    it('reports the monthly limit notice and its fix without amounts', async () => {
+      arrange({
+        isCloud: true,
         skippedReload: OVER_LIMIT,
-        action: 'Change monthly limit',
-        reported: { reason: 'monthly_limit', action: 'change_monthly_limit' },
-      },
-      {
-        skippedReload: NO_ADDRESS,
-        action: 'Update billing address',
-        reported: {
-          reason: 'billing_address_missing',
-          action: 'update_billing_address',
-        },
-      },
-    ] as const)(
-      'reports the $reported.reason notice and its fix without amounts',
-      async ({ skippedReload, action, reported }) => {
-        arrange({ isCloud: true, skippedReload, linkPerDestination: true })
-        const link = within(
-          screen.getByTestId('billing-banner-autoTopUpSkipped'),
-        ).getByRole('link', { name: action })
-        link.addEventListener('click', (event) => event.preventDefault())
+        linkPerDestination: true,
+      })
+      const link = within(
+        screen.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).getByRole('link', { name: 'Change monthly limit' })
+      link.addEventListener('click', (event) => event.preventDefault())
 
-        await userEvent.click(link)
+      await userEvent.click(link)
 
-        expect(
-          telemetry.trackAutoTopUpSkipShown,
-        ).toHaveBeenCalledExactlyOnceWith({ reason: reported.reason })
-        expect(
-          telemetry.trackAutoTopUpSkipRecoveryClicked,
-        ).toHaveBeenCalledExactlyOnceWith(reported)
-      },
-    )
+      expect(telemetry.trackAutoTopUpSkipShown).toHaveBeenCalledExactlyOnceWith(
+        { reason: 'monthly_limit' },
+      )
+      expect(
+        telemetry.trackAutoTopUpSkipRecoveryClicked,
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'monthly_limit',
+        action: 'change_monthly_limit',
+      })
+    })
 
     it('reports a skipped reload once however often billing re-reads it', async () => {
       const { skippedReload } = arrange({

@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
 import type { AgentMessage } from '@comfyorg/ingest-types'
-
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'

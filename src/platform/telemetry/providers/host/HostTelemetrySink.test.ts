@@ -1,5 +1,3 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { ComfyDesktop2TelemetryBridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -8,6 +6,7 @@ import type {
   RunOnCloudTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   HostTelemetrySink,
@@ -369,8 +368,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_PANEL_OPENED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentPanelOpened({ source: 'topbar_button' }),
-      properties: { source: 'topbar_button' },
+        sink.trackAgentPanelOpened({
+          source: 'topbar_button',
+          auth_state: 'signed_out',
+        }),
+      properties: { source: 'topbar_button', auth_state: 'signed_out' },
     },
     {
       name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,

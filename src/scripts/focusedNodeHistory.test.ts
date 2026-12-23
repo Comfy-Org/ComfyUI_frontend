@@ -1,8 +1,7 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 

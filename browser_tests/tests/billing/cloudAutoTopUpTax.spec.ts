@@ -1,9 +1,7 @@
-import { expect } from '@playwright/test'
 import type {
   AutoReloadSettings,
   SkippedAutoReload,
 } from '@comfyorg/ingest-types'
-
 import { cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -14,19 +12,30 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import {
+  openedUrls,
+  recordOpenedUrl,
+} from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
 
 const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
+
+const COMBINED_ADDRESS_BODY =
+  'We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.'
+
+const PROFILE_SESSION_URL = 'https://billing.stripe.com/p/session/e2e'
 
 const AUTO_TOP_UP_ON: AutoReloadSettings = {
   ...AUTO_TOP_UP_OFF,
   configured: true,
   enabled: true,
   status: 'on',
-  threshold_credits: 2110,
-  reload_amount_cents: 1000,
-  reload_credits: 2110,
-  monthly_budget_cents: 5000,
-  spent_this_cycle_cents: 2828,
+  threshold_credits: 1000,
+  target_credits: 4220,
+  reload_amount_cents: 1527,
+  reload_credits: 3220,
+  monthly_budget_cents: 20000,
+  spent_this_cycle_cents: 17828,
   cycle_resets_at: '2027-01-28T00:00:00Z',
 }
 
@@ -52,12 +61,14 @@ const test = cloudAppFixture.extend<{
   taxNoticeEnabled: boolean
   lastSkippedReload: SkippedAutoReload | null
   addressStatus: 'correction_required' | 'not_required' | null
+  autoReloadSettings: AutoReloadSettings
   autoReloadAnswers: AutoReloadAnswer[]
   billing: CloudWorkspaceMockHelper
 }>({
   taxNoticeEnabled: [true, { option: true }],
   lastSkippedReload: [null, { option: true }],
   addressStatus: ['correction_required', { option: true }],
+  autoReloadSettings: [AUTO_TOP_UP_ON, { option: true }],
   autoReloadAnswers: [['settings'], { option: true }],
   billing: async (
     {
@@ -65,6 +76,7 @@ const test = cloudAppFixture.extend<{
       taxNoticeEnabled,
       lastSkippedReload,
       addressStatus,
+      autoReloadSettings,
       autoReloadAnswers,
     },
     use,
@@ -114,7 +126,7 @@ const test = cloudAppFixture.extend<{
         })
       return route.fulfill(
         jsonRoute({
-          ...AUTO_TOP_UP_ON,
+          ...autoReloadSettings,
           monthly_limit_includes_tax: true,
           last_skipped_reload: lastSkippedReload,
         }),
@@ -178,32 +190,46 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       await expect(
         banner.getByRole('link', { name: 'Change monthly limit' }),
       ).toHaveAttribute('href', /\/profile\/billing/)
+      await expect(
+        content.getByTestId('billing-banner-billingAddress'),
+      ).toContainText(
+        'We need a valid billing address to calculate tax on your next invoice.',
+      )
+      await billing.expectAutoTopUpUsage(
+        'On',
+        'Monthly limit: $178.28 of $200 used',
+      )
     })
   })
 
   test.describe('after a reload skipped for a missing address', () => {
     test.use({ lastSkippedReload: SKIPPED_NO_ADDRESS })
 
-    test('links to Cloud Billing for the workspace while its address editor is offered', async ({
+    test('asks for the address once, explains the skip and opens Stripe from the same button', async ({
       billing,
       page,
     }) => {
-      const content = await billing.openPlanAndCreditsSettings('Billing')
-      const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
-      const cloudBilling = new URL('/', page.url())
-      cloudBilling.searchParams.set('settings', 'plan-credits')
-      cloudBilling.searchParams.set('workspace', TEAM_WORKSPACE.id)
-
-      await expect(
-        content.getByTestId('billing-banner-billingAddress'),
-      ).toBeVisible()
-      await expect(banner).toContainText(
-        'Auto top-up needs your billing address',
+      await recordOpenedUrl(page)
+      await page.route('**/api/billing/billing-profile-session', (route) =>
+        route.fulfill(jsonRoute({ url: PROFILE_SESSION_URL })),
       )
-      await expect(banner).not.toContainText('monthly limit')
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const banner = content.getByTestId('billing-banner-billingAddress')
+
+      await expect(banner).toContainText('Update your billing address')
+      await expect(banner).toContainText(COMBINED_ADDRESS_BODY)
       await expect(
-        banner.getByRole('link', { name: 'Update billing address' }),
-      ).toHaveAttribute('href', cloudBilling.href)
+        content.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveCount(0)
+      await expect(
+        content.getByText('Update billing address', { exact: true }),
+      ).toHaveCount(1)
+
+      await banner
+        .getByRole('button', { name: 'Update billing address' })
+        .click()
+
+      await expect.poll(() => openedUrls(page)).toEqual([PROFILE_SESSION_URL])
     })
 
     for (const { name, addressStatus } of [
@@ -236,20 +262,17 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
   test.describe('after a missing-address skip that offers no fix', () => {
     test.use({ lastSkippedReload: { ...SKIPPED_NO_ADDRESS, action: null } })
 
-    test('explains the skip without a link while the address banner offers its own fix', async ({
+    test('still combines the skip with the address banner that offers its own fix', async ({
       billing,
     }) => {
       const content = await billing.openPlanAndCreditsSettings('Billing')
-      const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
 
       await expect(
         content.getByTestId('billing-banner-billingAddress'),
-      ).toBeVisible()
-      await expect(banner).toContainText(
-        'Auto top-up needs your billing address',
-      )
-      await expect(banner.getByRole('link')).toHaveCount(0)
-      await expect(banner.getByRole('button')).toHaveCount(0)
+      ).toContainText(COMBINED_ADDRESS_BODY)
+      await expect(
+        content.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveCount(0)
     })
   })
 
@@ -293,7 +316,18 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
   })
 
   test.describe('on a 390 px screen', () => {
-    test.use({ lastSkippedReload: SKIPPED_OVER_LIMIT })
+    test.use({
+      lastSkippedReload: SKIPPED_OVER_LIMIT,
+      autoReloadSettings: {
+        ...AUTO_TOP_UP_ON,
+        status: 'paused_by_budget',
+        paused_by_budget: true,
+        paused_by_budget_remainder: true,
+        target_credits: 5219,
+        reload_amount_cents: 2000,
+        reload_credits: 4219,
+      },
+    })
 
     test('stacks the fix full width and Manage under the card text', async ({
       billing,
@@ -307,6 +341,10 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       const heading = card.getByRole('heading')
       const manage = card.getByRole('link', { name: 'Manage' })
 
+      await billing.expectAutoTopUpUsage(
+        'Limit reached',
+        'Monthly limit: $178.28 of $200.00 used',
+      )
       await expect(fix).toBeVisible()
       await expect(manage).toBeVisible()
       const [fixBox, bannerBox, headingBox, manageBox] = await Promise.all(

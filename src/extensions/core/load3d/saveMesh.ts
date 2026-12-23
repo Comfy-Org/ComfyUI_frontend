@@ -1,3 +1,8 @@
+import type {
+  NodeExecutionOutput,
+  NodeOutputWith,
+  ResultItem,
+} from '@comfyorg/api-client/executionTypes'
 import { nextTick } from 'vue'
 
 import {
@@ -8,18 +13,14 @@ import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHe
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import type {
-  NodeExecutionOutput,
-  NodeOutputWith,
-  ResultItem,
-} from '@comfyorg/api-client/executionTypes'
 import type { ComfyExtension } from '@/types/comfy'
 
 type SaveMeshOutput = NodeOutputWith<{
   '3d'?: ResultItem[]
 }>
-import { useApp } from '@/scripts/appInstance'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
+import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 function applySaveGLBOutput(node: LGraphNode, fileInfo: ResultItem): void {

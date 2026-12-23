@@ -1,5 +1,3 @@
-import { computed, effectScope, readonly, ref, watch } from 'vue'
-
 import type {
   BillingPlansResponse,
   Plan,
@@ -11,13 +9,15 @@ import type {
 } from '@comfyorg/ingest-types'
 import { zSubscriptionPaymentRecovery } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed, effectScope, readonly, ref, watch } from 'vue'
+
+import { t } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { t } from '@/i18n'
 
 const plans = ref<Plan[]>([])
 const currentPlanSlug = ref<string | null>(null)

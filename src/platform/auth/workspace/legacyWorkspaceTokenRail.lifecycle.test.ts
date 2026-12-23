@@ -1,5 +1,5 @@
-import { ref, shallowRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, shallowRef } from 'vue'
 
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import type { LegacyWorkspaceTokenRailDeps } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
@@ -29,6 +29,8 @@ const workspace: WorkspaceIdentity = {
 }
 
 const expiresInMs = 3600 * 1000
+const sixtyDaysMs = 60 * 24 * 60 * 60 * 1000
+const longestTimerDelayMs = 2_147_483_647
 const recoveryCooldownMs = 5000
 const retryBackoffTotalMs = 1000 + 2000 + 4000
 
@@ -256,6 +258,47 @@ describe('restoring a session', () => {
     expect(deps.switchWorkspace).toHaveBeenCalledExactlyOnceWith(
       'workspace-123',
     )
+  })
+})
+
+describe('a token that expires beyond the longest timer delay', () => {
+  it('is not refreshed in a loop', async () => {
+    const { rail } = createRail()
+    const expires_at = new Date(Date.now() + sixtyDaysMs).toISOString()
+    vi.mocked(fetch).mockImplementation(async () =>
+      tokenResponse({ expires_at }),
+    )
+
+    await rail.switchLegacyWorkspace('workspace-123')
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetch).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(longestTimerDelayMs)
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the session until expiry once refresh retries are exhausted', async () => {
+    const { rail, deps } = createRail()
+    const expiresAt = Date.now() + sixtyDaysMs
+    vi.mocked(fetch)
+      .mockImplementation(async () => failedResponse(500))
+      .mockResolvedValueOnce(
+        tokenResponse({ expires_at: new Date(expiresAt).toISOString() }),
+      )
+    await rail.switchLegacyWorkspace('workspace-123')
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(expiresAt - Date.now() - 1)
+    await refreshing
+
+    expect(deps.endWorkspaceSession).not.toHaveBeenCalled()
+    expect(rail.getWorkspaceToken()).toBe('token-workspace-123')
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
   })
 })
 

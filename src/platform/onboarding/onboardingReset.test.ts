@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   isFirstRunReplayRequested,
   isSurveyReplayRequested,
 } from '@/platform/onboarding/onboardingReplay'
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { resetOnboardingState } from './onboardingReset'
 import { TOUR_SEEN_SETTING } from './onboardingTours'

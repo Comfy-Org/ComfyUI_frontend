@@ -41,16 +41,16 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useIntersectionObserver } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
-import StartScreenResultRow from './StartScreenResultRow.vue'
 import { templateResultDetailParts } from './search/resultDetails'
 import { useRemainingDownload } from './search/useRemainingDownload'
+import StartScreenResultRow from './StartScreenResultRow.vue'
 
 const {
   template,

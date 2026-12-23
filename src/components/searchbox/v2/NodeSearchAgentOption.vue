@@ -18,7 +18,6 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-
 import { computed } from 'vue'
 
 import {

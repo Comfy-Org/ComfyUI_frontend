@@ -1,5 +1,15 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import {
+  graphScopeOf,
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial, fromAny } from '@total-typescript/shoehorn'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   assert,
   beforeEach,
@@ -10,37 +20,28 @@ import {
   vi,
 } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { st, t } from '@/i18n'
-import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import {
   canTransferReplacementOwnership,
   transferReplacementOwnership,
 } from '@/core/graph/nodeShell/nodeShellState'
+import { st, t } from '@/i18n'
+import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { outputKeys, useOutputNameStore } from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import {
-  graphScopeOf,
-  toOwningGraphId,
-  toRootGraphId,
-} from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import type { UUID } from '@/utils/uuid'
+
 import type { MissingNodeType, NodeReplacement } from './types'
 
 vi.mock(import('@/lib/litegraph/src/litegraph'), { spy: true })
@@ -57,10 +58,11 @@ vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
 
-import { app } from '@/scripts/app'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useNodeReplacementStore } from './nodeReplacementStore'
+import { app } from '@/scripts/app'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
+
+import { useNodeReplacementStore } from './nodeReplacementStore'
 import { useNodeReplacement } from './useNodeReplacement'
 
 beforeEach(() => {
@@ -1089,6 +1091,42 @@ describe('useNodeReplacement', () => {
       expect(graph._nodes[0].widgets?.map((widget) => widget.value)).toEqual([
         1.5,
       ])
+    })
+
+    it('restores and notifies the value widgets of a swap, not its buttons', () => {
+      const placeholder = createPlaceholderNode(1, 'OldGradient')
+      placeholder.last_serialization!.widgets_values = [1.5, 'stale']
+      const graph = createMockGraph([placeholder])
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode(
+        [],
+        [],
+        [
+          { name: 'scale', value: 1 },
+          { name: '+', value: undefined },
+        ],
+      )
+      const [scale, button] = newNode.widgets!
+      scale.callback = vi.fn()
+      button.type = 'button'
+      button.callback = vi.fn()
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldGradient', {
+          new_node_id: 'NewGradient',
+          old_node_id: 'OldGradient',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect([scale.value, button.value]).toEqual([1.5, undefined])
+      expect(scale.callback).toHaveBeenCalledWith(1.5)
+      expect(button.callback).not.toHaveBeenCalled()
     })
 
     it('lets the later mapping win when two mappings target one widget', () => {

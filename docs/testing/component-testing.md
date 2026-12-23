@@ -13,10 +13,9 @@ Pass props, attributes, and slots to `render`. Query the rendered component by
 its accessible role and name.
 
 ```typescript
+import Button from '@comfyorg/design-system/button/Button'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 describe('Button', () => {
   it('renders its label and disabled state', () => {
@@ -39,8 +38,8 @@ Create a `userEvent` instance in each interactive test. Pass event listeners
 through `attrs` or `props`, then assert the behavior visible to the caller.
 
 ```typescript
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import Switch from '@/components/ui/switch/Switch.vue'

@@ -1,13 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 import { registerTestWidget } from './widgetTestUtils'
@@ -1037,6 +1037,20 @@ describe('WidgetSelectDefault', () => {
       await user.keyboard('{ArrowDown}{Enter}')
 
       expect(onUpdate).toHaveBeenCalledWith('alpine')
+    })
+
+    it('wraps arrow navigation between the first and last options', async () => {
+      const { user } = renderComponent(
+        createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
+        'alpha',
+      )
+
+      await openDropdown(user)
+      await expectHighlightedOption('alpha')
+      await user.keyboard('{ArrowUp}')
+      await expectHighlightedOption('echo')
+      await user.keyboard('{ArrowDown}')
+      await expectHighlightedOption('alpha')
     })
 
     it('does not emit a blank value when Escape closes the dropdown', async () => {

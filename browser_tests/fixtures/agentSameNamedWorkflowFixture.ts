@@ -4,11 +4,6 @@ import type {
   AgentTurnAccepted,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   agentTest,
   BLANK_WORKFLOW,
@@ -26,6 +21,10 @@ import {
   CLOUD_WORKFLOW_PAGE_SIZE,
 } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const NAME = 'Portrait Study'
 const TAB_WORKFLOW = '5b8e2f14-7c3a-4d9e-a061-2f4b8c7d9e35'

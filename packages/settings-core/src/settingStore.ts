@@ -1,15 +1,15 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
+import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { retry } from 'es-toolkit'
 import { cloneDeep } from 'es-toolkit/compat'
-import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { compare, valid } from 'semver'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { CANVAS_NAVIGATION_PRESETS } from './canvasNavigation'
 import type { SettingParams, Settings } from './types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
 
 export const getSettingInfo = (setting: SettingParams) => {
   const parts = setting.category || setting.id.split('.')
@@ -399,6 +399,20 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
+   * Set multiple setting values without awaiting the save; failures are
+   * reported like {@link setInBackground}.
+   */
+  function setManyInBackground(settings: Partial<Settings>): void {
+    setMany(settings).catch((error: unknown) => {
+      if (isSessionEnded(error)) return
+      reportBackgroundWriteFailure(
+        Object.keys(settings)[0] as keyof Settings,
+        error,
+      )
+    })
+  }
+
+  /**
    * Get a setting value.
    * @param key - The key of the setting to get.
    * @returns The value of the setting.
@@ -587,6 +601,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     setInBackground,
     setWithOutcome,
     setMany,
+    setManyInBackground,
     get,
     exists,
     getDefaultValue,

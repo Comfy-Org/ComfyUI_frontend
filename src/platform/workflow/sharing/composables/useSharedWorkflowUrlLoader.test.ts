@@ -1,32 +1,33 @@
-import { useDialogStore } from '@/stores/dialogStore'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { computed, createApp, defineComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-
-import { i18n } from '@/i18n'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
-import {
-  isSignedOutPreview,
-  opensAsAppForGuest,
-  rememberGuestShareFiles,
-  takeGuestReturn,
-} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import {
   markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph,
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import {
+  isSignedOutPreview,
+  opensAsAppForGuest,
+  rememberGuestShareFiles,
+  signedOutPreviewShareId,
+  takeGuestReturn,
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   capturePreservedQuery: vi.fn(),
@@ -638,6 +639,30 @@ describe('useSharedWorkflowUrlLoader', () => {
       setRouteQuery({ share: 'share-id-1' })
     })
 
+    it.for([
+      { reason: 'unlisted', payload: makePayload({ listed: false }) },
+      {
+        reason: 'different',
+        payload: makePayload({ shareId: 'another-share' }),
+      },
+    ])(
+      'requires confirmation for a $reason share after signup',
+      async ({ payload }) => {
+        vi.mocked(
+          useWorkflowShareService().getSharedWorkflow,
+        ).mockResolvedValue(payload)
+        mockShowLayoutDialog.mockImplementation(() => resolveDialogWithCancel())
+        const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+        await expect(loadSharedWorkflowFromUrl()).resolves.toBe('cancelled')
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(
+          useWorkflowShareService().importPublishedAssets,
+        ).not.toHaveBeenCalled()
+        expect(mockLoadGraphData).not.toHaveBeenCalled()
+      },
+    )
+
     it('copies the share and opens it with no dialog', async () => {
       vi.mocked(opensAsAppForGuest).mockReturnValue(true)
       mockLoadGraphData.mockResolvedValue(true)
@@ -678,6 +703,35 @@ describe('useSharedWorkflowUrlLoader', () => {
     beforeEach(() => {
       vi.mocked(isSignedOutPreview).mockReturnValue(true)
       setRouteQuery({ share: 'share-id-1', preview: '1' })
+    })
+
+    it('loads the admitted share after the editor clears the query', async () => {
+      setRouteQuery({})
+      vi.mocked(signedOutPreviewShareId).mockReturnValueOnce('share-id-1')
+      const readShare = vi.mocked(useWorkflowShareService().getSharedWorkflow)
+      readShare.mockResolvedValue(makePayload())
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+      await expect(loadSharedWorkflowFromUrl()).resolves.toBe('loaded')
+      expect(readShare).toHaveBeenCalledExactlyOnceWith('share-id-1')
+      expect(mockLoadGraphData).toHaveBeenCalledOnce()
+    })
+
+    it('offers retry and keeps the share URL when the editor rejects the graph', async () => {
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        makePayload(),
+      )
+      mockLoadGraphData.mockResolvedValueOnce(false)
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+
+      await expect(loadSharedWorkflowFromUrl()).resolves.toBe('failed')
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Failed to load shared workflow',
+        action: { label: 'Retry', onClick: expect.any(Function) },
+      })
+      expect(useRouter().replace).not.toHaveBeenCalled()
+      expect(markSharedGraphLoaded).not.toHaveBeenCalled()
     })
 
     it('keeps the share link in the address so a refresh opens it again', async () => {
@@ -785,6 +839,33 @@ describe('useSharedWorkflowUrlLoader', () => {
       ).toBeLessThan(mockLoadGraphData.mock.invocationCallOrder[0])
     })
 
+    it('reports an incomplete workflow read as a RUM warning only', async () => {
+      const error = new SharedWorkflowLoadError(
+        null,
+        'Failed to load shared workflow: network error',
+      )
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockRejectedValue(
+        error,
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      const loaded = await loadSharedWorkflowFromUrl()
+
+      expect(loaded).toBe('cancelled')
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        error,
+        expect.objectContaining({
+          errorType: 'error_loading_signed_out_shared_workflow',
+          level: 'warning',
+          sentryMode: 'never',
+        }),
+      )
+      expect(useToast().error).toHaveBeenCalledWith('Error', {
+        description: 'Failed to load shared workflow',
+        action: { label: 'Retry', onClick: expect.any(Function) },
+      })
+    })
+
     it('reports a failed workflow read once', async () => {
       const error = new Error('share read failed')
       vi.mocked(useWorkflowShareService().getSharedWorkflow).mockRejectedValue(
@@ -803,7 +884,9 @@ describe('useSharedWorkflowUrlLoader', () => {
       )
       expect(useToast().error).toHaveBeenCalledWith('Error', {
         description: 'Failed to load shared workflow',
+        action: { label: 'Retry', onClick: expect.any(Function) },
       })
+      expect(useRouter().replace).not.toHaveBeenCalled()
       expect(markSharedGraphLoaded).not.toHaveBeenCalled()
     })
 

@@ -1,17 +1,21 @@
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { clipspace } from '@/scripts/clipspace'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import { isImageNode } from '@/utils/litegraphUtil'
+import { isOutputNode } from '@/utils/nodeFilterUtil'
 
 import type { MenuOption } from './menuOption'
 
@@ -49,6 +53,7 @@ async function pasteClipboardImageToNode(node: LGraphNode): Promise<void> {
 
 export function useImageMenuOptions() {
   const { t } = useI18n()
+  const { flags } = useFeatureFlags()
   const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
   const nodeOutputStore = useNodeOutputStore()
   const settingStore = useSettingStore()
@@ -192,8 +197,21 @@ export function useImageMenuOptions() {
         }
   }
 
+  const getHowItWasMadeOption = (node: LGraphNode): MenuOption | undefined => {
+    if (!flags.lineagePanelEnabled || !isOutputNode(node)) return
+    const assetId = shownOutputAssetId(node)
+    if (!assetId) return
+    return {
+      id: 'howItWasMade',
+      label: t('contextMenu.How it was made'),
+      icon: 'icon-[lucide--history]',
+      action: () => useNodeOutputDetailsStore().open(assetId),
+    }
+  }
+
   return {
     getImageMenuOptions,
+    getHowItWasMadeOption,
     getPreviewResolutionOption,
   }
 }

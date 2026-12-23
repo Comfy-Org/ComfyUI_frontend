@@ -1,7 +1,6 @@
-import type { Asset } from '@comfyorg/ingest-types'
-
-import { STABLE_LORA } from '@e2e/fixtures/data/assetFixtures'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { Asset } from '@comfyorg/ingest-types'
+import { STABLE_LORA } from '@e2e/fixtures/data/assetFixtures'
 
 export const NATIVE_LORA_ASSETS: (Asset & Pick<AssetItem, 'loader_path'>)[] = [
   'A',

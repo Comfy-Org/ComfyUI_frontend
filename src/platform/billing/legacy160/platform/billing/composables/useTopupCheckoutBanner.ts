@@ -1,4 +1,5 @@
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   useAsyncState,
   useDocumentVisibility,
@@ -7,8 +8,8 @@ import {
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import {
   selectTopupCheckoutBanner,
   topupCheckoutBannerKey,
@@ -27,41 +28,31 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   const workspaceStore = useWorkspaceIdentity()
   const workspaceScope = () =>
     `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}`
-  const reportedSessions = new Set<string>()
-  let listFailureOpen = false
+  const reportedFailures = new Set<string>()
   let refreshQueued = false
 
   function reportCheckoutReadFailure(error: unknown, key: string) {
-    if (key === 'list') {
-      if (listFailureOpen) return
-      listFailureOpen = true
-    } else if (reportedSessions.has(key)) {
-      return
-    } else {
-      reportedSessions.add(key)
-    }
+    const routing = transientReadReporting(error)
+    const budgetKey = `${key}:${routing.sentryMode ?? 'sentry'}`
+    if (reportedFailures.has(budgetKey)) return
+    reportedFailures.add(budgetKey)
     reportError(error, {
       errorType: 'topup_checkout_read_failed',
       surface: 'billing',
+      ...routing,
     })
   }
 
   async function readTopupCheckouts(): Promise<TopupCheckoutSnapshot> {
     const launchedScope = workspaceScope()
-    let listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>
-    try {
-      listed = await billingApi.listTopupCheckouts()
-      listFailureOpen = false
-    } catch (error) {
-      reportCheckoutReadFailure(error, 'list')
-      throw error
-    }
-    const { checkouts } = listed
+    const { checkouts } = await billingApi.listTopupCheckouts()
     const reads = await Promise.allSettled(
       checkouts.map(({ session_id }) =>
         billingApi.getTopupCheckout(session_id),
       ),
     )
+    reportedFailures.delete('list:sentry')
+    reportedFailures.delete('list:never')
     if (workspaceScope() !== launchedScope) return read.state.value
     const lastKnown = new Map(
       read.state.value.checkouts.map((known) => [known.session_id, known]),
@@ -82,6 +73,7 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
     resetOnExecute: false,
+    onError: (error) => reportCheckoutReadFailure(error, 'list'),
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 

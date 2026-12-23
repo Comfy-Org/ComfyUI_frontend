@@ -1,31 +1,29 @@
-import { expect } from '@playwright/test'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
-
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_NODE_IDS,
   emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = '3601a000-0000-4000-8000-000000000001'
 const THREAD_ID = '3601a000-0000-4000-8000-000000000002'
@@ -142,7 +140,7 @@ function valuesFrom(
 }
 
 export function draftValues(
-  post: AgentPostMessageRequest,
+  post: ParsedAgentPostMessageRequest,
 ): HandSetValues | null {
   const content: unknown = post.draft?.content
   if (typeof content !== 'object' || content === null) return null
@@ -166,7 +164,7 @@ class AgentHandSetWidgetsScenario {
     request: APIRequestContext,
     private readonly host: HostDoc,
     public readonly hostSocket: AgentFollowerHostSocket,
-    private readonly posts: AgentPostMessageRequest[],
+    private readonly posts: ParsedAgentPostMessageRequest[],
   ) {
     this.comfyPage = new ComfyPage(page, request)
     this.panel = new AgentPanel(page)
@@ -230,7 +228,7 @@ class AgentHandSetWidgetsScenario {
     this.hostSocket.resumeSubscribe(WORKFLOW_ID)
   }
 
-  async askQuestion(): Promise<AgentPostMessageRequest> {
+  async askQuestion(): Promise<ParsedAgentPostMessageRequest> {
     const accepted = this.page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -275,7 +273,7 @@ export const agentHandSetWidgetsTest =
         host,
         'apply',
       )
-      const posts: AgentPostMessageRequest[] = []
+      const posts: ParsedAgentPostMessageRequest[] = []
 
       await page.route('**/api/object_info', (route) =>
         route.fulfill(jsonRoute(nodeDefs)),

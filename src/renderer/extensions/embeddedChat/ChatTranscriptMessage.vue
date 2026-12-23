@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { api } from '@/scripts/api'
 
 import type { ChatMedia } from './chatSchema'

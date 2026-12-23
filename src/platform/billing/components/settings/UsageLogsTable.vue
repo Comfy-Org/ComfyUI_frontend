@@ -39,11 +39,20 @@
             <TableCell>
               <div
                 v-if="event.event_type === EventType.CREDIT_ADDED"
-                class="font-semibold text-success"
+                class="flex flex-col gap-1"
               >
-                {{ $t('credits.added') }} ${{
-                  customerEventService.formatAmount(eventAmount(event))
-                }}
+                <div class="font-semibold text-success">
+                  {{ $t('credits.added') }} ${{
+                    customerEventService.formatAmount(addedCents(event))
+                  }}
+                </div>
+                <div
+                  v-for="line in grantSplitLines(event)"
+                  :key="line"
+                  class="text-muted-foreground"
+                >
+                  {{ line }}
+                </div>
               </div>
               <div v-else-if="event.event_type === EventType.ACCOUNT_CREATED">
                 {{ $t('credits.accountInitialized') }}
@@ -93,32 +102,35 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
-import AppPagination from '@/components/common/AppPagination.vue'
-import AppSpinner from '@/components/common/AppSpinner.vue'
 import Table from '@comfyorg/design-system/table/Table'
 import TableBody from '@comfyorg/design-system/table/TableBody'
 import TableCell from '@comfyorg/design-system/table/TableCell'
 import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
-import { toFiniteNumber } from '@/platform/billing/api/customerEventParams'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import AppPagination from '@/components/common/AppPagination.vue'
+import AppSpinner from '@/components/common/AppSpinner.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  grantUsageSplit,
+  toFiniteNumber,
+} from '@/platform/billing/api/customerEventParams'
 import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 import {
   EventType,
   useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
+import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
@@ -156,8 +168,21 @@ function memberLabel(event: ActivityEvent) {
   return event.member_former ? t('credits.formerMember', { name }) : name
 }
 
-function eventAmount(event: AuditLog) {
-  return toFiniteNumber(event.params?.amount)
+function addedCents(event: AuditLog) {
+  return toFiniteNumber(event.params?.granted_cents ?? event.params?.amount)
+}
+
+function grantSplitLines(event: AuditLog) {
+  const split = grantUsageSplit(event.params)
+  if (!split) return []
+  return [
+    t('credits.coveredEarlierUsage', {
+      amount: customerEventService.formatAmount(split.appliedCents),
+    }),
+    t('credits.becameAvailable', {
+      amount: customerEventService.formatAmount(split.availableCents),
+    }),
+  ]
 }
 
 // A billing-route flip can overlap two loads against different backends; only

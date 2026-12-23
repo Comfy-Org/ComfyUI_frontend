@@ -92,11 +92,11 @@ import UploadModelUrlInput from '@/platform/assets/components/UploadModelUrlInpu
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
 import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
+import { useUploadModelWizard } from '@/platform/assets/composables/useUploadModelWizard'
 import type {
   UploadModelDialogContext,
   UploadModelSuccess,
 } from '@/platform/assets/types/modelImport'
-import { useUploadModelWizard } from '@/platform/assets/composables/useUploadModelWizard'
 import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDialogStore } from '@/stores/dialogStore'
 

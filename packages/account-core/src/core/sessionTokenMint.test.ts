@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeWebSessionUser } from '#/testing'
+
 import { COMFY_CLIENT, createRequestAuthorizer } from './requestAuth'
 import type { WebSession, WebSessionErrorCode } from './sessionContracts'
 import type { SessionTokenResult } from './sessionTokenMint'

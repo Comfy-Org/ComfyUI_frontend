@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 for (const location of ['left', 'right'] as const) {
   test.describe(`${location} sidebar dividers`, () => {
@@ -23,7 +22,7 @@ for (const location of ['left', 'right'] as const) {
         }),
       ).toBeVisible()
 
-      const dividerColor = await comfyPage.menu.topbar.workflowTabs.evaluate(
+      const dividerColor = await comfyPage.menu.topbar.tabBarDivider.evaluate(
         (element) => getComputedStyle(element).borderBottomColor,
       )
       const gutter = comfyPage.page.locator(

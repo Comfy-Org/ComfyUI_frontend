@@ -1,53 +1,54 @@
-import { range, remove } from 'es-toolkit'
-import { shallowReactive } from 'vue'
-
-import { assert } from '@/base/assert'
-import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
-import { commonType } from '@/lib/litegraph/src/utils/type'
-import {
-  getWidgetIds,
-  resolveNodeRootGraphId,
-} from '@/lib/litegraph/src/utils/widget'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { ComboInputSpec, InputSpec } from '@comfyorg/object-info-parser'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import {
   zAutogrowOptions,
   zDynamicComboInputSpec,
   zMatchTypeOptions,
 } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { range, remove } from 'es-toolkit'
+import { shallowReactive } from 'vue'
+
+import { assert } from '@/base/assert'
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import {
   claimOutputNames,
   followOutputMoves,
   readOutputNames,
 } from '@/core/graph/namedOutputs/namedOutputs'
-import { useApp } from '@/scripts/appInstance'
-import type { ComfyApp } from '@/types/comfy'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/LLink'
 import {
   captureInputLayout,
   inputLink,
   replaceNodeInputs,
 } from '@/lib/litegraph/src/node/slotLinks'
 import type { InputLayoutSnapshot } from '@/lib/litegraph/src/node/slotLinks'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+import { commonType } from '@/lib/litegraph/src/utils/type'
+import {
+  getWidgetIds,
+  resolveNodeRootGraphId,
+} from '@/lib/litegraph/src/utils/widget'
+import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { dynamicGroupWidget } from './dynamicGroupWidget'
+import type { ComfyApp } from '@/types/comfy'
 import { findLastIndex } from '@/utils/arrayUtil'
-import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+
+import { dynamicGroupWidget } from './dynamicGroupWidget'
 
 type MatchTypeNode = LGraphNode &
   Pick<Required<LGraphNode>, 'onConnectionsChange'> & {
@@ -489,20 +490,25 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      groupInputs.forEach((input, idx) => {
-        const otherConnected = [
+      const inputTypes = groupInputs.map((input, idx) =>
+        commonType(
           ...connectedTypes.slice(0, idx),
           ...connectedTypes.slice(idx + 1),
-        ]
-        const combinedType = commonType(
-          ...otherConnected,
           matchGroup[input.name],
-        )
-        if (!combinedType) throw new Error('invalid connection')
-        input.type = combinedType
-      })
+        ),
+      )
       const outputType = commonType(...connectedTypes)
-      if (!outputType) throw new Error('invalid connection')
+      if (!outputType || inputTypes.some((type) => !type)) {
+        console.warn(
+          `[matchType] group "${matchKey}" on node ${this.id} links incompatible types; leaving its types unchanged.`,
+          connectedTypes,
+        )
+        return
+      }
+      groupInputs.forEach((input, idx) => {
+        const type = inputTypes[idx]
+        if (type) input.type = type
+      })
       this.outputs.forEach((_output, idx) => {
         if (!(outputGroups?.[idx] == matchKey)) return
         changeOutputType(this, idx, outputType)

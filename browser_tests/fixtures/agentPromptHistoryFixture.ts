@@ -1,24 +1,23 @@
-import { mergeTests } from '@playwright/test'
 import type {
   AgentCancelAccepted,
   AgentMessage,
-  AgentPostMessageRequest,
   AgentThreadListResponse,
   AgentTurnAccepted,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentTest } from '@e2e/fixtures/agentPanelFixture'
+import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 import type {
   AgentWsEvent,
   PersistedThinkingEntry,
   PersistedToolCallSummary,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const base = mergeTests(agentTest, workflowSelectionTest, webSocketFixture)
 
@@ -40,7 +39,7 @@ export const promptHistoryTest = base.extend<{
   serverTurnIds: 'collapsed' | 'distinct'
   agentPanel: AgentPanel
   promptHistory: {
-    requests: AgentPostMessageRequest[]
+    requests: ParsedAgentPostMessageRequest[]
     historyReads: () => number
     historyRequestThreadIds: string[]
     completeLatestTurn: (content: MockAgentMessageContent) => void
@@ -61,7 +60,7 @@ export const promptHistoryTest = base.extend<{
     use,
   ) => {
     void workflowSelection
-    const requests: AgentPostMessageRequest[] = []
+    const requests: ParsedAgentPostMessageRequest[] = []
     const messages: MockAgentMessage[] = []
     const historyRequestThreadIds: string[] = []
     let threadId = ''

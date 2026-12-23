@@ -3,16 +3,6 @@ import type {
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
-import type { CaptureResult, PostHog } from 'posthog-js'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ref } from 'vue'
-import { computed, nextTick, ref } from 'vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
 import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
@@ -22,6 +12,15 @@ import type {
   RunOnCloudTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import type { CaptureResult, PostHog } from 'posthog-js'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const hoisted = vi.hoisted(() => {
   const mockCapture = vi.fn()
@@ -651,6 +650,31 @@ describe('PostHogTelemetryProvider', () => {
         { method: 'google', share_id: 'share-1' },
       )
     })
+
+    it.for(['cloud', 'hub'])(
+      'links the %s signup assignment to the account on auth completion',
+      async (arm) => {
+        const assignment = {
+          pilot_id: 'seedance',
+          pilot_assignment_id: '9c40b0a2-4054-49e4-8cae-83015af32d12',
+          pilot_arm: arm,
+          pilot_device: 'Mobile',
+          pilot_qa: '1',
+        }
+        setLocation(
+          `cloud/signup?${new URLSearchParams(assignment)}&extra=ignored`,
+        )
+        const provider = createProvider()
+        await vi.dynamicImportSettled()
+
+        provider.trackAuth({ method: 'email', user_id: 'new-user' })
+
+        expect(hoisted.mockCapture).toHaveBeenCalledWith(
+          TelemetryEvents.USER_AUTH_COMPLETED,
+          { method: 'email', user_id: 'new-user', ...assignment },
+        )
+      },
+    )
 
     it('captures the agent activation funnel events with metadata', async () => {
       const provider = createProvider()

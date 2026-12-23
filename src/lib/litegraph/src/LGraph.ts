@@ -1,9 +1,73 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import { toString } from 'es-toolkit/compat'
+import { Alignment, LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type {
+  LGraphTriggerAction,
+  LGraphTriggerEvent,
+  LGraphTriggerHandler,
+  LGraphTriggerParam,
+} from '@comfyorg/graph-model/graphTriggers'
+import { LGraphTriggerActions } from '@comfyorg/graph-model/graphTriggers'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type {
+  DefaultConnectionColors,
+  Dictionary,
+  LinkSegment,
+  MethodNames,
+  OptionalProps,
+  Positionable,
+} from '@comfyorg/graph-model/interfaces'
+import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
+import {
+  UNASSIGNED_NODE_ID,
+  parseNodeId,
+  toNodeId,
+} from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ExportedSubgraph,
+  ExposedWidget,
+  ISerialisedGraph,
+  ISerialisedNode,
+  RendererType,
+  Serializable,
+  SerialisableGraph,
+  SerialisableReroute,
+} from '@comfyorg/graph-model/serialisation'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  PanZoom as DragAndScaleState,
+  PointTuple as Point,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { sortBy } from 'es-toolkit'
+import { toString } from 'es-toolkit/compat'
 import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
+import {
+  adoptLegacyGetters,
+  inheritOutputName,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  attachNodeToStores,
+  detachAllNodesFromStores,
+  detachNodeFromStores,
+} from '@/core/graph/nodeShell/nodeShellLifecycle'
 import {
   GRAPH_SCHEMA_VERSION,
   serializeGraphDocument,
@@ -17,27 +81,17 @@ import type {
 } from '@/core/graph/serialization/graphSerializer'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import {
-  adoptLegacyGetters,
-  inheritOutputName,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { toSelectableKey } from '@/core/selection/selectionState'
-import {
   getAgreedLinkPresentation,
   transferLinkPresentation,
 } from '@/core/graph/transferLinkPresentation'
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { useSelectionStore } from '@/core/selection/selectionStore'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import {
-  attachNodeToStores,
-  detachAllNodesFromStores,
-  detachNodeFromStores,
-} from '@/core/graph/nodeShell/nodeShellLifecycle'
-import type { UUID } from '@/utils/uuid'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { createUuidv4 } from '@/utils/uuid'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import {
   attachGroupLayout,
   attachIoNodeLayout,
@@ -48,17 +102,16 @@ import {
   detachRerouteLayout,
   materializeRerouteLayout,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { useSelectionStore } from '@/core/selection/selectionStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import {
   retireMountedGraphSizes,
   retireMountedNodeSize,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useEntityIdStore } from '@/stores/entityIdStore'
+import { useExecutionOrderStore } from '@/stores/executionOrderStore'
+import { useGraphMetadataStore } from '@/stores/graphMetadataStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
-import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import {
@@ -67,12 +120,42 @@ import {
   useSubgraphInputNameStore,
 } from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+import { rekeyGraphId } from '@/stores/rekeyGraphId'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { forEachNode, visitGraphNodes } from '@/utils/graphTraversalUtil'
+import type { UUID } from '@/utils/uuid'
+import { createUuidv4 } from '@/utils/uuid'
+
+import { canvasClass } from './canvas/canvasClassAccess'
+import {
+  cloneConfiguredGraphData,
+  clearConfiguredGraphStores,
+  configureCreatedNodes,
+  createConfiguredNodes,
+  dropUnusedReroutes,
+  followRemintedLinkEndpoints,
+  observeSavedLastNodeId,
+  restoreFloatingLinks,
+  restoreGroups,
+  restoreLinks,
+  restoreReroutes,
+} from './configureGraphPhases'
+import type { ConfiguredGraphData } from './configureGraphPhases'
+import { idMintModeFor } from './docBoundGraphs'
+import type { GraphCanonicalField } from './extensionPersistence'
+import {
+  extensionConfigureView,
+  GRAPH_CANONICAL_FIELDS,
+  hydrateExtensionPayload,
+  isGraphCanonicalField,
+} from './extensionPersistence'
+import {
+  collectingSeveredLinks,
+  emitGraphIntent,
+  withGraphIntentSource,
+} from './graphIntents'
+import { graphNodeEvents } from './graphNodeEvents'
 import {
   collectReservedGroupIds,
   collectReservedLinkIds,
@@ -91,64 +174,17 @@ import {
   rerouteIdReservations,
 } from './idAllocation'
 import type { LGraphState, ReservedIdIndex } from './idAllocation'
-import { idMintModeFor } from './docBoundGraphs'
-import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
-import {
-  collectingSeveredLinks,
-  emitGraphIntent,
-  withGraphIntentSource,
-} from './graphIntents'
-import { inputHasLink, outputHasLinks, outputLinks } from './node/slotLinks'
-import { isOwnedPayload, ownPayload } from './ownedPayload'
-import {
-  cloneConfiguredGraphData,
-  clearConfiguredGraphStores,
-  configureCreatedNodes,
-  createConfiguredNodes,
-  dropUnusedReroutes,
-  followRemintedLinkEndpoints,
-  observeSavedLastNodeId,
-  restoreFloatingLinks,
-  restoreGroups,
-  restoreLinks,
-  restoreReroutes,
-} from './configureGraphPhases'
-import type { ConfiguredGraphData } from './configureGraphPhases'
-import { runtimeOptional } from './utils/type'
-import { normalizeWidgetsView } from './node/widgetsView'
-import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
-import { useEntityIdStore } from '@/stores/entityIdStore'
-import { useExecutionOrderStore } from '@/stores/executionOrderStore'
-import { useGraphMetadataStore } from '@/stores/graphMetadataStore'
-import { rekeyGraphId } from '@/stores/rekeyGraphId'
-import { toGroupId } from '@comfyorg/graph-model/groupId'
-import {
-  UNASSIGNED_NODE_ID,
-  parseNodeId,
-  toNodeId,
-} from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import { forEachNode, visitGraphNodes } from '@/utils/graphTraversalUtil'
-
+import { CustomEventTarget } from './infrastructure/CustomEventTarget'
+import { Rectangle } from './infrastructure/Rectangle'
+import { LGraphGroup } from './LGraphGroup'
+import type { LGraphNode } from './LGraphNode'
 import {
   discardDeferredRejections,
   normalizeConfiguredTopology,
   realignInputLinkSlots,
 } from './linkDeduplication'
-import {
-  beginNamedValuesShadowDiffLoad,
-  endNamedValuesShadowDiffLoad,
-} from './utils/namedValuesShadowDiffTelemetry'
-
-import type {
-  PanZoom as DragAndScaleState,
-  PointTuple as Point,
-} from '@comfyorg/shared-frontend-utils/geometry'
-
-import { canvasClass } from './canvas/canvasClassAccess'
-import { Rectangle } from './infrastructure/Rectangle'
-import { LGraphGroup } from './LGraphGroup'
-import type { LGraphNode } from './LGraphNode'
+import { LinkMap } from './LinkMap'
+import { LiteGraph } from './litegraphInstance'
 import {
   LLink,
   registerLinkTopology,
@@ -156,60 +192,38 @@ import {
   unregisterAllLinkTopologies,
   unregisterLinkTopology,
 } from './LLink'
-import { LinkMap } from './LinkMap'
-import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { MapProxyHandler } from './MapProxyHandler'
+import {
+  alignOutsideContainer,
+  alignToContainer,
+  createBounds,
+} from './measure'
+import { inputHasLink, outputHasLinks, outputLinks } from './node/slotLinks'
+import { normalizeWidgetsView } from './node/widgetsView'
+import { isOwnedPayload, ownPayload } from './ownedPayload'
 import {
   registerRerouteChain,
   Reroute,
   unregisterAllRerouteChains,
   unregisterRerouteChain,
 } from './Reroute'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { CustomEventTarget } from './infrastructure/CustomEventTarget'
-import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
-import { graphNodeEvents } from './graphNodeEvents'
-import type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
-import type {
-  DefaultConnectionColors,
-  Dictionary,
-  LinkSegment,
-  MethodNames,
-  OptionalProps,
-  Positionable,
-} from '@comfyorg/graph-model/interfaces'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot,
-} from '@comfyorg/graph-model/slots'
-import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
-import { LiteGraph } from './litegraphInstance'
-import { SubgraphNode } from './subgraph/SubgraphNode'
+import { showInputIfCabled } from './subgraph/hiddenInputsProperty'
 import {
-  alignOutsideContainer,
-  alignToContainer,
-  createBounds,
-} from './measure'
-import { warnDeprecated } from './utils/feedback'
+  captureSerializedInputLinks,
+  pruneDanglingSubgraphLinks,
+} from './subgraph/pruneDanglingSubgraphLinks'
+import {
+  normalizeSubgraphDefinitions,
+  topologicalSortSubgraphs,
+} from './subgraph/subgraphDeduplication'
 import { SubgraphInput } from './subgraph/SubgraphInput'
 import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
+import { subgraphIoNodes } from './subgraph/subgraphIoNodeDefaults'
+import { SubgraphNode } from './subgraph/SubgraphNode'
+import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import { SubgraphOutput } from './subgraph/SubgraphOutput'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
 import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
-import {
-  captureUnpackedTargetInput,
-  findUnavailableSubgraphNodeType,
-  groupsFraming,
-  materializeSubgraphNodes,
-  resolveUnpackedTargetInput,
-  settleUnpackedContents,
-  unpackedContentOffset,
-} from './subgraph/unpackSubgraph'
-import type {
-  OnceUnpackedNodesMounted,
-  UnpackedTargetInput,
-} from './subgraph/unpackSubgraph'
 import {
   findUnresolvableSubgraphLink,
   findOrphanedSubgraphs,
@@ -224,39 +238,25 @@ import {
   splitPositionables,
 } from './subgraph/subgraphUtils'
 import {
-  captureSerializedInputLinks,
-  pruneDanglingSubgraphLinks,
-} from './subgraph/pruneDanglingSubgraphLinks'
-import { Alignment, LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+  captureUnpackedTargetInput,
+  findUnavailableSubgraphNodeType,
+  groupsFraming,
+  materializeSubgraphNodes,
+  resolveUnpackedTargetInput,
+  settleUnpackedContents,
+  unpackedContentOffset,
+} from './subgraph/unpackSubgraph'
 import type {
-  LGraphTriggerAction,
-  LGraphTriggerEvent,
-  LGraphTriggerHandler,
-  LGraphTriggerParam,
-} from '@comfyorg/graph-model/graphTriggers'
-import { LGraphTriggerActions } from '@comfyorg/graph-model/graphTriggers'
-import type {
-  ExportedSubgraph,
-  ExposedWidget,
-  ISerialisedGraph,
-  ISerialisedNode,
-  RendererType,
-  Serializable,
-  SerialisableGraph,
-  SerialisableReroute,
-} from '@comfyorg/graph-model/serialisation'
+  OnceUnpackedNodesMounted,
+  UnpackedTargetInput,
+} from './subgraph/unpackSubgraph'
 import { getAllNestedItems } from './utils/collections'
-import type { GraphCanonicalField } from './extensionPersistence'
+import { warnDeprecated } from './utils/feedback'
 import {
-  extensionConfigureView,
-  GRAPH_CANONICAL_FIELDS,
-  hydrateExtensionPayload,
-  isGraphCanonicalField,
-} from './extensionPersistence'
-import {
-  normalizeSubgraphDefinitions,
-  topologicalSortSubgraphs,
-} from './subgraph/subgraphDeduplication'
+  beginNamedValuesShadowDiffLoad,
+  endNamedValuesShadowDiffLoad,
+} from './utils/namedValuesShadowDiffTelemetry'
+import { runtimeOptional } from './utils/type'
 
 export type {
   LGraphTriggerAction,
@@ -1760,6 +1760,9 @@ export class LGraph
 
     if (!registerLinkTopology(this, link)) return
     observeLinkId(this.state, link.id, idMintModeFor(this))
+    const target = this.getNodeById(link.target_id)
+    if (target instanceof SubgraphNode)
+      showInputIfCabled(target, link.target_slot)
     return link
   }
 
@@ -3092,8 +3095,12 @@ export class Subgraph
       }
     }
 
-    this.inputNode.configure(data.inputNode)
-    this.outputNode.configure(data.outputNode)
+    const { inputNode, outputNode } = subgraphIoNodes({
+      ...data,
+      nodes: this.nodes,
+    })
+    this.inputNode.configure(inputNode)
+    this.outputNode.configure(outputNode)
     for (const node of this.nodes) node.updateComputedDisabled()
   }
 

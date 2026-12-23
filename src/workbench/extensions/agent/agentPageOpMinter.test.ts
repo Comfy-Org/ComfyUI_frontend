@@ -1,8 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { EffectScope, shallowRef } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EffectScope, shallowRef } from 'vue'
 
 import {
   emitGraphIntent,
@@ -13,25 +18,19 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { emitGraphRestored } from '@/scripts/graphRestore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
-import { workflowsHoldingNode } from './composables/agent/useAgentWorkflowContext'
-import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { GraphOperation } from './crdt/graphOperations'
-import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
 import type { AgentPanelOpMinterInputs } from './agentPageOpMinter'
 import {
   destroyAgentPageOpMinters,
   retainDocOpMinterForPage,
 } from './agentPageOpMinter'
+import { workflowsHoldingNode } from './composables/agent/useAgentWorkflowContext'
+import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
+import type { GraphOperation } from './crdt/graphOperations'
+import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
 
 const VISIBLE_WORKFLOW_ID = 'visible-workflow'
 
@@ -122,7 +121,7 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
-  it('keeps interior creates and links local until peers can project them', async () => {
+  it('sends interior creates and links routed through the sole host', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     graph.subgraphs.set(subgraph.id, subgraph)
     const source = new TestSource()
@@ -138,6 +137,7 @@ describe('retainDocOpMinterForPage', () => {
       docAddsInteriorThroughHost: () => true,
       docRoutesInteriorThroughHost: () => true,
       docInteriorInputNames: () => ['image'],
+      docFeedsInteriorInputFromIo: () => false,
       unechoedInteriorAdd: () => false,
     }
     retainDocOpMinterForPage(transport, panelInputs())
@@ -147,14 +147,24 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
     await afterFlush()
 
-    expect(minted).toEqual([])
+    const host = graph.nodes.find((node) => node.isSubgraphNode())
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.errorType),
-    ).toEqual(
-      expect.arrayContaining([
-        'agent_crdt_unrepresentable_subgraph_node_create',
-        'agent_crdt_unrepresentable_subgraph_connect',
-      ]),
+      minted.map((operation) => ({
+        op: operation.op,
+        path: 'path' in operation ? operation.path : undefined,
+      })),
+    ).toEqual([
+      { op: 'add_node', path: [String(host?.id)] },
+      { op: 'connect', path: [String(host?.id)] },
+    ])
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.map(([, options]) => options.errorType)
+    expect(reported).not.toContain(
+      'agent_crdt_unrepresentable_subgraph_node_create',
+    )
+    expect(reported).not.toContain(
+      'agent_crdt_unrepresentable_subgraph_connect',
     )
   })
 

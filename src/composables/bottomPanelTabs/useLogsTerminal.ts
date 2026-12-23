@@ -1,13 +1,13 @@
+import type {
+  LogEntry,
+  LogsWsMessage,
+} from '@comfyorg/api-client/executionTypes'
 import { until, useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import type { Ref } from 'vue'
 import { onMounted, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type {
-  LogEntry,
-  LogsWsMessage,
-} from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'

@@ -1,26 +1,30 @@
-import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type {
   AgentConsentNotOfferedReason,
   AgentConsentOfferExit,
   AgentConsentOfferStage,
 } from '@comfyorg/telemetry/types'
-import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, ref, watch } from 'vue'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import { useDialogStore } from '@/stores/dialogStore'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import {
   CONSENT_DIALOG_KEY,
   useAgentConsent,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
@@ -28,22 +32,18 @@ import {
   onAutomaticPanelOpensEnded,
 } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import {
-  agentConsentErrorTags,
-  useAgentConsentStore,
-} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
-import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
   clearPendingSignInAccept,
   hasPendingSignInAccept,
   takePendingSignInAccept,
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
+import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import {
+  agentConsentFailureReport,
+  useAgentConsentStore,
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 let registered = false
 
@@ -458,7 +458,10 @@ export function registerAgentPanelExtension(): void {
             reportError(error, {
               surface: 'agent',
               errorType: 'agent_consent_setting_load_failure',
-              tags: agentConsentErrorTags(error),
+              ...agentConsentFailureReport(
+                error,
+                'agent_consent_setting_load_failure',
+              ),
             })
           })
       }

@@ -1,24 +1,6 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { customWidgetsExtension } from '@/extensions/core/customWidgets'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
-import { ComfyApp, app as singletonApp } from './app'
-import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
-import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import {
-  startDesktopHostSession,
-  stopDesktopHostSession,
-} from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
   afterEach,
   assert,
@@ -30,18 +12,61 @@ import {
   vi,
 } from 'vitest'
 import { effectScope, markRaw, nextTick, ref } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession,
+} from '@/platform/auth/desktopHost/desktopHostSession'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+
+import { ComfyApp, app as singletonApp } from './app'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
-import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
 import type { CurveData } from '@comfyorg/graph-model/curve'
-import type { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
+
+import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { t } from '@/i18n'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
@@ -52,47 +77,60 @@ import {
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import * as distribution from '@/platform/distribution/types'
+import type { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON,
-} from '@comfyorg/graph-model/workflowSchema'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import {
+  projectChangedAbort,
+  setSelectedProjectId,
+} from '@/platform/remote/ingest/selectedProject'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
+import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
-import {
-  createTestCanvas,
-  createMockCanvasRenderingContext2D,
-  createTestCanvasElement,
-  createTestDragAndScale,
-  setCanvasVisible,
-} from '@/utils/__tests__/canvasTestUtils'
+import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
+import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
+import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
+import { runMissingModelPipeline } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import type { NodeError } from '@comfyorg/api-client/types'
-import * as litegraphUtil from '@/utils/litegraphUtil'
-import { createNode } from '@/utils/createNode'
-import { executeWidgetsCallback } from '@/utils/litegraphUtil'
-import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { graphToPrompt } from '@/utils/executionUtil'
-import { applyTextReplacements } from '@/utils/searchAndReplace'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
   pasteAudioNodes,
@@ -101,66 +139,34 @@ import {
   pasteVideoNode,
   pasteVideoNodes,
 } from '@/renderer/core/clipboard/mediaClipboard'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { runMissingModelPipeline } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
-import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
-import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
-import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import * as distribution from '@/platform/distribution/types'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 import { useApp as useAppInstance } from '@/scripts/appInstance'
 import { useApp } from '@/scripts/appRegistry'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import {
-  projectChangedAbort,
-  setSelectedProjectId,
-} from '@/platform/remote/ingest/selectedProject'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphData,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import type { importA1111 } from './pnginfo'
+import {
+  createTestCanvas,
+  createMockCanvasRenderingContext2D,
+  createTestCanvasElement,
+  createTestDragAndScale,
+  setCanvasVisible,
+} from '@/utils/__tests__/canvasTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { createNode } from '@/utils/createNode'
+import { graphToPrompt } from '@/utils/executionUtil'
+import * as litegraphUtil from '@/utils/litegraphUtil'
+import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
+
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import type { importA1111 } from './pnginfo'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -3925,6 +3931,77 @@ describe('ComfyApp', () => {
         }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends the ids of the workflow that owns the submitted graph when a before-queue callback switches tabs', async () => {
+      const root = new LGraph()
+      const node = new LGraphNode('KSampler')
+      root.add(node)
+      const queued = prepareEmptyPromptQueue(app, root)
+      const other = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0,
+      })
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(queued.instanceId, {
+        id: 'wf-queued',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-queued',
+      })
+      setProjectWorkflowMeta(other.instanceId, {
+        id: 'wf-other',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-other',
+      })
+      const widget = node.addWidget('number', 'seed', 0, () => {})
+      widget.beforeQueued = () => {
+        useWorkflowStore().activeWorkflow = markLoaded(other)
+      }
+      api.clientId = 'client-1'
+      onTestFinished(() => {
+        api.clientId = undefined
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'job-1',
+          prepare: (output) => output,
+          settle: () => {},
+        },
+      })
+
+      expect(post.mock.lastCall?.[2]?.cloudWorkflow).toEqual({
+        workflowId: 'wf-queued',
+        workflowVersionId: 'ver-queued',
+      })
+    })
+
+    it('sends the current path of a saved workflow renamed while its prompt builds', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/before.json',
+        modified: 1,
+        size: 10,
+      })
+      useWorkflowStore().activeWorkflow = markLoaded(saved)
+      vi.mocked(app.graphToPrompt).mockImplementationOnce(async () => {
+        saved.updatePath('workflows/after.json')
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0)
+
+      expect(post.mock.lastCall?.[2]?.workflowPath).toBe('workflows/after.json')
     })
 
     it("applies a shared subgraph definition's before-queue control once per Run", async () => {

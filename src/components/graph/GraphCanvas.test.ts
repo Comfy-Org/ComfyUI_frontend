@@ -1,9 +1,11 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
+import type { RenderOptions } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import type { RenderOptions } from '@testing-library/vue'
 import {
   assert,
   beforeEach,
@@ -17,50 +19,49 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { Toast } from '@/components/ui/toast/toastStore'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   createWorkspaceRunEntry,
   workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import {
-  forgetDeploymentSwitchProject,
-  writeDeploymentSwitchProject,
-} from '@/platform/workspace/deploymentSwitchProject'
-import {
-  DEPLOYMENT_LISTING_BACKSTOP_MS,
-  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
-} from '@/platform/workspace/api/deploymentListingTimeouts'
-import {
-  hasDeploymentLink,
-  readDeploymentHint,
-} from '@/platform/workspace/deploymentHint'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import {
+  DEPLOYMENT_LISTING_BACKSTOP_MS,
+  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
+} from '@/platform/workspace/api/deploymentListingTimeouts'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  hasDeploymentLink,
+  readDeploymentHint,
+} from '@/platform/workspace/deploymentHint'
+import {
+  forgetDeploymentSwitchProject,
+  writeDeploymentSwitchProject,
+} from '@/platform/workspace/deploymentSwitchProject'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
-import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { app } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import GraphCanvas from './GraphCanvas.vue'
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -90,6 +91,9 @@ vi.mock<unknown>(
 )
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
+  spy: true,
+})
 
 vi.mock(import('@/platform/workspace/deploymentHint'), () => ({
   readDeploymentHint: vi.fn<typeof readDeploymentHint>(() => 'deployment'),
@@ -369,6 +373,26 @@ describe('GraphCanvas first-run tour wiring', () => {
       source: 'default',
     })
     mocks.loadSharedWorkflowFromUrlIfPresent.mockResolvedValue(undefined)
+  })
+
+  it('opens a preview without restoring a default workflow or loading a template', async () => {
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get',
+    ).mockReturnValue(true)
+    vi.mocked(isSignedOutPreview).mockReturnValue(true)
+    onTestFinished(() => {
+      vi.mocked(isSignedOutPreview).mockReset()
+    })
+    await mountGraphCanvas({}, undefined, {
+      initialPath: '/?share=abcdef123456&preview=1',
+    })
+
+    expect(mocks.initializeWorkflow).not.toHaveBeenCalled()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(mocks.loadSharedWorkflowFromUrlIfPresent).toHaveBeenCalledOnce()
   })
 
   it('hands the startup outcome to the first-run entry point', async () => {

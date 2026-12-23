@@ -1,5 +1,3 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { ColorAdjustOptions } from '@comfyorg/shared-frontend-utils/colorUtil'
 import {
   adjustColor,
@@ -18,6 +16,7 @@ import {
   textOnColor,
   toHexFromFormat,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { describe, expect, it, vi } from 'vitest'
 
 interface ColorTestCase {
   hex: string

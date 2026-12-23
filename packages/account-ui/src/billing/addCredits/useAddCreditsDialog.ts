@@ -1,6 +1,3 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import type {
   AddCreditsAmount,
   AddCreditsEvent,
@@ -18,6 +15,8 @@ import {
   startAddCredits,
   viewAddCreditsAmount,
 } from '@comfyorg/account-core/billing'
+import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 import type { AddCreditsAutoTopUpRequest } from './useAddCreditsAutoTopUp'
 
@@ -45,6 +44,7 @@ export interface AddCreditsCheckoutTab {
 
 /** Everything the dialog reaches outside itself for; the host owns each one. */
 export interface AddCreditsPorts {
+  /** Holds Continue until it settles; after 10 seconds its signal aborts and it counts as failed. */
   readonly quote: (
     amountCents: number,
     signal: AbortSignal,
@@ -149,6 +149,26 @@ function landedEvent(
   }
 }
 
+const QUOTE_TIMEOUT_MS = 10_000
+
+async function readQuote(
+  ports: AddCreditsPorts,
+  amountCents: number,
+  signal: AbortSignal,
+): Promise<AddCreditsQuoteResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<AddCreditsQuoteResult>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 'error' }), QUOTE_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([ports.quote(amountCents, signal), timedOut])
+  } catch {
+    return { status: 'error' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const { ports } = options
   const state = shallowRef<AddCreditsState>(
@@ -167,16 +187,9 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       : undefined,
   )
 
-  const amountView = computed(() => {
-    const view = pickedView.value
-    return view && autoTopUpRequest().kind === 'invalid'
-      ? { ...view, canContinue: false }
-      : view
-  })
-
   const quotedCents = computed(() =>
-    amountView.value
-      ? amountView.value.amountCents
+    pickedView.value
+      ? pickedView.value.amountCents
       : 'amountCents' in state.value
         ? state.value.amountCents
         : undefined,
@@ -199,19 +212,28 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       : { status: 'loading' }
   })
 
+  const amountView = computed(() => {
+    const view = pickedView.value
+    return view &&
+      (autoTopUpRequest().kind === 'invalid' ||
+        quote.value?.status === 'loading')
+      ? { ...view, canContinue: false }
+      : view
+  })
+
   let quoteScope: AbortController | undefined
   watch(
     quoteKey,
     async (key) => {
       quoteScope?.abort()
+      quoteRead.value = undefined
       const cents = quotedCents.value
       if (key === undefined || cents === undefined) return
       const scope = new AbortController()
       quoteScope = scope
-      const result = await ports
-        .quote(cents, scope.signal)
-        .catch((): AddCreditsQuoteResult => ({ status: 'error' }))
+      const result = await readQuote(ports, cents, scope.signal)
       if (scope.signal.aborted) return
+      scope.abort()
       quoteRead.value = {
         key,
         quote: result.status === 'ok' ? result : { status: 'unavailable' },

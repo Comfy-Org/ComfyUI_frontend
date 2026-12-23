@@ -1,6 +1,5 @@
-import type { Asset } from '@comfyorg/ingest-types'
-
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { Asset } from '@comfyorg/ingest-types'
 
 /**
  * Core-native asset shape: the ingest Asset plus the `loader_path` contract
@@ -461,6 +460,30 @@ export const TEMP_STACK_PREVIEW: Asset = createOutputAsset({
   created_at: '2026-10-20T00:00:01.000Z',
   updated_at: '2026-10-20T00:00:01.000Z',
   last_access_time: '2026-10-20T00:00:01.000Z',
+})
+
+export const SAME_NAME_JOB_ID = 'c0c0c0c0-c0c0-40c0-a0c0-c0c0c0c0c0c0'
+export const SAME_NAME_FILENAME = 'twin_00001_.png'
+
+export const SAME_NAME_SAVED: Asset = createOutputAsset({
+  id: 'c1c1c1c1-c1c1-41c1-a1c1-c1c1c1c1c1c1',
+  name: SAME_NAME_FILENAME,
+  hash: 'blake3:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1',
+  job_id: SAME_NAME_JOB_ID,
+  created_at: '2026-10-25T00:00:00.000Z',
+  updated_at: '2026-10-25T00:00:00.000Z',
+  last_access_time: '2026-10-25T00:00:00.000Z',
+})
+
+export const SAME_NAME_PREVIEW: Asset = createOutputAsset({
+  id: 'c2c2c2c2-c2c2-42c2-a2c2-c2c2c2c2c2c2',
+  name: SAME_NAME_FILENAME,
+  hash: 'blake3:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2',
+  job_id: SAME_NAME_JOB_ID,
+  tags: ['output', 'temp'],
+  created_at: '2026-10-25T00:00:01.000Z',
+  updated_at: '2026-10-25T00:00:01.000Z',
+  last_access_time: '2026-10-25T00:00:01.000Z',
 })
 
 export const FLAT_TEMP_ASSET: Asset = createOutputAsset({

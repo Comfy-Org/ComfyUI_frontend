@@ -7,10 +7,12 @@
  * one). Cancelable by the caller's signal and bounded by a timeout, which
  * the production store's timer-scheduled callers did not need.
  */
-import { zExchangeTokenResponse } from '@comfyorg/ingest-types/zod'
+import {
+  zErrorResponse,
+  zExchangeTokenResponse,
+} from '@comfyorg/ingest-types/zod'
 
 import { clockSkewMs } from './serverClock'
-import { isSsoRequiredRefusal, ssoRequiredOrganizationId } from './ssoRequired'
 import type {
   AccountCredential,
   AccountUser,
@@ -19,6 +21,7 @@ import type {
   SessionFailure,
   SessionResult,
 } from './sessionContracts'
+import { isSsoRequiredRefusal, ssoRequiredOrganizationId } from './ssoRequired'
 
 export const CredentialResponseSchema = zExchangeTokenResponse
 
@@ -55,7 +58,19 @@ function schemaIssuePaths(
   return [...new Set(paths)].slice(0, MAX_REPORTED_ISSUE_PATHS).join(',')
 }
 
-type Refusal = Pick<SessionFailure, 'code' | 'organizationId'>
+type Refusal = Pick<
+  SessionFailure,
+  'code' | 'organizationId' | 'accountScheduledForDeletion'
+>
+
+const ACCOUNT_SCHEDULED_FOR_DELETION = 'Account has been scheduled for deletion'
+
+function isAccountScheduledForDeletionRefusal(body: unknown): boolean {
+  return (
+    zErrorResponse.safeParse(body).data?.message ===
+    ACCOUNT_SCHEDULED_FOR_DELETION
+  )
+}
 
 /** Only a 403's body is read: it tells an SSO refusal from any other. */
 async function refusalFor(
@@ -69,6 +84,9 @@ async function refusalFor(
     body = await abortable(response.json(), signal)
   } catch {
     return { code }
+  }
+  if (isAccountScheduledForDeletionRefusal(body)) {
+    return { code, accountScheduledForDeletion: true }
   }
   if (!isSsoRequiredRefusal(response.status, body)) return { code }
   const organizationId = ssoRequiredOrganizationId(body)

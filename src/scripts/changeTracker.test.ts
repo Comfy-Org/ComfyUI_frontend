@@ -1,11 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
-  useWorkflowStore,
-  ComfyWorkflow,
-} from '@/platform/workflow/management/stores/workflowStore'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
   afterEach,
   assert,
   beforeEach,
@@ -17,8 +11,29 @@ import {
 } from 'vitest'
 import { markRaw, ref } from 'vue'
 
+import {
+  useWorkflowStore,
+  ComfyWorkflow,
+} from '@/platform/workflow/management/stores/workflowStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import type { Subgraph } from '@/lib/litegraph/src/LGraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import {
   createNestedSubgraphs,
   createTestRootGraph,
@@ -26,27 +41,14 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  LGraph,
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { Subgraph } from '@/lib/litegraph/src/LGraph'
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
@@ -58,16 +60,16 @@ vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/scripts/api'))
 
-import { app } from '@/scripts/app'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { api } from '@/scripts/api'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
 import {
   bindCanvasTracker,
   invalidateCanvasTracker,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { onGraphRestored } from '@/scripts/graphRestore'
+import type { GraphRestore } from '@/scripts/graphRestore'
 
 let nodeIdCounter = 0
 let workflowPathCounter = 0
@@ -1828,6 +1830,27 @@ describe('ChangeTracker', () => {
       })
     })
 
+    it.for(['undo', 'redo'] as const)(
+      'keeps the live root graph id when the %s state carries an older one',
+      async (direction) => {
+        const liveId = app.rootGraph.id
+        const restored = {
+          ...createState(1),
+          id: '00000000-0000-4000-8000-0000000000f1',
+        }
+        const tracker = createTracker({ ...createState(2), id: restored.id })
+        const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
+        history[direction].push(restored)
+
+        await tracker[direction]()
+
+        expect(vi.mocked(app.loadGraphData).mock.lastCall?.[0]).toMatchObject({
+          id: liveId,
+          nodes: restored.nodes,
+        })
+      },
+    )
+
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
       tracker.undoQueue.push(createState(1))
@@ -1856,7 +1879,10 @@ describe('ChangeTracker', () => {
     })
 
     it('keeps Redo after Undo normalizes an interior node size', async () => {
-      const initial = await createSubgraphState()
+      const initial = {
+        ...(await createSubgraphState()),
+        id: app.rootGraph.id,
+      }
       const changed = structuredClone(initial)
       getSubgraphDefinition(changed).nodes[0].widgets_values = [2]
       const normalized = structuredClone(initial)
@@ -2954,12 +2980,15 @@ describe('ChangeTracker', () => {
       node.addWidget('number', 'width', 512, null)
       node.addWidget('boundingboxes', 'bboxes', [backgroundRegion], null)
       graph.add(node)
-      const initial = stateWith(id, { width: 512, bboxes: [] })
-      const current = stateWith(
-        id,
-        { width: 512, bboxes: [backgroundRegion] },
-        [50, 50],
-      )
+      const staleId = '00000000-0000-4000-8000-0000000000f2'
+      const initial = {
+        ...stateWith(id, { width: 512, bboxes: [] }),
+        id: staleId,
+      }
+      const current = {
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }, [50, 50]),
+        id: staleId,
+      }
       const tracker = new ChangeTracker(
         fromPartial({ path: '/test/background.json', graph }),
         current,
@@ -2987,9 +3016,10 @@ describe('ChangeTracker', () => {
 
       expect(dispatchedEventNames()).not.toContain('graphChanged')
       expectAutoQueueGraphChangedNotDispatched()
-      expect(tracker.activeState).toEqual(
-        stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
-      )
+      expect(tracker.activeState).toEqual({
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
+        id: graph.id,
+      })
       expect([
         histories.canUndo(liveScope),
         histories.canUndo(removedScope),

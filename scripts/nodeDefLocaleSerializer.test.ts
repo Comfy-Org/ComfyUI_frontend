@@ -1,10 +1,8 @@
-import { createI18n } from 'vue-i18n'
-import { assert, describe, expect, it } from 'vitest'
-
-import { escapeI18nMessage } from '@comfyorg/shared-frontend-utils/formatUtil'
-
-import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { escapeI18nMessage } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { assert, describe, expect, it } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
 import { serializeNodeDefLocales } from './nodeDefLocaleSerializer'
 

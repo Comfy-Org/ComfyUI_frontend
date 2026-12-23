@@ -1,18 +1,18 @@
+import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import {
+  canCreateNodeForAsset,
+  resolveModelNodeFromAsset,
+} from '@/platform/assets/integration/resolveModelNodeFromAsset'
 import {
   ModelNodeProvider,
   useModelToNodeStore,
 } from '@/stores/modelToNodeStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
-import {
-  canCreateNodeForAsset,
-  resolveModelNodeFromAsset,
-} from '@/platform/assets/integration/resolveModelNodeFromAsset'
 
 const mockGetNodeProvider = vi.fn()
 

@@ -1,18 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
-
-import type { UUID } from '@/utils/uuid'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
+import { describe, expect, it, vi } from 'vitest'
 
-import { stripGraphPrefix, useWidgetValueStore } from './widgetValueStore'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
+import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
+import type { UUID } from '@/utils/uuid'
+
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
+import { stripGraphPrefix, useWidgetValueStore } from './widgetValueStore'
 
 function state<T>(
   type: string,
@@ -27,6 +26,7 @@ function visibility(
   suppression: WidgetVisibilityComponent['suppression'] = {
     byExtension: false,
     byConnection: false,
+    byUser: false,
   },
 ): WidgetVisibilityComponent {
   return { surfaces, suppression }
@@ -291,7 +291,7 @@ describe('useWidgetValueStore', () => {
         {},
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          { byExtension: true, byConnection: true },
+          { byExtension: true, byConnection: true, byUser: false },
         ),
       )
 
@@ -304,7 +304,7 @@ describe('useWidgetValueStore', () => {
 
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'never', vueNode: 'never', panel: 'never' },
-        suppression: { byExtension: false, byConnection: true },
+        suppression: { byExtension: false, byConnection: true, byUser: false },
       })
     })
 
@@ -316,7 +316,7 @@ describe('useWidgetValueStore', () => {
         {},
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          { byExtension: true, byConnection: true },
+          { byExtension: true, byConnection: true, byUser: false },
         ),
       )
 
@@ -329,9 +329,37 @@ describe('useWidgetValueStore', () => {
 
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'never', vueNode: 'never', panel: 'never' },
-        suppression: { byExtension: false, byConnection: false },
+        suppression: { byExtension: false, byConnection: false, byUser: false },
       })
     })
+
+    it.for([
+      { nextType: 'number', nextValue: 10 },
+      { nextType: 'string', nextValue: 'new' },
+    ] as const)(
+      "keeps a user's Hide when the widget re-registers as $nextType",
+      ({ nextType, nextValue }) => {
+        const store = useWidgetValueStore()
+        store.registerWidget(
+          seedA,
+          state('number', 5),
+          {},
+          visibility(
+            { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
+            { byExtension: false, byConnection: false, byUser: true },
+          ),
+        )
+
+        store.registerWidget(
+          seedA,
+          state(nextType, nextValue),
+          {},
+          visibility({ canvas: 'shown', vueNode: 'shown', panel: 'shown' }),
+        )
+
+        expect(store.getWidgetVisibility(seedA)?.suppression.byUser).toBe(true)
+      },
+    )
 
     it('registers a widget with all properties', () => {
       const store = useWidgetValueStore()
@@ -440,7 +468,7 @@ describe('useWidgetValueStore', () => {
         { tooltip: 'seed' },
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'never' },
-          { byExtension: true, byConnection: false },
+          { byExtension: true, byConnection: false, byUser: false },
         ),
       )
       const render = store.getWidgetRenderState(seedA)
@@ -743,7 +771,7 @@ describe('useWidgetValueStore', () => {
       ).toBe(true)
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'shown', vueNode: 'advanced', panel: 'never' },
-        suppression: { byExtension: true, byConnection: false },
+        suppression: { byExtension: true, byConnection: false, byUser: false },
       })
     })
 
