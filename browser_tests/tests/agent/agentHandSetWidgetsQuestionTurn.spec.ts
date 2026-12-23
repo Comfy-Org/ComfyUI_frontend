@@ -1,22 +1,21 @@
-import { expect } from '@playwright/test'
-
 import {
   HAND_SET,
   agentHandSetWidgetsTest as test,
-  draftValues
+  draftValues,
 } from '@e2e/fixtures/agentHandSetWidgetsFixture'
+import { expect } from '@playwright/test'
 
 const REFUSALS_OUTLASTING_RETRY_BUDGET = 4
 
 const annotation = [
   {
     type: 'issue',
-    description: 'https://linear.app/comfyorg/issue/PM-2118'
+    description: 'https://linear.app/comfyorg/issue/PM-2118',
   },
   {
     type: 'issue',
-    description: 'https://linear.app/comfyorg/issue/FE-3601'
-  }
+    description: 'https://linear.app/comfyorg/issue/FE-3601',
+  },
 ]
 
 test.describe(
@@ -67,7 +66,7 @@ test.describe(
             .poll(() => handSetWidgets.documentValues())
             .toEqual(HAND_SET)
         })
-      }
+      },
     )
 
     test(
@@ -90,7 +89,7 @@ test.describe(
           await expect
             .poll(() => hostSocket.refusedConnectionCount(), {
               timeout: 90_000,
-              message: 'the page keeps trying while the agent is down'
+              message: 'the page keeps trying while the agent is down',
             })
             .toBeGreaterThanOrEqual(REFUSALS_OUTLASTING_RETRY_BUDGET)
           expect(hostSocket.connectionCount()).toBe(connections)
@@ -122,7 +121,7 @@ test.describe(
             .poll(() => handSetWidgets.documentValues())
             .toEqual(HAND_SET)
         })
-      }
+      },
     )
-  }
+  },
 )

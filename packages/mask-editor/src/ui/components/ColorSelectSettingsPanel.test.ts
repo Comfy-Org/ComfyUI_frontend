@@ -15,8 +15,8 @@ vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
     name: 'SliderStub',
     props: ['modelValue', 'ariaLabelledby'],
     emits: ['update:modelValue'],
-    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [40])">{{ modelValue?.[0] }}</button>`
-  }
+    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [40])">{{ modelValue?.[0] }}</button>`,
+  },
 }))
 
 const i18n = createI18n({
@@ -35,15 +35,15 @@ const i18n = createI18n({
         methodHsl: 'HSL',
         methodLab: 'LAB',
         stopAtMask: 'Stop at mask',
-        maskTolerance: 'Mask Tolerance'
-      }
-    }
-  }
+        maskTolerance: 'Mask Tolerance',
+      },
+    },
+  },
 })
 
 const renderPanel = () =>
   renderWithTooltipProvider(ColorSelectSettingsPanel, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
 const setNumberInput = (name: string, value: string): void => {
@@ -62,7 +62,7 @@ describe('ColorSelectSettingsPanel', () => {
       applyWholeImage: false,
       colorComparisonMethod: ColorComparisonMethod.Simple,
       maskBoundary: false,
-      maskTolerance: 0
+      maskTolerance: 0,
     })
   })
 
@@ -80,7 +80,7 @@ describe('ColorSelectSettingsPanel', () => {
 
     expect(
       screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Tolerance' })
-        .value
+        .value,
     ).toBe('100')
   })
 
@@ -106,7 +106,7 @@ describe('ColorSelectSettingsPanel', () => {
     renderPanel()
 
     await user.click(
-      screen.getByRole('switch', { name: 'Apply to Whole Image' })
+      screen.getByRole('switch', { name: 'Apply to Whole Image' }),
     )
 
     expect(mockStore.applyWholeImage).toBe(true)

@@ -1,14 +1,14 @@
-import { createTermMatcher } from '@/base/common/termSearch'
-import type {
-  IContextMenuOptions,
-  IContextMenuValue
-} from '@/lib/litegraph/src/types/contextMenu'
 import type { ContextMenu } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LiteGraph,
-  isComboWidget
+  isComboWidget,
 } from '@/lib/litegraph/src/litegraph'
+import type {
+  IContextMenuOptions,
+  IContextMenuValue,
+} from '@/lib/litegraph/src/types/contextMenu'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { ComfyExtension } from '@/types/comfy'
 
 // Adds filtering to combo context menus
@@ -18,7 +18,7 @@ type ContextMenuArgs = ConstructorParameters<typeof ContextMenu>
 function addFilter(
   ctx: ContextMenu,
   values: readonly (string | IContextMenuValue | null)[],
-  options: IContextMenuOptions = {}
+  options: IContextMenuOptions = {},
 ): ContextMenu {
   if (options.className === 'dark' && values.length > 4) {
     const filter = document.createElement('input')
@@ -28,7 +28,7 @@ function addFilter(
     ctx.root.prepend(filter)
 
     const items = Array.from(
-      ctx.root.querySelectorAll<HTMLElement>('.litemenu-entry')
+      ctx.root.querySelectorAll<HTMLElement>('.litemenu-entry'),
     )
     let displayedItems = [...items]
     let itemCount = displayedItems.length
@@ -41,12 +41,12 @@ function addFilter(
           ({ options: { values: widgetValues } }) =>
             Array.isArray(widgetValues) &&
             widgetValues.length === values.length &&
-            widgetValues.every((v, i) => v === values[i])
+            widgetValues.every((v, i) => v === values[i]),
         )?.value
 
       let selectedIndex = clickedComboValue
         ? values.findIndex(
-            (v) => typeof v === 'string' && v === clickedComboValue
+            (v) => typeof v === 'string' && v === clickedComboValue,
           )
         : 0
       if (selectedIndex < 0) {
@@ -125,7 +125,7 @@ function addFilter(
 
         selectedIndex = Math.max(
           0,
-          displayedItems.findIndex((d) => d === selectedItem)
+          displayedItems.findIndex((d) => d === selectedItem),
         )
         itemCount = displayedItems.length
 
@@ -164,7 +164,7 @@ export const contextMenuFilterExtension: ComfyExtension = {
       construct: (target, args: ContextMenuArgs) =>
         addFilter(new target(...args), ...args),
       apply: (target, _thisArg, args: ContextMenuArgs) =>
-        addFilter(new target(...args), ...args)
+        addFilter(new target(...args), ...args),
     })
-  }
+  },
 }

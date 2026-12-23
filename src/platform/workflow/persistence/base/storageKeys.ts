@@ -1,9 +1,9 @@
 import { shallowRef } from 'vue'
 
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { isCloud } from '@/platform/distribution/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { hashPath } from './hashUtil'
 
@@ -20,7 +20,7 @@ export function getWorkspaceId(): string {
 
   try {
     const json = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
     )
     if (!json) return 'personal'
 
@@ -38,7 +38,7 @@ const apiKeySubject = shallowRef<string | null>(null)
 
 /** Records the signed-in account that Cloud browser storage is scoped to. */
 export function setStorageAccountSubject(
-  subject: string | null | undefined
+  subject: string | null | undefined,
 ): void {
   accountSubject.value = subject
 }
@@ -182,6 +182,6 @@ export const StorageKeys = {
     agentDeletedThreads: 'Comfy.Agent.DeletedThreads:',
     agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
     agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
-    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:'
-  }
+    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:',
+  },
 } as const

@@ -27,7 +27,7 @@ function graphOf(nodes: PlacedItem[], groups: { boundingRect: Box }[] = []) {
 function canvasElement(): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 1000, 800)
+    new DOMRect(0, 0, 1000, 800),
   )
   return canvas
 }
@@ -38,7 +38,7 @@ function onScreen(view: GraphView, [x, y, width, height]: Box) {
     left: (x + offset[0]) * scale,
     top: (y + offset[1]) * scale,
     right: (x + width + offset[0]) * scale,
-    bottom: (y + height + offset[1]) * scale
+    bottom: (y + height + offset[1]) * scale,
   }
 }
 
@@ -53,7 +53,7 @@ describe('sharedGraphView', () => {
   const unusableSaved: { case: string; saved: GraphView | undefined }[] = [
     { case: 'zoomed out too far', saved: { scale: 0.3, offset: [100, 100] } },
     { case: 'cutting a node off', saved: { scale: 1, offset: [900, 100] } },
-    { case: 'missing', saved: undefined }
+    { case: 'missing', saved: undefined },
   ]
 
   it.for(unusableSaved)(
@@ -63,7 +63,7 @@ describe('sharedGraphView', () => {
       const view = sharedGraphView(
         graphOf([node('LoadImage', box)]),
         canvasElement(),
-        saved
+        saved,
       )
       if (!view) throw new Error('expected a view')
       const shown = onScreen(view, box)
@@ -71,7 +71,7 @@ describe('sharedGraphView', () => {
       expect(view.scale).toBe(1.5)
       expect(shown.left - AREA.left).toBeCloseTo(AREA.right - shown.right)
       expect(shown.top - AREA.top).toBeCloseTo(AREA.bottom - shown.bottom)
-    }
+    },
   )
 
   it('frames only the working nodes, not notes beside them', () => {
@@ -79,12 +79,12 @@ describe('sharedGraphView', () => {
     const withNote = sharedGraphView(
       graphOf([working, node('Note', [-2000, -2000, 300, 300])]),
       canvasElement(),
-      undefined
+      undefined,
     )
     const without = sharedGraphView(
       graphOf([working]),
       canvasElement(),
-      undefined
+      undefined,
     )
 
     expect(withNote).toEqual(without)
@@ -102,7 +102,7 @@ describe('sharedGraphView', () => {
     const view = sharedGraphView(
       graphOf([node('LoadImage', left), node('SaveImage', right)]),
       canvasElement(),
-      undefined
+      undefined,
     )
     if (!view) throw new Error('expected a view')
 
@@ -116,7 +116,7 @@ describe('sharedGraphView', () => {
     const view = sharedGraphView(
       graphOf([node('LoadImage', box)]),
       canvasElement(),
-      undefined
+      undefined,
     )
     if (!view) throw new Error('expected a view')
 
@@ -129,7 +129,7 @@ describe('sharedGraphView', () => {
     const view = sharedGraphView(
       graphOf([node('LoadImage', [100, 100, 200, 100])], [group(outline)]),
       canvasElement(),
-      undefined
+      undefined,
     )
     if (!view) throw new Error('expected a view')
     const shown = onScreen(view, outline)

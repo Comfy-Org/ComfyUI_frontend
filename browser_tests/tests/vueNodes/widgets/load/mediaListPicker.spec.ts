@@ -1,16 +1,17 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   mergeComboInputOptions,
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const SAVED_IMAGE = 'example.png'
@@ -23,19 +24,19 @@ const test = comfyPageFixture.extend({
       (objectInfo) => {
         setComboInputOptions(objectInfo, 'LoadImage', 'image', [
           SAVED_IMAGE,
-          ADDED_IMAGE
+          ADDED_IMAGE,
         ])
         mergeComboInputOptions(objectInfo, 'LoadImage', 'image', {
           min: 0,
-          max: 2
+          max: 2,
         })
-      }
+      },
     )
     await page.route('**/internal/files/input**', (route) =>
-      route.fulfill({ json: [SAVED_IMAGE, ADDED_IMAGE] })
+      route.fulfill({ json: [SAVED_IMAGE, ADDED_IMAGE] }),
     )
     await page.route(`**/view?*filename=${ADDED_IMAGE}*`, (route) =>
-      route.fulfill({ path: assetPath('test_upload_image.png') })
+      route.fulfill({ path: assetPath('test_upload_image.png') }),
     )
 
     try {
@@ -43,13 +44,13 @@ const test = comfyPageFixture.extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 function getPicker({ page, vueNodes }: ComfyPage) {
   const menu = page.getByTestId(TestIds.widgets.formDropdownMenu)
   const order = menu.getByRole('list', {
-    name: enMessages.widgets.uploadSelect.selectionOrder
+    name: enMessages.widgets.uploadSelect.selectionOrder,
   })
   return {
     trigger: vueNodes
@@ -58,7 +59,10 @@ function getPicker({ page, vueNodes }: ComfyPage) {
     menu,
     order,
     entry: (position: number, name: string) =>
-      order.getByRole('listitem', { name: `${position}. ${name}`, exact: true })
+      order.getByRole('listitem', {
+        name: `${position}. ${name}`,
+        exact: true,
+      }),
   }
 }
 
@@ -67,7 +71,7 @@ async function queuePrompt(comfyPage: ComfyPage): Promise<unknown> {
   await new ExecutionHelper(comfyPage).run({
     onPromptRequest: (body) => {
       requestBody = body
-    }
+    },
   })
   return requestBody
 }
@@ -81,7 +85,7 @@ test.describe(
     })
 
     test('queues the selected images in the order they were dragged into', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, order, entry } = getPicker(comfyPage)
       await trigger.click()
@@ -96,13 +100,15 @@ test.describe(
       await expect(trigger).toContainText(`${ADDED_IMAGE}, ${SAVED_IMAGE}`)
       expect(await queuePrompt(comfyPage)).toMatchObject({
         prompt: {
-          '10': { inputs: { image: { __value__: [ADDED_IMAGE, SAVED_IMAGE] } } }
-        }
+          '10': {
+            inputs: { image: { __value__: [ADDED_IMAGE, SAVED_IMAGE] } },
+          },
+        },
       })
     })
 
     test('moves the focused image with the arrow keys and keeps it focused', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, entry } = getPicker(comfyPage)
       await trigger.click()
@@ -116,7 +122,7 @@ test.describe(
     })
 
     test('deselects an image dragged onto the remove zone', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, order, entry } = getPicker(comfyPage)
       await trigger.click()
@@ -135,7 +141,7 @@ test.describe(
       await expect(removeZone).toBeHidden()
       await expect(order.getByRole('listitem')).toHaveCount(2)
       expect(await queuePrompt(comfyPage)).toMatchObject({
-        prompt: { '10': { inputs: { image: { __value__: [ADDED_IMAGE] } } } }
+        prompt: { '10': { inputs: { image: { __value__: [ADDED_IMAGE] } } } },
       })
     })
 
@@ -156,7 +162,7 @@ test.describe(
     })
 
     test('queues an empty list once every image is deselected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { trigger, menu, order, entry } = getPicker(comfyPage)
       await expect(trigger).toContainText(SAVED_IMAGE)
@@ -167,11 +173,11 @@ test.describe(
       await expect(order.getByRole('listitem')).toHaveCount(1)
       await expect(entry(1, 'Empty')).toBeVisible()
       await expect(trigger).toContainText(
-        enMessages.widgets.uploadSelect.placeholderImage
+        enMessages.widgets.uploadSelect.placeholderImage,
       )
       expect(await queuePrompt(comfyPage)).toMatchObject({
-        prompt: { '10': { inputs: { image: { __value__: [] } } } }
+        prompt: { '10': { inputs: { image: { __value__: [] } } } },
       })
     })
-  }
+  },
 )

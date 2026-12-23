@@ -1,5 +1,4 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 export function nodeGraphPosition(comfyPage: ComfyPage, nodeId: NodeId) {

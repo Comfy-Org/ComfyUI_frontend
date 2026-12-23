@@ -12,7 +12,7 @@ function toSlotId(value: string): SlotId {
 export function slotId(
   nodeId: NodeId,
   direction: SlotDirection,
-  index: SlotIndex
+  index: SlotIndex,
 ): SlotId {
   const type = direction === 'input' ? 'in' : 'out'
   return toSlotId(`${String(nodeId)}-${type}-${index}`)
@@ -33,6 +33,6 @@ export function parseSlotId(value: string): {
     key: toSlotId(value),
     nodeId: toNodeId(match[1]),
     direction: match[2] === 'in' ? 'input' : 'output',
-    index
+    index,
   }
 }

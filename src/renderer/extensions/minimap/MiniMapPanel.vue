@@ -3,7 +3,7 @@
     :class="
       cn(
         'minimap-panel flex flex-col gap-2 bg-background p-3 text-sm shadow-md',
-        isMobile ? 'mb-2' : 'mr-2'
+        isMobile ? 'mb-2' : 'mr-2',
       )
     "
     :style="panelStyles"
@@ -76,12 +76,12 @@
 </template>
 
 <script setup lang="ts">
-import type { CSSProperties, Ref } from 'vue'
-import type { CheckboxRootEmits } from 'reka-ui'
-
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
-import type { MinimapSettingsKey } from '@/renderer/extensions/minimap/types'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { CheckboxRootEmits } from 'reka-ui'
+import type { CSSProperties, Ref } from 'vue'
+
+import type { MinimapSettingsKey } from '@/renderer/extensions/minimap/types'
 
 defineProps<{
   panelStyles: CSSProperties
@@ -99,7 +99,7 @@ const emit = defineEmits<{
 
 function updateOption(
   key: MinimapSettingsKey,
-  value: CheckboxRootEmits['update:modelValue'][0]
+  value: CheckboxRootEmits['update:modelValue'][0],
 ) {
   if (typeof value === 'boolean') emit('updateOption', key, value)
 }

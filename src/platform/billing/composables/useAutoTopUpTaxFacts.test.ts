@@ -1,3 +1,7 @@
+import {
+  zGetBillingAutoReloadResponse,
+  zSkippedAutoReload,
+} from '@comfyorg/ingest-types/zod'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
@@ -5,7 +9,7 @@ import { computed, ref } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   autoTopUpCard,
-  loadedAutoTopUp
+  loadedAutoTopUp,
 } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 
@@ -23,7 +27,13 @@ const BLOCKED_AT_21_72 = {
   reason: 'monthly_limit',
   attempted_total_cents: 2173,
   remaining_limit_cents: 2172,
-  action: 'change_monthly_limit'
+  action: 'change_monthly_limit',
+}
+
+const MISSING_ADDRESS = {
+  ...SKIP,
+  reason: 'billing_address_missing',
+  action: 'update_billing_address',
 }
 
 function withServed(fields: Record<string, unknown>): CardState {
@@ -34,7 +44,7 @@ function withServed(fields: Record<string, unknown>): CardState {
 
 const SERVED_WITH_TAX = {
   monthly_limit_includes_tax: true,
-  last_skipped_reload: BLOCKED_AT_21_72
+  last_skipped_reload: BLOCKED_AT_21_72,
 }
 
 function readFacts(initial: CardState, { flagOn = true } = {}) {
@@ -42,12 +52,35 @@ function readFacts(initial: CardState, { flagOn = true } = {}) {
   const state = ref<CardState>(initial)
   vi.mocked(useBillingAutoTopUpCard).mockReturnValue({
     ...autoTopUpCard(),
-    state: computed(() => state.value)
+    state: computed(() => state.value),
   })
   return { state, facts: useAutoTopUpTaxFacts() }
 }
 
 describe('useAutoTopUpTaxFacts', () => {
+  it.for([
+    { fixture: 'over-limit skip', skip: BLOCKED_AT_21_72 },
+    { fixture: 'missing-address skip', skip: MISSING_ADDRESS },
+    {
+      fixture: 'null-action skip',
+      skip: { ...BLOCKED_AT_21_72, action: null },
+    },
+  ])(
+    'the $fixture fixture matches the generated SkippedAutoReload contract',
+    ({ skip }) => {
+      expect(zSkippedAutoReload.safeParse(skip).error).toBeUndefined()
+    },
+  )
+
+  it('the served settings fixture matches the generated auto top-up response contract', () => {
+    const served = withServed(SERVED_WITH_TAX)
+    if (served.kind !== 'loaded') throw new Error('expected loaded settings')
+
+    expect(
+      zGetBillingAutoReloadResponse.safeParse(served.settings).error,
+    ).toBeUndefined()
+  })
+
   it('ignores the served tax fields with auto_top_up_tax_notice_enabled off, so the card and notice stay as today', () => {
     const { facts } = readFacts(withServed(SERVED_WITH_TAX), { flagOn: false })
 
@@ -71,7 +104,7 @@ describe('useAutoTopUpTaxFacts', () => {
 
   it('reads the tax-inclusive limit as served', () => {
     const { facts } = readFacts(
-      withServed({ monthly_limit_includes_tax: true })
+      withServed({ monthly_limit_includes_tax: true }),
     )
 
     expect(facts.limitIncludesTax.value).toBe(true)
@@ -81,57 +114,49 @@ describe('useAutoTopUpTaxFacts', () => {
     {
       case: '$21.73 with $21.72 remaining is skipped',
       served: BLOCKED_AT_21_72,
-      skipped: BLOCKED_AT_21_72
+      skipped: BLOCKED_AT_21_72,
     },
     {
       case: '$21.73 with $21.73 remaining is charged',
       served: null,
-      skipped: null
+      skipped: null,
     },
     {
       case: 'a missing billing address is skipped',
-      served: {
-        ...SKIP,
-        reason: 'billing_address_missing',
-        action: 'update_billing_address'
-      },
-      skipped: {
-        ...SKIP,
-        reason: 'billing_address_missing',
-        action: 'update_billing_address'
-      }
+      served: MISSING_ADDRESS,
+      skipped: MISSING_ADDRESS,
     },
     {
       case: 'a skip billing permits no fix for keeps a null action',
       served: { ...BLOCKED_AT_21_72, action: null },
-      skipped: { ...BLOCKED_AT_21_72, action: null }
+      skipped: { ...BLOCKED_AT_21_72, action: null },
     },
     {
       case: 'a skip without an id is ignored',
       served: { ...BLOCKED_AT_21_72, id: undefined },
-      skipped: null
+      skipped: null,
     },
     {
       case: 'a skip without a time is ignored',
       served: { ...BLOCKED_AT_21_72, skipped_at: 'yesterday' },
-      skipped: null
+      skipped: null,
     },
     {
       case: 'an unknown reason is ignored',
       served: { ...SKIP, reason: 'tax_unavailable', action: null },
-      skipped: null
+      skipped: null,
     },
     {
       case: 'an amount that is not whole cents is ignored',
       served: { ...BLOCKED_AT_21_72, attempted_total_cents: 21.73 },
-      skipped: null
-    }
+      skipped: null,
+    },
   ])('$case', ({ served, skipped }) => {
     const { facts } = readFacts(
       withServed({
         monthly_limit_includes_tax: true,
-        last_skipped_reload: served
-      })
+        last_skipped_reload: served,
+      }),
     )
 
     expect(facts.skippedReload.value).toEqual(skipped)
@@ -148,8 +173,8 @@ describe('useAutoTopUpTaxFacts', () => {
     const { state, facts } = readFacts(
       withServed({
         monthly_limit_includes_tax: true,
-        last_skipped_reload: BLOCKED_AT_21_72
-      })
+        last_skipped_reload: BLOCKED_AT_21_72,
+      }),
     )
 
     state.value = { kind: 'loading' }

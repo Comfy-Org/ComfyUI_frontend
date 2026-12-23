@@ -10,9 +10,9 @@ const meta: Meta<typeof Chart> = {
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-104"><story /></div>'
-    })
-  ]
+      template: '<div class="w-104"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -24,17 +24,17 @@ export const Default: Story = {
     label: 'Default chart',
     data: {
       labels: ['A', 'B', 'C', 'D'],
-      datasets: [{ label: 'Series 1', data: [10, 45, 25, 80] }]
-    }
-  }
+      datasets: [{ label: 'Series 1', data: [10, 45, 25, 80] }],
+    },
+  },
 }
 
 export const Empty: Story = {
   args: {
     type: 'line',
     label: 'Empty chart',
-    data: { labels: [], datasets: [] }
-  }
+    data: { labels: [], datasets: [] },
+  },
 }
 
 export const Line: Story = {
@@ -51,11 +51,11 @@ export const Line: Story = {
           borderDash: [5, 5],
           fill: true,
           backgroundColor: '#4ade8033',
-          tension: 0.4
-        }
-      ]
-    }
-  }
+          tension: 0.4,
+        },
+      ],
+    },
+  },
 }
 
 export const MultipleLines: Story = {
@@ -67,10 +67,10 @@ export const MultipleLines: Story = {
       datasets: [
         { label: 'LineName1', data: [10, 45, 25, 80], tension: 0.4 },
         { label: 'LineName2', data: [80, 60, 40, 10], tension: 0.4 },
-        { label: 'LineName3', data: [60, 70, 35, 40], tension: 0.4 }
-      ]
-    }
-  }
+        { label: 'LineName3', data: [60, 70, 35, 40], tension: 0.4 },
+      ],
+    },
+  },
 }
 
 export const Bar: Story = {
@@ -81,8 +81,8 @@ export const Bar: Story = {
       labels: ['A', 'B', 'C', 'D'],
       datasets: [
         { label: 'Series 1', data: [30, 60, 45, 80] },
-        { label: 'Series 2', data: [50, 40, 70, 20] }
-      ]
-    }
-  }
+        { label: 'Series 2', data: [50, 40, 70, 20] },
+      ],
+    },
+  },
 }

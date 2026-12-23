@@ -1,5 +1,5 @@
 export function combineAbortSignals(
-  signals: readonly AbortSignal[]
+  signals: readonly AbortSignal[],
 ): AbortSignal {
   if (typeof AbortSignal.any === 'function')
     return AbortSignal.any([...signals])
@@ -32,9 +32,9 @@ export function createTimeoutSignal(milliseconds: number): AbortSignal {
   setTimeout(
     () =>
       controller.abort(
-        new DOMException('The operation timed out.', 'TimeoutError')
+        new DOMException('The operation timed out.', 'TimeoutError'),
       ),
-    milliseconds
+    milliseconds,
   )
   return controller.signal
 }
@@ -50,7 +50,7 @@ export function throwIfAborted(signal: AbortSignal | undefined): void {
 /** Stops waiting on an operation whose underlying API does not accept a signal. */
 export function awaitWithAbort<T>(
   operation: Promise<T>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<T> {
   if (!signal) return operation
   return new Promise((resolve, reject) => {

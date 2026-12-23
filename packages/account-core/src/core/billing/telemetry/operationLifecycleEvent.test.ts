@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BillingOperationTelemetryEvent } from '#/core/billing/operationLifecycle'
+
 import { toBillingTelemetryEvent } from './operationLifecycleEvent'
 
 describe('toBillingTelemetryEvent', () => {
@@ -16,7 +17,7 @@ describe('toBillingTelemetryEvent', () => {
         billing_op_id: 'op-start',
         operation_type: 'topup',
         presentation: 'hosted',
-        resumed: true
+        resumed: true,
       },
       expected: {
         operation: 'operation',
@@ -26,8 +27,8 @@ describe('toBillingTelemetryEvent', () => {
         operation_type: 'topup',
         billing_op_id: 'op-start',
         presentation: 'hosted',
-        resumed: true
-      }
+        resumed: true,
+      },
     },
     {
       name: 'a success with its duration',
@@ -37,7 +38,7 @@ describe('toBillingTelemetryEvent', () => {
         operation_type: 'subscription',
         presentation: 'embedded',
         resumed: false,
-        duration_ms: 1500
+        duration_ms: 1500,
       },
       expected: {
         operation: 'operation',
@@ -48,8 +49,8 @@ describe('toBillingTelemetryEvent', () => {
         billing_op_id: 'op-success',
         presentation: 'embedded',
         resumed: false,
-        duration_ms: 1500
-      }
+        duration_ms: 1500,
+      },
     },
     {
       name: 'a declined failure with its decline reason',
@@ -61,7 +62,7 @@ describe('toBillingTelemetryEvent', () => {
         resumed: true,
         failure_category: 'provider_decline',
         decline_reason: 'insufficient_funds',
-        duration_ms: 2300
+        duration_ms: 2300,
       },
       expected: {
         operation: 'operation',
@@ -74,8 +75,8 @@ describe('toBillingTelemetryEvent', () => {
         resumed: true,
         failure_category: 'provider_decline',
         decline_reason: 'insufficient_funds',
-        duration_ms: 2300
-      }
+        duration_ms: 2300,
+      },
     },
     {
       name: 'a failure the provider never declined, without a decline reason',
@@ -86,7 +87,7 @@ describe('toBillingTelemetryEvent', () => {
         presentation: 'hosted',
         resumed: false,
         failure_category: 'reconciliation_needed',
-        duration_ms: 900
+        duration_ms: 900,
       },
       expected: {
         operation: 'operation',
@@ -98,8 +99,8 @@ describe('toBillingTelemetryEvent', () => {
         presentation: 'hosted',
         resumed: false,
         failure_category: 'reconciliation_needed',
-        duration_ms: 900
-      }
+        duration_ms: 900,
+      },
     },
     {
       name: 'a timeout as a poll timeout',
@@ -110,7 +111,7 @@ describe('toBillingTelemetryEvent', () => {
         presentation: 'hosted',
         resumed: true,
         failure_category: 'poll_timeout',
-        duration_ms: 600_000
+        duration_ms: 600_000,
       },
       expected: {
         operation: 'operation',
@@ -122,8 +123,8 @@ describe('toBillingTelemetryEvent', () => {
         presentation: 'hosted',
         resumed: true,
         failure_category: 'poll_timeout',
-        duration_ms: 600_000
-      }
+        duration_ms: 600_000,
+      },
     },
     {
       name: 'a required challenge onto the checkout, never as an operation stage',
@@ -132,7 +133,7 @@ describe('toBillingTelemetryEvent', () => {
         billing_op_id: 'op-challenge',
         operation_type: 'subscription',
         presentation: 'embedded',
-        resumed: false
+        resumed: false,
       },
       expected: {
         operation: 'checkout',
@@ -142,8 +143,8 @@ describe('toBillingTelemetryEvent', () => {
         operation_type: 'subscription',
         billing_op_id: 'op-challenge',
         presentation: 'embedded',
-        resumed: false
-      }
+        resumed: false,
+      },
     },
     {
       name: 'a completed challenge as still pending, since the server settles the payment',
@@ -152,7 +153,7 @@ describe('toBillingTelemetryEvent', () => {
         billing_op_id: 'op-challenge',
         operation_type: 'topup',
         presentation: 'embedded',
-        resumed: true
+        resumed: true,
       },
       expected: {
         operation: 'checkout',
@@ -162,8 +163,8 @@ describe('toBillingTelemetryEvent', () => {
         operation_type: 'topup',
         billing_op_id: 'op-challenge',
         presentation: 'embedded',
-        resumed: true
-      }
+        resumed: true,
+      },
     },
     {
       name: 'a retryable decline with its reason',
@@ -173,7 +174,7 @@ describe('toBillingTelemetryEvent', () => {
         operation_type: 'subscription',
         presentation: 'hosted',
         resumed: false,
-        decline_reason: 'card_declined'
+        decline_reason: 'card_declined',
       },
       expected: {
         operation: 'checkout',
@@ -184,8 +185,8 @@ describe('toBillingTelemetryEvent', () => {
         billing_op_id: 'op-retry',
         presentation: 'hosted',
         resumed: false,
-        decline_reason: 'card_declined'
-      }
+        decline_reason: 'card_declined',
+      },
     },
     {
       name: 'a hosted step opened, with where it leads and the method',
@@ -198,7 +199,7 @@ describe('toBillingTelemetryEvent', () => {
         destination: 'stripe',
         step: 'payment_method',
         navigation: 'redirect',
-        method_kind: 'alipay'
+        method_kind: 'alipay',
       },
       expected: {
         operation: 'checkout',
@@ -212,8 +213,8 @@ describe('toBillingTelemetryEvent', () => {
         destination: 'stripe',
         step: 'payment_method',
         navigation: 'redirect',
-        method_kind: 'alipay'
-      }
+        method_kind: 'alipay',
+      },
     },
     {
       name: 'a return from a hosted step, without a method the host never knew',
@@ -225,7 +226,7 @@ describe('toBillingTelemetryEvent', () => {
         resumed: true,
         destination: 'billing_web',
         step: 'authentication',
-        navigation: 'new_tab'
+        navigation: 'new_tab',
       },
       expected: {
         operation: 'checkout',
@@ -238,9 +239,9 @@ describe('toBillingTelemetryEvent', () => {
         resumed: true,
         destination: 'billing_web',
         step: 'authentication',
-        navigation: 'new_tab'
-      }
-    }
+        navigation: 'new_tab',
+      },
+    },
   ])('maps $name', ({ event, expected }) => {
     expect(toBillingTelemetryEvent(event)).toEqual(expected)
   })
@@ -253,10 +254,10 @@ describe('toBillingTelemetryEvent', () => {
           billing_op_id: 'op-bound',
           operation_type: 'topup',
           presentation: 'hosted',
-          resumed: true
+          resumed: true,
         },
-        'avatar_menu_plans'
-      )
+        'avatar_menu_plans',
+      ),
     ).toEqual({
       operation: 'operation',
       billing_client: 'sdk',
@@ -266,7 +267,7 @@ describe('toBillingTelemetryEvent', () => {
       billing_op_id: 'op-bound',
       presentation: 'hosted',
       resumed: true,
-      payment_intent_source: 'avatar_menu_plans'
+      payment_intent_source: 'avatar_menu_plans',
     })
   })
 })

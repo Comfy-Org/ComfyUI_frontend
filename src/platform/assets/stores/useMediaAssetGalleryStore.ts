@@ -1,9 +1,7 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-
-import type { AssetMeta } from '@comfyorg/assets-core/media'
 
 export const useMediaAssetGalleryStore = defineStore(
   'mediaAssetGallery',
@@ -23,8 +21,8 @@ export const useMediaAssetGalleryStore = defineStore(
           type: 'output',
           nodeId: '0',
           mediaType: asset.kind === 'image' ? 'images' : asset.kind,
-          url: asset.src || ''
-        }
+          url: asset.src || '',
+        },
       ]
       activeIndex.value = 0
     }
@@ -33,7 +31,7 @@ export const useMediaAssetGalleryStore = defineStore(
       activeIndex,
       items,
       close,
-      openSingle
+      openSingle,
     }
-  }
+  },
 )

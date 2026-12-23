@@ -1,12 +1,12 @@
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 describe('LGraphCanvas Title Button Rendering', () => {
   let canvas: LGraphCanvas
@@ -43,7 +43,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
       lineWidth: 1,
       globalAlpha: 1,
       textAlign: 'left' as CanvasTextAlign,
-      textBaseline: 'alphabetic' as CanvasTextBaseline
+      textBaseline: 'alphabetic' as CanvasTextBaseline,
     } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
     canvasElement.getContext = vi.fn().mockReturnValue(ctx)
@@ -51,7 +51,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
     const graph = new LGraph()
     canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
 
     node = new LGraphNode('Test Node')
@@ -105,7 +105,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
         0,
         node.size[0],
         node.size[1],
-        [LiteGraph.ROUND_RADIUS, LiteGraph.ROUND_RADIUS, 0, 0]
+        [LiteGraph.ROUND_RADIUS, LiteGraph.ROUND_RADIUS, 0, 0],
       )
       expect(ctx.clip).toHaveBeenCalled()
     })
@@ -113,12 +113,12 @@ describe('LGraphCanvas Title Button Rendering', () => {
     it('should render visible title buttons', () => {
       const button1 = node.addTitleButton({
         name: 'button1',
-        text: 'A'
+        text: 'A',
       })
 
       const button2 = node.addTitleButton({
         name: 'button2',
-        text: 'B'
+        text: 'B',
       })
 
       // Mock button methods
@@ -153,12 +153,12 @@ describe('LGraphCanvas Title Button Rendering', () => {
     it('should skip invisible title buttons', () => {
       const visibleButton = node.addTitleButton({
         name: 'visible',
-        text: 'V'
+        text: 'V',
       })
 
       const invisibleButton = node.addTitleButton({
         name: 'invisible',
-        text: '' // Empty text makes it invisible
+        text: '', // Empty text makes it invisible
       })
 
       const getWidthVisible = vi.fn().mockReturnValue(30)
@@ -195,7 +195,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
       for (let i = 0; i < 3; i++) {
         const button = node.addTitleButton({
           name: `button${i}`,
-          text: String(i)
+          text: String(i),
         })
         button.getWidth = vi.fn().mockReturnValue(15) // All same width for simplicity
         const spy = vi.spyOn(button, 'draw')
@@ -218,7 +218,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
     it('should render buttons in low quality mode', () => {
       const button = node.addTitleButton({
         name: 'test',
-        text: 'T'
+        text: 'T',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)
@@ -235,12 +235,12 @@ describe('LGraphCanvas Title Button Rendering', () => {
     it('should handle buttons with different widths', () => {
       const smallButton = node.addTitleButton({
         name: 'small',
-        text: 'S'
+        text: 'S',
       })
 
       const largeButton = node.addTitleButton({
         name: 'large',
-        text: 'LARGE'
+        text: 'LARGE',
       })
 
       smallButton.getWidth = vi.fn().mockReturnValue(15)
@@ -268,7 +268,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       const button = node.addTitleButton({
         name: 'test',
-        text: 'X'
+        text: 'X',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)
@@ -287,7 +287,7 @@ describe('LGraphCanvas Title Button Rendering', () => {
 
       const button = node.addTitleButton({
         name: 'test',
-        text: 'C'
+        text: 'C',
       })
 
       button.getWidth = vi.fn().mockReturnValue(20)

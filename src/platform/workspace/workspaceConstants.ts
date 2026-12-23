@@ -9,10 +9,12 @@ export const WORKSPACE_STORAGE_KEYS = {
   // localStorage key (persists across browser sessions)
   LAST_WORKSPACE_ID: 'Comfy.Workspace.LastWorkspaceId',
   DEPLOYMENT_HINT_PREFIX: 'Comfy.Workspace.DeploymentHint.',
-  UNCONFIRMED_CLOUD_HINT_PREFIX: 'Comfy.Workspace.UnconfirmedCloudHint.'
+  UNCONFIRMED_CLOUD_HINT_PREFIX: 'Comfy.Workspace.UnconfirmedCloudHint.',
 } as const
 
 export const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000
+
+export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
 
 export const MAX_SCHEDULED_REFRESH_RETRIES = 3
 

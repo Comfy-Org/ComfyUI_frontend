@@ -28,7 +28,7 @@ const LEGACY_EMPTY_MEDIA_VALUES: ReadonlySet<string> = new Set([
   '',
   '(none)',
   'none',
-  'None'
+  'None',
 ])
 
 /** The filenames selected in a list-valued media picker, reading a saved single filename or a `(none)`, `none`, or `None` sentinel from before the node declared `min` or `max`. */
@@ -44,11 +44,11 @@ export function toMediaSelection(value: unknown): string[] {
 export function appendToMediaSelection(
   value: unknown,
   added: readonly string[],
-  max: number
+  max: number,
 ): string[] {
   const addedNames = new Set(added)
   return [
     ...toMediaSelection(value).filter((name) => !addedNames.has(name)),
-    ...addedNames
+    ...addedNames,
   ].slice(-max)
 }
