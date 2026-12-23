@@ -453,20 +453,9 @@ describe('useCanvasTransform', () => {
       mockMaskCanvas.width = 1
       mockMaskCanvas.height = 1
 
-      const alpha = 128
-      const straightRgb = [200, 100, 50]
       const createSemiTransparentImageData = () => {
-        const data = new Uint8ClampedArray([...straightRgb, alpha])
+        const data = new Uint8ClampedArray([200, 100, 50, 128])
         return { data, width: 1, height: 1 } as ImageData
-      }
-      const expectAlphaPremultiplied = (gpuData: ArrayLike<number>) => {
-        straightRgb.forEach((channel, index) => {
-          expect(
-            gpuData[index],
-            'RGB channels are premultiplied: channel * alpha / 255',
-          ).toBeCloseTo((channel * alpha) / 255, 0)
-        })
-        expect(gpuData[3], 'alpha is preserved').toBe(alpha)
       }
 
       mockMaskCtx.getImageData = vi.fn(() => createSemiTransparentImageData())
@@ -477,10 +466,14 @@ describe('useCanvasTransform', () => {
       await transform.rotateClockwise()
 
       expect(mockStore.pendingGPUMaskData).not.toBeNull()
-      expectAlphaPremultiplied(mockStore.pendingGPUMaskData!)
+      expect(Array.from(mockStore.pendingGPUMaskData!)).toEqual([
+        100, 50, 25, 128,
+      ])
 
       expect(mockStore.pendingGPURgbData).not.toBeNull()
-      expectAlphaPremultiplied(mockStore.pendingGPURgbData!)
+      expect(Array.from(mockStore.pendingGPURgbData!)).toEqual([
+        100, 50, 25, 128,
+      ])
     })
   })
 })

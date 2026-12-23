@@ -90,6 +90,27 @@ describe('signUpWithProvisioning', () => {
     ).rejects.toBe(failure)
   })
 
+  it('surfaces the provisioning error even when reading the rollback sink throws', async () => {
+    const credential = credentialWith(
+      vi.fn(async () => {
+        throw new Error('delete failed')
+      }),
+    )
+    const failure = new Error('turnstile rejected')
+
+    await expect(
+      signUpWithProvisioning({
+        createUser: async () => credential,
+        provisionCustomer: async () => {
+          throw failure
+        },
+        get onRollbackFailure(): (error: unknown) => void {
+          throw new Error('sink getter blew up')
+        },
+      }),
+    ).rejects.toBe(failure)
+  })
+
   it('retries the rollback delete once so a transient blip cannot orphan the user', async () => {
     const deleteFn = vi
       .fn<() => Promise<void>>()

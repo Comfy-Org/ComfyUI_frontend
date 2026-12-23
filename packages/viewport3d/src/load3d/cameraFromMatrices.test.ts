@@ -92,10 +92,7 @@ describe('computeCameraFromMatrices', () => {
       intrinsics(500, 500, 320, 250),
     )
 
-    expect(result.fovYDegrees).toBeCloseTo(
-      (2 * Math.atan(250 / 500) * 180) / Math.PI,
-      6,
-    )
+    expect(result.fovYDegrees).toBeCloseTo(53.1301023542, 6)
   })
 
   it('throws when extrinsics is not 4x4', () => {

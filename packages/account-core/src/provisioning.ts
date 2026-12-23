@@ -2,12 +2,9 @@ interface DeletableUserCredential {
   user: { delete: () => Promise<void> }
 }
 
-function reportWithoutDisplacingOriginalError(
-  report: ((error: unknown) => void) | undefined,
-  error: unknown,
-): void {
+function reportWithoutDisplacingOriginalError(report: () => void): void {
   try {
-    report?.(error)
+    report()
   } catch {
     void 0
   }
@@ -31,9 +28,8 @@ export async function signUpWithProvisioning<
         await credential.user.delete()
       }
     } catch (rollbackError) {
-      reportWithoutDisplacingOriginalError(
-        deps.onRollbackFailure,
-        rollbackError,
+      reportWithoutDisplacingOriginalError(() =>
+        deps.onRollbackFailure?.(rollbackError),
       )
     }
     throw error
