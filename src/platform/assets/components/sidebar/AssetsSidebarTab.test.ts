@@ -221,6 +221,13 @@ function renderTab({
   })
 }
 
+function enableFlags(...keys: string[]) {
+  for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
+  onTestFinished(() => {
+    for (const key of keys) localStorage.removeItem(`ff:${key}`)
+  })
+}
+
 it('keeps pagination mounted when more assets can be loaded', () => {
   const { outputAssets } = useAssetsStore()
   outputAssets.items = []
@@ -603,14 +610,138 @@ describe('AssetsSidebarTab tab panel', () => {
   })
 })
 
-describe('AssetsSidebarTab asset details modal', () => {
-  function enableFlags(...keys: string[]) {
-    for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
-    onTestFinished(() => {
-      for (const key of keys) localStorage.removeItem(`ff:${key}`)
-    })
+describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => {
+  function jobCard(id: string, files: string[]): AssetItem {
+    return {
+      ...folderAsset,
+      id,
+      name: files[0],
+      user_metadata: {
+        jobId: id,
+        subfolder: '',
+        assetId: files[0],
+        outputCount: files.length,
+        allOutputs: files.map((filename) => ({ assetId: filename, filename })),
+      },
+    }
   }
 
+  const otherJob = jobCard('other-job', ['other.png'])
+  const partOfJob = jobCard('split-job', ['b.png'])
+  const wholeJob = jobCard('split-job', ['a.png', 'b.png'])
+
+  function listPages(loaded: AssetItem[], ...pages: (AssetItem[] | 'fails')[]) {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    Object.assign(outputAssets, { hasMore: true, items: loaded })
+    vi.mocked(outputAssets.loadMore).mockImplementation(async () => {
+      const page = pages.shift()
+      if (!page || page === 'fails') return false
+      Object.assign(outputAssets, { hasMore: pages.length > 0, items: page })
+      return true
+    })
+    return outputAssets
+  }
+
+  async function deleteFromMenu(name: string) {
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' }),
+    )
+    await userEvent.click(await screen.findByRole('menuitem', { name }))
+  }
+
+  const deleteCard = () => deleteFromMenu('mediaAsset.actions.delete')
+
+  it('deletes every file of the job from its card', async () => {
+    listPages([partOfJob], [wholeJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssets,
+      ).toHaveBeenCalledExactlyOnceWith(wholeJob),
+    )
+  })
+
+  it('keeps loading while the job reaches the end of each page', async () => {
+    const longerJob = jobCard('split-job', ['0.png', 'a.png', 'b.png'])
+    listPages([partOfJob], [wholeJob], [longerJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssets,
+      ).toHaveBeenCalledExactlyOnceWith(longerJob),
+    )
+  })
+
+  it('deletes every file of the job from a selection', async () => {
+    listPages([otherJob, partOfJob], [otherJob, wholeJob])
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
+    })
+    renderTab()
+
+    await deleteFromMenu('mediaAsset.selection.deleteSelectedAll')
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssets,
+      ).toHaveBeenCalledExactlyOnceWith([otherJob, wholeJob]),
+    )
+  })
+
+  it('deletes every file of the job from the details modal', async () => {
+    const { loadMore } = listPages([partOfJob], 'fails', [wholeJob, otherJob])
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await waitFor(() => expect(loadMore).toHaveBeenCalledOnce())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith(wholeJob),
+    )
+  })
+
+  it('deletes nothing when the rest of the job cannot be loaded', async () => {
+    listPages([partOfJob], 'fails')
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(useMediaAssetActions().deleteAssets).not.toHaveBeenCalled()
+  })
+
+  it('loads no further page for a job followed by another one', async () => {
+    const { loadMore } = listPages([wholeJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssets,
+      ).toHaveBeenCalledExactlyOnceWith(wholeJob),
+    )
+    expect(loadMore).not.toHaveBeenCalled()
+  })
+})
+
+describe('AssetsSidebarTab asset details modal', () => {
   async function openFirstAsset(name: string) {
     useAssetsStore().outputAssets.items = [{ ...folderAsset, id: name, name }]
     renderTab()
