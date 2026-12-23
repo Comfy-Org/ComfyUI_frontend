@@ -24,6 +24,7 @@ import {
   addDynamicCombo,
 } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraph,
@@ -72,6 +73,28 @@ function testNode() {
 }
 
 describe('Dynamic Combos', () => {
+  test('pasting another node preserves a resized node with an empty combo option', () => {
+    const graph = new LGraph()
+    const node = testNode()
+    graph.add(node)
+    addDynamicCombo(node, [[], ['INT']])
+    node.setSize([420, 360])
+    const source = createTestNode(graph)
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_render: true,
+      skip_events: true,
+    })
+
+    canvas._deserializeItems(canvas._serializeItems([source]), {})
+
+    expect(graph.nodes).toHaveLength(3)
+    expect([...node.size]).toEqual([420, 360])
+  })
+
   test('Can add widget on selection', () => {
     const node = testNode()
     addDynamicCombo(node, [['INT'], ['INT', 'STRING']])
