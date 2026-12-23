@@ -1,4 +1,5 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
 // Pairing a document interior node with a live one needs evidence beyond a
 // matching count and array position.
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
@@ -303,5 +304,117 @@ describe('subgraph interior identity on reopen', () => {
     expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
       [prompt.id, sink.id],
     ])
+  })
+  it('keeps one remapped stamped widgetless node on reopen and wires edits to it', () => {
+    const state = start(['prompt', 'sink'])
+    const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    stamp(state, '8')
+    const send = reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 40,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 8,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      1,
+    )
+    send()
+    expect(state.subgraph.nodes).toHaveLength(2)
+    const links = [...state.subgraph.links.values()].filter(
+      (l) => Number(l.origin_id) >= 0,
+    )
+    expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
+      [prompt.id, sink.id],
+    ])
+  })
+
+  it('keeps each of two stamped widgetless peers on its own position', () => {
+    const state = start(['sink', 'sink'])
+    const [upper, lower] = [...state.subgraph.nodes].sort(
+      (a, b) => a.pos[1] - b.pos[1],
+    )
+    undoReorder(state)
+    stamp(state, '7', '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+    expect(state.subgraph.nodes).toContain(upper)
+    expect(state.subgraph.nodes).toContain(lower)
+  })
+
+  it('builds a widgetless peer replacement elsewhere instead of adopting the stale node', () => {
+    const state = start(['prompt', 'sink'])
+    const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'sink',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'sink',
+          pos: [600, 600],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    const replacement = sinks.find((n) => n !== stale)
+    expect(replacement, 'replacement sink').toBeDefined()
+    expect([...replacement!.pos]).toEqual([600, 600])
+  })
+
+  it('does not adopt a stale node with widgets on position alone', () => {
+    const state = start(['prompt', 'sink'])
+    const stale = byValue(state, 1)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [100, 100],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [100, 100],
+          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+          widgets_values: [5],
+        },
+      },
+      2,
+    )
+    const send = reopen(state)
+    const replacement = byValue(state, 5)
+    expect(replacement).not.toBe(stale)
+    setDocValue(state, '50', 55)
+    send()
+    expect(replacement.widgets?.[0]?.value).toBe(55)
+    expect(stale.widgets?.[0]?.value).toBe(1)
   })
 })

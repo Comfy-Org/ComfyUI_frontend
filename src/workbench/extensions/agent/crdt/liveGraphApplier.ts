@@ -3722,9 +3722,21 @@ class InteriorPairing {
   }
 }
 
-/** A stamped node may be a new peer, so it needs every piece of evidence. */
+/**
+ * A stamped node may be a new peer, so it needs every piece of evidence that
+ * exists. When neither side has widgets, type and position are all there is.
+ */
 function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
-  return interiorEvidence(interior, node) >= (interior.stamped ? 2 : 1)
+  const available =
+    hasNoWidgets(interior.widgets) && !node.widgets?.length ? 1 : 2
+  return interiorEvidence(interior, node) >= (interior.stamped ? available : 1)
+}
+
+function hasNoWidgets(widgets: DocInterior['widgets']): boolean {
+  if (widgets === undefined) return true
+  return Array.isArray(widgets)
+    ? widgets.length === 0
+    : Object.keys(widgets).length === 0
 }
 
 function only<T>(items: readonly T[]): T | undefined {
