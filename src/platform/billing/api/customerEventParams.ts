@@ -43,7 +43,9 @@ export function hasParamsBeyondDetailsColumn(event: AuditLog) {
 export function grantUsageSplit(params: AuditLog['params']) {
   const appliedCents = toFiniteNumber(params?.uncovered_usage_applied_cents)
   const availableCents = toFiniteNumber(params?.made_available_cents)
-  return appliedCents && availableCents !== undefined
+  return appliedCents !== undefined &&
+    appliedCents > 0 &&
+    availableCents !== undefined
     ? { appliedCents, availableCents }
     : null
 }

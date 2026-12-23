@@ -43,7 +43,7 @@
               >
                 <div class="font-semibold text-success">
                   {{ $t('credits.added') }} ${{
-                    customerEventService.formatAmount(eventAmount(event))
+                    customerEventService.formatAmount(addedCents(event))
                   }}
                 </div>
                 <div
@@ -168,8 +168,8 @@ function memberLabel(event: ActivityEvent) {
   return event.member_former ? t('credits.formerMember', { name }) : name
 }
 
-function eventAmount(event: AuditLog) {
-  return toFiniteNumber(event.params?.amount)
+function addedCents(event: AuditLog) {
+  return toFiniteNumber(event.params?.granted_cents ?? event.params?.amount)
 }
 
 function grantSplitLines(event: AuditLog) {

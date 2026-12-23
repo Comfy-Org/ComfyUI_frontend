@@ -449,6 +449,14 @@ describe('UsageLogsTable', () => {
         split: { uncovered_usage_applied_cents: 0, made_available_cents: 1474 },
         lines: [],
       },
+      {
+        case: 'a malformed negative split',
+        split: {
+          uncovered_usage_applied_cents: -5,
+          made_available_cents: 1479,
+        },
+        lines: [],
+      },
       { case: 'a grant served without a split', split: {}, lines: [] },
     ])('shows where the credits went for $case', async ({ split, lines }) => {
       vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
@@ -470,6 +478,49 @@ describe('UsageLogsTable', () => {
           .queryAllByText(/covered earlier usage|became available/)
           .map((line) => line.textContent.trim()),
       ).toEqual(lines)
+    })
+
+    it.for([
+      {
+        case: 'a fully discounted grant',
+        params: {
+          amount: 0,
+          granted_cents: 1474,
+          uncovered_usage_applied_cents: 1349,
+          made_available_cents: 125,
+        },
+        added: 'Added $14.74',
+      },
+      {
+        case: 'a free grant with no earlier usage to cover',
+        params: {
+          amount: 0,
+          granted_cents: 1474,
+          uncovered_usage_applied_cents: 0,
+          made_available_cents: 1474,
+        },
+        added: 'Added $14.74',
+      },
+      {
+        case: 'a grant served without its granted amount',
+        params: { amount: 1000 },
+        added: 'Added $10.00',
+      },
+    ])('shows the credits granted for $case', async ({ params, added }) => {
+      vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
+        makeEventsResponse([
+          {
+            event_id: 'event-1',
+            event_type: EventType.CREDIT_ADDED,
+            params,
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
+      )
+
+      await renderLoaded()
+
+      expect(screen.getByText(added)).toBeInTheDocument()
     })
 
     it('renders API usage details with api name and model', async () => {

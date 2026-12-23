@@ -44,15 +44,15 @@
         :loading
         value-test-id="credits-breakdown-top-up"
       />
+      <BillingCreditsBreakdownRow
+        v-if="uncoveredUsage"
+        class="pt-4"
+        :label="copy.uncoveredUsage"
+        :value="uncoveredUsage"
+        value-test-id="credits-breakdown-uncovered"
+      />
       <slot name="topUpNote" />
     </div>
-    <BillingCreditsBreakdownRow
-      v-if="uncoveredUsage"
-      class="pt-2"
-      :label="copy.uncoveredUsage"
-      :value="uncoveredUsage"
-      value-test-id="credits-breakdown-uncovered"
-    />
     <p v-if="pendingUsage" class="m-0 text-xs text-muted-foreground">
       {{ pendingUsage }}
     </p>
@@ -103,8 +103,8 @@ const credits = (cents: number) =>
 
 const uncoveredUsage = computed(() => {
   if (state.kind !== 'plan' && state.kind !== 'noPlan') return null
-  const cents = state.uncoveredUsageCents ?? 0
-  return centsToCredits(cents) > 0 ? credits(-cents) : null
+  const value = centsToCredits(-(state.uncoveredUsageCents ?? 0))
+  return value < 0 ? formatWholeCredits(value, locale) : null
 })
 
 const planLine = computed(() => {

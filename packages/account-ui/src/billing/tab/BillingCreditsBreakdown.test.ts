@@ -114,6 +114,11 @@ describe('BillingCreditsBreakdown', () => {
         state: { ...PLAN, uncoveredUsageCents: 0 },
         uncovered: null,
       },
+      {
+        case: 'uncovered usage of exactly half a credit',
+        state: { ...PLAN, uncoveredUsageCents: 50 / 211 },
+        uncovered: null,
+      },
       { case: 'no served split', state: PLAN, uncovered: null },
     ],
   )('deducts uncovered usage in one row for $case', ({ state, uncovered }) => {
@@ -121,6 +126,19 @@ describe('BillingCreditsBreakdown', () => {
 
     expect(textOf('credits-breakdown-uncovered')).toBe(uncovered)
     expect(shows('Uncovered usage')).toBe(uncovered !== null)
+  })
+
+  it('keeps the top-up note below the uncovered usage row', () => {
+    renderBreakdown(
+      { kind: 'noPlan', topUpCents: 0, uncoveredUsageCents: 100 },
+      'Top-up note',
+    )
+
+    expect(
+      screen
+        .getByText('Uncovered usage')
+        .compareDocumentPosition(screen.getByText('Top-up note')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('shows dashes and no bar when the balance is unavailable', () => {
