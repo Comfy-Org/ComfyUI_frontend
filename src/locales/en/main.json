@@ -5701,12 +5701,14 @@
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
       "limited": "You've reached the hourly export limit.",
-      "files": "File names and content hashes",
       "included": "What's included",
-      "noPrompts": "Prompts aren't included.",
       "steps": "Every step and when it happened",
       "title": "Export history",
-      "workflows": "Workflow names and versions"
+      "workflows": "Workflow names and versions",
+      "ids": "Asset IDs and content hashes",
+      "people": "Names of people who ran each step",
+      "excluded": "Not included",
+      "prompts": "Prompts"
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
