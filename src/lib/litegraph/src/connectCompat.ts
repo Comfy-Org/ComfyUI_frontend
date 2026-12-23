@@ -4,16 +4,14 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 
+import { refuseConnection } from './connectionDiagnostics'
 import { LiteGraph } from './litegraphInstance'
 import type { LLink } from './LLink'
 import { outputHasLinks } from './node/slotLinks'
 import { legacyArrayItem } from './utils/collections'
 
 const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
-const reportedSlotRefusals = new WeakMap<LGraph, Set<string>>()
 const reportedDetachedSources = new WeakSet<LGraphNode>()
 
 function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
@@ -144,7 +142,12 @@ function resolveOutputIndex(
       graph,
     )
   }
-  if (typeof outputSlot === 'number' && outputIndex >= outputs.length) {
+  if (
+    typeof outputSlot === 'number' &&
+    (!Number.isInteger(outputIndex) ||
+      outputIndex < 0 ||
+      outputIndex >= outputs.length)
+  ) {
     return refuseConnection(
       'Connect: output slot index out of range',
       {
@@ -216,23 +219,4 @@ function resolveInputIndex(
   }
 
   return typeof inputSlot === 'number' ? inputSlot : 0
-}
-
-function refuseConnection(
-  message: string,
-  context: NonNullable<ReportErrorOptions['context']>,
-  graph?: LGraph,
-): null {
-  if (graph) {
-    const seen = reportedSlotRefusals.get(graph) ?? new Set<string>()
-    if (seen.has(message)) return null
-    seen.add(message)
-    reportedSlotRefusals.set(graph, seen)
-  }
-  reportError(new Error(message), {
-    errorType: 'error_connecting_node',
-    surface: 'graph',
-    context,
-  })
-  return null
 }

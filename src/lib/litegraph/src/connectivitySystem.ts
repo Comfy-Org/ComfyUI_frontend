@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { refuseConnection } from './connectionDiagnostics'
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { idMintModeFor } from './docBoundGraphs'
 import { linkIdReservations, mintLinkId } from './idAllocation'
@@ -153,7 +154,22 @@ export function connectSlots(
       inputNode.inputs[inputIndex] !== input
     ) {
       graph.afterChange()
-      return null
+      return refuseConnection(
+        'Connect: endpoints changed during disconnect callbacks',
+        {
+          graphId: graph.id,
+          sourceNodeId: outputNode.id,
+          sourceGraphId: outputNode.graph?.id ?? null,
+          targetNodeId: inputNode.id,
+          targetGraphId: inputNode.graph?.id ?? null,
+          outputIndex,
+          inputIndex,
+          outputSlotAvailable: outputNode.outputs[outputIndex] === output,
+          inputSlotAvailable: inputNode.inputs[inputIndex] === input,
+          typesCompatible: LiteGraph.isValidConnection(output.type, input.type),
+        },
+        graph,
+      )
     }
   }
 

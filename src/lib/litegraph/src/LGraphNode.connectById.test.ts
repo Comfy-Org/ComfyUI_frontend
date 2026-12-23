@@ -177,9 +177,29 @@ describe('LGraphNode.connect', () => {
       expect(kept.links ?? []).toEqual([])
       expect(b.getInputLink(0)).toBeFalsy()
       expect(graph.links.size).toBe(0)
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Connect: endpoints changed during disconnect callbacks'),
+        expect.objectContaining({
+          errorType: 'error_connecting_node',
+          surface: 'graph',
+          context: expect.objectContaining({
+            graphId: graph.id,
+            sourceNodeId: source.id,
+            targetNodeId: b.id,
+            outputIndex: 0,
+            inputIndex: 0,
+          }),
+        }),
+      )
     })
 
     it.for([
+      {
+        name: 'removes the proposed input slot',
+        mutate: ({ b }: ReturnType<typeof eventSetup>) => {
+          b.removeInput(0)
+        },
+      },
       {
         name: 'changes the proposed input to an incompatible type',
         mutate: ({ b }: ReturnType<typeof eventSetup>) => {
@@ -218,6 +238,20 @@ describe('LGraphNode.connect', () => {
         expect(source.outputs[0].links ?? []).toEqual([])
         expect(graph.links.size).toBe(0)
         if (b.graph) expect(b.getInputLink(0)).toBeFalsy()
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          new Error('Connect: endpoints changed during disconnect callbacks'),
+          expect.objectContaining({
+            errorType: 'error_connecting_node',
+            surface: 'graph',
+            context: expect.objectContaining({
+              graphId: graph.id,
+              sourceNodeId: source.id,
+              targetNodeId: b.id,
+              outputIndex: 0,
+              inputIndex: 0,
+            }),
+          }),
+        )
       },
     )
 
@@ -298,6 +332,9 @@ describe('LGraphNode.connect', () => {
   it.for([
     { slot: 'missing_output', message: 'Connect: output slot name not found' },
     { slot: 1, message: 'Connect: output slot index out of range' },
+    { slot: -1, message: 'Connect: output slot index out of range' },
+    { slot: 0.5, message: 'Connect: output slot index out of range' },
+    { slot: NaN, message: 'Connect: output slot index out of range' },
   ])(
     'reports the unavailable output $slot once per graph without changing links',
     ({ slot, message }) => {
