@@ -10,7 +10,7 @@ vi.mock(import('axios'))
 describe('collectCrdtDebugReport over the real api.getLogs and a mocked transport', () => {
   it('normalizes a cloud log array instead of fencing it raw', async () => {
     vi.mocked(axios.get).mockResolvedValueOnce({
-      data: [{ level: 'info', message: 'System is running normally' }]
+      data: [{ level: 'info', message: 'System is running normally' }],
     })
     vi.spyOn(api, 'getSystemStats').mockRejectedValue(new Error('offline'))
 
@@ -22,6 +22,7 @@ describe('collectCrdtDebugReport over the real api.getLogs and a mocked transpor
           enabled: true,
           connected: false,
           canvasMayBeStale: false,
+          canvasStaleCause: null,
           workflowId: 'doc-1',
           updatesApplied: 0,
           lastFrameType: null,
@@ -34,8 +35,8 @@ describe('collectCrdtDebugReport over the real api.getLogs and a mocked transpor
             errored: 0,
             gap: 0,
             reset: 0,
-            dropped: 0
-          }
+            dropped: 0,
+          },
         },
         tabId: null,
         lastSeq: null,
@@ -44,8 +45,8 @@ describe('collectCrdtDebugReport over the real api.getLogs and a mocked transpor
         nodeIds: [],
         linkIds: [],
         appliedOpIds: [],
-        stamps: {}
-      }
+        stamps: {},
+      },
     })
 
     expect(report).toContain('"message": "System is running normally"')

@@ -3,7 +3,7 @@ import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint
 import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
 import type {
   WebSession,
-  WebSessionErrorCode
+  WebSessionErrorCode,
 } from '@comfyorg/account-core/webSession'
 import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 
@@ -25,20 +25,24 @@ export interface WebSessionRequestScope {
   readonly epoch: number
   /** Absent means the personal workspace. */
   readonly workspaceId?: string
+  /** Background workspace selection leaves SSO reporting to the caller. */
+  readonly suppressSsoPrompt?: boolean
 }
 
 export interface WebSessionFetchPorts {
   /** A fresh session for the same user and epoch, or undefined to abandon. */
   readonly refresh: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<WebSessionRequestScope | undefined>
   readonly workspaceDenied: (workspaceId: string) => void
   readonly ssoRequired: (scope: WebSessionRequestScope) => void
   readonly authorize: RequestAuthorizer
+  /** Re-read the session and replay once when the server refuses it with a 401. */
+  readonly retriesLapsedSession?: boolean
 }
 
 async function refusalCode(
-  response: Response
+  response: Response,
 ): Promise<WebSessionErrorCode | undefined> {
   if (response.status !== 403) return undefined
   const body: unknown = await response
@@ -49,16 +53,17 @@ async function refusalCode(
 }
 
 /**
- * Sends one ingest request on the session cookie. `csrf_invalid` is the one
- * refusal a fresh token can fix, so it is retried once for the same user and
- * workspace; `workspace_access_denied` drops that workspace and is returned
- * as is, never replayed elsewhere; `sso_required` is reported and returned.
+ * Sends one ingest request on the session cookie. `csrf_invalid`, and a 401
+ * when `retriesLapsedSession` is set, are retried once on a refreshed session
+ * for the same user and workspace; `workspace_access_denied` drops that
+ * workspace and is returned as is, never replayed elsewhere; `sso_required`
+ * is reported and returned.
  */
 export async function fetchOnWebSession(
   url: string,
   init: RequestInit,
   scope: WebSessionRequestScope,
-  ports: WebSessionFetchPorts
+  ports: WebSessionFetchPorts,
 ): Promise<Response> {
   const send = async (current: WebSessionRequestScope) => {
     const { headers, credentials } = await ports.authorize(
@@ -66,8 +71,8 @@ export async function fetchOnWebSession(
       {
         target: 'ingest',
         method: init.method ?? 'GET',
-        workspaceId: current.workspaceId
-      }
+        workspaceId: current.workspaceId,
+      },
     )
     const merged = new Headers(init.headers)
     for (const [name, value] of Object.entries(headers)) merged.set(name, value)
@@ -77,21 +82,38 @@ export async function fetchOnWebSession(
       credentials:
         new URL(url, location.href).origin === location.origin
           ? 'same-origin'
-          : credentials
+          : credentials,
     })
   }
 
-  const response = await send(scope)
-  const code = await refusalCode(response)
-  if (code === 'WORKSPACE_ACCESS_DENIED' && scope.workspaceId !== undefined) {
-    ports.workspaceDenied(scope.workspaceId)
+  const sendAndReport = async (current: WebSessionRequestScope) => {
+    const response = await send(current)
+    const code = await refusalCode(response)
+    if (
+      code === 'WORKSPACE_ACCESS_DENIED' &&
+      current.workspaceId !== undefined
+    ) {
+      ports.workspaceDenied(current.workspaceId)
+    }
+    if (code === 'SSO_REQUIRED' && !current.suppressSsoPrompt) {
+      ports.ssoRequired(current)
+    }
+    return { response, code }
   }
-  if (code === 'SSO_REQUIRED') ports.ssoRequired(scope)
-  if (code !== 'CSRF_STALE' || init.body instanceof ReadableStream) {
+
+  const { response, code } = await sendAndReport(scope)
+  const lapsed = response.status === 401 && ports.retriesLapsedSession === true
+  if (
+    (code !== 'CSRF_STALE' && !lapsed) ||
+    init.body instanceof ReadableStream
+  ) {
     return response
   }
   const fresh = await ports.refresh(scope)
-  return fresh ? send(fresh) : response
+  if (!fresh) return response
+  return ports.retriesLapsedSession === true
+    ? (await sendAndReport(fresh)).response
+    : send(fresh)
 }
 
 /** What a signed-in tab's requests need from the web session. */
@@ -104,19 +126,24 @@ export interface WebSessionRequests {
   readonly send: (
     url: string,
     init: RequestInit,
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<Response>
+  /** The headers `send` attaches to an ingest request with this method. */
+  readonly ingestHeaders: (
+    scope: WebSessionRequestScope,
+    method: string,
+  ) => Promise<Readonly<Record<string, string>>>
   /** The web session's token for this scope's workspace; never rejects. */
   readonly workspaceToken: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<SessionTokenResult>
   /** Mints past the cached token, for a token the server just refused; never rejects. */
   readonly remintWorkspaceToken: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<SessionTokenResult>
   /** Bearer headers for a service other than ingest; mints on first use. Rejects with WebSessionTokenError. */
   readonly authorizeResource: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<Readonly<Record<string, string>>>
 }
 
@@ -124,7 +151,7 @@ let provided: WebSessionRequests | undefined
 
 /** Set while the web session is on for this page load; returns its release. */
 export function provideWebSessionRequests(
-  requests: WebSessionRequests
+  requests: WebSessionRequests,
 ): () => void {
   provided = requests
   return () => {
@@ -143,7 +170,7 @@ export async function signedInOnWebSession(): Promise<boolean> {
 
 export type WebSessionSend = (
   url: string,
-  init: RequestInit
+  init: RequestInit,
 ) => Promise<Response>
 
 /** Sends on the signed-in session, or undefined when this tab is not on it. */

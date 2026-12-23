@@ -1,17 +1,20 @@
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import type { UploadModelSuccess } from '@/platform/assets/composables/useUploadModelWizard'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type { UploadModelSuccess } from '@/platform/assets/types/modelImport'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useAssetsStore } from '@/stores/assetsStore'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { app } from '@/scripts/app'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import type { MissingModelViewModel } from '@/platform/workflowErrors/missingModel/types'
+import { useApp } from '@/scripts/appInstance'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 export function getModelStateKey(
   modelName: string,
   directory: string | null,
-  isAssetSupported: boolean
+  isAssetSupported: boolean,
 ): string {
   const prefix = isAssetSupported ? 'supported' : 'unsupported'
   return `${prefix}::${directory ?? ''}::${modelName}`
@@ -19,14 +22,14 @@ export function getModelStateKey(
 
 export function getNodeDisplayLabel(
   nodeId: string | number,
-  fallback: string
+  fallback: string,
 ): string {
-  const graph = app.rootGraphOrUndefined
+  const graph = useApp().rootGraphOrUndefined
   if (!graph) return fallback
   const node = getNodeByExecutionId(graph, String(nodeId))
   return resolveNodeDisplayName(node, {
     emptyLabel: fallback,
-    untitledLabel: fallback
+    untitledLabel: fallback,
   })
 }
 
@@ -35,6 +38,7 @@ export function useMissingModelInteractions() {
   const assetsStore = useAssetsStore()
   const assetDownloadStore = useAssetDownloadStore()
   const modelToNodeStore = useModelToNodeStore()
+  const workflowStore = useWorkflowStore()
 
   function toggleModelExpand(key: string) {
     store.modelExpandState[key] = !isModelExpanded(key)
@@ -49,48 +53,63 @@ export function useMissingModelInteractions() {
     key: string,
     modelName: string,
     referencingNodes: MissingModelViewModel['referencingNodes'],
-    directory: string | null
+    directory: string | null,
   ) {
     const value = store.selectedLibraryModel[key]
-    if (!value) return
-
-    const graph = app.rootGraphOrUndefined
-    if (!graph) return
+    if (!value || !useApp().rootGraphOrUndefined) return
 
     if (directory) {
       const providers = modelToNodeStore.getAllNodeProviders(directory)
       void Promise.allSettled(
         providers.map((provider) =>
-          assetsStore.updateModelsForNodeType(provider.nodeDef.name)
-        )
+          assetsStore.updateModelsForNodeType(provider.nodeDef.name),
+        ),
       ).then((results) => {
         for (const r of results) {
           if (r.status === 'rejected') {
             console.warn(
               '[Missing Model] Failed to refresh model cache:',
-              r.reason
+              r.reason,
             )
           }
         }
       })
     }
 
+    delete store.selectedLibraryModel[key]
+    delete store.importTaskIds[key]
+    replaceModelOnNodes(modelName, referencingNodes, value)
+  }
+
+  function replaceModelOnNodes(
+    modelName: string,
+    referencingNodes: MissingModelViewModel['referencingNodes'],
+    value: string,
+  ) {
+    const graph = useApp().rootGraphOrUndefined
+    if (!graph) return
+
     for (const ref of referencingNodes) {
       const node = getNodeByExecutionId(graph, String(ref.nodeId))
       if (node) {
         const widget = node.widgets?.find((w) => w.name === ref.widgetName)
         if (widget) {
+          const oldValue = widget.value
           widget.value = value
           widget.callback?.(value)
+          node.onWidgetChanged?.(widget.name, value, oldValue, widget)
         }
         node.graph?.setDirtyCanvas(true, true)
       }
     }
+    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
 
-    delete store.selectedLibraryModel[key]
-    delete store.importTaskIds[key]
     const nodeIdSet = new Set(referencingNodes.map((ref) => String(ref.nodeId)))
-    store.removeMissingModelByNameOnNodes(modelName, nodeIdSet)
+    store.removeMissingModelByNameOnNodes(
+      toRootGraphId(graph.id),
+      modelName,
+      nodeIdSet,
+    )
   }
 
   function getDownloadStatus(key: string) {
@@ -105,7 +124,7 @@ export function useMissingModelInteractions() {
     key: string,
     taskId: string,
     modelType: string | undefined,
-    filename: string
+    filename: string,
   ) {
     store.importTaskIds[key] = taskId
     if (modelType) {
@@ -134,7 +153,8 @@ export function useMissingModelInteractions() {
     toggleModelExpand,
     isModelExpanded,
     confirmLibrarySelect,
+    replaceModelOnNodes,
     getDownloadStatus,
-    handleUploadedModelImport
+    handleUploadedModelImport,
   }
 }

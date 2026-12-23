@@ -1,11 +1,11 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   expectFramesToSpanMeasurementWindow,
-  measureCadence
+  measureCadence,
 } from '@e2e/fixtures/helpers/MinimapCadenceHelper'
 import { recordMeasurement } from '@e2e/fixtures/utils/perfReporter'
+import { expect } from '@playwright/test'
 
 test.describe('Minimap change cadence performance', { tag: ['@perf'] }, () => {
   test.use({ initialSettings: { 'Comfy.Minimap.Visible': true } })
@@ -23,17 +23,18 @@ test.describe('Minimap change cadence performance', { tag: ['@perf'] }, () => {
       if (!node) throw new Error('Graph has no nodes')
       return String(node.id)
     })
+    const jobId = await new ExecutionHelper(comfyPage).run({ start: false })
 
     const measurement = await measureCadence(
       comfyPage,
       'minimap-progress-execution-cadence',
       (update) =>
         comfyPage.page.evaluate(
-          ({ nodeId, update }) => {
+          ({ nodeId, update, jobId }) => {
             const api = window.app?.api
             if (!api) throw new Error('window.app.api is not available')
             api.dispatchCustomEvent('progress_state', {
-              prompt_id: 'minimap-perf-job',
+              prompt_id: jobId,
               nodes: {
                 [nodeId]: {
                   value: update,
@@ -41,13 +42,13 @@ test.describe('Minimap change cadence performance', { tag: ['@perf'] }, () => {
                   state: update % 2 === 0 ? 'finished' : 'running',
                   node_id: nodeId,
                   display_node_id: nodeId,
-                  prompt_id: 'minimap-perf-job'
-                }
-              }
+                  prompt_id: jobId,
+                },
+              },
             })
           },
-          { nodeId, update }
-        )
+          { nodeId, update, jobId },
+        ),
     )
     expectFramesToSpanMeasurementWindow(measurement)
 
@@ -78,7 +79,7 @@ test.describe('Minimap change cadence performance', { tag: ['@perf'] }, () => {
           if (!app || !node) throw new Error('Graph has no nodes')
           node.pos[0] += 1
           app.graph.setDirtyCanvas(true, true)
-        })
+        }),
     )
     expectFramesToSpanMeasurementWindow(measurement)
 
@@ -124,8 +125,8 @@ test.describe('Minimap change cadence performance', { tag: ['@perf'] }, () => {
               delete scope.__minimapTopologyNode
             }
           },
-          update % 2 === 0
-        )
+          update % 2 === 0,
+        ),
     )
     expectFramesToSpanMeasurementWindow(measurement)
 

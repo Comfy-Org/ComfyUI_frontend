@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   PERSISTED_AFTER_TOOL_TEXT,
   PERSISTED_BEFORE_TOOL_TEXT,
@@ -7,8 +5,9 @@ import {
   POST_RECONNECT_TEXT,
   TURN_DONE_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
-  agentTurnLockTest as test
+  agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 // PM-1199 / PM-1200. Reported after a long auto-mode run: the action stream
 // stopped updating, the "Working..." row was replaced by a "Worked for 3m"
@@ -42,7 +41,7 @@ test.describe(
     })
 
     test('keeps rendering the turn after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       const reconnected = await turnLock.dropSocket()
 
@@ -54,7 +53,7 @@ test.describe(
     })
 
     test('keeps the turn marked as running after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       await expect(turnLock.stopButton).toBeVisible()
       await expect(turnLock.workSummary).toHaveCount(0)
@@ -67,7 +66,7 @@ test.describe(
     })
 
     test('restores persisted text and tool work when the socket misses completion', async ({
-      turnLock
+      turnLock,
     }) => {
       await turnLock.dropSocket()
       turnLock.finishTurnOnServer()
@@ -79,22 +78,22 @@ test.describe(
       await expect(after).toBeVisible()
     })
 
-    // PM-916 / PM-938. The composer remains editable while a turn is active,
-    // but Enter must preserve the next draft instead of becoming a hidden Stop.
-    test('preserves a new draft when Enter is pressed during an active turn', async ({
-      turnLock
+    test('queues a follow-up draft when Enter is pressed during an active turn without posting a second request', async ({
+      turnLock,
     }) => {
       const nextDraft = 'make the output warmer'
       await turnLock.composer.fill(nextDraft)
       await turnLock.composer.press('Enter')
 
-      await expect(turnLock.composer).toHaveText(nextDraft)
+      await expect(turnLock.promptQueue).toContainText(nextDraft)
+      await expect(turnLock.composer).toHaveText('')
       await expect(turnLock.stopButton).toBeVisible()
+      await expect(turnLock.sendButton).toHaveCount(0)
       expect(turnLock.postAttempts()).toBe(1)
     })
 
     test('does not reject the next message after the socket reconnects', async ({
-      turnLock
+      turnLock,
     }) => {
       const nextPrompt = 'are you still there?'
 
@@ -130,7 +129,7 @@ test.describe(
         await expect(
           turnLock.panel
             .getByRole('alert')
-            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE })
+            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE }),
         ).toHaveCount(0)
         expect(turnLock.rejectedPosts()).toBe(0)
       })
@@ -141,7 +140,7 @@ test.describe(
     // free; this shows it does resolve once a turn ends.
     test('summarises a turn that ends normally', async ({
       turnLock,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       await expect(turnLock.workSummary).toHaveCount(0)
 
@@ -158,7 +157,7 @@ test.describe(
     // product's player, so it does not clear the whole audio path.
     test('keeps the turn running while audio decoding runs alongside it', async ({
       turnLock,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const ws = await getAgentSocket()
       await turnLock.decodeAudioLikeAPreview()
@@ -169,5 +168,5 @@ test.describe(
       turnLock.push(ws, POST_RECONNECT_EVENT)
       await expect(turnLock.panel.getByText(POST_RECONNECT_TEXT)).toBeVisible()
     })
-  }
+  },
 )

@@ -2,8 +2,8 @@
   <section
     :class="
       cn(
-        'flex items-start justify-between gap-4 rounded-xl border border-card px-5 py-4',
-        classes?.root
+        'flex items-center justify-between gap-4 rounded-xl border border-border px-5 py-4',
+        classes?.root,
       )
     "
     data-testid="billing-plan-row"
@@ -13,7 +13,7 @@
         :class="
           cn(
             'm-0 text-sm font-semibold wrap-break-word text-foreground',
-            classes?.title
+            classes?.title,
           )
         "
       >
@@ -45,14 +45,7 @@
           @click="emit('action', action)"
         >
           {{ copy.actions[action] }}
-          <i
-            :class="
-              action === 'contactSales'
-                ? 'icon-[lucide--external-link]'
-                : 'icon-[lucide--arrow-up-right]'
-            "
-            aria-hidden="true"
-          />
+          <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
         </CheckoutButton>
       </slot>
     </div>
@@ -60,15 +53,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   PlanRowAction,
-  PlanRowState
+  PlanRowState,
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
+
 import { planRowText } from './planRowCopy'
 import type { PlanRowCopy } from './planRowCopy'
 
@@ -82,7 +75,7 @@ const {
   canManageSubscription,
   salesVariant = 'secondary',
   addCreditsVariant = 'secondary',
-  classes
+  classes,
 } = defineProps<{
   state: PlanRowState
   action: PlanRowAction | null
@@ -97,7 +90,7 @@ const {
 const emit = defineEmits<{ action: [action: PlanRowAction] }>()
 
 const text = computed(() =>
-  planRowText(state, copy, locale, canManageSubscription)
+  planRowText(state, copy, locale, canManageSubscription),
 )
 
 const actionVariant = computed<ActionVariant>(() => {

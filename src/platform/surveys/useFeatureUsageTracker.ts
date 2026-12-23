@@ -1,5 +1,8 @@
-import { useStorage } from '@vueuse/core'
+import { customStorageEventName } from '@vueuse/core'
 import { computed } from 'vue'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 interface FeatureUsage {
   useCount: number
@@ -14,7 +17,7 @@ const pendingUsage = new Map<string, FeatureUsage>()
 
 function latestUsage(
   storedUsage: FeatureUsage | undefined,
-  currentUsage: FeatureUsage | undefined
+  currentUsage: FeatureUsage | undefined,
 ) {
   if (!storedUsage) return currentUsage
   if (!currentUsage) return storedUsage
@@ -25,12 +28,12 @@ function latestUsage(
 
 function incrementUsage(
   usage: FeatureUsage | undefined,
-  now: number
+  now: number,
 ): FeatureUsage {
   return {
     useCount: (usage?.useCount ?? 0) + 1,
     firstUsed: usage?.firstUsed ?? now,
-    lastUsed: now
+    lastUsed: now,
   }
 }
 
@@ -40,19 +43,19 @@ function applyPendingUsage(usageData: FeatureUsageRecord) {
     ...Object.fromEntries(
       [...pendingUsage].map(([featureId, usage]) => [
         featureId,
-        latestUsage(usageData[featureId], usage)
-      ])
-    )
+        latestUsage(usageData[featureId], usage),
+      ]),
+    ),
   }
 }
 
 function persistUsageData(
   featureId: string,
   currentUsageData: FeatureUsageRecord,
-  now: number
+  now: number,
 ) {
   try {
-    const oldValue = localStorage.getItem(STORAGE_KEY)
+    const oldValue = safeLocalStorage.getItem(STORAGE_KEY)
     const storedUsageData = oldValue
       ? (JSON.parse(oldValue) as FeatureUsageRecord)
       : {}
@@ -61,20 +64,19 @@ function persistUsageData(
       ...mergedUsageData,
       [featureId]: incrementUsage(
         latestUsage(mergedUsageData[featureId], currentUsageData[featureId]),
-        now
-      )
+        now,
+      ),
     }
     const newValue = JSON.stringify(usageData)
 
-    localStorage.setItem(STORAGE_KEY, newValue)
+    if (safeLocalStorage.setItem(STORAGE_KEY, newValue) !== 'ok') return
     pendingUsage.clear()
+    const storageArea = safeLocalStorage.asStorage()
+    const change = { key: STORAGE_KEY, oldValue, newValue, storageArea }
     window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: STORAGE_KEY,
-        oldValue,
-        newValue,
-        storageArea: localStorage
-      })
+      storageArea instanceof Storage
+        ? new StorageEvent('storage', change)
+        : new CustomEvent(customStorageEventName, { detail: change }),
     )
     return usageData
   } catch {
@@ -87,7 +89,7 @@ function persistUsageData(
  * Persists to localStorage.
  */
 export function useFeatureUsageTracker(featureId: string) {
-  const usageData = useStorage<FeatureUsageRecord>(STORAGE_KEY, {})
+  const usageData = useSafeLocalStorage<FeatureUsageRecord>(STORAGE_KEY, {})
 
   const usage = computed(() => usageData.value[featureId])
   const useCount = computed(() => usage.value?.useCount ?? 0)
@@ -100,14 +102,14 @@ export function useFeatureUsageTracker(featureId: string) {
     const persistedUsageData = persistUsageData(
       featureId,
       currentUsageData,
-      now
+      now,
     )
     const nextUsageData = persistedUsageData ?? {
       ...currentUsageData,
       [featureId]: incrementUsage(
         latestUsage(pendingUsage.get(featureId), existing),
-        now
-      )
+        now,
+      ),
     }
     if (!persistedUsageData) {
       const nextUsage = nextUsageData[featureId]
@@ -125,6 +127,6 @@ export function useFeatureUsageTracker(featureId: string) {
     usage,
     useCount,
     trackUsage,
-    reset
+    reset,
   }
 }

@@ -20,6 +20,24 @@
     </span>
 
     <div
+      v-if="downloadableModels.length > 0"
+      data-testid="missing-model-actions"
+      class="mb-2 flex items-center"
+    >
+      <Button
+        data-testid="missing-model-download-all"
+        variant="secondary"
+        size="sm"
+        class="h-8 min-w-0 flex-1 rounded-md"
+        :aria-describedby="showGatedModelsHint ? gatedHintId : undefined"
+        @click="downloadAllModels"
+      >
+        <i aria-hidden="true" class="icon-[lucide--download]" />
+        <span class="truncate">{{ downloadAllLabel }}</span>
+      </Button>
+    </div>
+
+    <div
       v-if="importableModelRows.length > 0"
       data-testid="missing-model-importable-rows"
       class="-mx-1.5 flex flex-col gap-1 overflow-hidden px-1.5"
@@ -60,38 +78,18 @@
         @locate-model="emit('locateModel', $event)"
       />
     </div>
-
-    <div
-      v-if="downloadableModels.length > 0"
-      data-testid="missing-model-actions"
-      class="flex items-center pt-2"
-    >
-      <Button
-        data-testid="missing-model-download-all"
-        variant="secondary"
-        size="sm"
-        class="h-8 min-w-0 flex-1 rounded-md"
-        :aria-describedby="showGatedModelsHint ? gatedHintId : undefined"
-        @click="downloadAllModels"
-      >
-        <i aria-hidden="true" class="icon-[lucide--download]" />
-        <span class="truncate">{{ downloadAllLabel }}</span>
-      </Button>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+
 import { isCloud } from '@/platform/distribution/types'
 import MissingModelRow from '@/platform/workflowErrors/missingModel/components/MissingModelRow.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import { useMissingModelDownload } from '@/platform/workflowErrors/missingModel/composables/useMissingModelDownload'
-import { isTrustedHuggingFaceUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import { getDownloadableModels } from '@/platform/workflowErrors/missingModel/missingModelViewUtils'
-import { formatSize } from '@/utils/formatUtil'
+import { useDownloadAllMissingModels } from '@/platform/workflowErrors/missingModel/composables/useDownloadAllMissingModels'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
 interface MissingModelRowEntry {
   key: string
@@ -105,13 +103,13 @@ const MODEL_TYPE_SORT_ORDER = [
   'loras',
   'vae',
   'text_encoders',
-  'diffusion_models'
+  'diffusion_models',
 ] as const
 
 const {
   missingModelGroups,
   highlightedNodeIds,
-  onDeployment = false
+  onDeployment = false,
 } = defineProps<{
   missingModelGroups: MissingModelGroup[]
   /** Execution node ids to emphasize (current canvas selection). */
@@ -126,8 +124,12 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const gatedHintId = useId()
-const { downloadMissingModel, fileSizeFor, gatedRepoUrlFor } =
-  useMissingModelDownload()
+const {
+  downloadableModels,
+  gatedModelCount,
+  downloadAllLabel,
+  downloadAllModels,
+} = useDownloadAllMissingModels(() => missingModelGroups)
 
 const sortedModelRows = computed(() =>
   missingModelGroups
@@ -136,37 +138,24 @@ const sortedModelRows = computed(() =>
         key: getModelRowKey(group, model, index),
         model,
         directory: group.directory,
-        isAssetSupported: group.isAssetSupported
-      }))
+        isAssetSupported: group.isAssetSupported,
+      })),
     )
-    .sort((a, b) => compareModelRows(a, b))
+    .sort((a, b) => compareModelRows(a, b)),
 )
 
 const importableModelRows = computed(() =>
   sortedModelRows.value.filter(
-    (row) => onDeployment || !isCloud || canCloudImport(row)
-  )
+    (row) => onDeployment || !isCloud || canCloudImport(row),
+  ),
 )
 
 const unsupportedModelRows = computed(() =>
   isCloud && !onDeployment
     ? sortedModelRows.value.filter((row) => !canCloudImport(row))
-    : []
+    : [],
 )
 
-const downloadableModels = computed(() => {
-  if (isCloud) return []
-
-  return getDownloadableModels(missingModelGroups)
-})
-
-const gatedModelCount = computed(
-  () =>
-    downloadableModels.value.filter((model) => {
-      const repoUrl = gatedRepoUrlFor(model.url)
-      return !!repoUrl && isTrustedHuggingFaceUrl(repoUrl)
-    }).length
-)
 const showGatedModelsHint = computed(() => gatedModelCount.value > 0)
 const gatedModelsAnnouncement = ref('')
 
@@ -178,39 +167,24 @@ watch(showGatedModelsHint, (isVisible, wasVisible) => {
   if (wasVisible) return
 
   gatedModelsAnnouncement.value = `${t(
-    'rightSidePanel.missingModels.gatedModelsHintLabel'
+    'rightSidePanel.missingModels.gatedModelsHintLabel',
   )} ${t(
     'rightSidePanel.missingModels.gatedModelsHint',
-    gatedModelCount.value
+    gatedModelCount.value,
   )}`
 })
-
-const downloadAllLabel = computed(() => {
-  const base = t('rightSidePanel.missingModels.downloadAll')
-  const total = downloadableModels.value.reduce(
-    (sum, model) => sum + (fileSizeFor(model.url) ?? 0),
-    0
-  )
-  return total > 0 ? `${base} (${formatSize(total)})` : base
-})
-
-function downloadAllModels() {
-  for (const model of downloadableModels.value) {
-    downloadMissingModel(model)
-  }
-}
 
 function getModelRowKey(
   group: MissingModelGroup,
   model: MissingModelGroup['models'][number],
-  index: number
+  index: number,
 ) {
   const supportKey = group.isAssetSupported ? 'supported' : 'unsupported'
   return [
     supportKey,
     group.directory ?? '__unknown__',
     model.name,
-    String(index)
+    String(index),
   ].join('::')
 }
 
@@ -225,7 +199,7 @@ function compareModelRows(a: MissingModelRowEntry, b: MissingModelRowEntry) {
 function getModelTypeSortIndex(directory: string | null) {
   if (directory === null) return Number.MAX_SAFE_INTEGER
   const index = MODEL_TYPE_SORT_ORDER.indexOf(
-    directory as (typeof MODEL_TYPE_SORT_ORDER)[number]
+    directory as (typeof MODEL_TYPE_SORT_ORDER)[number],
   )
   return index === -1 ? MODEL_TYPE_SORT_ORDER.length : index
 }
@@ -237,7 +211,7 @@ function canCloudImport(row: MissingModelRowEntry) {
 function isRowHighlighted(row: MissingModelRowEntry) {
   if (!highlightedNodeIds?.size) return false
   return row.model.referencingNodes.some((ref) =>
-    highlightedNodeIds.has(String(ref.nodeId))
+    highlightedNodeIds.has(String(ref.nodeId)),
   )
 }
 </script>

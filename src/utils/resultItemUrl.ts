@@ -1,8 +1,10 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import { hdrPreviewAssetUrl, isHdrImageFilename } from '@/utils/hdrFormatUtil'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isImageResult } from '@/utils/resultItem'
+import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 
 function resultItemUrlParams(item: AugmentedResultItem): URLSearchParams {
   const params = new URLSearchParams()
@@ -20,18 +22,32 @@ export function resultItemUrl(item: AugmentedResultItem): string {
   return api.apiURL('/view?' + resultItemUrlParams(item))
 }
 
-export function resultItemPreviewUrl(item: AugmentedResultItem): string {
+interface ResultItemPreviewUrlOptions {
+  fullRes?: boolean
+  previewFormat?: string
+  rand?: string
+}
+
+export function resultItemPreviewUrl(
+  item: AugmentedResultItem,
+  options: ResultItemPreviewUrlOptions = {},
+): string {
+  if (isHdrImageFilename(item.filename))
+    return (
+      item.previewUrl ??
+      (item.preview_id ? hdrPreviewAssetUrl(item.preview_id) : '')
+    )
+  if (options.fullRes) return resultItemUrl(item)
   if (item.previewUrl !== undefined) return item.previewUrl
-  if (item.preview_id && isHdrImageFilename(item.filename))
-    return hdrPreviewAssetUrl(item.preview_id)
-  if (!isImageResult(item)) return resultItemUrl(item)
+  if (item.url !== undefined) return item.url
   const params = resultItemUrlParams(item)
-  appendCloudResParam(params, item.filename)
-  return api.apiURL('/view?' + params)
+  if (isImageResult(item)) appendCloudResParam(params, item.filename)
+  const url = item.filename ? api.apiURL('/view?' + params) : ''
+  return url + (options.previewFormat ?? '') + (options.rand ?? '')
 }
 
 export function resultItemVhsAdvancedPreviewUrl(
-  item: AugmentedResultItem
+  item: AugmentedResultItem,
 ): string {
   return api.apiURL('/viewvideo?' + resultItemUrlParams(item))
 }
@@ -42,7 +58,7 @@ export function resultItemUrlWithTimestamp(item: AugmentedResultItem): string {
 
 export function findResultIndexByUrl(
   items: readonly AugmentedResultItem[],
-  url?: string
+  url?: string,
 ): number {
   if (!url) return 0
   const idx = items.findIndex((item) => resultItemUrl(item) === url)

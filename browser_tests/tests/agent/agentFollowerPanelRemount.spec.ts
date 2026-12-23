@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent follower across an Agent panel close and reopen',
@@ -30,7 +29,7 @@ test.describe(
         agent.applyAndBroadcast([addLoadImageNode(retainedNodeId, 0)])
         await expect(agent.node(retainedNodeId)).toBeVisible()
         await agent.vueNodes.selectNode(String(retainedNodeId))
-        await expect(agent.vueNodes.selectedNodes).toHaveCount(1)
+        await expect(agent.vueNodes.emphasizedNodes).toHaveCount(1)
       })
 
       await test.step('close the panel while the host moves on', async () => {
@@ -43,7 +42,7 @@ test.describe(
         await agent.agentPanel.open()
         await expect
           .poll(() => agent.hostSocket.subscribeCount(), {
-            message: 'the remounted follower never subscribed'
+            message: 'the remounted follower never subscribed',
           })
           .toBe(subscribesBefore + 1)
         await expect(agent.node(missedNodeId)).toBeVisible()
@@ -53,12 +52,13 @@ test.describe(
       })
 
       await test.step('keep the existing canvas and never write the document', async () => {
-        await expect(agent.vueNodes.selectedNodes).toHaveCount(1)
-        await expect(agent.node(retainedNodeId)).toHaveClass(
-          /outline-foreground/
+        await expect(agent.vueNodes.emphasizedNodes).toHaveCount(1)
+        await expect(agent.node(retainedNodeId)).toHaveAttribute(
+          'data-emphasized',
+          'true',
         )
         expect(await agent.settledCanvasNodeIds()).toEqual(
-          [retainedNodeId, missedNodeId, liveNodeId].map(String).sort()
+          [retainedNodeId, missedNodeId, liveNodeId].map(String).sort(),
         )
         let cleanDocFrameSamples = 0
         await expect
@@ -67,17 +67,17 @@ test.describe(
               const docFrameCount = agent.hostSocket
                 .clientDocFrames()
                 .filter(
-                  ({ type }) => type === 'doc_ops' || type === 'doc_reseed'
+                  ({ type }) => type === 'doc_ops' || type === 'doc_reseed',
                 ).length
               cleanDocFrameSamples =
                 docFrameCount === 0 ? cleanDocFrameSamples + 1 : 0
               return cleanDocFrameSamples
             },
-            { intervals: [250, 250, 250, 250], timeout: 2_000 }
+            { intervals: [250, 250, 250, 250], timeout: 2_000 },
           )
           .toBe(5)
         expect(agent.hostSocket.subscribeCount()).toBe(2)
       })
     })
-  }
+  },
 )

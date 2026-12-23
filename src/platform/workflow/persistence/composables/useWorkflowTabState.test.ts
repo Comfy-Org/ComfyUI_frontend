@@ -31,7 +31,7 @@ describe('useWorkflowTabState', () => {
     it('ignores pointer from different workspace', async () => {
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       const { useWorkflowTabState } = await import('./useWorkflowTabState')
       const { setActivePath } = useWorkflowTabState()
@@ -40,7 +40,7 @@ describe('useWorkflowTabState', () => {
       vi.resetModules()
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-2' })
+        JSON.stringify({ type: 'team', id: 'ws-2' }),
       )
 
       const { useWorkflowTabState: useWorkflowTabState2 } =
@@ -75,7 +75,7 @@ describe('useWorkflowTabState', () => {
     it('ignores pointer from different workspace', async () => {
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       const { useWorkflowTabState } = await import('./useWorkflowTabState')
       const { setOpenPaths } = useWorkflowTabState()
@@ -84,7 +84,7 @@ describe('useWorkflowTabState', () => {
       vi.resetModules()
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-2' })
+        JSON.stringify({ type: 'team', id: 'ws-2' }),
       )
 
       const { useWorkflowTabState: useWorkflowTabState2 } =
@@ -97,7 +97,7 @@ describe('useWorkflowTabState', () => {
     it('retains paths when staying in same workspace', async () => {
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       const { useWorkflowTabState } = await import('./useWorkflowTabState')
       const { setOpenPaths, getOpenPaths } = useWorkflowTabState()
@@ -129,7 +129,7 @@ describe('useWorkflowTabState', () => {
     expect(reader.getActivePath()).toBe('workflows/b.json')
     expect(reader.getOpenPaths()).toEqual({
       paths: ['workflows/a.json', 'workflows/b.json'],
-      activeIndex: 1
+      activeIndex: 1,
     })
   })
 
@@ -139,16 +139,16 @@ describe('useWorkflowTabState', () => {
       JSON.stringify({
         workspaceId: 'personal',
         paths: ['workflows/a.json', 'workflows/b.json'],
-        activeIndex: 0
-      })
+        activeIndex: 0,
+      }),
     )
     sessionStorage.setItem(
       'Comfy.Workflow.OpenPaths:previous-load',
       JSON.stringify({
         workspaceId: 'personal',
         paths: ['workflows/b.json'],
-        activeIndex: 0
-      })
+        activeIndex: 0,
+      }),
     )
     const { api } = await import('@/scripts/api')
     api.clientId = 'this-load'
@@ -157,7 +157,96 @@ describe('useWorkflowTabState', () => {
 
     expect(useWorkflowTabState().getOpenPaths()).toEqual({
       paths: ['workflows/b.json'],
-      activeIndex: 0
+      activeIndex: 0,
     })
+  })
+
+  it('uses the legacy workspace key format when no project is selected and restores existing persisted tabs from main', async () => {
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-main' }),
+    )
+    localStorage.setItem(
+      'Comfy.Workflow.LastOpenPaths:ws-main',
+      JSON.stringify({
+        workspaceId: 'ws-main',
+        paths: ['workflows/legacy-a.json', 'workflows/legacy-b.json'],
+        activeIndex: 1,
+      }),
+    )
+    localStorage.setItem(
+      'Comfy.Workflow.LastActivePath:ws-main',
+      JSON.stringify({
+        workspaceId: 'ws-main',
+        path: 'workflows/legacy-b.json',
+      }),
+    )
+    const { setSelectedProjectId } =
+      await import('@/platform/remote/ingest/selectedProject')
+    setSelectedProjectId(undefined)
+    const { useWorkflowTabState } = await import('./useWorkflowTabState')
+    const tabState = useWorkflowTabState()
+
+    expect(tabState.getOpenPaths()).toEqual({
+      paths: ['workflows/legacy-a.json', 'workflows/legacy-b.json'],
+      activeIndex: 1,
+    })
+    expect(tabState.getActivePath()).toBe('workflows/legacy-b.json')
+
+    tabState.setOpenPaths(['workflows/legacy-a.json'], 0)
+    expect(localStorage.getItem('Comfy.Workflow.LastOpenPaths:ws-main')).toBe(
+      JSON.stringify({
+        workspaceId: 'ws-main',
+        paths: ['workflows/legacy-a.json'],
+        activeIndex: 0,
+      }),
+    )
+  })
+
+  it('persists and restores separate tab pointers per project across a reload', async () => {
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
+    )
+    const { setSelectedProjectId } =
+      await import('@/platform/remote/ingest/selectedProject')
+    const { useWorkflowTabState } = await import('./useWorkflowTabState')
+    const writer = useWorkflowTabState()
+
+    setSelectedProjectId(undefined)
+    writer.setOpenPaths(['workflows/default.json'], 0)
+    writer.setActivePath('workflows/default.json')
+
+    setSelectedProjectId('proj-studio')
+    writer.setOpenPaths(
+      ['workflows/studio-1.json', 'workflows/studio-2.json'],
+      1,
+    )
+    writer.setActivePath('workflows/studio-2.json')
+
+    sessionStorage.clear()
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
+    )
+    vi.resetModules()
+    const { setSelectedProjectId: setProjectAfterReload } =
+      await import('@/platform/remote/ingest/selectedProject')
+    const { useWorkflowTabState: useTabStateAfterReload } =
+      await import('./useWorkflowTabState')
+    const reader = useTabStateAfterReload()
+
+    setProjectAfterReload(undefined)
+    expect(reader.getOpenPaths()).toEqual({
+      paths: ['workflows/default.json'],
+      activeIndex: 0,
+    })
+
+    setProjectAfterReload('proj-studio')
+    expect(reader.getOpenPaths()).toEqual({
+      paths: ['workflows/studio-1.json', 'workflows/studio-2.json'],
+      activeIndex: 1,
+    })
+    expect(reader.getActivePath()).toBe('workflows/studio-2.json')
   })
 })

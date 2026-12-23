@@ -1,17 +1,17 @@
 import type {
-  LGraphGroup,
-  LGraphNode,
-  LinkReleaseContextExtended,
-  Rectangle
-} from './entityRegistry'
+  HasBoundingRect,
+  PointTuple as Point,
+} from '@comfyorg/shared-frontend-utils/geometry'
 /**
  * Event interfaces for event extension
  */
 
 import type {
-  HasBoundingRect,
-  PointTuple as Point
-} from '@comfyorg/shared-frontend-utils/geometry'
+  LGraphGroup,
+  LGraphNode,
+  LinkReleaseContextExtended,
+  Rectangle,
+} from './entityRegistry'
 
 /** For Canvas*Event - adds graph space co-ordinates (property names are shipped) */
 interface ICanvasPosition {
@@ -53,7 +53,7 @@ interface LegacyMouseEvent {
 export interface CanvasPointerEvent extends PointerEvent, CanvasMouseEvent {}
 
 /** MouseEvent with canvasX/Y and deltaX/Y properties */
-interface CanvasMouseEvent
+export interface CanvasMouseEvent
   extends MouseEvent, Readonly<CanvasPointerExtensions>, LegacyMouseEvent {}
 
 export type CanvasEventDetail =

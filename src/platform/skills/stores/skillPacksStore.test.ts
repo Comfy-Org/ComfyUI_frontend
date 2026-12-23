@@ -1,34 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import {
+  listSkillPacks,
+  SkillPacksApiError,
+} from '@/platform/skills/api/skillsApi'
+import type { SkillPack } from '@/platform/skills/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
-import {
-  listSkillPacks,
-  SkillPacksApiError
-} from '@/platform/skills/api/skillsApi'
-import type { SkillPack } from '@/platform/skills/types'
 import { useSkillPacksStore } from './skillPacksStore'
 
 const mocks = vi.hoisted(() => ({
   isFeatureEnabled: vi.fn(),
   onFeatureFlags: vi.fn(),
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 vi.mock<unknown>(import('posthog-js'), () => ({
   default: {
     isFeatureEnabled: mocks.isFeatureEnabled,
-    onFeatureFlags: mocks.onFeatureFlags
-  }
+    onFeatureFlags: mocks.onFeatureFlags,
+  },
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -42,7 +43,7 @@ function makePack(overrides: Partial<SkillPack> = {}): SkillPack {
     body_hash: 'abc',
     created_at: '2026-08-22T00:00:00Z',
     updated_at: '2026-08-22T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -81,14 +82,14 @@ describe('skillPacksStore', () => {
       expect(store.catalogConfirmed).toBe(true)
       expect(store.packs).toEqual([replaced])
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
-        new SkillPacksApiError('failed', 503)
+        new SkillPacksApiError('failed', 503),
       )
       await store[refresh]()
       expect(store.catalogConfirmed).toBe(true)
       expect(store.loadFailed).toBe(true)
       expect(store.packs).toEqual([replaced])
       expect(store.enabled).toBe(true)
-    }
+    },
   )
 
   it.for<{
@@ -100,13 +101,13 @@ describe('skillPacksStore', () => {
       change: 'upsert',
       apply: (store) =>
         store.upsertPack(makePack({ id: 'pack-2', name: 'created' })),
-      expected: ['created', 'my-pack']
+      expected: ['created', 'my-pack'],
     },
     {
       change: 'remove',
       apply: (store) => store.removePack('my-pack'),
-      expected: []
-    }
+      expected: [],
+    },
   ])(
     'keeps a confirmed catalog confirmed when a local $change supersedes a refresh',
     async ({ apply, expected }) => {
@@ -123,8 +124,24 @@ describe('skillPacksStore', () => {
       expect(store.catalogConfirmed).toBe(true)
       expect(store.loading).toBe(false)
       expect(store.packs.map((pack) => pack.name)).toEqual(expected)
-    }
+    },
   )
+
+  it('reconciles an unavailable catalog after a local upsert', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError('unavailable', 404),
+    )
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+    await store.refreshPacks()
+    expect(store.catalogUnavailable).toBe(true)
+
+    store.upsertPack(makePack())
+
+    expect(store.catalogUnavailable).toBe(false)
+    expect(store.loadFailed).toBe(false)
+    expect(store.packs).toEqual([makePack()])
+  })
 
   it('leaves a never-confirmed catalog unconfirmed when local CRUD supersedes its first listing', async () => {
     const store = useSkillPacksStore()
@@ -140,18 +157,42 @@ describe('skillPacksStore', () => {
     expect(store.catalogConfirmed).toBe(false)
   })
 
-  it('invalidates route availability on a background 404', async () => {
+  it('keeps a failed unconfirmed catalog retryable after a local removal', async () => {
+    vi.mocked(listSkillPacks)
+      .mockRejectedValueOnce(new SkillPacksApiError('unavailable', 503))
+      .mockResolvedValueOnce([makePack({ id: 'pack-2', name: 'complete' })])
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+    store.upsertPack(makePack())
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+
+    store.removePack('my-pack')
+
+    expect(store.catalogConfirmed).toBe(false)
+    expect(store.hasLoaded).toBe(false)
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+
+    await store.ensurePacks()
+
+    expect(store.loadFailed).toBe(false)
+    expect(store.packs).toEqual([makePack({ id: 'pack-2', name: 'complete' })])
+  })
+
+  it('keeps a confirmed catalog available after a background 404', async () => {
     const store = useSkillPacksStore()
     store.flagsEnabled = true
     vi.mocked(listSkillPacks).mockResolvedValueOnce([makePack()])
     await store.refreshPacks()
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('disabled', 404)
+      new SkillPacksApiError('disabled', 404),
     )
     await store.refreshPacksInBackground()
-    expect(store.catalogConfirmed).toBe(false)
-    expect(store.enabled).toBe(false)
-    expect(store.packs).toEqual([])
+    expect(store.catalogConfirmed).toBe(true)
+    expect(store.loadFailed).toBe(true)
+    expect(store.enabled).toBe(true)
+    expect(store.packs).toEqual([makePack()])
   })
 
   it('queues a terminal refresh after an earlier request and ignores a waiting refresh after scope changes', async () => {
@@ -221,20 +262,20 @@ describe('skillPacksStore', () => {
       change: 'account',
       apply: (user) => {
         user.value = { id: 'user-b' }
-      }
+      },
     },
     {
       change: 'workspace',
       apply: () => {
         Object.assign(useTeamWorkspaceStore(), { workspaceId: 'workspace-b' })
-      }
+      },
     },
     {
       change: 'backend',
       apply: () => {
         vi.mocked(api.apiURL).mockImplementation((route) => `/other${route}`)
-      }
-    }
+      },
+    },
   ])(
     'unconfirms the catalog on $change change and ignores old-scope responses and CRUD',
     async ({ apply }) => {
@@ -251,12 +292,12 @@ describe('skillPacksStore', () => {
       pending.resolve([makePack({ name: 'old-scope-listing' })])
       await request
       expect(store.packs).not.toContainEqual(
-        makePack({ name: 'old-scope-listing' })
+        makePack({ name: 'old-scope-listing' }),
       )
       store.upsertPack(makePack({ name: 'old-scope-crud' }), oldScope)
       expect(store.catalogConfirmed).toBe(false)
       expect(store.packs).toEqual([])
-    }
+    },
   )
 
   it.for<{
@@ -265,12 +306,12 @@ describe('skillPacksStore', () => {
   }>([
     {
       outcome: 'returns',
-      settle: (listing) => listing.resolve([makePack({ name: 'old-backend' })])
+      settle: (listing) => listing.resolve([makePack({ name: 'old-backend' })]),
     },
     {
       outcome: 'fails',
-      settle: (listing) => listing.reject(new SkillPacksApiError('down', 503))
-    }
+      settle: (listing) => listing.reject(new SkillPacksApiError('down', 503)),
+    },
   ])(
     'moves to the new backend scope when a listing from the old backend $outcome',
     async ({ settle }) => {
@@ -288,7 +329,7 @@ describe('skillPacksStore', () => {
       expect(store.catalogConfirmed).toBe(false)
       expect(store.packs).toEqual([])
       expect(store.loading).toBe(false)
-    }
+    },
   )
 
   it('stays disabled until the cohort flags resolve on', () => {
@@ -306,7 +347,7 @@ describe('skillPacksStore', () => {
     await store.startFlagGate()
 
     expect(mocks.isFeatureEnabled).toHaveBeenCalledWith(
-      'agent-in-app-experience'
+      'agent-in-app-experience',
     )
     expect(mocks.isFeatureEnabled).toHaveBeenCalledWith('agent-skill-packs')
     expect(listSkillPacks).toHaveBeenCalledOnce()
@@ -314,12 +355,12 @@ describe('skillPacksStore', () => {
 
   it.for([
     [false, true],
-    [true, false]
+    [true, false],
   ])(
     'hides the surface unless both flags enable it (%s, %s)',
     async ([parentEnabled, childEnabled]) => {
       mocks.isFeatureEnabled.mockImplementation((flag: string) =>
-        flag === 'agent-in-app-experience' ? parentEnabled : childEnabled
+        flag === 'agent-in-app-experience' ? parentEnabled : childEnabled,
       )
       const store = useSkillPacksStore()
 
@@ -327,16 +368,16 @@ describe('skillPacksStore', () => {
 
       expect(store.enabled).toBe(false)
       expect(listSkillPacks).not.toHaveBeenCalled()
-    }
+    },
   )
 
   function hostAgent(
-    state: 'starting' | 'ready' | 'failed'
+    state: 'starting' | 'ready' | 'failed',
   ): Ref<{ state: string; reason: null }> {
     const agent = ref({ state, reason: null })
     vi.mocked(api.getServerFeature).mockImplementation(
       <T>(name: string, fallback?: T) =>
-        name === 'agent' ? agent.value : fallback
+        name === 'agent' ? agent.value : fallback,
     )
     return agent
   }
@@ -368,18 +409,58 @@ describe('skillPacksStore', () => {
     expect(listSkillPacks).toHaveBeenCalledOnce()
   })
 
-  it('hides the hosted-agent surface when its routes answer 404', async () => {
+  it('lists once when the cohort flags turn on while the hosted agent is ready', async () => {
+    mocks.isFeatureEnabled.mockReturnValue(undefined)
+    hostAgent('ready')
+    const store = useSkillPacksStore()
+
+    await store.startFlagGate()
+    await vi.waitFor(() => expect(store.hasLoaded).toBe(true))
+
+    mocks.isFeatureEnabled.mockReturnValue(true)
+    const [onFlags] = mocks.onFeatureFlags.mock.calls[0]
+    onFlags([], {}, {})
+    await nextTick()
+
+    expect(store.flagsEnabled).toBe(true)
+    expect(listSkillPacks).toHaveBeenCalledOnce()
+  })
+
+  it("ignores ComfyUI's agent in the standalone harness but still follows the cohort flags", async () => {
+    vi.stubEnv('VITE_AGENT_STANDALONE', 'true')
+    mocks.isFeatureEnabled.mockReturnValue(undefined)
+    hostAgent('ready')
+    const store = useSkillPacksStore()
+
+    await store.startFlagGate()
+
+    expect(store.enabled).toBe(false)
+    expect(listSkillPacks).not.toHaveBeenCalled()
+
+    mocks.isFeatureEnabled.mockReturnValue(true)
+    const [onFlags] = mocks.onFeatureFlags.mock.calls[0]
+    onFlags([], {}, {})
+    await nextTick()
+
+    expect(store.enabled).toBe(true)
+    expect(listSkillPacks).toHaveBeenCalledOnce()
+  })
+
+  it('marks a hosted-agent catalog unavailable, without reporting, after a 404', async () => {
     mocks.isFeatureEnabled.mockReturnValue(undefined)
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     hostAgent('ready')
     const store = useSkillPacksStore()
 
     await store.startFlagGate()
-    await vi.waitFor(() => expect(store.routesAvailable).toBe(false))
+    await vi.waitFor(() => expect(store.catalogUnavailable).toBe(true))
 
-    expect(store.enabled).toBe(false)
+    expect(store.loadFailed).toBe(false)
+    expect(store.routesAvailable).toBe(true)
+    expect(store.enabled).toBe(true)
+    expect(mocks.reportError).not.toHaveBeenCalled()
   })
 
   it('allows the feature gate to retry after setup fails', async () => {
@@ -395,35 +476,100 @@ describe('skillPacksStore', () => {
     expect(mocks.onFeatureFlags).toHaveBeenCalledTimes(2)
     expect(mocks.reportError).toHaveBeenCalledWith(failure, {
       errorType: 'agent_skill_packs_flag_gate_failure',
-      surface: 'agent'
+      surface: 'agent',
     })
     expect(listSkillPacks).toHaveBeenCalledOnce()
   })
 
-  it('disables the surface when the routes answer 404 at runtime', async () => {
+  it('treats a first listing 404 as skills being unavailable, not as a failure', async () => {
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     const store = useSkillPacksStore()
     store.flagsEnabled = true
 
-    await store.fetchPacks()
+    await expect(store.fetchPacks()).resolves.toBe(false)
 
-    expect(store.routesAvailable).toBe(false)
-    expect(store.enabled).toBe(false)
+    expect(store.catalogUnavailable).toBe(true)
+    expect(store.loadFailed).toBe(false)
+    expect(store.catalogConfirmed).toBe(false)
+    expect(store.routesAvailable).toBe(true)
+    expect(store.enabled).toBe(true)
     expect(store.packs).toEqual([])
   })
 
-  it('re-probes unavailable routes when the settings gate starts again', async () => {
+  it('lists again on the next open after skills were unavailable', async () => {
     vi.mocked(listSkillPacks)
       .mockRejectedValueOnce(new SkillPacksApiError('not found', 404))
       .mockResolvedValueOnce([makePack()])
     const store = useSkillPacksStore()
+    store.flagsEnabled = true
+    store.upsertPack(makePack({ name: 'partial-cache' }))
+
+    await store.refreshPacks()
+    expect(store.catalogUnavailable).toBe(true)
+    expect(store.hasLoaded).toBe(false)
+    await store.ensurePacks()
+
+    expect(listSkillPacks).toHaveBeenCalledTimes(2)
+    expect(store.catalogUnavailable).toBe(false)
+    expect(store.packs).toEqual([makePack()])
+    expect(mocks.reportError).not.toHaveBeenCalled()
+  })
+
+  it('keeps the host reason when the local agent refuses a non-loopback page', async () => {
+    const refusal = new SkillPacksApiError(
+      'Open http://127.0.0.1:8188 to use the agent.',
+      403,
+      'agent_loopback_only',
+    )
+    vi.mocked(listSkillPacks).mockRejectedValue(refusal)
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBe(
+      'Open http://127.0.0.1:8188 to use the agent.',
+    )
+    expect(mocks.reportError).toHaveBeenCalledWith(refusal, {
+      errorType: 'error_fetching_agent_skill_packs',
+      surface: 'agent',
+      sentryMode: 'never',
+    })
+
+    vi.mocked(listSkillPacks).mockResolvedValueOnce([])
+    await store.ensurePacks()
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
+  it('falls back to the generic error when the local refusal has no reason', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError('   ', 403, 'agent_loopback_only'),
+    )
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
+  it.for([
+    { name: '503 response', error: new SkillPacksApiError('boom', 503) },
+    { name: 'network rejection', error: new TypeError('network unavailable') },
+  ])('retries $name when the settings gate starts again', async ({ error }) => {
+    vi.mocked(listSkillPacks)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce([makePack()])
+    const store = useSkillPacksStore()
 
     await store.startFlagGate()
-    await vi.waitFor(() => expect(store.routesAvailable).toBe(false))
+    await vi.waitFor(() => expect(store.loadFailed).toBe(true))
     await store.startFlagGate()
-    await vi.waitFor(() => expect(store.routesAvailable).toBe(true))
+    await vi.waitFor(() => expect(store.loadFailed).toBe(false))
 
     expect(listSkillPacks).toHaveBeenCalledTimes(2)
     expect(store.packs).toEqual([makePack()])
@@ -431,7 +577,7 @@ describe('skillPacksStore', () => {
 
   it('rethrows a non-404 failure rather than hiding the surface', async () => {
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError('boom', 500)
+      new SkillPacksApiError('boom', 500),
     )
     const store = useSkillPacksStore()
     store.flagsEnabled = true
@@ -440,12 +586,41 @@ describe('skillPacksStore', () => {
     expect(store.routesAvailable).toBe(true)
   })
 
+  it('reports a background listing cut off by an ended session to Datadog only', async () => {
+    const denied = new SkillPacksApiError('invalid session cookie', 401)
+    vi.mocked(listSkillPacks).mockRejectedValue(denied)
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacksInBackground()
+
+    expect(mocks.reportError).toHaveBeenCalledWith(denied, {
+      errorType: 'error_fetching_agent_skill_packs',
+      surface: 'agent',
+      sentryMode: 'never',
+    })
+  })
+
+  it('keeps other background listing failures on the default reporting', async () => {
+    const failure = new SkillPacksApiError('boom', 500)
+    vi.mocked(listSkillPacks).mockRejectedValue(failure)
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacksInBackground()
+
+    expect(mocks.reportError).toHaveBeenCalledWith(failure, {
+      errorType: 'error_fetching_agent_skill_packs',
+      surface: 'agent',
+    })
+  })
+
   it('ignores a list response that started before a local update', async () => {
     let resolveList!: (packs: SkillPack[]) => void
     vi.mocked(listSkillPacks).mockReturnValue(
       new Promise((resolve) => {
         resolveList = resolve
-      })
+      }),
     )
     const store = useSkillPacksStore()
 

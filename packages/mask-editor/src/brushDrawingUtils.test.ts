@@ -8,7 +8,7 @@ import {
   drawRgbShape,
   premultiplyData,
   resetDirtyRect,
-  updateDirtyRect
+  updateDirtyRect,
 } from './brushDrawingUtils'
 
 function makeMockCtx() {
@@ -20,7 +20,7 @@ function makeMockCtx() {
     arc: vi.fn(),
     fillStyle: '',
     drawImage: vi.fn(),
-    createRadialGradient: vi.fn(() => gradient)
+    createRadialGradient: vi.fn(() => gradient),
   } as unknown as CanvasRenderingContext2D
 }
 
@@ -32,7 +32,7 @@ function makeMockCanvas(nullCtx = false) {
   return {
     width: 0,
     height: 0,
-    getContext: vi.fn(() => ctx2d)
+    getContext: vi.fn(() => ctx2d),
   } as unknown as HTMLCanvasElement
 }
 
@@ -127,7 +127,7 @@ describe('drawRgbShape', () => {
       spyOnCreateElement(true)
       const ctx = makeMockCtx()
       expect(() =>
-        drawRgbShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, '#aabbcc')
+        drawRgbShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, '#aabbcc'),
       ).toThrow('Unable to create 2D canvas context for brush texture')
     })
   })
@@ -162,7 +162,7 @@ describe('drawMaskShape', () => {
       drawMaskShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, false, {
         r: 0,
         g: 255,
-        b: 0
+        b: 0,
       })
       expect(ctx.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0)
       expect(ctx.createRadialGradient).not.toHaveBeenCalled()
@@ -181,12 +181,12 @@ describe('drawMaskShape', () => {
       drawMaskShape(paintCtx, point, BrushShape.Rect, 10, 0.5, 0.8, false, {
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
       drawMaskShape(eraseCtx, point, BrushShape.Rect, 10, 0.5, 0.8, true, {
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
       const paintTexture = vi.mocked(paintCtx.drawImage).mock.calls[0][0]
       const eraseTexture = vi.mocked(eraseCtx.drawImage).mock.calls[0][0]

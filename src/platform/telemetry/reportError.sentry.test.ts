@@ -1,9 +1,8 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ErrorEvent } from '@sentry/vue'
 import { init } from '@sentry/vue'
 import { expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import './initErrorReporter'
 
@@ -19,8 +18,8 @@ it('suppresses a report raised by real Sentry payload normalization', async () =
     beforeSend,
     transport: () => ({
       send: async () => ({ statusCode: 200 }),
-      flush: async () => true
-    })
+      flush: async () => true,
+    }),
   })
   const nested = new Error('Graph serialization state mismatch')
   const toJSON = vi
@@ -28,7 +27,7 @@ it('suppresses a report raised by real Sentry payload normalization', async () =
     .mockImplementationOnce(() => {
       reportError(nested, {
         surface: 'platform',
-        errorType: 'graph_serialization_state_mismatch'
+        errorType: 'graph_serialization_state_mismatch',
       })
       return {}
     })
@@ -37,21 +36,21 @@ it('suppresses a report raised by real Sentry payload normalization', async () =
     reportError(new Error('bad subgraph'), {
       surface: 'platform',
       errorType: 'subgraph_load_failure',
-      context: { graph: { toJSON } }
+      context: { graph: { toJSON } },
     })
     reportError(new Error('later'), {
       surface: 'platform',
-      errorType: 'http_error'
+      errorType: 'http_error',
     })
     await client?.flush()
 
     expect(toJSON).toHaveBeenCalled()
     expect(
-      beforeSend.mock.calls.map(([event]) => event.tags?.error_type)
+      beforeSend.mock.calls.map(([event]) => event.tags?.error_type),
     ).toEqual(['subgraph_load_failure', 'http_error'])
     expect(consoleError).toHaveBeenCalledWith(
       expect.stringContaining('suppressed: raised while reporting'),
-      nested
+      nested,
     )
   } finally {
     await client?.close()

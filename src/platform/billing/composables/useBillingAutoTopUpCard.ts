@@ -1,22 +1,36 @@
+import { deriveAutoTopUpCard } from '@comfyorg/account-core/billing'
+import type { AutoTopUpCardState } from '@comfyorg/account-core/billing'
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createSharedComposable,
   useAsyncState,
-  useDocumentVisibility
+  useDocumentVisibility,
 } from '@vueuse/core'
-import { computed, watch } from 'vue'
+import { computed, onScopeDispose, watch } from 'vue'
 
-import { deriveAutoTopUpCard } from '@comfyorg/account-core/billing'
-import type { AutoTopUpCardState } from '@comfyorg/account-core/billing'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import {
+  busyRereadDelayMs,
+  isSubscriptionChangeInProgress,
+  MAX_BUSY_REREADS,
+} from '@/platform/billing/composables/autoTopUpReadBusy'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
 
 interface ScopedRead {
   scope: string
   settings: AutoReloadSettings | null
+}
+
+function isAccessRevoked(error: unknown): boolean {
+  return (
+    error instanceof WorkspaceApiError &&
+    (error.status === 401 || error.status === 403)
+  )
 }
 
 function useBillingAutoTopUpCardInternal() {
@@ -34,6 +48,28 @@ function useBillingAutoTopUpCardInternal() {
   let refreshSerial = 0
   let inFlightScope: string | null = null
   let committed: ScopedRead | null = null
+  let busyScope: string | null = null
+  let busyRereads = 0
+  let busyTimer: ReturnType<typeof setTimeout> | null = null
+
+  function clearBusyReread() {
+    if (busyTimer !== null) clearTimeout(busyTimer)
+    busyTimer = null
+  }
+
+  function scheduleBusyReread(requestScope: string, error: unknown) {
+    if (busyScope !== requestScope) {
+      busyScope = requestScope
+      busyRereads = 0
+    }
+    if (busyRereads >= MAX_BUSY_REREADS) return
+    busyRereads++
+    clearBusyReread()
+    busyTimer = setTimeout(() => {
+      busyTimer = null
+      if (scope.value === requestScope) refresh()
+    }, busyRereadDelayMs(error))
+  }
 
   async function readCurrentScope(): Promise<ScopedRead | null> {
     const requestScope = scope.value
@@ -43,18 +79,28 @@ function useBillingAutoTopUpCardInternal() {
     try {
       const next = {
         scope: requestScope,
-        settings: await billingApi.getBillingAutoReload()
+        settings: await billingApi.getBillingAutoReload(),
       }
       if (serial !== refreshSerial) return committed
+      if (busyScope === requestScope) busyScope = null
       committed = next
       return next
     } catch (error) {
-      reportError(error, {
-        errorType: 'auto_top_up_read_failed',
-        surface: 'billing'
-      })
+      const busy = isSubscriptionChangeInProgress(error)
+      if (!busy) {
+        reportError(error, {
+          errorType: 'auto_top_up_read_failed',
+          surface: 'billing',
+          ...transientReadReporting(error),
+        })
+      }
       if (serial !== refreshSerial) return committed
-      if (committed?.scope === requestScope && committed.settings) {
+      if (busy) scheduleBusyReread(requestScope, error)
+      if (
+        !isAccessRevoked(error) &&
+        committed?.scope === requestScope &&
+        committed.settings
+      ) {
         return committed
       }
       const failed = { scope: requestScope, settings: null }
@@ -67,7 +113,7 @@ function useBillingAutoTopUpCardInternal() {
 
   const read = useAsyncState(readCurrentScope, null, {
     immediate: false,
-    resetOnExecute: false
+    resetOnExecute: false,
   })
 
   const answer = computed(() => {
@@ -78,8 +124,8 @@ function useBillingAutoTopUpCardInternal() {
   const state = computed<AutoTopUpCardState>(() =>
     deriveAutoTopUpCard({
       isLoading: read.isLoading.value,
-      settings: answer.value?.settings ?? null
-    })
+      settings: answer.value?.settings ?? null,
+    }),
   )
 
   const isReady = computed(() => answer.value !== null && !read.isLoading.value)
@@ -108,9 +154,14 @@ function useBillingAutoTopUpCardInternal() {
     if (visibility === 'visible' && requested) refresh()
   })
 
+  onScopeDispose(() => {
+    refreshSerial++
+    clearBusyReread()
+  })
+
   return { scope, state, isReady, ensureRead, retry }
 }
 
 export const useBillingAutoTopUpCard = createSharedComposable(
-  useBillingAutoTopUpCardInternal
+  useBillingAutoTopUpCardInternal,
 )

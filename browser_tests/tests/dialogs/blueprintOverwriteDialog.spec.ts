@@ -1,18 +1,17 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Blueprint overwrite dialog',
   { tag: ['@ui', '@subgraph', '@vue-nodes'] },
   () => {
     test('warns before overwriting, and honors "do not ask again"', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const blueprintName = `test-blueprint-overwrite-${Date.now()}`
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WarnBlueprintOverwrite',
-        true
+        true,
       )
 
       const tab = comfyPage.menu.nodeLibraryTabV2
@@ -28,13 +27,13 @@ test.describe(
         await tab.getFolder('User').click()
       })
 
-      const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
+      const steps = comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'steps')
 
       await test.step('Edit the published subgraph', async () => {
         const blueprintNode = tab.getNode(blueprintName)
         await expect(
           blueprintNode,
-          'blueprint visible in library'
+          'blueprint visible in library',
         ).toBeVisible()
         await blueprintNode.getByRole('button', { name: 'Edit' }).click()
         await steps.waitFor({ state: 'visible' })
@@ -74,5 +73,5 @@ test.describe(
         await expect(confirmDialog).toBeHidden()
       })
     })
-  }
+  },
 )

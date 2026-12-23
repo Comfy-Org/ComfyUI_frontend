@@ -1,19 +1,23 @@
-import { downloadBlob } from '@/base/common/downloadUtil'
-import { t } from '@/i18n'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogService } from '@/services/dialogService'
-import type { ComfyExtension } from '@/types/comfy'
-import { deserialiseAndCreate } from '@/utils/vintageClipboard'
+import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { downloadBlob } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  insertItems,
+  serializeItems,
+} from '@/core/graph/clipboard/graphTransfer'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { t } from '@/i18n'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
 import { ComfyDialog } from '@/scripts/ui'
 import { $el } from '@/scripts/ui/utils'
+import { useDialogService } from '@/services/dialogService'
+import type { ComfyExtension } from '@/types/comfy'
 
 // Adds the ability to save and add multiple nodes as a template
 // To save:
@@ -47,8 +51,11 @@ type TemplatesLoad =
 async function fetchTemplates(): Promise<TemplatesLoad> {
   try {
     const res = await api.getUserData(file)
-    if (res.status === 200)
-      return { ok: true, templates: (await res.json()) ?? [] }
+    if (res.status === 200) {
+      const body = await res.text()
+      if (!body.trim()) return { ok: true, templates: [] }
+      return { ok: true, templates: JSON.parse(body) ?? [] }
+    }
     if (res.status === 404) return { ok: true, templates: [] }
     return { ok: false, cause: `${res.status} ${res.statusText}` }
   } catch (cause) {
@@ -83,7 +90,7 @@ class ManageTemplates extends ComfyDialog {
       multiple: true,
       style: { display: 'none' },
       parent: this.element,
-      onchange: () => this.importAll()
+      onchange: () => this.importAll(),
     })
   }
 
@@ -98,8 +105,8 @@ class ManageTemplates extends ComfyDialog {
       $el('button', {
         type: 'button',
         textContent: 'Export',
-        onclick: () => this.exportAll()
-      })
+        onclick: () => this.exportAll(),
+      }),
     )
     btns.unshift(
       $el('button', {
@@ -107,8 +114,8 @@ class ManageTemplates extends ComfyDialog {
         textContent: 'Import',
         onclick: () => {
           this.importInput.click()
-        }
-      })
+        },
+      }),
     )
     return btns
   }
@@ -126,16 +133,16 @@ class ManageTemplates extends ComfyDialog {
         failure_kind: 'caught_unexpected',
         feature_area: 'extensions',
         operation: 'load',
-        outcome: 'recovered'
+        outcome: 'recovered',
       },
-      level: 'error'
+      level: 'error',
     })
     return false
   }
 
   store(
     update: (templates: NodeTemplate[]) => NodeTemplate[] = (templates) =>
-      templates
+      templates,
   ) {
     this.writes = this.writes.then(() => this.write(update))
     return this.writes
@@ -144,7 +151,7 @@ class ManageTemplates extends ComfyDialog {
   async write(update: (templates: NodeTemplate[]) => NodeTemplate[]) {
     if (!(await this.loading)) {
       useToast().warning(t('toastMessages.failedToSaveNodeTemplates'), {
-        description: t('nodeTemplates.notLoaded')
+        description: t('nodeTemplates.notLoaded'),
       })
       return
     }
@@ -156,7 +163,7 @@ class ManageTemplates extends ComfyDialog {
     } catch (error) {
       console.error(error)
       useToast().warning(t('toastMessages.failedToSaveNodeTemplates'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
     }
   }
@@ -170,7 +177,7 @@ class ManageTemplates extends ComfyDialog {
           if (importFile?.templates) {
             const imported = importFile.templates.filter(
               (template: Partial<NodeTemplate> | null) =>
-                template?.name && template.data
+                template?.name && template.data,
             )
             await this.store((templates) => [...templates, ...imported])
           }
@@ -214,7 +221,7 @@ class ManageTemplates extends ComfyDialog {
                   gridTemplateColumns: '1fr auto',
                   border: '1px dashed transparent',
                   gap: '5px',
-                  backgroundColor: 'var(--background)'
+                  backgroundColor: 'var(--background)',
                 },
                 ondragstart: (e: DragEvent) => {
                   const row = e.currentTarget
@@ -242,7 +249,7 @@ class ManageTemplates extends ComfyDialog {
                         this.templates.splice(
                           i,
                           0,
-                          this.templates.splice(prev_i, 1)[0]
+                          this.templates.splice(prev_i, 1)[0],
                         )
                       }
                       el.dataset.id = i.toString()
@@ -267,7 +274,7 @@ class ManageTemplates extends ComfyDialog {
                   } else {
                     row.parentNode.insertBefore(draggedEl, row)
                   }
-                }
+                },
               },
               [
                 $el(
@@ -275,7 +282,7 @@ class ManageTemplates extends ComfyDialog {
                   {
                     textContent: 'Name: ',
                     style: {
-                      cursor: 'grab'
+                      cursor: 'grab',
                     },
                     onmousedown: (e: MouseEvent) => {
                       // enable dragging only from the label
@@ -286,7 +293,7 @@ class ManageTemplates extends ComfyDialog {
                         label.parentElement
                       )
                         label.parentElement.draggable = true
-                    }
+                    },
                   },
                   [
                     $el('input', {
@@ -294,14 +301,14 @@ class ManageTemplates extends ComfyDialog {
                       dataset: { name: t.name },
                       style: {
                         transitionProperty: 'background-color',
-                        transitionDuration: '0s'
+                        transitionDuration: '0s',
                       },
                       onchange: (e: Event) => {
                         const el = e.target
                         if (!(el instanceof HTMLInputElement)) return
                         if (this.saveVisualCue) clearTimeout(this.saveVisualCue)
                         const row = el.closest<HTMLElement>(
-                          '.templateManagerRow'
+                          '.templateManagerRow',
                         )
                         if (!row) return
                         this.templates[Number(row.dataset.id)].name =
@@ -323,38 +330,38 @@ class ManageTemplates extends ComfyDialog {
                       },
                       $: (el) => {
                         if (el instanceof HTMLInputElement) nameInput = el
-                      }
-                    })
-                  ]
+                      },
+                    }),
+                  ],
                 ),
                 $el('div', {}, [
                   $el('button', {
                     textContent: 'Export',
                     style: {
                       fontSize: '12px',
-                      fontWeight: 'normal'
+                      fontWeight: 'normal',
                     },
                     onclick: () => {
                       const json = JSON.stringify({ templates: [t] }, null, 2) // convert the data to a JSON string
                       const blob = new Blob([json], {
-                        type: 'application/json'
+                        type: 'application/json',
                       })
                       const name = (nameInput.value || t.name) + '.json'
                       downloadBlob(name, blob)
-                    }
+                    },
                   }),
                   $el('button', {
                     textContent: 'Delete',
                     style: {
                       fontSize: '12px',
                       color: 'red',
-                      fontWeight: 'normal'
+                      fontWeight: 'normal',
                     },
                     onclick: (e: MouseEvent) => {
                       const target = e.target
                       if (!(target instanceof HTMLElement)) return
                       const item = target.closest<HTMLElement>(
-                        '.templateManagerRow'
+                        '.templateManagerRow',
                       )
                       if (!item) return
                       item.remove()
@@ -368,108 +375,110 @@ class ManageTemplates extends ComfyDialog {
                             el.dataset.id = i.toString()
                           })
                       }, 0)
-                    }
-                  })
-                ])
-              ]
-            )
+                    },
+                  }),
+                ]),
+              ],
+            ),
           ]
-        })
-      )
+        }),
+      ),
     )
   }
 }
 
-let manager: ManageTemplates | undefined
+export function createNodeTemplatesExtension(): ComfyExtension {
+  let manager: ManageTemplates | undefined
 
-function getManager(): ManageTemplates {
-  manager ??= new ManageTemplates()
-  return manager
-}
+  function getManager(): ManageTemplates {
+    manager ??= new ManageTemplates()
+    return manager
+  }
 
-const clipboardAction = async (cb: () => void | Promise<void>) => {
-  // We use the clipboard functions but dont want to overwrite the current user clipboard
-  // Restore it after we've run our callback
-  const old = localStorage.getItem('litegrapheditor_clipboard')
-  await cb()
-  if (old === null) localStorage.removeItem('litegrapheditor_clipboard')
-  else localStorage.setItem('litegrapheditor_clipboard', old)
-}
+  return {
+    name: id,
 
-export const nodeTemplatesExtension: ComfyExtension = {
-  name: id,
+    setup() {
+      getManager()
+    },
 
-  setup() {
-    getManager()
-  },
+    getCanvasMenuItems(canvas: LGraphCanvas): (IContextMenuValue | null)[] {
+      const manage = getManager()
+      const items: (IContextMenuValue | null)[] = []
 
-  getCanvasMenuItems(_canvas: LGraphCanvas): (IContextMenuValue | null)[] {
-    const manage = getManager()
-    const items: (IContextMenuValue | null)[] = []
+      items.push(null)
+      items.push({
+        content: `Save Selected as Template`,
+        disabled: !selectedCanvasNodes(canvas).length,
+        callback: async () => {
+          const name = await useDialogService().prompt({
+            title: t('nodeTemplates.saveAsTemplate'),
+            message: t('nodeTemplates.enterName'),
+            defaultValue: '',
+          })
+          if (!name?.trim()) return
 
-    items.push(null)
-    items.push({
-      content: `Save Selected as Template`,
-      disabled: !selectedCanvasNodes(app.canvas).length,
-      callback: async () => {
-        const name = await useDialogService().prompt({
-          title: t('nodeTemplates.saveAsTemplate'),
-          message: t('nodeTemplates.enterName'),
-          defaultValue: ''
-        })
-        if (!name?.trim()) return
+          const data = JSON.stringify(serializeItems(canvas))
+          await manage.store((templates) => [...templates, { name, data }])
+        },
+      })
 
-        await clipboardAction(async () => {
-          app.canvas.copyToClipboard()
-          const data = localStorage.getItem('litegrapheditor_clipboard')
-
-          await manage.store((templates) => [
-            ...templates,
-            { name, data: data || '{}' }
-          ])
-        })
-      }
-    })
-
-    const subItems: (IContextMenuValue | null)[] = manage.templates.map(
-      (template) => {
-        return {
-          content: template.name,
-          callback: async () => {
-            await clipboardAction(() => {
-              let data: { reroutes?: unknown }
+      const subItems: (IContextMenuValue | null)[] = manage.templates.map(
+        (template) => {
+          return {
+            content: template.name,
+            callback: () => {
+              let data: unknown
               try {
                 data = JSON.parse(template.data)
               } catch (error) {
-                console.error('Failed to parse node template data', error)
+                reportError(error, {
+                  errorType: 'failure_parsing_node_template',
+                  surface: 'graph',
+                })
                 useToast().warning(t('toastMessages.invalidTemplateData'))
                 return
               }
 
-              if (!data.reroutes) {
-                deserialiseAndCreate(template.data, app.canvas)
+              if (
+                typeof data === 'object' &&
+                data !== null &&
+                'reroutes' in data &&
+                data.reroutes
+              ) {
+                const parsed = zClipboardItems.safeParse(data)
+                if (!parsed.success) {
+                  reportError(parsed.error, {
+                    errorType: 'failure_parsing_node_template',
+                    surface: 'graph',
+                  })
+                  useToast().warning(t('toastMessages.invalidTemplateData'))
+                  return
+                }
+                insertItems(canvas, parsed.data)
               } else {
-                localStorage.setItem('litegrapheditor_clipboard', template.data)
-                app.canvas.pasteFromClipboard()
+                deserializeAndCreate(template.data, canvas)
               }
-            })
+            },
           }
-        }
-      }
-    )
+        },
+      )
 
-    subItems.push(null, {
-      content: 'Manage',
-      callback: () => manage.show()
-    })
+      subItems.push(null, {
+        content: 'Manage',
+        callback: () => manage.show(),
+      })
 
-    items.push({
-      content: 'Node Templates',
-      submenu: {
-        options: subItems
-      }
-    })
+      items.push({
+        content: 'Node Templates',
+        submenu: {
+          options: subItems,
+        },
+      })
 
-    return items
+      return items
+    },
   }
 }
+
+export const nodeTemplatesExtension = createNodeTemplatesExtension()

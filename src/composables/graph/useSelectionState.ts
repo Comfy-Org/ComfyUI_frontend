@@ -5,13 +5,13 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
 import {
   isImageNode,
   isLGraphGroup,
   isLGraphNode,
-  isLoad3dNode
+  isLoad3dNode,
 } from '@/utils/litegraphUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
@@ -28,7 +28,7 @@ export function useSelectionState() {
   const canvasStore = useCanvasStore()
   const nodeDefStore = useNodeDefStore()
   const settingStore = useSettingStore()
-  const rightSidePanelStore = useRightSidePanelStore()
+  const propertiesPanelStore = usePropertiesPanelStore()
 
   const { selectedItems } = storeToRefs(canvasStore)
 
@@ -46,12 +46,12 @@ export function useSelectionState() {
   const hasMultipleSelection = computed(() => selectedItems.value.length > 1)
   const hasGroupedNodesSelection = computed(() =>
     selectedItems.value.some(
-      (item) => isLGraphGroup(item) && [...item.children].some(isLGraphNode)
-    )
+      (item) => isLGraphGroup(item) && [...item.children].some(isLGraphNode),
+    ),
   )
 
   const isSingleNode = computed(
-    () => hasSingleSelection.value && isLGraphNode(selectedItems.value[0])
+    () => hasSingleSelection.value && isLGraphNode(selectedItems.value[0]),
   )
   const isSingleSubgraph = computed(() => {
     const predicate: (() => boolean) | undefined =
@@ -60,11 +60,11 @@ export function useSelectionState() {
   })
   const isSingleImageNode = computed(
     () =>
-      isSingleNode.value && isImageNode(selectedItems.value[0] as LGraphNode)
+      isSingleNode.value && isImageNode(selectedItems.value[0] as LGraphNode),
   )
 
   const hasSubgraphs = computed(() =>
-    selectedItems.value.some((i: unknown) => i instanceof SubgraphNode)
+    selectedItems.value.some((i: unknown) => i instanceof SubgraphNode),
   )
 
   const hasAny3DNodeSelected = computed(() => {
@@ -78,22 +78,22 @@ export function useSelectionState() {
 
   const hasImageNode = computed(() => isSingleImageNode.value)
   const hasOutputNodesSelected = computed(
-    () => filterOutputNodes(selectedNodes.value).length > 0
+    () => filterOutputNodes(selectedNodes.value).length > 0,
   )
 
   // Helper function to compute selection flags (reused by both computed and function)
   const computeSelectionStatesFromNodes = (
-    nodes: LGraphNode[]
+    nodes: LGraphNode[],
   ): NodeSelectionState => {
     if (!nodes.length) return { collapsed: false, pinned: false }
     return {
       collapsed: nodes.some((n) => n.flags.collapsed),
-      pinned: nodes.some((n) => n.pinned)
+      pinned: nodes.some((n) => n.pinned),
     }
   }
 
   const selectedNodesStates = computed<NodeSelectionState>(() =>
-    computeSelectionStatesFromNodes(selectedNodes.value)
+    computeSelectionStatesFromNodes(selectedNodes.value),
   )
 
   // On-demand computation (non-reactive) so callers can fetch fresh flags
@@ -101,14 +101,12 @@ export function useSelectionState() {
     computeSelectionStatesFromNodes(selectedNodes.value)
 
   const canOpenNodeInfo = computed(
-    () =>
-      Boolean(nodeDef.value) &&
-      settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+    () => Boolean(nodeDef.value) && propertiesPanelStore.isAvailable,
   )
 
   const openNodeInfo = () => {
     if (!canOpenNodeInfo.value) return false
-    rightSidePanelStore.openPanel('info')
+    propertiesPanelStore.openPanel('info')
     return true
   }
 
@@ -130,6 +128,6 @@ export function useSelectionState() {
     hasImageNode,
     hasOutputNodesSelected,
     selectedNodesStates,
-    computeSelectionFlags
+    computeSelectionFlags,
   }
 }

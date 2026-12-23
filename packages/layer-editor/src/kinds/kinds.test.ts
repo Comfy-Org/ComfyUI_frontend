@@ -9,7 +9,7 @@ import { rasterKind } from './raster'
 beforeAll(() => registerBuiltinKinds())
 
 function stubContext2d(
-  extra: Partial<CanvasRenderingContext2D> = {}
+  extra: Partial<CanvasRenderingContext2D> = {},
 ): typeof HTMLCanvasElement.prototype.getContext {
   return function (this: HTMLCanvasElement, kind: string) {
     if (kind !== '2d') return null
@@ -22,7 +22,7 @@ function stubContext2d(
       translate: () => {},
       rotate: () => {},
       drawImage: () => {},
-      ...extra
+      ...extra,
     } as unknown as CanvasRenderingContext2D
   } as typeof HTMLCanvasElement.prototype.getContext
 }
@@ -31,17 +31,17 @@ describe('rasterKind', () => {
   it('contentIds includes the mask content', () => {
     const node: RasterData = rasterKind.create({
       contentId: 'pix',
-      mask: { id: 'm', role: 'mask', contentId: 'maskpix', enabled: true }
+      mask: { id: 'm', role: 'mask', contentId: 'maskpix', enabled: true },
     })
     expect(rasterKind.contentIds(node)).toEqual(
-      expect.arrayContaining(['maskpix', 'pix'])
+      expect.arrayContaining(['maskpix', 'pix']),
     )
     expect(rasterKind.contentIds(node)).toHaveLength(2)
   })
 
   it('hitTest respects the transform box', () => {
     const node = rasterKind.create({
-      transform: { x: 10, y: 10, w: 20, h: 20, rotation: 0 }
+      transform: { x: 10, y: 10, w: 20, h: 20, rotation: 0 },
     })
     expect(rasterKind.hitTest!(node, { x: 15, y: 15 })).toBe(true)
     expect(rasterKind.hitTest!(node, { x: 5, y: 5 })).toBe(false)
@@ -63,7 +63,7 @@ describe('fillKind', () => {
 
   it('contentIds only lists the mask', () => {
     const node = fillKind.create({
-      mask: { id: 'm', role: 'mask', contentId: 'maskpix', enabled: true }
+      mask: { id: 'm', role: 'mask', contentId: 'maskpix', enabled: true },
     })
     expect(fillKind.contentIds(node)).toEqual(['maskpix'])
   })
@@ -72,11 +72,11 @@ describe('fillKind', () => {
     const orig = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = stubContext2d({
       fillStyle: '',
-      fillRect: () => {}
+      fillRect: () => {},
     })
     try {
       const node = fillKind.create({
-        fill: { type: 'solid', color: '#ffffff' }
+        fill: { type: 'solid', color: '#ffffff' },
       })
       const first = fillBitmap(node, 10, 10)
       expect(first).not.toBeNull()
@@ -96,8 +96,8 @@ describe('groupKind', () => {
     const g = groupKind.create({
       children: [
         rasterKind.create({ contentId: 'a' }),
-        rasterKind.create({ contentId: 'b' })
-      ]
+        rasterKind.create({ contentId: 'b' }),
+      ],
     })
     expect(groupKind.contentIds(g)).toEqual(expect.arrayContaining(['a', 'b']))
     expect(groupKind.contentIds(g)).toHaveLength(2)
@@ -107,19 +107,19 @@ describe('groupKind', () => {
     const g = groupKind.create({
       children: [
         rasterKind.create({
-          transform: { x: 0, y: 0, w: 10, h: 10, rotation: 0 }
+          transform: { x: 0, y: 0, w: 10, h: 10, rotation: 0 },
         }),
         rasterKind.create({
-          transform: { x: 20, y: 20, w: 10, h: 10, rotation: 0 }
-        })
-      ]
+          transform: { x: 20, y: 20, w: 10, h: 10, rotation: 0 },
+        }),
+      ],
     })
     expect(groupKind.bbox(g)).toEqual({ x: 0, y: 0, w: 30, h: 30 })
     expect(groupKind.bbox(groupKind.create())).toEqual({
       x: 0,
       y: 0,
       w: 0,
-      h: 0
+      h: 0,
     })
   })
 

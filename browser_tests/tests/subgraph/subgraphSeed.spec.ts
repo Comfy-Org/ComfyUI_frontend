@@ -1,11 +1,10 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -18,18 +17,19 @@ wstest(
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
     async function verifySeedControl(initializeState = true) {
-      const seedWidget = comfyPage.vueNodes.getWidgetByName('', 'seed')
+      const seedWidget = comfyPage.vueNodes.getWidgetRowByLabel('', 'seed')
       const { input, valueControl } =
         comfyPage.vueNodes.getInputNumberControls(seedWidget)
 
       if (initializeState) {
         await input.fill('1')
+        await input.blur()
         await valueControl.click()
         await comfyPage.page.getByRole('radio', { name: 'increment' }).click()
         await comfyPage.keyboard.press('Escape')
       }
 
-      await execution.run()
+      execution.executionSuccess(await execution.run())
       await expect.soft(input).toHaveValue('2')
     }
 
@@ -48,5 +48,5 @@ wstest(
         await verifySeedControl(false)
       })
     }
-  }
+  },
 )

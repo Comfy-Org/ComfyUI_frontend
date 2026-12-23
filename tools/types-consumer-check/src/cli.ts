@@ -1,16 +1,18 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+
 import ts from 'typescript'
 
 const bundle = resolve('dist/index.d.ts')
 const declarations = readFileSync(bundle, 'utf8')
 const privateImports = [
   '@comfyorg/api-client',
+  '@comfyorg/assets-core',
   '@comfyorg/settings-core',
   '@comfyorg/keybindings',
   '@comfyorg/shared-frontend-utils/geometry',
-  '@comfyorg/telemetry'
+  '@comfyorg/telemetry',
 ].filter((specifier) => declarations.includes(specifier))
 
 const consumer = `
@@ -119,7 +121,7 @@ function format(diagnostics: readonly ts.Diagnostic[]) {
   return ts.formatDiagnostics(diagnostics, {
     getCanonicalFileName: (fileName) => fileName,
     getCurrentDirectory: () => process.cwd(),
-    getNewLine: () => '\n'
+    getNewLine: () => '\n',
   })
 }
 
@@ -142,16 +144,16 @@ try {
       '@comfyorg/comfyui-frontend-types': [bundle],
       '@comfyorg/graph-model/*': [resolve('packages/graph-model/dist-types/*')],
       '@comfyorg/shared-frontend-utils/geometry': [
-        resolve('packages/shared-frontend-utils/dist-types/geometry.d.ts')
-      ]
-    }
+        resolve('packages/shared-frontend-utils/dist-types/geometry.d.ts'),
+      ],
+    },
   })
   const checker = program.getTypeChecker()
   const source = program.getSourceFile(consumerFile)!
   const unresolved = source.statements
     .filter(ts.isTypeAliasDeclaration)
     .filter(
-      (alias) => checker.getTypeAtLocation(alias.name).flags & ts.TypeFlags.Any
+      (alias) => checker.getTypeAtLocation(alias.name).flags & ts.TypeFlags.Any,
     )
     .map((alias) => alias.name.text)
   const diagnostics = ts.getPreEmitDiagnostics(program)
@@ -159,12 +161,12 @@ try {
   if (diagnostics.length) process.stderr.write(format(diagnostics))
   if (unresolved.length) {
     process.stderr.write(
-      `Published types resolve to any: ${unresolved.join(', ')}\n`
+      `Published types resolve to any: ${unresolved.join(', ')}\n`,
     )
   }
   if (privateImports.length) {
     process.stderr.write(
-      `Published types reference private declarations: ${privateImports.join(', ')}\n`
+      `Published types reference private declarations: ${privateImports.join(', ')}\n`,
     )
   }
   if (diagnostics.length || unresolved.length || privateImports.length)

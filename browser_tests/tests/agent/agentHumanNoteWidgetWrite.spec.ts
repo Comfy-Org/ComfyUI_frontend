@@ -1,22 +1,21 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page, WebSocketRoute } from '@playwright/test'
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   BLANK_WORKFLOW,
   agentTest,
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -42,7 +41,7 @@ function docOpsFrames(frames: readonly string[]): OpsFrame[] {
 function relayToHost(
   host: HostDoc,
   socket: WebSocketRoute,
-  ops: WireOpEnvelope[]
+  ops: WireOpEnvelope[],
 ): void {
   const { result, update } = host.applyWire(ops)
   socket.send(JSON.stringify(result))
@@ -51,7 +50,7 @@ function relayToHost(
 
 async function bootWithHost(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await page.addInitScript(() => {
@@ -63,10 +62,10 @@ async function bootWithHost(
       await mockAgentTurnApi(page, {
         message_id: MESSAGE_ID,
         thread_id: THREAD_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
+    },
   })
   await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -77,7 +76,7 @@ async function bootWithHost(
     agentPanel,
     socket,
     workflowId: WORKFLOW_ID,
-    prompt: 'Leave the canvas to me'
+    prompt: 'Leave the canvas to me',
   })
 
   const host = new HostDoc(WORKFLOW_ID, { nodes: [], links: [] }, catalog)
@@ -99,11 +98,11 @@ test.describe(
     test('keeps the text the user typed into a Note, with no rejection notice', async ({
       page,
       toast,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const { host, socket, outboundFrames, vueNodes } = await bootWithHost(
         page,
-        getAgentSocket
+        getAgentSocket,
       )
 
       const beforeAdd = outboundFrames.length
@@ -120,7 +119,7 @@ test.describe(
       const noteId = await page.evaluate(
         () =>
           window.app!.graph.nodes.find((node) => node.type === 'Note')?.id ??
-          null
+          null,
       )
       expect(noteId).not.toBeNull()
 
@@ -151,14 +150,14 @@ test.describe(
       expect(stored).toMatchObject({
         type: 'Note',
         widgets_values: { text: TYPED_NOTE },
-        widgets_values_form: { order: ['text'] }
+        widgets_values_form: { order: ['text'] },
       })
 
       await expect(
         toast.toastErrors.filter({
-          hasText: 'Widget edit was rejected and was not saved'
-        })
+          hasText: 'Widget edit was rejected and was not saved',
+        }),
       ).toHaveCount(0)
     })
-  }
+  },
 )

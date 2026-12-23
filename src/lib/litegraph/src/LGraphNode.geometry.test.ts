@@ -1,11 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 
 describe('layout geometry projection', () => {
   beforeEach(() => {
@@ -23,21 +26,21 @@ describe('layout geometry projection', () => {
       { width: 300, height: 120 },
       {
         position: { x: 40, y: 60 },
-        source: LayoutSource.Vue
-      }
+        source: LayoutSource.Vue,
+      },
     )
 
     expect(batchUpdateNodeBounds).toHaveBeenCalledOnce()
     expect(batchUpdateNodeBounds).toHaveBeenCalledWith(
       graph.rootGraph.id,
       [{ nodeId: node.id, bounds: { x: 40, y: 60, width: 300, height: 120 } }],
-      { source: LayoutSource.Vue }
+      { source: LayoutSource.Vue },
     )
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 40, y: 60 },
-      size: { width: 300, height: 120 }
+      size: { width: 300, height: 120 },
     })
   })
 
@@ -46,20 +49,29 @@ describe('layout geometry projection', () => {
     const node = new LGraphNode('test')
     graph.add(node)
     node.flags.collapsed = true
-    layoutStore.reportContentSize(graph.rootGraph.id, node.id, {
-      width: 123,
-      height: 30
-    })
+    bindMountedNodeSize(graph, node.id, () => {}).report(
+      {
+        width: 123,
+        height: 30,
+      },
+      true,
+    )
 
-    expect(node.width).toBe(123)
-    expect(node.getConnectionPos(false, 0)[0]).toBe(node.pos[0] + 123)
+    const previousMode = LiteGraph.vueNodesMode
+    LiteGraph.vueNodesMode = true
+    try {
+      expect(node.width).toBe(123)
+      expect(node.getConnectionPos(false, 0)[0]).toBe(node.pos[0] + 123)
+    } finally {
+      LiteGraph.vueNodesMode = previousMode
+    }
   })
 
   test('moves from the latest stored position', () => {
     const { graph, node } = nodeWithStoredBounds(30, 40)
     node.move(5, 10)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position,
     ).toEqual({ x: 35, y: 50 })
   })
 
@@ -67,7 +79,7 @@ describe('layout geometry projection', () => {
     const { graph, node } = nodeWithStoredBounds(103, 97)
     node.snapToGrid(20)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position,
     ).toEqual({ x: 100, y: 100 })
   })
 
@@ -76,10 +88,10 @@ describe('layout geometry projection', () => {
     graph.remove(node)
     graph.add(node)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 30, y: 40 },
-      size: { width: 200, height: 80 }
+      size: { width: 200, height: 80 },
     })
   })
 
@@ -110,10 +122,10 @@ describe('layout geometry projection', () => {
     expect([...pos]).toEqual([50, 40])
     expect([...size]).toEqual([200, 90])
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 50, y: 40 },
-      size: { width: 200, height: 90 }
+      size: { width: 200, height: 90 },
     })
   })
 
@@ -169,39 +181,37 @@ describe('layout geometry projection', () => {
     node.pos = [50, 60]
     node.setSize([node.size[0], 120])
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 50, y: 60 },
-      size: { width: 200, height: 120 }
+      size: { width: 200, height: 120 },
     })
   })
 
-  test('lets requested size supersede a stale content measurement', () => {
+  test('keeps clamped geometry after a size request that does not resize the DOM', () => {
     const graph = new LGraph()
     const node = new LGraphNode('test')
     node.size = [100, 50]
     graph.add(node)
-    layoutStore.reportContentSize(graph.rootGraph.id, node.id, {
-      width: 225,
-      height: 80
-    })
+    bindMountedNodeSize(graph, node.id, () => {}).report(
+      { width: 225, height: 100 },
+      false,
+    )
 
-    expect([...node.size]).toEqual([100, 50])
-    expect(node.serialize().size).toEqual([100, 50])
-    node.setSize([node.size[0] + 90, node.size[1] + 100])
-    expect([...node.renderingSize]).toEqual([190, 150])
-    const bounds: Rect = [0, 0, 0, 0]
-    node.measure(bounds)
-    expect(bounds).toEqual([
-      node.pos[0],
-      node.pos[1] - LiteGraph.NODE_TITLE_HEIGHT,
-      190,
-      150 + LiteGraph.NODE_TITLE_HEIGHT
-    ])
-    expect(node.serialize().size).toEqual([190, 150])
+    const previousMode = LiteGraph.vueNodesMode
+    LiteGraph.vueNodesMode = true
+    try {
+      node.setSize([200, 100])
+      const bounds: Rect = [0, 0, 0, 0]
+      node.measure(bounds)
+      expect(bounds[2]).toBe(225)
+      expect(node.serialize().size).toEqual([200, 100])
+    } finally {
+      LiteGraph.vueNodesMode = previousMode
+    }
   })
 
-  test('uses the attached graph when overriding measured content', () => {
+  test('writes requested dimensions to the attached graph', () => {
     const attachedGraph = new LGraph()
     const currentGraph = new LGraph()
     const node = new LGraphNode('attached')
@@ -215,17 +225,17 @@ describe('layout geometry projection', () => {
     decoy.size = [200, 80]
     layoutStore.reportContentSize(attachedGraph.id, node.id, {
       width: 225,
-      height: 90
+      height: 90,
     })
 
     node.pos = [30, 40]
     node.size = [200, 80]
 
     expect(
-      layoutStore.getNodeLayoutRef(attachedGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(attachedGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 30, y: 40 },
-      size: { width: 200, height: 80 }
+      size: { width: 200, height: 80 },
     })
     expect([...node.renderingSize]).toEqual([200, 80])
   })
@@ -247,6 +257,106 @@ function updateBounds(graph: LGraph, node: LGraphNode, x: number, y: number) {
   layoutStore.batchUpdateNodeBounds(
     graph.rootGraph.id,
     [{ nodeId: node.id, bounds: { x, y, width: 200, height: 80 } }],
-    { source: LayoutSource.Canvas }
+    { source: LayoutSource.Canvas },
   )
 }
+
+describe('boundingRect after a move', () => {
+  beforeEach(() => {
+    layoutStore.resetForTests()
+  })
+
+  test.for<{ name: string; move: (graph: LGraph, node: LGraphNode) => void }>([
+    {
+      name: 'the pos setter',
+      move: (_graph, node) => {
+        node.pos = [140, 260]
+      },
+    },
+    {
+      name: 'the layout store',
+      move: (graph, node) => {
+        layoutStore.batchUpdateNodeBounds(
+          graph.rootGraph.id,
+          [
+            {
+              nodeId: node.id,
+              bounds: { x: 140, y: 260, width: 100, height: 50 },
+            },
+          ],
+          { source: LayoutSource.Vue },
+        )
+      },
+    },
+  ])(
+    'follows a move through $name before the next measure, keeping onBounding growth',
+    ({ move }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('test')
+      graph.add(node)
+      node.pos = [40, 60]
+      node.size = [100, 50]
+      node.onBounding = (bounds) => {
+        bounds[0] -= 10
+        bounds[3] += 20
+      }
+      node.updateArea()
+
+      move(graph, node)
+
+      expect([...node.boundingRect]).toEqual([
+        130,
+        260 - LiteGraph.NODE_TITLE_HEIGHT,
+        100,
+        50 + LiteGraph.NODE_TITLE_HEIGHT + 20,
+      ])
+    },
+  )
+})
+
+test('an onBounding hook that reads boundingRect sees the fresh measurement', () => {
+  layoutStore.resetForTests()
+  const graph = new LGraph()
+  const node = new LGraphNode('test')
+  graph.add(node)
+  node.pos = [40, 60]
+  node.size = [100, 50]
+  node.onBounding = (bounds) => {
+    bounds[3] = node.boundingRect[3] + 20
+  }
+  node.updateArea()
+  node.pos = [140, 260]
+
+  node.updateArea()
+
+  expect([...node.boundingRect]).toEqual([
+    140,
+    260 - LiteGraph.NODE_TITLE_HEIGHT,
+    100,
+    50 + LiteGraph.NODE_TITLE_HEIGHT + 20,
+  ])
+})
+
+describe('configuring geometry from a saved node', () => {
+  beforeEach(() => {
+    layoutStore.resetForTests()
+  })
+
+  test('keeps the current coordinate that a short saved point leaves out', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    graph.add(node)
+    node.pos = [10, 20]
+    node.size = [300, 120]
+    const saved: ISerialisedNode = JSON.parse(
+      JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] }),
+    )
+
+    node.configure(saved)
+
+    expect({ pos: [...node.pos], size: [...node.size] }).toEqual({
+      pos: [40, 20],
+      size: [500, 120],
+    })
+  })
+})

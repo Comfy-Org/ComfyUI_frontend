@@ -1,14 +1,16 @@
 import { storeToRefs } from 'pinia'
+import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LocationQueryRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -52,23 +54,20 @@ function linkQuery(routeQuery: LocationQueryRaw): LocationQueryRaw {
  * again.
  */
 function takeSwitchTarget(): string | null {
-  try {
-    const id = sessionStorage.getItem(SWITCH_KEY)
-    sessionStorage.removeItem(SWITCH_KEY)
-    return id
-  } catch {
-    return null
-  }
+  const id = safeSessionStorage.getItem(SWITCH_KEY)
+  if (!safeSessionStorage.remove(SWITCH_KEY).ok) return null
+  return id
 }
 
 function setSwitchTarget(workspaceId: string | null): boolean {
-  try {
-    if (workspaceId === null) sessionStorage.removeItem(SWITCH_KEY)
-    else sessionStorage.setItem(SWITCH_KEY, workspaceId)
+  if (workspaceId === null) {
+    safeSessionStorage.removeItem(SWITCH_KEY)
     return true
-  } catch {
-    return false
   }
+  return (
+    safeSessionStorage.isPersistent &&
+    safeSessionStorage.setItem(SWITCH_KEY, workspaceId) === 'ok'
+  )
 }
 
 /**
@@ -83,27 +82,71 @@ export function useDeploymentUrlLoader() {
   const { isApiKeyLogin } = useCurrentUser()
   const { switchWorkspace } = useWorkspaceSwitch()
   const { activeWorkspace, workspaceName } = storeToRefs(
-    useTeamWorkspaceStore()
+    useTeamWorkspaceStore(),
   )
   const pickStore = useDeploymentPickStore()
+  let pendingRetry:
+    | { toastId: ReturnType<typeof toast.error>; isCurrent: () => boolean }
+    | undefined
+  const hasRetryableDeploymentLink = () => pendingRetry !== undefined
+
+  function cancelDeploymentRetry() {
+    const retry = pendingRetry
+    pendingRetry = undefined
+    if (retry) toast.dismiss(retry.toastId)
+  }
+
+  watch(
+    () => route.fullPath,
+    () => {
+      if (pendingRetry?.isCurrent() === false) cancelDeploymentRetry()
+    },
+    { flush: 'sync' },
+  )
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    cancelDeploymentRetry()
+  })
+
+  function offerDeploymentRetry(isCurrent: () => boolean) {
+    const retry: NonNullable<typeof pendingRetry> = {
+      isCurrent,
+      toastId: toast.error(t('deploymentSwitcher.linkTimedOut'), {
+        duration: 8000,
+        action: {
+          label: t('deploymentSwitcher.reload'),
+          onClick: () => {
+            if (pendingRetry !== retry) return
+            if (retry.isCurrent()) window.location.reload()
+            else cancelDeploymentRetry()
+          },
+        },
+      }),
+    }
+    pendingRetry = retry
+  }
 
   /** Strips the given params, keeping the rest, and clears their stashes.
    * Must complete before a pick reloads the page, or the reload would run
    * the link again. */
   async function stripParams(
     query: LocationQueryRaw,
-    keys: ('workspace' | 'deployment')[]
+    keys: ('workspace' | 'deployment')[],
+    isCurrent?: () => boolean,
   ) {
+    if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
     for (const key of keys) delete cleanQuery[key]
     try {
-      await router.replace({ query: cleanQuery })
+      await router.replace({ query: cleanQuery, hash: route.hash })
     } catch (error) {
       console.warn(
         '[useDeploymentUrlLoader] Failed to clean URL params:',
-        error
+        error,
       )
     }
+    if (isCurrent?.() === false) return
     if (keys.includes('workspace')) clearPreservedQuery(WORKSPACE_NAMESPACE)
     clearPreservedQuery(DEPLOYMENT_NAMESPACE)
   }
@@ -113,9 +156,9 @@ export function useDeploymentUrlLoader() {
       t(
         'deploymentSwitcher.linkWorkspaceRefused',
         { workspaceName: workspaceName.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       ),
-      { duration: 8000 }
+      { duration: 8000 },
     )
   }
 
@@ -126,43 +169,94 @@ export function useDeploymentUrlLoader() {
   async function openWorkspace(
     query: LocationQueryRaw,
     workspaceId: string,
-    switchedTo: string | null
+    switchedTo: string | null,
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     // A switch this link already made did not land: never reload again.
     if (switchedTo !== workspaceId && setSwitchTarget(workspaceId)) {
-      if (await switchWorkspace(workspaceId)) return true
+      if (await switchWorkspace(workspaceId, isCurrent)) return true
       setSwitchTarget(null)
     }
-    await stripParams(query, ['workspace', 'deployment'])
-    notifyWorkspaceRefused()
+    await stripParams(query, ['workspace', 'deployment'], isCurrent)
+    if (isCurrent?.() !== false) notifyWorkspaceRefused()
     return false
   }
 
   async function pickDeployment(
-    query: LocationQueryRaw,
-    linkValue: string
+    linkValue: string,
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
-    await stripParams(query, ['workspace', 'deployment'])
-    const outcome = await pickStore.pickFromLink(
-      linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
-    )
-    if (outcome.kind === 'timedOut') {
-      toast.error(t('deploymentSwitcher.linkTimedOut'), { duration: 8000 })
+    const deploymentId = linkValue === COMFY_CLOUD_LINK_VALUE ? null : linkValue
+    const { path, query } = route
+    const launchHistoryPosition = window.history.state?.position
+    let canceled = false
+    let clearingLink = false
+    const ownsPick = () => {
+      const { workspace, deployment } = route.query
+      const originalDestination =
+        workspace === query.workspace && deployment === query.deployment
+      const clearedDestination =
+        clearingLink &&
+        !('workspace' in route.query) &&
+        !('deployment' in route.query)
+      return (
+        !disposed &&
+        !canceled &&
+        route.path === path &&
+        window.history.state?.position === launchHistoryPosition &&
+        (originalDestination || clearedDestination) &&
+        isCurrent?.() !== false
+      )
     }
-    if (outcome.kind === 'refused') {
+    const stopWatching = watch(
+      () => route.fullPath,
+      () => {
+        if (!ownsPick()) canceled = true
+      },
+      { flush: 'sync' },
+    )
+    const clearLink = async (signal?: AbortSignal) => {
+      const mayClear = () => !signal?.aborted && ownsPick()
+      if (!mayClear()) return
+      clearingLink = true
+      await stripParams(
+        linkQuery(route.query),
+        ['workspace', 'deployment'],
+        mayClear,
+      )
+    }
+    const outcome = await pickStore
+      .pickFromLink(deploymentId, {
+        isCurrent: ownsPick,
+        beforeReload: clearLink,
+      })
+      .finally(stopWatching)
+    if (outcome.kind === 'picked') return true
+    if (outcome.kind === 'superseded' || !ownsPick()) return false
+
+    if (outcome.kind === 'timedOut') {
+      offerDeploymentRetry(ownsPick)
+      return false
+    }
+    await clearLink()
+    if (outcome.kind === 'refused' && ownsPick()) {
       toast.error(t('deploymentSwitcher.linkRefused'), {
         description: outcome.message,
-        duration: 8000
+        duration: 8000,
       })
     }
-    return outcome.kind === 'picked'
+    return false
   }
 
   /**
    * Reads the link and acts on it. Returns `true` when a reload is in flight
    * (a workspace switch or a pick), so the caller stops running loaders.
    */
-  async function loadDeploymentFromUrl(): Promise<boolean> {
+  async function loadDeploymentFromUrl(
+    isCurrent?: () => boolean,
+  ): Promise<boolean> {
+    if (isCurrent?.() === false) return false
+    cancelDeploymentRetry()
     const query = linkQuery(route.query)
     const switchedTo = takeSwitchTarget()
     if (!('deployment' in query)) return false
@@ -171,16 +265,18 @@ export function useDeploymentUrlLoader() {
     const deploymentId = readLinkValue(query.deployment)
     // `workspace` stays for its own loader, which opens the workspace alone.
     if (!workspaceId || !deploymentId || isApiKeyLogin.value) {
-      await stripParams(query, ['deployment'])
+      await stripParams(query, ['deployment'], isCurrent)
       return false
     }
     if (activeWorkspace.value?.id !== workspaceId) {
-      return openWorkspace(query, workspaceId, switchedTo)
+      return openWorkspace(query, workspaceId, switchedTo, isCurrent)
     }
-    return pickDeployment(query, deploymentId)
+    return pickDeployment(deploymentId, isCurrent)
   }
 
   return {
-    loadDeploymentFromUrl
+    loadDeploymentFromUrl,
+    hasRetryableDeploymentLink,
+    cancelDeploymentRetry,
   }
 }

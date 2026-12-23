@@ -1,6 +1,6 @@
 ---
 name: ecosystem-compat
-description: Checks whether changes break exported symbols that downstream consumers may depend on
+description: Checks whether changes break exported symbols that downstream consumers may depend on, or start relying on backend routes, methods, or request/response fields that no contract describes
 severity-default: high
 tools: [Grep, Read, glob, mcp__comfy_codesearch__search_code]
 ---
@@ -22,11 +22,21 @@ Check whether this PR introduces breaking changes to exported symbols that downs
 
 Custom node extensions consume these, so treat a rename, removal, or signature change as breaking:
 
-- **Window globals** assigned in `src/composables/useGlobalLitegraph.ts` (`window.LiteGraph`, `window.LGraphNode`, `window.LGraphCanvas`, and the other LiteGraph classes), plus `window.app`.
+- **Window globals** assigned in `src/composables/useGlobalLitegraph.ts` (`window.LiteGraph`, `window.LGraphNode`, `window.LGraphCanvas`, and the other LiteGraph classes), plus `window.app` and `window.graph`.
+- **`window.comfyAPI`**: `build/plugins/comfyAPIPlugin.ts` exposes each named `const`, `let`, `var`, `function`, `class`, or `async function` export in `.ts` files under `src/scripts/` and `src/extensions/core/` as `window.comfyAPI.<module>.<name>`, keyed by file basename, and emits a shim at the same relative path (`scripts/<name>.js`, `extensions/core/<name>.js`) that custom nodes import; moving or renaming such a file breaks that import even when the `window.comfyAPI` key survives.
 - **Extension hooks**: `app.registerExtension`, the `ComfyExtension` lifecycle, and `ComfyApp` / `ComfyApi` members.
 - **Entity callbacks and fields** listed under "Extension ecosystem impact" in the root `AGENTS.md`.
 
 Do not flag additive exports, optional members, or internal changes. A required member added to a public interface that extensions implement, such as `ComfyExtension`, is breaking. Check whether the diff already keeps a re-export or compatibility shim before flagging.
+
+## Backend Endpoints
+
+The frontend consumes backend contracts too. Flag a backend route the diff starts calling (`api.fetchApi`, `api.apiURL`, `api.internalURL`, or the ingest client), or a method, request body field or response field it starts relying on, when the matching contract does not describe it:
+
+- **Core**: `packages/comfyui-api-types/openapi.yaml`, vendored from `Comfy-Org/ComfyUI`.
+- **Cloud**: `@comfyorg/ingest-types`, generated from Cloud's ingest spec.
+
+Do not flag the change when the PR description links the Core or Cloud pull request that adds it to that spec, or when shared behavior stays off until both backends serve it. Otherwise report it as high: an endpoint shipped by the frontend first tends to land as a temporary route and get rebuilt once the backend contract exists.
 
 ## Method
 

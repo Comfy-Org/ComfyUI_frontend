@@ -5,7 +5,7 @@
       :class="
         cn(
           'flex min-h-8 items-center gap-1',
-          selectionEmphasisClass(highlighted)
+          selectionEmphasisClass(highlighted),
         )
       "
     >
@@ -28,14 +28,14 @@
           :class="
             cn(
               'icon-[lucide--chevron-right] text-muted-foreground transition-transform duration-200',
-              expanded && 'rotate-90'
+              expanded && 'rotate-90',
             )
           "
         />
       </Button>
       <i
         v-if="isUnknownPack"
-        class="icon-[lucide--triangle-alert] text-warning"
+        class="icon-[comfy--triangle-alert-filled] text-warning"
       />
       <span class="flex min-w-0 flex-1 items-center gap-2">
         <span class="flex min-w-0 items-center gap-2.5">
@@ -45,7 +45,7 @@
             :class="
               cn(
                 packTextButtonClass,
-                isUnknownPack ? 'text-warning' : 'text-foreground'
+                isUnknownPack ? 'text-warning' : 'text-foreground',
               )
             "
             :aria-expanded="expanded"
@@ -59,7 +59,7 @@
             :class="
               cn(
                 packTextButtonClass,
-                isUnknownPack ? 'text-warning' : 'text-foreground'
+                isUnknownPack ? 'text-warning' : 'text-foreground',
               )
             "
             @click="handleLocateNode(primaryLocatableNodeType)"
@@ -69,6 +69,7 @@
           <span
             v-else
             class="min-w-0 truncate text-xs/relaxed font-normal"
+            :title="group.isResolving ? undefined : packDisplayName"
             :class="isUnknownPack ? 'text-warning' : 'text-foreground'"
           >
             <span v-if="group.isResolving" class="text-muted-foreground italic">
@@ -139,12 +140,26 @@
           @click="
             openManager({
               initialTab: 'all',
-              initialPackId: group.packId!
+              initialPackId: group.packId!,
             })
           "
         >
           <span class="min-w-0 truncate text-foreground">
             {{ t('g.search') }}
+          </span>
+        </Button>
+      </div>
+      <div v-else-if="showAskAgentAction" class="ml-auto shrink-0">
+        <Button
+          variant="secondary"
+          size="sm"
+          class="shrink-0 focus-visible:ring-inset"
+          data-testid="missing-pack-ask-agent"
+          :aria-label="askAgentLabel"
+          @click="handleAskAgent"
+        >
+          <span class="min-w-0 truncate text-foreground">
+            {{ t('rightSidePanel.askAgent') }}
           </span>
         </Button>
       </div>
@@ -154,9 +169,9 @@
           t(
             'rightSidePanel.locateNodeFor',
             {
-              item: getLabel(primaryLocatableNodeType)
+              item: getLabel(primaryLocatableNodeType),
             },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         "
         @locate="handleLocateNode(primaryLocatableNodeType)"
@@ -168,7 +183,7 @@
       :class="
         cn(
           'm-0 text-xs/relaxed wrap-break-word text-muted-foreground',
-          hasMultipleNodeTypes && 'pl-5'
+          hasMultipleNodeTypes && 'pl-5',
         )
       "
     >
@@ -177,7 +192,7 @@
           ? t(
               'rightSidePanel.missingNodePacks.unsupportedOnBuild',
               { cause: unsupportedPack.cause },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           : t('rightSidePanel.missingNodePacks.unsupportedOnBuildNoCause')
       }}
@@ -189,7 +204,7 @@
         :class="
           cn(
             'm-0 list-none p-0',
-            (hasMultipleNodeTypes || isUnknownPack) && 'pl-5'
+            (hasMultipleNodeTypes || isUnknownPack) && 'pl-5',
           )
         "
       >
@@ -206,7 +221,7 @@
                 :class="
                   cn(
                     packTextButtonClass,
-                    'text-muted-foreground hover:text-foreground'
+                    'text-muted-foreground hover:text-foreground',
                   )
                 "
                 @click="handleLocateNode(nodeType)"
@@ -226,7 +241,7 @@
                 t(
                   'rightSidePanel.locateNodeFor',
                   { item: getLabel(nodeType) },
-                  { escapeParameter: false }
+                  { escapeParameter: false },
                 )
               "
               @locate="handleLocateNode(nodeType)"
@@ -239,19 +254,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import { selectionEmphasisClass } from './selectionEmphasis'
 import Button from '@comfyorg/design-system/button/Button'
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
-import LocateNodeButton from '@/platform/workflowErrors/panel/LocateNodeButton.vue'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { buildMissingPackErrorContext } from '@/platform/workflowErrors/panel/buildAgentErrorContext'
+import LocateNodeButton from '@/platform/workflowErrors/panel/LocateNodeButton.vue'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
+import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+
+import { selectionEmphasisClass } from './selectionEmphasis'
 
 const { group, showInfoButton, highlighted } = defineProps<{
   group: MissingPackGroup
@@ -271,6 +289,8 @@ const expandedOverride = ref<boolean | null>(null)
 const packTextButtonClass =
   'm-0 inline max-w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left text-xs/relaxed font-normal wrap-break-word outline-none focus:outline-none rounded-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none'
 
+const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
+
 const manager = useWorkflowErrorManager()
 const { missingNodePacks, isLoading } = manager.useMissingNodes()
 const { shouldShowManagerButtons } = manager.useManagerState()
@@ -283,11 +303,11 @@ const nodePack = computed(() => {
 })
 
 const { isInstalling, installAllPacks } = manager.usePackInstall(() =>
-  nodePack.value ? [nodePack.value] : []
+  nodePack.value ? [nodePack.value] : [],
 )
 
 const isUnknownPack = computed(
-  () => group.packId === null && !group.isResolving
+  () => group.packId === null && !group.isResolving,
 )
 
 const packDisplayName = computed(() => {
@@ -298,14 +318,14 @@ const packDisplayName = computed(() => {
 })
 
 const isPackInstalled = computed(
-  () => group.packId !== null && manager.isPackInstalled(group.packId)
+  () => group.packId !== null && manager.isPackInstalled(group.packId),
 )
 
 const showInstallAction = computed(
   () =>
     shouldShowManagerButtons.value &&
     group.packId !== null &&
-    (nodePack.value !== null || isPackInstalled.value)
+    (nodePack.value !== null || isPackInstalled.value),
 )
 
 const showLoadingAction = computed(
@@ -313,7 +333,7 @@ const showLoadingAction = computed(
     shouldShowManagerButtons.value &&
     group.packId !== null &&
     !showInstallAction.value &&
-    isLoading.value
+    isLoading.value,
 )
 
 const showSearchAction = computed(
@@ -321,8 +341,28 @@ const showSearchAction = computed(
     shouldShowManagerButtons.value &&
     group.packId !== null &&
     !showInstallAction.value &&
-    !showLoadingAction.value
+    !showLoadingAction.value,
 )
+
+const showAskAgentAction = computed(
+  () =>
+    canAskAgent.value &&
+    !showInstallAction.value &&
+    !showLoadingAction.value &&
+    !showSearchAction.value,
+)
+
+const packLabel = computed(
+  () => group.packId ?? t('rightSidePanel.missingNodePacks.unknownPack'),
+)
+
+const askAgentLabel = computed(() =>
+  t('rightSidePanel.askAgentAbout', { title: packLabel.value }),
+)
+
+function handleAskAgent() {
+  void askAgentAboutIssues(buildMissingPackErrorContext(group, packLabel.value))
+}
 
 const unsupportedPack = computed(() => {
   for (const nodeType of group.nodeTypes) {
@@ -338,12 +378,12 @@ const showNodeCount = computed(() => group.nodeTypes.length !== 1)
 const expanded = computed(
   () =>
     expandedOverride.value ??
-    (isUnknownPack.value && hasMultipleNodeTypes.value)
+    (isUnknownPack.value && hasMultipleNodeTypes.value),
 )
 const showNodeTypeList = computed(
   () =>
     (isUnknownPack.value && group.nodeTypes.length === 1) ||
-    (hasMultipleNodeTypes.value && expanded.value)
+    (hasMultipleNodeTypes.value && expanded.value),
 )
 const primaryLocatableNodeType = computed(() => {
   if (group.isResolving) return null
@@ -374,7 +414,7 @@ function getLabel(nodeType: MissingNodeType): string {
 }
 
 function isLocatableNodeType(
-  nodeType: MissingNodeType
+  nodeType: MissingNodeType,
 ): nodeType is Exclude<MissingNodeType, string> & { nodeId: string | number } {
   return typeof nodeType !== 'string' && nodeType.nodeId != null
 }

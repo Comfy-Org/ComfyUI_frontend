@@ -3,7 +3,7 @@
 Behind the `unified_web_session` flag, every Comfy site shares one sign-in:
 the host-only `__Host-comfy_session` cookie that ingest sets at `/api/auth/session`.
 The decision and its trade-offs are in
-[ADR-AUTH-SESSION-0037](../../../docs/adr/AUTH-SESSION-0037-shared-web-session-on-a-host-only-cookie.md).
+[ADR-AUTH-SESSION-shared-web-session-on-a-host-only-cookie](../../../docs/adr/AUTH-SESSION-shared-web-session-on-a-host-only-cookie.md).
 This package holds the parts every host reuses. Each host still decides when to
 start, and stays on its own sign-in while the flag is off.
 
@@ -81,16 +81,16 @@ A mint's 404 means the workspace is unknown, deleted, or not the user's; the
 server does not tell these apart, and the remedy is the same: drop the
 workspace. `httpStatus` (404) and `serverCode` still tell it from a 403.
 
-| Code                      | Source                                                            | Retryable |
-| ------------------------- | ----------------------------------------------------------------- | --------- |
-| `NO_SESSION`              | 401 with another code, or no live session at mint time            | no        |
-| `SESSION_EXPIRED`         | 401 `session_expired`                                             | no        |
-| `SESSION_REVOKED`         | 401 `session_revoked` or `TOKEN_REVOKED`                          | no        |
-| `CSRF_STALE`              | 403 `csrf_invalid`                                                | no        |
-| `WORKSPACE_ACCESS_DENIED` | 403 `workspace_access_denied`, or a mint's 404 `NOT_FOUND`        | no        |
-| `IDENTITY_CHANGED`        | The signed-in user differs from the one the call started for      | no        |
-| `SESSION_REQUEST_REFUSED` | Any other 4xx, or a 403 with another code                         | no        |
-| `SESSION_UNAVAILABLE`     | 429, 5xx, a network error, an abort or timeout, or an unread body | yes       |
+| Code                      | Source                                                                         | Retryable |
+| ------------------------- | ------------------------------------------------------------------------------ | --------- |
+| `NO_SESSION`              | 401 with another code, or no live session at mint time                         | no        |
+| `SESSION_EXPIRED`         | 401 `session_expired`                                                          | no        |
+| `SESSION_REVOKED`         | 401 `session_revoked` or `TOKEN_REVOKED`; session creation's `SESSION_REVOKED` | no        |
+| `CSRF_STALE`              | 403 `csrf_invalid`                                                             | no        |
+| `WORKSPACE_ACCESS_DENIED` | 403 `workspace_access_denied`, or a mint's 404 `NOT_FOUND`                     | no        |
+| `IDENTITY_CHANGED`        | The signed-in user differs from the one the call started for                   | no        |
+| `SESSION_REQUEST_REFUSED` | Any other 4xx, or a 403 with another code                                      | no        |
+| `SESSION_UNAVAILABLE`     | 429, 5xx, a network error, an abort or timeout, or an unread body              | yes       |
 
 ## Per app
 
@@ -98,10 +98,11 @@ Cloud rereads the session when a WebSocket closes before opening, including in
 hidden tabs. It waits for remembered-login recovery before reconnecting, or
 stops reconnecting when the session reports sign-out. Failed opens back off
 from one second to one minute; a successful open resets the delay. An established
-connection still reconnects after 300 ms. Session connection failures do not
-start queue polling, and a temporary session-read outage does not sign the user
-out. Cloud caps each session request at 15 seconds, body included, so a stalled
-read counts as an outage and the backoff continues.
+connection reconnects after a random delay of up to 1.5 seconds, so tabs that
+lose their connection together do not reconnect together. Session connection
+failures do not start queue polling, and a temporary session-read outage does
+not sign the user out. Cloud caps each session request at 15 seconds, body
+included, so a stalled read counts as an outage and the backoff continues.
 
 | App         | Use                                                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

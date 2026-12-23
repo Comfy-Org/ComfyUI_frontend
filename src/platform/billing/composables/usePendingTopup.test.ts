@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AuditLog } from '@/services/customerEventsService'
+import type { AuditLog } from '@/platform/billing/api/customerEventsService'
 
 import { usePendingTopup } from './usePendingTopup'
 
@@ -9,7 +9,7 @@ const STORAGE_KEY = 'pending_topup_timestamp'
 function creditAddedEvent(atMs: number): AuditLog {
   return {
     event_type: 'credit_added',
-    createdAt: new Date(atMs).toISOString()
+    createdAt: new Date(atMs).toISOString(),
   }
 }
 
@@ -33,7 +33,7 @@ describe('usePendingTopup', () => {
     const { pendingTopupNeedsRefresh } = usePendingTopup()
     localStorage.setItem(
       STORAGE_KEY,
-      String(Date.now() - (24 * 60 * 60 * 1000 + 1000))
+      String(Date.now() - (24 * 60 * 60 * 1000 + 1000)),
     )
     expect(pendingTopupNeedsRefresh()).toBe(false)
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
@@ -71,7 +71,7 @@ describe('usePendingTopup', () => {
       localStorage.setItem(STORAGE_KEY, String(startedAtMs))
       const { consumeCompletedTopup } = usePendingTopup()
       expect(
-        consumeCompletedTopup([creditAddedEvent(Date.now() + 1000)])
+        consumeCompletedTopup([creditAddedEvent(Date.now() + 1000)]),
       ).toEqual({ startedAtMs })
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     })
@@ -84,18 +84,32 @@ describe('usePendingTopup', () => {
         consumeCompletedTopup([
           {
             event_type: 'topup_completed',
-            createdAt: new Date(Date.now() + 1000).toISOString()
-          }
-        ])
+            createdAt: new Date(Date.now() + 1000).toISOString(),
+          },
+        ]),
       ).toEqual({ startedAtMs })
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+
+    it('returns no completion while the marker cannot be removed, so one top-up is reported once', () => {
+      const startedAtMs = Date.now() - 30_000
+      localStorage.setItem(STORAGE_KEY, String(startedAtMs))
+      const { consumeCompletedTopup } = usePendingTopup()
+      vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError')
+      })
+      const events = [creditAddedEvent(Date.now() + 1000)]
+
+      expect(consumeCompletedTopup(events)).toBeNull()
+      expect(consumeCompletedTopup(events)).toBeNull()
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(String(startedAtMs))
     })
 
     it('ignores credit events that predate tracking', () => {
       const { startPendingTopup, consumeCompletedTopup } = usePendingTopup()
       startPendingTopup()
       expect(
-        consumeCompletedTopup([creditAddedEvent(Date.now() - 60_000)])
+        consumeCompletedTopup([creditAddedEvent(Date.now() - 60_000)]),
       ).toBeNull()
       expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
     })

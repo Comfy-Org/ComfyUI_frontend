@@ -1,13 +1,21 @@
-import { describe, expect, it, vi } from 'vitest'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
+
 import { useAgentPanelStore } from './agentPanelStore'
 
-vi.mock(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => null
-}))
+vi.mock(import('@comfyorg/telemetry'))
+const trackAgentTargetUnavailable = vi.mocked(
+  useTelemetry()!.trackAgentTargetUnavailable,
+)
+
+beforeEach(() => {
+  useWorkflowStore().provideChangeTracker(ChangeTracker)
+})
 
 async function setup() {
   const workflows = useWorkflowStore()
@@ -51,6 +59,12 @@ describe('Agent target tab lifetime', () => {
 
 type TargetSetup = Awaited<ReturnType<typeof setup>>
 
+const deletedEvent = {
+  cause: 'workflow_deleted',
+  workflow_id: null,
+  startup_tab_restore_settled: null,
+} as const
+
 function saveTarget(target: ComfyWorkflow): void {
   target.size = 1
   vi.spyOn(target, 'delete').mockResolvedValue()
@@ -62,7 +76,7 @@ function deferDelete(target: ComfyWorkflow): () => void {
     () =>
       new Promise<void>((resolve) => {
         finishDelete = resolve
-      })
+      }),
   )
   return () => finishDelete()
 }
@@ -78,7 +92,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: true,
-      selected: undefined
+      events: [deletedEvent],
+      selected: undefined,
     },
     {
       event: 'deleting the saved target while its tab is open',
@@ -87,14 +102,16 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: true,
-      selected: undefined
+      events: [deletedEvent],
+      selected: undefined,
     },
     {
       event: 'deleting an unsaved target, which only closes it',
       act: async ({ workflows, target }: TargetSetup) =>
         workflows.deleteWorkflow(target),
       unavailable: false,
-      selected: undefined
+      events: [],
+      selected: undefined,
     },
     {
       event: 'deleting a saved workflow at a closed unsaved target path',
@@ -107,7 +124,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(successor)
       },
       unavailable: false,
-      selected: undefined
+      events: [],
+      selected: undefined,
     },
     {
       event: 'renaming, then deleting, the closed saved target',
@@ -123,7 +141,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: true,
-      selected: undefined
+      events: [deletedEvent],
+      selected: undefined,
     },
     {
       event: 'deleting a closed saved target after it is reopened',
@@ -136,7 +155,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: false,
-      selected: undefined
+      events: [],
+      selected: undefined,
     },
     {
       event: 'deleting the saved target after the chat cleared it mid-delete',
@@ -149,7 +169,8 @@ describe('Agent target deletion', () => {
         await deleting
       },
       unavailable: false,
-      selected: undefined
+      events: [],
+      selected: undefined,
     },
     {
       event: 'deleting the saved target while a restoring chat commits it',
@@ -163,14 +184,16 @@ describe('Agent target deletion', () => {
         await deleting
       },
       unavailable: true,
-      selected: undefined
+      events: [deletedEvent],
+      selected: undefined,
     },
     {
       event: 'only closing the target',
       act: async ({ workflows, target }: TargetSetup) =>
         workflows.closeWorkflow(target),
       unavailable: false,
-      selected: undefined
+      events: [],
+      selected: undefined,
     },
     {
       event: 'deleting another workflow',
@@ -180,7 +203,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(other)
       },
       unavailable: false,
-      selected: 'workflows/a.json'
+      events: [],
+      selected: 'workflows/a.json',
     },
     {
       event: 'deleting the visible workflow a fresh chat follows',
@@ -194,7 +218,8 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: false,
-      selected: 'workflows/b.json'
+      events: [],
+      selected: 'workflows/b.json',
     },
     {
       event: 'deleting the old target after choosing another',
@@ -205,11 +230,12 @@ describe('Agent target deletion', () => {
         await workflows.deleteWorkflow(target)
       },
       unavailable: false,
-      selected: 'workflows/b.json'
-    }
+      events: [],
+      selected: 'workflows/b.json',
+    },
   ])(
     '$event: unavailable=$unavailable',
-    async ({ act, unavailable, selected }) => {
+    async ({ act, unavailable, events, selected }) => {
       const context = await setup()
       await nextTick()
 
@@ -218,12 +244,15 @@ describe('Agent target deletion', () => {
 
       expect(context.panel.targetUnavailable).toBe(unavailable)
       expect(context.panel.selectedWorkflow?.path).toBe(selected)
-    }
+      expect(
+        trackAgentTargetUnavailable.mock.calls.map(([event]) => event),
+      ).toEqual(events)
+    },
   )
 
   it.for([
     { kind: 'temporary', prepare: (_target: ComfyWorkflow) => {} },
-    { kind: 'saved', prepare: saveTarget }
+    { kind: 'saved', prepare: saveTarget },
   ])(
     'keeps no workflow object once a $kind target closes',
     async ({ prepare }) => {
@@ -235,9 +264,9 @@ describe('Agent target deletion', () => {
       await nextTick()
 
       expect(Object.values(panel.targetTracking)).not.toContainEqual(
-        expect.any(ComfyWorkflow)
+        expect.any(ComfyWorkflow),
       )
-    }
+    },
   )
 })
 
@@ -302,26 +331,30 @@ describe('Agent target tracking policy', () => {
       event: 'choosing a workflow',
       act: (
         panel: ReturnType<typeof useAgentPanelStore>,
-        other: ComfyWorkflow
+        other: ComfyWorkflow,
       ) => panel.setWorkflowTarget(other),
-      selected: 'workflows/b.json'
+      selected: 'workflows/b.json',
     },
     {
       event: 'starting a new chat',
       act: (panel: ReturnType<typeof useAgentPanelStore>) =>
         panel.startFollowingVisibleWorkflow(),
-      selected: 'workflows/a.json'
+      selected: 'workflows/a.json',
     },
     {
       event: 'restoring another chat',
       act: (panel: ReturnType<typeof useAgentPanelStore>) =>
         panel.beginWorkflowRestoration(),
-      selected: undefined
-    }
+      selected: undefined,
+    },
   ])('clears an unavailable target after $event', async ({ act, selected }) => {
     const { workflows, panel, target, other } = await setup()
     workflows.activeWorkflow = target
-    panel.markWorkflowTargetUnavailable()
+    panel.markWorkflowTargetUnavailable({
+      cause: 'restore_not_listed',
+      workflow_id: 'wf-target',
+      startup_tab_restore_settled: true,
+    })
     expect(panel.targetUnavailable).toBe(true)
     expect(panel.selectedWorkflow).toBeNull()
 

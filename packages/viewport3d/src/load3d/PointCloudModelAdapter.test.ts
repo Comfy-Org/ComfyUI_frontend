@@ -8,7 +8,7 @@ import type { ModelLoadContext } from './ModelAdapter'
 import { PointCloudModelAdapter } from './PointCloudModelAdapter'
 
 vi.mock(import('./loader/ply'), () => ({
-  isPLYAsciiFormat: vi.fn().mockReturnValue(false)
+  isPLYAsciiFormat: vi.fn().mockReturnValue(false),
 }))
 
 const plyLoaderParse = vi.fn(() => makePLYGeometry({ withFaces: true }))
@@ -19,29 +19,36 @@ vi.mock(import('three/examples/jsm/loaders/PLYLoader'), () => ({
     class {
       setPath = vi.fn()
       parse = plyLoaderParse
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./loader/FastPLYLoader'), () => ({
   FastPLYLoader: class {
     parse = fastPlyLoaderParse
-  }
+  },
 }))
 
 function makePLYGeometry(opts: {
   withColors?: boolean
   withFaces?: boolean
+  normals?: number[]
 }): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
   )
   if (opts.withColors) {
     geometry.setAttribute(
       'color',
-      new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1], 3)
+      new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1], 3),
+    )
+  }
+  if (opts.normals) {
+    geometry.setAttribute(
+      'normal',
+      new THREE.Float32BufferAttribute(opts.normals, 3),
     )
   }
   if (opts.withFaces) {
@@ -51,13 +58,13 @@ function makePLYGeometry(opts: {
 }
 
 function makeContext(
-  materialMode: ModelLoadContext['materialMode'] = 'original'
+  materialMode: ModelLoadContext['materialMode'] = 'original',
 ): ModelLoadContext {
   return {
     setOriginalModel: vi.fn(),
     registerOriginalMaterial: vi.fn(),
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode
+    materialMode,
   }
 }
 
@@ -80,7 +87,7 @@ describe('PointCloudModelAdapter', () => {
         'original',
         'pointCloud',
         'normal',
-        'wireframe'
+        'wireframe',
       ])
     })
   })
@@ -89,7 +96,7 @@ describe('PointCloudModelAdapter', () => {
     it.for([
       { engine: 'fastply', ascii: true, parser: fastPlyLoaderParse },
       { engine: 'threejs', ascii: true, parser: plyLoaderParse },
-      { engine: 'fastply', ascii: false, parser: plyLoaderParse }
+      { engine: 'fastply', ascii: false, parser: plyLoaderParse },
     ] as const)(
       'parses with the $engine choice when ascii is $ascii',
       async ({ engine, ascii, parser }) => {
@@ -100,11 +107,11 @@ describe('PointCloudModelAdapter', () => {
           makeContext(),
           '/api/view?',
           'cloud.ply',
-          async () => new ArrayBuffer(0)
+          async () => new ArrayBuffer(0),
         )
 
         expect(parser).toHaveBeenCalledOnce()
-      }
+      },
     )
   })
 
@@ -119,13 +126,49 @@ describe('PointCloudModelAdapter', () => {
         ctx,
         '/api/view?',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
       )
 
       expect(result!.object).toBeInstanceOf(THREE.Group)
       const child = result!.object.children[0]
       expect(child).toBeInstanceOf(THREE.Mesh)
       expect(ctx.setOriginalModel).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the normals stored in the file', async () => {
+      const fileNormals = [0.6, 0.8, 0, 0, 0.6, 0.8, 0.8, 0, 0.6]
+      const geometry = makePLYGeometry({
+        withFaces: true,
+        normals: fileNormals,
+      })
+      plyLoaderParse.mockReturnValueOnce(geometry)
+
+      await new PointCloudModelAdapter(() => 'threejs').load(
+        makeContext('original'),
+        '/api/view?',
+        'cloud.ply',
+        fetchBytes,
+      )
+
+      expect(Array.from(geometry.getAttribute('normal').array)).toEqual(
+        Array.from(new Float32Array(fileNormals)),
+      )
+    })
+
+    it('computes normals for a PLY stored without them', async () => {
+      const geometry = makePLYGeometry({ withFaces: true })
+      plyLoaderParse.mockReturnValueOnce(geometry)
+
+      await new PointCloudModelAdapter(() => 'threejs').load(
+        makeContext('original'),
+        '/api/view?',
+        'cloud.ply',
+        fetchBytes,
+      )
+
+      expect(Array.from(geometry.getAttribute('normal').array)).toEqual([
+        0, 0, 1, 0, 0, 1, 0, 0, 1,
+      ])
     })
 
     it('returns a Group containing Points when materialMode is pointCloud', async () => {
@@ -136,7 +179,7 @@ describe('PointCloudModelAdapter', () => {
         ctx,
         '/api/view?',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
       )
 
       expect(result!.object).toBeInstanceOf(THREE.Group)
@@ -153,7 +196,7 @@ describe('PointCloudModelAdapter', () => {
         ctx,
         '/api/view?',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
       )
 
       const child = result!.object.children[0]
@@ -168,7 +211,7 @@ describe('PointCloudModelAdapter', () => {
         makeContext('original'),
         '/api/view?',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
       )
 
       expect([...result!.capabilities.materialModes]).toEqual(['pointCloud'])
@@ -181,7 +224,7 @@ describe('PointCloudModelAdapter', () => {
         makeContext('original'),
         '/api/view?',
         'cloud.ply',
-        fetchBytes
+        fetchBytes,
       )
       expect([...faceless!.capabilities.materialModes]).toEqual(['pointCloud'])
 
@@ -190,13 +233,13 @@ describe('PointCloudModelAdapter', () => {
         makeContext('original'),
         '/api/view?',
         'mesh.ply',
-        fetchBytes
+        fetchBytes,
       )
       expect([...faceful!.capabilities.materialModes]).toEqual([
         'original',
         'pointCloud',
         'normal',
-        'wireframe'
+        'wireframe',
       ])
     })
   })

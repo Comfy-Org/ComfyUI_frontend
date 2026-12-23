@@ -1,26 +1,17 @@
 import type { AgentStarterPromptId } from '@comfyorg/telemetry/types'
+
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
 /**
- * Stable ids for the empty state's starter prompts, index-aligned with
- * `agent.suggestedPrompts.{cloud,local}` and the Cloud-only
- * `agent.suggestedPrompts.treatment.cloud` list in the English locale, and with
- * the icon list in `EmptyState.vue`. A Cloud slot can show different copy by
- * locale while retaining its id; analytics must pair `prompt_id` with
- * `prompt_text_hash` and `locale` when copy identity matters.
- *
- * The copy is owned by product and is expected to change; these ids are not,
- * which is the whole point of them — an event keyed on display text cannot
- * survive a rewrite, and an event keyed on nothing cannot tell the five chips
- * apart. An appended prompt needs its id added here; until then that extra chip
- * reports `unregistered`.
+ * Index-aligned prompt/icon slots; indices past the table are `unregistered`.
+ * Pair ids with the displayed-label hash and source locale to identify copy.
  */
 export const STARTER_PROMPT_IDS = [
   'slot_1',
   'slot_2',
   'slot_3',
   'slot_4',
-  'slot_5'
+  'slot_5',
 ] as const satisfies readonly AgentStarterPromptId[]
 
 /** What the empty state knows about the chip that was clicked. */
@@ -56,7 +47,7 @@ export function starterPromptAttribution(
   index: number,
   count: number,
   locale: string,
-  visibleCount: number = count
+  visibleCount: number = count,
 ): AgentStarterPromptAttribution {
   return {
     promptId: starterPromptIdAt(index),
@@ -64,6 +55,6 @@ export function starterPromptAttribution(
     promptCount: count,
     visiblePromptCount: visibleCount,
     promptTextHash: hashPath(text),
-    locale
+    locale,
   }
 }

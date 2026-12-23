@@ -1,8 +1,5 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 // The tab is closed, the host deletes a node while nothing is subscribed, and
 // the tab is reopened from persistence — so the saved workflow on disk still
@@ -19,13 +16,12 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test.use({
-      conversationCase: 'agent-rec-text-only-answer'
+      conversationCase: 'agent-rec-text-only-answer',
     })
 
     test('does not resurrect a node the host deleted while this client was closed', async ({
       agentConversation,
       comfyPage,
-      page
     }) => {
       test.setTimeout(90_000)
       const deletedNodeId = '3'
@@ -37,7 +33,7 @@ test.describe(
         await agentConversation.persistSavedWorkflow()
         await agentConversation.runTurns()
         await expect(
-          agentConversation.vueNodes.getNodeLocator(deletedNodeId)
+          agentConversation.vueNodes.getNodeLocator(deletedNodeId),
         ).toBeVisible()
         await agentConversation.topbar.saveWorkflowAs(savedName)
       })
@@ -45,33 +41,28 @@ test.describe(
       await test.step('delete remotely while the real workflow tab is closed', async () => {
         await agentConversation.topbar.closeWorkflowTab(savedName)
         await expect(
-          agentConversation.topbar.getWorkflowTab(savedName)
+          agentConversation.topbar.getWorkflowTab(savedName),
         ).toHaveCount(0)
         await expect
           .poll(
             () =>
               agentConversation
                 .clientDocFrames()
-                .filter((frame) => frame.type === 'doc_unsubscribe').length
+                .filter((frame) => frame.type === 'doc_unsubscribe').length,
           )
           .toBeGreaterThan(0)
         agentConversation.deleteNodeOnHost(
           Number(deletedNodeId),
-          deletedNodeLinkIds
+          deletedNodeLinkIds,
         )
       })
 
       await test.step('reopen from persistence and receive host catch-up', async () => {
         const before = agentConversation.subscribeCount()
         await comfyPage.workflow.openPersistedWorkflow(savedName)
-        const picker = agentConversation.panel.getByRole('button', {
-          name: enMessages.agent.switchWorkflow
-        })
-        await picker.click()
-        await page
-          .getByRole('menuitemradio', { name: savedName, exact: true })
-          .click()
-        await expect(picker).toHaveText(savedName)
+        await expect(
+          agentConversation.vueNodes.getNodeLocator('6'),
+        ).toBeVisible()
         await agentConversation.sendPrompt()
         await expect
           .poll(() => agentConversation.subscribeCount())
@@ -79,7 +70,7 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           '6',
           'text',
-          'catch-up landed after reopen'
+          'catch-up landed after reopen',
         )
       })
 
@@ -90,16 +81,16 @@ test.describe(
         // mutation; the locator assertion above retries on its own.
         await comfyPage.nextFrame()
         await expect(
-          agentConversation.vueNodes.getNodeLocator(deletedNodeId)
+          agentConversation.vueNodes.getNodeLocator(deletedNodeId),
         ).toHaveCount(0)
         const lens = await agentConversation.readNodeLens()
         expect(lens.live).not.toContain(deletedNodeId)
         expect(lens.serialized).not.toContain(deletedNodeId)
         expect(lens.live).toEqual(expect.arrayContaining(survivingNodeIds))
         expect(lens.serialized).toEqual(
-          expect.arrayContaining(survivingNodeIds)
+          expect.arrayContaining(survivingNodeIds),
         )
       })
     })
-  }
+  },
 )

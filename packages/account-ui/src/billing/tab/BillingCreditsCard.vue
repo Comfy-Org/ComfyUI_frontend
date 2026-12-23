@@ -15,7 +15,7 @@
         :class="
           cn(
             'flex max-w-56 shrink-0 flex-col items-end gap-1',
-            classes?.addCredits
+            classes?.addCredits,
           )
         "
         reason-class="text-right text-xs"
@@ -34,7 +34,7 @@
         :class="
           cn(
             'm-0 flex items-center gap-1.5 text-base font-medium text-foreground',
-            classes?.title
+            classes?.title,
           )
         "
       >
@@ -44,7 +44,7 @@
 
       <div
         :class="
-          cn('flex flex-col rounded-xl border border-card', classes?.surface)
+          cn('flex flex-col rounded-xl border border-border', classes?.surface)
         "
         data-testid="billing-credits-surface"
       >
@@ -52,7 +52,7 @@
           :class="
             cn(
               'flex items-start justify-between gap-4 px-5 py-4',
-              classes?.balance
+              classes?.balance,
             )
           "
         >
@@ -63,6 +63,7 @@
             :locale
             :classes="{ available: classes?.available, note: classes?.note }"
             @retry="emit('retry')"
+            @choose-plan="emit('choosePlan')"
           >
             <template v-if="$slots.retry" #retry="{ label }">
               <slot name="retry" :label />
@@ -71,7 +72,7 @@
           <ReuseAddCredits v-if="state.kind === 'noPlan' && showAddCredits" />
         </div>
 
-        <div v-if="state.kind === 'plan'" class="flex border-t border-card">
+        <div v-if="state.kind === 'plan'" class="flex border-t border-border">
           <BillingCreditsPlanCell
             :plan="state"
             :copy
@@ -94,21 +95,22 @@
 </template>
 
 <script setup lang="ts">
-import { createReusableTemplate } from '@vueuse/core'
-import { computed } from 'vue'
-
 import type {
   AddCreditsAvailability,
-  CreditsCardState
+  CreditsCardState,
 } from '@comfyorg/account-core/billing'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
+import { createReusableTemplate } from '@vueuse/core'
+import { computed } from 'vue'
 
-import BillingInfoTip from './BillingInfoTip.vue'
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
+
 import AddCreditsAction from './AddCreditsAction.vue'
 import BillingCreditsBalance from './BillingCreditsBalance.vue'
 import BillingCreditsPlanCell from './BillingCreditsPlanCell.vue'
 import BillingCreditsTopUpCell from './BillingCreditsTopUpCell.vue'
+import BillingInfoTip from './BillingInfoTip.vue'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 type CreditsCardPart =
@@ -130,18 +132,18 @@ const {
   copy,
   locale,
   addCreditsVariant = 'secondary',
-  classes
+  classes,
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
-  planCreditNote: string | null
+  planCreditNote: PlanRequiredNote | null
   copy: CreditsCardCopy
   locale: string
   addCreditsVariant?: 'secondary' | 'inverted'
   classes?: Partial<Record<CreditsCardPart, string>>
 }>()
 
-const emit = defineEmits<{ retry: []; addCredits: [] }>()
+const emit = defineEmits<{ retry: []; addCredits: []; choosePlan: [] }>()
 
 const [DefineAddCredits, ReuseAddCredits] = createReusableTemplate()
 
@@ -150,6 +152,6 @@ const showAddCredits = computed(() => addCredits.kind !== 'hidden')
 const addCreditsReason = computed(() =>
   addCredits.kind === 'disabled'
     ? copy.addCreditsReason(addCredits.reasonKey)
-    : null
+    : null,
 )
 </script>

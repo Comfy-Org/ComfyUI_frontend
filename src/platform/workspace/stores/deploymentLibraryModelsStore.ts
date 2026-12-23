@@ -1,24 +1,31 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { effectScope, onScopeDispose, shallowReactive, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
 import { assetService } from '@/platform/assets/services/assetService'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 interface LibraryFolder {
   names: readonly string[]
+  blocked: readonly string[]
   status: ComboWidgetInventoryStatus
 }
 
 const NO_NAMES: readonly string[] = []
 
-const WORKER_MODEL_FOLDERS = new Set([
+const UNREAD_FOLDER: LibraryFolder = {
+  names: NO_NAMES,
+  blocked: NO_NAMES,
+  status: 'loading',
+}
+
+export const WORKER_MODEL_FOLDERS = new Set([
   'checkpoints',
   'loras',
   'vae',
@@ -43,7 +50,7 @@ const WORKER_MODEL_FOLDERS = new Set([
   'frame_interpolation',
   'geometry_estimation',
   'optical_flow',
-  'detection'
+  'detection',
 ])
 
 export function deploymentDownloads(folder: string, name?: string): boolean {
@@ -55,11 +62,11 @@ export function deploymentDownloads(folder: string, name?: string): boolean {
         (!name.startsWith('.') &&
           !/[/\\\0]/.test(name) &&
           !name.includes('..') &&
-          name.toLowerCase().endsWith('.safetensors')))
+          name.toLowerCase().endsWith('.safetensors'))),
   )
 }
 
-/** The workspace library's model names by folder, offered after the Release's in a deployment's loader dropdowns. */
+/** The workspace library's model names by folder, offered after the Release's in a deployment's loader dropdowns, and apart from them the names the Build's model rules block. */
 export const useDeploymentLibraryModelsStore = defineStore(
   'deploymentLibraryModels',
   () => {
@@ -86,7 +93,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
         latestRequest.clear()
         loadWatchedFolders()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     watch(
@@ -100,7 +107,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
         folders.clear()
         latestRequest.clear()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     watch(
@@ -108,14 +115,10 @@ export const useDeploymentLibraryModelsStore = defineStore(
       (completed) => {
         if (!completed || !folders.has(completed.modelType)) return
         refresh(completed.modelType)
-      }
+      },
     )
 
-    onScopeDispose(
-      assetService.onAssetsChanged(() => {
-        for (const folder of folders.keys()) refresh(folder)
-      })
-    )
+    onScopeDispose(assetService.onAssetsChanged(refreshLoaded))
 
     function folderFor(nodeType: string, widgetName: string) {
       if (!assetService.isAssetBrowserEligible(nodeType, widgetName)) {
@@ -134,18 +137,21 @@ export const useDeploymentLibraryModelsStore = defineStore(
       latestRequest.set(folder, request)
       const isCurrent = () =>
         startedIn === generation && latestRequest.get(folder) === request
-      const previous = folders.get(folder)
+      const previous = folders.get(folder) ?? UNREAD_FOLDER
       const entry: LibraryFolder = {
-        names: previous?.names ?? NO_NAMES,
-        status: previous?.status === 'ready' ? 'ready' : 'loading'
+        ...previous,
+        status: previous.status === 'ready' ? 'ready' : 'loading',
       }
       folders.set(folder, entry)
       void assetService.getWorkspaceLibraryModels(folder).then(
-        (names) => {
+        ({ names, blocked }) => {
           if (!isCurrent()) return
+          const downloadable = (name: string) =>
+            deploymentDownloads(folder, name)
           folders.set(folder, {
-            names: names.filter((name) => deploymentDownloads(folder, name)),
-            status: 'ready'
+            names: names.filter(downloadable),
+            blocked: blocked.filter(downloadable),
+            status: 'ready',
           })
         },
         (err: unknown) => {
@@ -155,10 +161,14 @@ export const useDeploymentLibraryModelsStore = defineStore(
             surface: 'workspace',
             errorType: 'error_loading_library_models',
             level: 'warning',
-            tags: { folder }
+            tags: { folder },
           })
-        }
+        },
       )
+    }
+
+    function refreshLoaded() {
+      for (const folder of folders.keys()) refresh(folder)
     }
 
     function loaded(folder: string): LibraryFolder | undefined {
@@ -169,8 +179,16 @@ export const useDeploymentLibraryModelsStore = defineStore(
       return loaded(folder)?.names ?? NO_NAMES
     }
 
+    function blockedIn(folder: string): readonly string[] {
+      return loaded(folder)?.blocked ?? NO_NAMES
+    }
+
     function statusOf(folder: string): ComboWidgetInventoryStatus {
       return loaded(folder)?.status ?? 'ready'
+    }
+
+    function hasLoaded(folder: string): boolean {
+      return loaded(folder)?.status === 'ready'
     }
 
     /**
@@ -180,7 +198,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
       watchedFolders.set(folder, (watchedFolders.get(folder) ?? 0) + 1)
       if (!folders.has(folder)) refresh(folder)
       const stopWatch = listeners.run(() =>
-        watch(() => namesIn(folder), onChange)
+        watch(() => namesIn(folder), onChange),
       )
       let stopped = false
       return () => {
@@ -203,8 +221,8 @@ export const useDeploymentLibraryModelsStore = defineStore(
               if (statusOf(folder) === 'loading') return
               stop?.()
               resolve()
-            }
-          )
+            },
+          ),
         )
         if (!stop) resolve()
       })
@@ -214,9 +232,12 @@ export const useDeploymentLibraryModelsStore = defineStore(
       folderFor,
       watchFolder,
       namesIn,
+      blockedIn,
       statusOf,
+      hasLoaded,
       waitForSettled,
-      refresh
+      refresh,
+      refreshLoaded,
     }
-  }
+  },
 )
