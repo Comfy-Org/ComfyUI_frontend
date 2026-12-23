@@ -3,10 +3,16 @@ import {
   nodesMap,
   OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
+import { definitionsObserverRoot } from './agentSubgraphDefinitions'
 import { DocChangeCollector } from './docChangeCollector'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
+}))
 
 function docNode(fields: Record<string, unknown> = {}): Y.Map<unknown> {
   return new Y.Map<unknown>(
@@ -14,9 +20,9 @@ function docNode(fields: Record<string, unknown> = {}): Y.Map<unknown> {
   )
 }
 
-function setup() {
+function setup(collectsAgentEdits?: () => boolean) {
   const doc = new Y.Doc()
-  const collector = new DocChangeCollector(doc)
+  const collector = new DocChangeCollector(doc, collectsAgentEdits)
   onTestFinished(() => {
     collector.destroy()
     doc.destroy()
@@ -228,6 +234,56 @@ describe('DocChangeCollector', () => {
     expect(changes.interiorLinkAdds?.get('def-1')).toEqual(new Set(['3']))
     expect(changes.interiorDeletes?.size).toBe(0)
     expect(collector.take().interiorAdds?.size).toBe(0)
+  })
+
+  describe('what the highlight needs from inside a subgraph', () => {
+    function editInsideSubgraph(collectsAgentEdits?: () => boolean) {
+      const { doc, collector } = setup(collectsAgentEdits)
+      const node = docNode()
+      const links = new Y.Map<unknown>([['3', [3, 8, 0, 7, 0, '*']]])
+      const definition = new Y.Map<unknown>([
+        ['nodes', new Y.Map([['7', node]])],
+        ['links', links],
+      ])
+      doc.transact(() => definitionsObserverRoot(doc).set('def-1', definition))
+      collector.take()
+
+      doc.transact(() => {
+        node.set('title', 'Renamed')
+        links.delete('3')
+      })
+      return collector.take()
+    }
+
+    it('is collected while the highlight is on', () => {
+      const changes = editInsideSubgraph(() => true)
+
+      expect(changes.interiorNodeEdits?.get('def-1')).toEqual(new Set(['7']))
+      expect(changes.interiorRemovedLinks?.get('def-1')).toMatchObject([
+        { origin: '8', target: '7' },
+      ])
+    })
+
+    it('is not collected otherwise', () => {
+      const changes = editInsideSubgraph()
+
+      expect(changes.interiorNodeEdits?.size).toBe(0)
+      expect(changes.interiorRemovedLinks?.size).toBe(0)
+      expect(changes.interiors?.get('def-1')?.get('7')).toBe('all')
+    })
+
+    it('cannot stop the update when collecting it fails', () => {
+      const failure = new Error('highlight failed')
+      const changes = editInsideSubgraph(() => {
+        throw failure
+      })
+
+      expect(changes.interiors?.get('def-1')?.get('7')).toBe('all')
+      expect(reportError).toHaveBeenCalledWith(
+        failure,
+        expect.objectContaining({ errorType: 'failure_reporting_agent_edit' }),
+      )
+    })
   })
 
   it('records the group ids meta.groups gains or loses, ignoring other meta keys', () => {

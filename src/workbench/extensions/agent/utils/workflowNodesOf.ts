@@ -12,6 +12,6 @@ export function workflowNodesOf(
   const { nodeToNodeLocatorId } = useWorkflowStore()
   return {
     rootGraphId: toRootGraphId(rootGraph.id),
-    nodes: new Set(mapUniqueNodes(rootGraph, nodeToNodeLocatorId)),
+    readNodes: () => new Set(mapUniqueNodes(rootGraph, nodeToNodeLocatorId)),
   }
 }

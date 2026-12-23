@@ -77,6 +77,16 @@ export interface DocNodeDelta {
   removed: readonly string[]
 }
 
+interface AgentEditInterest {
+  collects: () => boolean
+  wants: (actor: string | undefined) => boolean
+}
+
+const NO_AGENT_EDITS: AgentEditInterest = {
+  collects: () => false,
+  wants: () => false,
+}
+
 interface AgentEdit {
   nodes: readonly NodeLocatorId[]
   removedNodes: readonly NodeLocatorId[]
@@ -175,9 +185,7 @@ export class AgentCrdtProjection {
   constructor(
     private readonly getGraph: () => LGraph | null,
     deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
-    private readonly wantsAgentEdit: (
-      actor: string | undefined,
-    ) => boolean = () => false,
+    private readonly agentEdits: AgentEditInterest = NO_AGENT_EDITS,
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -301,7 +309,7 @@ export class AgentCrdtProjection {
     this.unbind(workflowId)
     this.targets.set(workflowId, {
       follower,
-      collector: new DocChangeCollector(follower.doc),
+      collector: new DocChangeCollector(follower.doc, this.agentEdits.collects),
       reportedPendingNodes: new Map(),
       failedProjections: [],
       unreportedCreatedNodeIds: [],
@@ -385,7 +393,7 @@ export class AgentCrdtProjection {
   ): (() => AgentEdit) | undefined {
     const isLiveEdit =
       isLiveAgentUpdate(update) && deferred === 'none' && mode === 'merge'
-    if (!isLiveEdit || !this.wantsAgentEdit(update.actor)) return undefined
+    if (!isLiveEdit || !this.agentEdits.wants(update.actor)) return undefined
     const liveInteriorId = (definitionId: string, nodeId: string) =>
       this.applier.liveInteriorId(definitionId, nodeId)
     const disconnected = disconnectedNodeIds(graph, doc, changes.links)

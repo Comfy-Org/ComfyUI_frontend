@@ -306,6 +306,7 @@ interface AgentCrdtFollowerEvents {
     actor: string | undefined
     nodeIds: readonly NodeId[]
   }) => void
+  collectsAgentEdits?: () => boolean
   onBeforeAgentEdit?: (actor: string | undefined) => boolean
   onAgentEdit?: (event: {
     workflowId: string
@@ -499,6 +500,8 @@ function createOwner(
             consumer.value?.events.onAppliedUpdate?.(event),
           onMaterialized: (event) =>
             consumer.value?.events.onMaterialized?.(event),
+          collectsAgentEdits: () =>
+            consumer.value?.events.collectsAgentEdits?.() ?? false,
           onBeforeAgentEdit: (actor) =>
             consumer.value?.events.onBeforeAgentEdit?.(actor) ?? false,
           onAgentEdit: (event) => consumer.value?.events.onAgentEdit?.(event),
@@ -864,11 +867,10 @@ function startAgentCrdtFollower(
     sentAddsByDoc.set(doc, sentAdds)
     return sentAdds
   }
-  const projection = new AgentCrdtProjection(
-    getGraph,
-    applierDeps,
-    (actor) => events.onBeforeAgentEdit?.(actor) ?? false,
-  )
+  const projection = new AgentCrdtProjection(getGraph, applierDeps, {
+    collects: () => events.collectsAgentEdits?.() ?? false,
+    wants: (actor) => events.onBeforeAgentEdit?.(actor) ?? false,
+  })
   const pendingRejected = new Map<string, Op[]>()
 
   function markCanvasStale(cause: SyncStaleCause): void {
