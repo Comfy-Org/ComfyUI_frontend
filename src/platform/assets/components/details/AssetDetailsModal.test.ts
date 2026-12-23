@@ -1158,15 +1158,13 @@ describe('AssetDetailsModal', () => {
         const copies = lineageInput({
           state: 'ambiguous',
           slot: 'mask',
-          groups: [
-            {
-              asset_ids: [copyId, photoId],
-              count: 2,
-              edit: null,
-              sources: [],
-              sources_truncated: false,
-            },
-          ],
+          groups: [copyId, photoId].map((copy) => ({
+            asset_ids: [copy],
+            count: 1,
+            edit: null,
+            sources: [],
+            sources_truncated: false,
+          })),
         })
         const night = asset('night.png', { id, hash })
         const viewer = () => screen.getByTestId('asset-details-image')
