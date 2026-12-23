@@ -29,7 +29,8 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { createApp, effectScope, markRaw, nextTick, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -460,6 +461,12 @@ describe('ComfyApp', () => {
   })
 
   beforeEach(() => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: {} }],
+    })
+    onTestFinished(() => router.options.history.destroy())
+    createApp({}).use(router).runWithContext(useSubgraphNavigationStore)
     vi.mocked(createNode).mockResolvedValue(null)
     vi.mocked(executeWidgetsCallback).mockImplementation(() => {})
     vi.mocked(useWorkflowService).mockReturnValue(

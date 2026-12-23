@@ -41,6 +41,7 @@ import {
   ref,
 } from 'vue'
 import type { Ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { useClipboard } from '@vueuse/core'
 import { z } from 'zod'
 
@@ -402,6 +403,12 @@ function syncFakeSelection() {
 const ACCOUNT_STORAGE_SCOPE = 'account-a:personal'
 
 beforeEach(() => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: {} }],
+  })
+  onTestFinished(() => router.options.history.destroy())
+  createApp({}).use(router).runWithContext(useSubgraphNavigationStore)
   useWorkflowStore().markTabsRestored()
   distribution.isCloud = true
   distribution.isDesktop = false
