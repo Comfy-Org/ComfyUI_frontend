@@ -3617,13 +3617,15 @@ function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
 ): boolean {
-  const live = serializableWidgets(node)
   if (Array.isArray(widgets)) {
+    const live = serializableWidgets(node)
     return (
       widgets.length > 0 &&
       widgets.every((value, index) => isEqual(live[index]?.value, value))
     )
   }
+  // Named values can be replicated even when a widget opts out of positional saves.
+  const live = node.widgets ?? []
   const named = Object.entries(widgets ?? {})
   return (
     named.length > 0 &&

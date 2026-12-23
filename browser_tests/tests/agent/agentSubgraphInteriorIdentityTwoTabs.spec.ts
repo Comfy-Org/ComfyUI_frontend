@@ -89,6 +89,7 @@ async function openTwoTabs(
   agentFlagEnabled: boolean,
   host: HostDoc,
   saved: typeof seed = seed,
+  beforeSubscribe?: (page: Page) => Promise<void>,
 ) {
   const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
@@ -122,6 +123,7 @@ async function openTwoTabs(
       },
     })
     await loadSeedIntoActiveTab(page, saved)
+    await beforeSubscribe?.(page)
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await agentPanel.sendMessage('Edit inside the subgraph')
@@ -217,6 +219,60 @@ test.describe(
           await fresh.close()
         }
       })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25939#discussion_r5029149202
+    test('a peer-added prompt with a named value excluded from positional saves stays unique', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const original = structuredClone(seed)
+      original.definitions.subgraphs[0].nodes.pop()
+      const host = agentSubgraphHostDocFor(original)
+      const addition = addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)
+      host.apply([
+        {
+          ...addition,
+          node: {
+            ...addition.node,
+            widgets_values_named: { text: AGENT_SUBGRAPH_TWIN_TEXT },
+          },
+        },
+      ])
+      const fresh = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+        async (page) => {
+          await page.evaluate((twin) => {
+            const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+            const prompt = graph.nodes.find(
+              (node) =>
+                node.type === 'CLIPTextEncode' &&
+                node.widgets?.some((w) => w.value === twin),
+            )
+            const text = prompt?.widgets?.find((w) => w.name === 'text')
+            if (!text) throw new Error('Missing prompt text widget')
+            text.serialize = false
+          }, AGENT_SUBGRAPH_TWIN_TEXT)
+        },
+      )
+      try {
+        fresh.broadcast(setText(host, 10, 'edited first prompt'))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, 'edited first prompt'),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        await Promise.all(
+          fresh.tabs.map(({ nodes }) =>
+            expect(nodes.getNodeByTitle('CLIP Text Encode')).toHaveCount(2),
+          ),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
 
     test('a peer replacement of the same type keeps its own links and widget values', async ({
       browser,
