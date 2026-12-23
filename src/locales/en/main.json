@@ -8090,9 +8090,9 @@
     },
     "step": {
       "installLocal": "Install Comfy MCP. Paste this into your terminal and press Enter",
-      "claudeOpenPlugins": "In Claude, open Plugins, then Add, and choose to add a custom connector",
-      "claudePasteUrl": "Paste this server URL. If it asks for a name, use Comfy",
-      "claudeContinueSignIn": "Click Continue, then sign in to Comfy",
+      "claudeOpenPlugins": "In Claude, open Plugins, then Add > Add custom connector",
+      "claudePasteUrl": "Paste this server URL",
+      "claudeContinueSignIn": "Click Continue and sign in to Comfy",
       "chatgptOpenPlugins": "In ChatGPT, open Plugins and search for Comfy Cloud",
       "connectAndSignIn": "Click Connect and sign in to Comfy",
       "claudeOpenConfig": "In Claude, open Settings, then Developer, then Edit config",

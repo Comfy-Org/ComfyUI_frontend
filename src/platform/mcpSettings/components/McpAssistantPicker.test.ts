@@ -116,9 +116,7 @@ describe('McpAssistantPicker', () => {
       )
       const steps = screen.getAllByTestId('mcp-step')
       expect(steps).toHaveLength(3)
-      expect(steps[1]).toHaveTextContent(
-        '2Paste this server URL. If it asks for a name, use Comfy',
-      )
+      expect(steps[1]).toHaveTextContent('2Paste this server URL')
       expect(steps[1]).toContainElement(screen.getByTestId('mcp-cloud-address'))
       expect(screen.getByTestId('mcp-test-step')).toHaveTextContent(
         '4To test it, ask Claude',
