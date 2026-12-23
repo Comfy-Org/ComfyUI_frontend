@@ -44,6 +44,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
@@ -839,6 +840,18 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
   it('auto-exposes preview nodes for pasted subgraphs that lack previewExposures', () => {
     LGraph.autoExposePreviewNodes = (hostNode) =>
       autoExposeKnownPreviewNodes(hostNode)
+    useNodeDefStore().addNodeDef({
+      name: 'PreviewImage',
+      display_name: 'Preview Image',
+      category: 'image',
+      python_module: 'nodes',
+      description: '',
+      input: { required: { images: ['IMAGE', {}] } },
+      output: [],
+      output_is_list: [],
+      output_name: [],
+      output_node: true,
+    })
 
     const rootGraph = new LGraph()
     onTestFinished(enableSubgraphNodeCreation(rootGraph))

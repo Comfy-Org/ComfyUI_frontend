@@ -33,7 +33,10 @@ import {
 } from '@/stores/previewExposureStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { canHavePreview } from '@/systems/nodePreviewSystem'
+import {
+  canHavePreview,
+  exposesPreviewByDefault,
+} from '@/systems/nodePreviewSystem'
 
 type PartialNode = Pick<LGraphNode, 'title' | 'id' | 'type'>
 type RuntimeWidget = Omit<IBaseWidget, 'options'> &
@@ -623,7 +626,7 @@ export function autoExposeKnownPreviewNodes(subgraphNode: SubgraphNode): void {
     node.updateComputedDisabled()
     const preview =
       node.widgets?.find(isPreviewPseudoWidget)?.name ??
-      (canHavePreview(node) ? CANVAS_IMAGE_PREVIEW_WIDGET : undefined)
+      (exposesPreviewByDefault(node) ? CANVAS_IMAGE_PREVIEW_WIDGET : undefined)
     if (preview) promotePreviewViaExposure(subgraphNode, node, preview)
   }
 }
