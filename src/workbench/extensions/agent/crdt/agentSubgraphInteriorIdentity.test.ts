@@ -277,6 +277,16 @@ describe('subgraph interior identity on reopen', () => {
     expect(first.widgets?.[0]?.value).toBe(70)
   })
 
+  it('pairs a stamped widgetless node on position and type', () => {
+    const state = start(['prompt', 'sink'])
+    stamp(state, '8')
+    reopen(state)
+    expect(state.subgraph.nodes.map((n) => n.type).sort()).toEqual([
+      'prompt',
+      'sink',
+    ])
+  })
+
   it('wires a link-only frame to nodes of the matching type', () => {
     const state = start(['prompt', 'sink'])
     undoReorder(state)
