@@ -1272,6 +1272,52 @@ describe('AssetDetailsModal', () => {
           expect(opens()).toEqual([{ is_upload: false }])
         })
 
+        it('counts the file again only once it is back on screen after its copies', async () => {
+          const { user } = await openNight()
+          const sentNames = () =>
+            vi
+              .mocked(useTelemetry()!.trackLineageEvent)
+              .mock.calls.map(([{ name }]) => name)
+          const fileShown = ['lineage:panel_opened', 'lineage:inputs_viewed']
+          const openList = () =>
+            user.click(
+              info().getByRole('button', { name: /Same content as 2 files/ }),
+            )
+          const openCopy = async () => {
+            await user.click(
+              await info().findByRole('button', { name: /^copy/ }),
+            )
+            await info().findByText('Made without any files')
+          }
+          const goBack = () =>
+            user.click(info().getByRole('button', { name: 'Back' }))
+          const hiddenSourcesLoaded = () =>
+            info().findByRole('region', { name: 'Sources', hidden: true })
+
+          await openList()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          expect(sentNames()).toEqual([
+            ...fileShown,
+            ...fileShown,
+            ...fileShown,
+          ])
+
+          await goBack()
+          await vi.waitFor(() =>
+            expect(sentNames()).toEqual([
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+            ]),
+          )
+        })
+
         it('starts over when the dialog moves to another file', async () => {
           const { user, rerender } = await openNight()
           await user.click(

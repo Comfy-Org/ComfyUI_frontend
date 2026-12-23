@@ -110,6 +110,7 @@
           :key="asset.id"
           :asset-id="identity?.id"
           :is-upload
+          :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
         />
       </LineageTrail>
