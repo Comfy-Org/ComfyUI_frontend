@@ -25,8 +25,12 @@ export async function loadRestOfJobs(
     return last !== undefined && jobIds.has(last.id)
   }
 
-  while (toValue(list.hasMore) && mayContinue()) {
-    if (!(await list.loadMore())) return undefined
+  const isComplete = () => toValue(list.isComplete) ?? !toValue(list.hasMore)
+  const wasInterrupted = () =>
+    toValue(list.isComplete) !== undefined && toValue(list.hasMore)
+
+  while (!isComplete() && mayContinue()) {
+    if (!(await list.loadMore()) && !wasInterrupted()) return undefined
   }
 
   const jobs = new Map(

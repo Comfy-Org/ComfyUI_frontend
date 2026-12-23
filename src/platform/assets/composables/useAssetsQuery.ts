@@ -47,6 +47,7 @@ function assetsQueryInternal(
   const seenCursors = new Set<string | undefined>()
   let loadGeneration = 0
   const morePages = ref(true)
+  const isComplete = ref(false)
   const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
@@ -80,6 +81,7 @@ function assetsQueryInternal(
       assetResponse.has_more &&
       nextCursor !== undefined &&
       !seenCursors.has(nextCursor)
+    isComplete.value = !morePages.value
     items.value.push(...newItems)
     loadGeneration++
   }
@@ -168,6 +170,7 @@ function assetsQueryInternal(
     seenCursors.clear()
     for (const walked of walkedCursors) seenCursors.add(walked)
     morePages.value = !reachedEnd
+    isComplete.value = reachedEnd
     return true
   }
 
@@ -203,6 +206,7 @@ function assetsQueryInternal(
     }
     await preempt(async () => {
       morePages.value = true
+      isComplete.value = false
       nextCursor = undefined
       seenCursors.clear()
       items.value = []
@@ -284,6 +288,7 @@ function assetsQueryInternal(
   return {
     hasMore,
     invalidate,
+    isComplete,
     isLoading,
     items,
     loadMore,
@@ -309,6 +314,7 @@ export function useAssetsQuery(
   const list = getPagedList(params, sharedState)
   return {
     hasMore: list.hasMore,
+    isComplete: list.isComplete,
     isLoading: list.isLoading,
     items: list.items,
     loadMore: () => list.loadMore(),

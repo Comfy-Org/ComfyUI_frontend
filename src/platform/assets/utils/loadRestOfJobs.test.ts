@@ -1,0 +1,112 @@
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, toValue } from 'vue'
+
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
+import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
+import { api } from '@/scripts/api'
+import { WrappedList } from '@/utils/pagedList'
+
+vi.mock(import('@/scripts/api'))
+
+const fetchApi = vi.mocked(api.fetchApi)
+
+function file(id: string, jobId: string, second: number): AssetItem {
+  const created_at = `2026-01-01T00:00:0${second}Z`
+  return {
+    id,
+    name: `${id}.png`,
+    job_id: jobId,
+    tags: ['output'],
+    created_at,
+    updated_at: created_at,
+  }
+}
+
+function page(assets: AssetItem[], nextCursor?: string): Response {
+  return Response.json({
+    assets,
+    total: 3,
+    has_more: nextCursor !== undefined,
+    next_cursor: nextCursor,
+  } satisfies AssetResponse)
+}
+
+const NEWER_JOB = '11111111-1111-4111-8111-111111111111'
+const SPLIT_JOB = '22222222-2222-4222-8222-222222222222'
+
+const newerJob = file('newer', NEWER_JOB, 3)
+const loadedFile = file('second', SPLIT_JOB, 2)
+const secondPage = () => page([file('first', SPLIT_JOB, 1)])
+
+async function listSplitJob() {
+  fetchApi.mockResolvedValueOnce(page([newerJob, loadedFile], 'page-2'))
+  const scope = effectScope()
+  onTestFinished(() => scope.stop())
+  const list = scope.run(
+    () => new WrappedList(useAssetsQuery({}), unflattenOutputAssets),
+  )!
+  await vi.waitFor(() => expect(toValue(list.items)).toHaveLength(2))
+  const loadLastJob = () => loadRestOfJobs(list, [toValue(list.items).at(-1)!])
+  return { list, loadLastJob }
+}
+
+function fileIds(jobs: AssetItem[] | undefined) {
+  return jobs?.map(({ user_metadata }) =>
+    getOutputAssetMetadata(user_metadata)?.allOutputs?.map(
+      ({ assetId }) => assetId,
+    ),
+  )
+}
+
+describe('loadRestOfJobs', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+  })
+
+  it.for([500, 400])(
+    'keeps refusing a partly loaded job right after a page failed with %i',
+    async (status) => {
+      const { loadLastJob } = await listSplitJob()
+      fetchApi.mockResolvedValueOnce(new Response(null, { status }))
+
+      expect(await loadLastJob()).toBeUndefined()
+      expect(await loadLastJob()).toBeUndefined()
+    },
+  )
+
+  it('returns the whole job once a failed page loads', async () => {
+    const { loadLastJob } = await listSplitJob()
+    fetchApi.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await loadLastJob()
+    await vi.advanceTimersByTimeAsync(2000)
+    fetchApi.mockResolvedValueOnce(secondPage())
+
+    expect(fileIds(await loadLastJob())).toEqual([['first', 'second']])
+  })
+
+  it('loads the page again when another deletion interrupts it', async () => {
+    const { list, loadLastJob } = await listSplitJob()
+    fetchApi
+      .mockImplementationOnce(
+        (_, options) =>
+          new Promise((_, reject) =>
+            options?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            ),
+          ),
+      )
+      .mockResolvedValueOnce(secondPage())
+
+    const loading = loadLastJob()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+    await list.invalidate([newerJob.id])
+
+    expect(fileIds(await loading)).toEqual([['first', 'second']])
+  })
+})
