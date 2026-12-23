@@ -1998,7 +1998,8 @@
     "Secrets": "Secrets",
     "Node Library": "Node Library",
     "PointCloud": "Point Cloud",
-    "Smart Guides": "Smart Guides"
+    "Smart Guides": "Smart Guides",
+    "Mcp": "AI assistants (MCP)"
   },
   "serverConfigItems": {
     "listen": {
@@ -8057,6 +8058,81 @@
     "locations": {
       "claudeDesktop": "Add to claude_desktop_config.json (Settings > Developer > Edit Config), then restart Claude Desktop.",
       "cursor": "Add to ~/.cursor/mcp.json, or .cursor/mcp.json in a project."
+    }
+  },
+  "mcpSettings": {
+    "title": "AI assistants (MCP)",
+    "description": "Run your workflows from assistants like Claude, ChatGPT or Grok Build. Cloud runs and partner models use credits.",
+    "searchTerms": "Claude, ChatGPT, Grok Build, Cursor, Claude Code, connector, plugin",
+    "chooseAssistant": "Choose your assistant",
+    "addTo": "Add to {assistant}",
+    "claudeAddNote": "Claude will ask you to check the address, because Comfy isn't in its directory. It should be cloud.comfy.org.",
+    "steps": "Steps",
+    "byHand": "Or do it by hand",
+    "testStep": "To test it, ask {assistant}: \"List my Comfy workflows.\"",
+    "copyAddress": "Copy server address",
+    "copyConfig": "Copy config",
+    "copyMarketplaceCommand": "Copy marketplace command",
+    "copyInstallCommand": "Copy install command",
+    "copyCommand": "Copy command",
+    "apiKeyLink": "Comfy Cloud API key",
+    "assistants": {
+      "claude": {
+        "name": "Claude",
+        "title": "Connect Comfy to Claude",
+        "askName": "Claude",
+        "blurb": "Use Comfy in Claude on the web or in the Claude desktop app."
+      },
+      "chatgpt": {
+        "name": "ChatGPT",
+        "title": "Connect Comfy to ChatGPT",
+        "askName": "ChatGPT",
+        "blurb": "Use Comfy as an app inside your ChatGPT chats."
+      },
+      "cursor": {
+        "name": "Grok Build (Cursor)",
+        "title": "Connect Comfy to Grok Build (Cursor)",
+        "askName": "Grok Build",
+        "blurb": "Let Grok Build make images, video and audio with Comfy."
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "title": "Connect Comfy to Claude Code",
+        "askName": "Claude Code",
+        "blurb": "Let Claude Code make images, video and audio with Comfy."
+      },
+      "other": {
+        "name": "Other",
+        "title": "Connect Comfy to your assistant",
+        "askName": "your assistant",
+        "blurb": "Use Comfy in any other assistant that supports MCP."
+      }
+    },
+    "step": {
+      "claudeOpenPlugins": "In Claude, open Plugins, then Add > Add custom connector",
+      "pasteServerUrl": "Paste this server URL",
+      "claudeContinueAdd": "Click Continue, name it Comfy, then click Add",
+      "claudeSignInBrowser": "Sign in to Comfy in your browser and choose a workspace",
+      "chatgptOpenPlugins": "In ChatGPT, open Plugins and search for Comfy Cloud",
+      "connectAndSignIn": "Click Connect and sign in to Comfy",
+      "cursorPaste": "Add this to ~/.cursor/mcp.json. If the file has other servers, keep them and add comfy-cloud",
+      "restartCursor": "Restart Grok Build",
+      "cursorConnect": "Open Customize > MCPs (Settings > Tools & MCPs in older versions) and connect comfy-cloud",
+      "signInChooseWorkspace": "Sign in to Comfy and choose a workspace",
+      "claudeCodeMarketplace": "In Claude Code, add the Comfy marketplace",
+      "claudeCodeInstall": "Install the Comfy Cloud plugin",
+      "claudeCodeMcp": "If Claude Code asks you to run /reload-plugins, run it. Then type /mcp",
+      "claudeCodeSignIn": "Choose comfy-cloud, then sign in to Comfy and choose a workspace",
+      "otherFind": "In your assistant, find where you add an MCP server or a connector",
+      "otherSignIn": "Sign in to Comfy and choose a workspace. If your assistant asks for an API key, create a {link}"
+    },
+    "disconnect": {
+      "heading": "Disconnect",
+      "claude": "In Claude, open Plugins and remove Comfy.",
+      "chatgpt": "In ChatGPT, open Plugins and disconnect Comfy Cloud.",
+      "cursor": "Remove {server} from Grok Build's mcp.json.",
+      "claudeCode": "In your terminal, run:",
+      "other": "Remove Comfy from your assistant's MCP settings."
     }
   },
   "nodeSearch": {
