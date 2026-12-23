@@ -47,11 +47,13 @@ type OutputAssetMapOptions = {
   createdAt?: string
   executionTimeInSeconds?: number
   workflow?: OutputAssetMetadata['workflow']
+  excludeAssetId?: string
   excludeOutputKey?: string
 }
 
 type ResolveOutputAssetItemsOptions = {
   createdAt?: string
+  excludeAssetId?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
 }
@@ -86,6 +88,7 @@ function mapOutputsToAssetItems({
   createdAt,
   executionTimeInSeconds,
   workflow,
+  excludeAssetId,
   excludeOutputKey,
 }: OutputAssetMapOptions): AssetItem[] {
   const createdAtValue = createdAt ?? new Date().toISOString()
@@ -94,6 +97,9 @@ function mapOutputsToAssetItems({
   return outputs.reduce<AssetItem[]>((items, output) => {
     const outputKey = getOutputKey(output)
     if (!output.filename || !outputKey || outputKey === excludeOutputKey) {
+      return items
+    }
+    if (output.assetId && output.assetId === excludeAssetId) {
       return items
     }
     if (seenOutputKeys.has(outputKey)) {
@@ -246,6 +252,7 @@ export async function resolveOutputAssetItems(
   metadata: OutputAssetMetadata,
   {
     createdAt,
+    excludeAssetId,
     excludeOutputKey,
     fallbackItems,
   }: ResolveOutputAssetItemsOptions = {},
@@ -266,6 +273,7 @@ export async function resolveOutputAssetItems(
     createdAt,
     executionTimeInSeconds: metadata.executionTimeInSeconds,
     workflow: metadata.workflow,
+    excludeAssetId,
     excludeOutputKey,
   })
 
