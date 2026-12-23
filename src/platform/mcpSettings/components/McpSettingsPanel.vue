@@ -11,29 +11,6 @@
 
     <div class="border-t" role="separator" />
 
-    <section class="flex flex-col gap-4" data-testid="mcp-permissions">
-      <h3 class="m-0 text-lg font-semibold">
-        {{ $t('mcpSettings.permissionsHeading') }}
-      </h3>
-      <div class="flex flex-col gap-1" data-testid="mcp-paid-partner-models">
-        <LayoutField singleline :label="$t('mcpSettings.paidPartnerModels')">
-          <span class="text-sm">{{ $t('mcpSettings.needsApproval') }}</span>
-        </LayoutField>
-        <Button
-          v-if="canOpenPartnerAccess"
-          variant="link"
-          size="unset"
-          class="self-start text-xs font-normal text-foreground underline underline-offset-2"
-          data-testid="mcp-partner-access-link"
-          @click="openPartnerAccess"
-        >
-          {{ $t('mcpSettings.partnerAccessLink') }}
-        </Button>
-      </div>
-    </section>
-
-    <div class="my-4 border-t" role="separator" />
-
     <McpAssistantPicker
       :targets="pickerTargets"
       :address
@@ -90,21 +67,16 @@
 </template>
 
 <script setup lang="ts">
-import Button from '@comfyorg/design-system/button/Button'
-import LayoutField from '@comfyorg/design-system/field/LayoutField'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { isCloud, isDesktop } from '@/platform/distribution/types'
+import { isDesktop } from '@/platform/distribution/types'
 import { getLocalMcpAddress } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
@@ -112,9 +84,7 @@ import McpAssistantPicker from '@/platform/mcpSettings/components/McpAssistantPi
 import { getMcpSettingsView } from '@/platform/mcpSettings/mcpSettingsPreview'
 import { MCP_TARGETS } from '@/platform/mcpSettings/mcpSetupPlans'
 import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
-import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
@@ -122,25 +92,6 @@ const DAY = 24 * HOUR
 
 const { t, locale } = useI18n()
 const view = getMcpSettingsView()
-const { flags } = useFeatureFlags()
-const { workspaceRole } = useWorkspaceUI()
-const canOpenPartnerAccess = computed(
-  () =>
-    !view.showLocal &&
-    (view.isPreview === true ||
-      (isCloud &&
-        flags.partnerNodeGovernanceEnabled &&
-        workspaceRole.value === 'owner')),
-)
-
-function openPartnerAccess() {
-  useTelemetry()?.trackLocalMcpEvent({
-    name: TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN,
-    properties: { action: 'open_partner_node_access', targets: 'cloud' },
-  })
-  useSettingsDialog().show('workspace-allowlist')
-}
-
 const targets = useSafeLocalStorage<McpTargets>('Comfy.Mcp.Targets', 'both')
 const address = getLocalMcpAddress(window.location)
 const tools = ref<LocalMcpTools | null>(null)

@@ -8020,7 +8020,7 @@
   },
   "mcpSettings": {
     "title": "AI assistants (MCP)",
-    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows. Comfy Cloud runs and partner models use your credits.",
+    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows. Comfy Cloud runs and partner models use your credits. Paid partner models need your approval.",
     "local": {
       "notUsedYet": "Not used yet",
       "lastUsed": "Last used {time}",
@@ -8104,10 +8104,6 @@
       "cloud": "List my Comfy workflows.",
       "local": "Is my local ComfyUI running?",
       "both": "Check my local ComfyUI and Comfy Cloud."
-    },
-    "permissionsHeading": "Permissions",
-    "paidPartnerModels": "Paid partner models",
-    "needsApproval": "Needs your approval",
-    "partnerAccessLink": "Managed in Partner Models settings"
+    }
   }
 }

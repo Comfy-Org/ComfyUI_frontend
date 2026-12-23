@@ -808,7 +808,6 @@ export type McpSettingsAction =
   | 'copy_commands'
   | 'copy_address'
   | 'create_api_key'
-  | 'open_partner_node_access'
 
 export type McpSettingsTargets = 'both' | 'local' | 'cloud'
 
@@ -835,7 +834,7 @@ export type LocalMcpTelemetryEvent =
   | {
       readonly name: typeof TelemetryEvents.MCP_SETTINGS_ACTION_TAKEN
       readonly properties: {
-        readonly assistant?: McpSettingsAssistant
+        readonly assistant: McpSettingsAssistant
         readonly action: McpSettingsAction
         readonly targets: McpSettingsTargets
       }
