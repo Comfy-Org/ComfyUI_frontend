@@ -45,10 +45,16 @@ export interface McpSetupPlan {
   readonly disconnect?: McpDisconnect
 }
 
-/** How to remove Comfy again. `code` fills the key's placeholders, shown in code font. */
-export interface McpDisconnect {
+/** One line of text. `code` fills the key's placeholders, shown in code font. */
+export interface McpTextLine {
   readonly key: string
   readonly code: Readonly<Record<string, string>>
+}
+
+/** How to remove Comfy again: short lines, then commands to copy. */
+export interface McpDisconnect {
+  readonly lines: readonly McpTextLine[]
+  readonly blocks: readonly McpCodeBlock[]
 }
 
 interface LocalContext {
@@ -186,26 +192,60 @@ export function getMcpSetupPlan(
 
 const DISCONNECT = 'mcpSettings.disconnect'
 
-const DISCONNECT_CODE = {
-  local: LOCAL_SERVER,
-  cloud: CLOUD_SERVER,
-  plugin: '/plugin',
-  command: `claude mcp remove ${LOCAL_SERVER}`,
+const DISCONNECT_CODE = { local: LOCAL_SERVER, cloud: CLOUD_SERVER }
+
+/** Documented in the Claude Code CLI reference; `/plugin uninstall` in a session only opens the panel. */
+export const CLAUDE_CODE_PLUGIN_UNINSTALL = `claude plugin uninstall ${CLOUD_SERVER}@comfy-skills`
+export const CLAUDE_CODE_MCP_REMOVE = `claude mcp remove ${LOCAL_SERVER}`
+
+function line(key: string): McpTextLine {
+  return { key: `${DISCONNECT}.${key}`, code: DISCONNECT_CODE }
+}
+
+function removeBlock(code: string, labelKey: string): McpCodeBlock {
+  return {
+    code,
+    labelKey: `${DISCONNECT}.${labelKey}`,
+    copyLabelKey: `${LOCAL}.copyCommand`,
+    event: 'copy_disconnect_command',
+  }
 }
 
 function disconnectFor(
   id: McpAssistantId,
   targets: McpTargets,
 ): McpDisconnect | undefined {
+  const local = targets !== 'cloud'
+  const cloud = targets !== 'local'
   switch (id) {
+    case 'claude':
+      return {
+        lines: [
+          ...(cloud ? [line('claude.cloud')] : []),
+          ...(local ? [line('claude.local')] : []),
+        ],
+        blocks: [],
+      }
+    case 'claudeCode':
+      return {
+        lines: [],
+        blocks: [
+          ...(local
+            ? [removeBlock(CLAUDE_CODE_MCP_REMOVE, 'inTerminalLocal')]
+            : []),
+          ...(cloud
+            ? [removeBlock(CLAUDE_CODE_PLUGIN_UNINSTALL, 'inTerminalCloud')]
+            : []),
+        ],
+      }
+    case 'cursor':
+      return { lines: [line(`cursor.${targets}`)], blocks: [] }
     case 'chatgpt':
-      return targets === 'local'
+      return local && !cloud
         ? undefined
-        : { key: `${DISCONNECT}.chatgpt`, code: {} }
+        : { lines: [line('chatgpt')], blocks: [] }
     case 'other':
-      return { key: `${DISCONNECT}.other`, code: {} }
-    default:
-      return { key: `${DISCONNECT}.${id}.${targets}`, code: DISCONNECT_CODE }
+      return { lines: [line('other')], blocks: [] }
   }
 }
 

@@ -808,6 +808,7 @@ export type McpSettingsAction =
   | 'copy_commands'
   | 'copy_address'
   | 'create_api_key'
+  | 'copy_disconnect_command'
 
 export type McpSettingsTargets = 'both' | 'local' | 'cloud'
 

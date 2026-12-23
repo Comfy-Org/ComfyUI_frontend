@@ -39,7 +39,7 @@
       class="flex flex-col gap-4 p-4"
       data-testid="mcp-assistant-detail"
     >
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex items-baseline justify-between gap-3">
         <div class="flex min-w-0 flex-col gap-1">
           <h4 class="m-0 text-sm font-semibold" data-testid="mcp-card-title">
             {{
@@ -83,13 +83,7 @@
             class="group -ml-2 self-start"
             data-testid="mcp-steps-toggle"
           >
-            {{
-              $t(
-                stepsOpen
-                  ? 'mcpSettings.cloud.hideSteps'
-                  : 'mcpSettings.cloud.showSteps',
-              )
-            }}
+            {{ $t('mcpSettings.cloud.setupSteps') }}
             <i
               class="icon-[lucide--chevron-down] transition-transform group-data-[state=open]:rotate-180"
               aria-hidden="true"
@@ -102,7 +96,7 @@
         >
           <p
             v-if="targets !== 'cloud' && !needsInstall && plan.blocks.length"
-            class="m-0 text-sm text-muted-foreground"
+            :class="cn('m-0 text-sm text-muted-foreground', !usedAt && '-mt-3')"
           >
             {{ $t('mcpSettings.local.steps.desktopInstalled') }}
           </p>
@@ -210,21 +204,71 @@
         </CollapsibleContent>
       </CollapsibleRoot>
 
-      <i18n-t
+      <CollapsibleRoot
         v-if="plan.disconnect"
-        :keypath="plan.disconnect.key"
-        tag="p"
-        class="-mt-2 mb-0 text-sm text-muted-foreground"
+        v-model:open="disconnectOpen"
+        class="flex flex-col gap-4 border-t border-border/60 pt-3"
         data-testid="mcp-disconnect"
       >
-        <template
-          v-for="(value, name) in plan.disconnect.code"
-          :key="name"
-          #[name]
+        <CollapsibleTrigger as-child>
+          <Button
+            variant="textonly"
+            class="group -ml-2 self-start"
+            data-testid="mcp-disconnect-toggle"
+          >
+            {{ $t('mcpSettings.disconnect.heading') }}
+            <i
+              class="icon-[lucide--chevron-down] transition-transform group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent
+          class="flex flex-col gap-4"
+          data-testid="mcp-disconnect-content"
         >
-          <code class="font-mono text-xs">{{ value }}</code>
-        </template>
-      </i18n-t>
+          <div v-if="plan.disconnect.lines.length" class="flex flex-col gap-1">
+            <i18n-t
+              v-for="item in plan.disconnect.lines"
+              :key="item.key"
+              :keypath="item.key"
+              tag="p"
+              class="m-0 text-sm text-muted-foreground"
+              data-testid="mcp-disconnect-line"
+            >
+              <template v-for="(value, name) in item.code" :key="name" #[name]>
+                <code class="font-mono text-xs">{{ value }}</code>
+              </template>
+            </i18n-t>
+          </div>
+          <div
+            v-for="block in plan.disconnect.blocks"
+            :key="block.code"
+            class="flex flex-col gap-2"
+            data-testid="mcp-disconnect-code"
+          >
+            <span v-if="block.labelKey" class="text-sm text-muted-foreground">
+              {{ $t(block.labelKey) }}
+            </span>
+            <div
+              class="flex min-w-0 items-start gap-2 rounded-md bg-background p-1 pl-3"
+            >
+              <pre
+                class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-2 font-mono text-xs/4"
+                >{{ block.code }}</pre>
+              <Button
+                variant="textonly"
+                class="shrink-0"
+                :aria-label="$t(block.copyLabelKey)"
+                @click="copy(block.code, block.event)"
+              >
+                <i class="icon-[lucide--copy]" aria-hidden="true" />
+                {{ $t('mcpSettings.cloud.copy') }}
+              </Button>
+            </div>
+          </div>
+        </CollapsibleContent>
+      </CollapsibleRoot>
     </Card>
   </section>
 </template>
@@ -284,6 +328,10 @@ const usedAt = computed(() =>
     : lastUsed[selectedId.value],
 )
 const stepsOpen = ref(false)
+const disconnectOpen = ref(false)
+watch([selectedId, () => targets], () => {
+  disconnectOpen.value = false
+})
 watch(
   [selectedId, usedAt],
   () => {

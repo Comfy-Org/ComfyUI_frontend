@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
@@ -46,7 +46,7 @@ describe('McpAssistantPicker', () => {
     expect(screen.queryByTestId('mcp-last-used')).not.toBeInTheDocument()
     expect(screen.queryByTestId('mcp-steps-toggle')).not.toBeInTheDocument()
     expect(screen.getByTestId('mcp-setup-steps')).toBeVisible()
-    expect(screen.getByTestId('mcp-disconnect')).toBeVisible()
+    expect(screen.getByTestId('mcp-disconnect-toggle')).toBeVisible()
   })
 
   it('shows a used assistant with its last use and the steps collapsed', () => {
@@ -58,7 +58,7 @@ describe('McpAssistantPicker', () => {
       'Last used 2 hours ago',
     )
     expectStepsHidden()
-    expect(screen.getByTestId('mcp-disconnect')).toBeVisible()
+    expect(screen.getByTestId('mcp-disconnect-toggle')).toBeVisible()
     expect(screen.queryByText(/connected/i)).not.toBeInTheDocument()
   })
 
@@ -67,13 +67,12 @@ describe('McpAssistantPicker', () => {
     renderPicker({ lastUsed: { claude: twoHoursAgo() } })
     const toggle = screen.getByTestId('mcp-steps-toggle')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('Show setup steps')
+    expect(toggle).toHaveTextContent('Setup steps')
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle).toHaveTextContent('Hide setup steps')
     expect(screen.getByTestId('mcp-setup-steps')).toBeVisible()
-    expect(screen.getByTestId('mcp-disconnect')).toBeVisible()
+    expect(screen.getByTestId('mcp-disconnect-toggle')).toBeVisible()
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -97,5 +96,76 @@ describe('McpAssistantPicker', () => {
       'Add Comfy to ChatGPT',
     )
     expect(screen.queryByTestId('mcp-last-used')).not.toBeInTheDocument()
+  })
+
+  describe('Disconnect section', () => {
+    function expectDisconnectClosed() {
+      expect(screen.getByTestId('mcp-disconnect-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      const content = screen.queryByTestId('mcp-disconnect-content')
+      if (content) expect(content).not.toBeVisible()
+    }
+
+    it('is collapsed by default in used and not used cards', () => {
+      renderPicker({ lastUsed: { claude: twoHoursAgo() } })
+      expect(screen.getByTestId('mcp-disconnect-toggle')).toHaveTextContent(
+        'Disconnect',
+      )
+      expectDisconnectClosed()
+    })
+
+    it('opens and closes', async () => {
+      const user = userEvent.setup()
+      renderPicker()
+      const toggle = screen.getByTestId('mcp-disconnect-toggle')
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByTestId('mcp-disconnect-content')).toBeVisible()
+      expect(screen.getAllByTestId('mcp-disconnect-line')).toHaveLength(2)
+      await user.click(toggle)
+      expectDisconnectClosed()
+    })
+
+    it('collapses again when switching assistant', async () => {
+      const user = userEvent.setup()
+      renderPicker()
+      await user.click(screen.getByTestId('mcp-disconnect-toggle'))
+      await user.click(screen.getByTestId('mcp-assistant-claudeCode'))
+      expectDisconnectClosed()
+    })
+
+    it('collapses again when Set up for changes', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderPicker()
+      await user.click(screen.getByTestId('mcp-disconnect-toggle'))
+      await rerender({ targets: 'local' })
+      await waitFor(expectDisconnectClosed)
+    })
+
+    it('shows the Claude Code commands to copy, without a white button', async () => {
+      const user = userEvent.setup()
+      renderPicker()
+      await user.click(screen.getByTestId('mcp-assistant-claudeCode'))
+      await user.click(screen.getByTestId('mcp-disconnect-toggle'))
+      const blocks = screen.getAllByTestId('mcp-disconnect-code')
+      expect(blocks).toHaveLength(2)
+      expect(blocks[0]).toHaveTextContent('claude mcp remove comfy-mcp')
+      expect(blocks[1]).toHaveTextContent(
+        'claude plugin uninstall comfy-cloud@comfy-skills',
+      )
+      for (const block of blocks)
+        expect(block.querySelector('button')?.className).not.toContain(
+          'bg-foreground',
+        )
+    })
+
+    it('has no section for ChatGPT on Local only', async () => {
+      const user = userEvent.setup()
+      renderPicker({ targets: 'local' })
+      await user.click(screen.getByTestId('mcp-assistant-chatgpt'))
+      expect(screen.queryByTestId('mcp-disconnect')).not.toBeInTheDocument()
+    })
   })
 })

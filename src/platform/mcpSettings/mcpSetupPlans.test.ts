@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import en from '@/locales/en/main.json'
 import { MCP_ASSISTANTS } from '@/platform/mcpSettings/mcpAssistants'
 import {
+  CLAUDE_CODE_MCP_REMOVE,
+  CLAUDE_CODE_PLUGIN_UNINSTALL,
   getMcpSetupPlan,
   MCP_TARGETS,
 } from '@/platform/mcpSettings/mcpSetupPlans'
@@ -59,13 +61,13 @@ describe('getMcpSetupPlan', () => {
     expect(plan.address).toBeUndefined()
   })
 
-  describe('disconnect line', () => {
+  describe('disconnect', () => {
     const cases = MCP_ASSISTANTS.flatMap(({ id }) =>
       MCP_TARGETS.map((targets) => [id, targets] as const),
     )
 
     it.each(cases)(
-      '%s on %s points at a message whose names are all filled',
+      '%s on %s has text whose names are all filled',
       (id, targets) => {
         const { disconnect } = getMcpSetupPlan(id, targets)
         if (id === 'chatgpt' && targets === 'local') {
@@ -73,38 +75,66 @@ describe('getMcpSetupPlan', () => {
           return
         }
         expect(disconnect).toBeDefined()
-        const text = message(disconnect!.key)
-        expect(typeof text).toBe('string')
-        const names = [...(text as string).matchAll(/\{(\w+)\}/g)].map(
-          (m) => m[1],
-        )
-        for (const name of names) expect(disconnect!.code[name]).toBeTruthy()
+        expect(
+          disconnect!.lines.length + disconnect!.blocks.length,
+        ).toBeGreaterThan(0)
+        for (const line of disconnect!.lines) {
+          const text = message(line.key)
+          expect(typeof text).toBe('string')
+          const names = [...(text as string).matchAll(/\{(\w+)\}/g)].map(
+            (m) => m[1],
+          )
+          for (const name of names) expect(line.code[name]).toBeTruthy()
+        }
+        for (const block of disconnect!.blocks) {
+          expect(typeof message(block.labelKey!)).toBe('string')
+          expect(block.event).toBe('copy_disconnect_command')
+        }
       },
     )
 
     it.each([
-      ['claude', 'cloud', 'mcpSettings.disconnect.claude.cloud'],
-      ['claudeCode', 'both', 'mcpSettings.disconnect.claudeCode.both'],
-      ['cursor', 'local', 'mcpSettings.disconnect.cursor.local'],
-      ['chatgpt', 'both', 'mcpSettings.disconnect.chatgpt'],
-      ['other', 'cloud', 'mcpSettings.disconnect.other'],
-    ] as const)('%s on %s uses %s', (id, targets, key) => {
-      expect(getMcpSetupPlan(id, targets).disconnect?.key).toBe(key)
+      ['claude', 'cloud', ['claude.cloud']],
+      ['claude', 'local', ['claude.local']],
+      ['claude', 'both', ['claude.cloud', 'claude.local']],
+      ['cursor', 'both', ['cursor.both']],
+      ['chatgpt', 'cloud', ['chatgpt']],
+      ['other', 'local', ['other']],
+    ] as const)('%s on %s shows %j', (id, targets, keys) => {
+      expect(
+        getMcpSetupPlan(id, targets).disconnect?.lines.map((l) => l.key),
+      ).toEqual(keys.map((k) => `mcpSettings.disconnect.${k}`))
     })
 
-    it('names the same servers the setup snippets create', () => {
-      const { code } = getMcpSetupPlan('cursor', 'both').disconnect!
+    it.each([
+      ['local', [CLAUDE_CODE_MCP_REMOVE]],
+      ['cloud', [CLAUDE_CODE_PLUGIN_UNINSTALL]],
+      ['both', [CLAUDE_CODE_MCP_REMOVE, CLAUDE_CODE_PLUGIN_UNINSTALL]],
+    ] as const)(
+      'gives Claude Code on %s its terminal commands',
+      (targets, codes) => {
+        const { disconnect } = getMcpSetupPlan('claudeCode', targets)
+        expect(disconnect?.lines).toEqual([])
+        expect(disconnect?.blocks.map((b) => b.code)).toEqual(codes)
+      },
+    )
+
+    it('removes the same servers the setup snippets create', () => {
       const config = JSON.parse(
         getMcpSetupPlan('cursor', 'both').blocks[0].code,
       )
-      expect(Object.keys(config.mcpServers).sort()).toEqual(
-        [code.local, code.cloud].sort(),
-      )
-      const [command] = getMcpSetupPlan('claudeCode', 'local').blocks
-      expect(command.code).toContain(`claude mcp add ${code.local}`)
-      expect(code.command).toBe(`claude mcp remove ${code.local}`)
+      expect(Object.keys(config.mcpServers).sort()).toEqual([
+        'comfy-cloud',
+        'comfy-mcp',
+      ])
+      const [add] = getMcpSetupPlan('claudeCode', 'local').blocks
+      expect(add.code).toContain('claude mcp add comfy-mcp')
+      expect(CLAUDE_CODE_MCP_REMOVE).toBe('claude mcp remove comfy-mcp')
       const [plugin] = getMcpSetupPlan('claudeCode', 'cloud').blocks
-      expect(plugin.code).toContain(`/plugin install ${code.cloud}@`)
+      expect(plugin.code).toContain('/plugin install comfy-cloud@comfy-skills')
+      expect(CLAUDE_CODE_PLUGIN_UNINSTALL).toBe(
+        'claude plugin uninstall comfy-cloud@comfy-skills',
+      )
     })
   })
 })
