@@ -340,8 +340,8 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * Applies the changes collected while no graph could take them: frames
-   * delivered before the graph loaded, or while its tab was inactive.
+   * Applies changes collected while no graph could take them and replays the
+   * document's current links after the live graph has been replaced.
    * @returns the apply result for the whole collected batch.
    */
   applyCollected(workflowId: string): FrameOutcome {
