@@ -1046,6 +1046,15 @@ function startAgentCrdtFollower(
         readBack:
           outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
       })
+      if (readBack && outcome.state === 'acknowledged')
+        reportAgentProjection(
+          {
+            opIds: outcome.ops.map((op) => op.op_id),
+            seq: outcome.result.seq ?? 0,
+          },
+          'read_back',
+          readBack,
+        )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
