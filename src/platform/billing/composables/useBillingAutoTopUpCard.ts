@@ -45,6 +45,7 @@ function useBillingAutoTopUpCardInternal() {
   })
 
   let requested = false
+  let returnRefreshHeld = false
   let refreshSerial = 0
   let inFlightScope: string | null = null
   let committed: ScopedRead | null = null
@@ -146,12 +147,20 @@ function useBillingAutoTopUpCardInternal() {
     await read.execute()
   }
 
+  async function reread() {
+    if (requested && scope.value !== null) await read.execute()
+  }
+
+  function holdReturnRefresh(held: boolean) {
+    returnRefreshHeld = held
+  }
+
   watch(scope, () => {
     if (requested) ensureRead()
   })
 
   watch(useDocumentVisibility(), (visibility) => {
-    if (visibility === 'visible' && requested) refresh()
+    if (visibility === 'visible' && requested && !returnRefreshHeld) refresh()
   })
 
   onScopeDispose(() => {
@@ -159,7 +168,15 @@ function useBillingAutoTopUpCardInternal() {
     clearBusyReread()
   })
 
-  return { scope, state, isReady, ensureRead, retry }
+  return {
+    scope,
+    state,
+    isReady,
+    ensureRead,
+    retry,
+    reread,
+    holdReturnRefresh,
+  }
 }
 
 export const useBillingAutoTopUpCard = createSharedComposable(
