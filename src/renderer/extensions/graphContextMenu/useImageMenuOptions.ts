@@ -1,7 +1,10 @@
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
-import { previewDisplayChoices } from '@/composables/node/previewDisplayChoices'
+import {
+  previewDisplayChoices,
+  previewFitChoice,
+} from '@/composables/node/previewDisplayChoices'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -199,12 +202,18 @@ export function useImageMenuOptions() {
   }
 
   const getPreviewDisplayOptions = (node: LGraphNode): MenuOption[] =>
-    previewDisplayChoices(node).map(({ id, label, icon, choose }) => ({
-      id,
-      label,
-      icon,
-      action: choose,
-    }))
+    [...previewDisplayChoices(node), previewFitChoice(node)].flatMap((choice) =>
+      choice
+        ? [
+            {
+              id: choice.id,
+              label: choice.label,
+              icon: choice.icon,
+              action: choice.choose,
+            },
+          ]
+        : [],
+    )
 
   const getHowItWasMadeOption = (node: LGraphNode): MenuOption | undefined => {
     if (!flags.lineagePanelEnabled || !isOutputNode(node)) return

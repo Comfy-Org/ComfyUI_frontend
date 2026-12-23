@@ -1,4 +1,8 @@
-import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import {
+  hasNorthEdge,
+  hasWestEdge,
+  resizeBox,
+} from '@comfyorg/graph-model/arrange/cornerResize'
 import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
@@ -29,6 +33,7 @@ interface ResizeOrigin {
   position: Point
   minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
+  fit?: (size: Size, start: Size) => Size | undefined
   onDrag?: () => void
   clickTolerance?: number
 }
@@ -73,6 +78,7 @@ export function useNodeResize(
           rowSlack: 0,
         }),
       snapItem,
+      fit,
       onDrag,
       clickTolerance = 0,
     }: ResizeOrigin,
@@ -153,12 +159,7 @@ export function useNodeResize(
         )
         return { ...snapped, height: snapped.height + titleBand }
       }
-      const {
-        x: newX,
-        y: newY,
-        width: newWidth,
-        height: newHeight,
-      } = resizeBox(
+      const resized = resizeBox(
         { ...resizeStartPosition.value, ...resizeStartSize.value },
         activeCorner,
         { x: deltaX, y: deltaY },
@@ -169,6 +170,23 @@ export function useNodeResize(
           snap: snapBody,
         },
       )
+      const fitted = fit?.(resized, resizeStartSize.value)
+      const {
+        x: newX,
+        y: newY,
+        width: newWidth,
+        height: newHeight,
+      } = fitted
+        ? {
+            ...fitted,
+            x: hasWestEdge(activeCorner)
+              ? resized.x + resized.width - fitted.width
+              : resized.x,
+            y: hasNorthEdge(activeCorner)
+              ? resized.y + resized.height - fitted.height
+              : resized.y,
+          }
+        : resized
 
       const payload: ResizeCallbackPayload = {
         size: { width: newWidth, height: newHeight },

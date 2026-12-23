@@ -108,7 +108,10 @@ function startResizeAt(
   corner: CompassCorners,
   clientX = 500,
   clientY = 500,
-  clickTolerance?: number,
+  options: Pick<
+    Parameters<ReturnType<typeof useNodeResize>['startResize']>[2],
+    'fit' | 'clickTolerance'
+  > = {},
 ) {
   const downEvent = createPointerEvent('pointerdown', {
     currentTarget: handle,
@@ -119,7 +122,7 @@ function startResizeAt(
   startResize(downEvent, corner, {
     element: handle.parentElement,
     position: { x: 100, y: 200 },
-    clickTolerance,
+    ...options,
   })
 }
 
@@ -168,7 +171,7 @@ describe('useNodeResize', () => {
 
   it('leaves click drift unchanged, then resizes from the original press and stays latched', () => {
     const { startResize, isResizing } = useNodeResize(callback)
-    startResizeAt(startResize, handle, 'NW', 500, 500, 6)
+    startResizeAt(startResize, handle, 'NW', 500, 500, { clickTolerance: 6 })
 
     simulateMove(6, 0)
     expect(isResizing.value).toBe(false)
@@ -193,7 +196,7 @@ describe('useNodeResize', () => {
     'abandons a pending resize on %s',
     (type) => {
       const { startResize, isResizing } = useNodeResize(callback)
-      startResizeAt(startResize, handle, 'NW', 500, 500, 6)
+      startResizeAt(startResize, handle, 'NW', 500, 500, { clickTolerance: 6 })
       handle.dispatchEvent(
         new PointerEvent(type, { pointerId: 1, bubbles: true }),
       )
@@ -289,6 +292,20 @@ describe('useNodeResize', () => {
   })
 
   describe('NW corner', () => {
+    it('applies a fitted size from the drag start and keeps the bottom-right corner fixed', () => {
+      const fit = vi.fn(() => ({ width: 360, height: 180 }))
+      startResizeAt(getStartResize(), handle, 'NW', 500, 500, { fit })
+      simulateMove(-50, -30)
+
+      expect(fit).toHaveBeenCalledWith(
+        expect.objectContaining({ width: 350, height: 430 }),
+        { width: 300, height: 400 },
+      )
+      const payload: ResizeCallbackPayload = callback.mock.calls[0][0]
+      expect(payload.size).toEqual({ width: 360, height: 180 })
+      expect(payload.position).toEqual({ x: 40, y: 420 })
+    })
+
     it('decreases width leftward, decreases height upward, shifts both x and y', () => {
       startResizeAt(getStartResize(), handle, 'NW')
       simulateMove(-50, -30)

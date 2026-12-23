@@ -268,14 +268,23 @@
                 </div>
               </div>
             </div>
-            <LivePreview
+            <div
               v-if="
                 shouldShowPreviewImg &&
                 display === 'auto' &&
                 !lgraphNode?.isSubgraphNode()
               "
-              :image-url="latestPreviewUrl"
-            />
+              class="contents"
+              :data-media-region="
+                mediaRegions.length ? undefined : ownRegionName
+              "
+              :data-media-fills-node="mediaRegions.length ? undefined : ''"
+            >
+              <LivePreview
+                :image-url="latestPreviewUrl"
+                :fits-container="fitsMedia"
+              />
+            </div>
           </div>
         </template>
       </div>
@@ -326,6 +335,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
+import { useEventListener } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
@@ -424,8 +434,11 @@ import {
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
 import {
   activityInside,
+  isPreviewMediaFitPending,
   nodePreview,
   previewDisplay,
+  previewFitsMedia,
+  settlePreviewMediaFit,
 } from '@/systems/nodePreviewSystem'
 import type {
   NodeMediaPart,
@@ -757,11 +770,21 @@ const handleResizePointerDown = (
       position: position.value,
       minAt: minimumSizeAt(element),
       snapItem: resolveLGraphNode() ?? undefined,
+      fit: fitsMedia.value ? fitOwnPreview : undefined,
       onDrag,
       clickTolerance,
     })
 }
 
+function fitOwnPreview(
+  nodeSize: { width: number; height: number },
+  start?: { width: number; height: number },
+) {
+  const element = nodeRef.value
+  return element
+    ? growable.fitMediaSize(element, [ownRegionName.value], nodeSize, start)
+    : undefined
+}
 const displayedMediaParts = computed((): NodePreviewPart[] => {
   if (nodeMediaParts.value.length) return nodeMediaParts.value
   const live = liveInputImage.value
@@ -802,12 +825,13 @@ const mediaRegions = computed(() => [
         {
           name: ownRegionName.value,
           parts: ownPreviewParts.value,
-          height: previewZoneShown.value
-            ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
-            : mediaUserHeight.value,
+          height:
+            previewZoneShown.value && !fitsMedia.value
+              ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
+              : mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
           growsIntoLeftover: !widgetTakesSpareHeight.value,
-          fitsContainer: previewZoneShown.value,
+          fitsContainer: previewZoneShown.value || fitsMedia.value,
         },
       ]
     : []),
@@ -1005,6 +1029,55 @@ const display = computed(() =>
     : 'auto',
 )
 const previewZoneShown = computed(() => display.value === 'shown')
+const fitsMedia = computed(
+  () =>
+    !!lgraphNode.value &&
+    previewFitsMedia(
+      lgraphNode.value,
+      ownRegionName.value,
+      previewRegionId(ownRegionName.value),
+    ),
+)
+
+const pendingMediaFitId = computed(() => {
+  const id = previewRegionId(ownRegionName.value)
+  return id && fitsMedia.value && isPreviewMediaFitPending(id) ? id : undefined
+})
+
+function fitPendingPreview(id: string) {
+  const element = nodeRef.value
+  const fitted =
+    element &&
+    fitOwnPreview({
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+    })
+  if (!fitted) return false
+  settlePreviewMediaFit(id)
+  resizeNodeTo(fitted.height, fitted.width)
+  return true
+}
+
+watch(
+  pendingMediaFitId,
+  (id) => {
+    if (!id) return
+    fitPendingPreview(id)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  },
+  { flush: 'post' },
+)
+
+useEventListener(
+  nodeRef,
+  ['load', 'loadedmetadata'],
+  () => {
+    const id = pendingMediaFitId.value
+    if (id && fitPendingPreview(id))
+      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  },
+  { capture: true },
+)
 
 const activityParts = computed(() => {
   const node = lgraphNode.value
