@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
@@ -21,7 +20,7 @@ const { t } = useI18n()
 const modeOptions = computed(() => [
   { label: t('rightSidePanel.normal'), value: LGraphEventMode.ALWAYS },
   { label: t('rightSidePanel.bypass'), value: LGraphEventMode.BYPASS },
-  { label: t('rightSidePanel.mute'), value: LGraphEventMode.NEVER }
+  { label: t('rightSidePanel.mute'), value: LGraphEventMode.NEVER },
 ])
 
 const currentMode = computed(() => {

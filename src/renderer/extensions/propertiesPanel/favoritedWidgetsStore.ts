@@ -1,17 +1,17 @@
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
 import { rankFavorites } from '@/core/graph/favoritedWidgets'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
 import { useApp } from '@/scripts/appInstance'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
 
 /** Widgets starred for the properties panel, ranked by their widget favorite components. */
 export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
@@ -28,9 +28,9 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
           (widget): [WidgetId, NodeWidgetsList[number]][] => {
             const id = getWidgetIdForNode(node, widget)
             return id ? [[id, { node, widget }]] : []
-          }
-        )
-      )
+          },
+        ),
+      ),
     )
     return ranked.flatMap(([id]) => live.get(id) ?? [])
   })
@@ -66,6 +66,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     validFavoritedWidgets,
     isFavorited,
     toggleFavorite,
-    reorderFavorites
+    reorderFavorites,
   }
 })

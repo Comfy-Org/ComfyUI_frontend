@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Promoted widget host value across a re-promotion (#14495)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('keeps the host edit when the interior link is disconnected and promoted again later', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       const host = comfyPage.vueNodes.getNodeLocator('2')
@@ -17,7 +16,7 @@ test.describe(
         await comfyPage.vueNodes.enterSubgraph('2')
         await comfyPage.subgraph.promoteWidget(
           comfyPage.vueNodes.getNodeByTitle('KSampler'),
-          'steps'
+          'steps',
         )
         await comfyPage.subgraph.exitViaBreadcrumb()
 
@@ -46,9 +45,9 @@ test.describe(
 
         await expect(hostWidget).toBeVisible()
         await expect(
-          comfyPage.vueNodes.getInputNumberControls(hostWidget).input
+          comfyPage.vueNodes.getInputNumberControls(hostWidget).input,
         ).toHaveValue('13')
       })
     })
-  }
+  },
 )

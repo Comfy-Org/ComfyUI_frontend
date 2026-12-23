@@ -9,5 +9,5 @@ export const useWidgetFavoriteStore = defineWidgetComponentStore({
     .number()
     .finite()
     .transform((rank) => ({ rank })),
-  encode: ({ rank }) => rank
+  encode: ({ rank }) => rank,
 })

@@ -26,20 +26,20 @@ export const BLEND_CODE: Record<BlendFn, number> = {
   subtract: 22,
   divide: 23,
   'grain-extract': 24,
-  'grain-merge': 25
+  'grain-merge': 25,
 }
 
 export const COMPOSITE_CODE: Record<CompositeMode, number> = {
   union: 0,
   'clip-to-backdrop': 1,
   'clip-to-layer': 2,
-  intersection: 3
+  intersection: 3,
 }
 
 export const SPACE_CODE: Record<ColorSpace, number> = {
   linear: 0,
   perceptual: 1,
-  lab: 2
+  lab: 2,
 }
 
 export interface ModeUniforms {
@@ -56,6 +56,6 @@ export function modeUniforms(mode: EffectiveMode): ModeUniforms {
     composite: COMPOSITE_CODE[mode.composite],
     blendSpace: SPACE_CODE[mode.blendSpace],
     compositeSpace: SPACE_CODE[mode.compositeSpace],
-    legacy: mode.legacy
+    legacy: mode.legacy,
   }
 }

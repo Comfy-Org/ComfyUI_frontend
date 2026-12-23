@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import DropdownControl from './DropdownControl.vue'
@@ -10,7 +10,7 @@ const renderComponent = (
     options?: string[] | { label: string; value: string | number }[]
     modelValue?: string | number
   } = {},
-  onUpdate?: (value: string | number) => void
+  onUpdate?: (value: string | number) => void,
 ) => {
   const user = userEvent.setup()
   const utils = render(DropdownControl, {
@@ -19,8 +19,8 @@ const renderComponent = (
       options: ['One', 'Two', 'Three'],
       modelValue: 'One',
       ...props,
-      'onUpdate:modelValue': onUpdate
-    }
+      'onUpdate:modelValue': onUpdate,
+    },
   })
   return { user, ...utils }
 }
@@ -34,7 +34,7 @@ describe('DropdownControl', () => {
   it('should expand string options to {label,value} pairs', () => {
     renderComponent({ options: ['Alpha', 'Beta'], modelValue: 'Alpha' })
 
-    const select = screen.getByRole('combobox') as HTMLSelectElement
+    const select = screen.getByRole<HTMLSelectElement>('combobox')
     const values = Array.from(select.options).map((o) => o.value)
     const labels = Array.from(select.options).map((o) => o.textContent.trim())
 
@@ -46,15 +46,15 @@ describe('DropdownControl', () => {
     renderComponent({
       options: [
         { label: 'High', value: 1 },
-        { label: 'Low', value: 2 }
+        { label: 'Low', value: 2 },
       ],
-      modelValue: 1
+      modelValue: 1,
     })
 
-    const select = screen.getByRole('combobox') as HTMLSelectElement
+    const select = screen.getByRole<HTMLSelectElement>('combobox')
     expect(Array.from(select.options).map((o) => o.value)).toEqual(['1', '2'])
     expect(Array.from(select.options).map((o) => o.textContent.trim())).toEqual(
-      ['High', 'Low']
+      ['High', 'Low'],
     )
   })
 
@@ -67,7 +67,7 @@ describe('DropdownControl', () => {
     const onUpdate = vi.fn()
     const { user } = renderComponent(
       { options: ['One', 'Two', 'Three'], modelValue: 'One' },
-      onUpdate
+      onUpdate,
     )
 
     await user.selectOptions(screen.getByRole('combobox'), 'Three')

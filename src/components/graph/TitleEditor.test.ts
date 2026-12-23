@@ -1,6 +1,6 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
@@ -8,13 +8,13 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   useCanvasStore,
-  useTitleEditorStore
+  useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
 
 import TitleEditor from './TitleEditor.vue'
 
 vi.mock<unknown>(import('@/composables/element/useAbsolutePosition'), () => ({
-  useAbsolutePosition: () => ({ style: ref({}), updatePosition: vi.fn() })
+  useAbsolutePosition: () => ({ style: ref({}), updatePosition: vi.fn() }),
 }))
 
 describe('TitleEditor', () => {
@@ -25,7 +25,7 @@ describe('TitleEditor', () => {
     canvas = fromPartial<LGraphCanvas>({
       allow_dragcanvas: true,
       ds: { scale: 1, offset: [0, 0] },
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     })
     useCanvasStore().canvas = canvas
     node = new LGraphNode('Original title')

@@ -6,7 +6,7 @@ export class DefaultContentStore implements ContentStore {
 
   register(
     canvas: HTMLCanvasElement,
-    opts?: { id?: string; uploadedUrl?: string }
+    opts?: { id?: string; uploadedUrl?: string },
   ): string {
     const id = opts?.id ?? generateId('content')
     this.entries.set(id, {
@@ -14,7 +14,7 @@ export class DefaultContentStore implements ContentStore {
       canvas,
       width: canvas.width,
       height: canvas.height,
-      uploadedUrl: opts?.uploadedUrl ?? null
+      uploadedUrl: opts?.uploadedUrl ?? null,
     })
     return id
   }

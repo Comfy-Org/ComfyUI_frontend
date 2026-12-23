@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref, toRefs } from 'vue'
 
@@ -21,14 +21,14 @@ const meta: Meta<StoryArgs> = {
     min: { control: 'number' },
     max: { control: 'number' },
     step: { control: 'number' },
-    disabled: { control: 'boolean' }
+    disabled: { control: 'boolean' },
   },
   args: {
     min: 0,
     max: 100,
     step: 1,
-    disabled: false
-  }
+    disabled: false,
+  },
 }
 
 export default meta
@@ -40,7 +40,7 @@ function renderNumberField(children: string, initialValue: number) {
       NumberField,
       NumberFieldDecrement,
       NumberFieldIncrement,
-      NumberFieldInput
+      NumberFieldInput,
     },
     setup() {
       const { min, max, step, disabled, formatOptions } = toRefs(args)
@@ -51,7 +51,7 @@ function renderNumberField(children: string, initialValue: number) {
       <NumberField v-model="value" :min :max :step :disabled :format-options="formatOptions" class="w-32">
         ${children}
       </NumberField>
-    `
+    `,
   })
 }
 
@@ -62,12 +62,12 @@ const stepperChildren = `
 `
 
 export const Default: Story = {
-  render: renderNumberField(stepperChildren, 36)
+  render: renderNumberField(stepperChildren, 36),
 }
 
 export const Disabled: Story = {
   args: { disabled: true },
-  render: renderNumberField(stepperChildren, 36)
+  render: renderNumberField(stepperChildren, 36),
 }
 
 export const Decimal: Story = {
@@ -75,9 +75,9 @@ export const Decimal: Story = {
     min: 0,
     max: 1,
     step: 0.05,
-    formatOptions: { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    formatOptions: { minimumFractionDigits: 2, maximumFractionDigits: 2 },
   },
-  render: renderNumberField(stepperChildren, 0.5)
+  render: renderNumberField(stepperChildren, 0.5),
 }
 
 export const WithPrefix: Story = {
@@ -89,6 +89,6 @@ export const WithPrefix: Story = {
       <NumberFieldInput aria-label="Amount in dollars" />
       <NumberFieldIncrement aria-label="Increment" />
     `,
-    50
-  )
+    50,
+  ),
 }

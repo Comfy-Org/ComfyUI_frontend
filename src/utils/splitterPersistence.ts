@@ -4,7 +4,7 @@ import type { SafeStorage } from '@/base/storage/safeStorage'
 export function loadSplitterSizes(
   key: string,
   panelCount: number,
-  storage: Pick<SafeStorage, 'getItem'> = safeLocalStorage
+  storage: Pick<SafeStorage, 'getItem'> = safeLocalStorage,
 ): number[] | undefined {
   try {
     const value: unknown = JSON.parse(storage.getItem(key) ?? 'null')
@@ -12,7 +12,7 @@ export function loadSplitterSizes(
       !Array.isArray(value) ||
       !value.every(
         (size): size is number =>
-          typeof size === 'number' && Number.isFinite(size) && size >= 0
+          typeof size === 'number' && Number.isFinite(size) && size >= 0,
       ) ||
       value.reduce((total, size) => total + size, 0) <= 0
     ) {
@@ -38,7 +38,7 @@ export function loadSplitterSizes(
 export function saveSplitterSizes(
   key: string,
   sizes: number[],
-  storage: Pick<SafeStorage, 'setItem'> = safeLocalStorage
+  storage: Pick<SafeStorage, 'setItem'> = safeLocalStorage,
 ) {
   return storage.setItem(key, JSON.stringify(sizes)) === 'ok'
 }

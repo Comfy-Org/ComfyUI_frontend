@@ -1,25 +1,25 @@
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode,
+} from '@comfyorg/graph-model/entityRegistry'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeLocatorId,
+  isNodeLocatorId,
+  parseNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  isWidgetNameUnreadable,
+  parseWidgetId,
+  widgetId,
+} from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { sortBy, uniq, uniqBy } from 'es-toolkit'
 import { z } from 'zod'
 
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
-import type {
-  LGraph,
-  LGraphNode,
-  SubgraphNode
-} from '@comfyorg/graph-model/entityRegistry'
-import {
-  createNodeLocatorId,
-  isNodeLocatorId,
-  parseNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  isWidgetNameUnreadable,
-  parseWidgetId,
-  widgetId
-} from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { collectAllNodes, getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -43,17 +43,17 @@ const widgetNameSchema = z
 
 const favoriteSchema = z.object({
   nodeLocatorId: z.custom<NodeLocatorId>(isNodeLocatorId),
-  widgetName: widgetNameSchema
+  widgetName: widgetNameSchema,
 })
 
 const legacyNodeIdFavoriteSchema = z.object({
   nodeId: z.union([z.string(), z.number()]),
-  widgetName: widgetNameSchema
+  widgetName: widgetNameSchema,
 })
 
 const storedFavoritesSchema = z.object({
   version: z.number().optional(),
-  favorites: z.array(z.unknown())
+  favorites: z.array(z.unknown()),
 })
 
 function parseFavorite(value: unknown): FavoritedWidget[] {
@@ -69,8 +69,8 @@ function parseLegacyFavorite(value: unknown): FavoritedWidget[] {
   return [
     {
       nodeLocatorId: createNodeLocatorId(null, nodeId),
-      widgetName: legacy.data.widgetName
-    }
+      widgetName: legacy.data.widgetName,
+    },
   ]
 }
 
@@ -78,14 +78,14 @@ function nodeLocatorIdOf(node: LGraphNode): NodeLocatorId {
   const graph = node.graph
   return createNodeLocatorId(
     graph && !graph.isRootGraph ? graph.id : null,
-    node.id
+    node.id,
   )
 }
 
 function hostScopedFavorites(
   host: SubgraphNode,
   source: FavoritedWidget,
-  sourceNodeId: string
+  sourceNodeId: string,
 ): FavoritedWidget[] {
   return host.inputs.flatMap((input) => {
     const promoted = promotedInputSource(host, input)
@@ -98,7 +98,7 @@ function hostScopedFavorites(
 
 function moveToPromotingHost(
   graph: LGraph,
-  favorite: FavoritedWidget
+  favorite: FavoritedWidget,
 ): FavoritedWidget[] | 'ambiguous' {
   const parsed = parseNodeLocatorId(favorite.nodeLocatorId)
   const subgraphUuid = parsed?.subgraphUuid
@@ -106,7 +106,7 @@ function moveToPromotingHost(
   const promotions = collectAllNodes(graph).flatMap((node) =>
     node.isSubgraphNode() && node.subgraph.id === subgraphUuid
       ? hostScopedFavorites(node, favorite, parsed.localNodeId)
-      : []
+      : [],
   )
   if (promotions.length > 1) return 'ambiguous'
   return promotions.length === 1 ? promotions : [favorite]
@@ -114,7 +114,7 @@ function moveToPromotingHost(
 
 function migrateUnversioned(
   graph: LGraph,
-  favorites: unknown[]
+  favorites: unknown[],
 ): FavoritedWidget[] {
   const ambiguous: FavoritedWidget[] = []
   const migrated = favorites
@@ -128,7 +128,7 @@ function migrateUnversioned(
   if (ambiguous.length)
     console.warn(
       '[favoritedWidgets] dropping legacy favorites promoted on several subgraph hosts',
-      ambiguous
+      ambiguous,
     )
   return migrated
 }
@@ -144,27 +144,27 @@ function savedFavorites(graph: LGraph, stored: unknown): FavoritedWidget[] {
 
 /** Favorites in display order: by rank, then by `WidgetId` so equal ranks sort the same way every time. */
 export function rankFavorites<T extends RankedFavorite>(
-  favorites: readonly T[]
+  favorites: readonly T[],
 ): T[] {
   return sortBy(favorites, [([, { rank }]) => rank, ([id]) => id])
 }
 
 function legacySourceOf(
   host: SubgraphNode,
-  inputName: string
+  inputName: string,
 ): FavoritedWidget[] {
   const input = host.inputs.find(({ name }) => name === inputName)
   if (!input?.widgetId) return [hostFavorite(host, inputName)]
   const slot = host.subgraph.inputNode.slots.find(
-    ({ name }) => name === inputName
+    ({ name }) => name === inputName,
   )
   const source = promotedInputSource(host, input)
   return source && slot?.linkIds.length === 1
     ? [
         {
           nodeLocatorId: createNodeLocatorId(host.subgraph.id, source.nodeId),
-          widgetName: source.widgetName
-        }
+          widgetName: source.widgetName,
+        },
       ]
     : []
 }
@@ -180,10 +180,10 @@ function hostFavorite(node: LGraphNode, widgetName: string): FavoritedWidget {
  */
 export function legacyFavoritedWidgets(
   graph: LGraph,
-  favorites: readonly RankedFavorite[]
+  favorites: readonly RankedFavorite[],
 ): LegacyFavoritedWidgets | undefined {
   const nodesById = new Map(
-    collectAllNodes(graph).map((node) => [String(node.id), node])
+    collectAllNodes(graph).map((node) => [String(node.id), node]),
   )
   const legacy = rankFavorites(favorites).flatMap(([id]) => {
     const { nodeId, name } = parseWidgetId(id)
@@ -194,7 +194,7 @@ export function legacyFavoritedWidgets(
       : [hostFavorite(node, name)]
   })
   const unique = uniqBy(legacy, ({ nodeLocatorId, widgetName }) =>
-    JSON.stringify([nodeLocatorId, widgetName])
+    JSON.stringify([nodeLocatorId, widgetName]),
   )
   return unique.length ? { favorites: unique } : undefined
 }
@@ -214,7 +214,7 @@ export function adoptSavedFavoritedWidgets(graph: LGraph): void {
     savedFavorites(graph, stored).flatMap(({ nodeLocatorId, widgetName }) => {
       const node = getNodeByLocatorId(graph, nodeLocatorId)
       return node ? [widgetId(graph.id, node.id, widgetName)] : []
-    })
+    }),
   )
   ids.forEach((id, rank) => favorites.set(id, { rank }))
 }

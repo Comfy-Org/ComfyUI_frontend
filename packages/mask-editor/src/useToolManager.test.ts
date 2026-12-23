@@ -14,39 +14,39 @@ const mockBrushDrawing = {
   handleDrawing: vi.fn().mockResolvedValue(undefined),
   drawEnd: vi.fn().mockResolvedValue(undefined),
   startBrushAdjustment: vi.fn().mockResolvedValue(undefined),
-  handleBrushAdjustment: vi.fn().mockResolvedValue(undefined)
+  handleBrushAdjustment: vi.fn().mockResolvedValue(undefined),
 }
 
 const mockCanvasTools = {
   paintBucketFill: vi.fn(),
   colorSelectFill: vi.fn().mockResolvedValue(undefined),
-  clearLastColorSelectPoint: vi.fn()
+  clearLastColorSelectPoint: vi.fn(),
 }
 
 const mockCoordinateTransform = {
   screenToCanvas: vi.fn((p: { x: number; y: number }) => ({
     x: p.x * 2,
-    y: p.y * 2
+    y: p.y * 2,
   })),
-  canvasToScreen: vi.fn()
+  canvasToScreen: vi.fn(),
 }
 
 vi.mock<unknown>(import('./useBrushDrawing'), () => ({
-  useBrushDrawing: vi.fn(() => mockBrushDrawing)
+  useBrushDrawing: vi.fn(() => mockBrushDrawing),
 }))
 
 vi.mock<unknown>(import('./useCanvasTools'), () => ({
-  useCanvasTools: vi.fn(() => mockCanvasTools)
+  useCanvasTools: vi.fn(() => mockCanvasTools),
 }))
 
 vi.mock(import('./useCoordinateTransform'), () => ({
-  useCoordinateTransform: vi.fn(() => mockCoordinateTransform)
+  useCoordinateTransform: vi.fn(() => mockCoordinateTransform),
 }))
 
 const mockKeyboard = {
   isKeyDown: vi.fn().mockReturnValue(false),
   addListeners: vi.fn(),
-  removeListeners: vi.fn()
+  removeListeners: vi.fn(),
 } satisfies Parameters<typeof useToolManager>[0]
 
 const mockPanZoom = {
@@ -60,7 +60,7 @@ const mockPanZoom = {
   zoom: vi.fn(),
   invalidatePanZoom: vi.fn(),
   addPenPointerId: vi.fn(),
-  removePenPointerId: vi.fn()
+  removePenPointerId: vi.fn(),
 } satisfies Parameters<typeof useToolManager>[1]
 
 type TestPointerEventInit = PointerEventInit & {
@@ -83,12 +83,12 @@ const pointerEvent = ({
     clientX: 0,
     clientY: 0,
     altKey: false,
-    ...init
+    ...init,
   })
   vi.spyOn(event, 'preventDefault')
   Object.defineProperties(event, {
     offsetX: { value: offsetX },
-    offsetY: { value: offsetY }
+    offsetY: { value: offsetY },
   })
   return event
 }
@@ -100,8 +100,8 @@ const setup = (): ReturnType<typeof useToolManager> => {
   return scope.run(() =>
     useToolManager(mockKeyboard, mockPanZoom, {
       useDominantAxis: true,
-      brushAdjustmentSpeed: 2.5
-    })
+      brushAdjustmentSpeed: 2.5,
+    }),
   )!
 }
 
@@ -129,7 +129,7 @@ describe('useToolManager', () => {
 
       expect(useBrushDrawing).toHaveBeenCalledWith({
         useDominantAxis: true,
-        brushAdjustmentSpeed: 2.5
+        brushAdjustmentSpeed: 2.5,
       })
     })
   })
@@ -275,8 +275,8 @@ describe('useToolManager', () => {
           pointerType: 'pen',
           button: 0,
           buttons: 1,
-          pointerId: 7
-        })
+          pointerId: 7,
+        }),
       )
 
       expect(mockPanZoom.addPenPointerId).toHaveBeenCalledWith(7)
@@ -285,7 +285,7 @@ describe('useToolManager', () => {
     it('should start panning on middle mouse button (buttons===4)', async () => {
       const tm = setup()
       await tm.handlePointerDown(
-        pointerEvent({ type: 'pointerdown', buttons: 4 })
+        pointerEvent({ type: 'pointerdown', buttons: 4 }),
       )
 
       expect(mockPanZoom.handlePanStart).toHaveBeenCalled()
@@ -336,16 +336,16 @@ describe('useToolManager', () => {
       mockStore.currentTool = Tools.MaskBucket
 
       await tm.handlePointerDown(
-        pointerEvent({ button: 0, offsetX: 50, offsetY: 25 })
+        pointerEvent({ button: 0, offsetX: 50, offsetY: 25 }),
       )
 
       expect(mockCoordinateTransform.screenToCanvas).toHaveBeenCalledWith({
         x: 50,
-        y: 25
+        y: 25,
       })
       expect(mockCanvasTools.paintBucketFill).toHaveBeenCalledWith({
         x: 100,
-        y: 50
+        y: 50,
       })
     })
 
@@ -354,12 +354,12 @@ describe('useToolManager', () => {
       mockStore.currentTool = Tools.MaskColorFill
 
       await tm.handlePointerDown(
-        pointerEvent({ button: 0, offsetX: 10, offsetY: 20 })
+        pointerEvent({ button: 0, offsetX: 10, offsetY: 20 }),
       )
 
       expect(mockCanvasTools.colorSelectFill).toHaveBeenCalledWith({
         x: 20,
-        y: 40
+        y: 40,
       })
     })
 
@@ -367,7 +367,7 @@ describe('useToolManager', () => {
       const tm = setup()
 
       await tm.handlePointerDown(
-        pointerEvent({ altKey: true, button: 2, buttons: 2 })
+        pointerEvent({ altKey: true, button: 2, buttons: 2 }),
       )
 
       expect(mockStore.isAdjustingBrush).toBe(true)
@@ -407,14 +407,14 @@ describe('useToolManager', () => {
 
       expect(mockPanZoom.updateCursorPosition).toHaveBeenCalledWith({
         x: 30,
-        y: 40
+        y: 40,
       })
     })
 
     it('should pan on middle button drag', async () => {
       const tm = setup()
       await tm.handlePointerMove(
-        pointerEvent({ type: 'pointermove', buttons: 4 })
+        pointerEvent({ type: 'pointermove', buttons: 4 }),
       )
 
       expect(mockPanZoom.handlePanMove).toHaveBeenCalled()
@@ -424,7 +424,7 @@ describe('useToolManager', () => {
     it('should keep panning when middle button is held with another button', async () => {
       const tm = setup()
       await tm.handlePointerMove(
-        pointerEvent({ type: 'pointermove', buttons: 5 })
+        pointerEvent({ type: 'pointermove', buttons: 5 }),
       )
 
       expect(mockPanZoom.handlePanMove).toHaveBeenCalled()
@@ -491,7 +491,7 @@ describe('useToolManager', () => {
       const tm = setup()
 
       await tm.handlePointerUp(
-        pointerEvent({ pointerType: 'pen', pointerId: 12 })
+        pointerEvent({ pointerType: 'pen', pointerId: 12 }),
       )
 
       expect(mockPanZoom.removePenPointerId).toHaveBeenCalledWith(12)

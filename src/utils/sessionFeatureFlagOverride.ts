@@ -1,7 +1,7 @@
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequirements'
 
 const STORAGE_KEY = 'Comfy.FeatureFlagOverride'
@@ -13,7 +13,7 @@ type OverrideMap = Record<string, unknown>
 /**
  * Overrides apply only to a signed-in Comfy employee, so a link handed to a
  * customer stays inert on their machine. With every flag overridable, this is
- * the only thing standing between a `?ff=` link and the app's behaviour, so it
+ * the only thing standing between a `?ff=` link and the app's behavior, so it
  * fails closed.
  *
  * Reads the identity modules rather than `authStore`, which imports
@@ -25,7 +25,7 @@ function isComfyEmployee(): boolean {
   return [firebaseUser(), webSessionUser.value].some(
     (user) =>
       user?.emailVerified === true &&
-      (user.email?.toLowerCase().endsWith(EMPLOYEE_EMAIL_DOMAIN) ?? false)
+      (user.email?.toLowerCase().endsWith(EMPLOYEE_EMAIL_DOMAIN) ?? false),
   )
 }
 
@@ -88,7 +88,7 @@ function readStoredState(): StoredState {
   const overrides = 'overrides' in parsed ? parsed.overrides : undefined
   return {
     search: typeof search === 'string' ? search : '',
-    overrides: coerceStoredOverrides(overrides)
+    overrides: coerceStoredOverrides(overrides),
   }
 }
 
@@ -115,7 +115,7 @@ function readOverrideRequests(search: string): string[] {
 function captureRequests(
   requests: string[],
   stored: OverrideMap,
-  search: string
+  search: string,
 ): OverrideMap {
   if (requests.includes('')) {
     writeStoredState({ search, overrides: {} })
@@ -159,13 +159,13 @@ function loadSessionOverrides(): OverrideMap {
  * `getDevOverride`.
  */
 export function getSessionOverride<T>(
-  flagKey: string & { readonly valueType?: T }
+  flagKey: string & { readonly valueType?: T },
 ): T | undefined {
   if (!isCloud) return undefined
 
   const overrides = loadSessionOverrides()
   const override = resolveOverrideWithRequirements(flagKey, (key) =>
-    Object.hasOwn(overrides, key) ? overrides[key] : undefined
+    Object.hasOwn(overrides, key) ? overrides[key] : undefined,
   )
   if (override === undefined) return undefined
   if (!isComfyEmployee()) return undefined

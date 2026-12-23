@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import { describe, expect, it } from 'vitest'
 
 import { boundsExtractor, singleValueExtractor } from './useUpstreamValue'
 
@@ -12,7 +11,7 @@ function widget(name: string, value: WidgetState['value']): WidgetState {
     value,
     nodeId: toNodeId(1),
     options: {},
-    y: 0
+    y: 0,
   }
 }
 
@@ -76,13 +75,13 @@ describe('boundsExtractor', () => {
       widget('x', 10),
       widget('y', 20),
       widget('width', 100),
-      widget('height', 200)
+      widget('height', 200),
     ]
     expect(extract(widgets, undefined)).toEqual({
       x: 10,
       y: 20,
       width: 100,
-      height: 200
+      height: 200,
     })
   })
 
@@ -96,7 +95,7 @@ describe('boundsExtractor', () => {
       widget('x', '10'),
       widget('y', 20),
       widget('width', 100),
-      widget('height', 200)
+      widget('height', 200),
     ]
     expect(extract(widgets, undefined)).toBeUndefined()
   })
@@ -118,7 +117,7 @@ describe('boundsExtractor', () => {
       widget('x', 99),
       widget('y', 99),
       widget('width', 99),
-      widget('height', 99)
+      widget('height', 99),
     ]
     expect(extract(widgets, undefined)).toEqual(bounds)
   })

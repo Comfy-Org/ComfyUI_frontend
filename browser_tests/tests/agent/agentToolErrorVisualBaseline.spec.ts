@@ -1,4 +1,4 @@
-import { expect, mergeTests } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -6,8 +6,9 @@ import {
   MESSAGE_DONE_EVENT,
   TOOL_CALL_EVENT,
   agentTest,
-  pushAgentEvent
+  pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -19,13 +20,13 @@ test.describe(
       connectWebSocketToServer: false,
       viewport: { width: 1280, height: 800 },
       deviceScaleFactor: 1,
-      locale: 'en-US'
+      locale: 'en-US',
     })
 
     test('shows the failed Add node activity row', async ({
       agentPanel,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
       const socket = await getAgentSocket()
@@ -33,9 +34,10 @@ test.describe(
       await expect.poll(() => postedMessages.length).toBe(1)
 
       // Pin the failure glyph and tool label for Comfy-Org/ComfyUI_frontend#17530.
-      if (TOOL_CALL_EVENT.type !== 'agent_tool_call') {
-        throw new Error('Expected the fixture tool-call event')
-      }
+      assert(
+        TOOL_CALL_EVENT.type === 'agent_tool_call',
+        'Expected the fixture tool-call event',
+      )
       pushAgentEvent(socket, {
         type: 'agent_tool_call',
         data: {
@@ -43,8 +45,8 @@ test.describe(
           thread_id: TOOL_CALL_EVENT.data.thread_id,
           tool_call_id: 'call-add-node',
           tool_name: 'add_node',
-          status: 'error'
-        }
+          status: 'error',
+        },
       })
       pushAgentEvent(socket, MESSAGE_DONE_EVENT)
 
@@ -56,5 +58,5 @@ test.describe(
       await expect(failedRow.locator('i')).toHaveClass(/lucide--circle-x/)
       await expectElementScreenshot(failedRow, 'agent-tool-error.png')
     })
-  }
+  },
 )

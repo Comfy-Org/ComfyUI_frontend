@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
@@ -13,25 +13,25 @@ function renderField(
   {
     hideLayoutField = false,
     displayLabel,
-    slotContent = '<span data-testid="slot">content</span>'
+    slotContent = '<span data-testid="slot">content</span>',
   }: {
     hideLayoutField?: boolean
     displayLabel?: string
     slotContent?: string
-  } = {}
+  } = {},
 ) {
   const widgetId = registerTestWidget({ ...widget, value: undefined })
   const Harness = defineComponent({
     components: { WidgetLayoutField },
     setup: () => ({ widgetId, displayLabel }),
-    template: `<WidgetLayoutField :widget-id :display-label input-id="field-input">${slotContent}</WidgetLayoutField>`
+    template: `<WidgetLayoutField :widget-id :display-label input-id="field-input">${slotContent}</WidgetLayoutField>`,
   })
   return render(Harness, {
     global: {
       provide: {
-        [HideLayoutFieldKey as symbol]: hideLayoutField
-      }
-    }
+        [HideLayoutFieldKey as symbol]: hideLayoutField,
+      },
+    },
   })
 }
 
@@ -45,14 +45,14 @@ describe('WidgetLayoutField', () => {
       target: 'primary',
       disabled: false,
       hideLayoutField: false,
-      expected: '1'
+      expected: '1',
     },
     {
       target: 'secondary',
       disabled: false,
       hideLayoutField: false,
-      expected: '0'
-    }
+      expected: '0',
+    },
   ] as const)(
     'activates $target with disabled=$disabled and hideLayoutField=$hideLayoutField',
     async ({ target, disabled, hideLayoutField, expected }) => {
@@ -62,7 +62,7 @@ describe('WidgetLayoutField', () => {
         setup: () => ({
           count: ref(0),
           disabled,
-          widgetId: registerTestWidget({ name: 'field', value: undefined })
+          widgetId: registerTestWidget({ name: 'field', value: undefined }),
         }),
         template: `
           <WidgetLayoutField data-testid="row" :widget-id input-id="primary">
@@ -70,21 +70,23 @@ describe('WidgetLayoutField', () => {
             <button>Secondary</button>
             <output data-testid="count">{{ count }}</output>
           </WidgetLayoutField>
-        `
+        `,
       })
       render(Harness, {
-        global: { provide: { [HideLayoutFieldKey as symbol]: hideLayoutField } }
+        global: {
+          provide: { [HideLayoutFieldKey as symbol]: hideLayoutField },
+        },
       })
       const targets = {
         row: () => screen.getByTestId('widget-row-hit-area'),
         primary: () => screen.getByRole('button', { name: 'field' }),
-        secondary: () => screen.getByRole('button', { name: 'Secondary' })
+        secondary: () => screen.getByRole('button', { name: 'Secondary' }),
       }
 
       await user.click(targets[target]())
 
       expect(screen.getByTestId('count')).toHaveTextContent(expected)
-    }
+    },
   )
 
   describe('Label rendering', () => {
@@ -102,7 +104,7 @@ describe('WidgetLayoutField', () => {
     it('renders the label area without text when the display label is empty', () => {
       renderField({ name: 'seed' }, { displayLabel: '' })
       expect(screen.getByTestId('widget-layout-field-label')).toHaveTextContent(
-        ''
+        '',
       )
       expect(screen.getByTestId('slot')).toBeInTheDocument()
     })
@@ -112,7 +114,7 @@ describe('WidgetLayoutField', () => {
     it('shows the label area by default', () => {
       renderField({ name: 'seed' })
       expect(
-        screen.getByTestId('widget-layout-field-label')
+        screen.getByTestId('widget-layout-field-label'),
       ).toBeInTheDocument()
     })
 
@@ -121,12 +123,12 @@ describe('WidgetLayoutField', () => {
         { name: 'ckpt_name' },
         {
           hideLayoutField: true,
-          slotContent: '<button id="field-input">model.safetensors</button>'
-        }
+          slotContent: '<button id="field-input">model.safetensors</button>',
+        },
       )
       expect(screen.queryByText('ckpt_name')).toBeNull()
       expect(
-        screen.getByRole('button', { name: 'model.safetensors' })
+        screen.getByRole('button', { name: 'model.safetensors' }),
       ).toBeInTheDocument()
     })
   })
@@ -139,8 +141,8 @@ describe('WidgetLayoutField', () => {
           widgetId: registerTestWidget({
             name: 'seed',
             value: undefined,
-            options: { advanced: true }
-          })
+            options: { advanced: true },
+          }),
         }),
         template: `
           <WidgetLayoutField :widget-id>
@@ -148,10 +150,10 @@ describe('WidgetLayoutField', () => {
               <span data-testid="slot-border" :data-border="borderStyle" />
             </template>
           </WidgetLayoutField>
-        `
+        `,
       })
       render(Harness, {
-        global: { provide: { [AdvancedWidgetRingKey]: true } }
+        global: { provide: { [AdvancedWidgetRingKey]: true } },
       })
       const el = screen.getByTestId('slot-border')
       expect(el.dataset.border).toContain('ring-primary')
@@ -167,7 +169,7 @@ describe('WidgetLayoutField', () => {
           widgetId: registerTestWidget({ name: 'seed', value: undefined }),
           onDown: () => onParentPointer('pointerdown'),
           onMove: () => onParentPointer('pointermove'),
-          onUp: () => onParentPointer('pointerup')
+          onUp: () => onParentPointer('pointerup'),
         }),
         template: `
           <div
@@ -180,7 +182,7 @@ describe('WidgetLayoutField', () => {
               <input data-testid="inner-input" />
             </WidgetLayoutField>
           </div>
-        `
+        `,
       })
       return render(Harness)
     }
@@ -188,7 +190,7 @@ describe('WidgetLayoutField', () => {
     it.for([
       ['pointerdown', fireEvent.pointerDown],
       ['pointermove', fireEvent.pointerMove],
-      ['pointerup', fireEvent.pointerUp]
+      ['pointerup', fireEvent.pointerUp],
     ] as const)(
       'stops %s from propagating to the parent',
       async ([, dispatch]) => {
@@ -199,7 +201,7 @@ describe('WidgetLayoutField', () => {
         await dispatch(inner)
 
         expect(parentSpy).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('still allows the inner control itself to observe the event', async () => {
@@ -210,7 +212,7 @@ describe('WidgetLayoutField', () => {
         setup: () => ({
           widgetId: registerTestWidget({ name: 'seed', value: undefined }),
           onParent: (t: string) => parentSpy(t),
-          onInner: () => innerSpy()
+          onInner: () => innerSpy(),
         }),
         template: `
           <div data-testid="parent" @pointerdown="onParent('pointerdown')">
@@ -218,7 +220,7 @@ describe('WidgetLayoutField', () => {
               <input data-testid="inner-input" @pointerdown="onInner" />
             </WidgetLayoutField>
           </div>
-        `
+        `,
       })
       render(Harness)
 

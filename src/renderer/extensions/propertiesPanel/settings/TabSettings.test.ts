@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { markRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -20,10 +20,10 @@ function renderTabSettings(props: {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -45,7 +45,7 @@ describe('TabSettings', () => {
     await user.click(screen.getByRole('switch', { name: 'Pinned' }))
 
     expect(
-      screen.getByRole('button', { name: 'Bypass', pressed: true })
+      screen.getByRole('button', { name: 'Bypass', pressed: true }),
     ).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Pinned' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'Pinned' })).toHaveFocus()
@@ -55,7 +55,7 @@ describe('TabSettings', () => {
     renderTabSettings({ nodes: [], groups: [new LGraphGroup('G')] })
 
     expect(
-      screen.queryByRole('button', { name: 'Bypass' })
+      screen.queryByRole('button', { name: 'Bypass' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'No Color' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Pinned' })).toBeInTheDocument()

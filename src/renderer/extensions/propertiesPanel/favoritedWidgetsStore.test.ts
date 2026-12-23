@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
@@ -6,11 +7,10 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -32,7 +32,7 @@ function widgetOf(node: LGraphNode, name: string) {
 function createPromotingSubgraph() {
   const subgraph = createTestSubgraph({
     rootGraph: app.rootGraph,
-    inputs: [{ name: 'Prompt', type: 'STRING' }]
+    inputs: [{ name: 'Prompt', type: 'STRING' }],
   })
   app.rootGraph.subgraphs.set(subgraph.id, subgraph)
   const interior = new LGraphNode('Interior')
@@ -57,7 +57,7 @@ function loadWithSavedFavorites(favoritedWidgets: unknown) {
   const saved = app.rootGraph.serialize()
   app.rootGraph.configure({
     ...saved,
-    extra: { ...saved.extra, favoritedWidgets }
+    extra: { ...saved.extra, favoritedWidgets },
   })
 }
 
@@ -74,8 +74,8 @@ function savedFavorites() {
       saved.nodes.flatMap((node) => {
         const favorites = node.properties?.favoritedWidgets
         return favorites === undefined ? [] : [[node.id, favorites]]
-      })
-    )
+      }),
+    ),
   }
 }
 
@@ -99,10 +99,10 @@ describe('useFavoritedWidgetsStore', () => {
         favorites: [
           { nodeLocatorId: '3', widgetName: 'steps' },
           { nodeLocatorId: '2', widgetName: 'ckpt_name' },
-          { nodeLocatorId: '3', widgetName: 'seed' }
-        ]
+          { nodeLocatorId: '3', widgetName: 'seed' },
+        ],
       },
-      nodes: { 2: { ckpt_name: 1 }, 3: { steps: 0, seed: 2 } }
+      nodes: { 2: { ckpt_name: 1 }, 3: { steps: 0, seed: 2 } },
     })
     expect(app.rootGraph.extra).not.toHaveProperty('favoritedWidgets')
   })
@@ -120,10 +120,10 @@ describe('useFavoritedWidgetsStore', () => {
       extra: {
         favorites: [
           { nodeLocatorId: '3', widgetName: 'seed' },
-          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }
-        ]
+          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' },
+        ],
       },
-      nodes: { 3: { seed: 0 }, 5: { Prompt: 1 } }
+      nodes: { 3: { seed: 0 }, 5: { Prompt: 1 } },
     })
   })
 
@@ -138,9 +138,9 @@ describe('useFavoritedWidgetsStore', () => {
 
     expect(savedFavorites()).toEqual({
       extra: {
-        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
+        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }],
       },
-      nodes: { 5: { Prompt: 0 }, 6: { Prompt: 1 } }
+      nodes: { 5: { Prompt: 0 }, 6: { Prompt: 1 } },
     })
   })
 
@@ -160,7 +160,7 @@ describe('useFavoritedWidgetsStore', () => {
 
     expect(savedFavorites()).toEqual({
       extra: undefined,
-      nodes: { 5: { Prompt: 0 } }
+      nodes: { 5: { Prompt: 0 } },
     })
   })
 
@@ -190,7 +190,7 @@ describe('useFavoritedWidgetsStore', () => {
     expect(favoriteNames(store)).toEqual(['steps', 'ckpt_name', 'seed'])
     expect(savedFavorites().nodes).toEqual({
       2: { ckpt_name: 1 },
-      3: { steps: 0, seed: 2 }
+      3: { steps: 0, seed: 2 },
     })
   })
 
@@ -217,7 +217,7 @@ describe('useFavoritedWidgetsStore', () => {
 
     expect(store.validFavoritedWidgets).toEqual([
       { node: copy, widget: widgetOf(copy, 'seed') },
-      { node: sampler, widget: widgetOf(sampler, 'seed') }
+      { node: sampler, widget: widgetOf(sampler, 'seed') },
     ])
   })
 
@@ -237,19 +237,19 @@ describe('useFavoritedWidgetsStore', () => {
     it.for([
       {
         format: 'unversioned nodeId',
-        stored: { favorites: [{ nodeId: 7, widgetName: 'cfg' }] }
+        stored: { favorites: [{ nodeId: 7, widgetName: 'cfg' }] },
       },
       {
         format: 'unversioned nodeLocatorId',
-        stored: { favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }] }
+        stored: { favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }] },
       },
       {
         format: 'version 2',
         stored: {
           version: 2,
-          favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
-        }
-      }
+          favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }],
+        },
+      },
     ])(
       'saves $format favorites as components on their nodes after loading',
       ({ stored }) => {
@@ -260,26 +260,26 @@ describe('useFavoritedWidgetsStore', () => {
         expect(app.rootGraph.extra).not.toHaveProperty('favoritedWidgets')
         expect(savedFavorites()).toEqual({
           extra: { favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }] },
-          nodes: { 7: { cfg: 0 } }
+          nodes: { 7: { cfg: 0 } },
         })
-      }
+      },
     )
 
     it('prefers node components over the extra list when a workflow has both', () => {
       const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
       useFavoritedWidgetsStore().toggleFavorite(
         sampler,
-        widgetOf(sampler, 'steps')
+        widgetOf(sampler, 'steps'),
       )
 
       loadWithSavedFavorites({
-        favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
+        favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }],
       })
 
       expect(app.rootGraph.extra).not.toHaveProperty('favoritedWidgets')
       expect(savedFavorites()).toEqual({
         extra: { favorites: [{ nodeLocatorId: '7', widgetName: 'steps' }] },
-        nodes: { 7: { steps: 0 } }
+        nodes: { 7: { steps: 0 } },
       })
     })
 
@@ -297,14 +297,14 @@ describe('useFavoritedWidgetsStore', () => {
           'garbage',
           { nodeLocatorId: '9', widgetName: 'gone' },
           { nodeLocatorId: '2', widgetName: 'ckpt_name' },
-          { nodeLocatorId: '3', widgetName: 'seed' }
-        ]
+          { nodeLocatorId: '3', widgetName: 'seed' },
+        ],
       })
 
       expect(favoriteNames(useFavoritedWidgetsStore())).toEqual([
         'steps',
         'ckpt_name',
-        'seed'
+        'seed',
       ])
     })
 
@@ -314,14 +314,14 @@ describe('useFavoritedWidgetsStore', () => {
 
       adoptIntoLiveGraph({
         version: 2,
-        favorites: [{ nodeLocatorId: `${subgraph.id}:3`, widgetName: 'seed' }]
+        favorites: [{ nodeLocatorId: `${subgraph.id}:3`, widgetName: 'seed' }],
       })
 
       expect(
         useFavoritedWidgetsStore().isFavorited(
           sampler,
-          widgetOf(sampler, 'seed')
-        )
+          widgetOf(sampler, 'seed'),
+        ),
       ).toBe(false)
     })
 
@@ -331,8 +331,8 @@ describe('useFavoritedWidgetsStore', () => {
       adoptIntoLiveGraph({
         favorites: [
           { nodeId: 3, widgetName: '\ud800' },
-          { nodeId: 3, widgetName: 'steps' }
-        ]
+          { nodeId: 3, widgetName: 'steps' },
+        ],
       })
 
       expect(favoriteNames(useFavoritedWidgetsStore())).toEqual(['steps'])
@@ -345,17 +345,17 @@ describe('useFavoritedWidgetsStore', () => {
       adoptIntoLiveGraph({
         favorites: [
           { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' },
-          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' }
-        ]
+          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' },
+        ],
       })
 
       const store = useFavoritedWidgetsStore()
       expect(store.validFavoritedWidgets).toEqual([
         { node: host, widget: widgetOf(host, 'Prompt') },
-        { node: interior, widget: widgetOf(interior, 'strength') }
+        { node: interior, widget: widgetOf(interior, 'strength') },
       ])
       expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(
-        false
+        false,
       )
     })
 
@@ -365,13 +365,13 @@ describe('useFavoritedWidgetsStore', () => {
       addHost(subgraph, 6)
 
       adoptIntoLiveGraph({
-        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
+        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }],
       })
 
       expect(favoriteNames(useFavoritedWidgetsStore())).toEqual([])
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('[favoritedWidgets]'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -381,14 +381,14 @@ describe('useFavoritedWidgetsStore', () => {
 
       adoptIntoLiveGraph({
         version: 2,
-        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
+        favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }],
       })
 
       expect(
         useFavoritedWidgetsStore().isFavorited(
           interior,
-          widgetOf(interior, 'text')
-        )
+          widgetOf(interior, 'text'),
+        ),
       ).toBe(true)
     })
   })

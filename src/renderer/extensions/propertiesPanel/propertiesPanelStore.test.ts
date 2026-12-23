@@ -1,5 +1,5 @@
-import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
@@ -11,8 +11,8 @@ function useMenu(mode: 'Top' | 'Disabled') {
   useSettingStore().$patch({
     settingValues: {
       'Comfy.UseNewMenu': mode,
-      'Comfy.RightSidePanel.IsOpen': false
-    }
+      'Comfy.RightSidePanel.IsOpen': false,
+    },
   })
 }
 
@@ -68,13 +68,13 @@ describe('usePropertiesPanelStore', () => {
     {
       leave: 'closing the panel',
       act: (store: ReturnType<typeof usePropertiesPanelStore>) =>
-        store.closePanel()
+        store.closePanel(),
     },
     {
       leave: 'switching tabs',
       act: (store: ReturnType<typeof usePropertiesPanelStore>) =>
-        store.openPanel('info')
-    }
+        store.openPanel('info'),
+    },
   ])('drops an unhandled focused section after $leave', async ({ act }) => {
     useMenu('Top')
     const store = usePropertiesPanelStore()

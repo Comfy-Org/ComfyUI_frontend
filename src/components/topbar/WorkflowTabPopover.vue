@@ -60,15 +60,14 @@
 </template>
 
 <script setup lang="ts">
+import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTimeoutFn } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 
 import type { TabPopoverStatusKind } from './workflowTabStatus'
 import { TAB_POPOVER_STATUS_I18N_KEYS } from './workflowTabStatus'
@@ -81,14 +80,14 @@ const STATUS_ICON_CLASSES: Partial<Record<TabPopoverStatusKind, string>> = {
     'icon-[lucide--loader-circle] size-3.5 text-muted-foreground motion-safe:animate-spin',
   'workflow-running':
     'icon-[lucide--loader-circle] size-3.5 text-muted-foreground motion-safe:animate-spin',
-  'run-finished': 'icon-[lucide--circle-check] size-3.5 text-success'
+  'run-finished': 'icon-[lucide--circle-check] size-3.5 text-success',
 }
 
 const STATUS_DOT_CLASSES: Partial<Record<TabPopoverStatusKind, string>> = {
   waiting: 'bg-warning',
   'edit-waiting': 'bg-warning',
   'agent-replied': 'bg-primary',
-  unsaved: 'bg-muted-foreground'
+  unsaved: 'bg-muted-foreground',
 }
 
 interface Props {
@@ -108,7 +107,7 @@ const {
   workflowFilename,
   thumbnailUrl,
   isActiveTab,
-  statuses = []
+  statuses = [],
 } = defineProps<Props>()
 const { t } = useI18n()
 const open = defineModel<boolean>('open', { default: false })
@@ -125,14 +124,14 @@ const { start: startShow, stop: stopShow } = useTimeoutFn(
     open.value = true
   },
   200,
-  { immediate: false }
+  { immediate: false },
 )
 const { start: startHide, stop: stopHide } = useTimeoutFn(
   () => {
     open.value = false
   },
   100,
-  { immediate: false }
+  { immediate: false },
 )
 function showPopover() {
   stopHide()
@@ -162,14 +161,14 @@ watch(
   (isHovered) => {
     if (isHovered) showPopover()
     else if (!focused) hidePopover()
-  }
+  },
 )
 watch(
   () => focused,
   (isFocused) => {
     if (isFocused) showPopover()
     else if (!hovered) hidePopover()
-  }
+  },
 )
 usePopoverViewportDismiss(open, () => anchor)
 </script>

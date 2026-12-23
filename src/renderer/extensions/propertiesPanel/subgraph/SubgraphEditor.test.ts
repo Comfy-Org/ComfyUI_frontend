@@ -1,23 +1,23 @@
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/vue'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import {
-  createTestSubgraph,
-  createTestSubgraphNode
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-
+import type DraggableList from '@/components/common/DraggableList.vue'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+
 import SubgraphEditor from './SubgraphEditor.vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
-import type DraggableList from '@/components/common/DraggableList.vue'
 
 type DraggableListProps = ComponentProps<typeof DraggableList>
 type PromotedRow =
@@ -35,17 +35,17 @@ const i18n = createI18n({
         hidden: 'Hidden',
         hideAll: 'Hide all',
         showAll: 'Show all',
-        addRecommended: 'Add recommended'
+        addRecommended: 'Add recommended',
       },
       rightSidePanel: {
-        noneSearchDesc: 'No results'
+        noneSearchDesc: 'No results',
       },
       g: {
         search: 'Search',
-        searchPlaceholder: 'Search'
-      }
-    }
-  }
+        searchPlaceholder: 'Search',
+      },
+    },
+  },
 })
 
 describe('SubgraphEditor', () => {
@@ -72,8 +72,8 @@ describe('SubgraphEditor', () => {
       String(host.id),
       {
         sourceNodeId: String(previewNode.id),
-        sourcePreviewName: '$$canvas-image-preview'
-      }
+        sourcePreviewName: '$$canvas-image-preview',
+      },
     )
 
     render(SubgraphEditor, {
@@ -84,25 +84,25 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     const shown = screen.getByTestId('subgraph-editor-shown-section')
     expect(
       within(shown)
         .getAllByTestId('subgraph-widget-label')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['first', 'second', '$$canvas-image-preview'])
     expect(
       within(screen.getByTestId('draggable-list'))
         .getAllByTestId('subgraph-widget-label')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['first', 'second'])
     expect(
-      within(shown).getAllByTestId('subgraph-widget-drag-handle')
+      within(shown).getAllByTestId('subgraph-widget-drag-handle'),
     ).toHaveLength(2)
   })
 
@@ -131,23 +131,23 @@ describe('SubgraphEditor', () => {
         _: unknown,
         {
           emit,
-          slots
+          slots,
         }: {
           emit: (event: string, ...args: unknown[]) => void
           slots: { default?: (props: { dragClass: string }) => unknown }
-        }
+        },
       ) {
         listSetter = (value) => emit('update:modelValue', value)
         return () => slots.default?.({ dragClass: 'draggable-item' })
-      }
+      },
     }
     render(SubgraphEditor, {
       props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
-        stubs: { DraggableList: draggableListStub }
-      }
+        stubs: { DraggableList: draggableListStub },
+      },
     })
     await nextTick()
 
@@ -155,7 +155,7 @@ describe('SubgraphEditor', () => {
     expect(
       within(shown)
         .getAllByTestId('subgraph-widget-label')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['first', 'second'])
 
     const rowFor = (sourceNode: LGraphNode) => {
@@ -168,7 +168,7 @@ describe('SubgraphEditor', () => {
         kind: 'promoted',
         node: sourceNode,
         input,
-        widget: promotedInputWidget(input)!
+        widget: promotedInputWidget(input)!,
       }
     }
     const reversed = [rowFor(secondNode), rowFor(firstNode)] as PromotedRow[]
@@ -178,7 +178,7 @@ describe('SubgraphEditor', () => {
     expect(
       within(shown)
         .getAllByTestId('subgraph-widget-label')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['second', 'first'])
   })
 
@@ -200,10 +200,10 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     const hidden = screen.getByTestId('subgraph-editor-hidden-section')
@@ -214,7 +214,7 @@ describe('SubgraphEditor', () => {
     expect(
       within(shown)
         .getAllByTestId('subgraph-widget-label')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['first'])
   })
 
@@ -225,9 +225,8 @@ describe('SubgraphEditor', () => {
     subgraph.add(sourceNode)
     const hiddenWidget = sourceNode.addWidget('text', 'hidden', '', () => {})
     const pseudoWidget = sourceNode.addWidget('text', '$$preview', '', () => {})
-    if (!hiddenWidget.visibility || !pseudoWidget.visibility) {
-      throw new Error('Missing concrete widget visibility')
-    }
+    assert.exists(hiddenWidget.visibility, 'Missing concrete widget visibility')
+    assert.exists(pseudoWidget.visibility, 'Missing concrete widget visibility')
     hiddenWidget.visibility.surfaces.vueNode = 'never'
     pseudoWidget.visibility.surfaces.vueNode = 'never'
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
@@ -235,13 +234,13 @@ describe('SubgraphEditor', () => {
     render(SubgraphEditor, {
       props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
       within(screen.getByTestId('subgraph-editor-hidden-section'))
         .getAllByTestId('subgraph-widget-label')
-        .map((element) => element.textContent.trim())
+        .map((element) => element.textContent.trim()),
     ).toEqual(['$$preview'])
   })
 
@@ -270,10 +269,10 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(2)
@@ -303,10 +302,10 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     expect(Array.from(host.size)).toEqual([640, 480])
@@ -330,10 +329,10 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     const hidden = screen.getByTestId('subgraph-editor-hidden-section')
@@ -352,7 +351,7 @@ describe('SubgraphEditor', () => {
     const previewStore = usePreviewExposureStore()
     previewStore.addExposure(subgraph.rootGraph.id, String(host.id), {
       sourceNodeId: String(orphanedSourceNode.id),
-      sourcePreviewName: '$$canvas-image-preview'
+      sourcePreviewName: '$$canvas-image-preview',
     })
 
     render(SubgraphEditor, {
@@ -363,14 +362,14 @@ describe('SubgraphEditor', () => {
         stubs: {
           DraggableList: {
             template:
-              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>'
-          }
-        }
-      }
+              '<div data-testid="draggable-list"><slot drag-class="draggable-item" /></div>',
+          },
+        },
+      },
     })
 
     expect(
-      previewStore.getExposures(subgraph.rootGraph.id, String(host.id))
+      previewStore.getExposures(subgraph.rootGraph.id, String(host.id)),
     ).toHaveLength(1)
 
     const shown = screen.getByTestId('subgraph-editor-shown-section')
@@ -378,7 +377,7 @@ describe('SubgraphEditor', () => {
     await userEvent.click(toggleButton)
 
     expect(
-      previewStore.getExposures(subgraph.rootGraph.id, String(host.id))
+      previewStore.getExposures(subgraph.rootGraph.id, String(host.id)),
     ).toHaveLength(0)
   })
 })

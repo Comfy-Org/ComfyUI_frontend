@@ -1,16 +1,69 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { fromPartial } from '@total-typescript/shoehorn'
+import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Component } from 'vue'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
+
+vi.mock(import('@/composables/useFeatureFlags'))
+
+setIngestApiAuth({
+  getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+  getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
+  attachRetryInterceptor: () => {},
+})
+
+const runWithoutCapture: AssetLineageResponse = {
+  asset: {
+    id: 'asset',
+    hash: null,
+    edit: null,
+    sources: null,
+    sources_truncated: false,
+  },
+  job: {
+    id: 'job',
+    status: 'completed',
+    create_time: '2026-12-12T15:41:00Z',
+    run_by: null,
+  },
+  capture: null,
+  inputs: [],
+  inputs_recorded: true,
+  inputs_complete: true,
+  stored_graph: 'intact',
+}
+
+function lineageInput(fields: Partial<LineageInput>): LineageInput {
+  return {
+    asset_id: null,
+    digest: null,
+    groups: [],
+    item_index: 0,
+    match: null,
+    node_id: '1',
+    reason: null,
+    slot: 'image',
+    slot_ref: null,
+    state: 'ok',
+    truncated: false,
+    via: null,
+    ...fields,
+  }
+}
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
@@ -21,14 +74,14 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   escapeParameter: true,
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
@@ -39,7 +92,7 @@ function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
     preview_url: `/thumb/${name}`,
     created_at: '2026-01-01T12:00:00',
     updated_at: '2026-01-01T12:00:00',
-    ...fields
+    ...fields,
   }
 }
 
@@ -51,19 +104,19 @@ const assets = [image, video, audio, text]
 
 const viewerStub = (testId: string) => ({
   props: ['result'],
-  template: `<div data-testid="${testId}">{{ result.filename }}</div>`
+  template: `<div data-testid="${testId}">{{ result.filename }}</div>`,
 })
 
 const previewStub = (testId: string) => ({
   props: ['src'],
-  template: `<div data-testid="${testId}">{{ src }}</div>`
+  template: `<div data-testid="${testId}">{{ src }}</div>`,
 })
 
 async function renderModal(
   open: AssetItem | undefined,
   list = assets,
   moreStatus?: MoreAssetsStatus,
-  hdrPreview: Component = previewStub('hdr-preview')
+  hdrPreview: Component = previewStub('hdr-preview'),
 ) {
   const onClose = vi.fn()
   const onStep = vi.fn()
@@ -80,21 +133,21 @@ async function renderModal(
       onStep,
       onSelect,
       onOpenControls,
-      onLoadMore
+      onLoadMore,
     },
     global: {
       plugins: [i18n],
       stubs: {
         ResultVideo: {
           props: ['result'],
-          template: '<video data-testid="video-viewer" tabindex="0" />'
+          template: '<video data-testid="video-viewer" tabindex="0" />',
         },
         ResultAudio: viewerStub('audio-viewer'),
         ResultText: viewerStub('text-viewer'),
         AssetDetailsHdrPreview: hdrPreview,
-        AssetDetails3dPreview: previewStub('model-preview')
-      }
-    }
+        AssetDetails3dPreview: previewStub('model-preview'),
+      },
+    },
   })
   if (open) await screen.findByRole('dialog')
   return { onClose, onStep, onSelect, onOpenControls, onLoadMore, rerender }
@@ -117,7 +170,7 @@ describe('AssetDetailsModal', () => {
     { open: image, viewer: 'asset-details-image' },
     { open: video, viewer: 'video-viewer' },
     { open: audio, viewer: 'audio-viewer' },
-    { open: text, viewer: 'text-viewer' }
+    { open: text, viewer: 'text-viewer' },
   ])('shows $open.name in the $viewer', async ({ open, viewer }) => {
     await renderModal(open)
 
@@ -134,7 +187,7 @@ describe('AssetDetailsModal', () => {
     await renderModal(video)
 
     expect(
-      screen.queryByRole('button', { name: /^Zoom/ })
+      screen.queryByRole('button', { name: /^Zoom/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -145,7 +198,7 @@ describe('AssetDetailsModal', () => {
 
     expect(screen.getByTestId('asset-details-image')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /^Zoom/ })
+      screen.queryByRole('button', { name: /^Zoom/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -162,7 +215,7 @@ describe('AssetDetailsModal', () => {
 
     expect(screen.getByText('Image failed to load')).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: /^Zoom/ })
+      screen.queryByRole('button', { name: /^Zoom/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -191,7 +244,7 @@ describe('AssetDetailsModal', () => {
     const onBodyKeydown = vi.fn()
     document.body.addEventListener('keydown', onBodyKeydown)
     onTestFinished(() =>
-      document.body.removeEventListener('keydown', onBodyKeydown)
+      document.body.removeEventListener('keydown', onBodyKeydown),
     )
     await renderModal(video)
 
@@ -215,7 +268,7 @@ describe('AssetDetailsModal', () => {
     const { onStep } = await renderModal(image)
 
     await userEvent.keyboard(
-      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}{Shift>}{ArrowRight}{/Shift}'
+      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}{Shift>}{ArrowRight}{/Shift}',
     )
 
     expect(onStep).not.toHaveBeenCalled()
@@ -242,11 +295,11 @@ describe('AssetDetailsModal', () => {
   it('opens the asset picked in the filmstrip and marks the open one', async () => {
     const { onSelect } = await renderModal(image)
     const filmstrip = within(
-      screen.getByRole('list', { name: 'Assets in this list' })
+      screen.getByRole('list', { name: 'Assets in this list' }),
     )
 
     expect(
-      filmstrip.getByRole('button', { name: 'photo.png' })
+      filmstrip.getByRole('button', { name: 'photo.png' }),
     ).toHaveAttribute('aria-current', 'true')
     await userEvent.click(filmstrip.getByRole('button', { name: 'voice.flac' }))
 
@@ -256,20 +309,20 @@ describe('AssetDetailsModal', () => {
   it('ends the filmstrip with a loading mark while more assets are on their way', async () => {
     await renderModal(image, assets, 'loading')
     const filmstrip = within(
-      screen.getByRole('list', { name: 'Assets in this list' })
+      screen.getByRole('list', { name: 'Assets in this list' }),
     )
 
     expect(
-      filmstrip.getByRole('status', { name: 'Loading more assets' })
+      filmstrip.getByRole('status', { name: 'Loading more assets' }),
     ).toBeVisible()
   })
 
   it.for([
     {
       moreStatus: 'failed',
-      label: 'Could not load more assets. Try again'
+      label: 'Could not load more assets. Try again',
     },
-    { moreStatus: 'paused', label: 'Look for more assets' }
+    { moreStatus: 'paused', label: 'Look for more assets' },
   ] as const)(
     'ends the filmstrip with "$label" once loading has $moreStatus',
     async ({ moreStatus, label }) => {
@@ -278,23 +331,23 @@ describe('AssetDetailsModal', () => {
       await userEvent.click(screen.getByRole('button', { name: label }))
 
       expect(onLoadMore).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   function filmstripThumb(name: string) {
     return within(
-      screen.getByRole('list', { name: 'Assets in this list' })
+      screen.getByRole('list', { name: 'Assets in this list' }),
     ).getByRole('button', { name })
   }
 
   it.for([
     { name: 'voice.flac', kind: 'audio' },
-    { name: 'notes.txt', kind: 'doc' }
+    { name: 'notes.txt', kind: 'doc' },
   ])('draws $name as a $kind tile in the filmstrip', async ({ name, kind }) => {
     await renderModal(image)
 
     expect(
-      within(filmstripThumb(name)).getByTestId('asset-file-tile')
+      within(filmstripThumb(name)).getByTestId('asset-file-tile'),
     ).toHaveAttribute('data-kind', kind)
   })
 
@@ -316,7 +369,7 @@ describe('AssetDetailsModal', () => {
         disconnect() {
           watched.clear()
         }
-      }
+      },
     )
     function itemOf(name: string) {
       return within(screen.getByRole('list', { name: 'Assets in this list' }))
@@ -333,28 +386,28 @@ describe('AssetDetailsModal', () => {
         names.map((name) =>
           fromPartial<IntersectionObserverEntry>({
             target: thumbOf(name),
-            isIntersecting
-          })
+            isIntersecting,
+          }),
         ),
-        fromPartial<IntersectionObserver>({})
+        fromPartial<IntersectionObserver>({}),
       )
     }
     return {
       isWatched: (name: string) => watched.has(itemOf(name)!),
       bringIntoView: (...names: string[]) => move(names, true),
-      scrollAway: (...names: string[]) => move(names, false)
+      scrollAway: (...names: string[]) => move(names, false),
     }
   }
 
   function videoFrame(name: string) {
     return within(filmstripThumb(name)).queryByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
   }
 
   function loadingMark(name: string) {
     return within(filmstripThumb(name)).queryByTestId(
-      'asset-details-thumb-loading'
+      'asset-details-thumb-loading',
     )
   }
 
@@ -364,7 +417,7 @@ describe('AssetDetailsModal', () => {
 
     expect(videoFrame('clip.mp4')).toBeNull()
     expect(
-      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile')
+      within(filmstripThumb('clip.mp4')).getByTestId('asset-file-tile'),
     ).toHaveAttribute('data-kind', 'video')
   })
 
@@ -374,7 +427,7 @@ describe('AssetDetailsModal', () => {
 
     bringIntoView('clip.mp4')
     const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
 
     expect(frame).toHaveAttribute('src', '/thumb/clip.mp4#t=0.1')
@@ -398,8 +451,8 @@ describe('AssetDetailsModal', () => {
     bringIntoView('clip.mp4')
     await fireEvent.loadedData(
       await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     )
 
     await rerender({ assets: [image] })
@@ -411,8 +464,8 @@ describe('AssetDetailsModal', () => {
 
     expect(
       await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     ).toBeInTheDocument()
     expect(loadingMark('clip.mp4')).not.toBeNull()
   })
@@ -428,8 +481,8 @@ describe('AssetDetailsModal', () => {
 
     await fireEvent.error(
       await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     )
     await nextTick()
 
@@ -444,7 +497,7 @@ describe('AssetDetailsModal', () => {
     await renderModal(image)
     bringIntoView('clip.mp4')
     const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
     await fireEvent.loadedData(frame)
 
@@ -458,15 +511,15 @@ describe('AssetDetailsModal', () => {
   it('draws a picture thumbnail of a video as a picture, without loading the video', async () => {
     watchNearView()
     const withPoster = asset('poster.mp4', {
-      thumbnail_url: '/thumb/poster.webp'
+      thumbnail_url: '/thumb/poster.webp',
     })
     await renderModal(image, [image, withPoster])
 
     expect(videoFrame('poster.mp4')).toBeNull()
     expect(
       within(filmstripThumb('poster.mp4')).getByTestId(
-        'asset-details-thumb-image'
-      )
+        'asset-details-thumb-image',
+      ),
     ).toHaveAttribute('src', '/thumb/poster.webp')
   })
 
@@ -480,8 +533,8 @@ describe('AssetDetailsModal', () => {
     expect(videoTile('broken.mp4')).toHaveAttribute('data-kind', 'video')
     expect(
       await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -490,11 +543,11 @@ describe('AssetDetailsModal', () => {
     const { rerender } = await renderModal(image)
     bringIntoView('clip.mp4')
     await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
 
     await rerender({
-      assets: [image, { ...video, thumbnail_url: '/thumb/clip.webp' }]
+      assets: [image, { ...video, thumbnail_url: '/thumb/clip.webp' }],
     })
     await rerender({ assets: [image, video] })
 
@@ -511,7 +564,7 @@ describe('AssetDetailsModal', () => {
     await renderModal(image)
     view.bringIntoView('clip.mp4')
     const frame = await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
     await fireEvent.loadStart(frame)
     return { ...view, frame }
@@ -519,7 +572,7 @@ describe('AssetDetailsModal', () => {
 
   it.for([
     { state: 'nothing', readyState: 0 },
-    { state: 'only its metadata', readyState: 1 }
+    { state: 'only its metadata', readyState: 1 },
   ])(
     'goes back to the tile for a video that has $state after 8 seconds without progress',
     async ({ readyState }) => {
@@ -530,7 +583,7 @@ describe('AssetDetailsModal', () => {
 
       expect(videoFrame('clip.mp4')).toBeNull()
       expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
-    }
+    },
   )
 
   it('shows a video that has its frame but never reported it', async () => {
@@ -563,8 +616,8 @@ describe('AssetDetailsModal', () => {
 
     expect(
       await within(filmstripThumb('clip.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -573,17 +626,17 @@ describe('AssetDetailsModal', () => {
     const { rerender } = await renderModal(image)
     bringIntoView('clip.mp4')
     await within(filmstripThumb('clip.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
 
     await rerender({
-      assets: [image, { ...video, name: 'still.png' }, audio, text]
+      assets: [image, { ...video, name: 'still.png' }, audio, text],
     })
 
     expect(
       await within(filmstripThumb('still.png')).findByTestId(
-        'asset-details-thumb-image'
-      )
+        'asset-details-thumb-image',
+      ),
     ).toHaveAttribute('src', '/thumb/clip.mp4')
   })
 
@@ -594,12 +647,12 @@ describe('AssetDetailsModal', () => {
 
     bringIntoView(names[0])
     const first = await within(filmstripThumb('clip-0.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
     bringIntoView(...names.slice(1))
     scrollAway(...names.slice(0, 40))
     await within(filmstripThumb('clip-49.mp4')).findByTestId(
-      'asset-details-thumb-video'
+      'asset-details-thumb-video',
     )
 
     expect(first).not.toHaveAttribute('src')
@@ -620,8 +673,8 @@ describe('AssetDetailsModal', () => {
 
     expect(
       await within(filmstripThumb('clip-0.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -635,8 +688,8 @@ describe('AssetDetailsModal', () => {
 
     expect(
       await within(filmstripThumb('later.mp4')).findByTestId(
-        'asset-details-thumb-video'
-      )
+        'asset-details-thumb-video',
+      ),
     ).toHaveAttribute('src', '/thumb/later.mp4#t=0.1')
   })
 
@@ -650,7 +703,7 @@ describe('AssetDetailsModal', () => {
     expect(thumb.queryByTestId('asset-details-thumb-image')).toBeNull()
     expect(thumb.getByTestId('asset-file-tile')).toHaveAttribute(
       'data-kind',
-      'image'
+      'image',
     )
   })
 
@@ -661,7 +714,7 @@ describe('AssetDetailsModal', () => {
     const viewer = within(screen.getByTestId('asset-details-viewer'))
 
     expect(viewer.getByTestId('asset-file-tile')).toHaveTextContent(
-      '.safetensors'
+      '.safetensors',
     )
   })
 
@@ -670,13 +723,13 @@ describe('AssetDetailsModal', () => {
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /more assets/ })
+      screen.queryByRole('button', { name: /more assets/ }),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     { name: 'sky.exr', preview: 'hdr-preview' },
-    { name: 'model.glb', preview: 'model-preview' }
+    { name: 'model.glb', preview: 'model-preview' },
   ])(
     'previews $name and opens its viewer from Controls',
     async ({ name, preview }) => {
@@ -688,7 +741,7 @@ describe('AssetDetailsModal', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Controls' }))
 
       expect(onOpenControls).toHaveBeenCalledWith(open)
-    }
+    },
   )
 
   it('zooms an HDR image from the menu and the keyboard', async () => {
@@ -703,16 +756,16 @@ describe('AssetDetailsModal', () => {
           scale: 1.37,
           fit,
           zoomTo,
-          onKey
+          onKey,
         })
         return () => h('div')
-      }
+      },
     })
     const open = asset('sky.exr')
     await renderModal(open, [open], undefined, hdrPreview)
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Zoom: 137%' })
+      await screen.findByRole('button', { name: 'Zoom: 137%' }),
     )
     await userEvent.click(screen.getByRole('menuitemradio', { name: '200%' }))
     expect(zoomTo).toHaveBeenCalledWith(2)
@@ -729,7 +782,7 @@ describe('AssetDetailsModal', () => {
     await renderModal(image)
 
     expect(
-      screen.queryByRole('button', { name: 'Controls' })
+      screen.queryByRole('button', { name: 'Controls' }),
     ).not.toBeInTheDocument()
   })
 
@@ -741,7 +794,7 @@ describe('AssetDetailsModal', () => {
       const { onClose } = await renderModal(image)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open as workflow' })
+        screen.getByRole('button', { name: 'Open as workflow' }),
       )
 
       expect(openWorkflow).toHaveBeenCalledWith(image)
@@ -751,18 +804,18 @@ describe('AssetDetailsModal', () => {
     it('opens the workflow once when the menu asks while the button is pending', async () => {
       let finish: (opened: boolean) => void = () => {}
       vi.mocked(openWorkflow).mockReturnValue(
-        new Promise((resolve) => (finish = resolve))
+        new Promise((resolve) => (finish = resolve)),
       )
       const { onClose } = await renderModal(image)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open as workflow' })
+        screen.getByRole('button', { name: 'Open as workflow' }),
       )
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       await userEvent.click(
-        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' }),
       )
       finish(true)
 
@@ -773,20 +826,20 @@ describe('AssetDetailsModal', () => {
     it('stays open when the user stepped to another asset before the workflow opened', async () => {
       let finish: (opened: boolean) => void = () => {}
       vi.mocked(openWorkflow).mockReturnValue(
-        new Promise((resolve) => (finish = resolve))
+        new Promise((resolve) => (finish = resolve)),
       )
       const { onClose, rerender } = await renderModal(image)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open as workflow' })
+        screen.getByRole('button', { name: 'Open as workflow' }),
       )
       await rerender({ asset: video, index: 1 })
       finish(true)
 
       await vi.waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Open as workflow' })
-        ).toBeEnabled()
+          screen.getByRole('button', { name: 'Open as workflow' }),
+        ).toBeEnabled(),
       )
       expect(onClose).not.toHaveBeenCalled()
     })
@@ -796,10 +849,10 @@ describe('AssetDetailsModal', () => {
       const { onClose } = await renderModal(image)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       await userEvent.click(
-        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' }),
       )
 
       await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
@@ -810,7 +863,7 @@ describe('AssetDetailsModal', () => {
       const { onClose } = await renderModal(image)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open as workflow' })
+        screen.getByRole('button', { name: 'Open as workflow' }),
       )
 
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
@@ -822,13 +875,13 @@ describe('AssetDetailsModal', () => {
       await renderModal(open, [open])
 
       expect(
-        screen.getByRole('button', { name: 'Open as workflow' })
+        screen.getByRole('button', { name: 'Open as workflow' }),
       ).toBeInTheDocument()
       await userEvent.click(
-        screen.getByRole('button', { name: 'More options' })
+        screen.getByRole('button', { name: 'More options' }),
       )
       expect(
-        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' }),
       ).toBeInTheDocument()
     })
 
@@ -837,7 +890,7 @@ describe('AssetDetailsModal', () => {
       await renderModal(open, [open])
 
       expect(
-        screen.queryByRole('button', { name: 'Open as workflow' })
+        screen.queryByRole('button', { name: 'Open as workflow' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -863,7 +916,7 @@ describe('AssetDetailsModal', () => {
       const picture = screen.getByTestId('asset-details-image')
       Object.defineProperties(picture, {
         naturalWidth: { value: naturalWidth },
-        naturalHeight: { value: naturalHeight }
+        naturalHeight: { value: naturalHeight },
       })
       await fireEvent.load(picture)
     }
@@ -872,12 +925,12 @@ describe('AssetDetailsModal', () => {
       vi.stubEnv('TZ', 'America/Los_Angeles')
       const open = asset('photo.png', {
         size: 2048,
-        metadata: { width: 1024, height: 768 }
+        metadata: { width: 1024, height: 768 },
       })
       await renderModal(open, [open])
 
       expect(
-        info().getByText('Image · Created 1/1/2026, 4:00:00 AM')
+        info().getByText('Image · Created 1/1/2026, 4:00:00 AM'),
       ).toBeVisible()
       expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
       expect(rows()).toEqual([])
@@ -887,13 +940,13 @@ describe('AssetDetailsModal', () => {
       {
         name: 'the loaded image when the record has none',
         metadata: undefined,
-        expected: '640 × 480'
+        expected: '640 × 480',
       },
       {
         name: 'the record even after the image loads at another size',
         metadata: { width: 1024, height: 768 },
-        expected: '1024 × 768'
-      }
+        expected: '1024 × 768',
+      },
     ])('reads the size from $name', async ({ metadata, expected }) => {
       const open = asset('photo.png', { metadata })
       await renderModal(open, [open])
@@ -910,20 +963,42 @@ describe('AssetDetailsModal', () => {
         expectedRows: [
           ['Duration', '1:03'],
           ['Frame rate', '23.98 fps'],
-          ['Frames', '1,510']
-        ]
+          ['Frames', '1,510'],
+        ],
       },
       {
         name: 'hours for a long video',
         metadata: { duration: 4503.6 },
-        expectedRows: [['Duration', '1:15:04']]
-      }
+        expectedRows: [['Duration', '1:15:04']],
+      },
     ])('shows $name for a video', async ({ metadata, expectedRows }) => {
       const open = asset('clip.mp4', { metadata })
       await renderModal(open, [open])
 
       expect(rows()).toEqual(expectedRows)
     })
+
+    it.for([
+      { assetManagementEnabled: true, lineagePanelEnabled: false, shown: 3 },
+      { assetManagementEnabled: true, lineagePanelEnabled: true, shown: 3 },
+      { assetManagementEnabled: false, lineagePanelEnabled: true, shown: 0 },
+    ])(
+      'shows $shown video rows with asset management $assetManagementEnabled and lineage $lineagePanelEnabled',
+      async ({ shown, ...flags }) => {
+        Object.assign(useFeatureFlags().flags, flags)
+        const metadata = { duration: 63, fps: 24, frame_count: 1510 }
+        const open = asset('clip.mp4', { metadata })
+        await renderModal(open, [open])
+
+        expect(rows()).toHaveLength(shown)
+        expect(
+          info().getByRole('button', { name: 'Open as workflow' }),
+        ).toBeVisible()
+        expect(
+          info().getByRole('button', { name: 'More options' }),
+        ).toBeVisible()
+      },
+    )
 
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
@@ -938,6 +1013,342 @@ describe('AssetDetailsModal', () => {
 
       expect(facts()).toEqual(['FLAC'])
       expect(rows()).toHaveLength(0)
+    })
+
+    describe('asset identity', () => {
+      const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+      const hash = `blake3:${'ab'.repeat(32)}`
+
+      function enableLineagePanel() {
+        Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+        return vi
+          .spyOn(ingestApiClient, 'get')
+          .mockResolvedValue({ data: runWithoutCapture })
+      }
+
+      it.for([
+        { lineage: true, tag: 'input', offered: false },
+        { lineage: false, tag: 'input', offered: true },
+        { lineage: true, tag: 'output', offered: true },
+        { lineage: false, tag: 'output', offered: true },
+      ])(
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
+        async ({ lineage, tag, offered }) => {
+          Object.assign(useFeatureFlags().flags, {
+            lineagePanelEnabled: lineage,
+          })
+          vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+            data: runWithoutCapture,
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            !!info().queryByRole('button', { name: 'Open as workflow' }),
+          ).toBe(offered)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More options' }),
+          )
+          expect(
+            ['Open as workflow in new tab', 'Export workflow'].map(
+              (name) => !!screen.queryByRole('menuitem', { name }),
+            ),
+          ).toEqual([offered, offered])
+        },
+      )
+
+      it('reads no lineage while the flag is off', async () => {
+        const get = vi.spyOn(ingestApiClient, 'get')
+        const post = vi.spyOn(ingestApiClient, 'post')
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await new Promise((resolve) => setTimeout(resolve))
+
+        expect(get).not.toHaveBeenCalled()
+        expect(post).not.toHaveBeenCalled()
+        expect(
+          info().queryByRole('region', { name: 'Generation details' }),
+        ).not.toBeInTheDocument()
+        expect(
+          info().queryByRole('button', { name: 'Export history' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it.for([
+        {
+          file: 'a.png',
+          tag: 'output',
+          buttons: ['Export history', 'Open as workflow'],
+        },
+        { file: 'a.txt', tag: 'input', buttons: ['Export history'] },
+      ])(
+        'offers $buttons for a file tagged $tag while the flag is on',
+        async ({ file, tag, buttons }) => {
+          enableLineagePanel()
+          const open = asset(file, { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            info()
+              .getAllByRole('button', { name: /^(Export|Open as) / })
+              .map((button) => button.textContent.trim()),
+          ).toEqual(buttons)
+        },
+      )
+
+      it('shows how the open asset was made while the flag is on', async () => {
+        const get = enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(
+          await info().findByRole('region', { name: 'Generation details' }),
+        ).toBeInTheDocument()
+        expect(get.mock.calls.map(([url]) => url)).toEqual([
+          expect.stringContaining(`/assets/${id}/lineage`),
+        ])
+      })
+
+      it.for([
+        { tag: 'input', explained: true },
+        { tag: 'temp', explained: false },
+        { tag: 'output', explained: false },
+      ])(
+        'without a readable run, calls a file tagged $tag an upload: $explained',
+        async ({ tag, explained }) => {
+          const get = enableLineagePanel().mockResolvedValue({
+            data: { ...runWithoutCapture, job: null },
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+          await vi.waitFor(() => expect(get).toHaveBeenCalled())
+          await vi.waitFor(() =>
+            expect(
+              info().queryByRole('region', {
+                name: 'Generation details',
+                busy: true,
+              }),
+            ).not.toBeInTheDocument(),
+          )
+
+          expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
+        },
+      )
+
+      it('leaves the focus on the dialog when the lineage arrives', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await info().findByText('Ran on')
+
+        expect(screen.getByRole('dialog')).toHaveFocus()
+      })
+
+      describe('opening a source', () => {
+        const photoId = '1f8fad5b-d9cb-469f-a165-70867728950e'
+        const copyId = '2f8fad5b-d9cb-469f-a165-70867728950e'
+        const names = new Map([
+          [photoId, 'photo-used.png'],
+          [copyId, 'copy.png'],
+        ])
+        const photo = lineageInput({ asset_id: photoId })
+        const copies = lineageInput({
+          state: 'ambiguous',
+          slot: 'mask',
+          groups: [
+            {
+              asset_ids: [copyId, photoId],
+              count: 2,
+              edit: null,
+              sources: [],
+              sources_truncated: false,
+            },
+          ],
+        })
+        const night = asset('night.png', { id, hash })
+        const viewer = () => screen.getByTestId('asset-details-image')
+        const filmstrip = () =>
+          within(screen.getByRole('list', { name: 'Assets in this list' }))
+
+        async function openNight() {
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo, copies] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset(names.get(at) ?? at, { id: at, tags: ['input'] }),
+            }
+          })
+          const props = await renderModal(night, [night, image])
+          await info().findByRole('button', { name: /photo-used\.png/ })
+          return { ...props, user: userEvent.setup() }
+        }
+
+        it('shows the source and comes back to the file it made', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+
+          expect(
+            screen.getByRole('dialog', { name: 'photo-used.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'photo-used.png')
+          expect(
+            await info().findByText('Made without any files'),
+          ).toBeVisible()
+
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          expect(
+            screen.getByRole('dialog', { name: 'night.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('lists the copies beside the same file, then opens one', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+
+          expect(screen.getByRole('dialog')).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('region', { name: 'Sources' }),
+          ).not.toBeInTheDocument()
+
+          await user.click(await info().findByRole('button', { name: /^copy/ }))
+          expect(viewer()).toHaveAttribute('alt', 'copy.png')
+
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().getByRole('region', { name: 'Same content as 2 files' }),
+          ).toBeVisible()
+        })
+
+        it('starts over when the dialog moves to another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await rerender({ asset: image, index: 1 })
+
+          expect(viewer()).toHaveAttribute('alt', 'photo.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('returns to the open file when it is picked in the filmstrip', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            filmstrip().getByRole('button', { name: 'night.png' }),
+          )
+
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+        })
+      })
+
+      it('shows neither the id nor the hash while the flag is off', async () => {
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(rows()).toEqual([])
+        expect(
+          info().queryByRole('region', { name: 'Asset details' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it('shows the id and the hash shortened, with the whole value on hover', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(info().getByText('0f8fad…950e')).toHaveAttribute('title', id)
+        expect(info().getByText('blake3:ababab…abab')).toHaveAttribute(
+          'title',
+          hash,
+        )
+      })
+
+      it('leaves out the hash until the asset has one', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id })
+        await renderModal(open, [open])
+
+        expect(
+          info().getByRole('button', { name: 'Copy asset ID' }),
+        ).toBeVisible()
+        expect(
+          info().queryByRole('button', { name: 'Copy content hash' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it.for([
+        { name: 'Copy asset ID', value: id },
+        { name: 'Copy content hash', value: hash },
+      ])(
+        '$name copies the whole value and says so',
+        async ({ name, value }) => {
+          enableLineagePanel()
+          const open = asset('a.png', { id, hash })
+          await renderModal(open, [open])
+          const user = userEvent.setup()
+
+          await user.click(info().getByRole('button', { name }))
+
+          await vi.waitFor(() =>
+            expect(
+              info()
+                .getAllByRole('status')
+                .map((status) => status.textContent.trim())
+                .filter(Boolean),
+            ).toEqual(['Copied']),
+          )
+          expect(await navigator.clipboard.readText()).toBe(value)
+          expect(info().queryByRole('alert')).not.toBeInTheDocument()
+        },
+      )
+
+      it('offers the whole value to select when copying fails, until a copy works', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        const user = userEvent.setup()
+        const write = vi
+          .spyOn(navigator.clipboard, 'writeText')
+          .mockRejectedValueOnce(new Error('denied'))
+        const button = info().getByRole('button', { name: 'Copy content hash' })
+
+        await user.click(button)
+
+        expect(await info().findByRole('alert')).toHaveTextContent(
+          "Couldn't copy. Select the text and copy it yourself.",
+        )
+        const field = info().getByRole<HTMLInputElement>('textbox', {
+          name: 'Content hash',
+        })
+        expect(field).toHaveValue(hash)
+        await user.click(field)
+        expect(field.selectionEnd! - field.selectionStart!).toBe(hash.length)
+
+        await user.click(button)
+
+        await vi.waitFor(() =>
+          expect(info().queryByRole('alert')).not.toBeInTheDocument(),
+        )
+        expect(write).toHaveBeenLastCalledWith(hash)
+      })
     })
 
     it('starts the next asset at the top of the details, without the size of the last one', async () => {
@@ -969,7 +1380,7 @@ describe('AssetDetailsModal', () => {
 
       expect(facts()).toEqual(['PNG', '2 KB'])
       expect(
-        info().queryByRole('region', { name: 'Saved in' })
+        info().queryByRole('region', { name: 'Saved in' }),
       ).not.toBeInTheDocument()
     })
 
@@ -978,72 +1389,72 @@ describe('AssetDetailsModal', () => {
         name: 'generated into the output root',
         fields: { preview_url: '/view?filename=a.png' },
         folder: 'output',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'generated into a subfolder',
         fields: { preview_url: '/view?filename=a.png&subfolder=portraits' },
         folder: 'output/portraits',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'imported',
         fields: { tags: ['input'] },
         folder: 'input',
-        source: 'Imported'
+        source: 'Imported',
       },
       {
         name: 'imported into a folder known only from its loader path',
         fields: { tags: ['input'], loader_path: 'portraits/a.png' },
         folder: 'input/portraits',
-        source: 'Imported'
+        source: 'Imported',
       },
       {
         name: 'stored by hash in a nested folder',
         fields: {
           hash: 'blake3:abc',
           loader_path: 'renders/day-2/a.png',
-          preview_url: '/api/assets/a/content'
+          preview_url: '/api/assets/a/content',
         },
         folder: 'output/renders/day-2',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'generated into a folder that differs from its loader path',
         fields: {
           loader_path: 'raw/a.png',
-          user_metadata: { subfolder: 'curated' }
+          user_metadata: { subfolder: 'curated' },
         },
         folder: 'output/curated',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'generated as a temporary preview',
         fields: { preview_url: '/view?filename=a.png&type=temp' },
         folder: 'temp',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'generated as a temporary preview tagged by the assets API',
         fields: { tags: ['output', 'temp'] },
         folder: 'temp',
-        source: 'Generated'
+        source: 'Generated',
       },
       {
         name: 'imported, even when it also carries a temp tag',
         fields: { tags: ['input', 'temp'] },
         folder: 'input',
-        source: 'Imported'
+        source: 'Imported',
       },
       {
         name: 'imported, even when its preview is served from temp',
         fields: {
           tags: ['input'],
-          preview_url: '/view?filename=a.png&type=temp'
+          preview_url: '/view?filename=a.png&type=temp',
         },
         folder: 'input',
-        source: 'Imported'
-      }
+        source: 'Imported',
+      },
     ])(
       'says where an asset $name is saved',
       async ({ fields, folder, source }) => {
@@ -1055,9 +1466,9 @@ describe('AssetDetailsModal', () => {
         expect(savedIn.getByText(folder)).toBeVisible()
         expect(savedIn.getByText(source)).toBeVisible()
         expect(region).toHaveTextContent(
-          new RegExp(`Saved in\\s*${folder}\\s*·\\s*${source}$`)
+          new RegExp(`Saved in\\s*${folder}\\s*·\\s*${source}$`),
         )
-      }
+      },
     )
   })
 })

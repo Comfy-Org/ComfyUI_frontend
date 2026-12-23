@@ -23,6 +23,6 @@ export const useJobHistorySidebarTab = (): SidebarTabExtension => {
       const queueStore = useQueueStore()
       const count = queueStore.activeJobsCount
       return count > 0 ? count.toString() : null
-    }
+    },
   }
 }

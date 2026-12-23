@@ -5,7 +5,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { renameGraphItem } from '@/utils/nodeTitleUtil'
@@ -49,6 +49,6 @@ describe('renameGraphItem', () => {
       expect(renameGraphItem(node, title)).toBe(false)
       expect(node.title).toBe('Original')
       expect(setDirty).not.toHaveBeenCalled()
-    }
+    },
   )
 })

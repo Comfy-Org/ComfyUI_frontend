@@ -7,7 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -17,7 +17,7 @@ import { parseDocument } from 'yaml'
 import { z } from 'zod'
 
 const action = parseDocument(
-  readFileSync('.github/actions/tool-cache-restore/action.yml', 'utf8')
+  readFileSync('.github/actions/tool-cache-restore/action.yml', 'utf8'),
 )
 const steps = z
   .array(z.object({ run: z.string().optional() }))
@@ -28,7 +28,7 @@ it.for([
   { matchedKey: 'lint-cache-Linux-lock-old-sha', retained: false },
   { matchedKey: 'lint-cache-Linux-lock-current-sha', retained: true },
   { matchedKey: 'lint-cache-Linux-lock-current-earlier', retained: true },
-  { matchedKey: '', retained: true }
+  { matchedKey: '', retained: true },
 ])(
   'retains ESLint cache=$retained for restored key "$matchedKey" without discarding other tools',
   ({ matchedKey, retained }) => {
@@ -38,7 +38,7 @@ it.for([
     writeFileSync(join(directory, '.stylelintcache'), 'stylelint results')
     writeFileSync(
       join(directory, 'application.tsbuildinfo'),
-      'typecheck results'
+      'typecheck results',
     )
 
     const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', command], {
@@ -47,19 +47,19 @@ it.for([
       env: {
         ...process.env,
         MATCHED_KEY: matchedKey,
-        CONFIG_PREFIX: 'lint-cache-Linux-lock-current-'
-      }
+        CONFIG_PREFIX: 'lint-cache-Linux-lock-current-',
+      },
     })
 
     expect(result.status).toBe(0)
     expect(existsSync(join(directory, '.eslintcache'))).toBe(retained)
     expect(readFileSync(join(directory, '.stylelintcache'), 'utf8')).toBe(
-      'stylelint results'
+      'stylelint results',
     )
     expect(
-      readFileSync(join(directory, 'application.tsbuildinfo'), 'utf8')
+      readFileSync(join(directory, 'application.tsbuildinfo'), 'utf8'),
     ).toBe('typecheck results')
-  }
+  },
 )
 
 it('invalidates a restored ESLint cache when an English catalog changes', () => {
@@ -85,16 +85,16 @@ it('invalidates a restored ESLint cache when an English catalog changes', () => 
         cwd: directory,
         exclude: globs
           .filter((pattern) => pattern.startsWith('!'))
-          .map((pattern) => pattern.slice(1))
-      }
+          .map((pattern) => pattern.slice(1)),
+      },
     ).sort()
     const hash = createHash('sha256')
     files.forEach((file) =>
       hash.update(
         createHash('sha256')
           .update(readFileSync(join(directory, file)))
-          .digest()
-      )
+          .digest(),
+      ),
     )
     writeFileSync(output, '')
     const result = spawnSync('bash', ['-e', '-c', keyCommand], {
@@ -106,8 +106,8 @@ it('invalidates a restored ESLint cache when an English catalog changes', () => 
         LOCK_HASH: 'lock',
         CONFIG_HASH: hash.digest('hex'),
         GITHUB_SHA: 'unchanged',
-        GITHUB_OUTPUT: output
-      }
+        GITHUB_OUTPUT: output,
+      },
     })
     expect(result.status).toBe(0)
     return z.object({ key: z.string(), 'config-prefix': z.string() }).parse(
@@ -115,8 +115,8 @@ it('invalidates a restored ESLint cache when an English catalog changes', () => 
         readFileSync(output, 'utf8')
           .trim()
           .split('\n')
-          .map((line) => line.split('='))
-      )
+          .map((line) => line.split('=')),
+      ),
     )
   }
 
@@ -130,8 +130,8 @@ it('invalidates a restored ESLint cache when an English catalog changes', () => 
     env: {
       ...process.env,
       MATCHED_KEY: previous.key,
-      CONFIG_PREFIX: current['config-prefix']
-    }
+      CONFIG_PREFIX: current['config-prefix'],
+    },
   })
   expect(result.status).toBe(0)
   expect(existsSync(join(directory, '.eslintcache'))).toBe(false)
