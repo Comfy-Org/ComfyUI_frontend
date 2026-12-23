@@ -15,8 +15,8 @@ function useLongDate(): ReturnType<typeof createLongDate> {
       setup() {
         result = createLongDate()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }))
   app.mount(document.createElement('div'))
@@ -35,7 +35,7 @@ describe('useLongDate', () => {
     process.env.TZ = 'America/Los_Angeles'
 
     expect(useLongDate().longDate('2026-12-31T00:00:00Z')).toBe(
-      'December 31, 2026'
+      'December 31, 2026',
     )
   })
 
@@ -43,7 +43,7 @@ describe('useLongDate', () => {
     { case: 'null', raw: null },
     { case: 'undefined', raw: undefined },
     { case: 'an empty string', raw: '' },
-    { case: 'an unparseable date', raw: 'not-a-date' }
+    { case: 'an unparseable date', raw: 'not-a-date' },
   ])('returns an empty string for $case', ({ raw }) => {
     expect(useLongDate().longDate(raw)).toBe('')
   })

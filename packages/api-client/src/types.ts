@@ -4,7 +4,7 @@ import type {
   PromptInfo,
   PromptResponse as IngestPromptResponse,
   SystemStatsResponse,
-  UserDataResponseFull
+  UserDataResponseFull,
 } from '@comfyorg/ingest-types'
 
 export type PromptError = {

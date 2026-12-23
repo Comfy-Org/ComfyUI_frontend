@@ -1,13 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   assertWidgetAssetPickerGate,
   assertBuildProvenance,
   assertNoTestFixtures,
-  checkAssetsFlagArtifact
+  checkAssetsFlagArtifact,
 } from './checkAssetsFlagArtifact'
 
 describe('assertWidgetAssetPickerGate', () => {
@@ -17,10 +18,10 @@ describe('assertWidgetAssetPickerGate', () => {
       expect(() =>
         assertWidgetAssetPickerGate(
           ['function isWidgetAssetPickerEnabled() {\n  return false;\n}'],
-          distribution
-        )
+          distribution,
+        ),
       ).not.toThrow()
-    }
+    },
   )
 
   it.for(['localhost', 'desktop'])(
@@ -29,20 +30,20 @@ describe('assertWidgetAssetPickerGate', () => {
       expect(() =>
         assertWidgetAssetPickerGate(
           ['function isWidgetAssetPickerEnabled(){return!1}'],
-          distribution
-        )
+          distribution,
+        ),
       ).not.toThrow()
-    }
+    },
   )
 
-  it('accepts a Cloud gate that requires Assets and excludes selected deployments', () => {
+  it('accepts a Cloud gate that requires Assets and excludes selected deployments and signed-out guests', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment && useFeatureFlags().flags.assetsEnabled;\n}'
+          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment && !isSignedOutPreview() && useFeatureFlags().flags.assetsEnabled;\n}',
         ],
-        'cloud'
-      )
+        'cloud',
+      ),
     ).not.toThrow()
   })
 
@@ -50,10 +51,10 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&useFeatureFlags().flags.assetsEnabled}'
+          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&!isSignedOutPreview()&&useFeatureFlags().flags.assetsEnabled}',
         ],
-        'cloud'
-      )
+        'cloud',
+      ),
     ).not.toThrow()
   })
 
@@ -61,20 +62,23 @@ describe('assertWidgetAssetPickerGate', () => {
     'function isWidgetAssetPickerEnabled() {\n  track();\n  return true;\n}',
     'function isWidgetAssetPickerEnabled() {\n  return isCloud;\n}',
     'function isWidgetAssetPickerEnabled(){return!0}',
+    'function isWidgetAssetPickerEnabled(){return useDeploymentPickStore().bootDeployment}',
     'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment}',
-    'function isWidgetAssetPickerEnabled(){return useDeploymentPickStore().bootDeployment}'
-  ])('rejects a Cloud gate missing either requirement: %s', (gate) => {
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&useFeatureFlags().flags.assetsEnabled}',
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&!isSignedOutPreview()}',
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment||!isSignedOutPreview()&&useFeatureFlags().flags.assetsEnabled}',
+  ])('rejects a Cloud gate missing any requirement: %s', (gate) => {
     expect(() => assertWidgetAssetPickerGate([gate], 'cloud')).toThrow(
-      'Built widget asset-picker gate is invalid for cloud'
+      'Built widget asset-picker gate is invalid for cloud',
     )
   })
 
   it.for([
     'function isWidgetAssetPickerEnabled() {\n  if (!api.getServerFeature("assets", false)) return false;\n  return true;\n}',
-    'function isWidgetAssetPickerEnabled() {\n  if (false) return false;\n  return true;\n}'
+    'function isWidgetAssetPickerEnabled() {\n  if (false) return false;\n  return true;\n}',
   ])('rejects a localhost gate that can still enable: %s', (gate) => {
     expect(() => assertWidgetAssetPickerGate([gate], 'localhost')).toThrow(
-      'Built widget asset-picker gate is invalid for localhost'
+      'Built widget asset-picker gate is invalid for localhost',
     )
   })
 
@@ -82,10 +86,10 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) return false;\n  return true;\n}'
+          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) return false;\n  return true;\n}',
         ],
-        'localhost'
-      )
+        'localhost',
+      ),
     ).toThrow('Built widget asset-picker gate is invalid for localhost')
   })
 
@@ -95,14 +99,14 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         ['function isWidgetAssetPickerEnabled() {\n  return false;\n}'],
-        'cloud'
-      )
+        'cloud',
+      ),
     ).toThrow('Built widget asset-picker gate is invalid for cloud')
   })
 
   it('rejects a build without exactly one widget asset-picker gate', () => {
     expect(() => assertWidgetAssetPickerGate([], 'localhost')).toThrow(
-      'Expected one widget asset-picker gate in the build, found 0'
+      'Expected one widget asset-picker gate in the build, found 0',
     )
   })
 
@@ -110,7 +114,7 @@ describe('assertWidgetAssetPickerGate', () => {
     const gate = 'function isWidgetAssetPickerEnabled() {\n  return false;\n}'
 
     expect(() =>
-      assertWidgetAssetPickerGate([gate, gate], 'localhost')
+      assertWidgetAssetPickerGate([gate, gate], 'localhost'),
     ).toThrow('Expected one widget asset-picker gate in the build, found 2')
   })
 
@@ -118,8 +122,8 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         ['function isWidgetAssetPickerEnabled() {\n  return false;\n}'],
-        'Cloud'
-      )
+        'Cloud',
+      ),
     ).toThrow('Unsupported distribution: Cloud')
   })
 
@@ -127,10 +131,10 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) {\n    return false\n  }\n  return true\n}'
+          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) {\n    return false\n  }\n  return true\n}',
         ],
-        'cloud'
-      )
+        'cloud',
+      ),
     ).toThrow('  }\n  return true\n}')
   })
 
@@ -145,10 +149,10 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  const label = "{unbalanced"\n  return false\n}'
+          'function isWidgetAssetPickerEnabled() {\n  const label = "{unbalanced"\n  return false\n}',
         ],
-        'localhost'
-      )
+        'localhost',
+      ),
     ).toThrow('Built widget asset-picker gate is invalid for localhost')
   })
 })
@@ -161,8 +165,8 @@ describe('assertBuildProvenance', () => {
       assertBuildProvenance(
         JSON.stringify({ commit, distribution: 'desktop' }),
         commit,
-        'desktop'
-      )
+        'desktop',
+      ),
     ).not.toThrow()
   })
 
@@ -171,10 +175,10 @@ describe('assertBuildProvenance', () => {
       assertBuildProvenance(
         JSON.stringify({ commit: 'old', distribution: 'desktop' }),
         commit,
-        'desktop'
-      )
+        'desktop',
+      ),
     ).toThrow(
-      `Build does not contain expected frontend commit ${commit}, found old`
+      `Build does not contain expected frontend commit ${commit}, found old`,
     )
   })
 
@@ -183,8 +187,8 @@ describe('assertBuildProvenance', () => {
       assertBuildProvenance(
         JSON.stringify({ commit, distribution: 'cloud' }),
         commit,
-        'desktop'
-      )
+        'desktop',
+      ),
     ).toThrow('Build distribution is cloud, expected desktop')
   })
 
@@ -192,27 +196,27 @@ describe('assertBuildProvenance', () => {
     'rejects a non-object manifest: %s',
     (manifest) => {
       expect(() => assertBuildProvenance(manifest, commit, 'desktop')).toThrow(
-        'Build manifest must be a JSON object'
+        'Build manifest must be a JSON object',
       )
-    }
+    },
   )
 
   it('rejects malformed JSON manifests', () => {
     expect(() => assertBuildProvenance('{', commit, 'desktop')).toThrow(
-      SyntaxError
+      SyntaxError,
     )
   })
 
   it.for([
     [JSON.stringify({ distribution: 'desktop' }), 'expected frontend commit'],
-    [JSON.stringify({ commit }), 'Build distribution is undefined']
+    [JSON.stringify({ commit }), 'Build distribution is undefined'],
   ])(
     'rejects manifests missing a required field: %s',
     ([manifest, message]) => {
       expect(() => assertBuildProvenance(manifest, commit, 'desktop')).toThrow(
-        message
+        message,
       )
-    }
+    },
   )
 })
 
@@ -221,8 +225,8 @@ describe('assertNoTestFixtures', () => {
     expect(() =>
       assertNoTestFixtures(
         ['const endpoint="/api/assets"'],
-        ['../../src/platform/assets/services/assetService.ts']
-      )
+        ['../../src/platform/assets/services/assetService.ts'],
+      ),
     ).not.toThrow()
   })
 
@@ -232,31 +236,31 @@ describe('assertNoTestFixtures', () => {
     // happens to contain the same substring must not fail the build.
     expect(() =>
       assertNoTestFixtures([
-        '// see browser_tests/fixtures/ for the fixture format'
-      ])
+        '// see browser_tests/fixtures/ for the fixture format',
+      ]),
     ).not.toThrow()
   })
 
   it.for([
     ['browser_tests/fixtures/assets.ts', 'browser_tests/fixtures/'],
     ['/__fixtures__/asset.ts', '/__fixtures__/'],
-    ['ui-mock-assets/index.ts', 'ui-mock-assets']
+    ['ui-mock-assets/index.ts', 'ui-mock-assets'],
   ])(
     'rejects a sourcemap source path carrying %s',
     ([sourcePath, reportedMarker]) => {
       expect(() => assertNoTestFixtures([], [sourcePath])).toThrow(
-        `Build contains test fixture marker: ${reportedMarker}`
+        `Build contains test fixture marker: ${reportedMarker}`,
       )
-    }
+    },
   )
 
   it('rejects the sentinel anywhere in chunk text', () => {
     expect(() =>
       assertNoTestFixtures([
-        'const fixture="COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL"'
-      ])
+        'const fixture="COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL"',
+      ]),
     ).toThrow(
-      'Build contains test fixture marker: COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL'
+      'Build contains test fixture marker: COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL',
     )
   })
 })
@@ -270,15 +274,15 @@ describe('checkAssetsFlagArtifact', () => {
     mkdirSync(join(directory, 'assets'))
     writeFileSync(
       join(directory, 'build-manifest.json'),
-      JSON.stringify({ commit, distribution: 'localhost' })
+      JSON.stringify({ commit, distribution: 'localhost' }),
     )
     writeFileSync(
       join(directory, 'assets', 'chunk.js'),
-      'function isWidgetAssetPickerEnabled() {\n  return false;\n}'
+      'function isWidgetAssetPickerEnabled() {\n  return false;\n}',
     )
     writeFileSync(
       join(directory, 'assets', 'chunk.js.map'),
-      JSON.stringify({ version: 3, sources: ['../../src/main.ts'] })
+      JSON.stringify({ version: 3, sources: ['../../src/main.ts'] }),
     )
     vi.stubEnv('EXPECTED_FRONTEND_COMMIT', commit)
     vi.stubEnv('EXPECTED_DISTRIBUTION', 'localhost')
@@ -299,9 +303,9 @@ describe('checkAssetsFlagArtifact', () => {
         version: 3,
         sources: ['../../src/platform/assets/services/assetService.ts'],
         sourcesContent: [
-          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) return false\n  return true\n}'
-        ]
-      })
+          'function isWidgetAssetPickerEnabled() {\n  if (!isCloud) return false\n  return true\n}',
+        ],
+      }),
     )
 
     expect(() => checkAssetsFlagArtifact(directory)).not.toThrow()
@@ -313,12 +317,12 @@ describe('checkAssetsFlagArtifact', () => {
       JSON.stringify({
         version: 3,
         sources: ['../../browser_tests/fixtures/assets.ts'],
-        sourcesContent: ['export const assets = []']
-      })
+        sourcesContent: ['export const assets = []'],
+      }),
     )
 
     expect(() => checkAssetsFlagArtifact(directory)).toThrow(
-      'Build contains test fixture marker: browser_tests/fixtures/'
+      'Build contains test fixture marker: browser_tests/fixtures/',
     )
   })
 
@@ -326,7 +330,7 @@ describe('checkAssetsFlagArtifact', () => {
     rmSync(join(directory, 'assets', 'chunk.js.map'))
 
     expect(() => checkAssetsFlagArtifact(directory)).toThrow(
-      'No sourcemap in the artifact'
+      'No sourcemap in the artifact',
     )
   })
 
@@ -334,7 +338,7 @@ describe('checkAssetsFlagArtifact', () => {
     vi.stubEnv('EXPECTED_FRONTEND_COMMIT', '')
 
     expect(() => checkAssetsFlagArtifact(directory)).toThrow(
-      'EXPECTED_FRONTEND_COMMIT is required'
+      'EXPECTED_FRONTEND_COMMIT is required',
     )
   })
 
@@ -342,7 +346,7 @@ describe('checkAssetsFlagArtifact', () => {
     vi.stubEnv('EXPECTED_DISTRIBUTION', '')
 
     expect(() => checkAssetsFlagArtifact(directory)).toThrow(
-      'EXPECTED_DISTRIBUTION is required'
+      'EXPECTED_DISTRIBUTION is required',
     )
   })
 })

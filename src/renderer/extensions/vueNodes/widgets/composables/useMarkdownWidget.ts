@@ -1,20 +1,20 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Editor as TiptapEditor } from '@tiptap/core'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { forwardMiddleButtonToCanvas } from '@/renderer/extensions/vueNodes/widgets/utils/forwardMiddleButtonToCanvas'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useApp } from '@/scripts/appInstance'
-import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function addMarkdownWidget(
   node: LGraphNode,
   name: string,
-  opts: { defaultVal: string }
+  opts: { defaultVal: string },
 ) {
   const widgetStore = useWidgetValueStore()
 
@@ -32,7 +32,7 @@ function addMarkdownWidget(
   function storedWidget() {
     const graphId = resolveNodeRootGraphId(
       node,
-      useApp().rootGraphOrUndefined?.id
+      useApp().rootGraphOrUndefined?.id,
     )
     return graphId
       ? widgetStore.getWidget(widgetId(graphId, node.id, name))
@@ -50,7 +50,7 @@ function addMarkdownWidget(
       render(v)
       const widgetState = storedWidget()
       if (widgetState) widgetState.value = v
-    }
+    },
   })
   widget.element = inputEl
   widget.options.minNodeSize = [400, 200]
@@ -66,7 +66,7 @@ function addMarkdownWidget(
       }
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   inputEl.addEventListener(
@@ -75,11 +75,11 @@ function addMarkdownWidget(
       inputEl.classList.add('editing')
       setTimeout(() => textarea.focus(), 0)
     },
-    { signal }
+    { signal },
   )
 
   textarea.addEventListener('blur', () => inputEl.classList.remove('editing'), {
-    signal
+    signal,
   })
 
   textarea.addEventListener(
@@ -88,11 +88,11 @@ function addMarkdownWidget(
       render(textarea.value)
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   inputEl.addEventListener('keydown', (event) => event.stopPropagation(), {
-    signal
+    signal,
   })
 
   forwardMiddleButtonToCanvas(inputEl, signal)
@@ -110,8 +110,8 @@ function addMarkdownWidget(
     .catch((error: unknown) =>
       reportError(error, {
         errorType: 'error_loading_markdown_editor',
-        surface: 'platform'
-      })
+        surface: 'platform',
+      }),
     )
 
   return widget
@@ -120,10 +120,10 @@ function addMarkdownWidget(
 export const useMarkdownWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     return addMarkdownWidget(node, inputSpec.name, {
-      defaultVal: inputSpec.default ?? ''
+      defaultVal: inputSpec.default ?? '',
     })
   }
 

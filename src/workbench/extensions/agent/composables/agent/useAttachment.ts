@@ -1,24 +1,24 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TimeoutError } from 'es-toolkit/error'
+import { delay, withTimeout } from 'es-toolkit/promise'
 import { computed, ref } from 'vue'
 
-import { TimeoutError } from 'es-toolkit/error'
-import { withTimeout } from 'es-toolkit/promise'
-
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { OversizedDrop } from '@/utils/eventUtils'
 import { hasAudioType, hasImageType, hasVideoType } from '@/utils/eventUtils'
 import { formatSize, getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import {
   AgentApiError,
-  AgentResponseUnreadableError
+  AgentResponseUnreadableError,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import { isAgentAttachable } from '@/workbench/extensions/agent/utils/attachableFiles'
 import {
   DERIVED_WORKFLOW_SOURCE_PREFIX,
   canCarryEmbeddedWorkflow,
-  deriveWorkflowFile
+  deriveWorkflowFile,
 } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
@@ -30,11 +30,32 @@ const UPLOAD_HANDSHAKE_TIMEOUT_MS = 30 * 1000
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
+const UPLOAD_RETRY_DELAY_MS = 1000
+const RETRYABLE_UPLOAD_STATUSES = new Set([502, 503, 504, 520, 522, 524])
+const TRUNCATED_MULTIPART_PATTERN =
+  /\bmultipart: NextPart: (?:unexpected )?EOF\b/
 const MAX_TELEMETRY_FILE_TYPE_LENGTH = 128
 const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const UPLOAD_ERROR_NAMES = new Set([
+  'Error',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'EncodingError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'UnknownError',
+])
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -55,6 +76,10 @@ type FileStaging =
       outcome: 'staged' | 'skipped' | Exclude<Admission, 'admitted'>
     }
 
+type DeferredFileResolver = (
+  signal: AbortSignal,
+) => Promise<File | OversizedDrop | undefined>
+
 type DeferredFileResult =
   | UploadFileResult
   | Exclude<Admission, 'admitted'>
@@ -65,7 +90,7 @@ export interface UseAttachmentOptions {
   upload: (file: File, signal: AbortSignal) => Promise<UploadResult>
   resolveStoredPreview?: (
     file: File,
-    ref: string
+    ref: string,
   ) => Promise<string | undefined>
   validate?: (file: File) => boolean | Promise<boolean>
   uploadTimeoutMs?: number
@@ -77,7 +102,7 @@ export interface UseAttachmentOptions {
   staged: () => readonly ComposerAttachment[]
   stage: (attachment: ComposerAttachment) => boolean
   stagedForSource?: (
-    sourceId: string
+    sourceId: string,
   ) => readonly ComposerAttachment[] | undefined
   stageForSource?: (sourceId: string, attachment: ComposerAttachment) => boolean
   update: (id: string, patch: Partial<ComposerAttachment>) => void
@@ -116,9 +141,22 @@ function uploadErrorCode(cause: unknown): string | undefined {
 function backendErrorText(body: Record<string, unknown>): string | undefined {
   const { error } = body
   if (typeof error === 'string') return error
-  if (typeof error !== 'object' || error === null) return undefined
-  const { message } = error as { message?: unknown }
-  return typeof message === 'string' ? message : undefined
+  if (typeof error === 'object' && error !== null) {
+    const { message } = error as { message?: unknown }
+    if (typeof message === 'string') return message
+  }
+  return typeof body.message === 'string' ? body.message : undefined
+}
+
+function isTransientUploadFailure(cause: unknown): boolean {
+  if (cause instanceof AgentApiError) {
+    if (RETRYABLE_UPLOAD_STATUSES.has(cause.status)) return true
+    if (cause.status !== 400) return false
+    const body = backendErrorBody(cause)
+    const text = body ? backendErrorText(body) : undefined
+    return text !== undefined && TRUNCATED_MULTIPART_PATTERN.test(text)
+  }
+  return cause instanceof TypeError
 }
 
 function isIdentifyingWord(word: string): boolean {
@@ -127,27 +165,42 @@ function isIdentifyingWord(word: string): boolean {
 
 function uploadErrorDetail(
   cause: unknown,
-  fileName: string
+  fileName: string,
 ): string | undefined {
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
   if (!text?.trim()) return undefined
-  const words = (fileName ? text.replaceAll(fileName, '<file>') : text)
+  const named = (
+    fileName ? text.replaceAll(fileName, '<file>') : text
+  ).trimStart()
+  const limit = MAX_UPLOAD_ERROR_DETAIL_LENGTH * 4
+  const cut =
+    named.length > limit ? named.slice(0, limit + 1).search(/\s\S*$/) : -1
+  const bounded =
+    named.length > limit ? named.slice(0, Math.max(cut, 0)) : named
+  const words = bounded
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>
-      isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
+      isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word,
     )
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
 }
 
+function uploadErrorName(cause: unknown): string {
+  if (!(cause instanceof Error) && !(cause instanceof DOMException))
+    return cause === null ? 'null' : typeof cause
+  const { name } = cause
+  return UPLOAD_ERROR_NAMES.has(name) ? name : 'unnamed'
+}
+
 function definedTags(
-  tags: Record<string, string | undefined>
+  tags: Record<string, string | undefined>,
 ): Record<string, string> {
   return Object.fromEntries(
     Object.entries(tags).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined
-    )
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
   )
 }
 
@@ -177,7 +230,7 @@ function attachmentMediaKind(file: File): MediaKind {
 
 function localPreview(
   file: File,
-  kind: MediaKind
+  kind: MediaKind,
 ): Pick<ComposerAttachment, 'previewUrl' | 'mediaUrl'> {
   if (isHdrImageFilename(file.name)) return {}
   const playable = kind === 'video' || kind === 'audio'
@@ -185,13 +238,13 @@ function localPreview(
     kind === 'image' || playable ? URL.createObjectURL(file) : undefined
   return {
     previewUrl: kind === 'image' ? url : undefined,
-    mediaUrl: playable ? url : undefined
+    mediaUrl: playable ? url : undefined,
   }
 }
 
 function uploadedPreview(
   kind: MediaKind,
-  url?: string
+  url?: string,
 ): Partial<ComposerAttachment> {
   if (!url) return {}
   if (kind === 'audio' || kind === 'video') return { mediaUrl: url }
@@ -203,7 +256,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   const pending = new Set<string>()
   const deriving = ref(new Set<string>())
   const inFlight = new Map<string, AbortController>()
-  const cancelled = new Set<string>()
+  const canceled = new Set<string>()
   const uploadQueues = new Map<string, UploadQueue>()
   const uploaded = new Map<string, Map<string, UploadResult>>()
   const contentHashes = new WeakMap<File, Promise<string>>()
@@ -241,7 +294,7 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   function stageUnsupported(
     name: string,
-    sourceKey: string
+    sourceKey: string,
   ): string | undefined {
     const id = `upload-${++stagedCount}:${name}`
     const staged = options.stage({
@@ -249,7 +302,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       name,
       ref: '',
       sourceKey,
-      validationError: 'unsupported-type'
+      validationError: 'unsupported-type',
     })
     return staged ? id : undefined
   }
@@ -270,7 +323,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   function settle(id: string): void {
     pending.delete(id)
     inFlight.delete(id)
-    cancelled.delete(id)
+    canceled.delete(id)
   }
 
   function exceedsAttachmentLimit(file: File): boolean {
@@ -284,20 +337,24 @@ export function useAttachment(options: UseAttachmentOptions) {
   function hasUnacceptableSize(file: File): boolean {
     if (file.size === 0) {
       options.onError?.(
-        i18n.global.t('agent.attachmentEmpty', { name: file.name })
+        i18n.global.t('agent.attachmentEmpty', { name: file.name }),
       )
       return true
     }
     const maxBytes = options.maxBytes?.(file) ?? MAX_ATTACHMENT_BYTES
     if (file.size <= maxBytes) return false
 
+    reportOversizedFile(file.name, maxBytes)
+    return true
+  }
+
+  function reportOversizedFile(name: string, maxBytes: number): void {
     options.onError?.(
       i18n.global.t('agent.attachmentTooLarge', {
-        name: file.name,
-        limit: formatSize(maxBytes)
-      })
+        name,
+        limit: formatSize(maxBytes),
+      }),
     )
-    return true
   }
 
   function uploadFailureCause(cause: unknown): string {
@@ -307,6 +364,11 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
+    if (
+      cause instanceof DOMException &&
+      (cause.name === 'NotReadableError' || cause.name === 'NotFoundError')
+    )
+      return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
   }
@@ -314,8 +376,8 @@ export function useAttachment(options: UseAttachmentOptions) {
   function reportTurnLimit(): void {
     options.onError?.(
       i18n.global.t('agent.attachmentCountExceeded', {
-        count: MAX_TURN_ATTACHMENTS
-      })
+        count: MAX_TURN_ATTACHMENTS,
+      }),
     )
   }
 
@@ -324,13 +386,15 @@ export function useAttachment(options: UseAttachmentOptions) {
     file: { name: string; size?: number; type?: string },
     errorType: string,
     cause: unknown,
-    notify = true
+    notify = true,
   ) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
+      const unreadable = failureCause === 'file_unreadable'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
+        ...(unreadable && { level: 'warning' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
           failure_kind: 'caught_unexpected',
@@ -342,50 +406,72 @@ export function useAttachment(options: UseAttachmentOptions) {
           feature_flag_state: 'enabled',
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
+          ...(failureCause === 'unknown' && {
+            upload_error_name: uploadErrorName(cause),
+          }),
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
           ...definedTags({
             upload_error_code: uploadErrorCode(cause),
-            upload_error_detail: uploadErrorDetail(cause, file.name)
-          })
-        }
+            upload_error_detail: uploadErrorDetail(cause, file.name),
+          }),
+        },
       })
       if (notify)
         options.onError?.(
-          i18n.global.t('agent.attachmentUploadFailed', { name: file.name })
+          i18n.global.t(
+            unreadable
+              ? 'agent.attachmentUnreadable'
+              : 'agent.attachmentUploadFailed',
+            { name: file.name },
+          ),
         )
       options.remove(id)
       return undefined
     }
   }
 
-  async function resolveUpload(id: string, file: File): Promise<UploadResult> {
-    const key = fileUploadKey(file)
-    const contentHash = contentHashFor(file)
-    if (uploaded.has(key)) {
-      const hash = await contentHash
-      const cachedResult = uploaded.get(key)?.get(hash)
-      if (cancelled.has(id)) throw new DOMException('Aborted', 'AbortError')
-      if (cachedResult) return cachedResult
-    }
-
-    const generation = uploadGeneration
+  function uploadAttempt(id: string, file: File): Promise<UploadResult> {
     const controller = new AbortController()
     const deadline = new AbortController()
     inFlight.set(id, controller)
-    const result = await withTimeout(
+    return withTimeout(
       () => options.upload(file, controller.signal),
       options.uploadTimeoutMs ?? uploadDeadlineMs(file),
-      { signal: deadline.signal }
+      { signal: deadline.signal },
     )
       .catch((error: unknown) => {
         if (error instanceof TimeoutError) controller.abort()
         throw error
       })
       .finally(() => deadline.abort())
+  }
+
+  async function resolveUpload(id: string, file: File): Promise<UploadResult> {
+    const key = fileUploadKey(file)
+    const contentHash = contentHashFor(file).catch(() => undefined)
+    if (uploaded.has(key)) {
+      const hash = await contentHash
+      const cachedResult =
+        hash === undefined ? undefined : uploaded.get(key)?.get(hash)
+      if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
+      if (cachedResult) return cachedResult
+    }
+
+    const generation = uploadGeneration
+    const result = await uploadAttempt(id, file).catch(
+      async (cause: unknown) => {
+        if (canceled.has(id) || !isTransientUploadFailure(cause))
+          return Promise.reject(cause)
+        await delay(UPLOAD_RETRY_DELAY_MS)
+        return canceled.has(id)
+          ? Promise.reject(cause)
+          : uploadAttempt(id, file)
+      },
+    )
     const hash = await contentHash
-    if (cancelled.has(id)) throw new DOMException('Aborted', 'AbortError')
-    if (generation === uploadGeneration) {
+    if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
+    if (hash !== undefined && generation === uploadGeneration) {
       const cachedResults = uploaded.get(key) ?? new Map<string, UploadResult>()
       cachedResults.set(hash, result)
       uploaded.set(key, cachedResults)
@@ -420,15 +506,15 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function validateStagedFile(
     id: string,
     file: File,
-    validate: NonNullable<UseAttachmentOptions['validate']>
+    validate: NonNullable<UseAttachmentOptions['validate']>,
   ): Promise<'ok' | 'cancelled' | 'failed'> {
     const valid = await validate(file)
-    if (cancelled.has(id)) return 'cancelled'
+    if (canceled.has(id)) return 'cancelled'
     if (valid) return 'ok'
     options.update(id, {
       name: file.name,
       uploading: false,
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     return 'failed'
   }
@@ -437,13 +523,13 @@ export function useAttachment(options: UseAttachmentOptions) {
     id: string,
     file: File,
     scope: string,
-    notify = true
+    notify = true,
   ): Promise<UploadFileResult> {
     const queue = queueFor(scope)
     if (queue.active === MAX_CONCURRENT_UPLOADS) await waitForUploadSlot(queue)
     else queue.active += 1
     try {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       if (options.validate) {
         const status = await validateStagedFile(id, file, options.validate)
         if (status !== 'ok') return status
@@ -452,24 +538,24 @@ export function useAttachment(options: UseAttachmentOptions) {
       options.update(id, {
         name: file.name,
         mediaKind,
-        ...localPreview(file, mediaKind)
+        ...localPreview(file, mediaKind),
       })
       const result = await resolveUpload(id, file)
       options.update(id, {
         ref: result.ref,
         ...uploadedPreview(mediaKind, result.url),
-        uploading: false
+        uploading: false,
       })
       void showStoredPreview(id, file, result.ref)
       return 'uploaded'
     } catch (cause) {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       failAttachment(
         id,
         file,
         'agent_attachment_upload_failed',
         cause,
-        notify
+        notify,
       )()
       return 'failed'
     } finally {
@@ -481,7 +567,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function showStoredPreview(
     id: string,
     file: File,
-    ref: string
+    ref: string,
   ): Promise<void> {
     if (!options.resolveStoredPreview) return
     const previewUrl = await options
@@ -498,7 +584,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       .map((item) => item.id)
     for (const derivedId of derived) {
       if (pending.has(derivedId)) {
-        cancelled.add(derivedId)
+        canceled.add(derivedId)
         inFlight.get(derivedId)?.abort()
       }
       options.remove(derivedId)
@@ -513,7 +599,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     deriving.value.delete(id)
     discardDerivedOf(id)
     if (!pending.has(id)) return
-    cancelled.add(id)
+    canceled.add(id)
     options.remove(id)
     inFlight.get(id)?.abort()
   }
@@ -523,7 +609,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       discardDerivedOf(id)
       options.remove(id)
       if (pending.has(id)) {
-        cancelled.add(id)
+        canceled.add(id)
         inFlight.get(id)?.abort()
       }
     }
@@ -534,7 +620,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadSourceFile(
     id: string,
     file: File,
-    scope: string
+    scope: string,
   ): Promise<UploadFileResult> {
     if (canCarryEmbeddedWorkflow(file)) deriving.value.add(id)
     const result = await uploadStagedFile(id, file, scope)
@@ -545,8 +631,8 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadDeferredFile(
     id: string,
     name: string,
-    resolve: (signal: AbortSignal) => Promise<File | undefined>,
-    scope: string
+    resolve: DeferredFileResolver,
+    scope: string,
   ): Promise<DeferredFileResult> {
     const controller = new AbortController()
     const deadline = new AbortController()
@@ -555,23 +641,28 @@ export function useAttachment(options: UseAttachmentOptions) {
       const file = await withTimeout(
         () => resolve(controller.signal),
         DEFERRED_FETCH_TIMEOUT_MS,
-        { signal: deadline.signal }
+        { signal: deadline.signal },
       )
         .catch((error: unknown) => {
           if (error instanceof TimeoutError) controller.abort()
           throw error
         })
         .finally(() => deadline.abort())
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       if (!file) {
         options.remove(id)
         return 'fetch_failed'
+      }
+      if ('exceedsLimit' in file) {
+        options.remove(id)
+        reportOversizedFile(name, file.exceedsLimit)
+        return 'failed'
       }
       if (!isAgentAttachable(file)) {
         options.update(id, {
           name: file.name,
           uploading: false,
-          validationError: 'unsupported-type'
+          validationError: 'unsupported-type',
         })
         return 'unsupported'
       }
@@ -586,13 +677,13 @@ export function useAttachment(options: UseAttachmentOptions) {
       }
       return result
     } catch (cause) {
-      if (cancelled.has(id)) return 'cancelled'
+      if (canceled.has(id)) return 'cancelled'
       failAttachment(
         id,
         { name },
         'agent_attachment_fetch_failed',
         cause,
-        false
+        false,
       )()
       return 'fetch_failed'
     } finally {
@@ -602,8 +693,8 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function addDeferredFile(
     name: string,
-    resolve: (signal: AbortSignal) => Promise<File | undefined>,
-    sourceKey?: string
+    resolve: DeferredFileResolver,
+    sourceKey?: string,
   ): Promise<DeferredFileResult> {
     const scope = currentDraftScope()
     const admission = admit(sourceKey)
@@ -621,7 +712,7 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   function addUnsupportedAsset(
     name: string,
-    sourceKey: string
+    sourceKey: string,
   ): Exclude<DeferredFileResult, UploadFileResult | 'fetch_failed'> {
     const admission = admit(sourceKey)
     if (admission !== 'admitted') {
@@ -643,7 +734,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (!supported)
       return {
         file,
-        outcome: stageUnsupported(file.name, sourceKey) ? 'staged' : 'duplicate'
+        outcome: stageUnsupported(file.name, sourceKey)
+          ? 'staged'
+          : 'duplicate',
       }
     const id = stage(file.name, sourceKey)
     return id ? { file, outcome: 'upload', id } : { file, outcome: 'duplicate' }
@@ -671,7 +764,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   function stageDerived(
     sourceId: string,
     name: string,
-    sourceKey: string
+    sourceKey: string,
   ): string | undefined {
     const id = `upload-${++stagedCount}:${name}`
     const next: ComposerAttachment = {
@@ -679,7 +772,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       name,
       ref: '',
       uploading: true,
-      sourceKey
+      sourceKey,
     }
     const ok = options.stageForSource
       ? options.stageForSource(sourceId, next)
@@ -691,10 +784,10 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function attachDerivedWorkflows(
     sources: readonly { id: string; file: File }[],
-    scope: string
+    scope: string,
   ): Promise<void> {
     const candidates = sources.filter(
-      ({ id }) => deriving.value.has(id) && hasOwnedSource(id)
+      ({ id }) => deriving.value.has(id) && hasOwnedSource(id),
     )
     const lifted: Array<{ id: string; file: File }> = []
     try {
@@ -732,7 +825,7 @@ export function useAttachment(options: UseAttachmentOptions) {
           'uploaded'
         )
           uploaded += 1
-      })
+      }),
     )
     if (uploaded > 0) options.onUploaded?.()
   }
@@ -741,7 +834,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     const scope = currentDraftScope()
     const staged = Array.from(files, stageFile)
     const duplicates = staged.flatMap(({ file, outcome }) =>
-      outcome === 'duplicate' ? [file.name] : []
+      outcome === 'duplicate' ? [file.name] : [],
     )
     if (duplicates.length) options.onDuplicate?.(duplicates)
     if (staged.some(({ outcome }) => outcome === 'too_many')) reportTurnLimit()
@@ -754,7 +847,7 @@ export function useAttachment(options: UseAttachmentOptions) {
           )
             return { id: item.id, file: item.file }
           return undefined
-        })
+        }),
       )
     ).flatMap((source) => (source ? [source] : []))
     if (sources.length) {
@@ -782,7 +875,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     cancelAllUploads,
     forgetUploads,
     derivingWorkflow: computed(() =>
-      Array.from(deriving.value).some(hasCurrentSource)
-    )
+      Array.from(deriving.value).some(hasCurrentSource),
+    ),
   }
 }

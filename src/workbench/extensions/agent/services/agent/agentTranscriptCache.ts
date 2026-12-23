@@ -17,7 +17,7 @@ export function createTranscriptCache() {
 
   function fetch(
     threadId: string,
-    load: () => Promise<AgentMessages>
+    load: () => Promise<AgentMessages>,
   ): TranscriptRead {
     const request: TranscriptFetch = { threadId, outdated: false }
     inFlight.add(request)
@@ -34,7 +34,7 @@ export function createTranscriptCache() {
       },
       () => {
         inFlight.delete(request)
-      }
+      },
     )
     return { answer, isOutdated: () => request.outdated }
   }
@@ -57,6 +57,6 @@ export function createTranscriptCache() {
     fetch,
     isFetching,
     touch,
-    touchAll
+    touchAll,
   }
 }

@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
 
 // PM-1401: dragging an asset out of the panel did nothing while the panel was
 // in list view, and worked in grid view. `MediaAssetCard` was the only thing
@@ -15,7 +14,7 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
     await comfyPage.assets.mockCloudAssets({
       assets: [AGENT_VIDEO_ASSET],
       total: 1,
-      has_more: false
+      has_more: false,
     })
 
     // Only the file's own id serves the MP4 that carries the embedded
@@ -30,22 +29,22 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
           contentType: 'application/json',
           body: JSON.stringify({
             code: 'ASSET_NOT_FOUND',
-            message: 'Asset not found'
-          })
-        })
+            message: 'Asset not found',
+          }),
+        }),
     )
     await comfyPage.page.route(
       new RegExp(`/api/assets/${AGENT_VIDEO_ASSET.id}/content(\\?.*)?$`),
       async (route) =>
         await route.fulfill({
           path: assetPath('workflowInMedia/workflow.mp4'),
-          contentType: 'video/mp4'
-        })
+          contentType: 'video/mp4',
+        }),
     )
   })
 
   test('dragging a list row carries the asset, as dragging a grid card does', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -61,7 +60,7 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
     // grid counterpart asserts the same thing in agentVideoAsset.spec.ts, so a
     // regression in either view mode shows up as the same failure.
     await row.dragTo(comfyPage.canvas, {
-      targetPosition: { x: 400, y: 100 }
+      targetPosition: { x: 400, y: 100 },
     })
 
     await expect

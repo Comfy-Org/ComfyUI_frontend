@@ -15,24 +15,24 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
   const { barCount = 18, minHeight = 4, maxHeight = 32 } = options
 
   const waveformBars = ref<WaveformBar[]>(
-    Array.from({ length: barCount }, () => ({ height: 16 }))
+    Array.from({ length: barCount }, () => ({ height: 16 })),
   )
   const audioContext = ref<AudioContext | null>(null)
-  const analyser = ref<AnalyserNode | null>(null)
+  const analyzer = ref<AnalyserNode | null>(null)
   const dataArray = ref<Uint8Array | null>(null)
   const animationId = ref<number | null>(null)
   const mediaElementSource = ref<MediaElementAudioSourceNode | null>(null)
 
   function initWaveform() {
     waveformBars.value = Array.from({ length: barCount }, () => ({
-      height: Math.random() * (maxHeight - minHeight) + minHeight
+      height: Math.random() * (maxHeight - minHeight) + minHeight,
     }))
   }
 
   function updateWaveform(isActive: Ref<boolean>) {
     if (!isActive.value) return
 
-    if (analyser.value && dataArray.value) {
+    if (analyzer.value && dataArray.value) {
       updateWaveformFromAudio()
     } else {
       updateWaveformRandom()
@@ -42,10 +42,10 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
   }
 
   function updateWaveformFromAudio() {
-    if (!analyser.value || !dataArray.value) return
+    if (!analyzer.value || !dataArray.value) return
 
-    analyser.value.getByteFrequencyData(
-      dataArray.value as Uint8Array<ArrayBuffer>
+    analyzer.value.getByteFrequencyData(
+      dataArray.value as Uint8Array<ArrayBuffer>,
     )
     const samplesPerBar = Math.floor(dataArray.value.length / barCount)
 
@@ -65,8 +65,8 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     waveformBars.value = waveformBars.value.map((bar) => ({
       height: Math.max(
         minHeight,
-        Math.min(maxHeight, bar.height + (Math.random() - 0.5) * 4)
-      )
+        Math.min(maxHeight, bar.height + (Math.random() - 0.5) * 4),
+      ),
     }))
   }
 
@@ -80,12 +80,12 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
 
   async function setupRecordingVisualization(stream: MediaStream) {
     audioContext.value = new window.AudioContext()
-    analyser.value = audioContext.value.createAnalyser()
+    analyzer.value = audioContext.value.createAnalyser()
     const source = audioContext.value.createMediaStreamSource(stream)
-    source.connect(analyser.value)
+    source.connect(analyzer.value)
 
-    analyser.value.fftSize = 256
-    dataArray.value = new Uint8Array(analyser.value.frequencyBinCount)
+    analyzer.value.fftSize = 256
+    dataArray.value = new Uint8Array(analyzer.value.frequencyBinCount)
   }
 
   async function setupPlaybackVisualization(audioElement: HTMLAudioElement) {
@@ -96,16 +96,16 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     mediaElementSource.value = null
 
     audioContext.value = new window.AudioContext()
-    analyser.value = audioContext.value.createAnalyser()
+    analyzer.value = audioContext.value.createAnalyser()
 
     mediaElementSource.value =
       audioContext.value.createMediaElementSource(audioElement)
 
-    mediaElementSource.value.connect(analyser.value)
-    analyser.value.connect(audioContext.value.destination)
+    mediaElementSource.value.connect(analyzer.value)
+    analyzer.value.connect(audioContext.value.destination)
 
-    analyser.value.fftSize = 256
-    dataArray.value = new Uint8Array(analyser.value.frequencyBinCount)
+    analyzer.value.fftSize = 256
+    dataArray.value = new Uint8Array(analyzer.value.frequencyBinCount)
 
     return true
   }
@@ -138,6 +138,6 @@ export function useAudioWaveform(options: AudioWaveformOptions = {}) {
     setupRecordingVisualization,
     setupPlaybackVisualization,
     stopWaveform,
-    dispose
+    dispose,
   }
 }

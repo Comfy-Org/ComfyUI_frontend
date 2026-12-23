@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import {
   consoleErrorExclusionsForPacks,
   customNodeStartupErrors,
@@ -8,9 +7,10 @@ import {
   unallowlistedErrors,
   unallowlistedConnectivityErrorsForPacks,
   unallowlistedGlobalExtensionErrorsForPacks,
-  unallowlistedErrorsForPacks
+  unallowlistedErrorsForPacks,
 } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import { loadAllManifestPackNames } from '@e2e/fixtures/customNode/manifest'
+import { describe, expect, it } from 'vitest'
 
 // unallowlistedErrors is the sole enforcement point of the curated load and
 // run console gates (pack startup/load and curated workflow execution): a degradation
@@ -25,12 +25,12 @@ describe('consoleErrorLedger', () => {
         'Failed to load resource: 404 [http://localhost:8188/extensions/core/clipspace.js]',
         'Failed to load resource: 404 [http://localhost:8188/extensions/Pack/widget.js]',
         "Error calling extension 'Pack.feature' method 'setup'",
-        "[vite:preloadError] {message: Unexpected token '}'} [http://localhost:8188/assets/main.js]"
-      ])
+        "[vite:preloadError] {message: Unexpected token '}'} [http://localhost:8188/assets/main.js]",
+      ]),
     ).toEqual([
       'Failed to load resource: 404 [http://localhost:8188/extensions/Pack/widget.js]',
       "Error calling extension 'Pack.feature' method 'setup'",
-      "[vite:preloadError] {message: Unexpected token '}'} [http://localhost:8188/assets/main.js]"
+      "[vite:preloadError] {message: Unexpected token '}'} [http://localhost:8188/assets/main.js]",
     ])
   })
 
@@ -40,30 +40,30 @@ describe('consoleErrorLedger', () => {
     const otherCause =
       "[Reported error]: error_loading_extension /extensions/WhatDreamsCost-ComfyUI/js/ltx_director_guide.js: The requested module '/scripts/app.js' does not provide an export named 'app'"
     expect(
-      staleRequiredStartupErrorRulesForPacks(['WhatDreamsCost-ComfyUI'], [])
+      staleRequiredStartupErrorRulesForPacks(['WhatDreamsCost-ComfyUI'], []),
     ).toEqual(['WhatDreamsCost-ComfyUI/ltx-director-guide-syntax'])
     expect(
       staleRequiredStartupErrorRulesForPacks(
         ['WhatDreamsCost-ComfyUI'],
-        [error]
-      )
+        [error],
+      ),
     ).toEqual([])
     expect(
       unallowlistedGlobalExtensionErrorsForPacks(
         ['WhatDreamsCost-ComfyUI'],
-        [error, otherCause, 'different failure']
-      )
+        [error, otherCause, 'different failure'],
+      ),
     ).toEqual([otherCause, 'different failure'])
   })
 
   it('reports every console acceptance with unique removal metadata', () => {
     const exclusions = consoleErrorExclusionsForPacks([
       ...new Map(
-        loadAllManifestPackNames().map((pack) => [pack.toLowerCase(), pack])
-      ).values()
+        loadAllManifestPackNames().map((pack) => [pack.toLowerCase(), pack]),
+      ).values(),
     ])
     expect(new Set(exclusions.map(({ label }) => label)).size).toBe(
-      exclusions.length
+      exclusions.length,
     )
     expect(exclusions.every(({ reason }) => reason.length > 0)).toBe(true)
     expect(exclusions.every(({ restore }) => restore.length > 0)).toBe(true)
@@ -73,30 +73,30 @@ describe('consoleErrorLedger', () => {
           label: 'WhatDreamsCost-ComfyUI console ltx-director-guide-syntax',
           mode: 'expected-failure',
           scope: 'startup and pack operations',
-          tier: 'S8'
+          tier: 'S8',
         }),
         expect.objectContaining({
           label:
             'WhatDreamsCost-ComfyUI console whatdreams-set-value-probe-preview',
           mode: 'conditional-console',
           scope: 'startup and pack operations',
-          tier: 'S8'
+          tier: 'S8',
         }),
         expect.objectContaining({
           label:
             'ComfyUI-LTXVideo connectivity console ltx-sparse-track-null-image-size',
           mode: 'expected-failure',
           scope: 'S4 connectivity sweep',
-          tier: 'S8'
+          tier: 'S8',
         }),
         expect.objectContaining({
           label:
             'ComfyUI-KJNodes connectivity console kj-points-empty-bbox-json',
           mode: 'conditional-console',
           scope: 'S4 connectivity sweep',
-          tier: 'S8'
-        })
-      ])
+          tier: 'S8',
+        }),
+      ]),
     )
   })
 
@@ -105,10 +105,10 @@ describe('consoleErrorLedger', () => {
       'Failed to load resource: the server responded with a status of 404 () http://host/000_custom_node_probe.png',
       'Failed to load resource: the server responded with a status of 404 () http://host/000_custom_node_probe.wav',
       'Failed to load resource: the server responded with a status of 404 () http://host/001_custom_node_probe.wav',
-      'TypeError: something real broke'
+      'TypeError: something real broke',
     ]
     expect(unallowlistedErrors('ComfyUI-Impact-Pack', errors)).toEqual([
-      'TypeError: something real broke'
+      'TypeError: something real broke',
     ])
   })
 
@@ -121,10 +121,10 @@ describe('consoleErrorLedger', () => {
   it('matches the pack key case-insensitively', () => {
     const errors = [
       'Failed to load resource: the server responded with a status of 404 () http://host/example.png',
-      'TypeError: something real broke'
+      'TypeError: something real broke',
     ]
     expect(unallowlistedErrors('comfyui-impact-pack', errors)).toEqual([
-      'TypeError: something real broke'
+      'TypeError: something real broke',
     ])
   })
 
@@ -133,7 +133,7 @@ describe('consoleErrorLedger', () => {
     // pack, nothing may be filtered.
     const errors = [
       'Failed to load resource: the server responded with a status of 404 () http://host/example.png',
-      'boom'
+      'boom',
     ]
     expect(unallowlistedErrors('Some-Future-Pack', errors)).toEqual(errors)
   })
@@ -142,16 +142,16 @@ describe('consoleErrorLedger', () => {
     const cases = [
       [
         'ComfyUI-UltraShape1',
-        'Failed to load resource: 404 [http://localhost:8188/api/view?type=input&filename=%28upload+a+mesh+file%29&subfolder=&rand=0.5]'
+        'Failed to load resource: 404 [http://localhost:8188/api/view?type=input&filename=%28upload+a+mesh+file%29&subfolder=&rand=0.5]',
       ],
       [
         'WhatDreamsCost-ComfyUI',
-        'Failed to load resource: 404 [http://localhost:8188/api/view?filename=_cn&type=input]'
+        'Failed to load resource: 404 [http://localhost:8188/api/view?filename=_cn&type=input]',
       ],
       [
         'comfyui-impact-pack',
-        'Failed to load resource: 404 [http://localhost:8188/beach.jpg]'
-      ]
+        'Failed to load resource: 404 [http://localhost:8188/beach.jpg]',
+      ],
     ] as const
     for (const [pack, error] of cases) {
       expect(unallowlistedErrors(pack, [error])).toEqual([])
@@ -164,13 +164,13 @@ describe('consoleErrorLedger', () => {
       'Error: File not found [http://localhost:8188/extensions/comfyui-itools/makadi/SmartPaintArea.js]'
     expect(unallowlistedErrors('comfyui-itools', [paintFileLog])).toEqual([])
     expect(unallowlistedErrors('Some-Future-Pack', [paintFileLog])).toEqual([
-      paintFileLog
+      paintFileLog,
     ])
     expect(
       unallowlistedGlobalExtensionErrorsForPacks(
         ['comfyui-itools'],
-        [paintFileLog]
-      )
+        [paintFileLog],
+      ),
     ).toEqual([])
   })
 
@@ -178,18 +178,18 @@ describe('consoleErrorLedger', () => {
     // Both observed editor_base subclasses match the mechanism pattern.
     const kjErrors = [
       "Error creating SplineEditor: TypeError: Cannot read properties of null (reading 'replaceChild')",
-      "Error creating PointsEditor: TypeError: Cannot read properties of null (reading 'replaceChild')"
+      "Error creating PointsEditor: TypeError: Cannot read properties of null (reading 'replaceChild')",
     ]
     // Owning pack in scope: ledgered. Absent: the error surfaces, so a pack
     // outside the sweep corpus can never vouch for an error.
     expect(
       unallowlistedErrorsForPacks(
         ['ComfyUI-Impact-Pack', 'ComfyUI-KJNodes'],
-        [...kjErrors, 'boom']
-      )
+        [...kjErrors, 'boom'],
+      ),
     ).toEqual(['boom'])
     expect(
-      unallowlistedErrorsForPacks(['ComfyUI-Impact-Pack'], kjErrors)
+      unallowlistedErrorsForPacks(['ComfyUI-Impact-Pack'], kjErrors),
     ).toEqual(kjErrors)
   })
 
@@ -203,20 +203,20 @@ describe('consoleErrorLedger', () => {
     expect(
       unallowlistedConnectivityErrorsForPacks(
         ['ComfyUI-KJNodes', 'ComfyUI-VideoHelperSuite'],
-        [points, vhs, spline]
-      )
+        [points, vhs, spline],
+      ),
     ).toEqual([spline])
     expect(
       staleRequiredConnectivityErrorRulesForPacks(
         ['ComfyUI-KJNodes', 'ComfyUI-VideoHelperSuite'],
-        [points, vhs]
-      )
+        [points, vhs],
+      ),
     ).toEqual([])
     expect(
       staleRequiredConnectivityErrorRulesForPacks(
         ['ComfyUI-KJNodes', 'ComfyUI-VideoHelperSuite'],
-        []
-      )
+        [],
+      ),
     ).toEqual([])
     expect(consoleErrorExclusionsForPacks(['ComfyUI-KJNodes'])).toEqual(
       expect.arrayContaining([
@@ -225,9 +225,9 @@ describe('consoleErrorLedger', () => {
             'ComfyUI-KJNodes connectivity console kj-points-empty-bbox-json',
           mode: 'conditional-console',
           scope: 'S4 connectivity sweep',
-          tier: 'S8'
-        })
-      ])
+          tier: 'S8',
+        }),
+      ]),
     )
   })
 
@@ -236,16 +236,16 @@ describe('consoleErrorLedger', () => {
       "Uncaught page error: TypeError: Cannot read properties of null (reading 'imgH')\n" +
       '    at widget.computeSize (http://localhost:8188/extensions/ComfyUI-LTXVideo/js/sparse_track_editor.js:224:29)'
     expect(
-      unallowlistedConnectivityErrorsForPacks(['ComfyUI-LTXVideo'], [ltx])
+      unallowlistedConnectivityErrorsForPacks(['ComfyUI-LTXVideo'], [ltx]),
     ).toEqual([])
     expect(
-      unallowlistedConnectivityErrorsForPacks(['Some-Future-Pack'], [ltx])
+      unallowlistedConnectivityErrorsForPacks(['Some-Future-Pack'], [ltx]),
     ).toEqual([ltx])
     expect(
-      staleRequiredConnectivityErrorRulesForPacks(['ComfyUI-LTXVideo'], [ltx])
+      staleRequiredConnectivityErrorRulesForPacks(['ComfyUI-LTXVideo'], [ltx]),
     ).toEqual([])
     expect(
-      staleRequiredConnectivityErrorRulesForPacks(['ComfyUI-LTXVideo'], [])
+      staleRequiredConnectivityErrorRulesForPacks(['ComfyUI-LTXVideo'], []),
     ).toEqual(['ltx-sparse-track-null-image-size'])
   })
 
@@ -256,14 +256,14 @@ describe('consoleErrorLedger', () => {
     expect(
       unallowlistedConnectivityErrorsForPacks(
         ['comfyui-videohelpersuite'],
-        [vhs]
-      )
+        [vhs],
+      ),
     ).toEqual([])
     expect(
       staleRequiredConnectivityErrorRulesForPacks(
         ['comfyui-videohelpersuite'],
-        [vhs]
-      )
+        [vhs],
+      ),
     ).toEqual([])
   })
 
@@ -273,20 +273,20 @@ describe('consoleErrorLedger', () => {
     expect(
       unallowlistedConnectivityErrorsForPacks(
         ['ComfyUI-Custom-Scripts'],
-        [pysssss404]
-      )
+        [pysssss404],
+      ),
     ).toEqual([])
     expect(
       staleRequiredConnectivityErrorRulesForPacks(
         ['ComfyUI-Custom-Scripts'],
-        []
-      )
+        [],
+      ),
     ).toEqual([])
     expect(
       staleRequiredConnectivityErrorRulesForPacks(
         ['ComfyUI-Custom-Scripts'],
-        [pysssss404]
-      )
+        [pysssss404],
+      ),
     ).toEqual([])
     expect(
       unallowlistedConnectivityErrorsForPacks(
@@ -294,15 +294,15 @@ describe('consoleErrorLedger', () => {
         [
           pysssss404.replace('404', '500'),
           pysssss404.replace('localhost:8188', 'localhost:4040'),
-          pysssss404.replace('loras%2FNone', 'loras%2FOther')
-        ]
-      )
+          pysssss404.replace('loras%2FNone', 'loras%2FOther'),
+        ],
+      ),
     ).toHaveLength(3)
     expect(
       unallowlistedConnectivityErrorsForPacks(
         ['ComfyUI-VideoHelperSuite'],
-        [pysssss404]
-      )
+        [pysssss404],
+      ),
     ).toEqual([pysssss404])
   })
 })
@@ -316,22 +316,22 @@ describe('isForeignExecutionNoise', () => {
     expect(isForeignExecutionNoise('Prompt execution failed')).toBe(true)
     expect(
       isForeignExecutionNoise(
-        'Failed to load resource: the server responded with a status of 400 (Bad Request) http://127.0.0.1:8288/api/prompt'
-      )
+        'Failed to load resource: the server responded with a status of 400 (Bad Request) http://127.0.0.1:8288/api/prompt',
+      ),
     ).toBe(true)
   })
 
   it('does not match render or unrelated resource errors a tier must catch', () => {
     expect(
-      isForeignExecutionNoise('TypeError: cannot read x of undefined')
+      isForeignExecutionNoise('TypeError: cannot read x of undefined'),
     ).toBe(false)
     expect(
       isForeignExecutionNoise(
-        'Failed to load resource: 404 http://127.0.0.1:8288/api/view?filename=x.png'
-      )
+        'Failed to load resource: 404 http://127.0.0.1:8288/api/view?filename=x.png',
+      ),
     ).toBe(false)
     expect(
-      isForeignExecutionNoise('Uncaught page error: something rendered wrong')
+      isForeignExecutionNoise('Uncaught page error: something rendered wrong'),
     ).toBe(false)
   })
 })

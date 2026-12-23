@@ -16,7 +16,7 @@ describe('loopbackHost utils', () => {
       ['APP.LOCALHOST', 'app.localhost'], // lowercases
       ['example.com.', 'example.com'], // trims trailing dot
       ['[2001:db8::1]:8443', '2001:db8::1'], // IPv6 with brackets+port
-      ['2001:db8::1', '2001:db8::1'] // plain IPv6 stays
+      ['2001:db8::1', '2001:db8::1'], // plain IPv6 stays
     ])('normalizeHost(%o) -> %o', ([input, expected]) => {
       expect(normalizeHost(input)).toBe(expected)
     })
@@ -45,7 +45,7 @@ describe('loopbackHost utils', () => {
       '::',
       '[::]',
       '::ffff:127.0.0.1',
-      '[::ffff:7f00:1]'
+      '[::ffff:7f00:1]',
     ])('treats %o as this machine', (input) => {
       expect(isLoopbackHost(input)).toBe(true)
     })
@@ -61,7 +61,7 @@ describe('loopbackHost utils', () => {
       '2001:db8::1',
       '::ffff:10.0.0.1',
       '[::ffff:a00:5]',
-      'cloud.comfy.org'
+      'cloud.comfy.org',
     ])('does NOT treat %o as this machine', (input) => {
       expect(isLoopbackHost(input)).toBe(false)
     })

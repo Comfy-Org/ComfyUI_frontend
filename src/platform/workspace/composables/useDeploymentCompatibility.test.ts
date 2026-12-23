@@ -1,3 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
@@ -6,19 +9,16 @@ import type { EffectScope } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   DeploymentCompatibility,
-  WorkspaceDeployment
+  WorkspaceDeployment,
 } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentPickState } from '@/platform/workspace/deploymentPickState'
@@ -30,7 +30,7 @@ import { graphToPrompt } from '@/utils/executionUtil'
 import {
   CHECKING_BACKSTOP_MS,
   useDeploymentCompatibility,
-  workflowNodeTypes
+  workflowNodeTypes,
 } from './useDeploymentCompatibility'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -38,7 +38,7 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 
 const hoisted = vi.hoisted(() => ({
   rootGraph: undefined as unknown,
-  rootGraphReads: 0
+  rootGraphReads: 0,
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -49,8 +49,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     },
     get isGraphReady() {
       return hoisted.rootGraph !== undefined
-    }
-  }
+    },
+  },
 }))
 
 vi.mock<unknown>(import('@/scripts/api'), () => {
@@ -59,7 +59,7 @@ vi.mock<unknown>(import('@/scripts/api'), () => {
     api: target,
     __dispatchGraphChanged: () => {
       target.dispatchEvent(new CustomEvent('graphChanged'))
-    }
+    },
   }
 })
 
@@ -82,7 +82,7 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
       const subgraph = createTestSubgraph({ rootGraph: root })
       addNodes(subgraph, root, fake.subgraphNodes)
       const instance = createTestSubgraphNode(subgraph, {
-        parentGraph: target
+        parentGraph: target,
       })
       instance.mode = fake.mode ?? LGraphEventMode.ALWAYS
       target.add(instance)
@@ -94,7 +94,7 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
     node.isVirtualNode = fake.isVirtualNode
     if (fake.serializedType) {
       node.last_serialization = fromPartial<ISerialisedNode>({
-        type: fake.serializedType
+        type: fake.serializedType,
       })
     }
     target.add(node)
@@ -113,7 +113,7 @@ function deployment(id: string): WorkspaceDeployment {
     release_id: `r-${id}`,
     status: 'ready',
     can_start: false,
-    created_at: '2026-10-01T00:00:00Z'
+    created_at: '2026-10-01T00:00:00Z',
   }
 }
 
@@ -125,8 +125,9 @@ function ready(deployments: WorkspaceDeployment[]): DeploymentPickState {
     pickSource: null,
     defaultDeploymentId: null,
     gonePickedDeploymentId: null,
+    pickRequired: false,
     goneDefaultDeploymentId: null,
-    buildsVisible: true
+    buildsVisible: true,
   }
 }
 
@@ -136,11 +137,11 @@ const answer: DeploymentCompatibility = {
     {
       deployment_id: 'dep-plain',
       missing_node_types: ['Power Lora Loader (rgthree)'],
-      unknown: false
+      unknown: false,
     },
-    { deployment_id: 'dep-building', missing_node_types: [], unknown: true }
+    { deployment_id: 'dep-building', missing_node_types: [], unknown: true },
   ],
-  cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] }
+  cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] },
 }
 
 const NODE_TYPES = ['KSampler', 'Power Lora Loader (rgthree)']
@@ -170,17 +171,17 @@ describe('workflowNodeTypes', () => {
           type: 'subgraph',
           subgraphNodes: [
             { type: 'Power Lora Loader (rgthree)' },
-            { type: 'CLIP' }
-          ]
-        }
-      )
+            { type: 'CLIP' },
+          ],
+        },
+      ),
     )
 
     expect(types).toEqual([
       'CLIP',
       'KSampler',
       'MissingPack',
-      'Power Lora Loader (rgthree)'
+      'Power Lora Loader (rgthree)',
     ])
   })
 
@@ -195,11 +196,11 @@ describe('workflowNodeTypes', () => {
             mode: LGraphEventMode.NEVER,
             subgraphNodes: [
               { type: 'Power Lora Loader (rgthree)' },
-              { type: 'subgraph', subgraphNodes: [{ type: 'CLIP' }] }
-            ]
-          }
+              { type: 'subgraph', subgraphNodes: [{ type: 'CLIP' }] },
+            ],
+          },
         ),
-      expected: ['KSampler']
+      expected: ['KSampler'],
     },
     {
       name: 'a bypassed subgraph instance at the root',
@@ -209,10 +210,10 @@ describe('workflowNodeTypes', () => {
           {
             type: 'subgraph',
             mode: LGraphEventMode.BYPASS,
-            subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }]
-          }
+            subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }],
+          },
         ),
-      expected: ['KSampler']
+      expected: ['KSampler'],
     },
     {
       name: 'a muted subgraph instance inside a live one',
@@ -224,11 +225,11 @@ describe('workflowNodeTypes', () => {
             {
               type: 'subgraph',
               mode: LGraphEventMode.NEVER,
-              subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }]
-            }
-          ]
+              subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }],
+            },
+          ],
         }),
-      expected: ['KSampler', 'Power Lora Loader (rgthree)']
+      expected: ['KSampler', 'Power Lora Loader (rgthree)'],
     },
     {
       name: 'a bypassed subgraph instance inside a live one',
@@ -240,11 +241,11 @@ describe('workflowNodeTypes', () => {
             {
               type: 'subgraph',
               mode: LGraphEventMode.BYPASS,
-              subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }]
-            }
-          ]
+              subgraphNodes: [{ type: 'Power Lora Loader (rgthree)' }],
+            },
+          ],
         }),
-      expected: ['KSampler', 'Power Lora Loader (rgthree)']
+      expected: ['KSampler', 'Power Lora Loader (rgthree)'],
     },
     {
       name: 'muted and bypassed nodes at the root',
@@ -252,9 +253,9 @@ describe('workflowNodeTypes', () => {
         graph(
           { type: 'KSampler' },
           { type: 'Power Lora Loader (rgthree)', mode: LGraphEventMode.NEVER },
-          { type: 'CLIP', mode: LGraphEventMode.BYPASS }
+          { type: 'CLIP', mode: LGraphEventMode.BYPASS },
         ),
-      expected: ['KSampler']
+      expected: ['KSampler'],
     },
     {
       name: 'muted and bypassed nodes inside a subgraph',
@@ -265,12 +266,12 @@ describe('workflowNodeTypes', () => {
             { type: 'KSampler' },
             {
               type: 'Power Lora Loader (rgthree)',
-              mode: LGraphEventMode.NEVER
+              mode: LGraphEventMode.NEVER,
             },
-            { type: 'CLIP', mode: LGraphEventMode.BYPASS }
-          ]
+            { type: 'CLIP', mode: LGraphEventMode.BYPASS },
+          ],
         }),
-      expected: ['KSampler']
+      expected: ['KSampler'],
     },
     {
       name: 'one subgraph used by a muted and a live instance',
@@ -284,22 +285,22 @@ describe('workflowNodeTypes', () => {
         root.add(createTestSubgraphNode(subgraph, { parentGraph: root }))
         return root
       },
-      expected: ['CLIP', 'KSampler']
+      expected: ['CLIP', 'KSampler'],
     },
     {
       name: 'a node whose backend class differs from its registry type',
       build: () =>
         graph(
           { type: 'KSampler' },
-          { type: 'registry/CustomLoader', comfyClass: 'CustomLoader' }
+          { type: 'registry/CustomLoader', comfyClass: 'CustomLoader' },
         ),
-      expected: ['CustomLoader', 'KSampler']
-    }
+      expected: ['CustomLoader', 'KSampler'],
+    },
   ])('lists what the prompt sends for $name', async ({ build, expected }) => {
     const root = build()
     const { output } = await graphToPrompt(root)
     const sent = [
-      ...new Set(Object.values(output).map((node) => node.class_type))
+      ...new Set(Object.values(output).map((node) => node.class_type)),
     ].sort()
 
     expect(sent).toEqual(expected)
@@ -317,10 +318,10 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = ready([
       deployment('dep-rgthree'),
       deployment('dep-plain'),
-      deployment('dep-building')
+      deployment('dep-building'),
     ])
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue(
-      answer
+      answer,
     )
   })
 
@@ -331,22 +332,22 @@ describe('useDeploymentCompatibility', () => {
   it('asks once with the workflow node types and marks each deployment and Comfy Cloud', async () => {
     const { markFor } = setup()
     await vi.waitFor(() =>
-      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' })
+      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' }),
     )
 
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledWith(
       'ws-1',
-      ['KSampler', 'Power Lora Loader (rgthree)']
+      ['KSampler', 'Power Lora Loader (rgthree)'],
     )
     expect(markFor('dep-plain')).toEqual({
       kind: 'missing',
-      nodeTypes: ['Power Lora Loader (rgthree)']
+      nodeTypes: ['Power Lora Loader (rgthree)'],
     })
     expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
     expect(markFor(null)).toEqual({
       kind: 'missing',
-      nodeTypes: ['Power Lora Loader (rgthree)']
+      nodeTypes: ['Power Lora Loader (rgthree)'],
     })
     expect(markFor('dep-not-in-answer')).toBeNull()
   })
@@ -355,23 +356,23 @@ describe('useDeploymentCompatibility', () => {
     {
       when: 'the switcher is hidden',
       state: { phase: 'hidden' } satisfies DeploymentPickState,
-      rootGraph: rgthreeWorkflow
+      rootGraph: rgthreeWorkflow,
     },
     {
       when: 'the workspace has no deployments',
       state: ready([]),
-      rootGraph: rgthreeWorkflow
+      rootGraph: rgthreeWorkflow,
     },
     {
       when: 'the workflow is empty',
       state: ready([deployment('dep-rgthree')]),
-      rootGraph: () => graph()
+      rootGraph: () => graph(),
     },
     {
       when: 'the graph is not ready',
       state: ready([deployment('dep-rgthree')]),
-      rootGraph: () => undefined
-    }
+      rootGraph: () => undefined,
+    },
   ])('sends nothing and marks nothing when $when', async (scenario) => {
     useDeploymentPickStore().state = scenario.state
     hoisted.rootGraph = scenario.rootGraph()
@@ -397,7 +398,7 @@ describe('useDeploymentCompatibility', () => {
 
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledWith(
       'ws-1',
-      ['KSampler', 'Power Lora Loader (rgthree)']
+      ['KSampler', 'Power Lora Loader (rgthree)'],
     )
   })
 
@@ -423,8 +424,8 @@ describe('useDeploymentCompatibility', () => {
       expect.objectContaining({ message: '404' }),
       expect.objectContaining({
         surface: 'workspace',
-        errorType: 'deployment_compatibility_check_failure'
-      })
+        errorType: 'deployment_compatibility_check_failure',
+      }),
     )
     expect(markFor('dep-rgthree')).toBeNull()
     expect(markFor(null)).toBeNull()
@@ -438,7 +439,7 @@ describe('useDeploymentCompatibility', () => {
     hoisted.rootGraph = graph(
       { type: 'Power Lora Loader (rgthree)' },
       { type: 'KSampler' },
-      { type: 'KSampler' }
+      { type: 'KSampler' },
     )
     __dispatchGraphChanged()
     await vi.advanceTimersByTimeAsync(200)
@@ -466,37 +467,37 @@ describe('useDeploymentCompatibility', () => {
     await vi.waitFor(() =>
       expect(markFor('dep-plain')).toEqual({
         kind: 'missing',
-        nodeTypes: ['Power Lora Loader (rgthree)']
-      })
+        nodeTypes: ['Power Lora Loader (rgthree)'],
+      }),
     )
 
     let answerCoreOnly!: (value: DeploymentCompatibility) => void
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
       new Promise((resolve) => {
         answerCoreOnly = resolve
-      })
+      }),
     )
     hoisted.rootGraph = graph({ type: 'KSampler' })
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      path: 'workflows/core-only.json'
+      path: 'workflows/core-only.json',
     })
     await nextTick()
 
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenLastCalledWith(
       'ws-1',
-      ['KSampler']
+      ['KSampler'],
     )
     expect(markFor('dep-plain')).toBeNull()
 
     answerCoreOnly({
       deployments: [
-        { deployment_id: 'dep-plain', missing_node_types: [], unknown: false }
+        { deployment_id: 'dep-plain', missing_node_types: [], unknown: false },
       ],
-      cloud: { missing_node_types: [] }
+      cloud: { missing_node_types: [] },
     })
 
     await vi.waitFor(() =>
-      expect(markFor('dep-plain')).toEqual({ kind: 'runs' })
+      expect(markFor('dep-plain')).toEqual({ kind: 'runs' }),
     )
     expect(markFor(null)).toEqual({ kind: 'runs' })
   })
@@ -504,18 +505,18 @@ describe('useDeploymentCompatibility', () => {
   it.for([
     {
       change: 'moves to a new Release',
-      moved: { ...deployment('dep-building'), release_id: 'r-new' }
+      moved: { ...deployment('dep-building'), release_id: 'r-new' },
     },
     {
       change: 'stops',
-      moved: { ...deployment('dep-building'), status: 'stopped' }
-    }
+      moved: { ...deployment('dep-building'), status: 'stopped' },
+    },
   ] satisfies { change: string; moved: WorkspaceDeployment }[])(
     'asks again and shows the new answer when a deployment $change',
     async ({ moved }) => {
       const { markFor } = setup()
       await vi.waitFor(() =>
-        expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+        expect(markFor('dep-building')).toEqual({ kind: 'unknown' }),
       )
 
       vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
@@ -524,21 +525,21 @@ describe('useDeploymentCompatibility', () => {
           {
             deployment_id: 'dep-building',
             missing_node_types: [],
-            unknown: false
-          }
-        ]
+            unknown: false,
+          },
+        ],
       })
       useDeploymentPickStore().state = ready([
         deployment('dep-rgthree'),
         deployment('dep-plain'),
-        moved
+        moved,
       ])
 
       await vi.waitFor(() =>
-        expect(markFor('dep-building')).toEqual({ kind: 'runs' })
+        expect(markFor('dep-building')).toEqual({ kind: 'runs' }),
       )
       expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('asks again after a pause while a deployment cannot be checked, and marks it once it answers', async () => {
@@ -553,19 +554,19 @@ describe('useDeploymentCompatibility', () => {
         {
           deployment_id: 'dep-rgthree',
           missing_node_types: [],
-          unknown: false
+          unknown: false,
         },
         {
           deployment_id: 'dep-plain',
           missing_node_types: ['Power Lora Loader (rgthree)'],
-          unknown: false
+          unknown: false,
         },
         {
           deployment_id: 'dep-building',
           missing_node_types: [],
-          unknown: false
-        }
-      ]
+          unknown: false,
+        },
+      ],
     })
     await vi.advanceTimersByTimeAsync(4_999)
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
@@ -607,8 +608,8 @@ describe('useDeploymentCompatibility', () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
       ...answer,
       deployments: answer.deployments.filter(
-        ({ deployment_id }) => deployment_id !== 'dep-building'
-      )
+        ({ deployment_id }) => deployment_id !== 'dep-building',
+      ),
     })
     const { isChecking } = setup()
     expect(isChecking.value).toBe(true)
@@ -619,7 +620,7 @@ describe('useDeploymentCompatibility', () => {
   it('keeps checking while a failed check has a retry left, and stops once the last one fails', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValue(
-      new Error('503')
+      new Error('503'),
     )
     const { isChecking } = setup()
 
@@ -634,7 +635,7 @@ describe('useDeploymentCompatibility', () => {
   it('could not check, with a retry pending, from the first failure until a retry answers', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
-      new Error('500')
+      new Error('500'),
     )
     const { failedCheckNodeTypes, retryPending } = setup()
     expect(failedCheckNodeTypes.value).toBeNull()
@@ -651,7 +652,7 @@ describe('useDeploymentCompatibility', () => {
   it('has no retry pending once every retry of a failed check has failed', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValue(
-      new Error('500')
+      new Error('500'),
     )
     const { failedCheckNodeTypes, retryPending } = setup()
 
@@ -663,7 +664,7 @@ describe('useDeploymentCompatibility', () => {
   it('could not check once a check runs past the backstop without an answer', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const { failedCheckNodeTypes, retryPending } = setup()
 
@@ -681,7 +682,7 @@ describe('useDeploymentCompatibility', () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
       new Promise((_resolve, rejectCheck) => {
         reject = rejectCheck
-      })
+      }),
     )
     const { retryPending, isChecking } = setup()
     await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS)
@@ -700,7 +701,7 @@ describe('useDeploymentCompatibility', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
-      new Error('500')
+      new Error('500'),
     )
     await vi.advanceTimersByTimeAsync(5_000)
     expect(failedCheckNodeTypes.value).toBeNull()
@@ -712,7 +713,7 @@ describe('useDeploymentCompatibility', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
-      new Error('503')
+      new Error('503'),
     )
     await vi.advanceTimersByTimeAsync(5_000)
     expect(isChecking.value).toBe(false)
@@ -721,7 +722,7 @@ describe('useDeploymentCompatibility', () => {
   it('stops checking once a check runs past the backstop without an answer', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const { isChecking } = setup()
 
@@ -735,13 +736,13 @@ describe('useDeploymentCompatibility', () => {
   it('is checking again when the same workflow is asked about after its switch turns back on', async () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValueOnce({
       ...answer,
-      deployments: []
+      deployments: [],
     })
     const { isChecking } = setup()
     await vi.waitFor(() => expect(isChecking.value).toBe(false))
 
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
       false
@@ -756,7 +757,7 @@ describe('useDeploymentCompatibility', () => {
   it('is checking again when another workflow opens', async () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
       ...answer,
-      deployments: []
+      deployments: [],
     })
     const { isChecking } = setup()
     await vi.waitFor(() => expect(isChecking.value).toBe(false))
@@ -773,7 +774,7 @@ describe('useDeploymentCompatibility', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
-      new Error('comfy-builder unavailable')
+      new Error('comfy-builder unavailable'),
     )
     await vi.advanceTimersByTimeAsync(5_000)
     expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
@@ -786,7 +787,7 @@ describe('useDeploymentCompatibility', () => {
   it('asks again after the first check fails', async () => {
     vi.useFakeTimers()
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
-      new Error('503')
+      new Error('503'),
     )
     const { markFor } = setup()
     await vi.advanceTimersByTimeAsync(0)
@@ -821,7 +822,7 @@ describe('useDeploymentCompatibility', () => {
 
   it.for([
     { when: 'a recheck is waiting', inFlight: false },
-    { when: 'a check is still in flight', inFlight: true }
+    { when: 'a check is still in flight', inFlight: true },
   ])(
     'asks nothing more once its scope ends while $when',
     async ({ inFlight }) => {
@@ -829,11 +830,11 @@ describe('useDeploymentCompatibility', () => {
       let answerFirst: (value: DeploymentCompatibility) => void = () => {}
       if (inFlight) {
         vi.mocked(
-          workspaceApi.checkDeploymentCompatibility
+          workspaceApi.checkDeploymentCompatibility,
         ).mockReturnValueOnce(
           new Promise((resolve) => {
             answerFirst = resolve
-          })
+          }),
         )
       }
       setup()
@@ -844,7 +845,7 @@ describe('useDeploymentCompatibility', () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000)
 
       expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('ignores an answer for node types the workflow no longer has', async () => {
@@ -859,10 +860,10 @@ describe('useDeploymentCompatibility', () => {
           {
             deployment_id: 'dep-plain',
             missing_node_types: [],
-            unknown: false
-          }
+            unknown: false,
+          },
         ],
-        cloud: { missing_node_types: [] }
+        cloud: { missing_node_types: [] },
       })
       .mockReturnValueOnce(firstAnswer)
     const { markFor } = setup()
@@ -888,18 +889,18 @@ describe('useDeploymentCompatibility', () => {
         })
         checks.push(check)
         return check
-      }
+      },
     )
     const { markFor } = setup()
 
     hoisted.rootGraph = graph({ type: 'KSampler' })
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      path: 'workflows/core-only.json'
+      path: 'workflows/core-only.json',
     })
     await nextTick()
     hoisted.rootGraph = rgthreeWorkflow()
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      path: 'workflows/rgthree.json'
+      path: 'workflows/rgthree.json',
     })
     await nextTick()
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(3)
@@ -910,9 +911,9 @@ describe('useDeploymentCompatibility', () => {
 
     answers[0]({
       deployments: [
-        { deployment_id: 'dep-rgthree', missing_node_types: [], unknown: true }
+        { deployment_id: 'dep-rgthree', missing_node_types: [], unknown: true },
       ],
-      cloud: { missing_node_types: [] }
+      cloud: { missing_node_types: [] },
     })
     await checks[0]
 
@@ -922,12 +923,12 @@ describe('useDeploymentCompatibility', () => {
   it('shows no old marks when a workflow comes back and its new check fails', async () => {
     const { markFor } = setup()
     await vi.waitFor(() =>
-      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' })
+      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' }),
     )
 
     hoisted.rootGraph = graph()
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      path: 'workflows/empty.json'
+      path: 'workflows/empty.json',
     })
     await nextTick()
     expect(markFor('dep-rgthree')).toBeNull()
@@ -937,11 +938,11 @@ describe('useDeploymentCompatibility', () => {
       fail = reject
     })
     vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
-      failure
+      failure,
     )
     hoisted.rootGraph = rgthreeWorkflow()
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-      path: 'workflows/rgthree.json'
+      path: 'workflows/rgthree.json',
     })
     await nextTick()
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
@@ -959,7 +960,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false,
     })
 
     setup()
@@ -967,11 +969,11 @@ describe('useDeploymentCompatibility', () => {
     await vi.waitFor(() =>
       expect(workspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
         startedDeploymentIds: [],
-        refusedDeploymentIds: []
-      })
+        refusedDeploymentIds: [],
+      }),
     )
     await vi.waitFor(() =>
-      expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
+      expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce(),
     )
   })
 
@@ -979,7 +981,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false,
     })
 
     const booting = useDeploymentPickStore().loadOnce()
@@ -987,7 +990,7 @@ describe('useDeploymentCompatibility', () => {
     await booting
 
     await vi.waitFor(() =>
-      expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
+      expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce(),
     )
     expect(workspaceApi.listDeployments).toHaveBeenCalledOnce()
   })
@@ -1011,7 +1014,7 @@ describe('useDeploymentCompatibility', () => {
   it('drops the marks when its switch turns off mid-session', async () => {
     const { markFor } = setup()
     await vi.waitFor(() =>
-      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' })
+      expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' }),
     )
 
     vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =

@@ -1,7 +1,7 @@
 import { findLast } from '@/utils/arrayUtil'
 import type {
   AgentMessages,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
@@ -73,7 +73,7 @@ function activeStreamingTurnIds(history: AgentMessages): Set<TurnId> {
 function matchStrictRowTurn(
   row: AgentMessages[number],
   localIds: ReadonlySet<TurnId>,
-  byClientId: ReadonlyMap<string, TurnId>
+  byClientId: ReadonlyMap<string, TurnId>,
 ): TurnId | undefined {
   if (row.role === 'assistant') {
     const rowId = toTurnId(row.id)
@@ -97,7 +97,7 @@ function matchStrictRowTurn(
 
 function collectStrictMappings(
   history: AgentMessages,
-  localTurns: readonly KnownTurnSnapshot[]
+  localTurns: readonly KnownTurnSnapshot[],
 ): {
   serverTurnToLocal: Map<string, TurnId>
   matchedLocalIds: Set<TurnId>
@@ -129,14 +129,14 @@ function collectStrictMappings(
   return {
     serverTurnToLocal,
     matchedLocalIds: new Set(localToServerTurn.keys()),
-    conflict: false
+    conflict: false,
   }
 }
 
 export function alignKnownChatHistory(
   history: AgentMessages,
   baseHistory: AgentMessages,
-  localTurns: readonly KnownTurnSnapshot[]
+  localTurns: readonly KnownTurnSnapshot[],
 ): KnownChatAlignment {
   if (localTurns.length === 0) {
     if (activeStreamingTurnIds(history).size > 0)
@@ -145,7 +145,7 @@ export function alignKnownChatHistory(
       status: 'aligned',
       history,
       settledServerTurns: settledAssistantTurnIds(history),
-      serverTurnToLocal: new Map()
+      serverTurnToLocal: new Map(),
     }
   }
 
@@ -172,7 +172,7 @@ export function alignKnownChatHistory(
         status:
           matchedLocalIds.size < localTurns.length
             ? 'ambiguous'
-            : 'unowned-streaming'
+            : 'unowned-streaming',
       }
   }
 
@@ -180,7 +180,7 @@ export function alignKnownChatHistory(
     const assistantTurns = new Set(
       aligned
         .filter((row) => row.role === 'assistant')
-        .map((row) => row.turn_id)
+        .map((row) => row.turn_id),
     )
     const hasAmbiguousUserOnlyTurn = aligned.some(
       (row) =>
@@ -188,7 +188,7 @@ export function alignKnownChatHistory(
         !localIds.has(toTurnId(row.turn_id)) &&
         !baseTurnIds.has(row.turn_id) &&
         !assistantTurns.has(row.turn_id) &&
-        rowClientMessageId(row) === undefined
+        rowClientMessageId(row) === undefined,
     )
     if (hasAmbiguousUserOnlyTurn) return { status: 'ambiguous' }
   }
@@ -197,13 +197,13 @@ export function alignKnownChatHistory(
     status: 'aligned',
     history: aligned,
     settledServerTurns: settledAssistantTurnIds(aligned),
-    serverTurnToLocal
+    serverTurnToLocal,
   }
 }
 
 export function pruneSettledLocalTurns(
   localTurns: readonly KnownTurnSnapshot[],
-  settledServerTurns: ReadonlySet<TurnId>
+  settledServerTurns: ReadonlySet<TurnId>,
 ): KnownTurnSnapshot[] {
   return localTurns.filter((turn) => !settledServerTurns.has(turn.turnId))
 }
@@ -211,6 +211,6 @@ export function pruneSettledLocalTurns(
 export function latestWorkflowIdOf(history: AgentMessages): string | undefined {
   return findLast(
     history,
-    (row) => row.role === 'assistant' && Boolean(row.workflow_id)
+    (row) => row.role === 'assistant' && Boolean(row.workflow_id),
   )?.workflow_id
 }

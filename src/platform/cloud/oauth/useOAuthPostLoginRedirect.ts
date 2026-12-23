@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import {
   captureOAuthRequestId,
-  getOAuthRequestId
+  getOAuthRequestId,
 } from '@/platform/cloud/oauth/oauthState'
 
 type OAuthResumeResult =
@@ -24,7 +24,7 @@ export function useOAuthPostLoginRedirect() {
   const { t } = useI18n()
 
   async function resumeOAuthIfNeeded(
-    query: LocationQuery
+    query: LocationQuery,
   ): Promise<OAuthResumeResult> {
     captureOAuthRequestId(query)
     const oauthRequestId = getOAuthRequestId()
@@ -38,13 +38,13 @@ export function useOAuthPostLoginRedirect() {
         message:
           error instanceof Error
             ? error.message
-            : t('oauth.consent.sessionError')
+            : t('oauth.consent.sessionError'),
       }
     }
 
     await router.push({
       name: 'cloud-oauth-consent',
-      query: { oauth_request_id: oauthRequestId }
+      query: { oauth_request_id: oauthRequestId },
     })
     return { kind: 'resumed' }
   }

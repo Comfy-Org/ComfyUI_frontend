@@ -38,7 +38,7 @@ export class CameraInfoOverlay implements SceneOverlay {
       this.state.fov,
       1,
       SUBJECT_CAMERA_NEAR,
-      SUBJECT_CAMERA_FAR
+      SUBJECT_CAMERA_FAR,
     )
     this.subjectOrthographic = new THREE.OrthographicCamera(
       -ORTHO_FRUSTUM_HALF,
@@ -46,22 +46,22 @@ export class CameraInfoOverlay implements SceneOverlay {
       ORTHO_FRUSTUM_HALF,
       -ORTHO_FRUSTUM_HALF,
       SUBJECT_CAMERA_NEAR,
-      SUBJECT_CAMERA_FAR
+      SUBJECT_CAMERA_FAR,
     )
     this.subjectCamera = this.subjectCameraFor(this.state.cameraType)
 
     const cubeGeometry = new THREE.BoxGeometry(
       REFERENCE_CUBE_SIZE,
       REFERENCE_CUBE_SIZE,
-      REFERENCE_CUBE_SIZE
+      REFERENCE_CUBE_SIZE,
     )
     this.referenceCube = new THREE.Mesh(
       cubeGeometry,
       new THREE.MeshStandardMaterial({
         color: 0xb8bcc4,
         roughness: 0.55,
-        metalness: 0.15
-      })
+        metalness: 0.15,
+      }),
     )
     this.referenceCube.position.set(0, REFERENCE_CUBE_SIZE / 2, 0)
 
@@ -70,8 +70,8 @@ export class CameraInfoOverlay implements SceneOverlay {
       new THREE.LineBasicMaterial({
         color: 0x1a1a1a,
         transparent: true,
-        opacity: 0.4
-      })
+        opacity: 0.4,
+      }),
     )
     this.referenceCube.add(this.referenceCubeEdges)
 
@@ -230,7 +230,7 @@ function cloneState(state: CameraInfoState): CameraInfoState {
     lookAt: { position: { ...state.lookAt.position } },
     quaternion: {
       position: { ...state.quaternion.position },
-      quat: { ...state.quaternion.quat }
-    }
+      quat: { ...state.quaternion.quat },
+    },
   }
 }

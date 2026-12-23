@@ -5,6 +5,21 @@ export interface ProjectScope {
   readonly signal: AbortSignal
 }
 
+const PROJECT_CHANGED = 'The selected project changed'
+
+/** The abort reason for requests cut off because the user switched project. */
+export function projectChangedAbort(): DOMException {
+  return new DOMException(PROJECT_CHANGED, 'AbortError')
+}
+
+export function isAbortError(error: unknown): error is DOMException {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
+export function isProjectChangedAbort(error: unknown): boolean {
+  return isAbortError(error) && error.message === PROJECT_CHANGED
+}
+
 const selected = shallowRef<string | undefined>()
 let selection = new AbortController()
 const notFoundListeners = new Set<(projectId: string) => void>()
@@ -20,15 +35,13 @@ export function currentProjectScope(): ProjectScope | undefined {
 
 export function setSelectedProjectId(projectId: string | undefined): void {
   if (projectId === selected.value) return
-  selection.abort(
-    new DOMException('The selected project changed', 'AbortError')
-  )
+  selection.abort(projectChangedAbort())
   selection = new AbortController()
   selected.value = projectId
 }
 
 export function onProjectNotFound(
-  listener: (projectId: string) => void
+  listener: (projectId: string) => void,
 ): () => void {
   notFoundListeners.add(listener)
   return () => {

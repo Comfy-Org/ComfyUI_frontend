@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -8,10 +5,12 @@ import {
   INACTIVE_TEAM_BILLING_STATUS,
   TEAM_BILLING_STATUS,
   TEAM_MEMBER_WORKSPACE,
-  TEAM_WORKSPACE
+  TEAM_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 test.describe('Ended workspace subscription', { tag: '@cloud' }, () => {
   test.describe.configure({ timeout: 60_000 })
@@ -23,27 +22,27 @@ test.describe('Ended workspace subscription', { tag: '@cloud' }, () => {
     await workspace.setup(
       DEFAULT_TEAM_MEMBERS,
       TEAM_WORKSPACE,
-      ENDED_STANDARD_BILLING_STATUS
+      ENDED_STANDARD_BILLING_STATUS,
     )
     content = await workspace.openPlanAndCreditsSettings()
   })
 
   test('shows subscribe prompt instead of stale paid plan metadata', async ({
-    page
+    page,
   }) => {
     await expect(
       content.getByRole('heading', {
-        name: 'This workspace is not on a subscription'
-      })
+        name: 'This workspace is not on a subscription',
+      }),
     ).toBeVisible()
     await expect(
-      content.getByRole('button', { name: 'Subscribe', exact: true })
+      content.getByRole('button', { name: 'Subscribe', exact: true }),
     ).toBeVisible()
     await expect(
-      content.getByRole('heading', { name: 'Standard' })
+      content.getByRole('heading', { name: 'Standard' }),
     ).toHaveCount(0)
     await expect(
-      content.getByRole('button', { name: 'Invoice history' })
+      content.getByRole('button', { name: 'Invoice history' }),
     ).toHaveCount(0)
 
     await content.getByRole('button', { name: 'Billing & invoices' }).click()
@@ -63,17 +62,17 @@ test.describe('Inactive Team subscription billing', { tag: '@cloud' }, () => {
     await workspace.setup(
       DEFAULT_TEAM_MEMBERS,
       TEAM_WORKSPACE,
-      INACTIVE_TEAM_BILLING_STATUS
+      INACTIVE_TEAM_BILLING_STATUS,
     )
     content = await workspace.openPlanAndCreditsSettings()
   })
 
   test('keeps the owner billing portal available', async ({ page }) => {
     await expect(
-      content.getByRole('heading', { name: 'Inactive team subscription' })
+      content.getByRole('heading', { name: 'Inactive team subscription' }),
     ).toBeVisible()
     await expect(
-      content.getByRole('button', { name: 'Resume subscription' })
+      content.getByRole('button', { name: 'Resume subscription' }),
     ).toBeVisible()
     await content.getByRole('button', { name: 'Billing & invoices' }).click()
     await expect
@@ -91,20 +90,20 @@ test.describe('Team member billing permissions', { tag: '@cloud' }, () => {
     await workspace.setup(
       DEFAULT_TEAM_MEMBERS,
       TEAM_MEMBER_WORKSPACE,
-      TEAM_BILLING_STATUS
+      TEAM_BILLING_STATUS,
     )
     content = await workspace.openPlanAndCreditsSettings()
   })
 
   test('does not expose owner billing actions', async () => {
     await expect(
-      content.getByRole('heading', { name: 'Team', exact: true })
+      content.getByRole('heading', { name: 'Team', exact: true }),
     ).toBeVisible()
     await expect(
-      content.getByRole('button', { name: 'Billing & invoices' })
+      content.getByRole('button', { name: 'Billing & invoices' }),
     ).toHaveCount(0)
     await expect(
-      content.getByRole('button', { name: 'Invoice history' })
+      content.getByRole('button', { name: 'Invoice history' }),
     ).toHaveCount(0)
   })
 })

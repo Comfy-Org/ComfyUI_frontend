@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
@@ -8,8 +8,9 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import {
   deleteSkillPack,
+  listBuiltinSkills,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillDraftStore } from '@/platform/skills/stores/skillDraftStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -31,7 +32,7 @@ const DIALOG_HANDLE: ReturnType<typeof showConfirmDialog> = {
   component: defineComponent(() => () => null),
   contentProps: {},
   dialogComponentProps: {},
-  priority: 0
+  priority: 0,
 }
 const mockCloseDialog = vi.fn()
 const mockShowConfirmDialog = vi.mocked(showConfirmDialog)
@@ -44,7 +45,7 @@ function pack(name: string, description: string): SkillPack {
     body: 'Instructions',
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   }
 }
 
@@ -67,16 +68,13 @@ function mount() {
 }
 
 const DRAFT = {
-  name: 'sunset',
+  name: 'landscape',
   description: 'Compose a sunset',
-  body: 'Warm light'
+  body: 'Warm light',
 }
 
-function seedDraft(
-  target: Parameters<ReturnType<typeof useSkillDraftStore>['setDraft']>[1],
-  fields = DRAFT
-) {
-  useSkillDraftStore().setDraft(useSkillPacksStore().scope, target, fields)
+function seedDraft(name: string, fields = DRAFT) {
+  useSkillDraftStore().setDraft(useSkillPacksStore().scope, name, fields)
 }
 
 type User = ReturnType<typeof userEvent.setup>
@@ -103,17 +101,18 @@ function pendingDelete() {
   vi.mocked(deleteSkillPack).mockReturnValueOnce(
     new Promise<void>((resolve, reject) => {
       settle = { resolve, reject }
-    })
+    }),
   )
   return {
     resolve: () => settle.resolve(),
-    reject: (error: Error) => settle.reject(error)
+    reject: (error: Error) => settle.reject(error),
   }
 }
 
 describe('AgentSkillList row actions', () => {
   beforeEach(() => {
     seedCatalog([LANDSCAPE, PORTRAIT])
+    vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
     vi.mocked(deleteSkillPack).mockResolvedValue(undefined)
     vi.mocked(useDialogStore().closeDialog).mockImplementation(mockCloseDialog)
     mockShowConfirmDialog.mockReturnValue(DIALOG_HANDLE)
@@ -123,50 +122,80 @@ describe('AgentSkillList row actions', () => {
     mount()
 
     expect(
-      screen.getByRole('button', { name: 'Options for landscape' })
+      screen.getByRole('button', { name: 'Options for landscape' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Options for portrait' })
+      screen.getByRole('button', { name: 'Options for portrait' }),
     ).toBeVisible()
   })
 
-  it('opens a skill for editing from its row menu', async () => {
+  it('offers Edit with the agent above Edit manually in the row menu and emits editWithAgent', async () => {
     const { user, emitted } = mount()
     await user.click(
-      screen.getByRole('button', { name: 'Options for portrait' })
+      screen.getByRole('button', { name: 'Options for portrait' }),
     )
 
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent.trim())).toEqual([
+      'Edit with the agent',
+      'Edit manually',
+      'Delete',
+    ])
+    for (const item of items) {
+      expect(item).toHaveClass('cursor-pointer')
+    }
+
+    await user.click(items[0])
+
+    expect(emitted().editWithAgent).toEqual([[PORTRAIT]])
+    expect(emitted().edit).toBeUndefined()
+  })
+
+  it('opens a skill for manual editing from its row menu', async () => {
+    const { user, emitted } = mount()
+    await user.click(
+      screen.getByRole('button', { name: 'Options for portrait' }),
+    )
+
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Edit manually' }),
+    )
 
     expect(emitted().edit).toEqual([[PORTRAIT]])
   })
 
-  it('tabs through Back, Add, then each row followed by its options button', async () => {
+  it('tabs through Back, Create with the agent, then each row followed by its options button', async () => {
     const { user } = mount()
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Back to chat' })).toHaveFocus()
+      expect(
+        screen.getByRole('button', { name: 'Back to chat' }),
+      ).toHaveFocus(),
     )
 
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: 'Create with the agent' }),
+    ).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'landscape' })).toHaveFocus()
     await user.tab()
     expect(
-      screen.getByRole('button', { name: 'Options for landscape' })
+      screen.getByRole('button', { name: 'Options for landscape' }),
     ).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'portrait' })).toHaveFocus()
     await user.tab()
     expect(
-      screen.getByRole('button', { name: 'Options for portrait' })
+      screen.getByRole('button', { name: 'Options for portrait' }),
     ).toHaveFocus()
   })
 
   it('opens a skill for editing when Enter is pressed on its row', async () => {
     const { user, emitted } = mount()
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Back to chat' })).toHaveFocus()
+      expect(
+        screen.getByRole('button', { name: 'Back to chat' }),
+      ).toHaveFocus(),
     )
     screen.getByRole('button', { name: 'portrait' }).focus()
 
@@ -175,14 +204,26 @@ describe('AgentSkillList row actions', () => {
     expect(emitted().edit).toEqual([[PORTRAIT]])
   })
 
-  it('chooses Edit from the row menu with the keyboard', async () => {
+  it('chooses Edit with the agent from the row menu with the keyboard', async () => {
     const { user, emitted } = mount()
     await user.click(
-      screen.getByRole('button', { name: 'Options for landscape' })
+      screen.getByRole('button', { name: 'Options for landscape' }),
     )
-    await screen.findByRole('menuitem', { name: 'Edit' })
+    await screen.findByRole('menuitem', { name: 'Edit with the agent' })
 
     await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(emitted().editWithAgent).toEqual([[LANDSCAPE]])
+  })
+
+  it('chooses Edit manually from the row menu with the keyboard', async () => {
+    const { user, emitted } = mount()
+    await user.click(
+      screen.getByRole('button', { name: 'Options for landscape' }),
+    )
+    await screen.findByRole('menuitem', { name: 'Edit manually' })
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
 
     expect(emitted().edit).toEqual([[LANDSCAPE]])
   })
@@ -190,15 +231,39 @@ describe('AgentSkillList row actions', () => {
   it('returns focus to its options button when the row menu is dismissed with Escape', async () => {
     const { user } = mount()
     const options = screen.getByRole('button', {
-      name: 'Options for landscape'
+      name: 'Options for landscape',
     })
     await user.click(options)
-    await screen.findByRole('menuitem', { name: 'Edit' })
+    await screen.findByRole('menuitem', { name: 'Edit with the agent' })
 
     await user.keyboard('{Escape}')
 
     expect(screen.queryByRole('menuitem')).toBeNull()
     expect(options).toHaveFocus()
+  })
+
+  it('uses a pointer cursor on skill row menu items', async () => {
+    seedDraft('landscape', { ...DRAFT, name: 'landscape' })
+    const { user } = mount()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Options for landscape' }),
+    )
+    const editWithAgent = await screen.findByRole('menuitem', {
+      name: 'Edit with the agent',
+    })
+    const editManually = screen.getByRole('menuitem', {
+      name: 'Edit manually',
+    })
+    const discardChanges = screen.getByRole('menuitem', {
+      name: 'Discard draft changes',
+    })
+    const remove = screen.getByRole('menuitem', { name: 'Delete' })
+
+    for (const item of [editWithAgent, editManually, discardChanges, remove]) {
+      expect(item).toHaveClass('cursor-pointer')
+      expect(item).not.toHaveClass('cursor-default')
+    }
   })
 
   describe('deleting a skill', () => {
@@ -210,7 +275,7 @@ describe('AgentSkillList row actions', () => {
       const options = capturedOptions()
       expect(options.headerProps?.title).toBe('Delete skill')
       expect(options.props?.promptText).toBe(
-        'Are you sure you want to delete "landscape"? This action cannot be undone.'
+        'Are you sure you want to delete "landscape"? This action cannot be undone.',
       )
       expect(options.footerProps?.confirmVariant).toBe('destructive')
       expect(deleteSkillPack).not.toHaveBeenCalled()
@@ -229,7 +294,7 @@ describe('AgentSkillList row actions', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2)
     })
 
-    it('marks the row busy and the others unavailable until the delete settles, then drops the row and focuses Add', async () => {
+    it('marks the row busy and the others unavailable until the delete settles, then drops the row and focuses Create with the agent', async () => {
       const deletion = pendingDelete()
       const { user } = mount()
       await chooseDelete(user, 'landscape')
@@ -241,7 +306,7 @@ describe('AgentSkillList row actions', () => {
       expect(landscape).toHaveAttribute('aria-busy', 'true')
       expect(screen.getByRole('button', { name: 'portrait' })).toBeDisabled()
       expect(
-        screen.getByRole('button', { name: 'Options for portrait' })
+        screen.getByRole('button', { name: 'Options for portrait' }),
       ).toBeDisabled()
       expect(deleteSkillPack).toHaveBeenCalledExactlyOnceWith('landscape')
 
@@ -252,27 +317,36 @@ describe('AgentSkillList row actions', () => {
       expect(screen.queryByRole('button', { name: 'landscape' })).toBeNull()
       expect(screen.getByRole('button', { name: 'portrait' })).toBeEnabled()
       expect(
-        screen.getByRole('button', { name: 'Options for portrait' })
+        screen.getByRole('button', { name: 'Options for portrait' }),
       ).toBeEnabled()
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+        expect(
+          screen.getByRole('button', { name: 'Create with the agent' }),
+        ).toHaveFocus(),
       )
     })
 
-    it('shows the empty state once the last skill is deleted', async () => {
+    it('shows the empty state and focuses Create a skill with the agent once the last skill is deleted', async () => {
       seedCatalog([LANDSCAPE])
       const { user } = mount()
       await chooseDelete(user, 'landscape')
 
       await confirmDeletion()
 
-      expect(await screen.findByText('No skills yet')).toBeVisible()
+      expect(
+        await screen.findByText('Teach the agent how you work'),
+      ).toBeVisible()
       expect(screen.queryByRole('listitem')).toBeNull()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Create a skill with the agent' }),
+        ).toHaveFocus(),
+      )
     })
 
     it('treats a 404 as already removed and lists the skills again', async () => {
       vi.mocked(deleteSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('missing', 404)
+        new SkillPacksApiError('missing', 404),
       )
       const { user } = mount()
       await chooseDelete(user, 'landscape')
@@ -289,24 +363,22 @@ describe('AgentSkillList row actions', () => {
     it.for<[string, () => void]>([
       [
         'the skill is still listed',
-        () => vi.mocked(listSkillPacks).mockResolvedValue([LANDSCAPE, PORTRAIT])
+        () =>
+          vi.mocked(listSkillPacks).mockResolvedValue([LANDSCAPE, PORTRAIT]),
       ],
       [
         'the list cannot be refreshed',
         () =>
           vi
             .mocked(listSkillPacks)
-            .mockRejectedValue(new SkillPacksApiError('Server error', 500))
-      ]
+            .mockRejectedValue(new SkillPacksApiError('Server error', 500)),
+      ],
     ])(
       'keeps the draft changes after a 404 when %s',
       async ([, arrangeRefresh]) => {
-        seedDraft(
-          { kind: 'edit', name: 'landscape' },
-          { ...DRAFT, name: 'landscape' }
-        )
+        seedDraft('landscape', { ...DRAFT, name: 'landscape' })
         vi.mocked(deleteSkillPack).mockRejectedValueOnce(
-          new SkillPacksApiError('missing', 404)
+          new SkillPacksApiError('missing', 404),
         )
         const { user } = mount()
         await chooseDelete(user, 'landscape')
@@ -315,23 +387,20 @@ describe('AgentSkillList row actions', () => {
         await confirmDeletion()
 
         expect(useSkillDraftStore().editDraftFor('landscape')).toBeDefined()
-      }
+      },
     )
 
     it.for([
       ['changes', false],
-      ['changes and changes back', true]
+      ['changes and changes back', true],
     ] as const)(
       'keeps the draft changes after a 404 when the workspace %s during the refresh',
       async ([, changesBack]) => {
         const workspace = useTeamWorkspaceStore()
         const shownWorkspaceId = workspace.workspaceId
-        seedDraft(
-          { kind: 'edit', name: 'landscape' },
-          { ...DRAFT, name: 'landscape' }
-        )
+        seedDraft('landscape', { ...DRAFT, name: 'landscape' })
         vi.mocked(deleteSkillPack).mockRejectedValueOnce(
-          new SkillPacksApiError('missing', 404)
+          new SkillPacksApiError('missing', 404),
         )
         const { user } = mount()
         await chooseDelete(user, 'landscape')
@@ -346,29 +415,27 @@ describe('AgentSkillList row actions', () => {
 
         Object.assign(workspace, { workspaceId: shownWorkspaceId })
         expect(useSkillDraftStore().editDraftFor('landscape')).toBeDefined()
-      }
+      },
     )
 
     it('keeps the draft changes of the skill when the workspace changed while the question was open', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await chooseDelete(user, 'landscape')
 
       Object.assign(workspace, { workspaceId: 'workspace-b' })
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape', body: 'Workspace B text' }
-      )
+      seedDraft('landscape', {
+        ...DRAFT,
+        name: 'landscape',
+        body: 'Workspace B text',
+      })
       await confirmDeletion()
 
       expect(deleteSkillPack).not.toHaveBeenCalled()
       expect(useSkillDraftStore().editDraftFor('landscape')?.body).toBe(
-        'Workspace B text'
+        'Workspace B text',
       )
       Object.assign(workspace, { workspaceId: shownWorkspaceId })
       expect(useSkillDraftStore().editDraftFor('landscape')).toBeDefined()
@@ -386,14 +453,14 @@ describe('AgentSkillList row actions', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'error',
-          description: 'The server is busy'
-        })
+          description: 'The server is busy',
+        }),
       ])
       const landscape = screen.getByRole('button', { name: 'landscape' })
       expect(landscape).toBeEnabled()
       expect(landscape).not.toHaveAttribute('aria-busy')
       expect(
-        screen.getByRole('button', { name: 'Options for landscape' })
+        screen.getByRole('button', { name: 'Options for landscape' }),
       ).toBeEnabled()
       expect(screen.getByRole('button', { name: 'portrait' })).toBeEnabled()
       await waitFor(() => expect(landscape).toHaveFocus())
@@ -413,90 +480,73 @@ describe('AgentSkillList row actions', () => {
       return onCancel()
     }
 
-    it('asks before discarding a new-skill draft and keeps it when cancelled', async () => {
-      seedDraft({ kind: 'new' })
+    it('asks before discarding draft changes and keeps them when cancelled', async () => {
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
+        screen.getByRole('button', { name: 'Options for landscape' }),
       )
       await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
+        await screen.findByRole('menuitem', { name: 'Discard draft changes' }),
       )
 
       expect(capturedOptions().headerProps?.title).toBe('Discard draft?')
       await cancelDiscard()
 
       expect(mockCloseDialog).toHaveBeenCalledExactlyOnceWith(DIALOG_HANDLE)
-      expect(screen.getByRole('button', { name: 'sunset' })).toBeVisible()
-    })
-
-    it('removes a new-skill draft once discarding is confirmed', async () => {
-      seedDraft({ kind: 'new' })
-      const { user } = mount()
-      await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
-      )
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
-      )
-
-      await confirmDiscard()
-
-      expect(screen.queryByRole('button', { name: 'sunset' })).toBeNull()
-      expect(useSkillDraftStore().newSkillDraft).toBeNull()
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
-      )
+      expect(screen.getByText('Draft changes')).toBeVisible()
     })
 
     it('discards the draft changes of a skill from its row menu and keeps the skill', async () => {
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       expect(screen.getByText('Draft changes')).toBeVisible()
       await user.click(
-        screen.getByRole('button', { name: 'Options for landscape' })
+        screen.getByRole('button', { name: 'Options for landscape' }),
       )
       await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft changes' })
+        await screen.findByRole('menuitem', { name: 'Discard draft changes' }),
       )
 
       await confirmDiscard()
 
       expect(screen.queryByText('Draft changes')).toBeNull()
-      expect(screen.getByRole('button', { name: 'landscape' })).toBeVisible()
+      const row = screen.getByRole('button', { name: 'landscape' })
+      expect(row).toBeVisible()
+      await waitFor(() => expect(row).toHaveFocus())
     })
 
     it('discards the draft of the workspace it was shown for, even if the workspace changed while the question was open', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft({ kind: 'new' })
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
+        screen.getByRole('button', { name: 'Options for landscape' }),
       )
       await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
+        await screen.findByRole('menuitem', { name: 'Discard draft changes' }),
       )
 
       Object.assign(workspace, { workspaceId: 'workspace-b' })
-      seedDraft({ kind: 'new' }, { ...DRAFT, name: 'bravo' })
+      seedDraft('landscape', {
+        ...DRAFT,
+        name: 'landscape',
+        body: 'Workspace B draft',
+      })
       await confirmDiscard()
 
-      expect(useSkillDraftStore().newSkillDraft?.name).toBe('bravo')
+      expect(useSkillDraftStore().editDraftFor('landscape')?.body).toBe(
+        'Workspace B draft',
+      )
       Object.assign(workspace, { workspaceId: shownWorkspaceId })
-      expect(useSkillDraftStore().newSkillDraft).toBeNull()
+      expect(useSkillDraftStore().editDraftFor('landscape')).toBeUndefined()
     })
 
     it('keeps the draft changes of a skill whose delete failed while the workspace changed', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       vi.mocked(deleteSkillPack).mockImplementationOnce(async () => {
         Object.assign(workspace, { workspaceId: 'workspace-b' })
         throw new SkillPacksApiError('Server error', 500)
@@ -514,22 +564,19 @@ describe('AgentSkillList row actions', () => {
       const { user } = mount()
 
       await user.click(
-        screen.getByRole('button', { name: 'Options for landscape' })
+        screen.getByRole('button', { name: 'Options for landscape' }),
       )
 
       expect(
-        await screen.findByRole('menuitem', { name: 'Delete' })
+        await screen.findByRole('menuitem', { name: 'Delete' }),
       ).toBeVisible()
       expect(
-        screen.queryByRole('menuitem', { name: 'Discard draft changes' })
+        screen.queryByRole('menuitem', { name: 'Discard draft changes' }),
       ).toBeNull()
     })
 
     it('drops the draft changes of a skill when the skill is deleted', async () => {
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await chooseDelete(user, 'landscape')
 

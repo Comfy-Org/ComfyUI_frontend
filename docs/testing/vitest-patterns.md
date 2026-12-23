@@ -51,7 +51,7 @@ suite-level `let` assigned by `beforeEach`:
 
 ```typescript
 expect(useToast().toasts).toEqual([
-  expect.objectContaining({ kind: 'error', title: 'Upload failed' })
+  expect.objectContaining({ kind: 'error', title: 'Upload failed' }),
 ])
 expect(useToast().error).toHaveBeenCalledWith('Upload failed')
 ```
@@ -78,7 +78,7 @@ import { customWidgetsExtension } from './customWidgets'
 await customWidgetsExtension.beforeRegisterNodeDef?.(
   TestCustomComboNode,
   fromPartial<ComfyNodeDef>({ name: 'CustomCombo' }),
-  app
+  app,
 )
 ```
 
@@ -98,7 +98,7 @@ import { createI18n } from 'vue-i18n'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} } // empty — assertions key off the translation key, not the rendered string
+  messages: { en: {} }, // empty — assertions key off the translation key, not the rendered string
 })
 
 // Component tests: pass via global plugins
@@ -117,7 +117,7 @@ With empty messages, `t('foo.bar')` returns `'foo.bar'` (the key). Assert agains
 
 ```typescript
 expect(useToast().success).toHaveBeenCalledWith(
-  'mediaAsset.selection.exportStarted'
+  'mediaAsset.selection.exportStarted',
 )
 ```
 
@@ -176,14 +176,14 @@ const loadSettings = vi.fn(async () => ({ theme: 'dark' }))
 vi.mock(import('@/scripts/api'), () => ({
   api: {
     addEventListener: vi.fn(),
-    fetchData: vi.fn()
-  }
+    fetchData: vi.fn(),
+  },
 }))
 
 vi.mock(import('@/services/myService'), () => ({
   myService: {
-    doThing: vi.fn()
-  }
+    doThing: vi.fn(),
+  },
 }))
 ```
 
@@ -277,6 +277,6 @@ Use `.toMatchObject()` for partial matching:
 ```typescript
 expect(store.completedItems[0]).toMatchObject({
   id: 'task-123',
-  status: 'done'
+  status: 'done',
 })
 ```

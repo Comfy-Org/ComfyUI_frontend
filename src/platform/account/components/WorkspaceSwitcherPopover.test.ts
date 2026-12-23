@@ -1,18 +1,17 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwitcherPopover.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwitcherPopover.vue'
-
 vi.mock(import('@/platform/workspace/composables/useWorkspaceSwitch'), () => ({
-  useWorkspaceSwitch: () => ({ switchWorkspace: vi.fn() })
+  useWorkspaceSwitch: () => ({ switchWorkspace: vi.fn() }),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -42,15 +41,15 @@ const i18n = createI18n({
         managedByOrganization:
           "Your organization manages your workspaces, so you can't create one.",
         cannotCreateWorkspace:
-          "You can't create a workspace on this account right now."
+          "You can't create a workspace on this account right now.",
       },
       subscription: {
         tiers: {
-          pro: { name: 'Pro' }
-        }
-      }
-    }
-  }
+          pro: { name: 'Pro' },
+        },
+      },
+    },
+  },
 })
 
 type WorkspaceState = ReturnType<
@@ -59,7 +58,7 @@ type WorkspaceState = ReturnType<
 
 function createWorkspaceState(
   overrides: Pick<WorkspaceState, 'id' | 'name' | 'type' | 'role'> &
-    Partial<WorkspaceState>
+    Partial<WorkspaceState>,
 ): WorkspaceState {
   return {
     created_at: '2026-01-01T00:00:00Z',
@@ -68,7 +67,7 @@ function createWorkspaceState(
     pendingInvites: [],
     membersLoaded: true,
     pendingInvitesLoaded: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -76,7 +75,7 @@ function renderComponent(
   overrides: {
     activeWorkspaceId?: string
     workspaces?: WorkspaceState[]
-  } = {}
+  } = {},
 ) {
   const store: ReturnType<typeof useTeamWorkspaceStore> & {
     activeWorkspaceId: string | null
@@ -89,23 +88,23 @@ function renderComponent(
         id: 'ws-personal',
         name: 'Personal Workspace',
         type: 'personal',
-        role: 'owner'
+        role: 'owner',
       }),
       createWorkspaceState({
         id: 'ws-team-long',
         name: LONG_WORKSPACE_NAME,
         type: 'team',
-        role: 'member'
-      })
-    ]
+        role: 'member',
+      }),
+    ],
   })
   return render(WorkspaceSwitcherPopover, {
     global: {
       plugins: [getActivePinia()!, i18n],
       stubs: {
-        WorkspaceProfilePic: true
-      }
-    }
+        WorkspaceProfilePic: true,
+      },
+    },
   })
 }
 
@@ -114,7 +113,7 @@ describe('WorkspaceSwitcherPopover', () => {
     distributionMocks.isCloud = false
     renderComponent()
     expect(
-      screen.getByText('Workspaces only affect which credits you use.')
+      screen.getByText('Workspaces only affect which credits you use.'),
     ).toBeInTheDocument()
 
     distributionMocks.isCloud = true
@@ -133,35 +132,35 @@ describe('WorkspaceSwitcherPopover', () => {
       plan: 'free',
       isSubscribed: true,
       subscriptionPlan: null,
-      subscriptionTier: 'FREE'
+      subscriptionTier: 'FREE',
     },
     {
       type: 'personal',
       plan: 'paid',
       isSubscribed: true,
       subscriptionPlan: 'PRO_MONTHLY',
-      subscriptionTier: 'PRO'
+      subscriptionTier: 'PRO',
     },
     {
       type: 'team',
       plan: 'free',
       isSubscribed: false,
       subscriptionPlan: null,
-      subscriptionTier: null
+      subscriptionTier: null,
     },
     {
       type: 'team',
       plan: 'paid',
       isSubscribed: true,
       subscriptionPlan: 'team_per_credit_monthly',
-      subscriptionTier: null
-    }
+      subscriptionTier: null,
+    },
   ] as const)(
     'shows a renamed $type workspace name on a $plan plan',
     ({ type, isSubscribed, subscriptionPlan, subscriptionTier }) => {
       useWorkspaceBillingStateStore().updateSummary(`ws-${type}`, {
         isSubscribed,
-        subscriptionPlan
+        subscriptionPlan,
       })
       renderComponent({
         workspaces: [
@@ -170,18 +169,18 @@ describe('WorkspaceSwitcherPopover', () => {
             name: 'My Creative Workspace',
             type,
             role: 'owner',
-            subscription_tier: subscriptionTier ?? undefined
-          })
+            subscription_tier: subscriptionTier ?? undefined,
+          }),
         ],
-        activeWorkspaceId: `ws-${type}`
+        activeWorkspaceId: `ws-${type}`,
       })
 
       expect(screen.getByText('My Creative Workspace')).toHaveAttribute(
         'title',
-        'My Creative Workspace'
+        'My Creative Workspace',
       )
       expect(screen.queryByText('Personal')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('exposes the full team workspace name as a tooltip on the row', () => {
@@ -203,7 +202,7 @@ describe('WorkspaceSwitcherPopover', () => {
       endDate: null,
       isCancelled: false,
       hasFunds: true,
-      agentHasFunds: true
+      agentHasFunds: true,
     }))
 
     renderComponent({
@@ -213,16 +212,16 @@ describe('WorkspaceSwitcherPopover', () => {
           id: 'ws-personal',
           name: 'Personal Workspace',
           type: 'personal',
-          role: 'owner'
+          role: 'owner',
         }),
         createWorkspaceState({
           id: 'ws-team',
           name: 'Team Comfy',
           type: 'team',
           role: 'owner',
-          subscription_tier: 'PRO'
-        })
-      ]
+          subscription_tier: 'PRO',
+        }),
+      ],
     })
 
     expect(screen.getByText('Team Comfy')).toBeInTheDocument()
@@ -238,15 +237,15 @@ describe('WorkspaceSwitcherPopover', () => {
           name: 'Personal Workspace',
           type: 'personal',
           role: 'owner',
-          subscription_tier: 'PRO'
+          subscription_tier: 'PRO',
         }),
         createWorkspaceState({
           id: 'ws-team',
           name: 'Team Comfy',
           type: 'team',
-          role: 'owner'
-        })
-      ]
+          role: 'owner',
+        }),
+      ],
     })
 
     expect(screen.getByText('Pro')).toBeInTheDocument()
@@ -259,8 +258,8 @@ describe('WorkspaceSwitcherPopover', () => {
         id: `ws-${i}`,
         name,
         type: 'team',
-        role: 'member'
-      })
+        role: 'member',
+      }),
     )
 
     renderComponent({ activeWorkspaceId: 'ws-0', workspaces })
@@ -278,18 +277,18 @@ describe('WorkspaceSwitcherPopover', () => {
   it.for([
     {
       reason: 'organization_managed',
-      notice: /Your organization manages your workspaces/
+      notice: /Your organization manages your workspaces/,
     },
     {
       reason: 'owned_workspace_limit',
-      notice: /You can only own 25 workspaces/
+      notice: /You can only own 25 workspaces/,
     },
     {
       reason: 'owned_workspace_limit',
       max: 1,
-      notice: /You can only own 1 workspace\. Delete it/
+      notice: /You can only own 1 workspace\. Delete it/,
     },
-    { reason: undefined, notice: /can't create a workspace on this account/ }
+    { reason: undefined, notice: /can't create a workspace on this account/ },
   ] as const)(
     'renders the served refusal ($reason) as $notice in place of creating',
     async ({ reason, notice, max = 25 }) => {
@@ -297,7 +296,7 @@ describe('WorkspaceSwitcherPopover', () => {
       store.$patch({
         serverRefusesCreation: true,
         creationDeniedReason: reason,
-        maxOwnedWorkspaces: max
+        maxOwnedWorkspaces: max,
       })
       const { emitted } = renderComponent()
 
@@ -305,7 +304,7 @@ describe('WorkspaceSwitcherPopover', () => {
 
       expect(screen.queryByText('Create a team workspace')).toBeNull()
       expect(emitted().create).toBeUndefined()
-    }
+    },
   )
 
   it('marks only the current workspace row as current', () => {
@@ -314,10 +313,10 @@ describe('WorkspaceSwitcherPopover', () => {
     const current = screen.getAllByRole('button', { current: true })
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveAccessibleName(
-      expect.stringContaining(LONG_WORKSPACE_NAME)
+      expect.stringContaining(LONG_WORKSPACE_NAME),
     )
     expect(
-      screen.getByRole('button', { name: /Personal Workspace/ })
+      screen.getByRole('button', { name: /Personal Workspace/ }),
     ).not.toHaveAttribute('aria-current')
   })
 
@@ -349,7 +348,7 @@ describe('WorkspaceSwitcherPopover (the old menu with billing_new_ux_enabled off
           type: 'personal',
           role: 'owner',
           subscription_tier: 'PRO',
-          plan_summary: { status: 'paused', plan_name: 'Pro' }
+          plan_summary: { status: 'paused', plan_name: 'Pro' },
         }),
         ...Array.from({ length: 6 }, (_, i) =>
           createWorkspaceState({
@@ -357,10 +356,10 @@ describe('WorkspaceSwitcherPopover (the old menu with billing_new_ux_enabled off
             name: `Team ${i}`,
             type: 'team',
             role: 'member',
-            plan_summary: { status: 'active', plan_name: 'Enterprise' }
-          })
-        )
-      ]
+            plan_summary: { status: 'active', plan_name: 'Enterprise' },
+          }),
+        ),
+      ],
     })
 
     expect(screen.getByText('Pro')).toBeInTheDocument()

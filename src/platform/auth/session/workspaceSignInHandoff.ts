@@ -4,7 +4,7 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { zDesktopLoginCodeExchangeResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -13,9 +13,10 @@ import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getComfyWorkspaceOrigin } from '@/config/comfyApi'
-import { api } from '@/scripts/api'
 import { clearInteractiveSignIn } from '@/platform/auth/session/interactiveSignInMarker'
 import { isSsoSession } from '@/platform/auth/session/ssoReentryStorage'
+import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
+import { api } from '@/scripts/api'
 
 const START_PARAM = 'workspace_sign_in'
 const ACCOUNT_CHOICE_KEY = 'Comfy.WorkspaceSignIn.AccountChoice'
@@ -30,7 +31,7 @@ const FIREBASE_TIMEOUT_MS = 10_000
 
 const zWorkspaceReply = z.discriminatedUnion('type', [
   z.object({ type: z.literal(CODE_MESSAGE), code: z.string().min(1) }),
-  z.object({ type: z.literal(FAILED_MESSAGE) })
+  z.object({ type: z.literal(FAILED_MESSAGE) }),
 ])
 
 let requested = false
@@ -53,14 +54,15 @@ export function isWorkspaceAccountPromotionStalled(): boolean {
 }
 
 export function workspaceSsoReturnTo(path: string, email?: string): string {
-  if (!needsWorkspaceAccountChoice()) return path
+  const returnPath = withSafeExtensionBootPath(path)
+  if (!needsWorkspaceAccountChoice()) return returnPath
   const nonce = globalThis.crypto.randomUUID()
   const result = safeSessionStorage.setItem(
     SSO_RETURN_KEY,
-    JSON.stringify({ nonce, email: email?.trim().toLowerCase() })
+    JSON.stringify({ nonce, email: email?.trim().toLowerCase() }),
   )
-  if (result !== 'ok') return path
-  const url = new URL(path, globalThis.location.origin)
+  if (result !== 'ok') return returnPath
+  const url = new URL(returnPath, globalThis.location.origin)
   url.searchParams.set(WORKSPACE_SSO_RETURN_PARAM, nonce)
   return `${url.pathname}${url.search}${url.hash}`
 }
@@ -91,7 +93,7 @@ export function isWorkspaceSsoReturn(nonce: unknown): boolean {
 export function settleWorkspaceSsoReturn(
   nonce: unknown,
   ssoError: unknown,
-  user: WebSession['user'] | undefined
+  user: WebSession['user'] | undefined,
 ): void {
   const attempt = matchingWorkspaceSsoReturn(nonce)
   if (!attempt) return
@@ -140,6 +142,14 @@ export function resolveWorkspaceAccountChoice(): void {
   accountChoicePending.value = false
 }
 
+/** Keeps an explicit launch in account recovery until the user confirms an account. */
+export function requireWorkspaceAccountChoice(): void {
+  clearInteractiveSignIn()
+  safeSessionStorage.removeItem(SSO_RETURN_KEY)
+  accountChoicePending.value = true
+  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+}
+
 /** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
@@ -154,10 +164,7 @@ export function captureSignInHandoff(): void {
     return
   }
 
-  clearInteractiveSignIn()
-  safeSessionStorage.removeItem(SSO_RETURN_KEY)
-  accountChoicePending.value = true
-  safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
+  requireWorkspaceAccountChoice()
   requested = import.meta.env.VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF !== 'true'
 }
 
@@ -165,7 +172,7 @@ function requestCode(
   workspace: Window,
   workspaceOrigin: string,
   challenge: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string | null> {
   return new Promise((resolve) => {
     const finish = (code: string | null) => {
@@ -187,7 +194,7 @@ function requestCode(
     try {
       workspace.postMessage(
         { type: REQUEST_MESSAGE, code_challenge: challenge },
-        workspaceOrigin
+        workspaceOrigin,
       )
     } catch {
       finish(null)
@@ -198,7 +205,7 @@ function requestCode(
 async function exchangeForCustomToken(
   code: string,
   verifier: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string | null> {
   const timeout = createTimeoutSignal(EXCHANGE_TIMEOUT_MS)
   const reportFailure = (reason: 'network' | 'server') => {
@@ -207,7 +214,7 @@ async function exchangeForCustomToken(
       surface: 'auth',
       errorType: 'auth_workspace_handoff_exchange_failed',
       level: 'warning',
-      tags: { reason }
+      tags: { reason },
     })
   }
   const response = await fetch(
@@ -216,8 +223,8 @@ async function exchangeForCustomToken(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, code_verifier: verifier }),
-      signal: combineAbortSignals([signal, timeout])
-    }
+      signal: combineAbortSignals([signal, timeout]),
+    },
   ).catch(() => null)
   if (!response?.ok) {
     if (!response || response.status >= 500) {
@@ -237,20 +244,20 @@ async function exchangeForCustomToken(
 type CustomTokenLogin = (
   token: string,
   signal: AbortSignal,
-  onPromoting: () => void
+  onPromoting: () => void,
 ) => Promise<{ user: { uid: string } }>
 
 async function signInWith(
   login: CustomTokenLogin,
   token: string,
-  handoff: ActiveHandoff
+  handoff: ActiveHandoff,
 ): Promise<string | null> {
   const handoffSignal = handoff.controller.signal
   const deadline = new AbortController()
   const timer = setTimeout(() => {
     if (handoff.promoting) promotion.value = 'stalled'
     deadline.abort(
-      new DOMException('Firebase sign-in timed out', 'TimeoutError')
+      new DOMException('Firebase sign-in timed out', 'TimeoutError'),
     )
   }, FIREBASE_TIMEOUT_MS)
   const signal = combineAbortSignals([handoffSignal, deadline.signal])
@@ -261,7 +268,7 @@ async function signInWith(
     }
     const { user } = await awaitWithAbort(
       login(token, signal, onPromoting),
-      signal
+      signal,
     )
     return user.uid
   } catch (error) {
@@ -269,7 +276,7 @@ async function signInWith(
     reportError(error, {
       surface: 'auth',
       errorType: 'auth_workspace_handoff_sign_in_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return null
   } finally {
@@ -279,7 +286,7 @@ async function signInWith(
 
 async function signInFromWorkspace(
   login: CustomTokenLogin,
-  handoff: ActiveHandoff
+  handoff: ActiveHandoff,
 ): Promise<string | null> {
   const { signal } = handoff.controller
   const workspace: Window | null = globalThis.opener
@@ -293,7 +300,7 @@ async function signInFromWorkspace(
       workspace,
       workspaceOrigin,
       pkce.challenge,
-      signal
+      signal,
     )
     const token =
       code && (await exchangeForCustomToken(code, pkce.verifier, signal))
@@ -316,20 +323,20 @@ export type SignInHandoff =
  * opening tab, on the configured Workspace origin, can answer.
  */
 export async function redeemSignInHandoff(
-  login: CustomTokenLogin
+  login: CustomTokenLogin,
 ): Promise<SignInHandoff> {
   if (!requested) return { kind: 'none' }
   requested = false
   const handoff: ActiveHandoff = {
     controller: new AbortController(),
-    promoting: false
+    promoting: false,
   }
   activeHandoff = handoff
   const { signal } = handoff.controller
   try {
     const uid = await awaitWithAbort(
       signInFromWorkspace(login, handoff),
-      signal
+      signal,
     )
     return uid && !signal.aborted
       ? { kind: 'signed_in', uid }
@@ -339,7 +346,7 @@ export async function redeemSignInHandoff(
       reportError(error, {
         surface: 'auth',
         errorType: 'auth_workspace_handoff_failed',
-        level: 'warning'
+        level: 'warning',
       })
     }
     return { kind: 'failed' }

@@ -41,7 +41,7 @@ describe('registerRefreshOnReturn', () => {
       (_returned: Event) =>
         new Promise<void>((resolve) => {
           settles.push(resolve)
-        })
+        }),
     )
     const settle = async (index: number) => {
       settles[index]()

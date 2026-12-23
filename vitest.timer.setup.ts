@@ -23,7 +23,7 @@ function fixHappyDomNodeName() {
       ...descriptor,
       get(this: Node) {
         return nodeNameFor(this, originalNodeName)
-      }
+      },
     })
   }
 }

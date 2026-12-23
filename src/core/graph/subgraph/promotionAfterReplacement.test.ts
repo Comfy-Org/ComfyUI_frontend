@@ -1,17 +1,17 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it, vi } from 'vitest'
 
 import type {
   ExportedSubgraphInstance,
   Subgraph,
-  TWidgetValue
+  TWidgetValue,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock(import('@/services/litegraphService'))
 
@@ -47,7 +47,7 @@ function buildPromotedHost(withSibling = false) {
   const valueWidget = interior.addWidget('text', 'value', 'initial', () => {})
   valueInput.widget = { name: valueWidget.name }
   expect(
-    promoteValueWidgetViaSubgraphInput(host, interior, valueWidget).ok
+    promoteValueWidgetViaSubgraphInput(host, interior, valueWidget).ok,
   ).toBe(true)
 
   if (withSibling) {
@@ -55,7 +55,7 @@ function buildPromotedHost(withSibling = false) {
     const countWidget = interior.addWidget('number', 'count', 5, () => {})
     countInput.widget = { name: countWidget.name }
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interior, countWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, interior, countWidget).ok,
     ).toBe(true)
   }
 
@@ -102,7 +102,7 @@ function savedWidgetValues(json: string): TWidgetValue[] {
 function reloadHost(
   subgraph: Subgraph,
   id: number,
-  widgets_values: TWidgetValue[]
+  widgets_values: TWidgetValue[],
 ): SubgraphNode {
   const instance: ExportedSubgraphInstance = {
     id,
@@ -115,7 +115,7 @@ function reloadHost(
     flags: {},
     mode: 0,
     order: 0,
-    widgets_values
+    widgets_values,
   }
   const host = new SubgraphNode(subgraph.rootGraph, subgraph, instance)
   subgraph.rootGraph.add(host)
@@ -241,7 +241,7 @@ describe('promoted widget survival across host replacement', () => {
       expect(store.getWidget(valueId)).toBeUndefined()
 
       expect(
-        promoteValueWidgetViaSubgraphInput(host, interior, valueWidget).ok
+        promoteValueWidgetViaSubgraphInput(host, interior, valueWidget).ok,
       ).toBe(true)
 
       expect(promotedWidgetId(host, 'value')).toBe(valueId)

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
-import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import { blankGraph } from '@/scripts/defaultGraph'
 
@@ -55,14 +58,14 @@ describe('agentWorkflowTabBindingStore', () => {
         'wf-minted': {
           tabPath: path,
           graphId: DRAFT_GRAPH_ID,
-          confirmedAt: Date.now()
-        }
+          confirmedAt: Date.now(),
+        },
       })
       const workflows = useWorkflowStore()
       if (timing === 'before') useAgentWorkflowTabBindingStore()
       const restored = workflows.createTemporary('Agent draft.json', {
         ...blankGraph,
-        id: DRAFT_GRAPH_ID
+        id: DRAFT_GRAPH_ID,
       })
       workflows.openWorkflowsInBackground({ right: [restored.path] })
       const bindings = useAgentWorkflowTabBindingStore()
@@ -79,21 +82,139 @@ describe('agentWorkflowTabBindingStore', () => {
       expect(replacement.path).toBe(restored.path)
       expect(bindings.workflowIdFor(replacement.path)).toBeUndefined()
       expect(bindings.matchesWorkflow('wf-minted', replacement)).toBe(false)
-    }
+    },
   )
+
+  it("does not hand one Cloud account's binding to the next account on the browser", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    const binding = (tabPath: string, graphId: string) => ({
+      tabPath,
+      graphId,
+      confirmedAt: Date.now(),
+    })
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings('personal'),
+      JSON.stringify({
+        'wf-account-a': binding('workflows/A draft.json', DRAFT_GRAPH_ID),
+      }),
+    )
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings('account-b:personal'),
+      JSON.stringify({
+        'wf-account-b': binding('workflows/B draft.json', OTHER_GRAPH_ID),
+      }),
+    )
+    setStorageAccountSubject('account-b')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const inherited = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
+    const own = workflows.createTemporary('B draft.json', {
+      ...blankGraph,
+      id: OTHER_GRAPH_ID,
+    })
+    workflows.openWorkflowsInBackground({ right: [inherited.path, own.path] })
+    await nextTick()
+
+    expect(bindings.matchesWorkflow('wf-account-a', inherited)).toBe(false)
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-b', own)).toBe(true)
+  })
+
+  it('rebinds a mounted store when the account changes in the page', async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(true)
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(false)
+
+    setStorageAccountSubject('account-a')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBe(tab.path)
+  })
+
+  it("does not keep the previous account's bindings when the next account's stored value is unreadable", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    const keyB = StorageKeys.agentWorkflowTabBindings('account-b:personal')
+    localStorage.setItem(keyB, '{')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    expect(bindings.matchesWorkflow('wf-account-a', tab)).toBe(false)
+    expect(localStorage.getItem(keyB) ?? '').not.toContain('wf-account-a')
+  })
+
+  it("adopts the next account's bindings when its stored value is JSON null", async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('account-a')
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const tab = workflows.createTemporary('A draft.json', {
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
+    workflows.openWorkflowsInBackground({ right: [tab.path] })
+    await nextTick()
+    bindings.bind('wf-account-a', tab.path)
+    await nextTick()
+    const keyB = StorageKeys.agentWorkflowTabBindings('account-b:personal')
+    localStorage.setItem(keyB, 'null')
+
+    setStorageAccountSubject('account-b')
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-account-a')).toBeUndefined()
+    bindings.bind('wf-account-b', tab.path)
+    await nextTick()
+    expect(bindings.matchesWorkflow('wf-account-b', tab)).toBe(true)
+    expect(JSON.parse(localStorage.getItem(keyB) ?? 'null')).toMatchObject({
+      'wf-account-b': { tabPath: tab.path, graphId: DRAFT_GRAPH_ID },
+    })
+  })
 
   it('resolves a binding by document identity, not by path', async () => {
     seedBindings({
       'wf-without-graph': {
         tabPath: 'workflows/unassigned.json',
         graphId: null,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-abandoned': {
         tabPath: DEFAULT_PATH,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
@@ -112,7 +233,7 @@ describe('agentWorkflowTabBindingStore', () => {
     await workflows.closeWorkflow(fresh)
     const restored = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
     await nextTick()
@@ -132,37 +253,37 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-null': {
         tabPath: nullPath,
         graphId: null,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-stale-duplicate': {
         tabPath: 'workflows/closed.json',
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-visible': {
         tabPath: visiblePath,
         graphId: legacyGraphId,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const nullIdRecord = new ComfyWorkflow({
       path: nullPath,
       modified: 1,
-      size: 1
+      size: 1,
     })
     nullIdRecord.originalContent = JSON.stringify({
       ...blankGraph,
-      id: OTHER_GRAPH_ID
+      id: OTHER_GRAPH_ID,
     })
     const visible = new ComfyWorkflow({
       path: visiblePath,
       modified: 1,
-      size: 1
+      size: 1,
     })
     visible.originalContent = JSON.stringify({
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     visible.legacyId = legacyGraphId
     const nullGraph = graphWithId(OTHER_GRAPH_ID)
@@ -185,30 +306,30 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-active': {
         tabPath: 'workflows/active.json',
         graphId: OTHER_GRAPH_ID,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-loading': {
         tabPath: loadingPath,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const loading = new ComfyWorkflow({
       path: loadingPath,
       modified: 1,
-      size: 1
+      size: 1,
     })
     loading.originalContent = JSON.stringify({
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.attachWorkflow(loading, 0)
     const bindings = useAgentWorkflowTabBindingStore()
     await nextTick()
 
     expect(bindings.workflowIdForGraph(graphWithId(DRAFT_GRAPH_ID))).toBe(
-      'wf-loading'
+      'wf-loading',
     )
   })
 
@@ -219,27 +340,27 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-bound': {
         tabPath: boundPath,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bound = new ComfyWorkflow({
       path: boundPath,
       modified: 1,
-      size: 1
+      size: 1,
     })
     bound.originalContent = JSON.stringify({
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     const unbound = new ComfyWorkflow({
       path: unboundPath,
       modified: 1,
-      size: 1
+      size: 1,
     })
     unbound.originalContent = JSON.stringify({
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     const exactGraph = graphWithId(DRAFT_GRAPH_ID)
     unbound.adoptGraph(exactGraph)
@@ -251,7 +372,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.workflowIdForGraph(exactGraph)).toBeUndefined()
     unbound.releaseGraph()
     expect(
-      bindings.workflowIdForGraph(graphWithId(DRAFT_GRAPH_ID))
+      bindings.workflowIdForGraph(graphWithId(DRAFT_GRAPH_ID)),
     ).toBeUndefined()
   })
 
@@ -262,14 +383,14 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-legacy': {
         tabPath: path,
         graphId: legacyGraphId,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const legacy = new ComfyWorkflow({ path, modified: 1, size: 1 })
     legacy.originalContent = JSON.stringify({
       ...blankGraph,
-      id: legacyGraphId
+      id: legacyGraphId,
     })
     legacy.legacyId = legacyGraphId
     workflows.attachWorkflow(legacy, 0)
@@ -277,10 +398,10 @@ describe('agentWorkflowTabBindingStore', () => {
     await nextTick()
 
     expect(
-      bindings.workflowIdForGraph(graphWithId('unrelated-root'))
+      bindings.workflowIdForGraph(graphWithId('unrelated-root')),
     ).toBeUndefined()
     expect(bindings.workflowIdForGraph(graphWithId(legacyGraphId))).toBe(
-      'wf-legacy'
+      'wf-legacy',
     )
   })
 
@@ -289,14 +410,14 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-abandoned': {
         tabPath: DEFAULT_PATH,
         graphId: '',
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const impostor = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: ''
+      id: '',
     })
     workflows.openWorkflowsInBackground({ right: [impostor.path] })
     await nextTick()
@@ -311,23 +432,23 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-first': {
         tabPath: DEFAULT_PATH,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-second': {
         tabPath: SUFFIXED_PATH,
         graphId: OTHER_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const first = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     const second = workflows.createTemporary('Unsaved Workflow (2).json', {
       ...blankGraph,
-      id: OTHER_GRAPH_ID
+      id: OTHER_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [first.path, second.path] })
     await nextTick()
@@ -335,7 +456,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect([first.path, second.path]).toEqual([DEFAULT_PATH, SUFFIXED_PATH])
     expect([
       bindings.tabPathFor('wf-first'),
-      bindings.tabPathFor('wf-second')
+      bindings.tabPathFor('wf-second'),
     ]).toEqual([DEFAULT_PATH, SUFFIXED_PATH])
     expect(bindings.matchesWorkflow('wf-first', first)).toBe(true)
     expect(bindings.matchesWorkflow('wf-second', second)).toBe(true)
@@ -346,20 +467,20 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-first': {
         tabPath: DEFAULT_PATH,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
+        confirmedAt: Date.now(),
       },
       'wf-second': {
         tabPath: SUFFIXED_PATH,
         graphId: OTHER_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const blank = workflows.createTemporary()
     const shifted = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [blank.path, shifted.path] })
     await nextTick()
@@ -367,7 +488,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect([blank.path, shifted.path]).toEqual([DEFAULT_PATH, SUFFIXED_PATH])
     expect([
       bindings.tabPathFor('wf-first'),
-      bindings.tabPathFor('wf-second')
+      bindings.tabPathFor('wf-second'),
     ]).toEqual([undefined, undefined])
     expect(bindings.matchesWorkflow('wf-first', blank)).toBe(false)
     expect(bindings.matchesWorkflow('wf-second', shifted)).toBe(false)
@@ -377,7 +498,7 @@ describe('agentWorkflowTabBindingStore', () => {
 
     expect([
       bindings.tabPathFor('wf-first'),
-      bindings.tabPathFor('wf-second')
+      bindings.tabPathFor('wf-second'),
     ]).toEqual([DEFAULT_PATH, undefined])
   })
 
@@ -402,7 +523,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const second = workflows.createTemporary('Unsaved Workflow (2).json')
     const third = workflows.createTemporary('Unsaved Workflow (3).json')
     workflows.openWorkflowsInBackground({
-      right: [first.path, second.path, third.path]
+      right: [first.path, second.path, third.path],
     })
     first.size = 1
     second.size = 1
@@ -416,7 +537,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect([
       bindings.tabPathFor('wf-1'),
       bindings.tabPathFor('wf-2'),
-      bindings.tabPathFor('wf-3')
+      bindings.tabPathFor('wf-3'),
     ]).toEqual([first.path, second.path, third.path])
     expect(bindings.matchesWorkflow('wf-1', first)).toBe(true)
     expect(bindings.matchesWorkflow('wf-2', second)).toBe(true)
@@ -429,7 +550,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -438,7 +559,7 @@ describe('agentWorkflowTabBindingStore', () => {
 
     await workflows.renameWorkflow(
       workflows.getWorkflowByPath(draft.path)!,
-      savedPath
+      savedPath,
     )
     await nextTick()
 
@@ -446,7 +567,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.workflowIdFor(savedPath)).toBe('wf-draft')
     expect(bindings.workflowIdFor(DEFAULT_PATH)).toBeUndefined()
     expect(storedBindings()).toMatchObject({
-      'wf-draft': { tabPath: savedPath, graphId: DRAFT_GRAPH_ID }
+      'wf-draft': { tabPath: savedPath, graphId: DRAFT_GRAPH_ID },
     })
 
     bindings.$dispose()
@@ -467,8 +588,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-abandoned': {
         tabPath: DEFAULT_PATH,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
@@ -479,16 +600,16 @@ describe('agentWorkflowTabBindingStore', () => {
 
     await workflows.renameWorkflow(
       workflows.getWorkflowByPath(fresh.path)!,
-      'workflows/Renamed.json'
+      'workflows/Renamed.json',
     )
     await nextTick()
 
     expect(workflows.openWorkflows.map((tab) => tab.path)).toEqual([
-      'workflows/Renamed.json'
+      'workflows/Renamed.json',
     ])
     expect(bindings.workflowIdFor('workflows/Renamed.json')).toBeUndefined()
     expect(storedBindings()).toMatchObject({
-      'wf-abandoned': { tabPath: DEFAULT_PATH, graphId: DRAFT_GRAPH_ID }
+      'wf-abandoned': { tabPath: DEFAULT_PATH, graphId: DRAFT_GRAPH_ID },
     })
   })
 
@@ -498,14 +619,14 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-old': {
         tabPath: savedPath,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const imported = workflows.createTemporary('Unsaved Workflow.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [imported.path] })
     await nextTick()
@@ -525,28 +646,28 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-old': {
         tabPath: savedPath,
         graphId: null,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     vi.spyOn(api, 'moveUserData').mockResolvedValueOnce(
       new Response(
         JSON.stringify({ path: savedPath, size: 1, modified: Date.now() }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const saved = new ComfyWorkflow({
       path: 'workflows/Other.json',
       modified: 1,
-      size: 1
+      size: 1,
     })
     workflows.attachWorkflow(saved, 0)
     await nextTick()
 
     await workflows.renameWorkflow(
       workflows.getWorkflowByPath('workflows/Other.json')!,
-      savedPath
+      savedPath,
     )
     await nextTick()
 
@@ -560,28 +681,28 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-old': {
         tabPath: savedPath,
         graphId: null,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     vi.spyOn(api, 'moveUserData').mockResolvedValueOnce(
       new Response(
         JSON.stringify({ path: savedPath, size: 1, modified: Date.now() }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
     )
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const saved = new ComfyWorkflow({
       path: 'workflows/Other.json',
       modified: 1,
-      size: 1
+      size: 1,
     })
     workflows.attachWorkflow(saved, 0)
     await nextTick()
 
     await workflows.renameWorkflow(
       workflows.getWorkflowByPath('workflows/Other.json')!,
-      savedPath
+      savedPath,
     )
     await nextTick()
     expect(bindings.workflowIdFor(savedPath)).toBeUndefined()
@@ -591,7 +712,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const reopened = new ComfyWorkflow({
       path: savedPath,
       modified: 2,
-      size: 1
+      size: 1,
     })
     workflows.attachWorkflow(reopened, 0)
     await nextTick()
@@ -607,14 +728,14 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-draft': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
 
@@ -627,7 +748,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const liveDraft = workflows.getWorkflowByPath(path)!
     liveDraft.originalContent = JSON.stringify({
       ...blankGraph,
-      id: OTHER_GRAPH_ID
+      id: OTHER_GRAPH_ID,
     })
     await workflows.renameWorkflow(liveDraft, 'workflows/Renamed.json')
     await nextTick()
@@ -640,17 +761,17 @@ describe('agentWorkflowTabBindingStore', () => {
     const [first, second, third] = [
       'workflows/First.json',
       'workflows/Second.json',
-      'workflows/Third.json'
+      'workflows/Third.json',
     ]
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
     const tabA = workflows.createTemporary('First.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     const tabB = workflows.createTemporary('Second.json', {
       ...blankGraph,
-      id: OTHER_GRAPH_ID
+      id: OTHER_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [tabA.path, tabB.path] })
     await nextTick()
@@ -662,7 +783,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const reactiveB = workflows.getWorkflowByPath(second)!
     await Promise.all([
       workflows.renameWorkflow(reactiveB, third),
-      workflows.renameWorkflow(reactiveA, second)
+      workflows.renameWorkflow(reactiveA, second),
     ])
     await nextTick()
 
@@ -676,30 +797,33 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-saved': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     workflows.attachWorkflow(
       new ComfyWorkflow({ path, modified: 1, size: 1 }),
-      0
+      0,
     )
     const bindings = useAgentWorkflowTabBindingStore()
     await nextTick()
     expect(bindings.tabPathFor('wf-saved')).toBe(path)
     vi.spyOn(api, 'moveUserData').mockResolvedValue(
-      new Response(JSON.stringify('workflows/Renamed.json'), { status: 200 })
+      new Response(JSON.stringify('workflows/Renamed.json'), { status: 200 }),
     )
 
     await workflows.renameWorkflow(
       workflows.getWorkflowByPath(path)!,
-      'workflows/Renamed.json'
+      'workflows/Renamed.json',
     )
     await nextTick()
 
     expect(bindings.tabPathFor('wf-saved')).toBe('workflows/Renamed.json')
     expect(storedBindings()).toMatchObject({
-      'wf-saved': { tabPath: 'workflows/Renamed.json', graphId: DRAFT_GRAPH_ID }
+      'wf-saved': {
+        tabPath: 'workflows/Renamed.json',
+        graphId: DRAFT_GRAPH_ID,
+      },
     })
   })
 
@@ -709,13 +833,13 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-saved': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     workflows.attachWorkflow(
       new ComfyWorkflow({ path, modified: 1, size: 1 }),
-      0
+      0,
     )
     const bindings = useAgentWorkflowTabBindingStore()
     await nextTick()
@@ -724,18 +848,18 @@ describe('agentWorkflowTabBindingStore', () => {
     tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
     expect(bindings.tabPathFor('wf-saved')).toBe(path)
     vi.spyOn(api, 'moveUserData').mockImplementation(
-      async (_from, to) => new Response(JSON.stringify(to), { status: 200 })
+      async (_from, to) => new Response(JSON.stringify(to), { status: 200 }),
     )
 
     await workflows.renameWorkflow(tab, 'workflows/Renamed.json')
     await nextTick()
 
     expect(workflows.openWorkflows.map((open) => open.path)).toEqual([
-      'workflows/Renamed.json'
+      'workflows/Renamed.json',
     ])
     expect(bindings.workflowIdFor('workflows/Renamed.json')).toBeUndefined()
     expect(storedBindings()).toMatchObject({
-      'wf-saved': { tabPath: path, graphId: DRAFT_GRAPH_ID }
+      'wf-saved': { tabPath: path, graphId: DRAFT_GRAPH_ID },
     })
 
     await workflows.renameWorkflow(tab, path)
@@ -749,13 +873,13 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-expired': {
         tabPath: 'workflows/a.json',
         graphId: null,
-        confirmedAt: Date.now() - 31 * DAY_MS
+        confirmedAt: Date.now() - 31 * DAY_MS,
       },
       'wf-kept': {
         tabPath: 'workflows/b.json',
         graphId: null,
-        confirmedAt: Date.now() - 29 * DAY_MS
-      }
+        confirmedAt: Date.now() - 29 * DAY_MS,
+      },
     })
 
     const bindings = useAgentWorkflowTabBindingStore()
@@ -770,8 +894,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-saved': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const saved = new ComfyWorkflow({ path, modified: 1, size: 1 })
@@ -791,8 +915,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-saved': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     const workflows = useWorkflowStore()
     const saved = new ComfyWorkflow({ path, modified: 1, size: 1 })
@@ -814,7 +938,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const workflows = useWorkflowStore()
     const tab = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [tab.path] })
 
@@ -825,8 +949,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-1': {
         tabPath: tab.path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
   })
 
@@ -840,13 +964,13 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-minted': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now() - 10 * DAY_MS
-      }
+        confirmedAt: Date.now() - 10 * DAY_MS,
+      },
     })
     const workflows = useWorkflowStore()
     const restored = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
 
@@ -857,8 +981,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-minted': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
   })
 
@@ -890,8 +1014,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-restored': {
         tabPath: path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: staleConfirmedAt
-      }
+        confirmedAt: staleConfirmedAt,
+      },
     })
     const workflows = useWorkflowStore()
     const bindings = useAgentWorkflowTabBindingStore()
@@ -900,7 +1024,7 @@ describe('agentWorkflowTabBindingStore', () => {
     bindings.bind('wf-new', 'workflows/a.json')
     const restored = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [restored.path] })
     await nextTick()
@@ -908,13 +1032,13 @@ describe('agentWorkflowTabBindingStore', () => {
 
     expect(storedBindings()).toMatchObject({
       'wf-new': { tabPath: 'workflows/a.json' },
-      'wf-restored': { tabPath: path, confirmedAt: Date.now() }
+      'wf-restored': { tabPath: path, confirmedAt: Date.now() },
     })
   })
 
   function storageEvent(key: string | null, newValue: string | null) {
     window.dispatchEvent(
-      new StorageEvent('storage', { key, newValue, storageArea: localStorage })
+      new StorageEvent('storage', { key, newValue, storageArea: localStorage }),
     )
   }
 
@@ -924,7 +1048,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const record = (tabPath: string) => ({
       tabPath,
       graphId: null,
-      confirmedAt: Date.now()
+      confirmedAt: Date.now(),
     })
     const older = JSON.stringify({ 'wf-other': record('workflows/old.json') })
     seedBindings({ 'wf-other': record('workflows/new.json') })
@@ -934,7 +1058,7 @@ describe('agentWorkflowTabBindingStore', () => {
 
     expect(bindings.tabPathFor('wf-other')).toBe('workflows/new.json')
     expect(storedBindings()).toMatchObject({
-      'wf-other': { tabPath: 'workflows/new.json' }
+      'wf-other': { tabPath: 'workflows/new.json' },
     })
   })
 
@@ -956,7 +1080,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -972,8 +1096,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-draft': {
         tabPath: draft.path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     storageEvent(STORAGE_KEY, localStorage.getItem(STORAGE_KEY))
     await nextTick()
@@ -987,7 +1111,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -998,8 +1122,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-draft': {
         tabPath: draft.path,
         graphId: OTHER_GRAPH_ID,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     storageEvent(STORAGE_KEY, localStorage.getItem(STORAGE_KEY))
     await nextTick()
@@ -1016,7 +1140,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -1051,7 +1175,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -1065,8 +1189,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-other': {
         tabPath: 'workflows/other.json',
         graphId: null,
-        confirmedAt: Date.now()
-      }
+        confirmedAt: Date.now(),
+      },
     })
     storageEvent(STORAGE_KEY, localStorage.getItem(STORAGE_KEY))
     await nextTick()
@@ -1084,7 +1208,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -1097,8 +1221,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-draft': {
         tabPath: draft.path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: theirConfirmedAt
-      }
+        confirmedAt: theirConfirmedAt,
+      },
     }
     seedBindings(seeded)
     storageEvent(STORAGE_KEY, localStorage.getItem(STORAGE_KEY))
@@ -1113,7 +1237,7 @@ describe('agentWorkflowTabBindingStore', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     const draft = workflows.createTemporary('Agent draft.json', {
       ...blankGraph,
-      id: DRAFT_GRAPH_ID
+      id: DRAFT_GRAPH_ID,
     })
     workflows.openWorkflowsInBackground({ right: [draft.path] })
     await nextTick()
@@ -1121,8 +1245,8 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-draft': {
         tabPath: draft.path,
         graphId: DRAFT_GRAPH_ID,
-        confirmedAt: Date.now() - DAY_MS
-      }
+        confirmedAt: Date.now() - DAY_MS,
+      },
     }
     seedBindings(seeded)
     storageEvent(STORAGE_KEY, localStorage.getItem(STORAGE_KEY))
@@ -1139,7 +1263,7 @@ describe('agentWorkflowTabBindingStore', () => {
 
     const event = new StorageEvent('storage', {
       key: STORAGE_KEY,
-      storageArea: localStorage
+      storageArea: localStorage,
     })
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new DOMException('denied', 'SecurityError')
@@ -1190,7 +1314,7 @@ describe('agentWorkflowTabBindingStore', () => {
   it('ignores legacy unscoped bindings', () => {
     localStorage.setItem(
       LEGACY_KEY,
-      JSON.stringify({ 'wf-other-account': 'workflows/private.json' })
+      JSON.stringify({ 'wf-other-account': 'workflows/private.json' }),
     )
     localStorage.setItem(
       UNSCOPED_STORAGE_KEY,
@@ -1198,9 +1322,9 @@ describe('agentWorkflowTabBindingStore', () => {
         'wf-v2-other-account': {
           tabPath: 'workflows/private-v2.json',
           graphId: null,
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
 
     const store = useAgentWorkflowTabBindingStore()
@@ -1214,7 +1338,7 @@ describe('agentWorkflowTabBindingStore', () => {
   it('restores bindings only from the active team workspace', () => {
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'workspace-b' })
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings('workspace-a'),
@@ -1222,9 +1346,9 @@ describe('agentWorkflowTabBindingStore', () => {
         'wf-a': {
           tabPath: 'workflows/a.json',
           graphId: null,
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings('workspace-b'),
@@ -1232,9 +1356,9 @@ describe('agentWorkflowTabBindingStore', () => {
         'wf-b': {
           tabPath: 'workflows/b.json',
           graphId: null,
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
 
     const store = useAgentWorkflowTabBindingStore()
@@ -1242,7 +1366,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(store.tabPathFor('wf-a')).toBeUndefined()
     expect(store.tabPathFor('wf-b')).toBe('workflows/b.json')
     expect(
-      localStorage.getItem(StorageKeys.agentWorkflowTabBindings('workspace-a'))
+      localStorage.getItem(StorageKeys.agentWorkflowTabBindings('workspace-a')),
     ).not.toBeNull()
   })
 

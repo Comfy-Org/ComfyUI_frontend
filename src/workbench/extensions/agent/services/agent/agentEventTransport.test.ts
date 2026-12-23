@@ -2,34 +2,33 @@ import fs from 'fs'
 
 import type {
   AgentAskResolvedData,
-  AgentPendingAskUser
+  AgentPendingAskUser,
 } from '@comfyorg/ingest-types'
-import { describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, it, vi } from 'vitest'
 
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { normalizeAgentTranscript } from './agentTranscript'
 
-import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
 import { createAgentEventTransport } from './agentEventTransport'
 import type {
   AssistantMessage,
   TextPart,
   ThinkingPart,
-  ToolPart
+  ToolPart,
 } from './agentMessageParts'
 import { createAssistantMessage } from './agentMessageParts'
+import { normalizeAgentTranscript } from './agentTranscript'
 import { createUndeliverableAskReporter } from './undeliverableAskReporter'
 
 const fixtureText = import.meta.glob(
   '../../schemas/__fixtures__/agent/*.jsonl',
-  { query: '?raw', import: 'default', eager: true }
+  { query: '?raw', import: 'default', eager: true },
 )
 
 function fixtureFor(name: string): string {
@@ -75,7 +74,7 @@ function driveInFreshTurnsSharingOneReporter(events: AgentChatEvent[]): void {
       vi.fn(),
       undefined,
       undefined,
-      report
+      report,
     ).ingest(event)
 }
 
@@ -86,21 +85,31 @@ function thinking(delta: string, tool_call_id?: string): AgentChatEvent {
       delta,
       message_id: 'm',
       thread_id: 't',
-      ...(tool_call_id !== undefined && { tool_call_id })
-    }
+      ...(tool_call_id !== undefined && { tool_call_id }),
+    },
   }
 }
 
 function thinkingDraft(text: string): AgentChatEvent {
   return {
     type: 'agent_thinking_draft',
-    data: { text, message_id: 'm', thread_id: 't' }
+    data: { text, message_id: 'm', thread_id: 't' },
+  }
+}
+
+function toolCallDraft(
+  tool_name: string,
+  tool_call_id: string,
+): AgentChatEvent {
+  return {
+    type: 'agent_tool_call_draft',
+    data: { tool_call_id, tool_name, message_id: 'm', thread_id: 't' },
   }
 }
 
 function thinkingTexts(message: AssistantMessage): string[] {
   return message.parts.flatMap((part) =>
-    part.type === 'thinking' ? [part.text] : []
+    part.type === 'thinking' ? [part.text] : [],
   )
 }
 
@@ -109,7 +118,7 @@ function toolCall(
   status: 'running' | 'success' | 'error',
   tool_call_id = `call-${tool_name}`,
   skill?: string,
-  correlation?: { workflow_id: string; op_ids: string[] }
+  correlation?: { workflow_id: string; op_ids: string[] },
 ): AgentChatEvent {
   return {
     type: 'agent_tool_call',
@@ -120,29 +129,29 @@ function toolCall(
       skill,
       ...correlation,
       message_id: 'm',
-      thread_id: 't'
-    }
+      thread_id: 't',
+    },
   }
 }
 
 function delta(text: string): AgentChatEvent {
   return {
     type: 'agent_message_delta',
-    data: { delta: text, message_id: 'm', thread_id: 't' }
+    data: { delta: text, message_id: 'm', thread_id: 't' },
   }
 }
 
 function draft(text: string): AgentChatEvent {
   return zAgentWsEvent.parse({
     type: 'agent_message_draft',
-    data: { text, message_id: 'm', thread_id: 't' }
+    data: { text, message_id: 'm', thread_id: 't' },
   })
 }
 
 function activeTab(
   workflow_id: string,
   name?: string,
-  node_locator_id?: string
+  node_locator_id?: string,
 ): AgentChatEvent {
   return {
     type: 'agent_active_tab',
@@ -151,21 +160,21 @@ function activeTab(
       name,
       node_locator_id,
       message_id: 'm',
-      thread_id: 't'
-    }
+      thread_id: 't',
+    },
   }
 }
 
 function liveCanvasEvidence(
   workflowId: string,
-  opIds: readonly string[] = []
+  opIds: readonly string[] = [],
 ): CanvasSyncEvidence {
   return { workflowId, opIds, isLive: true }
 }
 
 function runApproval(
   askId = 'turn-1:call-1',
-  kind = 'run_approval'
+  kind = 'run_approval',
 ): AgentChatEvent {
   return zAgentWsEvent.parse({
     type: 'agent_ask',
@@ -176,24 +185,24 @@ function runApproval(
       kind,
       context: {
         workflow_id: 'workflow-1',
-        workflow_name: 'Portrait workflow'
+        workflow_name: 'Portrait workflow',
       },
       prompt: 'Run workflow “Portrait workflow”?',
       options: [
         { id: 'run', label: 'Run' },
-        { id: 'cancel', label: 'Cancel' }
+        { id: 'cancel', label: 'Cancel' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   })
 }
 
 function askResolved(
   askId = 'turn-1:call-1',
   selected: AgentAskResolvedData['selected'] = ['run'],
-  status: AgentAskResolvedData['status'] = 'answered'
+  status: AgentAskResolvedData['status'] = 'answered',
 ): AgentChatEvent {
   return zAgentWsEvent.parse({
     type: 'agent_ask_resolved',
@@ -202,14 +211,14 @@ function askResolved(
       message_id: 'm',
       ask_id: askId,
       status,
-      selected
-    }
+      selected,
+    },
   })
 }
 
 function askUser(
   askId = 'ask-1',
-  overrides: Partial<AgentPendingAskUser> = {}
+  overrides: Partial<AgentPendingAskUser> = {},
 ): AgentChatEvent {
   return zAgentWsEvent.parse({
     type: 'agent_ask',
@@ -221,13 +230,13 @@ function askUser(
       prompt: 'Which style?',
       options: [
         { id: 'oil', label: 'Oil painting', description: 'Thick strokes' },
-        { id: 'ink', label: 'Ink sketch' }
+        { id: 'ink', label: 'Ink sketch' },
       ],
       min_selections: 1,
       max_selections: 1,
       allow_other: true,
-      ...overrides
-    }
+      ...overrides,
+    },
   })
 }
 
@@ -243,7 +252,7 @@ describe('agentEventTransport fixture replay', () => {
   it('ws-turn-edit: four settled tools then the reply text', () => {
     const events = chatEventsFor(
       'ws-turn-edit.jsonl',
-      '172a6ede-7ab7-4b01-83b6-5b15f66dee4b'
+      '172a6ede-7ab7-4b01-83b6-5b15f66dee4b',
     )
     const replyText = events
       .filter((e) => e.type === 'agent_message_delta')
@@ -256,13 +265,13 @@ describe('agentEventTransport fixture replay', () => {
       toolParts(message).map((p) => ({
         name: p.name,
         ok: p.ok,
-        state: p.state
-      }))
+        state: p.state,
+      })),
     ).toEqual([
       { name: 'list_slots', ok: true, state: 'done' },
       { name: 'ls_nodes', ok: true, state: 'done' },
       { name: 'set_widget', ok: true, state: 'done' },
-      { name: 'set_widget', ok: true, state: 'done' }
+      { name: 'set_widget', ok: true, state: 'done' },
     ])
     const texts = textParts(message)
     expect(texts).toHaveLength(1)
@@ -275,7 +284,7 @@ describe('agentEventTransport fixture replay', () => {
   it('ws-turn-cancelled: one reply text part, settled', () => {
     const events = chatEventsFor(
       'ws-turn-cancelled.jsonl',
-      '5d7c81a9-31f5-42f8-81c0-7525473da046'
+      '5d7c81a9-31f5-42f8-81c0-7525473da046',
     )
     const message = drive(events)
 
@@ -283,7 +292,7 @@ describe('agentEventTransport fixture replay', () => {
     expect(texts).toHaveLength(1)
     expect(texts[0]).toMatchObject({
       text: 'Stopped at your request.',
-      state: 'done'
+      state: 'done',
     })
     expect(toolParts(message)).toHaveLength(0)
     expect(message.streaming).toBe(false)
@@ -295,20 +304,20 @@ describe('agentEventTransport reply draft replay', () => {
   // round, then the resumed wait_for_job and the reply streaming as drafts.
   const events = chatEventsFor(
     'ws-turn-reply-drafts.jsonl',
-    '3d3cdb02-8d48-4fdc-8ab1-d8c18b07772e'
+    '3d3cdb02-8d48-4fdc-8ab1-d8c18b07772e',
   )
   const drafts = events.filter(
     (e): e is Extract<AgentChatEvent, { type: 'agent_message_draft' }> =>
-      e.type === 'agent_message_draft'
+      e.type === 'agent_message_draft',
   )
   const finals = events.filter(
     (e): e is Extract<AgentChatEvent, { type: 'agent_message_delta' }> =>
-      e.type === 'agent_message_delta'
+      e.type === 'agent_message_delta',
   )
 
   it('shows the reply as it streams, with the narration draft already gone', () => {
     const lastDraft = drafts.at(-1)
-    if (!lastDraft) throw new Error('the recording holds no drafts')
+    assert.exists(lastDraft, 'the recording holds no drafts')
     const message = drive(events.slice(0, events.indexOf(lastDraft) + 1))
 
     expect(drafts.length).toBeGreaterThan(1)
@@ -322,7 +331,7 @@ describe('agentEventTransport reply draft replay', () => {
 
     expect(finals).toHaveLength(1)
     expect(textParts(message).map((p) => p.text)).toEqual([
-      finals[0].data.delta
+      finals[0].data.delta,
     ])
     expect(message.streaming).toBe(false)
   })
@@ -336,9 +345,9 @@ describe('agentEventTransport credit usage', () => {
         data: {
           message_id: 'm',
           thread_id: 't',
-          usage: { charge_micro_usd: 6038 }
-        }
-      }
+          usage: { charge_micro_usd: 6038 },
+        },
+      },
     ])
 
     expect(message.streaming).toBe(false)
@@ -351,7 +360,7 @@ describe('agentEventTransport thinking chip', () => {
     const message = drive([thinking('planning')])
     expect(message.thinking).toBe(true)
     expect(thinkingParts(message)).toEqual([
-      { type: 'thinking', text: 'planning', state: 'streaming' }
+      { type: 'thinking', text: 'planning', state: 'streaming' },
     ])
   })
 
@@ -360,14 +369,14 @@ describe('agentEventTransport thinking chip', () => {
       delta('before'),
       toolCall('run', 'success'),
       delta('after'),
-      thinking('Planning the next step')
+      thinking('Planning the next step'),
     ])
 
     expect(message.parts.map((part) => part.type)).toEqual([
       'text',
       'tool',
       'text',
-      'thinking'
+      'thinking',
     ])
     expect(message.thinking).toBe(true)
     expect(message.thinkingText).toBe('Planning the next step')
@@ -379,7 +388,7 @@ describe('agentEventTransport thinking narration', () => {
     const message = drive([thinking('Reading '), thinking('the graph')])
     expect(message.thinkingText).toBe('Reading the graph')
     expect(thinkingParts(message)).toEqual([
-      { type: 'thinking', text: 'Reading the graph', state: 'streaming' }
+      { type: 'thinking', text: 'Reading the graph', state: 'streaming' },
     ])
   })
 
@@ -387,7 +396,7 @@ describe('agentEventTransport thinking narration', () => {
     vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(2300)
     const message = drive([
       thinking('Adding a node'),
-      toolCall('add_node', 'success')
+      toolCall('add_node', 'success'),
     ])
     expect(message.thinkingText).toBeUndefined()
     expect(thinkingParts(message)).toEqual([
@@ -395,15 +404,15 @@ describe('agentEventTransport thinking narration', () => {
         type: 'thinking',
         text: 'Adding a node',
         state: 'done',
-        durationMs: 1300
-      }
+        durationMs: 1300,
+      },
     ])
   })
 
   it('a tool call after thinking clears the thinking status', () => {
     const message = drive([
       thinking('Adding a node'),
-      toolCall('add_node', 'success')
+      toolCall('add_node', 'success'),
     ])
     expect(message.thinking).toBe(false)
   })
@@ -413,7 +422,7 @@ describe('agentEventTransport thinking narration', () => {
     const message = drive([thinking('Writing a reply'), delta('Here')])
     expect(message.thinkingText).toBeUndefined()
     expect(thinkingParts(message)).toEqual([
-      { type: 'thinking', text: 'Writing a reply', state: 'done' }
+      { type: 'thinking', text: 'Writing a reply', state: 'done' },
     ])
   })
 
@@ -427,7 +436,7 @@ describe('agentEventTransport thinking narration', () => {
     const final = emit.mock.calls.at(-1)?.[0] ?? message
     expect(final.thinkingText).toBeUndefined()
     expect(thinkingParts(final)).toEqual([
-      { type: 'thinking', text: 'Wrapping up', state: 'done' }
+      { type: 'thinking', text: 'Wrapping up', state: 'done' },
     ])
   })
 
@@ -448,7 +457,7 @@ describe('agentEventTransport thinking narration', () => {
     expect(first.parts[0]).toEqual({
       type: 'thinking',
       text: 'First',
-      state: 'streaming'
+      state: 'streaming',
     })
   })
 
@@ -458,17 +467,17 @@ describe('agentEventTransport thinking narration', () => {
       thinking('Inspecting the graph'),
       toolCall('list_slots', 'success'),
       thinking('Applying the edit'),
-      toolCall('set_widget', 'success')
+      toolCall('set_widget', 'success'),
     ])
     expect(message.parts).toEqual([
       {
         type: 'thinking',
         text: 'Inspecting the graph',
-        state: 'done'
+        state: 'done',
       },
       expect.objectContaining({ type: 'tool', name: 'list_slots' }),
       { type: 'thinking', text: 'Applying the edit', state: 'done' },
-      expect.objectContaining({ type: 'tool', name: 'set_widget' })
+      expect.objectContaining({ type: 'tool', name: 'set_widget' }),
     ])
   })
 })
@@ -490,10 +499,10 @@ describe('agentEventTransport rounds restored by a reload (FRONT-3723)', () => {
             id: 'audit-row-uuid-1',
             tool_call_id: 'call-1',
             tool_name: 'add_node',
-            status: 'success'
-          }
-        ]
-      }
+            status: 'success',
+          },
+        ],
+      },
     }
     return normalizeAgentTranscript([streamingRow]).messages[0]
   }
@@ -533,7 +542,7 @@ describe('agentEventTransport rounds restored by a reload (FRONT-3723)', () => {
 
     expect(thinkingTexts(message)).toEqual([
       'Round one.',
-      'Reading the graph and more'
+      'Reading the graph and more',
     ])
   })
 })
@@ -556,7 +565,7 @@ describe('agentEventTransport text and tool parts', () => {
     const message = drive([
       delta('before'),
       toolCall('run', 'success'),
-      delta('after')
+      delta('after'),
     ])
     expect(parts(message).map((p) => p.type)).toEqual(['text', 'tool', 'text'])
     expect(textParts(message).map((p) => p.text)).toEqual(['before', 'after'])
@@ -566,14 +575,14 @@ describe('agentEventTransport text and tool parts', () => {
     const message = drive([toolCall('run', 'error')])
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      ok: false
+      ok: false,
     })
   })
 
   it('folds running and success frames into one tool lifecycle', () => {
     const message = drive([
       toolCall('run', 'running', 'call-1'),
-      toolCall('run', 'success', 'call-1')
+      toolCall('run', 'success', 'call-1'),
     ])
 
     expect(toolParts(message)).toEqual([
@@ -585,8 +594,8 @@ describe('agentEventTransport text and tool parts', () => {
         state: 'done',
         ok: true,
         durationMs: undefined,
-        startedAtMs: expect.any(Number)
-      }
+        startedAtMs: expect.any(Number),
+      },
     ])
   })
 
@@ -595,7 +604,7 @@ describe('agentEventTransport text and tool parts', () => {
       type: 'tool',
       callId: 'call-1',
       name: 'run',
-      state: 'streaming'
+      state: 'streaming',
     }
     const message = createAssistantMessage(T)
     message.parts = [restored]
@@ -611,8 +620,8 @@ describe('agentEventTransport text and tool parts', () => {
         name: 'run',
         state: 'done',
         ok: true,
-        durationMs: undefined
-      }
+        durationMs: undefined,
+      },
     ])
   })
 
@@ -637,10 +646,10 @@ describe('agentEventTransport text and tool parts', () => {
             id: 'audit-row-uuid-1',
             tool_call_id: 'call-1',
             tool_name: 'run',
-            status: 'error'
-          }
-        ]
-      }
+            status: 'error',
+          },
+        ],
+      },
     }
     const { messages } = normalizeAgentTranscript([persistedRow])
     const message = messages[0]
@@ -656,21 +665,21 @@ describe('agentEventTransport text and tool parts', () => {
         name: 'run',
         state: 'done',
         ok: true,
-        durationMs: undefined
-      }
+        durationMs: undefined,
+      },
     ])
   })
 
   it('preserves the skill name across the load lifecycle', () => {
     const message = drive([
       toolCall('load_skill', 'running', 'call-1', 'comfy-director'),
-      toolCall('load_skill', 'success', 'call-1')
+      toolCall('load_skill', 'success', 'call-1'),
     ])
 
     expect(toolParts(message)[0]).toMatchObject({
       name: 'load_skill',
       skill: 'comfy-director',
-      state: 'done'
+      state: 'done',
     })
   })
 
@@ -685,8 +694,8 @@ describe('agentEventTransport text and tool parts', () => {
           status: 'running',
           skill: 'comfy-director',
           message_id: 'm',
-          thread_id: 't'
-        }
+          thread_id: 't',
+        },
       })
       const completed = zAgentWsEvent.parse({
         type: 'agent_tool_call',
@@ -696,8 +705,8 @@ describe('agentEventTransport text and tool parts', () => {
           status: 'success',
           skill,
           message_id: 'm',
-          thread_id: 't'
-        }
+          thread_id: 't',
+        },
       })
 
       const message = drive([running, completed])
@@ -705,9 +714,9 @@ describe('agentEventTransport text and tool parts', () => {
       expect(toolParts(message)[0]).toMatchObject({
         skill: 'comfy-director',
         state: 'done',
-        ok: true
+        ok: true,
       })
-    }
+    },
   )
 
   it('keeps the download file name from the running frame through completion', () => {
@@ -719,8 +728,8 @@ describe('agentEventTransport text and tool parts', () => {
         status: 'running',
         download: 'flux1-dev.safetensors',
         message_id: 'm',
-        thread_id: 't'
-      }
+        thread_id: 't',
+      },
     })
     const completed = zAgentWsEvent.parse({
       type: 'agent_tool_call',
@@ -729,8 +738,8 @@ describe('agentEventTransport text and tool parts', () => {
         tool_name: 'bash',
         status: 'success',
         message_id: 'm',
-        thread_id: 't'
-      }
+        thread_id: 't',
+      },
     })
 
     const message = drive([running, completed])
@@ -739,7 +748,7 @@ describe('agentEventTransport text and tool parts', () => {
       name: 'bash',
       download: 'flux1-dev.safetensors',
       state: 'done',
-      ok: true
+      ok: true,
     })
   })
 
@@ -753,8 +762,8 @@ describe('agentEventTransport text and tool parts', () => {
           download: 'flux1-dev.safetensors',
           message_id: 'm',
           thread_id: 't',
-          ...data
-        }
+          ...data,
+        },
       })
     const message = createAssistantMessage(T)
     const transport = createAgentEventTransport(message, vi.fn())
@@ -770,12 +779,12 @@ describe('agentEventTransport text and tool parts', () => {
       frame({
         status: 'running',
         download_bytes: 2048,
-        download_total_bytes: 4096
-      })
+        download_total_bytes: 4096,
+      }),
     )
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 2048,
-      downloadTotalBytes: 4096
+      downloadTotalBytes: 4096,
     })
 
     transport.ingest(frame({ status: 'success' }))
@@ -795,8 +804,8 @@ describe('agentEventTransport text and tool parts', () => {
           status: 'running',
           message_id: 'm',
           thread_id: 't',
-          ...data
-        }
+          ...data,
+        },
       })
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
@@ -808,23 +817,23 @@ describe('agentEventTransport text and tool parts', () => {
     transport.ingest(frame({ download_bytes: 1024 }))
     expect(emit).toHaveBeenCalledTimes(2)
     expect(toolParts(emit.mock.calls[1][0])[0]).toMatchObject({
-      downloadBytes: 1024
+      downloadBytes: 1024,
     })
     expect(
-      toolParts(emit.mock.calls[1][0])[0].downloadTotalBytes
+      toolParts(emit.mock.calls[1][0])[0].downloadTotalBytes,
     ).toBeUndefined()
 
     transport.ingest(
-      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+      frame({ download_bytes: 1024, download_total_bytes: 4096 }),
     )
     expect(emit).toHaveBeenCalledTimes(3)
     expect(toolParts(emit.mock.calls[2][0])[0]).toMatchObject({
       downloadBytes: 1024,
-      downloadTotalBytes: 4096
+      downloadTotalBytes: 4096,
     })
 
     transport.ingest(
-      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+      frame({ download_bytes: 1024, download_total_bytes: 4096 }),
     )
     expect(emit).toHaveBeenCalledTimes(3)
   })
@@ -839,8 +848,8 @@ describe('agentEventTransport text and tool parts', () => {
           status: 'running',
           message_id: 'm',
           thread_id: 't',
-          ...data
-        }
+          ...data,
+        },
       })
     const message = createAssistantMessage(T)
     const transport = createAgentEventTransport(message, vi.fn())
@@ -850,12 +859,12 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadBytes).toBeUndefined()
 
     transport.ingest(
-      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+      frame({ download_bytes: 1024, download_total_bytes: 4096 }),
     )
     transport.ingest(frame({ download: 'a.safetensors' }))
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 1024,
-      downloadTotalBytes: 4096
+      downloadTotalBytes: 4096,
     })
 
     transport.ingest(frame({ download_bytes: 2048 }))
@@ -865,7 +874,7 @@ describe('agentEventTransport text and tool parts', () => {
     transport.ingest(frame({ download_total_bytes: 4096 }))
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 2048,
-      downloadTotalBytes: 4096
+      downloadTotalBytes: 4096,
     })
 
     transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1 }))
@@ -875,7 +884,7 @@ describe('agentEventTransport text and tool parts', () => {
     transport.ingest(frame({ download_total_bytes: 4096 }))
     expect(toolParts(message)[0]).toMatchObject({
       downloadBytes: 1,
-      downloadTotalBytes: 4096
+      downloadTotalBytes: 4096,
     })
 
     transport.ingest(frame({ download: 'b.safetensors' }))
@@ -887,13 +896,13 @@ describe('agentEventTransport text and tool parts', () => {
       frame({
         download: 'c.safetensors',
         download_bytes: 512,
-        download_total_bytes: 2048
-      })
+        download_total_bytes: 2048,
+      }),
     )
     expect(toolParts(message)[0]).toMatchObject({
       download: 'c.safetensors',
       downloadBytes: 512,
-      downloadTotalBytes: 2048
+      downloadTotalBytes: 2048,
     })
   })
 
@@ -908,15 +917,15 @@ describe('agentEventTransport text and tool parts', () => {
         download_bytes: -5,
         download_total_bytes: 0,
         message_id: 'm',
-        thread_id: 't'
-      }
+        thread_id: 't',
+      },
     })
 
     const message = drive([event])
 
     expect(toolParts(message)[0]).toMatchObject({
       download: 'flux1-dev.safetensors',
-      state: 'streaming'
+      state: 'streaming',
     })
     expect(toolParts(message)[0].downloadBytes).toBeUndefined()
   })
@@ -950,8 +959,8 @@ describe('agentEventTransport text and tool parts', () => {
         status: 'running',
         skill: 'comfy-director',
         message_id: 'm',
-        thread_id: 't'
-      }
+        thread_id: 't',
+      },
     })
     const completed = zAgentWsEvent.parse({
       type: 'agent_tool_call',
@@ -960,8 +969,8 @@ describe('agentEventTransport text and tool parts', () => {
         tool_name: 'load_skill',
         status: 'success',
         message_id: 'm',
-        thread_id: 't'
-      }
+        thread_id: 't',
+      },
     })
 
     const message = drive([running, completed])
@@ -970,7 +979,7 @@ describe('agentEventTransport text and tool parts', () => {
       name: 'load_skill',
       skill: 'comfy-director',
       state: 'done',
-      ok: true
+      ok: true,
     })
   })
 })
@@ -980,7 +989,7 @@ describe('agentEventTransport run approval', () => {
     const message = drive([
       delta('before'),
       runApproval(),
-      delta('after the decision')
+      delta('after the decision'),
     ])
 
     expect(message.parts).toEqual([
@@ -989,9 +998,9 @@ describe('agentEventTransport run approval', () => {
         type: 'runApproval',
         askId: 'turn-1:call-1',
         workflowId: 'workflow-1',
-        workflowName: 'Portrait workflow'
+        workflowName: 'Portrait workflow',
       },
-      { type: 'text', text: 'after the decision', state: 'streaming' }
+      { type: 'text', text: 'after the decision', state: 'streaming' },
     ])
   })
 
@@ -999,7 +1008,7 @@ describe('agentEventTransport run approval', () => {
     const message = drive([
       runApproval(),
       delta('before the delayed frame'),
-      runApproval()
+      runApproval(),
     ])
 
     expect(message.parts).toEqual([
@@ -1007,9 +1016,9 @@ describe('agentEventTransport run approval', () => {
         type: 'runApproval',
         askId: 'turn-1:call-1',
         workflowId: 'workflow-1',
-        workflowName: 'Portrait workflow'
+        workflowName: 'Portrait workflow',
       },
-      { type: 'text', text: 'before the delayed frame', state: 'streaming' }
+      { type: 'text', text: 'before the delayed frame', state: 'streaming' },
     ])
   })
 
@@ -1017,35 +1026,35 @@ describe('agentEventTransport run approval', () => {
     const message = drive([
       runApproval('ask-1'),
       runApproval('ask-2'),
-      askResolved('ask-1')
+      askResolved('ask-1'),
     ])
 
     expect(
       message.parts.flatMap((part) =>
         (part as { type: string }).type === 'runApproval'
           ? [(part as { askId: string }).askId]
-          : []
-      )
+          : [],
+      ),
     ).toEqual(['ask-2'])
     expect(message.streaming).toBe(true)
   })
 
   it('reports an ask_user with nothing to choose as unrendered and says so', () => {
     const message = drive([
-      askUser('ask-user-1', { options: [], allow_other: false })
+      askUser('ask-user-1', { options: [], allow_other: false }),
     ])
 
     expect(message.parts).toEqual([
-      { type: 'askUnavailable', askId: 'ask-user-1' }
+      { type: 'askUnavailable', askId: 'ask-user-1' },
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         tags: expect.objectContaining({
           reason: 'unrendered-kind',
-          ask_kind: 'ask_user'
-        })
-      })
+          ask_kind: 'ask_user',
+        }),
+      }),
     )
   })
 
@@ -1053,27 +1062,27 @@ describe('agentEventTransport run approval', () => {
     const message = drive([runApproval('paused-1', 'paused')])
 
     expect(message.parts).toEqual([
-      { type: 'askUnavailable', askId: 'paused-1' }
+      { type: 'askUnavailable', askId: 'paused-1' },
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         tags: expect.objectContaining({
           reason: 'unrendered-kind',
-          ask_kind: 'paused'
-        })
-      })
+          ask_kind: 'paused',
+        }),
+      }),
     )
   })
 
   it('reports an ask kind outside the contract once, as unknown', () => {
     const message = drive([
       runApproval('unknown-1', 'some_new_kind'),
-      runApproval('unknown-1', 'some_new_kind')
+      runApproval('unknown-1', 'some_new_kind'),
     ])
 
     expect(message.parts).toEqual([
-      { type: 'askUnavailable', askId: 'unknown-1' }
+      { type: 'askUnavailable', askId: 'unknown-1' },
     ])
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
@@ -1081,9 +1090,9 @@ describe('agentEventTransport run approval', () => {
       expect.objectContaining({
         tags: {
           reason: 'unknown-kind',
-          ask_kind: 'unknown'
-        }
-      })
+          ask_kind: 'unknown',
+        },
+      }),
     )
   })
 
@@ -1095,19 +1104,19 @@ describe('agentEventTransport run approval', () => {
     transport.ingest(runApproval('unknown-1', 'some_new_kind'))
 
     expect(message.parts).toEqual([
-      { type: 'askUnavailable', askId: 'unknown-1' }
+      { type: 'askUnavailable', askId: 'unknown-1' },
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        tags: expect.objectContaining({ reason: 'unknown-kind' })
-      })
+        tags: expect.objectContaining({ reason: 'unknown-kind' }),
+      }),
     )
   })
 
   it('bounds reported ask identities and evicts the oldest', () => {
     const asks = Array.from({ length: 33 }, (_, index) =>
-      runApproval(`unknown-${index}`, 'unsupported')
+      runApproval(`unknown-${index}`, 'unsupported'),
     )
     driveInFreshTurnsSharingOneReporter([...asks, asks[0]])
 
@@ -1117,7 +1126,7 @@ describe('agentEventTransport run approval', () => {
   it('drops the notice standing in for an unrenderable ask once it resolves', () => {
     const message = drive([
       runApproval('unknown-1', 'unsupported'),
-      askResolved('unknown-1', null, 'cancelled')
+      askResolved('unknown-1', null, 'cancelled'),
     ])
 
     expect(message.parts).toEqual([])
@@ -1130,7 +1139,7 @@ describe('agentEventTransport ask_user', () => {
 
     expect(message.parts).toEqual([
       { type: 'text', text: 'before', state: 'done' },
-      expect.objectContaining({ type: 'askUser', askId: 'ask-1' })
+      expect.objectContaining({ type: 'askUser', askId: 'ask-1' }),
     ])
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -1144,9 +1153,9 @@ describe('agentEventTransport ask_user', () => {
     transport.ingest(askUser('ask-1', { prompt: 'A replayed copy' }))
 
     expect(
-      emit.mock.lastCall?.[0].parts.filter((part) => part.type === 'askUser')
+      emit.mock.lastCall?.[0].parts.filter((part) => part.type === 'askUser'),
     ).toEqual([
-      expect.objectContaining({ askId: 'ask-1', prompt: 'Which style?' })
+      expect.objectContaining({ askId: 'ask-1', prompt: 'Which style?' }),
     ])
   })
 
@@ -1154,13 +1163,13 @@ describe('agentEventTransport ask_user', () => {
     {
       name: 'answered',
       event: askResolved('ask-1', ['ink'], 'answered'),
-      resolution: { status: 'answered', selected: ['ink'] }
+      resolution: { status: 'answered', selected: ['ink'] },
     },
     {
       name: 'cancelled',
       event: askResolved('ask-1', null, 'cancelled'),
-      resolution: { status: 'closed' }
-    }
+      resolution: { status: 'closed' },
+    },
   ])(
     'keeps the card read-only with its resolution when $name',
     ({ event, resolution }) => {
@@ -1168,10 +1177,10 @@ describe('agentEventTransport ask_user', () => {
 
       expect(message.parts).toMatchObject([
         { askId: 'ask-1', resolution },
-        { askId: 'ask-2' }
+        { askId: 'ask-2' },
       ])
       expect(message.parts[1]).not.toHaveProperty('resolution')
-    }
+    },
   )
 
   it('keeps a named resolution when a later frame names nothing', () => {
@@ -1183,7 +1192,7 @@ describe('agentEventTransport ask_user', () => {
     transport.retireAskPart('ask-1', {
       status: 'answered',
       selected: [],
-      otherText: 'watercolor'
+      otherText: 'watercolor',
     })
     transport.ingest(askResolved('ask-1', [], 'answered'))
 
@@ -1193,9 +1202,9 @@ describe('agentEventTransport ask_user', () => {
         resolution: {
           status: 'answered',
           selected: [],
-          otherText: 'watercolor'
-        }
-      })
+          otherText: 'watercolor',
+        },
+      }),
     ])
   })
 })
@@ -1210,7 +1219,7 @@ describe('agentEventTransport settle lifecycle', () => {
     const final = emit.mock.calls.at(-1)?.[0] ?? message
     expect(textParts(final)[0]).toMatchObject({
       text: 'partial',
-      state: 'done'
+      state: 'done',
     })
     expect(final.streaming).toBe(false)
     expect(final.thinking).toBe(false)
@@ -1240,7 +1249,7 @@ describe('agentEventTransport settle lifecycle', () => {
     expect(emit.mock.calls.length).toBe(callsAfterSettle)
     expect(textParts(message)[0]).toMatchObject({
       text: 'final',
-      state: 'done'
+      state: 'done',
     })
     expect(toolParts(message)).toHaveLength(0)
   })
@@ -1257,8 +1266,8 @@ describe('agentEventTransport settle lifecycle', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        tags: expect.objectContaining({ reason: 'settled-turn' })
-      })
+        tags: expect.objectContaining({ reason: 'settled-turn' }),
+      }),
     )
   })
 
@@ -1266,7 +1275,7 @@ describe('agentEventTransport settle lifecycle', () => {
     const message = drive([
       delta('opening it now'),
       activeTab('wf-1', 'Portrait upscale', 'root-a:42'),
-      delta('and here it is')
+      delta('and here it is'),
     ])
 
     // The link closes the open text part, so prose streamed after it starts a
@@ -1274,13 +1283,13 @@ describe('agentEventTransport settle lifecycle', () => {
     expect(parts(message).map((part) => part.type)).toEqual([
       'text',
       'tabLink',
-      'text'
+      'text',
     ])
     expect(parts(message)[1]).toEqual({
       type: 'tabLink',
       workflowId: 'wf-1',
       locatorId: 'root-a:42',
-      name: 'Portrait upscale'
+      name: 'Portrait upscale',
     })
   })
 
@@ -1288,25 +1297,25 @@ describe('agentEventTransport settle lifecycle', () => {
     const message = drive([
       thinking('opening the workflow'),
       activeTab('wf-1', 'Portrait upscale'),
-      thinking('checking its nodes')
+      thinking('checking its nodes'),
     ])
 
     expect(parts(message).map((part) => part.type)).toEqual([
       'thinking',
       'tabLink',
-      'thinking'
+      'thinking',
     ])
     expect(thinkingParts(message)).toEqual([
       {
         type: 'thinking',
         text: 'opening the workflow',
-        state: 'done'
+        state: 'done',
       },
       {
         type: 'thinking',
         text: 'checking its nodes',
-        state: 'streaming'
-      }
+        state: 'streaming',
+      },
     ])
     expect(message.thinkingText).toBe('checking its nodes')
   })
@@ -1316,13 +1325,13 @@ describe('agentEventTransport settle lifecycle', () => {
       activeTab('wf-1', 'First'),
       delta('adding the nodes'),
       toolCall('add_node', 'success'),
-      activeTab('wf-1', 'First')
+      activeTab('wf-1', 'First'),
     ])
 
     expect(
       parts(message).flatMap((part) =>
-        part.type === 'tabLink' ? [part.workflowId] : []
-      )
+        part.type === 'tabLink' ? [part.workflowId] : [],
+      ),
     ).toEqual(['wf-1'])
   })
 
@@ -1330,13 +1339,13 @@ describe('agentEventTransport settle lifecycle', () => {
     const message = drive([
       activeTab('wf-1', 'First node', 'root-a:1'),
       activeTab('wf-1', 'Second node', 'root-a:2'),
-      activeTab('wf-1', 'Second node', 'root-a:2')
+      activeTab('wf-1', 'Second node', 'root-a:2'),
     ])
 
     expect(
       parts(message).flatMap((part) =>
-        part.type === 'tabLink' ? [part.locatorId] : []
-      )
+        part.type === 'tabLink' ? [part.locatorId] : [],
+      ),
     ).toEqual(['root-a:1', 'root-a:2'])
   })
 
@@ -1345,14 +1354,179 @@ describe('agentEventTransport settle lifecycle', () => {
       activeTab('wf-1', 'First'),
       activeTab('wf-1', 'First'),
       activeTab('wf-2', 'Second'),
-      activeTab('wf-1', 'First')
+      activeTab('wf-1', 'First'),
     ])
 
     expect(
       parts(message).flatMap((part) =>
-        part.type === 'tabLink' ? [part.workflowId] : []
-      )
+        part.type === 'tabLink' ? [part.workflowId] : [],
+      ),
     ).toEqual(['wf-1', 'wf-2', 'wf-1'])
+  })
+})
+
+describe('agentEventTransport tool call drafts', () => {
+  it('shows a running row for a tool call the model is still writing', () => {
+    const message = drive([
+      thinkingDraft('Wiring the sampler'),
+      toolCallDraft('run_script', 'call-1'),
+    ])
+
+    expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'tool'])
+    expect(message.parts[1]).toMatchObject({
+      callId: 'call-1',
+      name: 'run_script',
+      state: 'streaming',
+    })
+  })
+
+  it("keeps the round's thinking above the call once the round returns", () => {
+    const message = drive([
+      thinkingDraft('Wiring the sampler'),
+      toolCallDraft('run_script', 'call-1'),
+      thinking('Wiring the sampler now.'),
+      toolCall('run_script', 'running', 'call-1'),
+      toolCall('run_script', 'success', 'call-1'),
+    ])
+
+    expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'tool'])
+    expect(thinkingTexts(message)).toEqual(['Wiring the sampler now.'])
+    expect(message.parts[1]).toMatchObject({
+      callId: 'call-1',
+      state: 'done',
+      ok: true,
+    })
+  })
+
+  it('takes the row back when the attempt is withdrawn', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      toolCallDraft('find_nodes', 'call-2'),
+      toolCallDraft('', ''),
+    ])
+
+    expect(message.parts).toEqual([])
+  })
+
+  it('does not leave a draft row behind as a finished call when the turn ends', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      { type: 'agent_message_done', data: { message_id: 'm', thread_id: 't' } },
+    ])
+
+    expect(message.parts).toEqual([])
+    expect(message.streaming).toBe(false)
+  })
+
+  it('ignores a draft for a call that is already running', () => {
+    const message = drive([
+      toolCall('run_script', 'running', 'call-1'),
+      toolCallDraft('run_script', 'call-1'),
+    ])
+
+    expect(message.parts).toHaveLength(1)
+  })
+
+  it('emits the draft removal when the next active tab is unchanged', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(activeTab('wf-1', 'First'))
+    transport.ingest(toolCallDraft('run_script', 'call-1'))
+    transport.ingest(activeTab('wf-1', 'First'))
+
+    expect(emit).toHaveBeenCalledTimes(3)
+    expect(emit.mock.lastCall?.[0].parts).toEqual([
+      {
+        type: 'tabLink',
+        workflowId: 'wf-1',
+        locatorId: undefined,
+        name: 'First',
+      },
+    ])
+  })
+
+  it('does not emit a repeated active tab when there is no draft to remove', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(activeTab('wf-1', 'First'))
+    transport.ingest(activeTab('wf-1', 'First'))
+
+    expect(emit).toHaveBeenCalledOnce()
+  })
+
+  it('removes the draft before showing an extension change', () => {
+    const message = drive([
+      toolCallDraft('install_pack', 'call-1'),
+      zAgentWsEvent.parse({
+        type: 'agent_extension_changed',
+        data: {
+          action: 'enabled',
+          pack: 'comfy-cushions',
+          agent_created: false,
+          restart_required: true,
+          message_id: 'm',
+          thread_id: 't',
+        },
+      }),
+    ])
+
+    expect(message.parts).toEqual([
+      {
+        type: 'extensionChange',
+        action: 'enabled',
+        pack: 'comfy-cushions',
+        agentCreated: false,
+        restartRequired: true,
+      },
+    ])
+  })
+
+  it('keeps one real call through duplicate and late draft frames', () => {
+    const message = drive([
+      toolCallDraft('run_script', 'call-1'),
+      thinking('Running the script.'),
+      toolCall('run_script', 'running', 'call-1'),
+      toolCallDraft('run_script', 'call-1'),
+      toolCall('run_script', 'success', 'call-1'),
+      toolCallDraft('run_script', 'call-1'),
+    ])
+
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: true,
+      }),
+    ])
+  })
+
+  it('publishes nothing for a draft frame that changes nothing', () => {
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(createAssistantMessage(T), emit)
+    const ingestAndCount = (event: AgentChatEvent) => {
+      emit.mockClear()
+      transport.ingest(event)
+      return emit.mock.calls.length
+    }
+
+    expect({
+      firstDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      repeatedDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      running: ingestAndCount(toolCall('run_script', 'running', 'call-1')),
+      lateDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      withdrawalWithNoDraft: ingestAndCount(toolCallDraft('', '')),
+    }).toEqual({
+      firstDraft: 1,
+      repeatedDraft: 0,
+      running: 1,
+      lateDraft: 0,
+      withdrawalWithNoDraft: 0,
+    })
   })
 })
 
@@ -1360,7 +1534,7 @@ describe('agentEventTransport thinking drafts', () => {
   it('shows the thinking while the model is still writing it', () => {
     const message = drive([
       thinkingDraft('The user wants'),
-      thinkingDraft('The user wants a looping video')
+      thinkingDraft('The user wants a looping video'),
     ])
 
     expect(thinkingTexts(message)).toEqual(['The user wants a looping video'])
@@ -1372,7 +1546,7 @@ describe('agentEventTransport thinking drafts', () => {
   it("replaces the draft with the round's thinking instead of adding to it", () => {
     const message = drive([
       thinkingDraft('The user wants a looping'),
-      thinking('The user wants a looping video.')
+      thinking('The user wants a looping video.'),
     ])
 
     expect(thinkingTexts(message)).toEqual(['The user wants a looping video.'])
@@ -1383,7 +1557,7 @@ describe('agentEventTransport thinking drafts', () => {
       thinkingDraft('First thought'),
       thinking('First thought.'),
       thinking(' Second thought.'),
-      thinkingDraft('')
+      thinkingDraft(''),
     ])
 
     expect(thinkingTexts(message)).toEqual(['First thought. Second thought.'])
@@ -1393,7 +1567,7 @@ describe('agentEventTransport thinking drafts', () => {
     const message = drive([
       thinkingDraft('Thinking it over'),
       draft('Here is your'),
-      thinking('Thinking it over fully.')
+      thinking('Thinking it over fully.'),
     ])
 
     expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'text'])
@@ -1406,7 +1580,7 @@ describe('agentEventTransport thinking drafts', () => {
       thinking('Round one.'),
       toolCall('search', 'running'),
       toolCall('search', 'success'),
-      thinkingDraft('Round two')
+      thinkingDraft('Round two'),
     ])
 
     expect(thinkingTexts(message)).toEqual(['Round one.', 'Round two'])
@@ -1416,7 +1590,7 @@ describe('agentEventTransport thinking drafts', () => {
     const message = drive([
       thinkingDraft('half a thought'),
       thinkingDraft(''),
-      thinkingDraft('a whole')
+      thinkingDraft('a whole'),
     ])
 
     expect(thinkingTexts(message)).toEqual(['a whole'])
@@ -1450,9 +1624,9 @@ describe('agentEventTransport thinking drafts', () => {
       name: 'an active tab change',
       next: {
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-1', message_id: 'm', thread_id: 't' }
-      } satisfies AgentChatEvent
-    }
+        data: { workflow_id: 'wf-1', message_id: 'm', thread_id: 't' },
+      } satisfies AgentChatEvent,
+    },
   ])('drops an unconfirmed draft at $name', ({ next }) => {
     expect(thinkingTexts(drive([thinkingDraft('unsigned'), next]))).toEqual([])
   })
@@ -1472,13 +1646,13 @@ describe('agentEventTransport thinking drafts', () => {
       thinkingDraft('Thinking'),
       draft('Here is your'),
       draft(''),
-      thinkingDraft('Thinking further')
+      thinkingDraft('Thinking further'),
     ])
 
     expect(message.parts[0]).toMatchObject({
       type: 'thinking',
       text: 'Thinking further',
-      state: 'streaming'
+      state: 'streaming',
     })
     expect(message.thinking).toBe(true)
   })
@@ -1486,7 +1660,7 @@ describe('agentEventTransport thinking drafts', () => {
   it('opens the row above an answer draft already on screen', () => {
     const message = drive([
       draft('Here is your'),
-      thinkingDraft('Reconsidering')
+      thinkingDraft('Reconsidering'),
     ])
 
     expect(message.parts.map((part) => part.type)).toEqual(['thinking', 'text'])
@@ -1496,14 +1670,14 @@ describe('agentEventTransport thinking drafts', () => {
     const message = drive([
       draft('Here is your'),
       thinking('First thought.'),
-      thinkingDraft('Second thought')
+      thinkingDraft('Second thought'),
     ])
 
     expect(thinkingTexts(message)).toEqual(['First thought.', 'Second thought'])
     expect(message.parts.map((part) => part.type)).toEqual([
       'thinking',
       'thinking',
-      'text'
+      'text',
     ])
   })
 
@@ -1519,11 +1693,11 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       toolCall('wait_for_job', 'success'),
       draft('Here is'),
-      draft('Here is your video')
+      draft('Here is your video'),
     ])
 
     expect(textParts(message)).toEqual([
-      { type: 'text', text: 'Here is your video', state: 'streaming' }
+      { type: 'text', text: 'Here is your video', state: 'streaming' },
     ])
   })
 
@@ -1531,7 +1705,7 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([draft('Here is your'), delta('Here is your video.')])
 
     expect(textParts(message).map((p) => p.text)).toEqual([
-      'Here is your video.'
+      'Here is your video.',
     ])
   })
 
@@ -1539,19 +1713,19 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       draft('Let me check the'),
       thinking('Let me check the widgets first'),
-      toolCall('set_widget', 'running')
+      toolCall('set_widget', 'running'),
     ])
 
     expect(textParts(message)).toEqual([])
     expect(thinkingParts(message).map((p) => p.text)).toEqual([
-      'Let me check the widgets first'
+      'Let me check the widgets first',
     ])
   })
 
   it('keeps the answer on screen through the reasoning frame that precedes it', () => {
     const message = drive([
       draft('Here is your'),
-      thinking('the render finished cleanly')
+      thinking('the render finished cleanly'),
     ])
 
     expect(textParts(message).map((p) => p.text)).toEqual(['Here is your'])
@@ -1568,16 +1742,16 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       draft('Here is the full answer'),
       toolCall('remember', 'running'),
-      runApproval('turn-1:call-remember', 'ask_user')
+      runApproval('turn-1:call-remember', 'ask_user'),
     ])
 
     expect(textParts(message).map((p) => p.text)).toEqual([
-      'Here is the full answer'
+      'Here is the full answer',
     ])
     expect(parts(message).map((p) => p.type)).toEqual([
       'text',
       'tool',
-      expect.not.stringMatching(/^text$/)
+      expect.not.stringMatching(/^text$/),
     ])
   })
 
@@ -1587,13 +1761,13 @@ describe('agentEventTransport reply drafts', () => {
       const message = drive([
         draft('Here is the full answer'),
         toolCall(tool, 'running'),
-        toolCall(tool, 'success')
+        toolCall(tool, 'success'),
       ])
 
       expect(textParts(message).map((p) => p.text)).toEqual([
-        'Here is the full answer'
+        'Here is the full answer',
       ])
-    }
+    },
   )
 
   it('lets the next round replace the kept answer instead of adding to it', () => {
@@ -1601,11 +1775,11 @@ describe('agentEventTransport reply drafts', () => {
       draft('Here is the full answer'),
       toolCall('remember', 'success'),
       draft('Here is the full answer\n\nSaved.'),
-      delta('Here is the full answer\n\nSaved.')
+      delta('Here is the full answer\n\nSaved.'),
     ])
 
     expect(textParts(message).map((p) => p.text)).toEqual([
-      'Here is the full answer\n\nSaved.'
+      'Here is the full answer\n\nSaved.',
     ])
   })
 
@@ -1614,7 +1788,7 @@ describe('agentEventTransport reply drafts', () => {
       draft('Noted, I will use SDXL.'),
       toolCall('remember', 'success'),
       thinking('Noted, I will use SDXL.'),
-      toolCall('add_node', 'running')
+      toolCall('add_node', 'running'),
     ])
 
     expect(textParts(message)).toEqual([])
@@ -1626,7 +1800,7 @@ describe('agentEventTransport reply drafts', () => {
       toolCall('remember', 'running'),
       toolCall('remember', 'success'),
       draft('Saved, generating now. Validates clean.'),
-      runApproval()
+      runApproval(),
     ])
 
     expect(textParts(message)).toEqual([])
@@ -1636,11 +1810,11 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       toolCall('remember', 'running'),
       draft('Here is the full answer'),
-      runApproval('turn-1:call-remember', 'ask_user')
+      runApproval('turn-1:call-remember', 'ask_user'),
     ])
 
     expect(textParts(message).map((p) => p.text)).toEqual([
-      'Here is the full answer'
+      'Here is the full answer',
     ])
   })
 
@@ -1649,7 +1823,7 @@ describe('agentEventTransport reply drafts', () => {
       draft('Saved, generating now.'),
       toolCall('remember', 'success'),
       thinking('Saved, generating now.'),
-      runApproval()
+      runApproval(),
     ])
 
     expect(textParts(message)).toEqual([])
@@ -1661,7 +1835,7 @@ describe('agentEventTransport reply drafts', () => {
       toolCall('remember', 'success'),
       toolCall('run', 'running'),
       draft('Generating now.'),
-      runApproval()
+      runApproval(),
     ])
 
     expect(textParts(message)).toEqual([])
@@ -1671,13 +1845,13 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       draft('Validates clean and ready to run.'),
       thinking('Validates clean and ready to run. Generating now.'),
-      runApproval()
+      runApproval(),
     ])
 
     expect(textParts(message)).toEqual([])
     expect(parts(message).map((p) => p.type)).toEqual([
       'thinking',
-      'runApproval'
+      'runApproval',
     ])
   })
 
@@ -1701,12 +1875,12 @@ describe('agentEventTransport reply drafts', () => {
     const message = drive([
       delta('First, the plan.'),
       toolCall('run', 'success'),
-      draft('And now the')
+      draft('And now the'),
     ])
 
     expect(textParts(message).map((p) => p.text)).toEqual([
       'First, the plan.',
-      'And now the'
+      'And now the',
     ])
   })
 })
@@ -1721,19 +1895,19 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', undefined, undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     expect(toolParts(message)[0]).toMatchObject({
       ok: true,
-      state: 'streaming'
+      state: 'streaming',
     })
 
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-add']))
     expect(toolParts(message)[0]).toMatchObject({
       ok: true,
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -1746,14 +1920,14 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-catch-up'],
-      isLive: false
+      isLive: false,
     })
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-live'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message)[0]).toMatchObject({ state: 'done' })
   })
@@ -1766,34 +1940,34 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'call-add', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     transport.ingest(
       toolCall('connect', 'success', 'call-connect', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-connect']
-      })
+        op_ids: ['op-connect'],
+      }),
     )
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-b',
       opIds: ['op-add'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message).map(({ state }) => state)).toEqual([
       'streaming',
-      'streaming'
+      'streaming',
     ])
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-add'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message).map(({ state }) => state)).toEqual([
       'done',
-      'streaming'
+      'streaming',
     ])
   })
 
@@ -1805,13 +1979,13 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'call-add', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-add'],
-      isLive: false
+      isLive: false,
     })
 
     expect(toolParts(message)[0]).toMatchObject({ state: 'done' })
@@ -1825,13 +1999,13 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-add'],
-      isLive: true
+      isLive: true,
     })
     transport.ingest(
       toolCall('add_node', 'success', 'call-add', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
@@ -1845,28 +2019,28 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('apply_ops', 'success', 'call-ops', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-a', 'op-b']
-      })
+        op_ids: ['op-a', 'op-b'],
+      }),
     )
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-a'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-b',
       opIds: ['op-b'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-b'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
   })
@@ -1879,25 +2053,25 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-a'],
-      isLive: true
+      isLive: true,
     })
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-b',
       opIds: ['op-b'],
-      isLive: true
+      isLive: true,
     })
     transport.ingest(
       toolCall('apply_ops', 'success', 'call-ops', undefined, {
         workflow_id: 'wf-a',
-        op_ids: ['op-a', 'op-b']
-      })
+        op_ids: ['op-a', 'op-b'],
+      }),
     )
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
 
     transport.notifyCanvasCaughtUp({
       workflowId: 'wf-a',
       opIds: ['op-b'],
-      isLive: true
+      isLive: true,
     })
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
   })
@@ -1931,14 +2105,14 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(message, emit, (workflowId) =>
-      workflowId === 'background-workflow' ? 'unavailable' : 'awaiting'
+      workflowId === 'background-workflow' ? 'unavailable' : 'awaiting',
     )
 
     transport.ingest(
       toolCall('add_node', 'success', 'call-background', undefined, {
         workflow_id: 'background-workflow',
-        op_ids: ['op-background']
-      })
+        op_ids: ['op-background'],
+      }),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
@@ -1965,8 +2139,8 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
       expect.objectContaining({
         name: 'print_workflow',
         ok: true,
-        state: 'done'
-      })
+        state: 'done',
+      }),
     ])
   })
 
@@ -1985,11 +2159,11 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     const correlation = { workflow_id: WORKFLOW_ID, op_ids: ['op-add'] }
     transport.ingest(
-      toolCall('add_node', 'running', 'call-add_node', undefined, correlation)
+      toolCall('add_node', 'running', 'call-add_node', undefined, correlation),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-add']))
     transport.ingest(
-      toolCall('add_node', 'success', 'call-add_node', undefined, correlation)
+      toolCall('add_node', 'success', 'call-add_node', undefined, correlation),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ ok: true, state: 'done' })
@@ -2006,7 +2180,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     expect(toolParts(message)[0]).toMatchObject({
       ok: true,
-      state: 'streaming'
+      state: 'streaming',
     })
 
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID))
@@ -2020,22 +2194,22 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     const first = { workflow_id: WORKFLOW_ID, op_ids: ['op-1'] }
     transport.ingest(
-      toolCall('add_node', 'running', 'write-1', undefined, first)
+      toolCall('add_node', 'running', 'write-1', undefined, first),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-1']))
     transport.ingest(
-      toolCall('add_node', 'success', 'write-1', undefined, first)
+      toolCall('add_node', 'success', 'write-1', undefined, first),
     )
     transport.ingest(
       toolCall('add_node', 'success', 'write-2', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
 
     expect(toolParts(message)).toMatchObject([
       { state: 'done', canvasConfirmed: true },
-      { state: 'streaming' }
+      { state: 'streaming' },
     ])
   })
 
@@ -2047,26 +2221,26 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     const first = { workflow_id: WORKFLOW_ID, op_ids: ['op-1'] }
     const second = { workflow_id: WORKFLOW_ID, op_ids: ['op-2'] }
     transport.ingest(
-      toolCall('add_node', 'running', 'write-1', undefined, first)
+      toolCall('add_node', 'running', 'write-1', undefined, first),
     )
     transport.ingest(
-      toolCall('set_widget', 'running', 'write-2', undefined, second)
+      toolCall('set_widget', 'running', 'write-2', undefined, second),
     )
     transport.ingest(
-      toolCall('add_node', 'success', 'write-1', undefined, first)
+      toolCall('add_node', 'success', 'write-1', undefined, first),
     )
     transport.ingest(
-      toolCall('set_widget', 'success', 'write-2', undefined, second)
+      toolCall('set_widget', 'success', 'write-2', undefined, second),
     )
 
     transport.notifyCanvasCaughtUp(
-      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2'])
+      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2']),
     )
     vi.advanceTimersByTime(STALE_AFTER_MS)
 
     expect(toolParts(message)).toMatchObject([
       { state: 'done', canvasConfirmed: true },
-      { state: 'done', canvasConfirmed: true }
+      { state: 'done', canvasConfirmed: true },
     ])
   })
 
@@ -2116,20 +2290,20 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'write', undefined, {
         workflow_id: workflowId,
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
     transport.notifyCanvasCaughtUp(
-      liveCanvasEvidence('8c6d5e4f-3a2b-4c1d-9e8f-7a6b5c4d3e2f', ['op-add'])
+      liveCanvasEvidence('8c6d5e4f-3a2b-4c1d-9e8f-7a6b5c4d3e2f', ['op-add']),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
     transport.notifyCanvasCaughtUp(
-      liveCanvasEvidence(workflowId.toUpperCase(), ['op-add'])
+      liveCanvasEvidence(workflowId.toUpperCase(), ['op-add']),
     )
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -2143,30 +2317,30 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'write-a', undefined, {
         workflow_id: workflowA,
-        op_ids: ['op-a']
-      })
+        op_ids: ['op-a'],
+      }),
     )
     transport.ingest(
       toolCall('add_node', 'success', 'write-b', undefined, {
         workflow_id: workflowB,
-        op_ids: ['op-b']
-      })
+        op_ids: ['op-b'],
+      }),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(workflowB, ['op-b']))
 
     expect(
-      emit.mock.calls.at(-1)?.[0].parts.filter((part) => part.type === 'tool')
+      emit.mock.calls.at(-1)?.[0].parts.filter((part) => part.type === 'tool'),
     ).toMatchObject([
       { state: 'streaming' },
-      { state: 'done', canvasConfirmed: true }
+      { state: 'done', canvasConfirmed: true },
     ])
 
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(workflowA, ['op-a']))
     expect(
-      emit.mock.calls.at(-1)?.[0].parts.filter((part) => part.type === 'tool')
+      emit.mock.calls.at(-1)?.[0].parts.filter((part) => part.type === 'tool'),
     ).toMatchObject([
       { state: 'done', canvasConfirmed: true },
-      { state: 'done', canvasConfirmed: true }
+      { state: 'done', canvasConfirmed: true },
     ])
   })
 
@@ -2180,19 +2354,19 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'write-1', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-1']
-      })
+        op_ids: ['op-1'],
+      }),
     )
     transport.ingest(
       toolCall('set_widget', 'success', 'write-2', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
 
     expect(toolParts(message)).toMatchObject([
       { state: 'done', canvasConfirmed: true },
-      { state: 'done', canvasConfirmed: true }
+      { state: 'done', canvasConfirmed: true },
     ])
   })
 
@@ -2202,24 +2376,24 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     const transport = createAgentEventTransport(message, emit, () => 'awaiting')
 
     transport.notifyCanvasCaughtUp(
-      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2'])
+      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2']),
     )
     transport.ingest(
       toolCall('add_node', 'success', 'write-1', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-1']
-      })
+        op_ids: ['op-1'],
+      }),
     )
     transport.ingest(
       toolCall('set_widget', 'success', 'write-2', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
 
     expect(toolParts(message)).toMatchObject([
       { state: 'done', canvasConfirmed: true },
-      { state: 'done', canvasConfirmed: true }
+      { state: 'done', canvasConfirmed: true },
     ])
   })
 
@@ -2231,29 +2405,29 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'write-1', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-1']
-      })
+        op_ids: ['op-1'],
+      }),
     )
     transport.ingest(
       toolCall('set_widget', 'success', 'write-2', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
     transport.notifyCanvasCaughtUp(
-      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2'])
+      liveCanvasEvidence(WORKFLOW_ID, ['op-1', 'op-2']),
     )
     transport.ingest(
       toolCall('connect', 'success', 'write-3', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-3']
-      })
+        op_ids: ['op-3'],
+      }),
     )
 
     expect(toolParts(message)).toMatchObject([
       { state: 'done', canvasConfirmed: true },
       { state: 'done', canvasConfirmed: true },
-      { state: 'streaming' }
+      { state: 'streaming' },
     ])
   })
 
@@ -2266,14 +2440,14 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'running', 'write', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
     transport.ingest(
       toolCall('add_node', 'success', 'write', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-2']
-      })
+        op_ids: ['op-2'],
+      }),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
@@ -2287,7 +2461,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
       type: 'tool',
       callId: 'hydrated-write',
       name: 'add_node',
-      state: 'streaming'
+      state: 'streaming',
     })
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(message, emit, () => 'awaiting')
@@ -2296,14 +2470,14 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'hydrated-write', undefined, {
         workflow_id: workflowB,
-        op_ids: ['op-b']
-      })
+        op_ids: ['op-b'],
+      }),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(workflowB, ['op-b']))
 
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -2316,8 +2490,8 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(
       toolCall('add_node', 'success', 'write', undefined, {
         workflow_id: 'WORKFLOW-A',
-        op_ids: ['op-add']
-      })
+        op_ids: ['op-add'],
+      }),
     )
 
     expect(toolParts(message)[0]).toMatchObject({ state: 'streaming' })
@@ -2332,11 +2506,11 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     const correlation = { workflow_id: WORKFLOW_ID, op_ids: ['op-add'] }
     transport.ingest(
-      toolCall('add_node', 'running', 'write', undefined, correlation)
+      toolCall('add_node', 'running', 'write', undefined, correlation),
     )
     transport.ingest(activeTab(workflowB))
     transport.ingest(
-      toolCall('add_node', 'success', 'write', undefined, correlation)
+      toolCall('add_node', 'success', 'write', undefined, correlation),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(workflowB, ['op-add']))
 
@@ -2344,7 +2518,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-add']))
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -2355,17 +2529,17 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     const correlation = { workflow_id: WORKFLOW_ID, op_ids: ['op-add'] }
     transport.ingest(
-      toolCall('add_node', 'success', 'write', undefined, correlation)
+      toolCall('add_node', 'success', 'write', undefined, correlation),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-add']))
     transport.ingest(
-      toolCall('add_node', 'success', 'write', undefined, correlation)
+      toolCall('add_node', 'success', 'write', undefined, correlation),
     )
     vi.advanceTimersByTime(STALE_AFTER_MS)
 
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -2377,7 +2551,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
       message,
       emit,
       () => 'awaiting',
-      () => appliedLive
+      () => appliedLive,
     )
 
     appliedLive += 1
@@ -2385,7 +2559,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     transport.ingest(toolCall('add_node', 'success', 'write'))
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: undefined
+      canvasConfirmed: undefined,
     })
 
     transport.ingest(toolCall('add_node', 'success', 'write'))
@@ -2393,7 +2567,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
 
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: undefined
+      canvasConfirmed: undefined,
     })
   })
 
@@ -2418,6 +2592,40 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     const callsAfterDispose = emit.mock.calls.length
     vi.advanceTimersByTime(STALE_AFTER_MS)
     expect(emit.mock.calls.length).toBe(callsAfterDispose)
+  })
+
+  it('dispose removes a provisional tool row from the last snapshot', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(toolCallDraft('add_node', 'draft-1'))
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toHaveLength(1)
+
+    transport.dispose()
+
+    expect(toolParts(message)).toEqual([])
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toEqual([])
+  })
+
+  it('dispose drops a provisional tool row while flushing a held part', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit, () => 'awaiting')
+
+    transport.ingest(activeTab(WORKFLOW_ID))
+    transport.ingest(toolCall('add_node', 'success'))
+    transport.ingest(toolCallDraft('run', 'draft-1'))
+    expect(toolParts(message)).toHaveLength(2)
+    const callsBeforeDispose = emit.mock.calls.length
+
+    transport.dispose()
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeDispose + 1)
+    const flushed = toolParts(emit.mock.calls.at(-1)![0])
+    expect(flushed).toHaveLength(1)
+    expect(flushed[0]).toMatchObject({ name: 'add_node', state: 'done' })
+    expect(toolParts(message)).toHaveLength(1)
   })
 
   it('settles a never-resolved tool call without inventing an outcome', () => {
@@ -2477,7 +2685,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     expect(toolParts(message)[0]).toMatchObject({
       ok: true,
       state: 'done',
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
   })
 
@@ -2489,7 +2697,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
       message,
       emit,
       () => 'awaiting',
-      () => appliedLive
+      () => appliedLive,
     )
 
     transport.ingest(activeTab('wf-a'))
@@ -2511,7 +2719,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
       message,
       emit,
       () => 'awaiting',
-      () => appliedLive
+      () => appliedLive,
     )
 
     transport.ingest(activeTab(WORKFLOW_ID))
@@ -2524,11 +2732,11 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     expect(
       toolParts(message).map(({ state, canvasConfirmed }) => ({
         state,
-        canvasConfirmed
-      }))
+        canvasConfirmed,
+      })),
     ).toEqual([
       { state: 'done', canvasConfirmed: undefined },
-      { state: 'done', canvasConfirmed: undefined }
+      { state: 'done', canvasConfirmed: undefined },
     ])
   })
 
@@ -2538,7 +2746,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     const transport = createAgentEventTransport(
       message,
       emit,
-      () => 'unavailable'
+      () => 'unavailable',
     )
 
     transport.ingest(toolCall('add_node', 'success'))
@@ -2547,7 +2755,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     expect(toolParts(message)[0]).toMatchObject({
       ok: true,
       state: 'done',
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
   })
 
@@ -2568,7 +2776,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     const transport = createAgentEventTransport(
       message,
       emit,
-      () => 'unavailable'
+      () => 'unavailable',
     )
 
     transport.ingest(toolCall('print_workflow', 'success'))
@@ -2584,30 +2792,30 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     transport.ingest(
       toolCall('add_node', 'success', 'write-a', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-a']
-      })
+        op_ids: ['op-a'],
+      }),
     )
     vi.advanceTimersByTime(STALE_AFTER_MS)
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
 
     transport.ingest(
       toolCall('add_node', 'success', 'write-b', undefined, {
         workflow_id: WORKFLOW_ID,
-        op_ids: ['op-b']
-      })
+        op_ids: ['op-b'],
+      }),
     )
     transport.notifyCanvasCaughtUp(liveCanvasEvidence(WORKFLOW_ID, ['op-b']))
 
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
     expect(toolParts(message)[1]).toMatchObject({
       state: 'done',
-      canvasConfirmed: true
+      canvasConfirmed: true,
     })
   })
 
@@ -2617,7 +2825,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
     const transport = createAgentEventTransport(
       message,
       emit,
-      () => 'unavailable'
+      () => 'unavailable',
     )
 
     transport.ingest(activeTab(WORKFLOW_ID))
@@ -2639,7 +2847,7 @@ describe('agentEventTransport canvas confirmation is positive, not assumed (PM-1
 
     expect(toolParts(message)[0]).toMatchObject({
       state: 'done',
-      canvasConfirmed: false
+      canvasConfirmed: false,
     })
   })
 })
@@ -2676,7 +2884,7 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
     'set_widget',
     'show_node',
     'switch_tab',
-    'validate'
+    'validate',
   ])
 
   function toolNamesInFixtures(): Set<string> {
@@ -2696,7 +2904,7 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
       if (!file.endsWith('.json')) continue
       const contents = fs.readFileSync(
         `${CONVERSATION_FIXTURES_DIR}/${file}`,
-        'utf-8'
+        'utf-8',
       )
       collect(JSON.parse(contents))
     }
@@ -2705,7 +2913,7 @@ describe('agentEventTransport CANVAS_MUTATING_TOOLS pinning (PM-1575)', () => {
 
   it('pins every tool name recorded in the conversation fixtures', () => {
     expect([...toolNamesInFixtures()].sort()).toEqual(
-      [...REVIEWED_TOOL_NAMES].sort()
+      [...REVIEWED_TOOL_NAMES].sort(),
     )
   })
 })
@@ -2714,7 +2922,7 @@ describe('agent_extension_changed', () => {
   function extensionChanged(data: Record<string, unknown>): AgentChatEvent {
     return zAgentWsEvent.parse({
       type: 'agent_extension_changed',
-      data: { message_id: 'm', thread_id: 't', ...data }
+      data: { message_id: 'm', thread_id: 't', ...data },
     })
   }
 
@@ -2724,47 +2932,47 @@ describe('agent_extension_changed', () => {
         action: 'disabled',
         pack: 'pack-a',
         agent_created: false,
-        restart_required: true
+        restart_required: true,
       },
       expected: {
         type: 'extensionChange',
         action: 'disabled',
         pack: 'pack-a',
         agentCreated: false,
-        restartRequired: true
-      }
+        restartRequired: true,
+      },
     },
     {
       data: {
         action: 'removed',
         pack: 'pack-b',
         agent_created: true,
-        restart_required: false
+        restart_required: false,
       },
       expected: {
         type: 'extensionChange',
         action: 'removed',
         pack: 'pack-b',
         agentCreated: true,
-        restartRequired: false
-      }
-    }
+        restartRequired: false,
+      },
+    },
   ])(
     'shows $data.pack in place with its server flags',
     ({ data, expected }) => {
       const message = drive([
         delta('Changing it.'),
         extensionChanged(data),
-        delta('Done.')
+        delta('Done.'),
       ])
 
       expect(message.parts.map((part) => part.type)).toEqual([
         'text',
         'extensionChange',
-        'text'
+        'text',
       ])
       expect(message.parts[1]).toEqual(expected)
-    }
+    },
   )
 
   it('stops showing the agent as thinking once the card arrives', () => {
@@ -2774,15 +2982,15 @@ describe('agent_extension_changed', () => {
         action: 'enabled',
         pack: 'comfy-cushions',
         agent_created: false,
-        restart_required: true
-      })
+        restart_required: true,
+      }),
     ])
 
     expect(message.thinking).toBe(false)
     expect(message.thinkingText).toBeUndefined()
     expect(message.parts).toMatchObject([
       { type: 'thinking', text: 'Finding the pack.', state: 'done' },
-      { type: 'extensionChange', action: 'enabled' }
+      { type: 'extensionChange', action: 'enabled' },
     ])
   })
 })
@@ -2795,7 +3003,7 @@ describe('agent_turn_status', () => {
       position: number
       wait_seconds: number
       limit: number
-    }> = {}
+    }> = {},
   ): AgentChatEvent {
     return {
       type: 'agent_turn_status',
@@ -2806,8 +3014,8 @@ describe('agent_turn_status', () => {
         wait_seconds: 0,
         thread_id: 't',
         message_id: 'm',
-        ...overrides
-      }
+        ...overrides,
+      },
     }
   }
 
@@ -2825,7 +3033,7 @@ describe('agent_turn_status', () => {
       reason: 'turn_user_full',
       position: 0,
       limit: 4,
-      episode: 1
+      episode: 1,
     })
   })
 
@@ -2840,7 +3048,7 @@ describe('agent_turn_status', () => {
       messageId: 'm',
       reason: 'turn_user_full',
       position: 0,
-      episode: 1
+      episode: 1,
     })
 
     transport.ingest(thinking('Planning edits'))
@@ -2851,18 +3059,18 @@ describe('agent_turn_status', () => {
       messageId: 'm',
       reason: 'turn_user_full',
       position: 0,
-      episode: 2
+      episode: 2,
     })
   })
 
   it.for([
     {
       name: 'pause status',
-      event: () => turnStatus({ phase: 'pause', reason: 'no_funds' })
+      event: () => turnStatus({ phase: 'pause', reason: 'no_funds' }),
     },
     {
       name: 'fail status',
-      event: () => turnStatus({ phase: 'fail', reason: 'paused_expired' })
+      event: () => turnStatus({ phase: 'fail', reason: 'paused_expired' }),
     },
     { name: 'thinking event', event: () => thinking('Starting') },
     { name: 'text delta', event: () => delta('Hello') },
@@ -2876,10 +3084,10 @@ describe('agent_turn_status', () => {
           action: 'enabled',
           pack: 'comfy-cushions',
           agent_created: false,
-          restart_required: false
-        }
-      })
-    }
+          restart_required: false,
+        },
+      }),
+    },
   ])('clears waitHint when $name arrives', ({ event }) => {
     const message = drive([turnStatus({ reason: 'turn_user_full' }), event()])
 
@@ -2902,10 +3110,10 @@ describe('agent_turn_status', () => {
             id: 'audit-row-1',
             tool_call_id: 'call-1',
             tool_name: 'add_node',
-            status: 'success'
-          }
-        ]
-      }
+            status: 'success',
+          },
+        ],
+      },
     }
     return normalizeAgentTranscript([streamingRow]).messages[0]
   }
@@ -2994,7 +3202,7 @@ describe('agent_turn_status', () => {
   it('clears waitHint when a new tool starts or a restored running tool settles', () => {
     const withNewTool = drive([
       turnStatus({ reason: 'turn_user_full' }),
-      toolCall('add_node', 'running', 'call-new')
+      toolCall('add_node', 'running', 'call-new'),
     ])
     expect(withNewTool.waitHint).toBeUndefined()
 
@@ -3003,7 +3211,7 @@ describe('agent_turn_status', () => {
       type: 'tool',
       callId: 'call-running',
       name: 'add_node',
-      state: 'streaming'
+      state: 'streaming',
     })
     const transport = createAgentEventTransport(restoredRunning, vi.fn())
     transport.ingest(turnStatus({ reason: 'turn_user_full' }))
@@ -3037,7 +3245,7 @@ describe('agent_turn_status', () => {
 
       expect(emit).not.toHaveBeenCalled()
       expect(message.waitHint).toBeUndefined()
-    }
+    },
   )
 
   it('clears waitHint when the turn settles', () => {
@@ -3062,7 +3270,7 @@ describe('agent_turn_status', () => {
       undefined,
       undefined,
       undefined,
-      { episode: 2, active: false }
+      { episode: 2, active: false },
     )
 
     expect(transport.waitEpisodeSeed()).toEqual({ episode: 2, active: false })
@@ -3082,16 +3290,16 @@ describe('agent_turn_status', () => {
       undefined,
       undefined,
       undefined,
-      { episode: 1, active: true }
+      { episode: 1, active: true },
     )
     expect(replayTransport.waitEpisodeSeed()).toEqual({
       episode: 1,
-      active: true
+      active: true,
     })
     replayTransport.ingest(thinkingDraft(''))
     expect(replayTransport.waitEpisodeSeed()).toEqual({
       episode: 1,
-      active: true
+      active: true,
     })
     replayTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(replayEmit.mock.calls[0][0].waitHint?.episode).toBe(1)
@@ -3105,12 +3313,12 @@ describe('agent_turn_status', () => {
       undefined,
       undefined,
       undefined,
-      { episode: 1, active: true }
+      { episode: 1, active: true },
     )
     workTransport.ingest(thinking('Inspecting graph'))
     expect(workTransport.waitEpisodeSeed()).toEqual({
       episode: 1,
-      active: false
+      active: false,
     })
     workTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(workEmit.mock.calls.at(-1)?.[0].waitHint?.episode).toBe(2)
@@ -3124,13 +3332,13 @@ describe('agent_turn_status', () => {
       undefined,
       undefined,
       undefined,
-      { episode: 1, active: true }
+      { episode: 1, active: true },
     )
     pauseTransport.ingest(turnStatus({ phase: 'pause', reason: 'no_funds' }))
     expect(pauseEmit).not.toHaveBeenCalled()
     expect(pauseTransport.waitEpisodeSeed()).toEqual({
       episode: 1,
-      active: false
+      active: false,
     })
     pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)

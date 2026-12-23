@@ -3,37 +3,54 @@
   lang="ts"
   generic="TNode extends SubgraphInputNode | SubgraphOutputNode"
 >
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computedWithControl, useEventListener } from '@vueuse/core'
 import { partition } from 'es-toolkit'
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import {
+  getSlotLinkOptions,
+  splitAroundSlotEntries,
+} from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
-  InputValueSource
+  InputValueSource,
 } from '@/core/graph/subgraph/resolveInputValueSource'
-import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
+import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
+import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
+import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 import {
   isSubgraphInput,
   reorderSubgraphInputs,
-  reorderSubgraphOutputs
+  reorderSubgraphOutputs,
 } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useDialogService } from '@/services/dialogService'
+import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
+
 import SubgraphInputValue from './SubgraphInputValue.vue'
 import { useSubgraphIoLayout } from './useSubgraphIoLayout'
 import { useSubgraphIoReorder } from './useSubgraphIoReorder'
@@ -45,17 +62,18 @@ const { ioNode } = defineProps<{ ioNode: TNode }>()
 const { t } = useI18n()
 const navigationStore = useSubgraphNavigationStore()
 const canvasStore = useCanvasStore()
+const linkStore = useLinkStore()
 const {
   handleWheel,
   handlePointerDown,
   handlePointerMove,
   handlePointerUp,
-  forwardEventToCanvas
+  forwardEventToCanvas,
 } = useCanvasInteractions()
 
 const slots = computedWithControl(
   () => ioNode,
-  (): TNode['allSlots'] => ioNode.allSlots
+  (): TNode['allSlots'] => ioNode.allSlots,
 )
 useEventListener(
   () => ioNode.subgraph.events,
@@ -70,11 +88,17 @@ useEventListener(
     'outputs-reordered',
     'widget-promoted',
     'widget-demoted',
-    'configured'
+    'configured',
   ],
-  slots.trigger
+  slots.trigger,
 )
 const isInputNode = computed(() => ioNode === ioNode.subgraph.inputNode)
+const graphScope = computed(() => graphScopeOf(ioNode.subgraph))
+function isConnected(index: number) {
+  return isInputNode.value
+    ? linkStore.isOutputSlotConnected(graphScope.value, ioNode.id, index)
+    : linkStore.isInputSlotConnected(graphScope.value, ioNode.id, index)
+}
 const side = computed(() =>
   isInputNode.value
     ? {
@@ -82,15 +106,15 @@ const side = computed(() =>
         direction: 'input',
         panel: 'w-(--node-width)',
         row: '',
-        edge: '-right-px rounded-r-(--node-radius) border-l-0'
+        edge: '-right-px rounded-r-(--node-radius) border-l-0',
       }
     : {
         testId: 'subgraph-output-ports',
         direction: 'output',
         panel: 'w-fit max-w-(--node-width)',
         row: 'flex-row-reverse',
-        edge: '-left-px rounded-l-(--node-radius) border-r-0'
-      }
+        edge: '-left-px rounded-l-(--node-radius) border-r-0',
+      },
 )
 const title = computed(() => {
   const host = navigationStore.currentHost
@@ -116,7 +140,7 @@ function statusOf(source: InputValueSource | undefined) {
   return t(
     source.kind === 'linked'
       ? 'subgraphInputValues.linked'
-      : 'subgraphInputValues.unavailable'
+      : 'subgraphInputValues.unavailable',
   )
 }
 
@@ -136,13 +160,17 @@ function portFieldsOf(port: Port) {
     portTestId: isAddPort
       ? `subgraph-add-${direction}`
       : `subgraph-${direction}-port`,
-    portLabel: isAddPort ? undefined : port.displayName
+    portLabel: isAddPort ? undefined : port.displayName,
+    dotShape:
+      port.shape === RenderShape.HollowCircle
+        ? RenderShape.HollowCircle
+        : RenderShape.CIRCLE,
   }
 }
 
 function sourceFieldsOf(
   source: InputValueSource | undefined,
-  editedWidgets: Set<WidgetId>
+  editedWidgets: Set<WidgetId>,
 ) {
   const editable = source?.kind === 'editable' ? source : undefined
   const editedEarlier = !!editable && editedWidgets.has(editable.widgetId)
@@ -154,7 +182,7 @@ function sourceFieldsOf(
     status: editedEarlier
       ? t('subgraphInputValues.sharedSource')
       : statusOf(source),
-    sourceTitle: sourceTitleOf(editable)
+    sourceTitle: sourceTitleOf(editable),
   }
 }
 
@@ -162,15 +190,15 @@ const sections = computed(() => {
   const ports: Port[] = [...slots.value]
   const [addPort, interfacePorts] = partition(
     ports,
-    (port) => port === ioNode.emptySlot
+    (port) => port === ioNode.emptySlot,
   )
   const groups = [
     ...partition(
       interfacePorts,
       (port) =>
-        !isSubgraphInput(port) || port.getConnectedWidgets().length === 0
+        !isSubgraphInput(port) || port.getConnectedWidgets().length === 0,
     ),
-    addPort
+    addPort,
   ]
   return groups.map((group, index) => {
     const first = groups
@@ -189,7 +217,7 @@ const rows = computed(() => {
         sectionIndex === 0
           ? cn(
               index === 0 && 'rounded-t-(--node-widget-radius)',
-              index === group.length - 1 && 'rounded-b-(--node-widget-radius)'
+              index === group.length - 1 && 'rounded-b-(--node-widget-radius)',
             )
           : 'rounded-(--node-widget-radius)',
       section: { first, last },
@@ -197,15 +225,15 @@ const rows = computed(() => {
       ...portFieldsOf(port),
       ...sourceFieldsOf(
         isInputNode.value ? sources.value.get(port.name) : undefined,
-        editedWidgets
-      )
-    }))
+        editedWidgets,
+      ),
+    })),
   )
 })
 const hint = computed(() =>
   isInputNode.value && !navigationStore.currentHost
     ? t('subgraphInputValues.enterInstanceHint')
-    : undefined
+    : undefined,
 )
 
 const { focusNodeInstance } = useFocusNode()
@@ -218,11 +246,137 @@ function captureEdits() {
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
+function editPort(edit: (node: SubgraphIONodeBase<Port>) => void) {
+  edit(ioNode)
+  ioNode.subgraph.setDirtyCanvas(true, true)
+  captureEdits()
+}
+
+async function renamePort(port: Port) {
+  const name = await useDialogService().prompt({
+    title: t('g.rename'),
+    message: t('g.enterNewNamePrompt'),
+    defaultValue: port.displayName,
+  })
+  if (name) editPort((node) => node.renameSlot(port, name))
+}
+
+function isEditable(port: Port) {
+  return port !== ioNode.emptySlot && !canvasStore.isReadOnly
+}
+
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+
+function portTarget(port: Port): SlotMenuTarget | undefined {
+  const { inputNode, outputNode } = ioNode.subgraph
+  const input = inputNode.slots.findIndex((slot) => slot === port)
+  if (input !== -1) return { node: inputNode, slot: input, direction: 'output' }
+  const output = outputNode.slots.findIndex((slot) => slot === port)
+  if (output !== -1)
+    return { node: outputNode, slot: output, direction: 'input' }
+}
+
+function portLinkOptions(port: Port) {
+  const { canvas } = canvasStore
+  const target = portTarget(port)
+  if (!canvas || !target) return []
+  return getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+    goTo: goToSocketLinkDestination,
+  })
+}
+
+function portMenu(port: Port): MenuItem[] {
+  if (!isEditable(port)) return []
+  const { leading, trailing } = splitAroundSlotEntries(portLinkOptions(port))
+  const trailingItems: MenuItem[] = trailing.length
+    ? [{ separator: true }, ...toMenuItems(trailing)]
+    : []
+  return [
+    ...toMenuItems(leading),
+    { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
+    { separator: true },
+    {
+      label: t('contextMenu.Remove Slot'),
+      variant: 'destructive',
+      command: () => editPort((node) => node.removeSlot(port)),
+    },
+    ...trailingItems,
+  ]
+}
+
+const menuPort = shallowRef<Port>()
+const portMenuItems = computed(() =>
+  menuPort.value ? portMenu(menuPort.value) : [],
+)
+const { menuProps, show: showMenu } = usePointMenu()
+
+type PortPress = { port: Port; event: PointerEvent }
+let pressing: PortPress | undefined
+let lastClick: PortPress | undefined
+
+function drift(from: PointerEvent, to: PointerEvent) {
+  return Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY)
+}
+
+useEventListener(
+  document,
+  'pointermove',
+  (event: PointerEvent) => {
+    if (pressing && drift(pressing.event, event) > CanvasPointer.maxClickDrift)
+      pressing = undefined
+  },
+  { capture: true },
+)
+useEventListener(
+  document,
+  ['pointerup', 'pointercancel'],
+  (event: PointerEvent) => {
+    lastClick = event.type === 'pointerup' ? pressing : undefined
+    pressing = undefined
+  },
+  { capture: true },
+)
+
+function completesDoubleClick(event: PointerEvent, port: Port) {
+  const previous = lastClick
+  lastClick = undefined
+  pressing = { port, event }
+  return (
+    previous?.port === port &&
+    event.timeStamp - previous.event.timeStamp <
+      CanvasPointer.doubleClickTime &&
+    drift(previous.event, event) <= CanvasPointer.maxClickDrift
+  )
+}
+
+async function renameOnDoubleClick(event: PointerEvent, port: Port) {
+  const onControl =
+    event.target instanceof Element &&
+    !!event.target.closest('.lg-node-widgets, button')
+  if (
+    event.button !== 0 ||
+    onControl ||
+    isBreakLinkClick(event) ||
+    !isEditable(port)
+  )
+    return
+  if (!completesDoubleClick(event, port)) return
+  pressing = undefined
+  event.stopPropagation()
+  await renamePort(port)
+}
+
+function openPortMenu(event: MouseEvent, port: Port) {
+  if (!isEditable(port)) return
+  menuPort.value = port
+  showMenu(event)
+}
+
 const { state: linkDrag } = useSlotLinkDragUIState()
 const linkDragSource = computed(() =>
   linkDrag.active
     ? canvasStore.canvas?.linkConnector.renderLinks[0]?.fromSlot
-    : undefined
+    : undefined,
 )
 function isDimmed(port: Port) {
   const from = linkDragSource.value
@@ -233,7 +387,7 @@ const panel = useTemplateRef('panel')
 const { style, startResize, resizeHeight } = useSubgraphIoLayout(
   () => ioNode,
   panel,
-  () => slots.value
+  () => slots.value,
 )
 
 function reorder(from: number, to: number) {
@@ -253,12 +407,12 @@ const { draggingIndex, rowStyle, startDrag, stepWithKeyboard, cancelDrag } =
     () =>
       [
         ...(panel.value?.querySelectorAll<HTMLElement>(
-          '[data-subgraph-port]'
-        ) ?? [])
+          '[data-subgraph-port]',
+        ) ?? []),
       ].slice(0, ioNode.slots.length),
     panel,
     (index) => rows.value[index].section,
-    reorder
+    reorder,
   )
 
 watch(
@@ -266,7 +420,7 @@ watch(
     rows.value
       .map(({ port, section }) => `${port.id}:${section.first}:${section.last}`)
       .join(),
-  cancelDrag
+  cancelDrag,
 )
 
 function isDragged(index: number) {
@@ -299,13 +453,12 @@ function stopUnmodifiedKeys(event: KeyboardEvent) {
   }
 }
 
-function forwardUnlessOnButton(event: PointerEvent) {
-  if (
+function forwardToCanvas(event: PointerEvent) {
+  const opensMenu = event.button === 2
+  const onButton =
     event.target instanceof Element &&
-    event.target.closest('button, [role="button"]')
-  )
-    return
-  forwardEventToCanvas(event)
+    !!event.target.closest('button, [role="button"]')
+  if (!opensMenu && !onButton) forwardEventToCanvas(event)
 }
 </script>
 
@@ -320,7 +473,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
     :class="
       cn(
         'group/node lg-node pointer-events-auto absolute top-0 left-0 isolate z-panel flex min-h-(--node-height) origin-top-left cursor-grab touch-none flex-col text-xs text-node-foreground contain-layout contain-style',
-        side.panel
+        side.panel,
       )
     "
     :style
@@ -328,9 +481,9 @@ function forwardUnlessOnButton(event: PointerEvent) {
     @pointerdown.capture="handlePointerDown"
     @pointermove.capture="handlePointerMove"
     @pointerup.capture="handlePointerUp"
-    @pointerdown="forwardUnlessOnButton"
-    @pointermove="forwardUnlessOnButton"
-    @pointerup="forwardUnlessOnButton"
+    @pointerdown="forwardToCanvas"
+    @pointermove="forwardToCanvas"
+    @pointerup="forwardToCanvas"
     @keydown="stopUnmodifiedKeys"
   >
     <div
@@ -347,10 +500,12 @@ function forwardUnlessOnButton(event: PointerEvent) {
           cn(
             'relative flex min-w-0 items-center has-data-expands:min-h-0 has-data-expands:flex-1',
             side.row,
-            dragRowClass(index)
+            dragRowClass(index),
           )
         "
         :style="rowStyle(index)"
+        @contextmenu="openPortMenu($event, row.port)"
+        @pointerdown="renameOnDoubleClick($event, row.port)"
       >
         <button
           v-if="row.upstream"
@@ -363,7 +518,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
           <span>{{
             t('subgraphInputValues.fromSource', {
               title: row.upstream.title,
-              id: row.upstream.id
+              id: row.upstream.id,
             })
           }}</span>
           <i
@@ -409,7 +564,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
           :class="
             cn(
               'lg-slot flex h-5 w-0 shrink-0 cursor-crosshair items-center justify-center',
-              isDimmed(row.port) && 'opacity-40'
+              isDimmed(row.port) && 'opacity-40',
             )
           "
         >
@@ -417,6 +572,8 @@ function forwardUnlessOnButton(event: PointerEvent) {
             data-port-anchor
             class="shrink-0"
             :slot-data="row.port"
+            :connected="isConnected(row.slotIndex)"
+            :shape="row.dotShape"
           />
         </div>
       </div>
@@ -429,7 +586,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
       :class="
         cn(
           'pointer-events-none absolute inset-y-0 -z-1 border-2 border-foreground',
-          side.edge
+          side.edge,
         )
       "
       :style="{ width: `${SubgraphIONodeBase.roundedRadius}px` }"
@@ -439,5 +596,6 @@ function forwardUnlessOnButton(event: PointerEvent) {
       :handle="RESIZE_HANDLES[0]"
       @resize="startResize"
     />
+    <Menu v-bind="menuProps" :items="portMenuItems" />
   </div>
 </template>

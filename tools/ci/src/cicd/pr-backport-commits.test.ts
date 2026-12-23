@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -34,7 +34,7 @@ describe('pr-backport cherry-pick step', () => {
     git('push', '--quiet', 'origin', 'main', TARGET)
     writeFileSync(
       join(dir, 'gh'),
-      `#!/usr/bin/env bash\necho '{"title":"Change","mergeCommit":{"oid":"${mergeCommit}"}}'\n`
+      `#!/usr/bin/env bash\necho '{"title":"Change","mergeCommit":{"oid":"${mergeCommit}"}}'\n`,
     )
     chmodSync(join(dir, 'gh'), 0o755)
     const output = join(dir, 'github-output')
@@ -47,9 +47,9 @@ describe('pr-backport cherry-pick step', () => {
         GITHUB_OUTPUT: output,
         EVENT_NAME: 'workflow_dispatch',
         PR_NUMBER,
-        PENDING_TARGETS: TARGET
+        PENDING_TARGETS: TARGET,
       },
-      encoding: 'utf8'
+      encoding: 'utf8',
     })
     expect(result.status).toBe(0)
     return { ...result, outputs: readFileSync(output, 'utf8') }
@@ -117,7 +117,7 @@ describe('pr-backport cherry-pick step', () => {
     const { outputs } = runBackport(mergeCommit)
 
     expect(outputs).toContain(
-      `success=${TARGET}:backport-${PR_NUMBER}-to-core-1.0 `
+      `success=${TARGET}:backport-${PR_NUMBER}-to-core-1.0 `,
     )
   })
 })

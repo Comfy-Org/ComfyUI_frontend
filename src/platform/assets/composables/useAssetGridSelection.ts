@@ -1,15 +1,14 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import {
+  normalizeMarqueeRect,
+  selectMarqueeIds,
+} from '@comfyorg/assets-core/selection'
+import type { ReadOnlyRectEdges as RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { useElementHover, useEventListener } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import type { Ref } from 'vue'
 import { computed, onScopeDispose, ref } from 'vue'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import {
-  normalizeMarqueeRect,
-  selectMarqueeIds
-} from '@comfyorg/assets-core/selection'
-import type { ReadOnlyRectEdges as RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
-import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const DRAG_THRESHOLD_PX = 4
 const CARD_SELECTOR = '[data-asset-id]'
@@ -32,7 +31,7 @@ function shiftRectY(rect: RectEdges, dy: number): RectEdges {
     left: rect.left,
     right: rect.right,
     top: rect.top + dy,
-    bottom: rect.bottom + dy
+    bottom: rect.bottom + dy,
   }
 }
 
@@ -52,7 +51,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
     getSelectedIds,
     setSelectedIds,
     selectAll,
-    isEnabled = () => true
+    isEnabled = () => true,
   } = options
 
   const marquee = ref<{ rect: RectEdges; visible: RectEdges } | null>(null)
@@ -97,7 +96,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
     recordRenderedCards(container, dy)
     const pointer = {
       x: clamp(clientX, dragBounds.left, dragBounds.right),
-      y: clamp(clientY, dragBounds.top, dragBounds.bottom) + dy
+      y: clamp(clientY, dragBounds.top, dragBounds.bottom) + dy,
     }
     const contentRect = normalizeMarqueeRect({ x: startX, y: startY }, pointer)
     const rect = shiftRectY(contentRect, -dy)
@@ -105,7 +104,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
     const cards = [...dragCards].map(([id, rect]) => ({ id, rect }))
     setSelectedIds(
       [...selectMarqueeIds(cards, contentRect, baseIds, isSubtractive)],
-      getAssets()
+      getAssets(),
     )
   }
 
@@ -245,7 +244,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
 
   useEventListener(marqueeContainerRef, 'pointerdown', onPointerDown)
   useEventListener(marqueeContainerRef, 'dragstart', preventDragStart, {
-    capture: true
+    capture: true,
   })
   useEventListener(window, 'pointermove', onPointerMove)
   useEventListener(window, ['pointerup', 'pointercancel', 'dragend'], endDrag)
@@ -253,7 +252,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
   useEventListener(window, 'scroll', onScroll, { capture: true, passive: true })
   useEventListener(window, 'keydown', onKeydown, { capture: true })
   useEventListener(window, 'selectstart', preventTextSelection, {
-    capture: true
+    capture: true,
   })
 
   onScopeDispose(clearSuppressTimer)
@@ -266,7 +265,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
       top: `${rect.top}px`,
       width: `${rect.right - rect.left}px`,
       height: `${rect.bottom - rect.top}px`,
-      clipPath: `inset(${visible.top - rect.top}px ${rect.right - visible.right}px ${rect.bottom - visible.bottom}px ${visible.left - rect.left}px)`
+      clipPath: `inset(${visible.top - rect.top}px ${rect.right - visible.right}px ${rect.bottom - visible.bottom}px ${visible.left - rect.left}px)`,
     }
   })
 

@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
+
 import type { RuleTester } from 'oxlint/plugins-dev'
 import * as ts from 'typescript'
 
@@ -14,12 +15,12 @@ const MAY_EXPORT_STORE =
   /\bdefineStore\b|^\s*export\s*(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\b/m
 const compilerOptions: ts.CompilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
-  paths: { '@/*': [resolve(import.meta.dirname, '../../src/*')] }
+  paths: { '@/*': [resolve(import.meta.dirname, '../../src/*')] },
 }
 const resolutionCache = ts.createModuleResolutionCache(
   process.cwd(),
   (fileName) => fileName,
-  compilerOptions
+  compilerOptions,
 )
 type PiniaModuleCacheEntry = {
   mtimeMs: number
@@ -44,7 +45,7 @@ function propertyName(node: Node): string | undefined {
 function importedReference(
   context: Context,
   node: Node,
-  seen = new Set<Node>()
+  seen = new Set<Node>(),
 ): { source: string; path: string[] } | undefined {
   if (seen.has(node)) return
   seen.add(node)
@@ -52,7 +53,7 @@ function importedReference(
     return importedReference(
       context,
       node.type === 'AwaitExpression' ? node.argument : node.expression,
-      seen
+      seen,
     )
   }
   if (node.type === 'ImportExpression') {
@@ -82,7 +83,7 @@ function importedReference(
             path:
               definition.node.type === 'ImportSpecifier'
                 ? [propertyName(definition.node.imported) ?? '']
-                : []
+                : [],
           }
         }
         if (
@@ -95,7 +96,7 @@ function importedReference(
             (property) =>
               property.type === 'Property' &&
               property.value.type === 'Identifier' &&
-              property.value.name === node.name
+              property.value.name === node.name,
           )
           if (base && property?.type === 'Property') {
             const name = propertyName(property.key)
@@ -114,7 +115,7 @@ function importedReference(
 
 function resolveLocalModule(
   specifier: string,
-  importer: string
+  importer: string,
 ): string | undefined {
   if (!specifier.startsWith('.') && !specifier.startsWith('@/')) return
   return ts.resolveModuleName(
@@ -122,12 +123,12 @@ function resolveLocalModule(
     importer,
     compilerOptions,
     ts.sys,
-    resolutionCache
+    resolutionCache,
   ).resolvedModule?.resolvedFileName
 }
 
 function piniaNamedBindings(
-  statement: ts.Statement
+  statement: ts.Statement,
 ): ts.NamedImportBindings | undefined {
   if (!ts.isImportDeclaration(statement)) return
   if (
@@ -182,7 +183,7 @@ function hasValueExports(statement: ts.ExportDeclaration): boolean {
   if (!statement.exportClause || !ts.isNamedExports(statement.exportClause))
     return true
   return statement.exportClause.elements.some(
-    (specifier) => !specifier.isTypeOnly
+    (specifier) => !specifier.isTypeOnly,
   )
 }
 
@@ -193,14 +194,14 @@ function valueReexportSpecifiers(source: ts.SourceFile): string[] {
     statement.moduleSpecifier &&
     ts.isStringLiteral(statement.moduleSpecifier)
       ? [statement.moduleSpecifier.text]
-      : []
+      : [],
   )
 }
 
 function exportsPiniaStore(
   resolved: string,
   text: string,
-  dependencies: Map<string, number>
+  dependencies: Map<string, number>,
 ): boolean | undefined {
   if (!MAY_EXPORT_STORE.test(text)) return false
   const source = ts.createSourceFile(resolved, text, ts.ScriptTarget.Latest)
@@ -217,7 +218,7 @@ function exportsPiniaStore(
 
 function addDependencies(
   target: Map<string, number> | undefined,
-  source: Map<string, number>
+  source: Map<string, number>,
 ) {
   if (!target) return
   for (const [file, mtimeMs] of source) target.set(file, mtimeMs)
@@ -249,7 +250,7 @@ function resolveExistingLocalModule(specifier: string, importer: string) {
 function isPiniaModule(
   specifier: string,
   importer: string,
-  parentDependencies?: Map<string, number>
+  parentDependencies?: Map<string, number>,
 ): boolean | undefined {
   if (PINIA_MODULES.has(specifier)) return true
   const module = resolveExistingLocalModule(specifier, importer)
@@ -273,7 +274,7 @@ function isPiniaModule(
   const result = exportsPiniaStore(
     resolved,
     readFileSync(resolved, 'utf8'),
-    dependencies
+    dependencies,
   )
   if (result === undefined) piniaModules.delete(resolved)
   else piniaModules.set(resolved, { mtimeMs, result, dependencies })
@@ -291,7 +292,7 @@ function vitestMethod(context: Context, callee: Node): string | undefined {
 
 function vitestMockCall(
   context: Context,
-  node: Extract<Node, { type: 'CallExpression' }>
+  node: Extract<Node, { type: 'CallExpression' }>,
 ): { method: string; argument: Node } | undefined {
   if (
     node.callee.type === 'MemberExpression' &&
@@ -306,7 +307,7 @@ function vitestMockCall(
 
 function mocksPiniaModule(argument: Node, importer: string): boolean {
   const source = literal(
-    argument.type === 'ImportExpression' ? argument.source : argument
+    argument.type === 'ImportExpression' ? argument.source : argument,
   )
   return source !== undefined && isPiniaModule(source, importer) === true
 }
@@ -315,7 +316,7 @@ function spiesOnPiniaStore(
   context: Context,
   node: Extract<Node, { type: 'CallExpression' }>,
   method: string,
-  argument: Node
+  argument: Node,
 ): boolean {
   const target = importedReference(context, argument)
   if (!target || isPiniaModule(target.source, context.filename) !== true)
@@ -332,14 +333,14 @@ export const useGlobalPinia: Rule = {
       context.report({
         node,
         message:
-          'Use the global testing Pinia from vitest.setup.ts. Configure real store state and action spies instead of creating another Pinia.'
+          'Use the global testing Pinia from vitest.setup.ts. Configure real store state and action spies instead of creating another Pinia.',
       })
     }
     function reportMock(node: Node) {
       context.report({
         node,
         message:
-          'Do not mock Pinia or store composables. Use the global testing Pinia and vi.mocked(store.action) for action stubs.'
+          'Do not mock Pinia or store composables. Use the global testing Pinia and vi.mocked(store.action) for action stubs.',
       })
     }
 
@@ -393,7 +394,7 @@ export const useGlobalPinia: Rule = {
             ? mocksPiniaModule(argument, context.filename)
             : spiesOnPiniaStore(context, node, method, argument)
         if (mocked) reportMock(node)
-      }
+      },
     }
-  }
+  },
 }

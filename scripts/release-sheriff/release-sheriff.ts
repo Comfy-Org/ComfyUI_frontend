@@ -29,7 +29,7 @@ const SHERIFF_CONFIG_PATH = '.github/release-sheriff.json'
 export function loadBackupReviewer() {
   const raw = readFileSync(
     new URL(`../../${SHERIFF_CONFIG_PATH}`, import.meta.url),
-    'utf8'
+    'utf8',
   )
   const config: unknown = JSON.parse(raw)
   const backup =
@@ -45,14 +45,14 @@ export function loadBackupReviewer() {
 export function selectBackupReviewer(
   sheriff: string,
   backup: string,
-  nextSheriff: string | undefined
+  nextSheriff: string | undefined,
 ) {
   if (backup.toLowerCase() !== sheriff.toLowerCase()) return backup
   if (nextSheriff && nextSheriff.toLowerCase() !== sheriff.toLowerCase()) {
     return nextSheriff
   }
   throw new Error(
-    'Set a different backupReviewer or add a mapped next responder to the Datadog schedule.'
+    'Set a different backupReviewer or add a mapped next responder to the Datadog schedule.',
   )
 }
 
@@ -69,7 +69,7 @@ const BACKPORT_TITLE = '[backport'
 const AUTOMATION_AUTHORS = [
   'app/dependabot',
   'app/cloud-code-bot',
-  'comfy-pr-bot'
+  'comfy-pr-bot',
 ]
 
 export function isSheriffPr(pr: PullRequestSummary): boolean {
@@ -95,7 +95,7 @@ export interface SheriffAction {
 export function planActions(
   prs: PullRequestSummary[],
   sheriffLogin: string,
-  standby: string | null = null
+  standby: string | null = null,
 ): SheriffAction[] {
   const normalized = sheriffLogin.toLowerCase()
 
@@ -112,7 +112,7 @@ export function planActions(
       pr.reviewDecision !== 'APPROVED' &&
       pr.author?.login.toLowerCase() !== normalizedReviewer &&
       !pr.latestReviews.some(
-        (review) => review.author?.login.toLowerCase() === normalizedReviewer
+        (review) => review.author?.login.toLowerCase() === normalizedReviewer,
       )
 
     return assign || requestReview
@@ -140,7 +140,7 @@ function ghWithRetry(args: string[], retries = 3): string {
       if (attempt === retries) throw err
       const delayMs = 2000 * attempt
       warn(
-        `gh command failed (attempt ${attempt}/${retries}), retrying in ${delayMs}ms: ${String(err)}`
+        `gh command failed (attempt ${attempt}/${retries}), retrying in ${delayMs}ms: ${String(err)}`,
       )
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs)
     }
@@ -156,14 +156,14 @@ function ghPrList(selector: string[]): PullRequestSummary[] {
     'open',
     '--limit',
     String(QUERY_LIMIT),
-    '--json'
+    '--json',
   ]
   const prs = JSON.parse(
-    ghWithRetry([...fixed, PR_FIELDS, ...selector])
+    ghWithRetry([...fixed, PR_FIELDS, ...selector]),
   ) as PullRequestSummary[]
   if (prs.length === QUERY_LIMIT) {
     warn(
-      `Candidate query "${selector.join(' ')}" returned ${QUERY_LIMIT} results and may be truncated.`
+      `Candidate query "${selector.join(' ')}" returned ${QUERY_LIMIT} results and may be truncated.`,
     )
   }
   return prs
@@ -178,8 +178,8 @@ function collectCandidatePrs(): PullRequestSummary[] {
     ...ghPrList(['--search', 'backport in:title']),
     ...ghPrList(['--search', 'head:version-bump-']),
     ...AUTOMATION_AUTHORS.flatMap((author) =>
-      ghPrList(['--search', `author:${author}`])
-    )
+      ghPrList(['--search', `author:${author}`]),
+    ),
   ]
   const byNumber = new Map(found.map((pr) => [pr.number, pr]))
   return [...byNumber.values()]
@@ -222,7 +222,7 @@ function ghPost(path: string, field: string): boolean {
   try {
     ghWithRetry(
       ['api', '--method', 'POST', path, '-f', field, '--silent'],
-      MUTATION_ATTEMPTS
+      MUTATION_ATTEMPTS,
     )
     return true
   } catch {
@@ -240,7 +240,7 @@ export function assigneeAccepted(response: unknown, login: string): boolean {
     (assignee) =>
       isRecord(assignee) &&
       typeof assignee.login === 'string' &&
-      assignee.login.toLowerCase() === login.toLowerCase()
+      assignee.login.toLowerCase() === login.toLowerCase(),
   )
 }
 
@@ -251,8 +251,8 @@ function ghAssign(path: string, login: string): boolean {
     const response: unknown = JSON.parse(
       ghWithRetry(
         ['api', '--method', 'POST', path, '-f', `assignees[]=${login}`],
-        MUTATION_ATTEMPTS
-      )
+        MUTATION_ATTEMPTS,
+      ),
     )
     return assigneeAccepted(response, login)
   } catch {
@@ -263,7 +263,7 @@ function ghAssign(path: string, login: string): boolean {
 function assignSheriff(
   repo: string,
   { number }: SheriffAction,
-  sheriff: string
+  sheriff: string,
 ): boolean {
   const path = `repos/${repo}/issues/${number}/assignees`
   if (ghAssign(path, sheriff)) {
@@ -277,7 +277,7 @@ function assignSheriff(
 function requestReviewFrom(
   repo: string,
   { number }: SheriffAction,
-  reviewer: string
+  reviewer: string,
 ): boolean {
   const path = `repos/${repo}/pulls/${number}/requested_reviewers`
   if (ghPost(path, `reviewers[]=${reviewer}`)) {
@@ -296,7 +296,7 @@ export function reportUnhandled(unhandled: string[]) {
     'degraded',
     `${unhandled.join('; ')}. Cause not established: GitHub drops an assignee ` +
       'without push access and rejects a non-collaborator reviewer, but a ' +
-      'failed or unreadable API call is indistinguishable here.'
+      'failed or unreadable API call is indistinguishable here.',
   )
   process.exitCode = 1
 }
@@ -315,13 +315,13 @@ export function runAssignment(repo: string, sheriff: string, standby: string) {
     const failures: string[] = []
     if (action.assign && !assignSheriff(repo, action, sheriff)) {
       failures.push(
-        `#${action.number} is not confirmed assigned to \`${sheriff}\``
+        `#${action.number} is not confirmed assigned to \`${sheriff}\``,
       )
     }
     const reviewer = action.requestReview ? action.reviewer : null
     if (reviewer && !requestReviewFrom(repo, action, reviewer)) {
       failures.push(
-        `#${action.number} has no confirmed review request for \`${reviewer}\``
+        `#${action.number} has no confirmed review request for \`${reviewer}\``,
       )
     }
     return failures
@@ -341,7 +341,7 @@ async function main() {
     const backup = selectBackupReviewer(
       sheriff,
       loadBackupReviewer(),
-      nextSheriff
+      nextSheriff,
     )
     runAssignment(repo, sheriff, backup)
   } catch (error) {
