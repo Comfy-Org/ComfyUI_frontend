@@ -726,6 +726,43 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
     expect(useMediaAssetActions().deleteAssets).not.toHaveBeenCalled()
   })
 
+  it('deletes nothing from a selection when the rest of a job cannot be loaded', async () => {
+    listPages([otherJob, partOfJob], 'fails')
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
+    })
+    renderTab()
+
+    await deleteFromMenu('mediaAsset.selection.deleteSelectedAll')
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(useMediaAssetActions().deleteAssets).not.toHaveBeenCalled()
+  })
+
+  it('deletes nothing from the details modal when the rest of the job cannot be loaded', async () => {
+    const { loadMore } = listPages([partOfJob], 'fails', 'fails')
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await waitFor(() => expect(loadMore).toHaveBeenCalledOnce())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).not.toHaveBeenCalled()
+  })
+
   it('loads no further page for a job followed by another one', async () => {
     const { loadMore } = listPages([wholeJob, otherJob])
     renderTab()
