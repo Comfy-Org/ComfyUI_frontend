@@ -399,6 +399,20 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
+   * Set multiple setting values without awaiting the save; failures are
+   * reported like {@link setInBackground}.
+   */
+  function setManyInBackground(settings: Partial<Settings>): void {
+    setMany(settings).catch((error: unknown) => {
+      if (isSessionEnded(error)) return
+      reportBackgroundWriteFailure(
+        Object.keys(settings)[0] as keyof Settings,
+        error,
+      )
+    })
+  }
+
+  /**
    * Get a setting value.
    * @param key - The key of the setting to get.
    * @returns The value of the setting.
@@ -587,6 +601,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     setInBackground,
     setWithOutcome,
     setMany,
+    setManyInBackground,
     get,
     exists,
     getDefaultValue,

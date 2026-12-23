@@ -15,8 +15,13 @@ export function resolveEssentialTileNodeDef(
   if (!name.startsWith(BLUEPRINT_TYPE_PREFIX))
     return nodeDefStore.allNodeDefsByName[name]
 
+  const blueprints = nodeDefStore.blueprintNodeDefsByName
+  const exact = blueprints.get(name)
+  if (exact) return exact
   const subgraphName = name.slice(BLUEPRINT_TYPE_PREFIX.length)
-  return nodeDefStore.allNodeDefsByDisplayName[subgraphName]
+  return [...blueprints.values()].find(
+    (nodeDef) => nodeDef.display_name === subgraphName,
+  )
 }
 
 export function useEssentialTileNodeDef(tile: MaybeRefOrGetter<EssentialTile>) {

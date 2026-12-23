@@ -16,6 +16,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { isPlainObject, omit } from 'es-toolkit'
 import {
@@ -54,6 +55,7 @@ import {
   isInputHidden,
   showInput,
 } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -688,6 +690,38 @@ beforeEach(() => {
 })
 
 describe('LiveGraphApplier', () => {
+  it.for([
+    { live: true, expected: 'agent_live_turn' },
+    { live: false, expected: 'unknown' },
+  ] as const)(
+    'tags an applied node add as $expected when live turn is $live',
+    ({ live, expected }) => {
+      const { graph, doc, collector, applier } = setup({
+        nodes: [
+          {
+            id: 1,
+            type: 'TestPlainWidgets',
+            pos: [0, 0],
+            size: [210, 100],
+            widgets_values: [11],
+          },
+        ],
+        links: [],
+      })
+      const sources: NodeAddSource[] = []
+      graph.events.addEventListener('node:added', () => {
+        sources.push(getCurrentNodeAddSource())
+      })
+
+      applier.applyChanges(doc, collector.take(), {
+        ...CONTEXT,
+        liveAgentTurn: live,
+      })
+
+      expect(sources).toEqual([expected])
+    },
+  )
+
   it('applies a positional alias on a node without a dynamic combo', () => {
     const { graph, doc, applyCollected, applyEdit } = setup({
       nodes: [

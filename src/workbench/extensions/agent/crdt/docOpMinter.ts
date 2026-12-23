@@ -179,6 +179,13 @@ export interface DocOpMinterDeps {
    * that input must be read again.
    */
   onDeferredLinkIntentEnded?(input: DeferredLinkInput): void
+  /** The bound workflow's id, or null when no workflow is bound. */
+  boundWorkflowId?(): string | null
+  /**
+   * Local edits on `workflowId`'s canvas were dropped before reaching its
+   * document, so the canvas holds edits the document lacks.
+   */
+  onWorkflowEditsDropped?(workflowId: string): void
 }
 
 /** The grown input a deferred link edit addressed. */
@@ -278,6 +285,17 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
+/** Why an interior add or link stays local; sent as the report's `reason` tag. */
+type InteriorRefusal =
+  | 'subgraph_io_endpoint'
+  | 'no_sole_host'
+  | 'missing_endpoint'
+  | 'nested_subgraph'
+  | 'endpoint_not_in_doc'
+  | 'input_not_in_doc'
+  | 'input_fed_from_io'
+  | 'doc_refused'
+
 type InteriorConnect = {
   path: [string]
   toSlot: number
@@ -338,6 +356,7 @@ interface PendingGrownSlot {
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
+  workflowId: string | null
 }
 
 interface PendingWidgetValue {
@@ -829,6 +848,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onDeferredLinkIntentEnded?.(deferredLinkInput(state))
   }
 
+  function noteDroppedEdits(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0 && state.workflowId !== null)
+      deps.onWorkflowEditsDropped?.(state.workflowId)
+  }
+
   function pendingSlotKey(state: PendingGrownSlot): string {
     return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
   }
@@ -841,6 +865,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    const sameWorkflow =
+      state.workflowId !== null &&
+      state.workflowId === (deps.boundWorkflowId?.() ?? null)
+    if (sameWorkflow) noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -852,6 +880,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         boundRootGraphId,
         operations: state.deferred.map(({ kind }) => kind),
       },
+      reported,
+      {
+        slot_divergence: 'workflow_changed',
+        same_workflow:
+          state.workflowId === null ? 'unknown' : String(sameWorkflow),
+      },
     )
     return true
   }
@@ -862,6 +896,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    noteDroppedEdits(state)
     // The host applies a grow whose source it lacks as a delete-wins no-op,
     // so the slot never appears; that differs from a grow still in transit.
     const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
@@ -1149,12 +1184,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     action: string,
     entityId: NodeId | string | number,
+    reason?: InteriorRefusal,
   ): void {
     reportOnce(
       `${action}:${graph.id}:interior`,
       `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
       `agent_crdt_unrepresentable_subgraph_${action}`,
       { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId },
+      reported,
+      reason ? { reason } : undefined,
     )
   }
 
@@ -1297,7 +1335,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       }) === true
     )
       return [String(host.id)]
-    reportUnrepresentableInterior(graph, 'node_create', node.id)
+    const reason: InteriorRefusal = node.isSubgraphNode()
+      ? 'nested_subgraph'
+      : host
+        ? 'doc_refused'
+        : 'no_sole_host'
+    reportUnrepresentableInterior(graph, 'node_create', node.id, reason)
     return null
   }
 
@@ -1950,6 +1993,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         since: performance.now(),
         sent: false,
         deferred: [],
+        workflowId:
+          deps.boundRootGraphId() === rootGraphId
+            ? (deps.boundWorkflowId?.() ?? null)
+            : null,
       },
     )
     retryGrownSlotsSoon()
@@ -1990,8 +2037,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return
     }
     const interior = interiorConnectRoute(graph, link, entry.target)
-    if (!interior) {
-      reportUnrepresentableInterior(graph, 'connect', link.id)
+    if (typeof interior === 'string') {
+      reportUnrepresentableInterior(graph, 'connect', link.id, interior)
       return
     }
     schedule({ ...entry, interior })
@@ -2001,13 +2048,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     link: LLink,
     target: LinkTarget,
-  ): InteriorConnect | null {
-    if (link.origin_id === SUBGRAPH_INPUT_ID) return null
-    if (link.target_id === SUBGRAPH_OUTPUT_ID) return null
+  ): InteriorConnect | InteriorRefusal {
+    if (link.origin_id === SUBGRAPH_INPUT_ID) return 'subgraph_io_endpoint'
+    if (link.target_id === SUBGRAPH_OUTPUT_ID) return 'subgraph_io_endpoint'
     const host = soleRootHost(graph)
+    if (!host) return 'no_sole_host'
     const source = graph.getNodeById(link.origin_id)
-    if (!host || !source || !target.node || !target.input) return null
-    if (source.isSubgraphNode() || target.node.isSubgraphNode()) return null
+    if (!source || !target.node || !target.input) return 'missing_endpoint'
+    if (source.isSubgraphNode() || target.node.isSubgraphNode())
+      return 'nested_subgraph'
     const path: [string] = [String(host.id)]
     const isPending = (node: LGraphNode) =>
       pendingAdds.get(nodeKey(graph.id, node.id)) === node
@@ -2020,7 +2069,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         (node) => isInFlight(node) || isSettled(node),
       )
     )
-      return null
+      return 'endpoint_not_in_doc'
     const route = {
       path,
       graphId: graph.id,
@@ -2039,9 +2088,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       : docNames
         ? documentInputIndex(docNames, target.input, target.liveSlot)
         : undefined
-    if (toSlot === undefined) return null
+    if (toSlot === undefined) return 'input_not_in_doc'
     if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
-      return null
+      return 'input_fed_from_io'
     return { ...route, toSlot }
   }
 
