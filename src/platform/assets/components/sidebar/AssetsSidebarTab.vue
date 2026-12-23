@@ -667,11 +667,19 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+let isLoadingWholeJobs = false
+
 async function loadWholeJobs(assets: AssetItem[]) {
   if (!flags.assetsEnabled) return assets
-  const loaded = await loadRestOfJobs(currentAssets.value, assets)
-  if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
-  return loaded
+  if (isLoadingWholeJobs) return undefined
+  isLoadingWholeJobs = true
+  try {
+    const loaded = await loadRestOfJobs(currentAssets.value, assets)
+    if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
+    return loaded
+  } finally {
+    isLoadingWholeJobs = false
+  }
 }
 
 async function deleteCard(asset: AssetItem) {

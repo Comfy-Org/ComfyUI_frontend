@@ -763,6 +763,30 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
     ).not.toHaveBeenCalled()
   })
 
+  it('asks once when delete is clicked again while the job is loading', async () => {
+    const outputAssets = listPages([partOfJob])
+    let finishPage = () => {}
+    vi.mocked(outputAssets.loadMore).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishPage = () => resolve(true)
+        }),
+    )
+    renderTab()
+
+    await deleteCard()
+    await deleteCard()
+    Object.assign(outputAssets, { hasMore: false, items: [wholeJob] })
+    finishPage()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssets,
+      ).toHaveBeenCalledExactlyOnceWith(wholeJob),
+    )
+    expect(outputAssets.loadMore).toHaveBeenCalledOnce()
+  })
+
   it('loads no further page for a job followed by another one', async () => {
     const { loadMore } = listPages([wholeJob, otherJob])
     renderTab()

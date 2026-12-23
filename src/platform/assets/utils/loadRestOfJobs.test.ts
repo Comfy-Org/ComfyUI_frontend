@@ -109,4 +109,36 @@ describe('loadRestOfJobs', () => {
 
     expect(fileIds(await loading)).toEqual([['first', 'second']])
   })
+
+  it('finds the whole job again when the list was reset', async () => {
+    const { list } = await listSplitJob()
+    const staleJob = toValue(list.items).at(-1)!
+    fetchApi
+      .mockResolvedValueOnce(page([newerJob], 'page-2'))
+      .mockResolvedValueOnce(page([loadedFile, file('first', SPLIT_JOB, 1)]))
+    await list.invalidate()
+
+    expect(fileIds(await loadRestOfJobs(list, [staleJob]))).toEqual([
+      ['first', 'second'],
+    ])
+  })
+
+  it('refuses a job that is no longer listed', async () => {
+    const { list } = await listSplitJob()
+    const staleJob = toValue(list.items).at(-1)!
+    fetchApi.mockResolvedValueOnce(page([newerJob]))
+    await list.invalidate()
+
+    expect(await loadRestOfJobs(list, [staleJob])).toBeUndefined()
+  })
+
+  it('gives up on a server that never stops sending pages', async () => {
+    const { loadLastJob } = await listSplitJob()
+    let pageNumber = 2
+    fetchApi.mockImplementation(async () =>
+      page([loadedFile], `page-${++pageNumber}`),
+    )
+
+    expect(await loadLastJob()).toBeUndefined()
+  })
 })
