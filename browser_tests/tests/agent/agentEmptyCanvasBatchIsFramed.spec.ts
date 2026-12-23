@@ -72,7 +72,7 @@ test.describe(
       },
     )
 
-    test('shows a first small node at 100% at most, then stays put', async ({
+    test('shows a first small node at 100% at most, then leaves the camera to the user', async ({
       page,
       agentEmptyCanvasFraming,
     }) => {
@@ -93,8 +93,17 @@ test.describe(
         .poll(() => nodeVisibility(page, [first]))
         .toEqual({ [first]: true })
       await waitForCanvasViewToSettle(page)
-      const framed = await camera()
-      expect(framed.scale).toBeLessThanOrEqual(1)
+      expect((await camera()).scale).toBeLessThanOrEqual(1)
+
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 1000)
+      await page.evaluate(() => {
+        const { canvas } = window.app!
+        canvas.ds.offset = [0, 0]
+        canvas.setDirty(true, true)
+      })
+      const pannedAway = await camera()
+      expect(await nodeVisibility(page, [first])).toEqual({ [first]: false })
 
       await agentEmptyCanvasFraming.addNode(
         second,
@@ -104,8 +113,11 @@ test.describe(
         third,
         TEMPLATE_NODE_POSITIONS[third],
       )
-      await waitForCanvasViewToSettle(page)
-      expect(await camera()).toEqual(framed)
+      await page.clock.runFor(1000)
+      expect(
+        await camera(),
+        'later nodes in the same turn must not take the camera back',
+      ).toEqual(pannedAway)
     })
 
     test('keeps the camera still when the pending batch is removed', async ({
