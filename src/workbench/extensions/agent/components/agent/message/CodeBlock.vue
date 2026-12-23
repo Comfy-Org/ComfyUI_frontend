@@ -2,9 +2,11 @@
 import Button from '@comfyorg/design-system/button/Button'
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useClipboard, watchDebounced } from '@vueuse/core'
+import { watchDebounced } from '@vueuse/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 
 const { code, lang = 'text' } = defineProps<{
   code: string
@@ -12,7 +14,10 @@ const { code, lang = 'text' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { copy, copied } = useClipboard({ copiedDuring: 2000, legacy: true })
+const { copied, copyToClipboard } = useCopyToClipboard({
+  copiedDuring: 2000,
+  showSuccessToast: false,
+})
 
 const highlighted = ref<string | null>(null)
 
@@ -54,8 +59,7 @@ watchDebounced(
         type="button"
         variant="outline"
         size="sm"
-        class="gap-1 font-mono"
-        @click="copy(code)"
+        @click="copyToClipboard(code)"
       >
         <i
           aria-hidden="true"

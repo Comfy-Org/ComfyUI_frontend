@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import {
   CollapsibleContent,
   CollapsibleRoot,
@@ -50,22 +51,28 @@ const workedLabel = computed(() => {
 
 <template>
   <CollapsibleRoot>
-    <CollapsibleTrigger
-      class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    >
-      <i
-        v-if="unconfirmedCanvasWrite"
-        aria-hidden="true"
-        class="icon-[lucide--triangle-alert]"
-        data-testid="agent-canvas-unconfirmed"
-      />
-      <span class="text-left">{{ workedLabel }}</span>
-      <i
-        aria-hidden="true"
-        class="icon-[lucide--chevron-down] transition-transform group-data-[state=open]:rotate-180"
-      />
+    <CollapsibleTrigger as-child>
+      <Button
+        variant="muted-textonly"
+        size="md"
+        class="group w-full justify-start"
+      >
+        <i
+          v-if="unconfirmedCanvasWrite"
+          aria-hidden="true"
+          class="icon-[lucide--triangle-alert]"
+          data-testid="agent-canvas-unconfirmed"
+        />
+        <span class="text-left">{{ workedLabel }}</span>
+        <i
+          aria-hidden="true"
+          class="icon-[lucide--chevron-down] transition-transform group-data-[state=open]:rotate-180"
+        />
+      </Button>
     </CollapsibleTrigger>
-    <CollapsibleContent class="agent-work-summary overflow-hidden">
+    <CollapsibleContent
+      class="overflow-hidden data-[state=closed]:motion-safe:animate-collapsible-up data-[state=open]:motion-safe:animate-collapsible-down"
+    >
       <ActivityTrace :parts />
     </CollapsibleContent>
   </CollapsibleRoot>

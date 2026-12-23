@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict'
+
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
   test.beforeEach(async ({ page }) => {
@@ -28,11 +32,23 @@ test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
       await page.getByTestId('crdt-dev-panel-tab-log').click()
 
       const filter = page.getByTestId('crdt-dev-panel-filter')
-      await filter.selectOption('agent_node_adapters_materialized')
-      await expect(filter).toHaveValue('agent_node_adapters_materialized')
+      await filter.click()
+      await expect(filter).toHaveAttribute('aria-controls', /.+/)
+      const listboxId = await filter.getAttribute('aria-controls')
+      assert.ok(listboxId)
+      const listbox = page.locator(`[id="${listboxId}"]`)
+      await expect(listbox).toBeVisible()
+      await listbox
+        .getByRole('option', { name: 'agent_node_adapters_materialized' })
+        .click()
+      await expect(filter).toContainText('agent_node_adapters_materialized')
+      await expect(listbox).toHaveCount(0)
 
-      await filter.selectOption('')
-      await expect(filter).toHaveValue('')
+      await filter.click()
+      await page
+        .getByRole('option', { name: enMessages.agent.crdtDevPanel.allKinds })
+        .click()
+      await expect(filter).toContainText(enMessages.agent.crdtDevPanel.allKinds)
     },
   )
 })

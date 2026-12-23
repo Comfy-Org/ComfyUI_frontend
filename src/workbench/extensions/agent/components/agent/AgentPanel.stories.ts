@@ -1,4 +1,11 @@
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, within } from 'storybook/test'
+import { ref } from 'vue'
 
 import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -68,6 +75,65 @@ export const WithHistory: Story = {
       ]),
       fallbackWorkflowName: 'Untitled workflow',
     }),
+  },
+}
+
+export const InDialog: Story = {
+  args: WithHistory.args,
+  render: (args) => ({
+    components: {
+      AgentPanel,
+      Dialog,
+      DialogContent,
+      DialogOverlay,
+      DialogPortal,
+      DialogTitle,
+    },
+    setup() {
+      const open = ref(true)
+      return { args, open }
+    },
+    template: `
+      <Dialog v-model:open="open">
+        <DialogPortal>
+          <DialogOverlay />
+          <DialogContent class="h-180 overflow-hidden p-0">
+            <DialogTitle class="sr-only">Agent</DialogTitle>
+            <AgentPanel v-bind="args" />
+          </DialogContent>
+        </DialogPortal>
+      </Dialog>
+    `,
+  }),
+}
+
+export const LongWorkflowList: Story = {
+  args: {
+    availableWorkflows: Array.from({ length: 30 }, (_, index) => ({
+      id: `workflow-${index + 1}`,
+      name: `Workflow ${String(index + 1).padStart(2, '0')}`,
+    })),
+  },
+  play: async () => {
+    const body = within(document.body)
+    await userEvent.click(body.getByRole('button', { name: 'Add to prompt' }))
+    await userEvent.click(body.getByRole('menuitem', { name: 'Workflows' }))
+    const lastWorkflow = await body.findByRole('menuitem', {
+      name: 'Workflow 30',
+    })
+    const workflowMenu = body.getByRole('menu', { name: 'Workflows' })
+
+    lastWorkflow.scrollIntoView({ block: 'nearest' })
+
+    await expect(workflowMenu.scrollHeight).toBeGreaterThan(
+      workflowMenu.clientHeight,
+    )
+    await expect(workflowMenu.scrollTop).toBeGreaterThan(0)
+    const lastWorkflowRect = lastWorkflow.getBoundingClientRect()
+    await expect(lastWorkflowRect.top).toBeGreaterThanOrEqual(10)
+    await expect(lastWorkflowRect.bottom).toBeLessThanOrEqual(
+      window.innerHeight - 10,
+    )
   },
 }
 

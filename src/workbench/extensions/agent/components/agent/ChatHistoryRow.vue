@@ -102,7 +102,7 @@ function onRenameBlur(event: FocusEvent): void {
         type="text"
         :aria-label="t('g.rename')"
         :maxlength="MAX_TITLE_LENGTH"
-        class="h-6 flex-1 px-2 py-1 text-xs"
+        class="flex-1"
         @keydown="onRenameKeydown"
         @blur="onRenameBlur"
       />

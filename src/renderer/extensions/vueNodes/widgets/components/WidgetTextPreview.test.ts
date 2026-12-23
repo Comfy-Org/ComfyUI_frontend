@@ -10,6 +10,7 @@ import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -35,7 +36,10 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({
 }))
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard: copyMock }),
+  useCopyToClipboard: () => ({
+    copied: ref(false),
+    copyToClipboard: copyMock,
+  }),
 }))
 
 vi.mock(import('@/utils/litegraphUtil'))
