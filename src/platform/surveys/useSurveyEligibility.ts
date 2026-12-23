@@ -15,8 +15,9 @@ export interface FeatureSurveyConfig {
   delayMs?: number
   enabled?: boolean
   /**
-   * ISO 8601 date-time after which the survey stops showing and stops
-   * counting usage, e.g. `'2027-03-31T00:00:00Z'`. Omit for no time limit.
+   * UTC date-time (ending in `Z`) after which the survey stops showing and
+   * stops counting usage, e.g. `'2027-03-31T00:00:00Z'`. Any other format, or
+   * an impossible date, counts as already expired. Omit for no time limit.
    */
   expiresAt?: string
   /**

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { isSurveyActive } from './surveyActivity'
 import {
   FEATURE_SURVEYS,
   getEnabledSurveys,
@@ -112,7 +113,9 @@ describe('surveyRegistry', () => {
     it('gives every shipped expiry a readable date', () => {
       const unreadable = Object.values(originalEntries)
         .filter((config) => config.expiresAt !== undefined)
-        .filter((config) => Number.isNaN(Date.parse(config.expiresAt!)))
+        // A readable expiry is still active at the epoch; a malformed one
+        // never is.
+        .filter((config) => !isSurveyActive({ expiresAt: config.expiresAt }, 0))
         .map((config) => config.featureId)
 
       expect(unreadable).toEqual([])

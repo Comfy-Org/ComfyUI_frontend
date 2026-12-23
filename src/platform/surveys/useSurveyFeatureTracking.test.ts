@@ -56,6 +56,30 @@ describe('useSurveyFeatureTracking', () => {
     expect(useCount.value).toBe(0)
   })
 
+  it('stops tracking once the survey expires after setup', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2027-01-01T00:00:00Z'))
+      getSurveyConfig.mockReturnValue({ expiresAt: '2027-01-02T00:00:00Z' })
+
+      const { useSurveyFeatureTracking } =
+        await import('./useSurveyFeatureTracking')
+      const { trackFeatureUsed, useCount } = useSurveyFeatureTracking(
+        'expires-later-feature',
+      )
+
+      trackFeatureUsed()
+      expect(useCount.value).toBe(1)
+
+      vi.setSystemTime(new Date('2027-01-03T00:00:00Z'))
+      trackFeatureUsed()
+
+      expect(useCount.value).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('tracks usage when config exists without enabled field', async () => {
     getSurveyConfig.mockReturnValue({})
 
