@@ -1,4 +1,9 @@
 <template>
+  <LineageOrigin
+    v-if="lineage"
+    :asset="lineage.asset"
+    @open-file="emit('open', { kind: 'file', asset: $event })"
+  />
   <section
     v-if="hasGenerationDetails"
     class="flex flex-col gap-2.5 px-5 py-3.5"
@@ -15,10 +20,10 @@
       :retry-at="state.phase === 'limited' ? state.retryAt : undefined"
       @retry="reload"
     />
-    <p v-else-if="!run" class="m-0 text-xs text-white/70">
+    <LineageRunFacts v-else-if="run" :lineage="run" />
+    <p v-else-if="isUpload" class="m-0 text-xs text-white/70">
       {{ t('assetLineage.uploaded') }}
     </p>
-    <LineageRunFacts v-else :lineage="run.lineage" :workflow="run.workflow" />
   </section>
   <LineageSourcesCard
     v-if="sources"
@@ -35,6 +40,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
+import LineageOrigin from '@/platform/assets/lineage/LineageOrigin.vue'
 import LineageRunFacts from '@/platform/assets/lineage/LineageRunFacts.vue'
 import { describeSources } from '@/platform/assets/lineage/lineageSources'
 import LineageSourcesCard from '@/platform/assets/lineage/LineageSourcesCard.vue'
@@ -52,16 +58,16 @@ const emit = defineEmits<{ open: [step: LineageStep] }>()
 const { t } = useI18n()
 const { state, reload } = useAssetLineage(() => assetId)
 
-const run = computed(() => {
-  if (state.value.phase !== 'ready') return undefined
-  const { job, capture } = state.value.lineage
-  return job || capture ? state.value : undefined
-})
+const lineage = computed(() =>
+  state.value.phase === 'ready' ? state.value.lineage : undefined,
+)
+
+const run = computed(() =>
+  lineage.value?.job || lineage.value?.capture ? lineage.value : undefined,
+)
 
 const sources = computed(() =>
-  state.value.phase === 'ready'
-    ? describeSources(state.value.lineage)
-    : undefined,
+  lineage.value ? describeSources(lineage.value) : undefined,
 )
 
 function openCopies(input: LineageInput) {
@@ -70,6 +76,6 @@ function openCopies(input: LineageInput) {
 
 const hasGenerationDetails = computed(() => {
   if (state.value.phase === 'hidden') return false
-  return state.value.phase !== 'ready' || !!run.value || isUpload
+  return !lineage.value || !!run.value || isUpload
 })
 </script>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { isSurveyActive } from './surveyActivity'
 import {
   FEATURE_SURVEYS,
   getEnabledSurveys,
@@ -84,6 +85,38 @@ describe('surveyRegistry', () => {
 
       const enabled = getEnabledSurveys()
       expect(enabled).not.toContainEqual(disabledConfig)
+    })
+
+    it('excludes surveys past their expiry', () => {
+      const expiredConfig: FeatureSurveyConfig = {
+        featureId: '__expired__',
+        typeformId: 'form-790',
+        expiresAt: '2000-01-01T00:00:00Z',
+      }
+      FEATURE_SURVEYS['__expired__'] = expiredConfig
+
+      expect(getEnabledSurveys()).not.toContainEqual(expiredConfig)
+      expect(getFloatingSurveys()).not.toContainEqual(expiredConfig)
+    })
+
+    it('includes surveys before their expiry', () => {
+      const liveConfig: FeatureSurveyConfig = {
+        featureId: '__not-expired__',
+        typeformId: 'form-791',
+        expiresAt: '2999-01-01T00:00:00Z',
+      }
+      FEATURE_SURVEYS['__not-expired__'] = liveConfig
+
+      expect(getEnabledSurveys()).toContainEqual(liveConfig)
+    })
+
+    it('gives every shipped expiry a date that is still active at the epoch', () => {
+      const unreadable = Object.values(originalEntries)
+        .filter((config) => config.expiresAt !== undefined)
+        .filter((config) => !isSurveyActive({ expiresAt: config.expiresAt }, 0))
+        .map((config) => config.featureId)
+
+      expect(unreadable).toEqual([])
     })
   })
 
