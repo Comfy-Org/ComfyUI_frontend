@@ -416,7 +416,8 @@ describe('folding Concatenate Text chains into Format Text', () => {
     const first = concatenate(graph, 'a', 'b')
     const second = concatenate(graph, first, 'c')
     second.connect(0, first, 0)
-    for (const node of [first, second]) node.connect(0, textSink(graph), 0)
+    first.connect(0, textSink(graph), 0)
+    second.connect(0, textSink(graph), 0)
     const reader = concatenate(graph, second, 'd')
     reader.connect(0, textSink(graph), 0)
 
