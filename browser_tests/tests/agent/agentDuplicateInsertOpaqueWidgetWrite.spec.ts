@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
-import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -296,8 +295,9 @@ async function exportGraph(page: Page, name: string) {
   await new Topbar(page).exportWorkflow(name)
   const file = test.info().outputPath(name + '.json')
   await (await download).saveAs(file)
-  const workflow: WorkflowJSON04 = JSON.parse(await readFile(file, 'utf8'))
-  zComfyWorkflow.parse(workflow)
+  const workflow = zComfyWorkflow.parse(
+    JSON.parse(await readFile(file, 'utf8')),
+  )
   expect(workflow.id).toBeDefined()
   // Fit View changes the viewport. Import creates a new workflow UUID,
   // but refusal in the original tab must preserve it.
