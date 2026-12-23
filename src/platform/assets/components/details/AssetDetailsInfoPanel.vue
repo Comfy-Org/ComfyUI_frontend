@@ -233,7 +233,6 @@ const { flags } = useFeatureFlags()
 const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const hasWorkflow = computed(() => {
-  if (flags.lineagePanelEnabled && isUpload.value) return false
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
