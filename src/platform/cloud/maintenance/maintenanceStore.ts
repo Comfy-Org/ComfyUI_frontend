@@ -5,6 +5,7 @@ import { isCloud } from '@/platform/distribution/types'
 
 import {
   initialMaintenanceState,
+  isRecoveryHinted,
   isUnderMaintenance,
   maintenancePollDelayMs,
   reduceMaintenance,
@@ -24,6 +25,7 @@ export const useMaintenanceStore = defineStore('maintenance', () => {
     backendUnderMaintenance: computed(
       () => state.value.backend.status === 'maintenance',
     ),
+    recoveryHinted: computed(() => isRecoveryHinted(state.value)),
     flagEnabled: computed(() => state.value.flagEnabled),
     pollDelayMs: computed(() => maintenancePollDelayMs(state.value)),
     dispatch,

@@ -66,6 +66,19 @@ function mockBackendProbe() {
   return vi.mocked(fetch)
 }
 
+function probeThatNeverAnswers() {
+  return mockBackendProbe().mockImplementation(
+    (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        )
+      }),
+  )
+}
+
+const recovered = () => answerFrom('/system_stats', 200)
+
 function useFakeTimers(): void {
   vi.useFakeTimers()
   onTestFinished(() => {
@@ -88,6 +101,16 @@ async function deliverFlags(
   await nextTick()
 }
 
+async function pollsPassWithFlagAnswer(
+  polls: number,
+  ...answer: Parameters<typeof deliverFlags>
+): Promise<void> {
+  for (let poll = 0; poll < polls; poll++) {
+    await vi.advanceTimersByTimeAsync(60_000)
+    await deliverFlags(...answer)
+  }
+}
+
 async function backendAnswers(response: Response): Promise<void> {
   reportBackendResponse(response)
   await nextTick()
@@ -108,7 +131,7 @@ describe('maintenance gate', () => {
     await deliverFlags({})
     await backendAnswers(new Response(null, { status: 200 }))
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the page with a status link while the flag is on, and leaves when it turns off', async () => {
@@ -124,7 +147,7 @@ describe('maintenance gate', () => {
 
     await deliverFlags({ 'maintenance-page': false })
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('ignores a flag value that this page session did not load from the server', async () => {
@@ -133,7 +156,7 @@ describe('maintenance gate', () => {
 
     await deliverFlags({})
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('keeps the page when a flag reload fails', async () => {
@@ -172,7 +195,7 @@ describe('maintenance gate', () => {
 
     await backendAnswers(new Response(null, { status: 503 }))
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows nothing off Cloud', async () => {
@@ -181,7 +204,7 @@ describe('maintenance gate', () => {
 
     await backendAnswers(maintenanceRefusal())
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('asks the backend again after Retry-After and leaves once it answers', async () => {
@@ -200,7 +223,7 @@ describe('maintenance gate', () => {
     expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
 
     await vi.advanceTimersByTimeAsync(30_000)
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await vi.advanceTimersByTimeAsync(300_000)
     expect(probe).toHaveBeenCalledTimes(2)
@@ -221,7 +244,7 @@ describe('maintenance gate', () => {
   it('shows the page on a fresh load where the features read succeeds and the next request is refused', async () => {
     startGate()
     await backendAnswers(answerFrom('/features', 200))
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await backendAnswers(maintenanceRefusal())
     expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
@@ -240,7 +263,7 @@ describe('maintenance gate', () => {
       await deliverFlags({ 'maintenance-page': true })
       await backendAnswers(maintenanceRefusal())
 
-      expect(screen.queryByRole('main')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     },
   )
 
@@ -252,7 +275,7 @@ describe('maintenance gate', () => {
 
     await backendAnswers(maintenanceRefusal())
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the page again after a load with ?maintenance=show', async () => {
@@ -268,23 +291,270 @@ describe('maintenance gate', () => {
     expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
   })
 
-  it('leaves when any request succeeds after a refusal', async () => {
+  it('stays when another request succeeds after a refusal, and asks the backend early', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(maintenanceRefusal())
     startGate()
     await backendAnswers(maintenanceRefusal())
 
-    await backendAnswers(new Response(null, { status: 200 }))
+    await backendAnswers(answerFrom('/queue', 200))
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+    expect(probe).not.toHaveBeenCalled()
 
-    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(probe).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+  })
+
+  it('leaves early once the backend confirms what another request hinted', async () => {
+    useFakeTimers()
+    mockBackendProbe().mockResolvedValue(recovered())
+    startGate()
+    await backendAnswers(maintenanceRefusal())
+
+    await backendAnswers(answerFrom('/queue', 200))
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks the backend once for a burst of successful requests', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(maintenanceRefusal())
+    startGate()
+    await backendAnswers(maintenanceRefusal())
+
+    await backendAnswers(answerFrom('/queue', 200))
+    await vi.advanceTimersByTimeAsync(500)
+    await backendAnswers(answerFrom('/history', 200))
+    await vi.advanceTimersByTimeAsync(500)
+    await backendAnswers(answerFrom('/queue', 200))
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(probe).toHaveBeenCalledOnce()
+  })
+
+  it('covers the app again for a late refusal until the backend confirms it is back', async () => {
+    useFakeTimers()
+    mockBackendProbe().mockResolvedValue(recovered())
+    startGate()
+    await backendAnswers(maintenanceRefusal())
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await backendAnswers(maintenanceRefusal())
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+
+    await backendAnswers(answerFrom('/queue', 200))
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('stays while the flag is on even after the backend answers', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(recovered())
     const gate = startGate()
     await gate.watchFlag()
     await deliverFlags({ 'maintenance-page': true })
     await backendAnswers(maintenanceRefusal())
 
-    await backendAnswers(new Response(null, { status: 200 }))
+    await vi.advanceTimersByTimeAsync(70_000)
 
+    expect(probe).toHaveBeenCalledOnce()
     expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+  })
+
+  it('gives up on a backend probe that does not answer in ten seconds and asks again', async () => {
+    useFakeTimers()
+    const probe = probeThatNeverAnswers()
+    startGate()
+    await backendAnswers(maintenanceRefusal('30'))
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(probe).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(probe.mock.calls[0][1]?.signal?.aborted).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(probe.mock.calls[0][1]?.signal?.aborted).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(probe).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+  })
+
+  it('cancels a pending backend probe when the gate stops', async () => {
+    useFakeTimers()
+    const probe = probeThatNeverAnswers()
+    const gate = startGate()
+    await backendAnswers(maintenanceRefusal('30'))
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    gate.stop()
+
+    expect(probe.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(probe).toHaveBeenCalledOnce()
+  })
+
+  it('sends no backend probe once the gate stops while it waits for PostHog', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(recovered())
+    const gate = startGate()
+    await gate.watchFlag()
+    await backendAnswers(maintenanceRefusal('30'))
+    await vi.advanceTimersByTimeAsync(31_000)
+
+    gate.stop()
+    await vi.advanceTimersByTimeAsync(300_000)
+
+    expect(probe).not.toHaveBeenCalled()
+  })
+
+  it('asks the backend at the pace of the latest refusal', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(
+      maintenanceRefusal('300'),
+    )
+    startGate()
+    await backendAnswers(maintenanceRefusal('15'))
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    await backendAnswers(maintenanceRefusal('300'))
+
+    await vi.advanceTimersByTimeAsync(299_000)
+    expect(probe).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(probe).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the same page when the pace changes', async () => {
+    startGate()
+    await backendAnswers(maintenanceRefusal('15'))
+    const page = screen.getByRole('dialog')
+
+    await backendAnswers(maintenanceRefusal('300'))
+
+    expect(screen.getByRole('dialog')).toBe(page)
+  })
+
+  it('asks PostHog at a poll the backend alone started, and keeps the page when the flag turns out to be on', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(recovered())
+    const gate = startGate()
+    await gate.watchFlag()
+    await backendAnswers(maintenanceRefusal('30'))
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(mocks.reloadFeatureFlags).toHaveBeenCalledOnce()
+    expect(probe).not.toHaveBeenCalled()
+
+    await deliverFlags({ 'maintenance-page': true })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(probe).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+  })
+
+  it('asks the backend after three seconds when PostHog does not answer', async () => {
+    useFakeTimers()
+    const probe = mockBackendProbe().mockResolvedValue(recovered())
+    const gate = startGate()
+    await gate.watchFlag()
+    await backendAnswers(maintenanceRefusal('30'))
+
+    await vi.advanceTimersByTimeAsync(32_000)
+    expect(probe).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(probe).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('when PostHog stops answering while the flag holds the page', () => {
+    async function holdPageByFlag() {
+      useFakeTimers()
+      const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
+      const gate = startGate()
+      await gate.watchFlag()
+      await deliverFlags({ 'maintenance-page': true })
+      return reload
+    }
+
+    it('reloads the tab after three polls in a row go unanswered', async () => {
+      const reload = await holdPageByFlag()
+
+      await vi.advanceTimersByTimeAsync(180_000)
+      expect(reload).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('does not reload while PostHog keeps answering', async () => {
+      const reload = await holdPageByFlag()
+
+      await pollsPassWithFlagAnswer(6, { 'maintenance-page': true })
+
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('counts a failed flag load as unanswered', async () => {
+      const reload = await holdPageByFlag()
+
+      await pollsPassWithFlagAnswer(4, {}, { errorsLoading: true })
+
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('does not reload while the backend is refusing', async () => {
+      mockBackendProbe().mockResolvedValue(maintenanceRefusal())
+      const reload = await holdPageByFlag()
+      await backendAnswers(maintenanceRefusal())
+
+      await vi.advanceTimersByTimeAsync(600_000)
+
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('does not reload while the browser is offline', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const reload = await holdPageByFlag()
+
+      await vi.advanceTimersByTimeAsync(600_000)
+
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('reloads the same tab again only after ten minutes', async () => {
+      const reload = await holdPageByFlag()
+      await vi.advanceTimersByTimeAsync(240_000)
+      expect(reload).toHaveBeenCalledOnce()
+
+      await vi.advanceTimersByTimeAsync(540_000)
+      expect(reload).toHaveBeenCalledOnce()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(reload).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('takes focus and makes the covered app inert, and gives both back on leaving', async () => {
+    const appRoot = document.body.appendChild(document.createElement('div'))
+    const field = appRoot.appendChild(document.createElement('input'))
+    field.focus()
+    const gate = startGate()
+    await gate.watchFlag()
+
+    await deliverFlags({ 'maintenance-page': true })
+
+    expect(screen.getByRole('dialog', { name: TITLE })).toHaveFocus()
+    expect(appRoot).toHaveAttribute('inert')
+
+    await deliverFlags({ 'maintenance-page': false })
+
+    expect(appRoot).not.toHaveAttribute('inert')
+    expect(field).toHaveFocus()
   })
 })

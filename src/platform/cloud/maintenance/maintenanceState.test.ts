@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   initialMaintenanceState,
+  isRecoveryHinted,
   isUnderMaintenance,
   maintenancePollDelayMs,
   reduceMaintenance,
@@ -21,6 +22,20 @@ function responseReceived(
 
 function after(...events: MaintenanceEvent[]): MaintenanceState {
   return events.reduce(reduceMaintenance, initialMaintenanceState)
+}
+
+function probeAnswered(
+  status: number,
+  headers: Record<string, string> = {},
+): MaintenanceEvent {
+  return {
+    type: 'probeAnswered',
+    response: {
+      status,
+      headers: new Headers(headers),
+      url: 'https://cloud.example/api/system_stats',
+    },
+  }
 }
 
 const maintenanceRefusal = responseReceived(503, { 'X-Comfy-Maintenance': '1' })
@@ -53,31 +68,38 @@ describe('maintenance state', () => {
       false,
     ],
     [
-      'a request succeeds after a refusal',
+      'another request succeeds after a refusal',
       [maintenanceRefusal, responseReceived(200)],
-      false,
-    ],
-    [
-      'a request is refused for missing credentials after a refusal',
-      [maintenanceRefusal, responseReceived(401)],
-      false,
-    ],
-    [
-      'only the features endpoint, which answers during maintenance, succeeds after a refusal',
-      [
-        maintenanceRefusal,
-        responseReceived(200, {}, 'https://cloud.example/api/features'),
-      ],
       true,
     ],
     [
-      'a request fails another way after a refusal',
-      [maintenanceRefusal, responseReceived(502)],
+      'the probe succeeds after a refusal',
+      [maintenanceRefusal, probeAnswered(200)],
+      false,
+    ],
+    [
+      'the probe is refused for missing credentials after a refusal',
+      [maintenanceRefusal, probeAnswered(401)],
+      false,
+    ],
+    [
+      'the probe fails another way after a refusal',
+      [maintenanceRefusal, probeAnswered(502)],
       true,
     ],
     [
-      'a request succeeds while the flag is still on',
-      [flagOn, maintenanceRefusal, responseReceived(200)],
+      'the probe is refused for maintenance',
+      [probeAnswered(503, { 'X-Comfy-Maintenance': '1' })],
+      true,
+    ],
+    [
+      'a request is refused after the probe succeeded',
+      [maintenanceRefusal, probeAnswered(200), maintenanceRefusal],
+      true,
+    ],
+    [
+      'the probe succeeds while the flag is still on',
+      [flagOn, maintenanceRefusal, probeAnswered(200)],
       true,
     ],
     [
@@ -86,8 +108,8 @@ describe('maintenance state', () => {
       true,
     ],
     [
-      'the flag is off and a request has succeeded',
-      [flagOn, maintenanceRefusal, flagOff, responseReceived(200)],
+      'the flag is off and the probe has succeeded',
+      [flagOn, maintenanceRefusal, flagOff, probeAnswered(200)],
       false,
     ],
   ])('when %s, under maintenance is %o', ([, events, expected]) => {
@@ -108,6 +130,47 @@ describe('maintenance state', () => {
       )
 
       expect(maintenancePollDelayMs(state)).toBe(expected)
+    },
+  )
+
+  it.for<[string, MaintenanceEvent[], boolean]>([
+    [
+      'another request succeeds',
+      [maintenanceRefusal, responseReceived(200)],
+      true,
+    ],
+    [
+      'another request is refused for missing credentials',
+      [maintenanceRefusal, responseReceived(401)],
+      true,
+    ],
+    [
+      'another request fails another way',
+      [maintenanceRefusal, responseReceived(502)],
+      false,
+    ],
+    [
+      'only the features endpoint, which answers during maintenance, succeeds',
+      [
+        maintenanceRefusal,
+        responseReceived(200, {}, 'https://cloud.example/api/features'),
+      ],
+      false,
+    ],
+    [
+      'a refusal follows the success',
+      [maintenanceRefusal, responseReceived(200), maintenanceRefusal],
+      false,
+    ],
+    [
+      'a request succeeds with no refusal before it',
+      [responseReceived(200)],
+      false,
+    ],
+  ])(
+    'during backend maintenance, when %s, recovery hinted is %o',
+    ([, events, expected]) => {
+      expect(isRecoveryHinted(after(...events))).toBe(expected)
     },
   )
 })
