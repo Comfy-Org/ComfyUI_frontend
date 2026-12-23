@@ -1,6 +1,6 @@
 <template>
   <div
-    class="absolute border-2 border-foreground/40"
+    class="absolute border-2 border-foreground/50"
     :style="{
       left: `${bounds[0] * scale - OUTLINE_GAP}px`,
       top: `${bounds[1] * scale - OUTLINE_GAP}px`,
