@@ -1,23 +1,12 @@
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import type { Locator } from '@playwright/test'
+import { locatorsOverlap } from '@e2e/fixtures/utils/locatorBox'
 import { expect } from '@playwright/test'
 
 // Recorded full-stack source: the agent adds three nodes at x=1845, 2165 and
 // 2485, beyond the visible canvas. See the fixture provenance for cloud SHA,
 // thread, message and raw-capture digest.
 const SEQUENTIAL_CASE = 'agent-rec-three-sequential-adds'
-
-async function overlaps(first: Locator, second: Locator): Promise<boolean> {
-  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
-  if (!a || !b) return false
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  )
-}
 
 test.describe(
   'Agent graph activity',
@@ -157,7 +146,7 @@ test.describe(
       await expect(report).toBeVisible()
       await expect(minimap).toBeVisible()
       await expect
-        .poll(() => overlaps(report, minimap), {
+        .poll(() => locatorsOverlap(report, minimap), {
           message: 'the report must not cover the minimap',
         })
         .toBe(false)
@@ -172,7 +161,7 @@ test.describe(
       const toast = page.getByTestId('staged-bottom-toast')
       await expect(toast).toBeVisible()
       await expect
-        .poll(() => overlaps(report, toast), {
+        .poll(() => locatorsOverlap(report, toast), {
           message: 'the report must sit above a bottom toast',
         })
         .toBe(false)
