@@ -392,6 +392,8 @@ export interface AgentCrdtFollowerOptions {
    * without waiting for the next remote frame.
    */
   getGraph?: () => LGraph | null
+  /** Whether a configured root graph still belongs to the followed workflow. */
+  configuredGraphMatchesTarget?: (graph: LGraph) => boolean
   events?: AgentCrdtFollowerEvents
   applierDeps?: AgentCrdtApplierDeps
   canvasFor?: (workflowId: string) => Record<string, unknown> | null
@@ -472,6 +474,8 @@ function createOwner(
         identityReady: () => consumer.value?.identityReady() ?? true,
         userId: () => consumer.value?.userId() ?? null,
         getGraph: () => consumer.value?.getGraph() ?? null,
+        configuredGraphMatchesTarget: (graph) =>
+          consumer.value?.configuredGraphMatchesTarget(graph) ?? false,
         diagnosticsEnabled: () => consumer.value?.diagnosticsEnabled() ?? false,
         canvasFor: (id) => consumer.value?.canvasFor(id) ?? null,
         knownLineageFor: (id) => consumer.value?.knownLineageFor(id) ?? null,
@@ -612,9 +616,20 @@ export function retainedAgentFollowerSessionRef(
   return ownerFor(transport).pageSession
 }
 
-export function reconcileRetainedAgentFollowerGraphs(): void {
+interface ReconcileConfiguredGraphOptions {
+  graph: LGraph
+  restoreHistory: boolean
+}
+
+export function reconcileRetainedAgentFollowerGraphs({
+  graph,
+  restoreHistory,
+}: ReconcileConfiguredGraphOptions): void {
   for (const owner of liveOwners)
-    owner.pageSession.value?.reconcileGraphAfterConfigure()
+    owner.pageSession.value?.reconcileGraphAfterConfigure({
+      graph,
+      restoreHistory,
+    })
 }
 
 /** Document ids a follower session is currently held for, across owners. */
@@ -633,6 +648,7 @@ export function useAgentCrdtFollower(
     identityReady = () => true,
     isTargetActive = ref(true),
     getGraph = () => null,
+    configuredGraphMatchesTarget = () => true,
     events = {},
     applierDeps = {},
     canvasFor = () => null,
@@ -679,6 +695,7 @@ export function useAgentCrdtFollower(
         identityReady,
         isTargetActive,
         getGraph,
+        configuredGraphMatchesTarget,
         events,
         applierDeps,
         canvasFor,
@@ -767,6 +784,7 @@ function startAgentCrdtFollower(
     userId,
     isTargetActive,
     getGraph,
+    configuredGraphMatchesTarget,
     events,
     applierDeps,
     canvasFor,
@@ -1277,13 +1295,12 @@ function startAgentCrdtFollower(
     outcome: Extract<FrameOutcome, { applied: true }>,
     pendingFrames: readonly ProjectionFrameId[],
   ): void => {
-    if (outcome.failureCount > 0) {
+    if (outcome.failureCount > 0 || projection.hasPendingFailure(workflowId)) {
       markProjectionStale(workflowId)
       return
     }
     notifyPendingFramesApplied(workflowId, pendingFrames)
-    if (!projection.hasPendingFailure(workflowId))
-      clearProjectionStaleness(workflowId)
+    clearProjectionStaleness(workflowId)
   }
   const applyCollected = (workflowId: string): void => {
     const pendingFrames = pendingProjectionFrames.get(workflowId) ?? []
@@ -1691,15 +1708,37 @@ function startAgentCrdtFollower(
   // was created before the binding watcher below, so it would run first and
   // still see no subscribed workflow. Activation therefore applies what was
   // collected at the bind site instead, once the binding actually exists.
-  const reconcileGraphAfterConfigure = (): void => {
+  const applyReadyGraph = (): void => {
     const bound = subscribedWorkflowId.value
     if (getGraph() && bound !== null && isTargetActive.value) {
       applyCollected(bound)
       drainRejectedOps(bound)
     }
   }
+  const reconcileGraphAfterConfigure = ({
+    graph,
+    restoreHistory,
+  }: ReconcileConfiguredGraphOptions): void => {
+    if (
+      restoreHistory ||
+      !bridge.isSubscribeBaselineIntegrated ||
+      graph !== getGraph() ||
+      !isTargetActive.value ||
+      !configuredGraphMatchesTarget(graph)
+    )
+      return
+    const bound = subscribedWorkflowId.value
+    if (bound === null) return
+    const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
+    if (outcome.applied) {
+      if (outcome.failureCount > 0 || projection.hasPendingFailure(bound))
+        markProjectionStale(bound)
+      else clearProjectionStaleness(bound)
+    }
+    drainRejectedOps(bound)
+  }
   watch(getGraph, (graph) => {
-    if (graph) reconcileGraphAfterConfigure()
+    if (graph) applyReadyGraph()
   })
   const rebindProjection = (next: string | null): void => {
     const current = subscribedWorkflowId.value

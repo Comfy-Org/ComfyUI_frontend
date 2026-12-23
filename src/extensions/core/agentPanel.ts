@@ -56,8 +56,11 @@ export function registerAgentPanelExtension(): void {
     beforeLoadGraph() {
       useCanvasStore().stopNodePicking()
     },
-    afterConfigureGraph() {
-      reconcileRetainedAgentFollowerGraphs()
+    afterConfigureGraph(_missingNodeTypes, _app, context) {
+      reconcileRetainedAgentFollowerGraphs({
+        graph: context.graph,
+        restoreHistory: context.restoreHistory === true,
+      })
     },
     afterLoadGraph(app) {
       const composer = useAgentComposerStore()

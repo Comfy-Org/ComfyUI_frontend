@@ -1,4 +1,5 @@
 import {
+  SCHEMA_VERSION,
   applyOps,
   linksMap,
   mint,
@@ -217,9 +218,62 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     note.disconnectInput(0)
     expect(note.getInputLink(0)).toBeNull()
 
-    projection.applyCollected(WORKFLOW_ID)
+    projection.reconcileLinks(WORKFLOW_ID)
 
     expect(note.getInputLink(0)?.id).toBe(linkId)
+  })
+
+  it('does not replay a retained link into an input owned by a pending local edit', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    expect(note.getInputLink(0)).toBeNull()
+
+    projection.reconcileLinks(WORKFLOW_ID, (_nodeId, slot) => slot === 0)
+
+    expect(note.getInputLink(0)).toBeNull()
+  })
+
+  it('removes a live link the retained document no longer carries', () => {
+    const { graph, note } = buildLiveGraph()
+    const saved = structuredClone(graph.serialize())
+    saved.links = []
+    const { projection, destroy } = bindAndCatchUp(graph, saved)
+    onTestFinished(destroy)
+
+    expect(note.getInputLink(0)).not.toBeNull()
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toBeNull()
+  })
+
+  it('does not reapply matching links or an unreadable document', () => {
+    const { graph, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+
+    hostEdit(() =>
+      host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1),
+    )
+    note.disconnectInput(0)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+    expect(note.getInputLink(0)).toBeNull()
   })
 })
 

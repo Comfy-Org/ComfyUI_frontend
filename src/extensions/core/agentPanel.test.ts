@@ -2577,13 +2577,16 @@ describe('AgentPanel extension flag gate', () => {
       (item) => item.name === 'Comfy.AgentPanel',
     )
 
+    const graph = new LGraph()
     await extension!.afterConfigureGraph!(
       [],
       {} as never,
-      fromPartial({ graph: new LGraph() }),
+      fromPartial({ graph, restoreHistory: false }),
     )
 
-    expect(reconcileRetainedAgentFollowerGraphs).toHaveBeenCalledOnce()
+    expect(
+      reconcileRetainedAgentFollowerGraphs,
+    ).toHaveBeenCalledExactlyOnceWith({ graph, restoreHistory: false })
   })
 
   it('enables the panel when the flag turns true', async () => {

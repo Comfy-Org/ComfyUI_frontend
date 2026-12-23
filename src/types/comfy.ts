@@ -329,6 +329,7 @@ export interface ActionBarButton {
 export interface GraphConfigureContext {
   graph: LGraph
   workflow: ComfyWorkflow | null
+  restoreHistory?: boolean
 }
 
 export interface ComfyExtension {

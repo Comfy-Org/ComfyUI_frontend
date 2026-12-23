@@ -131,6 +131,9 @@ const projectionState = vi.hoisted(() => {
     unbind: vi.fn(),
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
     applyCollected: vi.fn((_workflowId: string): FrameOutcome => applied()),
+    reconcileLinks: vi.fn(
+      (_workflowId: string, _ownsInput?: unknown): FrameOutcome => applied(),
+    ),
     retryFailed: vi.fn(
       (_workflowId: string): Extract<FrameOutcome, { applied: true }> | null =>
         null,
@@ -170,6 +173,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     unbind = projectionState.unbind
     applyFrame = projectionState.applyFrame
     applyCollected = projectionState.applyCollected
+    reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
     revertRejected = projectionState.revertRejected
@@ -330,6 +334,7 @@ describe('useAgentCrdtFollower', () => {
       .mockReturnValue(
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
+    projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
   })
@@ -2653,6 +2658,48 @@ describe('useAgentCrdtFollower', () => {
         removed_count: 0,
         apply_failure_count: 1,
       })
+      unmount()
+    })
+
+    it('does not acknowledge a later deferred frame while an older projection still fails', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
+      })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['3'], removed: [] }, 1),
+        )
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['4'], removed: [] }),
+        )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      graph.value = null
+      await nextTick()
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      expect(onAppliedUpdate).not.toHaveBeenCalled()
       unmount()
     })
 

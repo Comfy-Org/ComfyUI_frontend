@@ -108,7 +108,12 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
 }
 
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
-  return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
+  return {
+    nodes: new Map(),
+    widgets: new Map(),
+    resyncNodes: new Map(),
+    links,
+  }
 }
 
 function hasFrameChanges(changes: FrameChanges): boolean {
@@ -339,11 +344,7 @@ export class AgentCrdtProjection {
     )
   }
 
-  /**
-   * Applies changes collected while no graph could take them and replays the
-   * document's current links after the live graph has been replaced.
-   * @returns the apply result for the whole collected batch.
-   */
+  /** Applies changes collected while no graph could take them. */
   applyCollected(workflowId: string): FrameOutcome {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph())
@@ -356,16 +357,48 @@ export class AgentCrdtProjection {
     return this.apply(
       workflowId,
       target,
-      {
-        ...collected,
-        links: new Set([
-          ...collected.links,
-          ...linksMap(target.follower.doc).keys(),
-        ]),
-      },
+      collected,
       { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
       this.takeApplyMode(workflowId),
     )
+  }
+
+  /**
+   * Reconciles only root links that differ after the active graph was loaded.
+   * This deliberately leaves collected frames and lineage-replacement state
+   * untouched: graph configuration is not a delivered document frame.
+   */
+  reconcileLinks(
+    workflowId: string,
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  ): FrameOutcome {
+    const target = this.targets.get(workflowId)
+    const graph = this.getGraph()
+    if (!target || !graph) return { applied: false, nodes: EMPTY_DELTA }
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
+
+    const docLinks = linksMap(doc)
+    const links = withoutOwnedInputs(
+      doc,
+      [...docLinks.keys()].filter(
+        (key) => !this.applier.documentLinkIsPresent(doc, key),
+      ),
+      ownsInput,
+    )
+    for (const [id, link] of graph.links) {
+      const key = String(id)
+      if (
+        !docLinks.has(key) &&
+        !ownsInput(String(link.target_id), link.target_slot)
+      )
+        links.add(key)
+    }
+    if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
+    return this.apply(workflowId, target, linkChanges(links), {
+      actor: 'agent:reconcile',
+      opIds: [],
+    })
   }
 
   /** Replays every failed frame oldest first; frames that fail again stay queued. */

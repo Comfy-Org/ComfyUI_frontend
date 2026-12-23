@@ -10,6 +10,7 @@ import {
   autogrowHandWiredLinkTest as test,
   sendSecondTurnAndReconnectFirstSlot,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
 
 interface SerializedLink {
@@ -132,10 +133,13 @@ test.describe(
         () => window.app!.graph._version,
       )
 
-      await page.evaluate(
-        (workflow) => window.app!.loadGraphData(workflow),
-        serialized,
-      )
+      await page.evaluate(async (workflow) => {
+        const app = window.app!
+        const activeWorkflow = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!activeWorkflow) throw new Error('no active workflow to reload')
+        await app.loadGraphData(workflow, true, true, activeWorkflow)
+      }, serialized)
       await page.waitForFunction(
         ({ id, version }) => {
           const graph = window.app!.graph

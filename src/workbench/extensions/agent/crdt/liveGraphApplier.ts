@@ -1343,6 +1343,31 @@ export class LiveGraphApplier {
     this.deps = deps
   }
 
+  /** True when the live graph already carries this document link exactly. */
+  documentLinkIsPresent(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link) return false
+    const origin = graph.getNodeById(toNodeId(link.origin))
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!origin || !target) return false
+    const { slot: targetSlot } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot,
+    )
+    const originSlot = liveOutputSlot(
+      origin,
+      readDocSlotNames(doc, link.origin, 'outputs'),
+      link.originSlot,
+    )
+    return (
+      originSlot >= 0 &&
+      targetSlot >= 0 &&
+      isLinkPresent(graph, origin, originSlot, target, targetSlot, link.id)
+    )
+  }
+
   /** Applies the collected changes of one delivered frame to the live graph. */
   applyChanges(
     doc: Y.Doc,
