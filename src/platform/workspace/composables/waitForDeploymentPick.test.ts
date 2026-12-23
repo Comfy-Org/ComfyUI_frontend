@@ -1,14 +1,14 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
-  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setDeploymentHint } from '@/platform/workspace/deploymentHint'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -18,7 +18,7 @@ import { waitForDeploymentPick } from './waitForDeploymentPick'
 const mockWorkspaceApi = vi.hoisted(() => ({ listDeployments: vi.fn() }))
 
 vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
-  workspaceApi: mockWorkspaceApi
+  workspaceApi: mockWorkspaceApi,
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -26,15 +26,16 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 const failures = [
   { failure: 'a 500', error: new WorkspaceApiError('Server error', 500) },
   { failure: 'a network error', error: new WorkspaceApiError('Network Error') },
-  { failure: 'a 401', error: new WorkspaceApiError('Unauthorized', 401) }
+  { failure: 'a 401', error: new WorkspaceApiError('Unauthorized', 401) },
 ]
 
 function listingOn(
   deploymentId: string,
-  pickSource: 'workspace_default' | 'browser'
+  pickSource: 'workspace_default' | 'browser',
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     picked_deployment_id: deploymentId,
     pick_source: pickSource,
     default_deployment_id:
@@ -48,9 +49,9 @@ function listingOn(
         release_version: 2,
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-01T00:00:00Z'
-      }
-    ]
+        created_at: '2026-10-01T00:00:00Z',
+      },
+    ],
   }
 }
 
@@ -61,7 +62,7 @@ function openedAt(url: string) {
 
 function answersAfter(ms: number, answer: () => Promise<unknown>) {
   mockWorkspaceApi.listDeployments.mockImplementation(() =>
-    new Promise((resolve) => setTimeout(resolve, ms)).then(() => answer())
+    new Promise((resolve) => setTimeout(resolve, ms)).then(() => answer()),
   )
 }
 
@@ -98,10 +99,10 @@ describe('waitForDeploymentPick', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         error,
         expect.objectContaining({
-          errorType: 'error_loading_deployment_listing'
-        })
+          errorType: 'error_loading_deployment_listing',
+        }),
       )
-    }
+    },
   )
 
   it('boots on Comfy Cloud at once, without asking for the listing, when this browser last booted on Comfy Cloud', async () => {
@@ -118,15 +119,15 @@ describe('waitForDeploymentPick', () => {
 
   it.for([
     { pickSource: 'workspace_default' as const },
-    { pickSource: 'browser' as const }
+    { pickSource: 'browser' as const },
   ])(
     'waits with no hint and boots on the deployment the listing names: picked by $pickSource',
     async ({ pickSource }) => {
       mockWorkspaceApi.listDeployments.mockImplementation(
         () =>
           new Promise((resolve) =>
-            setTimeout(() => resolve(listingOn('dep-2', pickSource)), 50)
-          )
+            setTimeout(() => resolve(listingOn('dep-2', pickSource)), 50),
+          ),
       )
       const store = useDeploymentPickStore()
 
@@ -138,43 +139,43 @@ describe('waitForDeploymentPick', () => {
       expect(confirmed.value).toBe(true)
       expect(store.bootDeployment?.deployment_id).toBe('dep-2')
       expect(store.changeSinceBoot).toBeNull()
-    }
+    },
   )
 
   it.for([
     {
       why: 'this browser last booted on a deployment',
-      arrange: () => setDeploymentHint('ws-1', 'dep-1')
+      arrange: () => setDeploymentHint('ws-1', 'dep-1'),
     },
     {
       why: 'the page opened from a deployment link, after a boot on Comfy Cloud',
       arrange: () => {
         setDeploymentHint('ws-1', null)
         openedAt('/?workspace=ws-1&deployment=dep-1')
-      }
+      },
     },
     {
       why: 'the page opened from a deployment link',
-      arrange: () => openedAt('/?workspace=ws-1&deployment=dep-1')
+      arrange: () => openedAt('/?workspace=ws-1&deployment=dep-1'),
     },
     {
       why: 'a deployment link was stashed across sign-in',
       arrange: () => {
         sessionStorage.setItem(
           'Comfy.PreservedQuery.deployment',
-          JSON.stringify({ deployment: 'dep-1' })
+          JSON.stringify({ deployment: 'dep-1' }),
         )
         onTestFinished(() =>
-          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.DEPLOYMENT)
+          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.DEPLOYMENT),
         )
-      }
-    }
+      },
+    },
   ])(
     'waits for a failing listing and gives up when $why',
     async ({ arrange }) => {
       arrange()
       mockWorkspaceApi.listDeployments.mockRejectedValue(
-        new WorkspaceApiError('Server error', 500)
+        new WorkspaceApiError('Server error', 500),
       )
 
       const confirmed = settledAt(waitForDeploymentPick())
@@ -184,7 +185,7 @@ describe('waitForDeploymentPick', () => {
 
       expect(confirmed.value).toBe(false)
       expect(useDeploymentPickStore().bootDeployment).toBeNull()
-    }
+    },
   )
 
   it("does not wait on another workspace's hint", async () => {
@@ -206,7 +207,7 @@ describe('waitForDeploymentPick', () => {
       },
       setItem: () => {
         throw new DOMException('denied', 'SecurityError')
-      }
+      },
     })
     mockWorkspaceApi.listDeployments.mockReturnValue(new Promise(() => {}))
 
@@ -251,7 +252,7 @@ describe('waitForDeploymentPick', () => {
 
     it.for([
       { pickSource: 'workspace_default' as const },
-      { pickSource: 'browser' as const }
+      { pickSource: 'browser' as const },
     ])(
       'says so when a listing that answers late names a deployment: picked by $pickSource',
       async ({ pickSource }) => {
@@ -267,7 +268,7 @@ describe('waitForDeploymentPick', () => {
 
         expect(onLateDeployment).toHaveBeenCalledOnce()
         expect(useDeploymentPickStore().bootDeployment).toBeNull()
-      }
+      },
     )
 
     it.for([
@@ -275,20 +276,22 @@ describe('waitForDeploymentPick', () => {
         answer: 'names no deployment',
         respond: async () => ({
           builds_visible: true,
+          pick_required: false,
           picked_deployment_id: null,
           pick_source: null,
-          items: []
-        })
+          items: [],
+        }),
       },
       {
         answer: 'is a 403',
         respond: () =>
-          Promise.reject(new WorkspaceApiError('Outside rollout', 403))
+          Promise.reject(new WorkspaceApiError('Outside rollout', 403)),
       },
       {
         answer: 'fails',
-        respond: () => Promise.reject(new WorkspaceApiError('Bad request', 400))
-      }
+        respond: () =>
+          Promise.reject(new WorkspaceApiError('Bad request', 400)),
+      },
     ])(
       'says nothing when a listing that answers late $answer',
       async ({ respond }) => {
@@ -301,7 +304,7 @@ describe('waitForDeploymentPick', () => {
         expect(confirmed.value).toBe(true)
         expect(useDeploymentPickStore().bootDeployment).toBeNull()
         expect(onLateDeployment).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for(failures)(
@@ -316,21 +319,21 @@ describe('waitForDeploymentPick', () => {
         expect(confirmed.value).toBe(true)
         expect(useDeploymentPickStore().bootDeployment).toBeNull()
         expect(onLateDeployment).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
   describe('after a listing failed with no hint', () => {
     async function afterAFailedListing() {
       mockWorkspaceApi.listDeployments.mockRejectedValueOnce(
-        new WorkspaceApiError('Server error', 500)
+        new WorkspaceApiError('Server error', 500),
       )
       await useDeploymentPickStore().load()
     }
 
     it.for([
       { pickSource: 'workspace_default' as const },
-      { pickSource: 'browser' as const }
+      { pickSource: 'browser' as const },
     ])(
       'boots on Comfy Cloud without waiting, then says so when the listing answers late with a deployment: picked by $pickSource',
       async ({ pickSource }) => {
@@ -347,16 +350,17 @@ describe('waitForDeploymentPick', () => {
 
         expect(onLateDeployment).toHaveBeenCalledOnce()
         expect(useDeploymentPickStore().bootDeployment).toBeNull()
-      }
+      },
     )
 
     it('says nothing when the listing answers late with Comfy Cloud', async () => {
       await afterAFailedListing()
       answersAfter(1_000, async () => ({
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: null,
         pick_source: null,
-        items: []
+        items: [],
       }))
       const onLateDeployment = vi.fn()
 
@@ -372,7 +376,7 @@ describe('waitForDeploymentPick', () => {
     it('boots on the deployment a listing that answers at once names', async () => {
       await afterAFailedListing()
       mockWorkspaceApi.listDeployments.mockResolvedValue(
-        listingOn('dep-2', 'browser')
+        listingOn('dep-2', 'browser'),
       )
       const onLateDeployment = vi.fn()
 
@@ -381,7 +385,7 @@ describe('waitForDeploymentPick', () => {
 
       expect(confirmed.value).toBe(true)
       expect(useDeploymentPickStore().bootDeployment?.deployment_id).toBe(
-        'dep-2'
+        'dep-2',
       )
       expect(onLateDeployment).not.toHaveBeenCalled()
     })

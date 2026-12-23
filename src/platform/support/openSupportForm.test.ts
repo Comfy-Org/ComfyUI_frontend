@@ -10,7 +10,7 @@ describe('openSupportForm', () => {
       userEmail: computed(() => 'a@example.com'),
       resolvedUserInfo: computed(() => ({ id: 'user-1' })),
       isApiKeyLogin: computed(() => false),
-      isLoggedIn: computed(() => true)
+      isLoggedIn: computed(() => true),
     }))
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
@@ -19,7 +19,7 @@ describe('openSupportForm', () => {
     expect(openSpy).toHaveBeenCalledExactlyOnceWith(
       'https://comfysupport.portal.usepylon.com/forms/report-a-bug?email=a%40example.com&comfy_cloud_user_id=user-1',
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   })
 })

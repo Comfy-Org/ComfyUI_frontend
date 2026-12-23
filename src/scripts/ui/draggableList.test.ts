@@ -7,7 +7,7 @@ describe('draggableList module', () => {
     await import('./draggableList')
 
     expect(document.head.querySelectorAll('style')).toHaveLength(
-      styleCountBefore
+      styleCountBefore,
     )
   })
 })

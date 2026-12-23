@@ -9,7 +9,7 @@
               ? 'flex h-8 overflow-visible p-0'
               : showsCompletionPreview
                 ? 'flex size-8 justify-center overflow-hidden p-0'
-                : 'flex size-8 justify-center p-1'
+                : 'flex size-8 justify-center p-1',
           )
         "
       >
@@ -21,7 +21,7 @@
               :class="
                 cn(
                   'relative size-8 shrink-0 overflow-hidden rounded-[4px]',
-                  index > 0 && '-ml-3 ring-2 ring-secondary'
+                  index > 0 && '-ml-3 ring-2 ring-secondary',
                 )
               "
             >
@@ -56,11 +56,11 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { QueueNotificationBanner } from '@/platform/queue/composables/useQueueNotificationBanners'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { notification } = defineProps<{
   notification: QueueNotificationBanner
@@ -83,11 +83,11 @@ const showThumbnails = computed(() => {
 })
 
 const showCompletionGradientFallback = computed(
-  () => notification.type === 'completed' && !showThumbnails.value
+  () => notification.type === 'completed' && !showThumbnails.value,
 )
 
 const showsCompletionPreview = computed(
-  () => showThumbnails.value || showCompletionGradientFallback.value
+  () => showThumbnails.value || showCompletionGradientFallback.value,
 )
 
 const bannerText = computed(() => {
@@ -102,7 +102,7 @@ const bannerText = computed(() => {
     return t(
       'sideToolbar.queueProgressOverlay.jobsAddedToQueue',
       { count: n(count) },
-      count
+      count,
     )
   }
   if (notification.type === 'failed') {
@@ -112,7 +112,7 @@ const bannerText = computed(() => {
     return t(
       'sideToolbar.queueProgressOverlay.jobsFailed',
       { count: n(count) },
-      count
+      count,
     )
   }
   if (count === 1) {
@@ -121,7 +121,7 @@ const bannerText = computed(() => {
   return t(
     'sideToolbar.queueProgressOverlay.jobsCompleted',
     { count: n(count) },
-    count
+    count,
   )
 })
 

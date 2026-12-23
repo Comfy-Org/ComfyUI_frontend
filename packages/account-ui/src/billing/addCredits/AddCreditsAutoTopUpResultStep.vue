@@ -11,7 +11,7 @@
         {{
           translate('autoTopUpOn.summary', {
             threshold: format.count(settings.threshold_credits),
-            target: format.count(settings.target_credits)
+            target: format.count(settings.target_credits),
           })
         }}
       </span>
@@ -21,7 +21,7 @@
       >
         {{
           translate('autoTopUpOn.limit', {
-            limit: format.dollars(settings.monthly_budget_cents)
+            limit: format.dollars(settings.monthly_budget_cents),
           })
         }}
       </span>
@@ -41,7 +41,13 @@
       class="m-0 text-muted-foreground"
       data-testid="add-credits-auto-top-up-failed"
     >
-      {{ translate('autoTopUpFailed.body') }}
+      {{
+        translate(
+          consentChanged
+            ? 'autoTopUpFailed.consentChanged'
+            : 'autoTopUpFailed.body',
+        )
+      }}
     </p>
   </div>
   <div :class="footerBarClass(ui, 'justify-end')">
@@ -51,7 +57,7 @@
       :class="
         cn(
           buttonVariants({ variant: 'muted-textonly', size: 'lg' }),
-          ui.secondary
+          ui.secondary,
         )
       "
       data-testid="add-credits-auto-top-up-link"
@@ -59,7 +65,7 @@
     >
       {{
         translate(
-          settings || unconfirmed ? 'autoTopUp.manage' : 'autoTopUpOffer.setUp'
+          settings || unconfirmed ? 'autoTopUp.manage' : 'autoTopUpOffer.setUp',
         )
       }}
       <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
@@ -78,7 +84,7 @@
 <script setup lang="ts">
 import type {
   AddCreditsTranslate,
-  AutoTopUpActivation
+  AutoTopUpActivation,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -87,20 +93,22 @@ import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import type {
   AddCreditsBillingLinkTarget,
   AddCreditsFormat,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
 
 const {
   settings,
   unconfirmed = false,
+  consentChanged = false,
   linkUrl,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   settings?: AutoTopUpActivation
   unconfirmed?: boolean
+  consentChanged?: boolean
   linkUrl?: AddCreditsBillingLinkTarget
   translate: AddCreditsTranslate
   format: AddCreditsFormat

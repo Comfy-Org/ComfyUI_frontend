@@ -1,28 +1,27 @@
 import type {
   PointTuple,
-  RectTuple
+  RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   agentTest,
-  bootSubscribedAgentTab
+  bootSubscribedAgentTab,
 } from '@e2e/fixtures/agentPanelFixture'
 import {
   TURN_IDS,
   WORKFLOW_ID,
   catalog,
   seed,
-  turnOps
+  turnOps,
 } from '@e2e/fixtures/data/agentMultiStagePlacement'
 import type { Turn } from '@e2e/fixtures/data/agentMultiStagePlacement'
 import {
   overlappingBoxPairs,
-  overlappingNodePairs
+  overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 interface NodeGeometry {
   pos: PointTuple
@@ -43,11 +42,11 @@ function readGeometry(page: Page): Promise<Record<string, NodeGeometry>> {
           {
             pos: [node.pos[0], node.pos[1]],
             box: [bounds[0], bounds[1], bounds[2], bounds[3]],
-            from: link ? String(link.origin_id) : null
-          } satisfies NodeGeometry
+            from: link ? String(link.origin_id) : null,
+          } satisfies NodeGeometry,
         ]
-      })
-    )
+      }),
+    ),
   )
 }
 
@@ -61,7 +60,7 @@ export function sourceId(node: Turn['nodes'][number]): string {
 
 export function geometryBoxEntry([id, node]: [string, NodeGeometry]): [
   string,
-  RectTuple
+  RectTuple,
 ] {
   return [id, node.box]
 }
@@ -90,7 +89,7 @@ export function overlappingPairs(boxes: Record<string, RectTuple>): string[] {
 
 export const multiStagePlacementTest = mergeTests(
   agentTest,
-  webSocketFixture
+  webSocketFixture,
 ).extend<{
   build: {
     sendTurn: (turn: Turn) => void
@@ -105,7 +104,7 @@ export const multiStagePlacementTest = mergeTests(
       getAgentSocket,
       turn: TURN_IDS,
       prompt: 'Build several restyle branches',
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
     const host = new HostDoc(WORKFLOW_ID, seed, catalog)
     for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
@@ -117,7 +116,7 @@ export const multiStagePlacementTest = mergeTests(
       sendTurn: (turn) =>
         socket.send(JSON.stringify(host.apply(turnOps(turn)))),
       readGeometry: () => readGeometry(page),
-      readDomOverlaps: () => overlappingNodePairs(nodes)
+      readDomOverlaps: () => overlappingNodePairs(nodes),
     })
-  }
+  },
 })

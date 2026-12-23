@@ -8,7 +8,7 @@
       {{
         authStore.userEmail
           ? $t('workspacePanel.inviteLinks.wrongAccountBody', {
-              email: authStore.userEmail
+              email: authStore.userEmail,
             })
           : $t('workspacePanel.inviteLinks.wrongAccountBodyGeneric')
       }}
@@ -26,14 +26,14 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import Button from '@comfyorg/design-system/button/Button'
 import { ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { capturePreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { inviteToken } = defineProps<{
@@ -59,7 +59,7 @@ async function onSwitchAccount() {
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.INVITE,
       { invite: inviteToken },
-      ['invite']
+      ['invite'],
     )
     await authActions.logout()
   } finally {

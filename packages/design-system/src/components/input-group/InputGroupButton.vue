@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 import type { InputGroupButtonVariants } from './inputGroup.variants'
 import { inputGroupButtonVariants } from './inputGroup.variants'
@@ -12,7 +10,7 @@ import { inputGroupButtonVariants } from './inputGroup.variants'
 const {
   variant = 'muted-textonly',
   size = 'xs',
-  class: className
+  class: className,
 } = defineProps<{
   variant?: ButtonVariants['variant']
   size?: InputGroupButtonVariants['size']

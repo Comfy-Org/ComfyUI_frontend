@@ -38,71 +38,90 @@
       role="group"
       :aria-label="$t('assetDetails.details')"
     >
-      <header class="px-5 pt-4 pb-2.5">
-        <DialogTitle
-          class="m-0 line-clamp-2 text-base/6 wrap-anywhere text-white"
-          :title="getAssetDisplayName(asset)"
-        >
-          {{ getAssetDisplayName(asset) }}
-        </DialogTitle>
-        <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
-        <ul
-          v-if="facts.length > 0"
-          class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
-          :aria-label="$t('assetDetails.fileFacts')"
-        >
-          <li
-            v-for="(fact, at) in facts"
-            :key="at"
-            class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
+      <LineageTrail v-model:trail="trail" :root="root ?? asset">
+        <header class="px-5 pt-4 pb-2.5">
+          <DialogTitle
+            class="m-0 line-clamp-2 text-base/6 wrap-anywhere text-white"
+            :title="getAssetDisplayName(asset)"
           >
-            {{ fact }}
-          </li>
-        </ul>
-      </header>
-
-      <section
-        v-if="savedIn"
-        class="flex flex-col gap-2.5 px-5 py-3.5"
-        :aria-label="$t('assetDetails.savedIn')"
-      >
-        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-        <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
-          <span class="truncate" :title="savedIn.folder">
-            {{ savedIn.folder }}
-          </span>
-          <span class="shrink-0 text-muted-foreground" aria-hidden="true">
-            ·
-          </span>
-          <span class="shrink-0 text-muted-foreground">
-            {{ savedIn.source }}
-          </span>
-        </p>
-      </section>
-
-      <section
-        v-if="rows.length > 0"
-        class="flex flex-col gap-2.5 px-5 py-3.5"
-        :aria-label="$t('assetDetails.assetDetails')"
-      >
-        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
-        <dl class="m-0 flex flex-col gap-1.5 text-xs">
-          <div
-            v-for="row in rows"
-            :key="row.label"
-            class="flex items-baseline justify-between gap-4"
+            {{ getAssetDisplayName(asset) }}
+          </DialogTitle>
+          <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
+          <ul
+            v-if="facts.length > 0"
+            class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
+            :aria-label="$t('assetDetails.fileFacts')"
           >
-            <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
-            <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
-              {{ row.value }}
-            </dd>
-          </div>
-        </dl>
-      </section>
+            <li
+              v-for="(fact, at) in facts"
+              :key="at"
+              class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
+            >
+              {{ fact }}
+            </li>
+          </ul>
+        </header>
+
+        <section
+          v-if="savedIn"
+          class="flex flex-col gap-2.5 px-5 py-3.5"
+          :aria-label="$t('assetDetails.savedIn')"
+        >
+          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
+          <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
+            <span class="truncate" :title="savedIn.folder">
+              {{ savedIn.folder }}
+            </span>
+            <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+              ·
+            </span>
+            <span class="shrink-0 text-muted-foreground">
+              {{ savedIn.source }}
+            </span>
+          </p>
+        </section>
+
+        <section
+          v-if="rows.length > 0 || identityRows.length > 0"
+          class="flex flex-col gap-2.5 px-5 py-3.5"
+          :aria-label="$t('assetDetails.assetDetails')"
+        >
+          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
+          <dl class="m-0 flex flex-col gap-1.5 text-xs">
+            <div
+              v-for="row in rows"
+              :key="row.label"
+              class="flex items-baseline justify-between gap-4"
+            >
+              <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+              <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+                {{ row.value }}
+              </dd>
+            </div>
+            <AssetDetailsCopyRow
+              v-for="row in identityRows"
+              :key="`${row.label}:${row.value}`"
+              v-bind="row"
+            />
+          </dl>
+        </section>
+
+        <AssetLineageSections
+          :asset-id="identity?.id"
+          :is-upload
+          @open="trail = [...trail, $event]"
+        />
+      </LineageTrail>
     </div>
 
-    <div v-if="hasWorkflow" class="mx-4 flex shrink-0 flex-col pt-3.5 pb-4">
+    <div class="mx-4 flex shrink-0 flex-col gap-2 pt-3.5 pb-4 empty:hidden">
+      <ExportHistoryDialog
+        v-if="identity"
+        :key="identity.id"
+        :asset-id="identity.id"
+      />
       <Button
+        v-if="hasWorkflow"
         variant="secondary"
         class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
         data-testid="asset-details-open-workflow"
@@ -122,7 +141,7 @@ import {
   getAssetMetadataDimensions,
   getAssetSubfolder,
   getAssetType,
-  INPUT_TAG
+  INPUT_TAG,
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -133,12 +152,19 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getAssetType as getTagAssetType,
-  isGeneratedTempOutput
+  isGeneratedTempOutput,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
+import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
+import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
+import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
+import LineageTrail from '@/platform/assets/lineage/LineageTrail.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
@@ -151,7 +177,7 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   audio: 'assetDetails.kind.audio',
   text: 'assetDetails.kind.text',
   '3d': 'assetDetails.kind.model',
-  none: 'assetDetails.kind.file'
+  none: 'assetDetails.kind.file',
 }
 
 const SECTION_LABEL =
@@ -161,14 +187,19 @@ const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
 const {
   asset,
+  root,
   loadedImageSize,
-  canDelete = false
+  canDelete = false,
 } = defineProps<{
   asset: AssetItem
   canDelete?: boolean
+  /** The asset the dialog was opened with, where the breadcrumb starts. */
+  root?: AssetItem
   /** The size of the image as the viewer loaded it, used when the asset record has none. */
   loadedImageSize?: ImageDimensions
 }>()
+
+const trail = defineModel<LineageStep[]>('trail', { default: () => [] })
 
 const emit = defineEmits<{
   delete: [asset: AssetItem]
@@ -192,14 +223,16 @@ function formatClock(seconds: number) {
 }
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
-watch(
-  () => asset.id,
-  () => scroller.value?.scrollTo({ top: 0 })
-)
+watch([() => asset.id, trail], () => scroller.value?.scrollTo({ top: 0 }))
 
 const kind = computed(() => resolveAssetViewer(asset))
 
+const { flags } = useFeatureFlags()
+
+const isUpload = computed(() => savedInRoot(asset) === 'input')
+
 const hasWorkflow = computed(() => {
+  if (flags.lineagePanelEnabled && isUpload.value) return false
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
@@ -238,7 +271,7 @@ function formatCreated() {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: '2-digit'
+    second: '2-digit',
   }).format(createdAt.value)
 }
 
@@ -249,7 +282,7 @@ const subtitle = computed(() => {
   const created = t(
     'assetDetails.createdOn',
     { date },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
   return `${label} · ${created}`
 })
@@ -268,30 +301,55 @@ const facts = computed(() => {
   return [
     extension.value,
     dimensions && `${dimensions.width} × ${dimensions.height}`,
-    size && formatSize(size)
+    size && formatSize(size),
   ].filter((fact): fact is string => !!fact)
 })
 
+const showsOnlyLineage = computed(
+  () => flags.lineagePanelEnabled && !flags.assetManagementEnabled,
+)
+
 const rows = computed(() => {
+  if (showsOnlyLineage.value) return []
   const duration = positive(asset.metadata?.duration)
   const fps = positive(asset.metadata?.fps)
   const frames = positive(asset.metadata?.frame_count)
   const number = new Intl.NumberFormat(locale.value, {
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   })
   return [
     duration && {
       label: t('assetDetails.duration'),
-      value: formatClock(duration)
+      value: formatClock(duration),
     },
     fps && {
       label: t('assetDetails.frameRate'),
-      value: t('assetDetails.fps', { fps: number.format(fps) })
+      value: t('assetDetails.fps', { fps: number.format(fps) }),
     },
     frames && {
       label: t('assetDetails.frames'),
-      value: number.format(frames)
-    }
+      value: number.format(frames),
+    },
+  ].filter((row) => !!row)
+})
+
+const identity = useCloudAssetIdentity(() =>
+  flags.lineagePanelEnabled ? asset : undefined,
+)
+
+const identityRows = computed(() => {
+  const { id, hash } = identity.value ?? {}
+  return [
+    id && {
+      label: t('assetDetails.assetId'),
+      copyLabel: t('assetDetails.copyAssetId'),
+      value: id,
+    },
+    hash && {
+      label: t('assetDetails.contentHash'),
+      copyLabel: t('assetDetails.copyContentHash'),
+      value: hash,
+    },
   ].filter((row) => !!row)
 })
 
@@ -300,7 +358,7 @@ type SavedInRoot = 'temp' | 'input' | 'output'
 const SOURCE_KEYS: Record<SavedInRoot, string> = {
   temp: 'sideToolbar.labels.generated',
   input: 'sideToolbar.labels.imported',
-  output: 'sideToolbar.labels.generated'
+  output: 'sideToolbar.labels.generated',
 }
 
 function isImported(item: AssetItem) {
@@ -323,7 +381,7 @@ const savedIn = computed(() => {
   const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
     folder: [root, subfolder].filter(Boolean).join('/'),
-    source: t(SOURCE_KEYS[root])
+    source: t(SOURCE_KEYS[root]),
   }
 })
 </script>

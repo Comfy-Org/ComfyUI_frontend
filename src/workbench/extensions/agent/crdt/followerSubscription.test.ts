@@ -23,12 +23,11 @@ import {
   SCHEMA_VERSION,
   SchemaVersionError,
   mint,
-  nodesMap
+  nodesMap,
 } from '@comfyorg/comfy-multi-player'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { DocFrameTransport, DocOp, DocUpdate } from './docFrameClient'
 import { DocFrameClient, encodeBase64 } from './docFrameClient'
@@ -89,14 +88,14 @@ function docUpdateFrame(
   update: Uint8Array,
   workflowId = WORKFLOW_ID,
   seq = 1,
-  lineageSeq = 0
+  lineageSeq = 0,
 ) {
   return {
     v: 1,
     workflow_id: workflowId,
     seq,
     lineage_seq: lineageSeq,
-    update_b64: encodeBase64(update)
+    update_b64: encodeBase64(update),
   }
 }
 
@@ -130,12 +129,12 @@ describe('follower commit boundary', () => {
     const update = Y.encodeStateAsUpdate(host)
 
     expect(() => follower.applyRemoteUpdate(update.slice(0, -1))).toThrow(
-      /Unexpected end/
+      /Unexpected end/,
     )
     expect({
       nodeIds: [...nodesMap(follower.doc).keys()],
       stateVector: encodeBase64(follower.stateVector()),
-      updatesApplied: follower.updatesApplied
+      updatesApplied: follower.updatesApplied,
     }).toEqual({ nodeIds: [], stateVector: initialVector, updatesApplied: 0 })
   })
 })
@@ -205,12 +204,12 @@ describe('human op gating around subscription acknowledgement', () => {
     const preAckOp: DocOp = {
       op_id: 'op-before-ack',
       actor: 'human:user:tab-a',
-      type: 'node.move'
+      type: 'node.move',
     }
     const postAckOp: DocOp = {
       op_id: 'op-after-ack',
       actor: 'human:user:tab-a',
-      type: 'node.move'
+      type: 'node.move',
     }
     transport.open = true
     bridge.subscribe(WORKFLOW_ID)
@@ -223,16 +222,16 @@ describe('human op gating around subscription acknowledgement', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           tab: 'tab-a',
-          ops: [preAckOp]
-        }
-      }
+          ops: [preAckOp],
+        },
+      },
     ])
 
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     bridge.sendHumanOps('tab-a', [postAckOp])
 
@@ -243,8 +242,8 @@ describe('human op gating around subscription acknowledgement', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           tab: 'tab-a',
-          ops: [preAckOp]
-        }
+          ops: [preAckOp],
+        },
       },
       {
         type: 'doc_ops',
@@ -252,9 +251,9 @@ describe('human op gating around subscription acknowledgement', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           tab: 'tab-a',
-          ops: [postAckOp]
-        }
-      }
+          ops: [postAckOp],
+        },
+      },
     ])
   })
 
@@ -263,12 +262,12 @@ describe('human op gating around subscription acknowledgement', () => {
     const preNackOp: DocOp = {
       op_id: 'op-before-nack',
       actor: 'human:user:tab-a',
-      type: 'node.move'
+      type: 'node.move',
     }
     const postNackOp: DocOp = {
       op_id: 'op-after-nack',
       actor: 'human:user:tab-a',
-      type: 'node.move'
+      type: 'node.move',
     }
     transport.open = true
     bridge.subscribe(WORKFLOW_ID)
@@ -279,7 +278,7 @@ describe('human op gating around subscription acknowledgement', () => {
       workflow_id: WORKFLOW_ID,
       ok: false,
       seq: 0,
-      reason: 'not_found'
+      reason: 'not_found',
     })
     bridge.sendHumanOps('tab-a', [postNackOp])
 
@@ -292,9 +291,9 @@ describe('human op gating around subscription acknowledgement', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           tab: 'tab-a',
-          ops: [preNackOp]
-        }
-      }
+          ops: [preNackOp],
+        },
+      },
     ])
   })
 })
@@ -322,9 +321,9 @@ describe('FE-TEARDOWN-1 — teardown completes with a dead socket', () => {
         failure_kind: 'caught_unexpected',
         feature_area: 'agent',
         operation: 'sync',
-        outcome: 'recovered'
+        outcome: 'recovered',
       },
-      level: 'error'
+      level: 'error',
     })
 
     // The torn-down bridge is inert: a frame arriving after the socket recovers
@@ -378,14 +377,14 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       v: 1,
       workflow_id: WORKFLOW_ID,
       seq: 43,
-      lineage_seq: 43
+      lineage_seq: 43,
     })
 
     expect(bridge.follower).not.toBe(oldDoc)
     expect(bridge.follower.updatesApplied).toBe(0)
     expect(bridge.follower.doc.getMap('nodes').size).toBe(0)
     expect(resets).toEqual([
-      { workflowId: WORKFLOW_ID, lineageSeq: 43, seq: 43 }
+      { workflowId: WORKFLOW_ID, lineageSeq: 43, seq: 43 },
     ])
     expect(followerSeenDuringReset).toBe(oldDoc)
 
@@ -394,13 +393,13 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
     }[]
     expect(subscribes).toHaveLength(2)
     expect(subscribes[1].data.state_vector_b64).toBe(
-      encodeBase64(Y.encodeStateVector(new Y.Doc()))
+      encodeBase64(Y.encodeStateVector(new Y.Doc())),
     )
     expect(bridge.subscribedWorkflowId).toBe(WORKFLOW_ID)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1, 43)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1, 43),
     )
     expect(bridge.follower.updatesApplied).toBe(1)
     expect(projected).toHaveLength(2)
@@ -409,7 +408,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       .map((frame) => JSON.parse(frame) as { type: string })
       .filter(
         (frame) =>
-          frame.type !== 'doc_subscribe' && frame.type !== 'doc_unsubscribe'
+          frame.type !== 'doc_subscribe' && frame.type !== 'doc_unsubscribe',
       )
     expect(writes).toEqual([])
   })
@@ -425,7 +424,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       v: 1,
       workflow_id: 'wf-other',
       seq: 9,
-      lineage_seq: 9
+      lineage_seq: 9,
     })
 
     expect(bridge.follower).toBe(oldDoc)
@@ -449,7 +448,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       surface: 'agent',
       errorType: 'agent_crdt_invalid_server_frame',
       tags: { frame_type: 'doc_reset' },
-      level: 'warning'
+      level: 'warning',
     })
   })
 
@@ -464,7 +463,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       v: 1,
       workflow_id: WORKFLOW_ID,
       seq: 43,
-      lineage_seq: 43
+      lineage_seq: 43,
     })
 
     // The lineage break is honored even though the resubscribe cannot leave.
@@ -488,7 +487,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     // The ack alone already tells the follower where the host is…
     expect(bridge.lastSequence).toBe(1)
@@ -499,7 +498,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // symptom on nightly).
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     expect(projected).toHaveLength(1)
@@ -508,7 +507,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
     expect(nodesMap(bridge.follower.doc).get('1')?.toJSON()).toEqual({
       type: 'LoadImage',
-      pos: [10, 20]
+      pos: [10, 20],
     })
   })
 
@@ -520,7 +519,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 7
+      seq: 7,
     })
 
     // No doc_update follows (the state vector already covered everything), so
@@ -530,7 +529,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // The next LIVE frame is contiguous with the ack: applied, no resubscribe.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 8)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 8),
     )
     expect(projected).toHaveLength(1)
     expect(bridge.lastSequence).toBe(8)
@@ -539,7 +538,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
   it.for([
     { label: 'absent seq', ack: {} },
-    { label: 'seq 0', ack: { seq: 0 } }
+    { label: 'seq 0', ack: { seq: 0 } },
   ])(
     'treats a doc_subscribed ok ack with $label as a valid baseline-0 subscription',
     ({ ack }) => {
@@ -550,7 +549,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
         v: 1,
         workflow_id: WORKFLOW_ID,
         ok: true,
-        ...ack
+        ...ack,
       })
 
       // Cloud emits DocSubscribedFrame.Seq with json:"omitempty", so an
@@ -564,12 +563,12 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
       transport.deliver(
         'doc_update',
-        docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+        docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
       )
       expect(projected).toHaveLength(1)
       expect(bridge.lastSequence).toBe(1)
       expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
-    }
+    },
   )
 
   it('arms the gap detector from the ack: a first frame beyond ack+1 forces a resync', () => {
@@ -580,13 +579,13 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     // Both the catch-up (1) and the first live frame (2) were lost.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
     )
 
     expect(projected).toHaveLength(0)
@@ -603,7 +602,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     const gaps: unknown[] = []
@@ -613,11 +612,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
     )
 
     expect(gaps).toEqual([
-      { workflowId: WORKFLOW_ID, expected: 2, received: 3 }
+      { workflowId: WORKFLOW_ID, expected: 2, received: 3 },
     ])
   })
 
@@ -630,7 +629,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // the acknowledgement on the wire.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 5)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 5),
     )
     expect(bridge.lastSequence).toBe(5)
 
@@ -638,7 +637,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 4
+      seq: 4,
     })
 
     // The ack never rewinds an applied baseline…
@@ -646,11 +645,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // …so the frame it announced is a duplicate here, and 6 is the next one.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 5)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 5),
     )
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6),
     )
     expect(projected).toHaveLength(2)
     expect(bridge.lastSequence).toBe(6)
@@ -677,8 +676,8 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
           nodesMap(doc).set('2', node)
         }),
         WORKFLOW_ID,
-        5
-      )
+        5,
+      ),
     )
     expect(bridge.lastSequence).toBe(5)
 
@@ -686,7 +685,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 4
+      seq: 4,
     })
     expect(bridge.lastSequence).toBe(5)
 
@@ -698,7 +697,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     transport.deliver('doc_update', docUpdateFrame(catchUp, WORKFLOW_ID, 4))
     expect(bridge.follower.updatesApplied).toBe(2)
     expect(nodesMap(bridge.follower.doc).get('3')?.toJSON()).toEqual({
-      type: 'PreviewImage'
+      type: 'PreviewImage',
     })
     // The catch-up never rewinds the applied baseline.
     expect(bridge.lastSequence).toBe(5)
@@ -710,12 +709,12 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // 6 is contiguous with the applied baseline — no spurious resync.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6),
     )
     expect(projected).toMatchObject([
       { beforeSubscribeAck: true, catchUp: false },
       { beforeSubscribeAck: false, catchUp: true },
-      { beforeSubscribeAck: false, catchUp: false }
+      { beforeSubscribeAck: false, catchUp: false },
     ])
     expect(bridge.lastSequence).toBe(6)
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
@@ -729,7 +728,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 10
+      seq: 10,
     })
     expect(bridge.lastSequence).toBe(10)
 
@@ -741,11 +740,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 12
+      seq: 12,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 12)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 12),
     )
     expect(projected).toHaveLength(1)
     expect(bridge.lastSequence).toBe(12)
@@ -760,16 +759,16 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
     )
 
     expect(projected).toHaveLength(2)
@@ -784,19 +783,19 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
     const retained = bridge.follower
     const retainedVector = encodeBase64(retained.stateVector())
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4),
     )
 
     expect(projected).toHaveLength(1)
@@ -815,7 +814,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
     // The resubscribe re-baselined: the catch-up frame lands whatever its seq.
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4),
     )
     expect(projected).toHaveLength(2)
     expect(bridge.follower).toBe(retained)
@@ -829,11 +828,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
 
     expect(projected).toHaveLength(1)
@@ -848,7 +847,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
 
     const stale: unknown[] = []
@@ -858,7 +857,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
 
     expect(stale).toEqual([{ workflowId: WORKFLOW_ID, seq: 2 }])
@@ -879,7 +878,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: false,
-      code: 'not_found'
+      code: 'not_found',
     })
 
     expect(seenDuringDispatch).toEqual([null])
@@ -895,7 +894,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: false,
-      code: 'not_found'
+      code: 'not_found',
     })
 
     expect(bridge.subscribedWorkflowId).toBeNull()
@@ -921,7 +920,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: 'wf-a',
       ok: true,
-      seq: 9
+      seq: 9,
     })
 
     expect(forwarded).toEqual([])
@@ -936,7 +935,7 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     const frame = docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
     transport.deliver('doc_update', frame)
@@ -959,13 +958,13 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
@@ -980,14 +979,14 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 0
+      seq: 0,
     })
     expect(bridge.isPreMintBaseline).toBe(true)
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
     expect(bridge.isPreMintBaseline).toBe(false)
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
@@ -999,13 +998,13 @@ describe('subscribe catch-up state', () => {
     bridge.subscribe(WORKFLOW_ID)
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 0
+      seq: 0,
     })
 
     expect(bridge.lastSequence).toBe(1)
@@ -1020,7 +1019,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 3
+      seq: 3,
     })
 
     expect(bridge.isPreMintBaseline).toBe(false)
@@ -1034,11 +1033,11 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     bridge.resubscribe()
@@ -1047,7 +1046,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
@@ -1061,17 +1060,17 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     bridge.resubscribe()
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
@@ -1079,7 +1078,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
@@ -1093,11 +1092,11 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     bridge.resubscribe()
@@ -1106,7 +1105,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
@@ -1120,11 +1119,11 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     bridge.resubscribe()
@@ -1132,14 +1131,14 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: false,
-      reason: 'not_found'
+      reason: 'not_found',
     })
     bridge.reconcile()
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
@@ -1153,32 +1152,32 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
     )
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 4),
     )
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 3
+      seq: 3,
     })
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
@@ -1186,7 +1185,7 @@ describe('subscribe catch-up state', () => {
   it.for([
     { code: 'overloaded', remainsIntegrated: true },
     { code: 'resubscribe', remainsIntegrated: false },
-    { code: 'unsupported', remainsIntegrated: false }
+    { code: 'unsupported', remainsIntegrated: false },
   ])(
     'handles $code after the subscription confirmed',
     ({ code, remainsIntegrated }) => {
@@ -1197,22 +1196,22 @@ describe('subscribe catch-up state', () => {
         v: 1,
         workflow_id: WORKFLOW_ID,
         ok: true,
-        seq: 1
+        seq: 1,
       })
       transport.deliver(
         'doc_update',
-        docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+        docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
       )
 
       transport.deliver('doc_subscribed', {
         v: 1,
         workflow_id: WORKFLOW_ID,
         ok: false,
-        code
+        code,
       })
 
       expect(bridge.isSubscribeBaselineIntegrated).toBe(remainsIntegrated)
-    }
+    },
   )
 
   it('stays closed while the caught-up document fails the schema gate', () => {
@@ -1223,18 +1222,18 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     transport.deliver(
       'doc_update',
       docUpdateFrame(
         hostDocUpdate((doc) =>
-          doc.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
+          doc.getMap('meta').set('schema_version', SCHEMA_VERSION + 1),
         ),
         WORKFLOW_ID,
-        1
-      )
+        1,
+      ),
     )
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
@@ -1248,7 +1247,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
@@ -1257,14 +1256,14 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
@@ -1277,11 +1276,11 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
 
     bridge.resubscribe()
@@ -1289,13 +1288,13 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 2
+      seq: 2,
     })
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 2),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
@@ -1308,7 +1307,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: 'wf-a',
       ok: true,
-      seq: 1
+      seq: 1,
     })
     transport.deliver('doc_update', docUpdateFrame(hostDocUpdate(), 'wf-a', 1))
 
@@ -1317,7 +1316,7 @@ describe('subscribe catch-up state', () => {
       v: 1,
       workflow_id: 'wf-b',
       ok: true,
-      seq: 1
+      seq: 1,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
@@ -1333,14 +1332,14 @@ describe('subscribe catch-up state', () => {
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
-      ok: true
+      ok: true,
     })
 
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
 
     transport.deliver(
       'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1),
     )
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
@@ -1351,7 +1350,7 @@ describe('follower catch-up evidence', () => {
     return docUpdateFrame(
       hostDocUpdate((doc) => doc.getMap('meta').set('probe', seq)),
       WORKFLOW_ID,
-      seq
+      seq,
     )
   }
 
@@ -1360,7 +1359,7 @@ describe('follower catch-up evidence', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq
+      seq,
     })
   }
 
@@ -1385,7 +1384,7 @@ describe('follower catch-up evidence', () => {
     acknowledge(transport, 4)
 
     expect(gaps).toEqual([
-      { workflowId: WORKFLOW_ID, expected: 5, received: 9 }
+      { workflowId: WORKFLOW_ID, expected: 5, received: 9 },
     ])
     expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
   })
@@ -1432,13 +1431,13 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     bridge.subscribe(WORKFLOW_ID)
 
     const newerSchema = hostDocUpdate((doc) =>
-      doc.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
+      doc.getMap('meta').set('schema_version', SCHEMA_VERSION + 1),
     )
     transport.deliver('doc_update', docUpdateFrame(newerSchema))
 
     expect(projected).toHaveLength(0)
     expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 }
+      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 },
     ])
     expect(bridge.lastSchemaError).toBeInstanceOf(SchemaVersionError)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -1450,9 +1449,9 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
           found: SCHEMA_VERSION + 1,
           seq: 1,
           lineageSeq: 0,
-          catchUp: false
-        }
-      }
+          catchUp: false,
+        },
+      },
     )
   })
 
@@ -1473,12 +1472,12 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     host.getMap('meta').set('schema_version', SCHEMA_VERSION)
     transport.deliver(
       'doc_update',
-      docUpdateFrame(Y.encodeStateAsUpdate(host), WORKFLOW_ID, 3)
+      docUpdateFrame(Y.encodeStateAsUpdate(host), WORKFLOW_ID, 3),
     )
     host.getMap('meta').set('schema_version', SCHEMA_VERSION + 1)
     transport.deliver(
       'doc_update',
-      docUpdateFrame(Y.encodeStateAsUpdate(host), WORKFLOW_ID, 4)
+      docUpdateFrame(Y.encodeStateAsUpdate(host), WORKFLOW_ID, 4),
     )
 
     expect(reportError).toHaveBeenCalledTimes(2)
@@ -1507,7 +1506,7 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
 
     expect(bridge.lastSchemaError).toBeInstanceOf(SchemaVersionError)
     expect(nodesMap(follower.doc).get('incompatible')?.get('type')).toBe(
-      'SchemaV3Node'
+      'SchemaV3Node',
     )
     expect(projected).toHaveLength(0)
 
@@ -1521,19 +1520,19 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     const compatibleUpdate = Y.encodeStateAsUpdate(host, incompatibleState)
     transport.deliver(
       'doc_update',
-      docUpdateFrame(compatibleUpdate, WORKFLOW_ID, 2)
+      docUpdateFrame(compatibleUpdate, WORKFLOW_ID, 2),
     )
 
     expect(bridge.follower).toBe(follower)
     expect(nodesMap(follower.doc).get('incompatible')?.get('type')).toBe(
-      'SchemaV3Node'
+      'SchemaV3Node',
     )
     expect(nodesMap(follower.doc).has('compatible')).toBe(true)
     expect(follower.updatesApplied).toBe(2)
     expect(bridge.lastSequence).toBe(2)
     expect(projected).toEqual([expect.objectContaining({ seq: 2 })])
     expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 }
+      { workflowId: WORKFLOW_ID, found: SCHEMA_VERSION + 1 },
     ])
     expect(bridge.lastSchemaError).toBeNull()
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
@@ -1549,7 +1548,7 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
       workflow_id: WORKFLOW_ID,
       ok: true,
       seq: 37,
-      lineage_seq: 5
+      lineage_seq: 5,
     })
 
     const stranger = new Y.Doc()
@@ -1557,12 +1556,12 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     stranger.getMap('nodes').set('1', { type: 'LoadImage' })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(Y.encodeStateAsUpdate(stranger), WORKFLOW_ID, 37, 5)
+      docUpdateFrame(Y.encodeStateAsUpdate(stranger), WORKFLOW_ID, 37, 5),
     )
 
     expect(projected).toHaveLength(0)
     expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: undefined }
+      { workflowId: WORKFLOW_ID, found: undefined },
     ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       bridge.lastSchemaError,
@@ -1573,9 +1572,9 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
           found: 'missing',
           seq: 37,
           lineageSeq: 5,
-          catchUp: true
-        }
-      }
+          catchUp: true,
+        },
+      },
     )
   })
 
@@ -1609,7 +1608,7 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     expect(nodesMap(bridge.follower.doc).has('added-after-latch')).toBe(true)
     expect(nodesMap(bridge.follower.doc).has('unreadable-seed')).toBe(true)
     expect(schemaErrors).toEqual([
-      { workflowId: WORKFLOW_ID, found: undefined }
+      { workflowId: WORKFLOW_ID, found: undefined },
     ])
     expect(bridge.lastSchemaError).toBeNull()
   })
@@ -1662,7 +1661,7 @@ describe('FEB-5 — switching workflows is a lineage break, never a fold', () =>
     expect(subscribes).toHaveLength(2)
     expect(subscribes[1].data.workflow_id).toBe('wf-2')
     expect(subscribes[1].data.state_vector_b64).toBe(
-      encodeBase64(Y.encodeStateVector(new Y.Doc()))
+      encodeBase64(Y.encodeStateVector(new Y.Doc())),
     )
 
     // The next wf-2 update lands on the fresh lineage.
@@ -1774,7 +1773,7 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
   it.for([
     {
       label: 'an explicit resubscribe',
-      provoke: ({ bridge }: ReturnType<typeof wire>) => bridge.resubscribe()
+      provoke: ({ bridge }: ReturnType<typeof wire>) => bridge.resubscribe(),
     },
     {
       label: 'a gap-forced resync',
@@ -1783,13 +1782,13 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           ok: true,
-          seq: 1
+          seq: 1,
         })
         transport.deliver(
           'doc_update',
-          docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3)
+          docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 3),
         )
-      }
+      },
     },
     {
       label: 'a doc_reset',
@@ -1798,9 +1797,9 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
           v: 1,
           workflow_id: WORKFLOW_ID,
           seq: 43,
-          lineage_seq: 43
-        })
-    }
+          lineage_seq: 43,
+        }),
+    },
   ])('is dispatched again on $label', ({ provoke }) => {
     const wired = wire()
     const sent = observeSent(wired.bridge)
@@ -1811,7 +1810,7 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
 
     expect(sent).toEqual([
       { workflowId: WORKFLOW_ID },
-      { workflowId: WORKFLOW_ID }
+      { workflowId: WORKFLOW_ID },
     ])
     expect(wired.transport.framesOfType('doc_subscribe')).toHaveLength(2)
   })
@@ -1830,11 +1829,11 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 2
+      seq: 2,
     })
 
     expect(acks).toEqual([
-      expect.objectContaining({ workflowId: WORKFLOW_ID, ok: true, seq: 2 })
+      expect.objectContaining({ workflowId: WORKFLOW_ID, ok: true, seq: 2 }),
     ])
     expect(bridge.lastSequence).toBe(2)
     expect(bridge.subscribedWorkflowId).toBe(WORKFLOW_ID)
@@ -1859,14 +1858,14 @@ describe('doc_subscribe_sent — the ack-timeout arming signal', () => {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 2
+      seq: 2,
     })
     transport.deliver('doc_update', docUpdateFrame(catchUp, WORKFLOW_ID, 2))
     transport.deliver('doc_subscribed', {
       v: 1,
       workflow_id: WORKFLOW_ID,
       ok: true,
-      seq: 2
+      seq: 2,
     })
     transport.deliver('doc_update', docUpdateFrame(catchUp, WORKFLOW_ID, 2))
 

@@ -1,19 +1,19 @@
-import { describe, expect, it } from 'vitest'
 import {
   assertPackLedgerKeys,
-  packLedgerFor
+  packLedgerFor,
 } from '@e2e/fixtures/customNode/packLedger'
+import { describe, expect, it } from 'vitest'
 
 const ledger = {
   'ComfyUI-VideoHelperSuite': {
-    VHS_LoadVideo: 'pack-owned upload widget'
-  }
+    VHS_LoadVideo: 'pack-owned upload widget',
+  },
 }
 
 describe('packLedgerFor', () => {
   it('matches cloud pack ids case-insensitively', () => {
     expect(packLedgerFor(ledger, 'comfyui-videohelpersuite')).toEqual(
-      ledger['ComfyUI-VideoHelperSuite']
+      ledger['ComfyUI-VideoHelperSuite'],
     )
   })
 
@@ -26,10 +26,10 @@ describe('packLedgerFor', () => {
       packLedgerFor(
         {
           Example: { NodeA: 'first' },
-          example: { NodeB: 'second' }
+          example: { NodeB: 'second' },
         },
-        'EXAMPLE'
-      )
+        'EXAMPLE',
+      ),
     ).toThrow(/duplicate case-insensitive keys.*Example, example/)
   })
 })
@@ -38,16 +38,16 @@ describe('assertPackLedgerKeys', () => {
   it('accepts a differently-cased manifest key', () => {
     expect(() =>
       assertPackLedgerKeys('ROUNDTRIP_VALUE_ALLOWLIST', ledger, [
-        'comfyui-videohelpersuite'
-      ])
+        'comfyui-videohelpersuite',
+      ]),
     ).not.toThrow()
   })
 
   it('rejects a ledger pack absent from the manifest', () => {
     expect(() =>
-      assertPackLedgerKeys('ROUNDTRIP_VALUE_ALLOWLIST', ledger, ['Other-Pack'])
+      assertPackLedgerKeys('ROUNDTRIP_VALUE_ALLOWLIST', ledger, ['Other-Pack']),
     ).toThrow(
-      /ROUNDTRIP_VALUE_ALLOWLIST.*not in manifest: ComfyUI-VideoHelperSuite/
+      /ROUNDTRIP_VALUE_ALLOWLIST.*not in manifest: ComfyUI-VideoHelperSuite/,
     )
   })
 
@@ -57,10 +57,10 @@ describe('assertPackLedgerKeys', () => {
         'ROUNDTRIP_VALUE_ALLOWLIST',
         {
           Example: { NodeA: 'first' },
-          example: { NodeB: 'second' }
+          example: { NodeB: 'second' },
         },
-        ['example']
-      )
+        ['example'],
+      ),
     ).toThrow(/case-insensitive duplicates: example/)
   })
 })

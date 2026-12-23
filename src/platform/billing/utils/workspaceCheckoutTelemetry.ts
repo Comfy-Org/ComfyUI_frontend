@@ -1,12 +1,12 @@
 import type {
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
+
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 
 interface TrackWorkspaceCheckoutStartedOptions {
   tier: SubscriptionCheckoutTier
@@ -21,7 +21,7 @@ export function trackWorkspaceCheckoutStarted({
   cycle,
   checkoutType,
   billingOpId,
-  paymentIntentSource
+  paymentIntentSource,
 }: TrackWorkspaceCheckoutStartedOptions) {
   const { userId } = useAuthStore()
   if (!userId) return
@@ -34,6 +34,6 @@ export function trackWorkspaceCheckoutStarted({
     billing_op_id: billingOpId,
     ...(paymentIntentSource
       ? { payment_intent_source: paymentIntentSource }
-      : {})
+      : {}),
   })
 }

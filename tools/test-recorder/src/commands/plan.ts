@@ -1,9 +1,11 @@
 import { join } from 'node:path'
+
 import pc from 'picocolors'
-import { findProjectRoot, listWorkflows } from '../recorder/runner'
+
 import { toSlug } from '../cli/slug'
-import { fail, info, header } from '../ui/logger'
+import { findProjectRoot, listWorkflows } from '../recorder/runner'
 import { filterKnownTags, unknownTagWarningLines } from '../tags'
+import { fail, info, header } from '../ui/logger'
 
 const SEED_FILE = 'browser_tests/tests/interaction.spec.ts'
 
@@ -42,17 +44,17 @@ function escapeForHandoff(value: string): string {
 export function buildTestPlan(
   options: PlanOptions,
   slug: string,
-  tags: string[]
+  tags: string[],
 ): TestPlan {
   const description = escapeForHandoff(options.description)
   const workflowStep = options.workflow
     ? [
-        `Call \`generator_setup_page\`, then load the workflow: comfyPage.workflow.loadWorkflow(${JSON.stringify(options.workflow)})`
+        `Call \`generator_setup_page\`, then load the workflow: comfyPage.workflow.loadWorkflow(${JSON.stringify(options.workflow)})`,
       ]
     : []
   const featureFlagsStep = options.featureFlags
     ? [
-        'Add `test.use({ initialFeatureFlags: ... })` above the test using the feature flags provided.'
+        'Add `test.use({ initialFeatureFlags: ... })` above the test using the feature flags provided.',
       ]
     : []
 
@@ -70,8 +72,8 @@ export function buildTestPlan(
       ...featureFlagsStep,
       description,
       'Add at least one assertion verifying the expected result',
-      'If the behavior depends on actually running a workflow, use the execution fixture to queue and await real runs (see browser_tests/fixtures/helpers/ExecutionHelper.ts)'
-    ]
+      'If the behavior depends on actually running a workflow, use the execution fixture to queue and await real runs (see browser_tests/fixtures/helpers/ExecutionHelper.ts)',
+    ],
   }
 }
 
@@ -137,7 +139,7 @@ export async function runPlan(options: PlanOptions): Promise<void> {
     if (!workflows.includes(options.workflow)) {
       fail(
         `Unknown workflow "${options.workflow}"`,
-        'Run `comfy-test list` to see available workflows.'
+        'Run `comfy-test list` to see available workflows.',
       )
       process.exit(1)
     }
@@ -158,6 +160,6 @@ export async function runPlan(options: PlanOptions): Promise<void> {
     pc.cyan(`  comfy-test pr ${join(projectRoot, plan.testFile)}`),
     '',
     'No manual transform needed — the generator agent already writes',
-    'convention-compliant specs (see .claude/agents/playwright-test-generator.md).'
+    'convention-compliant specs (see .claude/agents/playwright-test-generator.md).',
   ])
 }

@@ -22,19 +22,19 @@ interface PreviewContext {
 
 /** Derives one output's preview purely from its node's inputs and widgets. */
 export type PreviewFunction = (
-  context: PreviewContext
+  context: PreviewContext,
 ) => PreviewValue | undefined
 
 function imageFilter(
   filter: string,
   paramNames: readonly string[],
-  inputName = 'image'
+  inputName = 'image',
 ): PreviewFunction {
   return ({ input, widget }) => {
     const source = input(inputName)
     if (!source) return undefined
     const params = Object.fromEntries(
-      paramNames.map((name) => [name, widget(name)])
+      paramNames.map((name) => [name, widget(name)]),
     )
     if (Object.values(params).includes(undefined)) return undefined
     return { kind: 'filter', filter, source, params }
@@ -57,12 +57,12 @@ const previewFunctions: ReadonlyMap<
   ['ImageRotate', { IMAGE: imageFilter('rotate', ['rotation']) }],
   [
     'AdjustBrightness',
-    { images: imageFilter('brightness', ['factor'], 'images') }
+    { images: imageFilter('brightness', ['factor'], 'images') },
   ],
   ['AdjustContrast', { images: imageFilter('contrast', ['factor'], 'images') }],
   ['Painter', { IMAGE: paintedImage }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
-  ['ImageCropV2', { IMAGE: croppedRegion }]
+  ['ImageCropV2', { IMAGE: croppedRegion }],
 ])
 
 function croppedRegion(context: PreviewContext): PreviewValue | undefined {
@@ -70,13 +70,13 @@ function croppedRegion(context: PreviewContext): PreviewValue | undefined {
   if (!region || typeof region !== 'object') return undefined
   return imageFilter('crop', ['x', 'y', 'width', 'height'])({
     ...context,
-    widget: (name): unknown => Reflect.get(region, name)
+    widget: (name): unknown => Reflect.get(region, name),
   })
 }
 
 function paintedImage({
   input,
-  widgetPreview
+  widgetPreview,
 }: PreviewContext): PreviewValue | undefined {
   const base = input('image')
   const overlay = widgetPreview('mask')
@@ -86,14 +86,14 @@ function paintedImage({
 /** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
-  outputName: string
+  outputName: string,
 ): PreviewFunction | undefined {
   return previewFunctions.get(nodeType)?.[outputName]
 }
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */
 export function sourceImage(
-  value: Exclude<PreviewValue, { kind: 'image' }>
+  value: Exclude<PreviewValue, { kind: 'image' }>,
 ): PreviewValue {
   return value.kind === 'filter' ? value.source : value.base
 }

@@ -5,16 +5,16 @@ import { isMap, isSeq, parseDocument } from 'yaml'
 import { z } from 'zod'
 
 const action = parseDocument(
-  readFileSync('.github/actions/find-workflow-run/action.yaml', 'utf8')
+  readFileSync('.github/actions/find-workflow-run/action.yaml', 'utf8'),
 )
 const script = z
   .string()
   .parse(action.getIn(['runs', 'steps', 0, 'with', 'script']))
 const producer = parseDocument(
-  readFileSync('.github/workflows/ci-dist-inspection.yaml', 'utf8')
+  readFileSync('.github/workflows/ci-dist-inspection.yaml', 'utf8'),
 )
 const reporter = parseDocument(
-  readFileSync('.github/workflows/pr-report.yaml', 'utf8')
+  readFileSync('.github/workflows/pr-report.yaml', 'utf8'),
 )
 const steps = reporter.getIn(['jobs', 'comment', 'steps'])
 assert(isSeq(steps))
@@ -40,16 +40,16 @@ function workflowEnv(inputs: Record<string, string>) {
       interpolate(value, {
         'steps.pr-meta.outputs.head-sha': 'same-head',
         'steps.pr-meta.outputs.number': '17',
-        'secrets.GITHUB_TOKEN': 'test-token'
-      })
-    ])
+        'secrets.GITHUB_TOKEN': 'test-token',
+      }),
+    ]),
   )
   const env = action.getIn(['runs', 'steps', 0, 'env'])
   assert(isMap(env))
   return Object.fromEntries(
     Object.entries(z.record(z.string(), z.string()).parse(env.toJSON())).map(
-      ([name, value]) => [name, interpolate(value, inputBindings)]
-    )
+      ([name, value]) => [name, interpolate(value, inputBindings)],
+    ),
   )
 }
 const sizeEnv = workflowEnv(sizeInputs)
@@ -57,7 +57,7 @@ const sizeEnv = workflowEnv(sizeInputs)
 const AsyncFunction: new (
   ...args: string[]
 ) => (...args: unknown[]) => Promise<void> = Object.getPrototypeOf(
-  async () => {}
+  async () => {},
 ).constructor
 
 type Run = {
@@ -73,27 +73,27 @@ function run(overrides: Partial<Run> = {}): Run {
   return {
     id: 42,
     display_title: interpolate(z.string().parse(producer.get('run-name')), {
-      'github.event.pull_request.number || github.ref': '17'
+      'github.event.pull_request.number || github.ref': '17',
     }),
     event: 'pull_request',
     head_sha: 'same-head',
     status: 'completed',
     conclusion: 'success',
-    ...overrides
+    ...overrides,
   }
 }
 
 async function findRun(
   runs: Run[],
   env: Record<string, string>,
-  artifacts = [{ name: 'size-data', expired: false }]
+  artifacts = [{ name: 'size-data', expired: false }],
 ) {
   const outputs: Record<string, string> = {}
   const listWorkflowRuns = async ({
     event,
     head_sha,
     per_page,
-    page = 1
+    page = 1,
   }: {
     event?: string
     head_sha: string
@@ -104,33 +104,33 @@ async function findRun(
       workflow_runs: runs
         .filter((run) => run.head_sha === head_sha)
         .filter((run) => !event || run.event === event)
-        .slice((page - 1) * per_page, page * per_page)
-    }
+        .slice((page - 1) * per_page, page * per_page),
+    },
   })
   const paginate = Object.assign(async () => artifacts, {
     async *iterator(
       method: typeof listWorkflowRuns,
-      parameters: Parameters<typeof listWorkflowRuns>[0]
+      parameters: Parameters<typeof listWorkflowRuns>[0],
     ): AsyncIterable<{ data: Run[] }> {
       for (let page = 1; ; page++) {
         const response = await method({ ...parameters, page })
         yield { data: response.data.workflow_runs }
         if (response.data.workflow_runs.length < parameters.per_page) return
       }
-    }
+    },
   })
   await new AsyncFunction('github', 'context', 'core', 'process', script)(
     {
       rest: { actions: { listWorkflowRuns, listWorkflowRunArtifacts() {} } },
-      paginate
+      paginate,
     },
     { repo: { owner: 'Comfy-Org', repo: 'ComfyUI_frontend' } },
     {
       setOutput(name: string, value: string) {
         outputs[name] = value
-      }
+      },
     },
-    { env }
+    { env },
   )
   return outputs
 }
@@ -143,24 +143,24 @@ describe('size workflow run selection', () => {
         [
           run({ id: 99, event: 'push' }),
           run({ id: 81, display_title: 'Dist inspection for 29', status }),
-          run()
+          run(),
         ],
-        sizeEnv
+        sizeEnv,
       )
 
       expect(outputs).toEqual({ status: 'ready', 'run-id': '42' })
-    }
+    },
   )
 
   it('finds the PR run beyond the first page', async () => {
     const outputs = await findRun(
       [
         ...Array.from({ length: 100 }, (_, id) =>
-          run({ id: id + 100, display_title: 'Dist inspection for 29' })
+          run({ id: id + 100, display_title: 'Dist inspection for 29' }),
         ),
-        run()
+        run(),
       ],
-      sizeEnv
+      sizeEnv,
     )
 
     expect(outputs).toEqual({ status: 'ready', 'run-id': '42' })
@@ -169,7 +169,7 @@ describe('size workflow run selection', () => {
   it('does not substitute another PR when the requested run is absent', async () => {
     const outputs = await findRun(
       [run({ display_title: 'Dist inspection for 29' })],
-      sizeEnv
+      sizeEnv,
     )
 
     expect(outputs).toEqual({ status: 'skip' })
@@ -178,7 +178,7 @@ describe('size workflow run selection', () => {
   it('reports pending for the newest matching run instead of an older artifact', async () => {
     const outputs = await findRun(
       [run({ id: 51, status: 'in_progress', conclusion: null }), run()],
-      sizeEnv
+      sizeEnv,
     )
 
     expect(outputs).toEqual({ status: 'pending' })
@@ -187,7 +187,7 @@ describe('size workflow run selection', () => {
   it('preserves newest-run selection for callers without a run name', async () => {
     const outputs = await findRun(
       [run({ id: 81, display_title: 'Another workflow' }), run()],
-      { ...sizeEnv, RUN_NAME: '' }
+      { ...sizeEnv, RUN_NAME: '' },
     )
 
     expect(outputs).toEqual({ status: 'ready', 'run-id': '81' })
@@ -198,23 +198,23 @@ describe('size workflow run selection', () => {
       name: 'uses size data despite a sibling check failure',
       conclusion: 'failure',
       artifacts: [{ name: 'size-data', expired: false }],
-      expected: { status: 'ready', 'run-id': '42' }
+      expected: { status: 'ready', 'run-id': '42' },
     },
     {
       name: 'skips successful runs without size data',
       conclusion: 'success',
       artifacts: [],
-      expected: { status: 'skip' }
+      expected: { status: 'skip' },
     },
     {
       name: 'reports failure when a failed run has no size data',
       conclusion: 'failure',
       artifacts: [],
-      expected: { status: 'failed' }
-    }
+      expected: { status: 'failed' },
+    },
   ])('$name', async ({ conclusion, artifacts, expected }) => {
     expect(await findRun([run({ conclusion })], sizeEnv, artifacts)).toEqual(
-      expected
+      expected,
     )
   })
 })
@@ -228,13 +228,13 @@ it('keeps the E2E coverage report after a description edit', async () => {
       run({
         id: 99,
         display_title: 'E2E metadata for 17',
-        conclusion: 'skipped'
+        conclusion: 'skipped',
       }),
       run({ id: 81, display_title: 'E2E tests for 29' }),
-      run({ display_title: 'E2E tests for 17' })
+      run({ display_title: 'E2E tests for 17' }),
     ],
     workflowEnv(inputs),
-    [{ name: 'e2e-coverage', expired: false }]
+    [{ name: 'e2e-coverage', expired: false }],
   )
   expect(outputs).toEqual({ status: 'ready', 'run-id': '42' })
 })

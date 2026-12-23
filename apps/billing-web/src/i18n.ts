@@ -13,9 +13,9 @@ const numberFormats: Record<
       style: 'currency',
       currency: 'USD',
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }
-  }
+      maximumFractionDigits: 2,
+    },
+  },
 }
 
 const datetimeFormats: Record<
@@ -23,8 +23,8 @@ const datetimeFormats: Record<
   Record<string, Intl.DateTimeFormatOptions>
 > = {
   en: {
-    medium: { year: 'numeric', month: 'short', day: 'numeric' }
-  }
+    medium: { year: 'numeric', month: 'short', day: 'numeric' },
+  },
 }
 
 export function createBillingI18n() {
@@ -34,6 +34,6 @@ export function createBillingI18n() {
     fallbackLocale: 'en',
     messages,
     numberFormats,
-    datetimeFormats
+    datetimeFormats,
   })
 }

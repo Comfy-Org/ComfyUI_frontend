@@ -13,7 +13,7 @@ interface WorkerRequest {
 type PostMessage = (message: WorkerRequest) => 'drop' | void
 
 const OBJ_BYTES = new TextEncoder().encode(
-  'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+  'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n',
 )
 
 let workers: FakeWorker[] = []
@@ -51,8 +51,8 @@ class FakeWorker {
     const response = message.cmd === 'init' ? 'initComplete' : 'executeComplete'
     queueMicrotask(() =>
       this.onmessage?.({
-        data: { cmd: response, uuid: message.uuid, payloads: [] }
-      })
+        data: { cmd: response, uuid: message.uuid, payloads: [] },
+      }),
     )
   }
 }
@@ -62,7 +62,7 @@ function makeContext(): ModelLoadContext {
     setOriginalModel: vi.fn(),
     registerOriginalMaterial: vi.fn(),
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode: 'wireframe'
+    materialMode: 'wireframe',
   }
 }
 
@@ -73,7 +73,7 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     // wwobjloader2 is loaded untransformed in vitest, so its Vite-only
     // import.meta.env.DEV default-URL lookup has to be bypassed.
     vi.spyOn(OBJLoader2Parallel, 'getModuleWorkerDefaultUrl').mockReturnValue(
-      new URL('file:///worker.js')
+      new URL('file:///worker.js'),
     )
     vi.stubGlobal('Worker', FakeWorker)
   })
@@ -86,8 +86,8 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     const [first, second] = await Promise.all([
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes),
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj'),
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj'),
     ])
 
     expect(first!.object).toBeInstanceOf(THREE.Object3D)
@@ -104,7 +104,7 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     await expect(
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj'),
     ).rejects.toMatchObject({ name: 'DataCloneError' })
     expect(workers.every((w) => w.terminate.mock.calls.length > 0)).toBe(true)
   }, 2000)
@@ -118,15 +118,15 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     await expect(
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj'),
     ).rejects.toThrow('worker crashed')
   }, 2000)
 
   it('terminates the worker once the OBJ is parsed', async () => {
     const adapter = new MeshModelAdapter()
 
-    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
-    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
+    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
 
     expect(workers).toHaveLength(2)
     expect(workers.every((w) => w.terminate.mock.calls.length === 1)).toBe(true)

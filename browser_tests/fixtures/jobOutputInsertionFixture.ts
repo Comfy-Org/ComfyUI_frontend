@@ -1,16 +1,15 @@
-import type { Route } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
 import { assetRequestIncludesTag } from '@e2e/fixtures/assetApiFixture'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   jobOutputInsertionAssets,
-  jobOutputInsertionJobs
+  jobOutputInsertionJobs,
 } from '@e2e/fixtures/data/jobOutputInsertion'
 import { JobsRouteMocker } from '@e2e/fixtures/jobsRouteFixture'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
+import type { Route } from '@playwright/test'
 
 const ASSETS_ROUTE_PATTERN = /\/api\/assets(?:\?.*)?$/
 
@@ -30,7 +29,7 @@ export const jobOutputInsertionTest = comfyPageFixture.extend({
       const response: ListAssetsResponse = {
         assets,
         total: assets.length,
-        has_more: false
+        has_more: false,
       }
       await route.fulfill({ json: response })
     }
@@ -43,13 +42,13 @@ export const jobOutputInsertionTest = comfyPageFixture.extend({
         'Comfy.RightSidePanel.ShowErrorsTab': true,
         'Comfy.TutorialCompleted': true,
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.VersionCompatibility.DisableWarnings': true
-      }
+        'Comfy.VersionCompatibility.DisableWarnings': true,
+      },
     })
     await mockBilling(page)
     await jobsApi.mockJobsScenario({
       history: jobOutputInsertionJobs,
-      queue: []
+      queue: [],
     })
     const unrouteObjectInfo = await routeObjectInfoFromSetupApi(page)
 
@@ -59,5 +58,5 @@ export const jobOutputInsertionTest = comfyPageFixture.extend({
       await page.unroute(ASSETS_ROUTE_PATTERN, assetsRouteHandler)
       await unrouteObjectInfo()
     }
-  }
+  },
 })

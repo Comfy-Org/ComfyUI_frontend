@@ -68,14 +68,14 @@ function unwrapChain(expression: Expression | ChainExpression): Expression {
 }
 
 function asIdentifier(
-  expression: Expression | ChainExpression
+  expression: Expression | ChainExpression,
 ): Identifier | undefined {
   const unwrapped = unwrapChain(expression)
   return unwrapped.type === 'Identifier' ? (unwrapped as Identifier) : undefined
 }
 
 function asMemberExpression(
-  expression: Expression | ChainExpression
+  expression: Expression | ChainExpression,
 ): MemberExpression | undefined {
   const unwrapped = unwrapChain(expression)
   return unwrapped.type === 'MemberExpression'
@@ -98,12 +98,12 @@ function staticMemberName(member: MemberExpression): string | undefined {
 
 function resolvedVariable(
   context: RuleContext,
-  identifier: Identifier
+  identifier: Identifier,
 ): ScopeVariable | undefined {
   let scope: Scope | undefined = context.sourceCode.getScope(identifier)
   while (scope) {
     const reference = scope.references.find(
-      (candidate) => candidate.identifier === identifier
+      (candidate) => candidate.identifier === identifier,
     )
     if (reference) return reference.resolved
     scope = scope.upper
@@ -112,7 +112,7 @@ function resolvedVariable(
 
 function isVueWatchEffect(
   context: RuleContext,
-  expression: Expression | ChainExpression
+  expression: Expression | ChainExpression,
 ): boolean {
   const identifier = asIdentifier(expression)
   if (!identifier) return false
@@ -123,7 +123,7 @@ function isVueWatchEffect(
         definition.type === 'ImportBinding' &&
         definition.parent.source?.value === 'vue' &&
         definition.node.imported?.name !== undefined &&
-        WATCH_EFFECT_IMPORTS.has(definition.node.imported.name)
+        WATCH_EFFECT_IMPORTS.has(definition.node.imported.name),
     ) === true
   )
 }
@@ -138,7 +138,7 @@ function isFunction(node: Node): boolean {
 
 function runsDirectlyInWatchEffect(
   context: RuleContext,
-  node: CallExpression
+  node: CallExpression,
 ): boolean {
   const ancestors = context.sourceCode.getAncestors(node)
   const callbackIndex = ancestors.findLastIndex(isFunction)
@@ -171,9 +171,9 @@ export const noRenderInWatchEffect = {
 
         context.report({
           node,
-          message: `Do not call .${methodName}() inside watchEffect(): rendering can read reactive state and silently become a dependency, creating redraw feedback loops. Use watch() with explicit sources instead.`
+          message: `Do not call .${methodName}() inside watchEffect(): rendering can read reactive state and silently become a dependency, creating redraw feedback loops. Use watch() with explicit sources instead.`,
         })
-      }
+      },
     }
-  }
+  },
 }

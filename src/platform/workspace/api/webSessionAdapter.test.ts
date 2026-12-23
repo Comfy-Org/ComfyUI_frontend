@@ -1,14 +1,13 @@
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import axios, { AxiosError } from 'axios'
 import { assert, expect, it, vi } from 'vitest'
-
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 
 import { createWebSessionAdapter } from '@/platform/remote/ingest/webSessionAdapter'
 
 it('reports a web-session timeout as a timeout instead of a cancellation', async () => {
   const timeoutError = new DOMException('Timed out', 'TimeoutError')
   vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
-    AbortSignal.abort(timeoutError)
+    AbortSignal.abort(timeoutError),
   )
   const send = vi.fn<WebSessionSend>((_, { signal }) => {
     throw signal?.reason
@@ -16,14 +15,14 @@ it('reports a web-session timeout as a timeout instead of a cancellation', async
   const client = axios.create({ adapter: createWebSessionAdapter(send) })
 
   await expect(
-    client.get('/workspaces', { timeout: 10 })
+    client.get('/workspaces', { timeout: 10 }),
   ).rejects.toMatchObject({ code: AxiosError.ETIMEDOUT })
 })
 
 it('reports a timeout while reading the response body as a timeout with no response', async () => {
   const timeoutError = new DOMException('signal timed out', 'TimeoutError')
   vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
-    AbortSignal.abort(timeoutError)
+    AbortSignal.abort(timeoutError),
   )
   const send = vi.fn<WebSessionSend>(async () => {
     const response = new Response('{}', { status: 200 })
@@ -45,7 +44,7 @@ it('reports a dropped connection while reading the response body as a network er
   const send = vi.fn<WebSessionSend>(async () => {
     const response = new Response('{}', { status: 200 })
     vi.spyOn(response, 'text').mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     return response
   })

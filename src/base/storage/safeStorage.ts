@@ -55,7 +55,7 @@ function createMemoryStorage(): Storage {
     },
     setItem: (key, value) => {
       data.set(key, value)
-    }
+    },
   }
 }
 
@@ -85,7 +85,7 @@ export class SafeStorage {
     }
     return {
       backend: 'memory',
-      storage: (this.memory ??= createMemoryStorage())
+      storage: (this.memory ??= createMemoryStorage()),
     }
   }
 
@@ -126,7 +126,7 @@ export class SafeStorage {
     } catch (error) {
       return {
         result: isQuotaExceeded(error) ? 'quota-exceeded' : 'failed',
-        error
+        error,
       }
     }
   }
@@ -174,7 +174,7 @@ export class SafeStorage {
 
 export const safeLocalStorage = new SafeStorage([
   'localStorage',
-  'sessionStorage'
+  'sessionStorage',
 ])
 
 export const safeSessionStorage = new SafeStorage(['sessionStorage'])

@@ -14,7 +14,7 @@ const settle =
 describe('readOnRail', () => {
   it('returns the value of a successful read', async () => {
     await expect(
-      readOnRail(settle({ status: 'ok', value: 7 }), 'getBillingBalance')
+      readOnRail(settle({ status: 'ok', value: 7 }), 'getBillingBalance'),
     ).resolves.toBe(7)
   })
 
@@ -22,15 +22,15 @@ describe('readOnRail', () => {
     await expect(
       readOnRail(
         settle({ status: 'error', code: 'SUPERSEDED' }),
-        'getBillingStatus'
-      )
+        'getBillingStatus',
+      ),
     ).resolves.toBeUndefined()
   })
 
   it('reports a failed read in the Sentry group of the legacy method it replaces', async () => {
     const error = await readOnRail(
       settle({ status: 'error', code: 'REQUEST_FAILED', httpStatus: 400 }),
-      'getBillingStatus'
+      'getBillingStatus',
     ).catch((caught: unknown) => caught)
 
     const event: ErrorEvent = { type: undefined }
@@ -40,10 +40,10 @@ describe('readOnRail', () => {
       'WorkspaceApiError',
       'getBillingStatus',
       '400',
-      'REQUEST_FAILED'
+      'REQUEST_FAILED',
     ])
     expect(reported?.tags).toMatchObject({
-      workspace_api_operation: 'getBillingStatus'
+      workspace_api_operation: 'getBillingStatus',
     })
   })
 })

@@ -1,7 +1,6 @@
-import type { Asset } from '@comfyorg/ingest-types'
-
-import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import type { Asset } from '@comfyorg/ingest-types'
+import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 
 interface JobOutputInsertionCase {
   asset: Asset
@@ -24,7 +23,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       tags: ['output'],
       can_modify: true,
       created_at: createdAt,
-      updated_at: createdAt
+      updated_at: createdAt,
     },
     job: createRouteMockJob({
       id: 'job-queue-image',
@@ -33,11 +32,11 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
         subfolder: '',
         type: 'output',
         nodeId: '1',
-        mediaType: 'images'
-      }
+        mediaType: 'images',
+      },
     }),
     mediaKind: 'image',
-    nodeType: 'LoadImage'
+    nodeType: 'LoadImage',
   },
   {
     asset: {
@@ -48,7 +47,7 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
       tags: ['output'],
       can_modify: true,
       created_at: createdAt,
-      updated_at: createdAt
+      updated_at: createdAt,
     },
     job: createRouteMockJob({
       id: 'job-queue-video',
@@ -57,18 +56,18 @@ export const jobOutputInsertionCases: readonly JobOutputInsertionCase[] = [
         subfolder: '',
         type: 'output',
         nodeId: '2',
-        mediaType: 'video'
-      }
+        mediaType: 'video',
+      },
     }),
     mediaKind: 'video',
-    nodeType: 'LoadVideo'
-  }
+    nodeType: 'LoadVideo',
+  },
 ]
 
 export const jobOutputInsertionAssets = jobOutputInsertionCases.map(
-  ({ asset }) => asset
+  ({ asset }) => asset,
 )
 
 export const jobOutputInsertionJobs = jobOutputInsertionCases.map(
-  ({ job }) => job
+  ({ job }) => job,
 )

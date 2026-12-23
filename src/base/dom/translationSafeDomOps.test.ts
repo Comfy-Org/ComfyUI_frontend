@@ -1,11 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/vue'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { nextTick, ref } from 'vue'
-
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 import { installTranslationSafeDomOps } from './translationSafeDomOps'
 
@@ -30,7 +29,7 @@ describe('translationSafeDomOps', () => {
   const nativeInsertBefore = Node.prototype.insertBefore
   const installedDescriptor = Object.getOwnPropertyDescriptor(
     Node.prototype,
-    installedSymbol
+    installedSymbol,
   )
 
   beforeAll(() => {
@@ -46,7 +45,7 @@ describe('translationSafeDomOps', () => {
       Object.defineProperty(
         Node.prototype,
         installedSymbol,
-        installedDescriptor
+        installedDescriptor,
       )
     } else {
       Reflect.deleteProperty(Node.prototype, installedSymbol)
@@ -74,17 +73,17 @@ describe('translationSafeDomOps', () => {
               </DialogContent>
             </DialogPortal>
           </Dialog>
-        `
+        `,
       },
       {
         global: {
           config: {
             errorHandler: (err) => {
               vueErrors.push(err)
-            }
-          }
-        }
-      }
+            },
+          },
+        },
+      },
     )
     const dialog = await screen.findByRole('dialog')
     translatePageLikeChrome(dialog)
