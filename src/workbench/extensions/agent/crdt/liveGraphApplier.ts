@@ -1668,20 +1668,28 @@ export class LiveGraphApplier {
   ): void {
     const live = rootGraph.subgraphs.get(definition.id)
     if (!live || !definition.nodes) return
-    this.recordInteriorMapping(
+    // The live interiors were just configured from this same node list, so
+    // its order is evidence here and nowhere else.
+    if (definition.nodes.length !== live.nodes.length) return
+    this.interiorIds.set(
       definition.id,
-      definition.nodes.map(toDocInterior),
-      live.nodes,
+      pairInteriors(definition.nodes.map(toDocInterior), live.nodes, {
+        trustOrder: true,
+      }),
     )
   }
 
   private recordInteriorMapping(
     definitionId: string,
-    docInteriors: readonly DocInterior[],
+    docTypes: ReadonlyMap<string, string | undefined>,
     liveNodes: readonly LGraphNode[],
+    doc: Y.Doc | undefined,
   ): void {
-    if (docInteriors.length !== liveNodes.length) return
-    this.interiorIds.set(definitionId, pairInteriors(docInteriors, liveNodes))
+    if (docTypes.size !== liveNodes.length) return
+    this.interiorIds.set(
+      definitionId,
+      pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes),
+    )
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -2234,14 +2242,11 @@ export class LiveGraphApplier {
     definitionId: string,
     liveId: string,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    doc: Y.Doc | undefined = this.frameDocs.at(-1),
   ): string | undefined {
     const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
     if (subgraph && docTypes && !this.interiorIds.has(definitionId)) {
-      this.recordInteriorMapping(
-        definitionId,
-        [...docTypes].map(([id, type]) => ({ id, type })),
-        subgraph.nodes,
-      )
+      this.recordInteriorMapping(definitionId, docTypes, subgraph.nodes, doc)
     }
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return liveId
@@ -2315,26 +2320,16 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
-      // An undo or autosave can leave stamped nodes on the canvas.
-      // Pair the complete set first when all typed counterparts exist.
-      const all = [...types].map(([id, type]) => ({ id, type }))
-      if (all.length === subgraph.nodes.length) {
-        const mapping = pairInteriors(all, subgraph.nodes)
-        if (
-          all.every(
-            ({ id, type }) =>
-              subgraph.getNodeById(mapping.get(id))?.type === type,
-          )
-        ) {
-          this.interiorIds.set(definitionId, mapping)
-          continue
-        }
-      }
-      const added = changes.interiorAdds?.get(definitionId)
-      const existing = [...types]
-        .filter(([id]) => !added?.has(id))
-        .map(([id, type]) => ({ id, type }))
-      this.recordInteriorMapping(definitionId, existing, subgraph.nodes)
+      // An undo or autosave can leave stamped nodes on the canvas, and a
+      // stale canvas can hold a node a peer has since replaced. Pair only
+      // on evidence; whatever stays unpaired is built by the add loop.
+      this.interiorIds.set(
+        definitionId,
+        pairInteriors(
+          readDocInteriors(doc, definitionId, types),
+          subgraph.nodes,
+        ),
+      )
     }
   }
 
@@ -2548,8 +2543,9 @@ export class LiveGraphApplier {
     if (!this.interiorIds.has(definitionId)) {
       this.recordInteriorMapping(
         definitionId,
-        [...docNodes.keys()].map((id) => ({ id, type: docTypes?.get(id) })),
+        new Map([...docNodes.keys()].map((id) => [id, docTypes?.get(id)])),
         subgraph.nodes,
+        this.frameDocs.at(-1),
       )
     }
     for (const [nodeId, names] of nodes) {
@@ -3567,31 +3563,137 @@ function changed(
 interface DocInterior {
   id: string
   type: string | undefined
+  /** Post-mint nodes carry an order stamp: restored seeds or new peers. */
+  stamped?: boolean
+  pos?: [number, number] | null
+  widgets?: Record<string, unknown> | readonly unknown[]
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
   return { id: String(node.id), type: node.type }
 }
 
+function readDocInteriors(
+  doc: Y.Doc | undefined,
+  definitionId: string,
+  docTypes: ReadonlyMap<string, string | undefined>,
+): DocInterior[] {
+  const records = doc && readSubgraphInteriorNodes(doc).get(definitionId)
+  const stamps = doc?.getMap<unknown>('__stamps')
+  return [...docTypes].map(([id, type]) => {
+    const record = records?.get(id)
+    return {
+      id,
+      type,
+      stamped:
+        stamps?.has(
+          JSON.stringify(['interior_node_order', definitionId, id]),
+        ) ?? false,
+      pos: record ? recordPosition(record) : undefined,
+      widgets: record ? recordWidgets(record) : undefined,
+    }
+  })
+}
+
+/**
+ * How many independent pieces of content evidence say live `node` is
+ * document interior `interior`: an equal position, and equal widget values.
+ */
+function interiorEvidence(interior: DocInterior, node: LGraphNode): number {
+  if (interior.type === undefined || interior.type !== node.type) return 0
+  let evidence = 0
+  const pos = interior.pos
+  if (
+    pos &&
+    Math.abs(pos[0] - node.pos[0]) < 0.5 &&
+    Math.abs(pos[1] - node.pos[1]) < 0.5
+  )
+    evidence += 1
+  if (widgetsMatch(interior.widgets, node)) evidence += 1
+  return evidence
+}
+
+function widgetsMatch(
+  widgets: DocInterior['widgets'],
+  node: LGraphNode,
+): boolean {
+  const live = node.widgets ?? []
+  if (Array.isArray(widgets)) {
+    return (
+      widgets.length > 0 &&
+      widgets.every((value, index) => isEqual(live[index]?.value, value))
+    )
+  }
+  const named = Object.entries(widgets ?? {})
+  return (
+    named.length > 0 &&
+    named.every(([name, value]) =>
+      isEqual(live.find((w) => w.name === name)?.value, value),
+    )
+  )
+}
+
+/**
+ * Pairs document interiors with live nodes on evidence, never on count and
+ * array position alone: an undo re-appends a node at the end of the live list,
+ * and a stale canvas can still hold a node a peer has replaced with another of
+ * the same type. A doc node pairs with the live node of the same id and type;
+ * else with the only live node its content identifies one-to-one (both
+ * position and widgets for a stamped node, which may be a new peer); else, if
+ * it is an unstamped seed, with the only unpaired live node of its type.
+ * Anything else stays unpaired. `trustOrder` is for live nodes configured from
+ * this exact list a moment ago, where order is evidence.
+ */
 function pairInteriors(
   docInteriors: readonly DocInterior[],
   liveNodes: readonly LGraphNode[],
+  { trustOrder = false }: { trustOrder?: boolean } = {},
 ): Map<string, NodeId> {
   const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
   const mapping = new Map<string, NodeId>()
-  const unpaired: string[] = []
-  for (const { id, type } of docInteriors) {
-    const live = liveById.get(id)
-    if (live && (type === undefined || live.type === type)) {
-      mapping.set(id, live.id)
+  let docs: DocInterior[] = []
+  for (const interior of docInteriors) {
+    const live = liveById.get(interior.id)
+    if (live && (interior.type === undefined || live.type === interior.type)) {
+      mapping.set(interior.id, live.id)
     } else {
-      unpaired.push(id)
+      docs.push(interior)
     }
   }
   const claimed = new Set(mapping.values())
-  const remaining = liveNodes.filter((node) => !claimed.has(node.id))
-  for (const [index, id] of unpaired.entries()) {
-    mapping.set(id, remaining[index].id)
+  let lives = liveNodes.filter((node) => !claimed.has(node.id))
+  const pair = (interior: DocInterior, node: LGraphNode) => {
+    mapping.set(interior.id, node.id)
+    docs = docs.filter((d) => d !== interior)
+    lives = lives.filter((l) => l !== node)
+  }
+  if (trustOrder) {
+    for (const [index, interior] of docs.entries()) {
+      const node = lives.at(index)
+      if (node) mapping.set(interior.id, node.id)
+    }
+    return mapping
+  }
+  const matches = (interior: DocInterior, node: LGraphNode) =>
+    interiorEvidence(interior, node) >= (interior.stamped ? 2 : 1)
+  for (let progress = true; progress;) {
+    progress = false
+    for (const interior of docs) {
+      const candidates = lives.filter((node) => matches(interior, node))
+      if (candidates.length !== 1) continue
+      const [node] = candidates
+      if (docs.filter((other) => matches(other, node)).length !== 1) continue
+      pair(interior, node)
+      progress = true
+      break
+    }
+  }
+  for (const interior of docs) {
+    if (interior.stamped || interior.type === undefined) continue
+    const sameType = (item: { type?: string }) => item.type === interior.type
+    const live = lives.filter(sameType)
+    if (live.length === 1 && docs.filter(sameType).length === 1)
+      pair(interior, live[0])
   }
   return mapping
 }

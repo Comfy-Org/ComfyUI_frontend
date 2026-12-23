@@ -214,6 +214,84 @@ describe('DocChangeCollector', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302166
+  it('records what a same-key definition replacement removes, nested too', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (
+      nodes: string[],
+      links: string[],
+      nested?: Y.Map<unknown>,
+    ) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map(nodes.map((id) => [id, docNode()]))],
+        ['links', new Y.Map(links.map((id) => [id, { id: Number(id) }]))],
+        ...(nested
+          ? [['definitions', new Y.Map([['subgraphs', nested]])] as const]
+          : []),
+      ])
+    definitions.set(
+      'outer',
+      definition(
+        ['1', '2'],
+        ['10', '11'],
+        new Y.Map([['inner', definition(['5', '6'], ['20'])]]),
+      ),
+    )
+    collector.take()
+    definitions.set(
+      'outer',
+      definition(
+        ['2', '3'],
+        ['11'],
+        new Y.Map([['inner', definition(['6'], [])]]),
+      ),
+    )
+    const changes = collector.take()
+    expect(changes.interiorDeletes).toEqual(
+      new Map([
+        ['outer', new Set(['1'])],
+        ['inner', new Set(['5'])],
+      ]),
+    )
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([
+        ['outer', new Set(['10'])],
+        ['inner', new Set(['20'])],
+      ]),
+    )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302185
+  it('collects nested definitions when their container is created or replaced', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const outer = new Y.Map<unknown>([['nodes', new Y.Map()]])
+    definitions.set('outer', outer)
+    collector.take()
+    const stamped = (id: string) => {
+      doc
+        .getMap('__stamps')
+        .set(JSON.stringify(['interior_node_order', id, 'peer']), [
+          1,
+          'a',
+          'op',
+        ])
+      return new Y.Map<unknown>([['nodes', new Y.Map([['peer', docNode()]])]])
+    }
+    outer.set(
+      'definitions',
+      new Y.Map([['subgraphs', new Y.Map([['a', stamped('a')]])]]),
+    )
+    let changes = collector.take()
+    expect(changes.interiorAdds?.get('a')).toEqual(new Set(['peer']))
+    expect([...(changes.interiorDefinitions ?? [])]).toContain('a')
+    const container = outer.get('definitions') as Y.Map<unknown>
+    container.set('subgraphs', new Y.Map([['b', stamped('b')]]))
+    changes = collector.take()
+    expect(changes.interiorAdds?.get('b')).toEqual(new Set(['peer']))
+  })
+
   it('records interior widget edits under their definition and node (FE-3468)', () => {
     const { doc, collector } = setup()
     doc.transact(() => {
