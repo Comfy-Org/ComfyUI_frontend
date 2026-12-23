@@ -1008,6 +1008,54 @@ export const useWorkflowService = () => {
       return Promise.resolve(true)
     }
 
+    const loadAndActivate = async (
+      navigationIntentId: number,
+    ): Promise<boolean> => {
+      const loadFromRemote = !workflow.isLoaded
+      const wasModified = workflow.isModified
+      if (loadFromRemote && !(await workflow.load())) {
+        reportError(new Error('Failed to load workflow'), {
+          surface: 'graph',
+          errorType: 'workflow_load_failure',
+        })
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        return fail('load_failed')
+      }
+      if (options.isCurrent?.() === false) {
+        if (loadFromRemote) discardSupersededLoad(workflow, wasModified)
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        return fail('superseded')
+      }
+
+      const reusesScans = !loadFromRemote && !options.force
+      const attempt = { skipped: false }
+      const loaded = await loadWorkflowState(
+        workflow,
+        { ...options, loadFromRemote, wasModified },
+        reusesScans,
+        navigationIntentId,
+        attempt,
+      )
+      if (loaded === false) {
+        useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
+        if (attempt.skipped) return failUnlessSuperseded('load_skipped')
+        if (options.isCurrent?.() === false) {
+          await restoreRetainedWorkflow(workflow)
+          return fail('superseded')
+        }
+        await restoreRetainedWorkflow(workflow)
+        return fail('load_failed')
+      }
+      dismissUnreadableWorkflowToast(workflow)
+      completeActivation(
+        workflow,
+        options.initiator,
+        reusesScans,
+        options.opening,
+      )
+      return true
+    }
+
     const navigationIntentId =
       options.navigationIntentId ??
       useSubgraphNavigationStore().beginWorkflowNavigation()
@@ -1034,49 +1082,7 @@ export const useWorkflowService = () => {
           return true
         }
 
-        const loadFromRemote = !workflow.isLoaded
-        const wasModified = workflow.isModified
-        if (loadFromRemote && !(await workflow.load())) {
-          reportError(new Error('Failed to load workflow'), {
-            surface: 'graph',
-            errorType: 'workflow_load_failure',
-          })
-          useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-          return fail('load_failed')
-        }
-        if (options.isCurrent?.() === false) {
-          if (loadFromRemote) discardSupersededLoad(workflow, wasModified)
-          useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-          return fail('superseded')
-        }
-
-        const reusesScans = !loadFromRemote && !options.force
-        const attempt = { skipped: false }
-        const loaded = await loadWorkflowState(
-          workflow,
-          { ...options, loadFromRemote, wasModified },
-          reusesScans,
-          navigationIntentId,
-          attempt,
-        )
-        if (loaded === false) {
-          useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-          if (attempt.skipped) return failUnlessSuperseded('load_skipped')
-          if (options.isCurrent?.() === false) {
-            await restoreRetainedWorkflow(workflow)
-            return fail('superseded')
-          }
-          await restoreRetainedWorkflow(workflow)
-          return fail('load_failed')
-        }
-        dismissUnreadableWorkflowToast(workflow)
-        completeActivation(
-          workflow,
-          options.initiator,
-          reusesScans,
-          options.opening,
-        )
-        return true
+        return await loadAndActivate(navigationIntentId)
       } catch (error) {
         useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
         if (error instanceof UnreadableWorkflowError) {
