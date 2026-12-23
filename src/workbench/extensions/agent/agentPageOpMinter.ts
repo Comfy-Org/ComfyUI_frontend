@@ -152,7 +152,7 @@ export function retainDocOpMinterForPage(
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
     boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
     onWorkflowEditsDropped: (workflowId: string) =>
-      session()?.noteUnboundLocalIntent(workflowId),
+      session()?.noteDroppedEdits(workflowId),
   })
   owner.minter = attached
   minters.set(transport, owner)

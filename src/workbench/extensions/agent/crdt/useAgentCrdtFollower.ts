@@ -711,6 +711,8 @@ export function useAgentCrdtFollower(
       follower.value?.enqueueHumanOperations(operations),
     noteUnboundLocalIntent: (target?: string) =>
       follower.value?.noteUnboundLocalIntent(target),
+    noteDroppedEdits: (target: string) =>
+      follower.value?.noteDroppedEdits(target),
     retrySubscription: () => follower.value?.retrySubscription(),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
@@ -1023,7 +1025,13 @@ function startAgentCrdtFollower(
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
-    if (workflowId !== null && outcome.state === 'acknowledged')
+    // A dropped edit is lost for good, so an unrelated acknowledgement must
+    // not hide its warning by restarting the threshold clock.
+    if (
+      workflowId !== null &&
+      outcome.state === 'acknowledged' &&
+      !workflowsWithUnsentIntent.has(workflowId)
+    )
       waitingEdits.acknowledged(workflowId)
     recordUnsynced()
   }
@@ -1540,6 +1548,7 @@ function startAgentCrdtFollower(
         : undefined
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
+    if (workflowsWithUnsentIntent.delete(detail.workflowId)) recordUnsynced()
     if (detail.workflowId !== subscribedWorkflowId.value) return
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
@@ -1551,7 +1560,6 @@ function startAgentCrdtFollower(
     if (heldSenders.has(detail.workflowId))
       heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
     workflowsWithUnsyncedOps.delete(detail.workflowId)
-    workflowsWithUnsentIntent.delete(detail.workflowId)
     recordUnsynced()
     events.onReset?.(detail.workflowId)
     connected.value = false
@@ -1901,6 +1909,10 @@ function startAgentCrdtFollower(
     },
     noteUnboundLocalIntent: (target = workflowId.value) => {
       if (target === null) return
+      workflowsWithUnsyncedOps.add(target)
+      recordUnsynced()
+    },
+    noteDroppedEdits: (target: string) => {
       workflowsWithUnsyncedOps.add(target)
       workflowsWithUnsentIntent.add(target)
       recordUnsynced()
