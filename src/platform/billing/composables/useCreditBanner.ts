@@ -30,7 +30,6 @@ import {
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { formatUsdCents } from '@/utils/numberUtil'
@@ -63,15 +62,15 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   const { subscription, subscriptionState, balance, isTeamPlan } = billing
 
   const autoTopUp = useAutoTopUpBannerKind()
-  const { skippedReload } = useAutoTopUpTaxFacts()
+  const { skippedReload, limitIncludesTax } = useAutoTopUpTaxFacts()
   const { href, open } = usePlatformBillingLink('/profile/billing', {
     target: 'auto_top_up',
     action: 'update_payment',
   })
-  const limitLink = usePlatformBillingLink(platformAutoTopUpPath('manage'), {
-    target: 'auto_top_up',
-    action: 'manage',
-  })
+  const limitLink = usePlatformBillingLink(
+    '/profile/billing?auto_top_up=manage',
+    { target: 'auto_top_up', action: 'manage' },
+  )
   const workspace = useWorkspaceIdentity()
 
   const kind = computed(() => {
@@ -260,10 +259,21 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     return {
       kind: 'autoTopUpSkipped',
       title: t(`${bs}.autoTopUpSkipped.overLimit.title`),
-      body: t(`${bs}.autoTopUpSkipped.overLimit.body`, {
-        attempted: formatUsdCents(locale.value, skipped.attempted_total_cents),
-        remaining: formatUsdCents(locale.value, skipped.remaining_limit_cents),
-      }),
+      body: t(
+        limitIncludesTax.value
+          ? `${bs}.autoTopUpSkipped.overLimit.bodyWithTax`
+          : `${bs}.autoTopUpSkipped.overLimit.body`,
+        {
+          attempted: formatUsdCents(
+            locale.value,
+            skipped.attempted_total_cents,
+          ),
+          remaining: formatUsdCents(
+            locale.value,
+            skipped.remaining_limit_cents,
+          ),
+        },
+      ),
       action: skipped.action ? 'changeMonthlyLimit' : null,
       href: limitLink.href.value ?? null,
     }
