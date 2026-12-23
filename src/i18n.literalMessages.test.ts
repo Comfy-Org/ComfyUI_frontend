@@ -9,8 +9,8 @@ type LiteralAtMessages = {
 const catalogs = Object.entries(
   import.meta.glob<LiteralAtMessages>('./locales/*/main.json', {
     eager: true,
-    import: 'default'
-  })
+    import: 'default',
+  }),
 ).map(([path, messages]) => ({ locale: path.split('/')[2], messages }))
 
 describe('literal at signs in locale messages', () => {
@@ -21,12 +21,12 @@ describe('literal at signs in locale messages', () => {
         legacy: false,
         locale,
         fallbackLocale: false,
-        messages: { [locale]: messages }
+        messages: { [locale]: messages },
       }).global
 
       expect(t('auth.errors.signupBlocked')).toContain('support@comfy.org')
       expect(t('comfyHubProfile.usernamePlaceholder')).toBe('@')
       expect(console.error).not.toHaveBeenCalled()
-    }
+    },
   )
 })

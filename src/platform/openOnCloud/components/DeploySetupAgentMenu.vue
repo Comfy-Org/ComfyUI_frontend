@@ -15,7 +15,7 @@
         v-if="
           pendingServerFact(
             'BE-26598',
-            flags.openOnCloudUseLocalAgentEnabled && localAgentEnabled
+            flags.openOnCloudUseLocalAgentEnabled && localAgentEnabled,
           )
         "
         :disabled="isOpeningAgent"
@@ -29,15 +29,16 @@
 </template>
 
 <script setup lang="ts">
-import { onScopeDispose } from 'vue'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { onScopeDispose } from 'vue'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useLocalAgentPanelPort } from '@/platform/openOnCloud/localAgentPanelPort'
 import DesktopAgentMarks from '@/platform/openOnCloud/components/DesktopAgentMarks.vue'
-import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useLocalAgentPanelPort } from '@/platform/openOnCloud/localAgentPanelPort'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 
 const emit = defineEmits<{ done: [] }>()
@@ -45,7 +46,7 @@ const { flags } = useFeatureFlags()
 const {
   enabled: localAgentEnabled,
   isOpening: isOpeningAgent,
-  open: openLocalAgent
+  open: openLocalAgent,
 } = useLocalAgentPanelPort()
 
 const { prepareBrief, copyBrief, openBriefIn } = useRunOnCloudHandoff()
@@ -63,7 +64,7 @@ async function useLocalAgent() {
 function track(buttonId: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: buttonId,
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
   })
 }
 
@@ -74,7 +75,7 @@ function pickLocalAgent() {
 
 const AGENT_APP_BUTTON_IDS: Record<AgentApp, string> = {
   claude: 'run_on_cloud_open_in_claude_clicked',
-  codex: 'run_on_cloud_open_in_codex_clicked'
+  codex: 'run_on_cloud_open_in_codex_clicked',
 }
 
 function pickAgentApp(app: AgentApp) {

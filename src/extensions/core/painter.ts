@@ -18,5 +18,5 @@ export const painterExtension: ComfyExtension = {
         widget.hidden = true
       }
     }
-  }
+  },
 }

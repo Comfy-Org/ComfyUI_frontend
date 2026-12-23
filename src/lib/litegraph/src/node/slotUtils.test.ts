@@ -1,9 +1,9 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import { describe, expect, it } from 'vitest'
 
-import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import type { IWidget } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 
 import { outputAsSerializable } from './slotUtils'
 
@@ -35,7 +35,7 @@ describe('outputAsSerializable', () => {
     const serialized = outputAsSerializable(source.outputs[0], source, 0)
 
     expect(serialized.links).toEqual(
-      [...serialized.links!].sort((a, b) => a - b)
+      [...serialized.links!].sort((a, b) => a - b),
     )
     expect(serialized.links).toEqual([2, 10])
   })
@@ -61,7 +61,7 @@ describe('outputAsSerializable', () => {
     const { source } = createConnectedGraph([])
     const output = {
       ...source.outputs[0],
-      links: [toLinkId(404)]
+      links: [toLinkId(404)],
     } as OutputSlotParam
     source.outputs[0] = output
 
@@ -105,7 +105,7 @@ describe('outputAsSerializable', () => {
     const output = {
       name: 'out',
       type: 'number',
-      links: [toLinkId(404)]
+      links: [toLinkId(404)],
     } as OutputSlotParam
     node.outputs = [output]
 

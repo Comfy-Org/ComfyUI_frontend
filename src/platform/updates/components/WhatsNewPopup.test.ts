@@ -1,23 +1,24 @@
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 beforeEach(() => {
   Object.assign(useReleaseStore(), {
-    recentRelease: null as ReleaseNote | null
+    recentRelease: null as ReleaseNote | null,
   })
   Object.assign(useReleaseStore(), { shouldShowPopup: false })
-  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockResolvedValue(undefined)
+  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockReturnValue(undefined)
   vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   Object.assign(useReleaseStore(), { releases: [] as ReleaseNote[] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)
 })
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import Button from '@comfyorg/design-system/button/Button'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
+
 import WhatsNewPopup from './WhatsNewPopup.vue'
 
 vi.hoisted(() => {
@@ -33,36 +34,36 @@ const mockTranslations: Record<string, string> = {
   'g.close': 'Close',
   'whatsNewPopup.later': 'Later',
   'whatsNewPopup.learnMore': 'Learn More',
-  'whatsNewPopup.noReleaseNotes': 'No release notes available'
+  'whatsNewPopup.noReleaseNotes': 'No release notes available',
 }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 vi.mock<unknown>(import('@/i18n'), () => ({
   i18n: {
     global: {
       locale: {
-        value: 'en'
-      }
-    }
+        value: 'en',
+      },
+    },
   },
   t: (key: string, params?: Record<string, string>) => {
     return params
       ? `${mockTranslations[key] || key}:${JSON.stringify(params)}`
       : mockTranslations[key] || key
   },
-  d: (date: Date) => date.toLocaleDateString()
+  d: (date: Date) => date.toLocaleDateString(),
 }))
 
 vi.mock(import('@/utils/formatUtil'), () => ({
-  formatVersionAnchor: vi.fn((version: string) => version.replace(/\./g, ''))
+  formatVersionAnchor: vi.fn((version: string) => version.replace(/\./g, '')),
 }))
 
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
-  renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`)
+  renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -70,7 +71,7 @@ vi.mock(import('@/scripts/app'))
 const delivery = vi.hoisted(() => ({
   confirmShown: vi.fn(),
   dismiss: vi.fn(),
-  stop: vi.fn()
+  stop: vi.fn(),
 }))
 
 vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
@@ -79,8 +80,8 @@ vi.mock(import('@/platform/messaging/whatsNewDelivery'), async () => {
     defaultWhatsNewDeliveryDeps: vi.fn(),
     gateWhatsNewDelivery: vi.fn((wanted) => ({
       ...delivery,
-      allowed: computed(() => toValue(wanted))
-    }))
+      allowed: computed(() => toValue(wanted)),
+    })),
   }
 })
 
@@ -94,10 +95,10 @@ describe('WhatsNewPopup', () => {
         components: { Button },
         stubs: {
           'i-lucide-x': true,
-          'i-lucide-external-link': true
-        }
+          'i-lucide-external-link': true,
+        },
       },
-      props
+      props,
     })
   }
 
@@ -126,8 +127,8 @@ describe('WhatsNewPopup', () => {
         version: '1.2.3',
         content: '# Test Release',
         published_at: '2023-12-01T00:00:00Z',
-        attention: 'high'
-      } satisfies ReleaseNote
+        attention: 'high',
+      } satisfies ReleaseNote,
     })
 
     const { rerender } = renderComponent({ isVisible: false })
@@ -137,7 +138,7 @@ describe('WhatsNewPopup', () => {
     await rerender({ isVisible: true })
     expect(screen.getByText(/Test Release/)).toBeInTheDocument()
     expect(
-      useReleaseStore().reportSurfaceShown
+      useReleaseStore().reportSurfaceShown,
     ).toHaveBeenCalledExactlyOnceWith('whats_new_popup', '1.2.3')
   })
 
@@ -146,8 +147,8 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const user = userEvent.setup()
@@ -164,8 +165,8 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
     delivery.confirmShown.mockClear()
 
@@ -181,15 +182,15 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     renderComponent()
 
     const learnMoreLink = screen.getByRole('link')
     expect(learnMoreLink.getAttribute('href')).toContain(
-      'docs.comfy.org/changelog'
+      'docs.comfy.org/changelog',
     )
   })
 
@@ -198,8 +199,8 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: ''
-      } as ReleaseNote
+        content: '',
+      } as ReleaseNote,
     })
 
     const { container } = renderComponent()
@@ -213,8 +214,8 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+      } as ReleaseNote,
     })
 
     const onDismissed = vi.fn()
@@ -246,10 +247,10 @@ describe('WhatsNewPopup', () => {
 
   it('processes markdown content correctly', async () => {
     const mockMarkdownRendererModule = (await vi.importMock(
-      '@/utils/markdownRendererUtil'
+      '@/utils/markdownRendererUtil',
     )) as { renderMarkdownToHtml: ReturnType<typeof vi.fn> }
     const mockMarkdownRenderer = vi.mocked(
-      mockMarkdownRendererModule.renderMarkdownToHtml
+      mockMarkdownRendererModule.renderMarkdownToHtml,
     )
     mockMarkdownRenderer.mockReturnValue('<h1>Processed Content</h1>')
 
@@ -257,14 +258,14 @@ describe('WhatsNewPopup', () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
         version: '1.2.3',
-        content: '# Original Title\n\nContent'
-      } as ReleaseNote
+        content: '# Original Title\n\nContent',
+      } as ReleaseNote,
     })
 
     renderComponent()
 
     expect(mockMarkdownRenderer).toHaveBeenCalledWith(
-      '# Original Title\n\nContent'
+      '# Original Title\n\nContent',
     )
   })
 })

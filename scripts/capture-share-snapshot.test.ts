@@ -11,7 +11,7 @@ import {
   removeSnapshots,
   shadowCss,
   stripActiveContent,
-  uploadSnapshots
+  uploadSnapshots,
 } from './capture-share-snapshot'
 import type { BucketAccess } from './capture-share-snapshot'
 
@@ -30,7 +30,7 @@ function captured(overrides: Partial<CapturedDocument> = {}): CapturedDocument {
     viewport: [1600, 900],
     background: '#222',
     shots: [],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -40,11 +40,11 @@ describe('shadowCss', () => {
     { css: 'html{color:red}', want: '.snap-html{color:red}' },
     {
       css: 'html.dark-theme body{margin:0}',
-      want: '.snap-html.dark-theme .snap-body{margin:0}'
+      want: '.snap-html.dark-theme .snap-body{margin:0}',
     },
     { css: 'body>div{color:red}', want: '.snap-body>div{color:red}' },
     { css: '.html-view{color:red}', want: '.html-view{color:red}' },
-    { css: '.tbody{color:red}', want: '.tbody{color:red}' }
+    { css: '.tbody{color:red}', want: '.tbody{color:red}' },
   ])('rewrites $css for the shadow root', ({ css, want }) => {
     expect(shadowCss(css)).toBe(want)
   })
@@ -55,11 +55,11 @@ describe('buildSnapshotHtml', () => {
     const html = buildSnapshotHtml(captured())
 
     expect(html).toContain(
-      'data-share-snapshot="{&quot;view&quot;:{&quot;offset&quot;:[10,20],&quot;scale&quot;:0.55},&quot;viewport&quot;:[1600,900],&quot;background&quot;:&quot;#222&quot;}"'
+      'data-share-snapshot="{&quot;view&quot;:{&quot;offset&quot;:[10,20],&quot;scale&quot;:0.55},&quot;viewport&quot;:[1600,900],&quot;background&quot;:&quot;#222&quot;}"',
     )
     expect(html).toContain('<div class="snap-html dark-theme"')
     expect(html).toContain(
-      '<div class="snap-body antialiased" style=""><main>graph</main></div></div>'
+      '<div class="snap-body antialiased" style=""><main>graph</main></div></div>',
     )
   })
 
@@ -68,8 +68,8 @@ describe('buildSnapshotHtml', () => {
       captured({
         css: '.a::after{content:"</style><script>"}',
         documentCss: '@font-face{src:url("</style>")}',
-        htmlStyle: 'font-family:"Inter"'
-      })
+        htmlStyle: 'font-family:"Inter"',
+      }),
     )
 
     expect(html.match(/<\/style>/g)).toHaveLength(2)
@@ -82,8 +82,8 @@ describe('buildSnapshotHtml', () => {
       captured({
         css: '.h-screen{height:100vh}',
         bodyStyle: 'min-height:100dvh',
-        html: '<div style="width: 95vw">dialog</div>'
-      })
+        html: '<div style="width: 95vw">dialog</div>',
+      }),
     )
 
     expect(html).toContain('.h-screen{height:900px}')
@@ -98,24 +98,24 @@ describe('pinViewportUnits', () => {
     { css: 'width: 95vw', want: 'width: 370.5px' },
     {
       css: 'max-height:calc(100dvh - 3rem)',
-      want: 'max-height:calc(844px - 3rem)'
+      want: 'max-height:calc(844px - 3rem)',
     },
     { css: 'top:-50svh', want: 'top:-422px' },
     { css: 'width:min(30vw,10vmax)', want: 'width:min(117px,84.4px)' },
     { css: 'font-size:2vmin', want: 'font-size:7.8px' },
     {
       css: '.max-h-\\[60vh\\]{color:red}',
-      want: '.max-h-\\[60vh\\]{color:red}'
+      want: '.max-h-\\[60vh\\]{color:red}',
     },
     {
       css: '.h-\\[calc\\(100dvh\\)\\]{color:red}',
-      want: '.h-\\[calc\\(100dvh\\)\\]{color:red}'
+      want: '.h-\\[calc\\(100dvh\\)\\]{color:red}',
     },
     {
       css: 'background:url(data:image/png;base64,AA,7vh)',
-      want: 'background:url(data:image/png;base64,AA,7vh)'
+      want: 'background:url(data:image/png;base64,AA,7vh)',
     },
-    { css: 'width:100px', want: 'width:100px' }
+    { css: 'width:100px', want: 'width:100px' },
   ])('pins $css to the saved window', ({ css, want }) => {
     expect(pinViewportUnits(css, [390, 844])).toBe(want)
   })
@@ -130,7 +130,7 @@ describe('hideOverlays', () => {
       '<div id="header" style="position:sticky;top:0">Run</div>',
       '<div id="dialog" style="position:fixed;inset:0">',
       '<img id="dialog-picture" data-share-snapshot-shot-source="1"></div>',
-      '<img id="pinned-picture" style="position:fixed;top:0" data-share-snapshot-shot-source="2">'
+      '<img id="pinned-picture" style="position:fixed;top:0" data-share-snapshot-shot-source="2">',
     ].join('')
     onTestFinished(() => {
       document.body.innerHTML = ''
@@ -171,8 +171,8 @@ describe('removalCommand', () => {
         '--share',
         'abcdef123456',
         '--remove',
-        'gs://example-bucket'
-      ])
+        'gs://example-bucket',
+      ]),
     ).toEqual({ shareId: 'abcdef123456', bucket: 'gs://example-bucket' })
   })
 
@@ -184,14 +184,14 @@ describe('removalCommand', () => {
         '--base-url',
         'https://cloud.example.com',
         '--out',
-        'out'
-      ])
+        'out',
+      ]),
     ).toBeUndefined()
   })
 
   it('refuses a share id that could reach another folder', () => {
     expect(
-      refusalOf(['--share', '../abcdef', '--remove', 'gs://example-bucket'])
+      refusalOf(['--share', '../abcdef', '--remove', 'gs://example-bucket']),
     ).toContain('--share must be a share id')
   })
 
@@ -205,15 +205,15 @@ describe('removalCommand', () => {
           '--remove',
           'gs://example-bucket',
           flag,
-          flag === '--base-url' ? 'https://cloud.example.com' : 'x'
-        ])
+          flag === '--base-url' ? 'https://cloud.example.com' : 'x',
+        ]),
       ).toContain(`--remove cannot be used with ${flag}`)
-    }
+    },
   )
 
   it('refuses a bucket that is not a gs:// bucket', () => {
     expect(
-      refusalOf(['--share', 'abcdef123456', '--remove', 'example-bucket/x'])
+      refusalOf(['--share', 'abcdef123456', '--remove', 'example-bucket/x']),
     ).toContain('--remove must be a bucket')
   })
 })
@@ -224,14 +224,14 @@ describe('isSharedGraph', () => {
     workflow_json: {
       nodes: [
         { id: 3, type: 'KSampler' },
-        { id: 9, type: 'SaveImage' }
-      ]
-    }
+        { id: 9, type: 'SaveImage' },
+      ],
+    },
   }
 
   const loaded = (nodes: unknown, graphLoaded = true) => ({
     graphLoaded,
-    nodes
+    nodes,
   })
 
   it("accepts the share's own graph, in any order", () => {
@@ -240,9 +240,9 @@ describe('isSharedGraph', () => {
         shared,
         loaded([
           { id: 9, type: 'SaveImage' },
-          { id: 3, type: 'KSampler' }
-        ])
-      )
+          { id: 3, type: 'KSampler' },
+        ]),
+      ),
     ).toBe(true)
   })
 
@@ -253,9 +253,9 @@ describe('isSharedGraph', () => {
         loaded([
           { id: 3, type: 'KSampler' },
           { id: 4, type: 'CheckpointLoaderSimple' },
-          { id: 9, type: 'SaveImage' }
-        ])
-      )
+          { id: 9, type: 'SaveImage' },
+        ]),
+      ),
     ).toBe(false)
   })
 
@@ -265,9 +265,9 @@ describe('isSharedGraph', () => {
         shared,
         loaded([
           { id: 3, type: 'KSampler' },
-          { id: 9, type: 'PreviewImage' }
-        ])
-      )
+          { id: 9, type: 'PreviewImage' },
+        ]),
+      ),
     ).toBe(false)
   })
 
@@ -278,18 +278,18 @@ describe('isSharedGraph', () => {
         loaded(
           [
             { id: 3, type: 'KSampler' },
-            { id: 9, type: 'SaveImage' }
+            { id: 9, type: 'SaveImage' },
           ],
-          false
-        )
-      )
+          false,
+        ),
+      ),
     ).toBe(false)
   })
 
   it.for([
     { case: 'no share read', read: undefined },
     { case: 'a share read with no workflow', read: { share_id: 'x' } },
-    { case: 'a share with no nodes', read: { workflow_json: { nodes: [] } } }
+    { case: 'a share with no nodes', read: { workflow_json: { nodes: [] } } },
   ])('refuses $case', ({ read }) => {
     expect(isSharedGraph(read, loaded([]))).toBe(false)
   })
@@ -302,7 +302,7 @@ describe('captureOptions', () => {
     '--base-url',
     'http://127.0.0.1:5173',
     '--out',
-    'out'
+    'out',
   ]
 
   function refusalOf(argv: string[]): string {
@@ -320,7 +320,7 @@ describe('captureOptions', () => {
     expect(captureOptions(capture)).toMatchObject({
       shareId: 'abcdef123456',
       baseUrl: new URL('http://127.0.0.1:5173'),
-      profile: undefined
+      profile: undefined,
     })
   })
 
@@ -332,14 +332,14 @@ describe('captureOptions', () => {
         '--base-url',
         'file:///tmp/preview.html',
         '--out',
-        'out'
-      ])
+        'out',
+      ]),
     ).toContain('--base-url must be an http or https URL')
   })
 
   it('refuses an empty profile instead of starting without it', () => {
     expect(refusalOf([...capture, '--profile='])).toContain(
-      '--profile must be a folder'
+      '--profile must be a folder',
     )
   })
 })
@@ -352,7 +352,7 @@ describe('the bucket', () => {
       fetch: (input, init) => {
         calls.push({ url: String(input), init })
         return Promise.resolve(new Response(null, { status }))
-      }
+      },
     }
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     return { access, calls }
@@ -366,28 +366,28 @@ describe('the bucket', () => {
       'abcdef123456',
       [
         { variant: 'desktop', html: '<div>desktop</div>' },
-        { variant: 'phone', html: '<div>phone</div>' }
+        { variant: 'phone', html: '<div>phone</div>' },
       ],
-      access
+      access,
     )
 
     expect(
-      calls.map(({ url, init }) => [init?.method, url, init?.body])
+      calls.map(({ url, init }) => [init?.method, url, init?.body]),
     ).toEqual([
       [
         'POST',
         'https://storage.googleapis.com/upload/storage/v1/b/example-bucket/o?uploadType=media&name=snapshots%2Fabcdef123456%2Fdesktop.html',
-        '<div>desktop</div>'
+        '<div>desktop</div>',
       ],
       [
         'POST',
         'https://storage.googleapis.com/upload/storage/v1/b/example-bucket/o?uploadType=media&name=snapshots%2Fabcdef123456%2Fphone.html',
-        '<div>phone</div>'
-      ]
+        '<div>phone</div>',
+      ],
     ])
     expect(calls[0].init?.headers).toMatchObject({
       'Content-Type': 'text/html; charset=utf-8',
-      Authorization: 'Bearer token'
+      Authorization: 'Bearer token',
     })
   })
 
@@ -396,18 +396,18 @@ describe('the bucket', () => {
 
     await removeSnapshots(
       { shareId: 'abcdef123456', bucket: 'gs://example-bucket' },
-      access
+      access,
     )
 
     expect(calls.map(({ url, init }) => [init?.method, url])).toEqual([
       [
         'DELETE',
-        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fdesktop.html'
+        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fdesktop.html',
       ],
       [
         'DELETE',
-        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fphone.html'
-      ]
+        'https://storage.googleapis.com/storage/v1/b/example-bucket/o/snapshots%2Fabcdef123456%2Fphone.html',
+      ],
     ])
   })
 
@@ -417,8 +417,8 @@ describe('the bucket', () => {
     await expect(
       removeSnapshots(
         { shareId: 'abcdef123456', bucket: 'gs://example-bucket' },
-        access
-      )
+        access,
+      ),
     ).resolves.toBeUndefined()
   })
 
@@ -431,10 +431,10 @@ describe('the bucket', () => {
         'abcdef123456',
         [
           { variant: 'desktop', html: 'a' },
-          { variant: 'phone', html: 'b' }
+          { variant: 'phone', html: 'b' },
         ],
-        access
-      )
+        access,
+      ),
     ).rejects.toThrow('uploading desktop.html failed: HTTP 403')
     expect(calls).toHaveLength(1)
   })
@@ -448,7 +448,7 @@ describe('stripActiveContent', () => {
       '<a href=" java\tscript:alert(1)">bad</a>',
       '<a href="https://www.comfy.org/">good</a>',
       '<button onclick="alert(1)" ONMOUSEOVER="alert(2)">Run</button>',
-      '<svg><a href="JavaScript:alert(1)"><text>x</text></a></svg>'
+      '<svg><a href="JavaScript:alert(1)"><text>x</text></a></svg>',
     ].join('')
 
     stripActiveContent(root)

@@ -8,18 +8,18 @@ interface ImageLayerFilenames {
 const paintedMaskedImagePrefix = 'clipspace-painted-masked-'
 
 export function imageLayerFilenamesByTimestamp(
-  timestamp: number
+  timestamp: number,
 ): ImageLayerFilenames {
   return {
     maskedImage: `clipspace-mask-${timestamp}.png`,
     paint: `clipspace-paint-${timestamp}.png`,
     paintedImage: `clipspace-painted-${timestamp}.png`,
-    paintedMaskedImage: `${paintedMaskedImagePrefix}${timestamp}.png`
+    paintedMaskedImage: `${paintedMaskedImagePrefix}${timestamp}.png`,
   }
 }
 
 export function imageLayerFilenamesIfApplicable(
-  inputImageFilename: string
+  inputImageFilename: string,
 ): ImageLayerFilenames | undefined {
   if (!inputImageFilename.startsWith(paintedMaskedImagePrefix)) return undefined
   const suffix = inputImageFilename.slice(paintedMaskedImagePrefix.length)

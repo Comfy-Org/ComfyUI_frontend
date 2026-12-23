@@ -14,26 +14,28 @@ it('delivers every malformed option to its own sink without app dedupe or caps',
       {
         options: [
           { key: 'good', inputs: { required: { image: ['IMAGE', {}] } } },
-          ...Array.from({ length: 11 }, (_, index) => ({ key: `bad-${index}` }))
-        ]
-      }
+          ...Array.from({ length: 11 }, (_, index) => ({
+            key: `bad-${index}`,
+          })),
+        ],
+      },
     ],
-    { name: 'choices' }
+    { name: 'choices' },
   )
 
   expect(interpreter.dynamicComboOptionKeys(spec)).toEqual(['good'])
   expect(interpreter.dynamicComboOptionTypes(spec)).toEqual([
-    { key: 'good', types: ['IMAGE'] }
+    { key: 'good', types: ['IMAGE'] },
   ])
   expect(sink).toHaveBeenCalledTimes(22)
   expect(sink.mock.calls.map(([, , index]) => index)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
   ])
   expect(otherSink).not.toHaveBeenCalled()
 
   expect(otherInterpreter.inputSpecTree(spec).map(({ name }) => name)).toEqual([
     'choices',
-    'image'
+    'image',
   ])
   expect(otherSink).toHaveBeenCalledTimes(11)
   expect(sink).toHaveBeenCalledTimes(22)

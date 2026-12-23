@@ -1,7 +1,7 @@
 import type {
   Bounds,
   Point2D,
-  RectEdges
+  RectEdges,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 function overlaps(a: Bounds, b: Bounds): boolean {
@@ -38,7 +38,7 @@ function coverageCounts(size: number) {
     delta: number,
     node = 1,
     low = 0,
-    high = size
+    high = size,
   ): void {
     if (to <= low || high <= from) return
     if (from <= low && high <= to) {
@@ -58,7 +58,7 @@ function coverageCounts(size: number) {
     node = 1,
     low = 0,
     high = size,
-    addedAbove = 0
+    addedAbove = 0,
   ): number {
     const reachesPastOrigin = step > 0 ? high > origin : low <= origin
     if (!reachesPastOrigin || least[node] + addedAbove > 0) return -1
@@ -74,7 +74,7 @@ function coverageCounts(size: number) {
         lower,
         low,
         middle,
-        addedHere
+        addedHere,
       )
       return found >= 0
         ? found
@@ -91,13 +91,13 @@ function coverageCounts(size: number) {
 
 function nearestClearRowPerColumn(
   blocked: readonly RectEdges[],
-  columns: readonly number[]
+  columns: readonly number[],
 ): Point2D[] {
   const blocking = blocked.filter(
-    ({ left, right, top, bottom }) => left < right && top < bottom
+    ({ left, right, top, bottom }) => left < right && top < bottom,
   )
   const rows = [
-    ...new Set([0, ...blocking.flatMap(({ top, bottom }) => [top, bottom])])
+    ...new Set([0, ...blocking.flatMap(({ top, bottom }) => [top, bottom])]),
   ].sort(ascending)
   const origin = firstIndexAtLeast(rows, 0)
   const coverage = coverageCounts(rows.length)
@@ -105,7 +105,7 @@ function nearestClearRowPerColumn(
     coverage.add(
       firstIndexAtLeast(rows, top) + 1,
       firstIndexAtLeast(rows, bottom),
-      delta
+      delta,
     )
   const entering = [...blocking].sort((a, b) => a.left - b.left)
   const leaving = [...blocking].sort((a, b) => a.right - b.right)
@@ -126,13 +126,13 @@ function nearestClearRowPerColumn(
 function blockedOffsets(
   area: Bounds,
   obstacle: Bounds,
-  gutter: number
+  gutter: number,
 ): RectEdges {
   return {
     left: obstacle.x - gutter - (area.x + area.width),
     right: obstacle.x + obstacle.width + gutter - area.x,
     top: obstacle.y - gutter - (area.y + area.height),
-    bottom: obstacle.y + obstacle.height + gutter - area.y
+    bottom: obstacle.y + obstacle.height + gutter - area.y,
   }
 }
 
@@ -147,20 +147,20 @@ function nearestFirstThenRightward(a: number, b: number): number {
 export function nearestClearOffset(
   areas: readonly Bounds[],
   obstacles: readonly Bounds[],
-  gutter: number
+  gutter: number,
 ): Point2D {
   const isOverlapped = (area: Bounds) =>
     obstacles.some((obstacle) => overlaps(area, obstacle))
   if (!areas.some(isOverlapped)) return { x: 0, y: 0 }
 
   const blocked = areas.flatMap((area) =>
-    obstacles.map((obstacle) => blockedOffsets(area, obstacle, gutter))
+    obstacles.map((obstacle) => blockedOffsets(area, obstacle, gutter)),
   )
   const columns = [
-    ...new Set([0, ...blocked.flatMap(({ left, right }) => [left, right])])
+    ...new Set([0, ...blocked.flatMap(({ left, right }) => [left, right])]),
   ]
   const candidates = nearestClearRowPerColumn(blocked, columns).sort((a, b) =>
-    nearestFirstThenRightward(a.x, b.x)
+    nearestFirstThenRightward(a.x, b.x),
   )
 
   let nearest = { x: 0, y: 0, squaredDistance: Infinity }

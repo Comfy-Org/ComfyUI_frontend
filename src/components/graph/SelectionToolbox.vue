@@ -122,7 +122,7 @@
                 class="hover:bg-secondary"
                 @click="
                   commandStore.execute(
-                    'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+                    'Comfy.Canvas.ToggleSelectedNodes.Bypass',
                   )
                 "
               />
@@ -145,7 +145,7 @@
                 :label="
                   st(
                     `commands.${normalizeI18nKey(command.id)}.label`,
-                    command.label ?? ''
+                    command.label ?? '',
                   )
                 "
                 :icon="command.icon"
@@ -171,57 +171,56 @@
 </template>
 
 <script setup lang="ts">
+import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, watch } from 'vue'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
 import AskAgentComposer from '@/components/graph/selectionToolbox/AskAgentComposer.vue'
-import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
 import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
 import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
+import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
-import { useFrameNodes } from '@/composables/graph/useFrameNodes'
-import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
-import { useSelectionState } from '@/composables/graph/useSelectionState'
-import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
-import { st } from '@/i18n'
-import { isCloud } from '@/platform/distribution/types'
 import {
   getSlotLinkOptions,
-  reportNameTakeover
+  reportNameTakeover,
 } from '@/composables/graph/slotLinkMenu'
-import {
-  areSelectedLinksHidden,
-  getSelectedLinkIds,
-  getSelectedSocket
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { useFrameNodes } from '@/composables/graph/useFrameNodes'
+import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import {
   closeNameField,
   nameFieldValue,
-  submitNameField
+  submitNameField,
 } from '@/core/graph/namedOutputs/nameField'
-import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { st } from '@/i18n'
+import {
+  areSelectedLinksHidden,
+  getSelectedLinkIds,
+  getSelectedSocket,
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import { isCloud } from '@/platform/distribution/types'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
 const commandStore = useCommandStore()
 const { can } = useProjectPermissions()
@@ -252,9 +251,9 @@ const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
         (item) =>
           extensionService
             .invokeExtensions('getSelectionToolboxCommands', item)
-            .flat() as string[]
+            .flat() as string[],
       )
-      .flat()
+      .flat(),
   )
   return Array.from(commandIds)
     .map((commandId) => commandStore.getCommand(commandId))
@@ -272,7 +271,7 @@ const {
   hasAny3DNodeSelected,
   hasOutputNodesSelected,
   canOpenNodeInfo,
-  openNodeInfo
+  openNodeInfo,
 } = useSelectionState()
 
 const showBypass = computed(
@@ -280,14 +279,14 @@ const showBypass = computed(
     isSingleNode.value ||
     isSingleSubgraph.value ||
     hasMultipleSelection.value ||
-    hasGroupedNodesSelection.value
+    hasGroupedNodesSelection.value,
 )
 const hasAnyNodeSelected = computed(() =>
-  selectedItems.value.some(isLGraphNode)
+  selectedItems.value.some(isLGraphNode),
 )
 // Cloud only for now: the local agent ships it after its own release check.
 const canAskAgent = computed(
-  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
+  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value,
 )
 
 watch(
@@ -296,31 +295,31 @@ watch(
       .map((item) =>
         isLGraphNode(item)
           ? `N:${workflowStore.nodeToNodeLocatorId(item)}`
-          : `O:${String(item.id ?? '')}`
+          : `O:${String(item.id ?? '')}`,
       )
       .join(','),
   () => {
     agentComposerOpen.value = false
-  }
+  },
 )
 
 function openAgentComposer(): void {
   agentComposerFromWidth.value =
     toolboxRef.value?.querySelector<HTMLElement>(
-      '.selection-toolbox'
+      '.selection-toolbox',
     )?.clientWidth
   agentComposerOpen.value = true
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'selection_toolbox_ask_agent_opened',
-    element_group: 'selection_toolbox'
+    element_group: 'selection_toolbox',
   })
 }
 const hasLinkSelection = computed(
-  () => !hasAnySelection.value && linkSelectionStore.selection !== null
+  () => !hasAnySelection.value && linkSelectionStore.selection !== null,
 )
 
 const isDeletable = computed(() =>
-  selectedItems.value.some((item) => item.removable !== false)
+  selectedItems.value.some((item) => item.removable !== false),
 )
 
 const hasSelectedLinks = computed(() => {
@@ -371,7 +370,7 @@ const slotLinkOptions = computed(() => {
     linkSelectionStore.selection && graph && getSelectedSocket(graph)
   if (!canvas || !graph || !socket) return []
   return getSlotLinkOptions(canvas, graph, socket, {
-    goTo: goToSocketLinkDestination
+    goTo: goToSocketLinkDestination,
   })
 })
 
@@ -386,7 +385,7 @@ function onInfoClick() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'selection_toolbox_node_info_opened',
-    element_group: 'selection_toolbox'
+    element_group: 'selection_toolbox',
   })
 }
 </script>

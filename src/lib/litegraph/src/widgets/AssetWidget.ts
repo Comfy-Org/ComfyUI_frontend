@@ -1,5 +1,4 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
 import type { IAssetWidget } from '@comfyorg/graph-model/widgets'
 
 import { BaseWidget, extensionValue } from './BaseWidget'
@@ -37,7 +36,7 @@ export class AssetWidget
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     const { width, showText = true } = options
     // Store original context attributes

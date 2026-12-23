@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
 import {
   EARLIER_PROMPT,
   EARLIER_REPLY,
   PROMPT,
   acknowledgementIssue,
-  htmlSendAcknowledgementTest as test
+  htmlSendAcknowledgementTest as test,
 } from '@e2e/fixtures/agentHtmlSendAcknowledgementFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Cloud Agent send with an unreadable HTML acknowledgement',
@@ -19,9 +18,9 @@ test.describe(
         await acknowledgement.sendAndExpectUncertainty()
         await acknowledgement.reopenAndExpectOneEdit([PROMPT])
         await expect(
-          acknowledgement.agent.agentPanel.pendingSendError
+          acknowledgement.agent.agentPanel.pendingSendError,
         ).toHaveCount(0)
-      }
+      },
     )
 
     test.describe('existing chat', () => {
@@ -36,15 +35,15 @@ test.describe(
           await agent.hostSocket.waitForSubscribe()
           agent.finishTurn(EARLIER_REPLY)
           await expect(
-            agent.panel.getByText(EARLIER_REPLY, { exact: true })
+            agent.panel.getByText(EARLIER_REPLY, { exact: true }),
           ).toBeVisible()
 
           await acknowledgement.sendAndExpectUncertainty()
           await agent.agentPanel.newChatButton.click()
           await acknowledgement.reopenAndExpectOneEdit([EARLIER_PROMPT, PROMPT])
           await expect(agent.agentPanel.pendingSendError).toHaveCount(0)
-        }
+        },
       )
     })
-  }
+  },
 )

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -21,13 +22,13 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.keyboard.down('Shift')
       await comfyPage.canvasOps.dragAndDrop(
         { x: 200, y: 300 },
-        { x: nodeMidpointX, y: nodeMidpointY }
+        { x: nodeMidpointX, y: nodeMidpointY },
       )
 
       await expectElementScreenshot(
         comfyPage.canvas,
-        'zoomed-in-ctrl-shift.png'
+        'zoomed-in-ctrl-shift.png',
       )
-    }
+    },
   )
 })

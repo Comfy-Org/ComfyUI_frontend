@@ -3,7 +3,7 @@ const PROJECTS_OWNER_NOTICE_DISMISSED_KEY =
 
 export function projectsOwnerNoticeDismissedKey(
   workspaceId: string | null | undefined,
-  userId?: string | null
+  userId?: string | null,
 ): string {
   const scope = [userId, workspaceId].filter(Boolean).join('.')
   return scope

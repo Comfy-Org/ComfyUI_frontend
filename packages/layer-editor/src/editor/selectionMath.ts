@@ -1,7 +1,7 @@
 import type {
   Size2D,
   CompactRect as Rect,
-  Point2D as Vec2
+  Point2D as Vec2,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 export type SelectionOp = 'replace' | 'add' | 'subtract' | 'intersect'
@@ -43,7 +43,7 @@ export function maskToCanvas(mask: GrayMask): HTMLCanvasElement | null {
 export function combineMasks(
   base: GrayMask,
   addOn: GrayMask,
-  op: SelectionOp
+  op: SelectionOp,
 ): GrayMask {
   const out = emptyMask(base.width, base.height)
   const a = base.data
@@ -91,7 +91,7 @@ function vanHerk(
   out: Float32Array,
   n: number,
   radius: number,
-  pick: (a: number, b: number) => number
+  pick: (a: number, b: number) => number,
 ): void {
   const w = 2 * radius + 1
   const fwd = new Float32Array(n)
@@ -118,7 +118,7 @@ function vanHerk(
 function verticalFilter(
   mask: GrayMask,
   radius: number,
-  pick: (a: number, b: number) => number
+  pick: (a: number, b: number) => number,
 ): GrayMask {
   const out = emptyMask(mask.width, mask.height)
   const col = new Float32Array(mask.height)
@@ -134,7 +134,7 @@ function verticalFilter(
 function ellipticalFilter(
   mask: GrayMask,
   radius: number,
-  pick: (a: number, b: number) => number
+  pick: (a: number, b: number) => number,
 ): GrayMask {
   const r = Math.max(1, Math.round(radius))
   const circ = new Int32Array(2 * r + 1)
@@ -179,13 +179,13 @@ function pasteMask(
   sub: GrayMask,
   r: Rect,
   width: number,
-  height: number
+  height: number,
 ): GrayMask {
   const out = emptyMask(width, height)
   for (let y = 0; y < r.h; y++) {
     out.data.set(
       sub.data.subarray(y * r.w, y * r.w + r.w),
-      (r.y + y) * width + r.x
+      (r.y + y) * width + r.x,
     )
   }
   return out
@@ -195,7 +195,7 @@ function withBounds(
   mask: GrayMask,
   bounds: Rect | null | undefined,
   pad: number,
-  run: (m: GrayMask) => GrayMask
+  run: (m: GrayMask) => GrayMask,
 ): GrayMask {
   if (!bounds) return run(mask)
   const x0 = Math.max(0, Math.floor(bounds.x - pad))
@@ -217,27 +217,27 @@ function withBounds(
 export function growMask(
   mask: GrayMask,
   radius: number,
-  bounds: Rect | null = null
+  bounds: Rect | null = null,
 ): GrayMask {
   return withBounds(mask, bounds, Math.round(radius) + 1, (m) =>
-    ellipticalFilter(m, radius, Math.max)
+    ellipticalFilter(m, radius, Math.max),
   )
 }
 
 export function shrinkMask(
   mask: GrayMask,
   radius: number,
-  bounds: Rect | null = null
+  bounds: Rect | null = null,
 ): GrayMask {
   return withBounds(mask, bounds, Math.round(radius) + 1, (m) =>
-    ellipticalFilter(m, radius, Math.min)
+    ellipticalFilter(m, radius, Math.min),
   )
 }
 
 export function borderMask(
   mask: GrayMask,
   radius: number,
-  bounds: Rect | null = null
+  bounds: Rect | null = null,
 ): GrayMask {
   return withBounds(mask, bounds, Math.round(radius) + 1, (m) => {
     const grown = ellipticalFilter(m, radius, Math.max)
@@ -255,7 +255,7 @@ function boxBlurPass(
   dst: Float32Array,
   w: number,
   h: number,
-  r: number
+  r: number,
 ): void {
   const norm = 1 / (2 * r + 1)
   for (let y = 0; y < h; y++) {
@@ -276,7 +276,7 @@ function transposeMask(mask: GrayMask): GrayMask {
   const out = {
     data: new Float32Array(mask.data.length),
     width: mask.height,
-    height: mask.width
+    height: mask.width,
   }
   for (let y = 0; y < mask.height; y++) {
     for (let x = 0; x < mask.width; x++) {
@@ -302,10 +302,10 @@ function boxesForGauss(sigma: number, n: number): number[] {
 export function featherMask(
   mask: GrayMask,
   radius: number,
-  bounds: Rect | null = null
+  bounds: Rect | null = null,
 ): GrayMask {
   return withBounds(mask, bounds, Math.ceil(radius) + 2, (m) =>
-    featherMaskFull(m, radius)
+    featherMaskFull(m, radius),
   )
 }
 
@@ -346,7 +346,7 @@ function featherMaskFull(mask: GrayMask, radius: number): GrayMask {
   let cur: GrayMask = {
     data: Float32Array.from(mask.data),
     width: mask.width,
-    height: mask.height
+    height: mask.height,
   }
   const blurAxis = (m: GrayMask): GrayMask => {
     const tmp = new Float32Array(m.data.length)
@@ -376,7 +376,7 @@ function pixelDifference(
   data: Uint8ClampedArray,
   idx: number,
   antialias: boolean,
-  threshold: number
+  threshold: number,
 ): number {
   const a2 = data[idx + 3] / 255
   if (c1a > 0 && a2 === 0) return 0
@@ -405,7 +405,7 @@ export function floodSelectMask(
   threshold: number,
   antialias: boolean,
   contiguous: boolean,
-  diagonalNeighbors = false
+  diagonalNeighbors = false,
 ): GrayMask | null {
   const w = src.width
   const h = src.height
@@ -429,7 +429,7 @@ export function floodSelectMask(
         src.data,
         p * 4,
         antialias,
-        threshold
+        threshold,
       )
     }
     return mask
@@ -444,7 +444,7 @@ export function floodSelectMask(
       src.data,
       (y * w + x) * 4,
       antialias,
-      threshold
+      threshold,
     )
 
   const queue: number[] = []
@@ -455,7 +455,7 @@ export function floodSelectMask(
     end: number,
     newY: number,
     newStart: number,
-    newEnd: number
+    newEnd: number,
   ): void => {
     if (newY !== oldY) {
       queue.push(newY, y, newStart, newEnd)
@@ -583,7 +583,7 @@ export function rectMask(width: number, height: number, rect: Rect): GrayMask {
 export function ellipseMask(
   width: number,
   height: number,
-  rect: Rect
+  rect: Rect,
 ): GrayMask {
   const out = emptyMask(width, height)
   const cx = rect.x + rect.w / 2
@@ -610,7 +610,7 @@ export function ellipseMask(
 export function polygonMask(
   width: number,
   height: number,
-  points: Vec2[]
+  points: Vec2[],
 ): GrayMask {
   const out = emptyMask(width, height)
   if (points.length < 3) return out
@@ -635,7 +635,7 @@ export function polygonMask(
           const cov = Math.max(0, Math.min(x + 1, x1) - Math.max(x, x0))
           out.data[y * width + x] = Math.min(
             1,
-            out.data[y * width + x] + cov / SS
+            out.data[y * width + x] + cov / SS,
           )
         }
       }

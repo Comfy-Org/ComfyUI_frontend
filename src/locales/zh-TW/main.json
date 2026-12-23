@@ -41,6 +41,7 @@
       "label": "啟用自動儲值",
       "limit": "每月上限",
       "limitHint": "您可在此設定的最高額度：每月 {max}。",
+      "limitIncludesTax": "您的每月上限包含稅額。您會依稅前價格取得點數。",
       "limitOff": "每月最多 {max}，即為最高上限。啟用後可設定較低的上限。",
       "manage": "管理",
       "target": "儲值至",
@@ -50,6 +51,7 @@
     },
     "autoTopUpFailed": {
       "body": "您的點數已加入。請在「帳務」中設定自動儲值後再試一次。",
+      "consentChanged": "您的點數已新增。由於結帳期間設定、卡片或消費上限已變更，我們未啟用自動加值。",
       "title": "自動儲值未啟用"
     },
     "autoTopUpOffer": {
@@ -76,6 +78,7 @@
     },
     "checkoutFailed": {
       "body": "未收取任何費用。請再試一次。",
+      "enrollment": "未向您收費。請再試一次，或取消勾選自動加值以僅購買點數。",
       "title": "無法開啟結帳頁面"
     },
     "choosePlan": "選擇方案",
@@ -109,12 +112,20 @@
       "amount": "金額",
       "body": "付款完成後，點數會立即加入此工作區。",
       "credits": "點數",
+      "estimatedTax": "預估稅額",
       "reopen": "重新開啟結帳頁面",
+      "subtotal": "小計",
+      "taxNote": "稅額取決於您的帳單地址。Stripe 會在您付款前顯示確切金額。",
+      "taxShownOnStripe": "顯示於 Stripe",
       "title": "結帳頁面已在新分頁中開啟",
-      "titleBrowser": "結帳頁面已在您的瀏覽器中開啟"
+      "titleBrowser": "結帳頁面已在您的瀏覽器中開啟",
+      "topUpCredits": "加值點數",
+      "totalDue": "應付總額",
+      "totalPlusTax": "{amount} + 稅額"
     },
     "opening": "正在開啟…",
     "paidAtCheckout": "{amount}，於結帳時付款",
+    "paymentUnverified": "我們無法確認此付款。再次付款前請查看帳單。",
     "planLine": {
       "ended": "購買點數不會重新啟用你的方案。",
       "ended_sales_managed": "購買點數不會重新啟用你的方案。請聯絡業務人員續約。",
@@ -128,11 +139,13 @@
       "no_plan": "你需要 Cloud 方案才能在 Cloud 上執行工作流程"
     },
     "plansOpenFailed": "無法開啟方案。請再試一次。",
+    "plusTaxAtCheckout": "結帳時加收 {amount} 稅金",
     "processing": {
       "body": "無需再次付款。",
       "title": "一筆 {amount} 的付款仍在處理中",
       "titleNoAmount": "一筆付款仍在處理中"
     },
+    "purchaseReplaced": "較新的結帳程序已取代此程序。繼續前請檢查您的加值。",
     "purchasesPaused": {
       "body": "請稍後再試，或{support}。",
       "title": "目前無法購買點數"
@@ -189,6 +202,7 @@
     "attachmentNamesOverflow": "{names} 和另外 {count} 個",
     "attachmentTooLarge": "{name} 大於 {limit}",
     "attachmentTypeNotAccepted": "{name} 不是代理可接受的檔案類型 | {name} 不是代理可接受的檔案類型",
+    "attachmentUnreadable": "無法讀取 {name}。請先將其儲存至您的裝置，然後再次附加。",
     "attachmentUnsupportedType": "{name} 不是代理可接受的檔案類型。請移除後改用其他檔案。",
     "attachmentUploadFailed": "無法上傳 {name}",
     "attachmentsAlreadyAdded": "{name} 已在素材匣中 | 已略過 {count} 個重複素材",
@@ -879,6 +893,7 @@
     },
     "modelName": "模型名稱",
     "modelNamePlaceholder": "請輸入此模型的名稱",
+    "modelPrivateToProject": "只有您能使用此模型，且僅限於此專案中使用",
     "modelTypeNotAddable": "無法從模型庫將此模型類型新增至畫布。請新增一個用於載入此模型的節點，然後在該處選擇模型。",
     "modelTypeSelectorLabel": "這是什麼類型的模型？",
     "modelTypeSelectorPlaceholder": "選擇模型類型",
@@ -1011,6 +1026,7 @@
       "contactSupport": "若要刪除你的帳號，請聯絡 {email}",
       "deletedMessage": "我們已將您登出，並開始刪除您的資料。您無法再次登入此帳戶。",
       "deletedTitle": "正在刪除您的帳戶",
+      "desktopApp": "您無法從桌面版應用程式刪除帳戶。請在網頁瀏覽器中開啟 cloud.comfy.org，登入後前往「設定」>「帳戶」。",
       "emailMismatch": "該電子郵件地址與您的帳戶不符。",
       "failed": "我們無法刪除您的帳戶",
       "irreversible": "此操作無法復原。",
@@ -1989,6 +2005,7 @@
     "RESOLUTION_PREVIEW": "RESOLUTION_PREVIEW",
     "RETARGET_TASK_ID": "重定向任務ID",
     "RIG_TASK_ID": "綁定任務ID",
+    "RODIN_TASK_ID": "RODIN_TASK_ID",
     "RUNWAY_ALEPH2_KEYFRAME": "RUNWAY_ALEPH2_KEYFRAME",
     "RUNWAY_ALEPH2_PROMPT_IMAGE": "RUNWAY_ALEPH2_PROMPT_IMAGE",
     "SAM3D_BODY_MODEL": "SAM3D_BODY_MODEL",
@@ -3966,6 +3983,8 @@
     "copyConfig": "複製",
     "copyInstall": "複製指令",
     "description": "讓 Claude 或 Cursor 等 AI 代理透過 Comfy MCP 在此 ComfyUI 上執行工作流程。它會在您的電腦上執行。",
+    "desktopInstalled": "Comfy MCP 已安裝於此應用程式中，無需再安裝其他項目。",
+    "desktopInstalling": "正在將 Comfy MCP 安裝到此應用程式…",
     "label": "代理",
     "locations": {
       "claudeDesktop": "新增至 claude_desktop_config.json（設定 > 開發人員 > 編輯設定），然後重新啟動 Claude Desktop。",
@@ -4143,6 +4162,7 @@
     "searchPlaceholder": "搜尋",
     "selectVersion": "選擇版本",
     "selected": "已選取",
+    "someTasksFailed": "{count} 項任務失敗 | {count} 項任務失敗",
     "sort": {
       "created": "最新上架",
       "downloads": "最受歡迎",
@@ -4385,6 +4405,7 @@
     "Contact Support": "聯絡支援",
     "Convert Outputs of Selected Nodes to Named Links": "將所選節點的輸出轉換為具名連結",
     "Convert Selection to Subgraph": "將選取內容轉為子圖",
+    "Convert Set/Get Nodes to Named Links": "將 Set/Get 節點轉換為具名連結",
     "Copy": "複製",
     "Custom Nodes (Legacy)": "自訂節點（舊版）",
     "Custom Nodes Manager": "自訂節點管理員",
@@ -4540,6 +4561,10 @@
       "findSimilar": "請代理尋找相似的模型"
     }
   },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} 拒絕新的來源，因此其取得端已中斷連線。 | {nodes} 拒絕新的來源，因此 {count} 個取得端已中斷連線。",
+    "takeoverRefused": "一或多個取得端無法連線至此來源。請檢查元件設定與連線限制，或使用其他名稱。"
+  },
   "newTabStart": {
     "addNodeHint": "在任何位置按兩下即可新增節點",
     "askAgent": "詢問助理",
@@ -4617,6 +4642,7 @@
     "LTXV": "LTXV",
     "Luma": "Luma",
     "MAGI": "MAGI",
+    "MOSS": "MOSS",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "中繼資料",
@@ -5264,6 +5290,7 @@
   },
   "projects": {
     "assetOpenError": "無法開啟此項目",
+    "assetsVisibilityNotice": "所有可存取此專案的人都能看到在此上傳或產生的媒體。",
     "copy": {
       "copied": "已複製到 {project}",
       "copiedDescription": "{name} 現在位於 {project} 中。原始版本未變更。",
@@ -5286,6 +5313,7 @@
       "title": "複製到專案"
     },
     "create": {
+      "buildNotAdded": "專案已建立，但無法新增自訂建置。",
       "created": "已建立專案",
       "submit": "建立專案",
       "switchFailed": "您的專案已準備就緒，但我們無法切換至該專案。請從頂端的專案選單中選取它。",
@@ -5312,13 +5340,20 @@
       "unknown": "發生問題。請再試一次。"
     },
     "form": {
+      "customBuild": "自訂建置",
+      "customBuildAdd": "新增自訂建置",
+      "customBuildCloudHint": "選填。執行作業可使用 Comfy Cloud 或此專案的建置。",
+      "customBuildOwnHint": "此專案中的執行作業僅使用其自身的建置。立即新增一個，或稍後從部署新增。",
+      "customBuildPending": "專案建立後將新增自訂建置。",
+      "customBuildRemove": "移除",
+      "customBuildRemoveLabel": "移除自訂建置",
       "description": "說明",
       "descriptionPlaceholder": "此專案的用途是什麼？",
       "members": "成員",
       "name": "名稱",
       "namePlaceholder": "未命名",
       "runOn": "執行於",
-      "runOnOwn": "僅限自有機器",
+      "runOnOwn": "僅限已新增至此專案的建置",
       "runOnShared": "Comfy Cloud",
       "untitledDefault": "未命名 {number}",
       "workspace": "工作區"
@@ -5342,7 +5377,7 @@
       "invite": "邀請",
       "noMatches": "沒有相符的成員",
       "owner": "擁有者",
-      "ownersSeeOutputs": "工作區擁有者可以查看成員的輸出結果。",
+      "ownersSeeOutputs": "工作區擁有者可以查看專案素材。",
       "remove": "移除 {name}",
       "roleFor": "{name} 的角色",
       "roles": {
@@ -5484,7 +5519,7 @@
   },
   "rightSidePanel": {
     "addFavorite": "收藏",
-    "addMissingItems": "將缺少的項目加入 Build",
+    "addMissingItems": "將缺少的項目加入建置",
     "addMissingModelsToBuild": "將缺少的模型新增至建置",
     "addModelsToBuild": "將這些模型加入 {build}。",
     "addModelsToDeploymentBuild": "將這些模型加入 {deployment} 的建置。",
@@ -5882,6 +5917,9 @@
     "title": "正在啟動 ComfyUI",
     "troubleshoot": "疑難排解"
   },
+  "setGetConversion": {
+    "convertAll": "將設定／取得節點轉換為具名連結"
+  },
   "settingsCategories": {
     "3D": "3D",
     "3DViewer": "3DViewer",
@@ -5986,6 +6024,7 @@
     "loadingTitle": "分享工作流程",
     "mediaLabel": "{count} 個媒體檔案",
     "modelsLabel": "{count} 個模型",
+    "noSavedVersion": "此工作流程沒有已儲存的版本。請使用「另存新檔」以新名稱儲存，然後再試一次。",
     "privateAssetsDescription": "你的工作流程包含私人模型和/或媒體檔案",
     "publishToHubTab": "發佈",
     "publishedOn": "發佈於 {date}",
@@ -6202,6 +6241,8 @@
       "dirtyClose": "下列檔案已被修改。您要在關閉前儲存它們嗎？",
       "dirtyCloseAnyway": "仍要關閉",
       "dirtyCloseHint": "按住 Shift 可直接關閉不提示",
+      "dirtyCloseReadOnly": "您沒有權限儲存下列檔案的變更。關閉將捨棄您尚未儲存的變更。",
+      "dirtyCloseReadOnlyTitle": "不儲存就關閉？",
       "dirtyCloseTitle": "儲存變更？",
       "renamedButBookmarksNotUpdated": "工作流程已重新命名，但無法更新您的書籤",
       "status": {
@@ -7375,6 +7416,24 @@
         "body": "您的付款方式連續 3 次遭拒。請更新付款方式，然後重新開啟自動儲值。",
         "title": "自動儲值已關閉"
       },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "變更每月上限",
+        "noAddress": {
+          "body": "沒有帳單地址，我們無法計算稅額，因此已略過此次加值。未向您收費。",
+          "title": "自動加值需要您的帳單地址"
+        },
+        "overLimit": {
+          "body": "此次加值含稅費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
+          "title": "已略過自動加值"
+        }
+      },
+      "billingAddress": {
+        "action": "更新帳單地址",
+        "body": "我們需要有效的帳單地址，才能計算您下一張發票的稅額。",
+        "openFailed": "無法開啟您的帳單設定檔。請再試一次。",
+        "title": "更新您的帳單地址",
+        "updated": "您的帳單地址已更新。"
+      },
       "ending": {
         "body": "您不會再被收費。在此之前，成員仍可完整存取。恢復您的方案以保留團隊的共用點數。",
         "contactSales": "聯絡業務人員",
@@ -7474,6 +7533,8 @@
         "limit": "每月上限：已使用 {spent}／{limit}",
         "limitTooltip": "僅計入自動儲值扣款。將於 {date} 重設。",
         "limitTooltipNoDate": "僅計入自動儲值扣款。",
+        "limitTooltipWithTax": "僅計入自動儲值費用，含稅。將於 {date} 重設。",
+        "limitTooltipWithTaxNoDate": "僅計入自動儲值費用，含稅。",
         "maximumReached": "已達每月上限。將於 {date} 重設。",
         "maximumReachedNoDate": "已達每月上限。",
         "member": "點數不足時可自動儲值。請聯絡工作區擁有者進行管理。",
@@ -7597,6 +7658,49 @@
         "dismiss": "關閉",
         "title": "成員將無法再查看點數餘額"
       },
+      "taxExemption": {
+        "approved": "自 {from} 至 {to} 期間，符合條件的購買項目免稅。",
+        "contactSupport": "聯絡支援團隊",
+        "declined": "我們無法接受此證明，因此仍會課稅。如有疑問，請聯絡支援團隊。",
+        "dialog": {
+          "billingAccount": "帳單帳戶",
+          "cancel": "取消",
+          "chooseFile": "選擇檔案",
+          "description": "上傳您的免稅證明以供審核。在我們驗證並套用免稅前，目前的稅務處理將維持不變。",
+          "dropOr": "將 PDF 拖曳至此處，或",
+          "failed": "上傳未完成。請檢查您的連線後再試一次。",
+          "fileSize": "{size} KB",
+          "invalidPdf": "我們無法讀取此 PDF。它可能已損毀或受密碼保護。請嘗試其他檔案。",
+          "legalName": "法定名稱",
+          "ready": "已準備就緒",
+          "send": "送交審查",
+          "title": "上傳免稅證明",
+          "tooLarge": "此檔案過大。請選擇小於 3 MB 的 PDF。",
+          "tryAgain": "再試一次",
+          "wrongType": "此檔案不是 PDF。請改選 PDF 檔案。"
+        },
+        "empty": "有免稅證明嗎？請上傳，我們的財務團隊將進行審核。",
+        "emptyReadOnly": "尚無免稅證明。請要求工作區擁有者上傳一份。",
+        "expired": "此證明已於 {date} 到期，因此將再次課稅。",
+        "expiredRenew": "此證明已於 {date} 到期，因此將再次課稅。請上傳新的證明以續期。",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} 請上傳新版本以繼續。",
+        "received": "我們已收到您的證明。我們將進行審核，並在此更新其狀態。",
+        "refusedAlreadyUnderReview": "已有憑證正在審查中。我們會在此更新其狀態。",
+        "refusedForbidden": "只有工作區擁有者可以上傳憑證。",
+        "status": {
+          "approved": "已核准",
+          "declined": "已拒絕",
+          "expired": "已過期",
+          "needs_changes": "需要修改",
+          "under_review": "審核中"
+        },
+        "title": "免稅",
+        "underReview": "已於 {date} 送出。在我們核准前，目前的稅務處理將維持不變。",
+        "uploadCertificate": "上傳證明",
+        "uploadNewCertificate": "上傳新的證明",
+        "uploadNewVersion": "上傳新版本"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "正在將點數加入您的帳戶。不會再次向您收費。",
@@ -7668,6 +7772,7 @@
     },
     "inviteMember": "邀請成員",
     "inviteMemberDialog": {
+      "alreadyInvitedOrMember": "{emails} 已是成員或有待處理的邀請。 | {emails} 已是成員或有待處理的邀請。",
       "failedCount": "無法發送 {count} 封邀請，請再試一次。",
       "invalidEmailCount": "{count} 個無效的電子郵件地址",
       "invitedMessage": "已將邀請發送至 {emails}",

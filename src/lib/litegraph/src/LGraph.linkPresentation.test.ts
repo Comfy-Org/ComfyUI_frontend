@@ -1,18 +1,18 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 
 function makeLink(id = 1): LLink {
   return new LLink(toLinkId(id), 'MODEL', 4, 0, 5, 0)
@@ -23,7 +23,7 @@ describe('graph link presentation serialization', () => {
     { version: 0.4, label: 'Backbone' },
     { version: 1, label: 'Backbone' },
     { version: 0.4, label: '' },
-    { version: 1, label: '' }
+    { version: 1, label: '' },
   ])('round-trips $label through schema $version', ({ version, label }) => {
     const graph = new LGraph()
     const link = makeLink()
@@ -39,7 +39,7 @@ describe('graph link presentation serialization', () => {
     expect(restored.getLink(link.id)).toBeDefined()
     expect(store.getPresentation(graphScopeOf(restored), link.id)).toEqual({
       hidden: true,
-      label
+      label,
     })
   })
 
@@ -54,7 +54,7 @@ describe('graph link presentation serialization', () => {
     store.patch(scope, link.id, { hidden: true, label: 'Backbone' })
 
     expect(graph.serialize().extra?.linkPresentation).toEqual({
-      '1': { hidden: true, label: 'Backbone' }
+      '1': { hidden: true, label: 'Backbone' },
     })
     expect(graph.serialize().extra).not.toHaveProperty('linkExtensions')
 
@@ -69,7 +69,7 @@ describe('graph link presentation serialization', () => {
     graph._addLink(link)
     useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
       hidden: true,
-      label: 'Backbone'
+      label: 'Backbone',
     })
     graph.onSerialize = (data) => {
       data.links = []
@@ -81,8 +81,8 @@ describe('graph link presentation serialization', () => {
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(restored),
-        link.id
-      )
+        link.id,
+      ),
     ).toEqual({ hidden: true, label: 'Backbone' })
   })
 
@@ -96,13 +96,13 @@ describe('graph link presentation serialization', () => {
     restored.configure(structuredClone(serialized))
 
     expect(restored.getLink(link.id)?.asSerialisable()).toEqual(
-      link.asSerialisable()
+      link.asSerialisable(),
     )
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(restored),
-        link.id
-      )
+        link.id,
+      ),
     ).toBeUndefined()
     expect(restored.serialize().extra).not.toHaveProperty('linkPresentation')
   })
@@ -131,7 +131,7 @@ describe('graph link presentation serialization', () => {
     graph.configure(serialized)
 
     expect(
-      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id),
     ).toBeUndefined()
   })
 
@@ -142,14 +142,14 @@ describe('graph link presentation serialization', () => {
       ...graph.asSerialisable(),
       links: [
         { ...link.asSerialisable(), label: 'First' },
-        { ...link.asSerialisable(), label: 'Duplicate' }
-      ]
+        { ...link.asSerialisable(), label: 'Duplicate' },
+      ],
     }
 
     graph.configure(serialized)
 
     expect(
-      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id),
     ).toEqual({ label: 'First' })
   })
 
@@ -164,14 +164,14 @@ describe('graph link presentation serialization', () => {
     const store = useLinkPresentationStore()
     store.patch(graphScopeOf(subgraph), link.id, {
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
     rootGraph.add(createTestSubgraphNode(subgraph, { parentGraph: rootGraph }))
 
     const serialized = rootGraph.asSerialisable()
     expect(serialized.definitions?.subgraphs?.[0].links?.[0]).toMatchObject({
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
 
     const restored = createTestRootGraph()
@@ -181,13 +181,13 @@ describe('graph link presentation serialization', () => {
     assert.exists(restoredSubgraph, 'Expected restored subgraph')
 
     expect(
-      store.getPresentation(graphScopeOf(restoredSubgraph), link.id)
+      store.getPresentation(graphScopeOf(restoredSubgraph), link.id),
     ).toEqual({
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
     expect(
-      store.getPresentation(graphScopeOf(restored), link.id)
+      store.getPresentation(graphScopeOf(restored), link.id),
     ).toBeUndefined()
   })
 
@@ -203,9 +203,9 @@ describe('graph link presentation serialization', () => {
           target_id: UNASSIGNED_NODE_ID,
           target_slot: -1,
           hidden: true,
-          label: 'Floating'
-        }
-      ]
+          label: 'Floating',
+        },
+      ],
     }
 
     graph.configure(serialized)
@@ -218,11 +218,11 @@ describe('graph link presentation serialization', () => {
     expect(store.getPresentation(scope, link.id)).toBeUndefined()
     expect(store.getPresentation(scope, floatingLink.id)).toEqual({
       hidden: true,
-      label: 'Floating'
+      label: 'Floating',
     })
     expect(graph.asSerialisable().floatingLinks?.[0]).toMatchObject({
       hidden: true,
-      label: 'Floating'
+      label: 'Floating',
     })
   })
 })
@@ -270,7 +270,7 @@ describe('link presentation ownership', () => {
     expect(store.getPresentation(graphScopeOf(graphA), link.id)).toBeUndefined()
     expect(store.getPresentation(graphScopeOf(graphB), link.id)).toEqual({
       hidden: true,
-      label: 'Moved'
+      label: 'Moved',
     })
   })
 
@@ -288,7 +288,7 @@ describe('link presentation ownership', () => {
     graphA._removeLink(linkA.id)
 
     expect(store.getPresentation(graphScopeOf(graphB), linkB.id)).toEqual({
-      label: 'B'
+      label: 'B',
     })
   })
 
@@ -304,7 +304,7 @@ describe('link presentation ownership', () => {
 
     expect(store.getPresentation(scope, incumbent.id)).toEqual({
       hidden: true,
-      label: 'Kept'
+      label: 'Kept',
     })
     expect(console.error).toHaveBeenCalledOnce()
   })

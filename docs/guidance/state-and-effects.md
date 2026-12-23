@@ -137,7 +137,7 @@ watch(
     canvas.links_render_mode = linkMode
     canvas.setDirty(false, true)
   },
-  { immediate: true }
+  { immediate: true },
 )
 ```
 

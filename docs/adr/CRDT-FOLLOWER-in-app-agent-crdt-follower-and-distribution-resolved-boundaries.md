@@ -90,9 +90,11 @@ is an adapter that replays the host's already-applied document onto the live
 one applier, and it is not in the frontend.
 
 - **`applyOps` in `@comfyorg/comfy-multi-player` is the shared applier.** The
-  frontend imports it (pinned by SHA) for the human write leg's local
-  bookkeeping only; op-to-doc semantics and conflict resolution are never
-  reimplemented here.
+  frontend imports it only for local bookkeeping on the human write path.
+  The frontend never reimplements op-to-doc semantics or conflict resolution.
+  Pin an exact package release in the workspace catalog, verify its release
+  lineage during review, and commit the integrity hash in the lockfile.
+  Use a Git SHA only as a reviewed, temporary bridge to a package release.
 - **The follower writes the graph API, not the stores.** Per delivered frame,
   `DocChangeCollector` records which document nodes, widgets, and links changed;
   `LiveGraphApplier` turns that into `graph.add`, `graph.remove`,

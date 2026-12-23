@@ -130,7 +130,7 @@ const previewFunctions = new Map([
   ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
   ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
-  ['Painter', { IMAGE: paintedImage }]
+  ['Painter', { IMAGE: paintedImage }],
 ])
 ```
 

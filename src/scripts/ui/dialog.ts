@@ -1,7 +1,7 @@
 import { $el } from './utils'
 
 export class ComfyDialog<
-  T extends HTMLElement = HTMLElement
+  T extends HTMLElement = HTMLElement,
 > extends EventTarget {
   element: T
   textElement!: HTMLElement
@@ -13,8 +13,8 @@ export class ComfyDialog<
     this.element = $el(type + '.comfy-modal', { parent: document.body }, [
       $el('div.comfy-modal-content', [
         $el('p', { $: (p) => (this.textElement = p) }),
-        ...this.createButtons()
-      ])
+        ...this.createButtons(),
+      ]),
     ]) as T
   }
 
@@ -24,8 +24,8 @@ export class ComfyDialog<
         $el('button', {
           type: 'button',
           textContent: 'Close',
-          onclick: () => this.close()
-        })
+          onclick: () => this.close(),
+        }),
       ]
     )
   }
@@ -39,7 +39,7 @@ export class ComfyDialog<
       this.textElement.innerHTML = html
     } else {
       this.textElement.replaceChildren(
-        ...(html instanceof Array ? html : [html])
+        ...(html instanceof Array ? html : [html]),
       )
     }
     this.element.style.display = 'flex'

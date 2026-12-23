@@ -20,7 +20,7 @@ interface ErrorsTabSelection {
 export function useErrorsTabIndicator({
   hasSelection,
   selectedNodes,
-  currentGraph
+  currentGraph,
 }: ErrorsTabSelection) {
   const executionErrorStore = useExecutionErrorStore()
 
@@ -49,7 +49,7 @@ export function useErrorsTabIndicator({
         someSelectedNode(
           (node) =>
             node instanceof SubgraphNode &&
-            current.isContainerWithInternalError(node)
+            current.isContainerWithInternalError(node),
         )) ||
       selectedNodeIn(current.missingResourceNodeIdsIn(owningGraphId))
     )
@@ -64,10 +64,10 @@ export function useErrorsTabIndicator({
   })
 
   const hasRelevantErrors = computed(
-    () => hasRelevantNonWarnings.value || hasRelevantWarnings.value
+    () => hasRelevantNonWarnings.value || hasRelevantWarnings.value,
   )
   const hasOnlyWarnings = computed(
-    () => hasRelevantWarnings.value && !hasRelevantNonWarnings.value
+    () => hasRelevantWarnings.value && !hasRelevantNonWarnings.value,
   )
 
   const hasPendingErrorScanSelected = computed(() => {
@@ -87,7 +87,7 @@ export function useErrorsTabIndicator({
     hasOnlyWarnings,
     hasPendingErrorScanSelected,
     hasBlockingError: computed(
-      () => !!diagnostics.value?.errorClassification.hasBlockingError
-    )
+      () => !!diagnostics.value?.errorClassification.hasBlockingError,
+    ),
   }
 }

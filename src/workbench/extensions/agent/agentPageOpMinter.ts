@@ -1,12 +1,12 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
 import type { DocOpMinter } from './crdt/docOpMinter'
@@ -23,13 +23,15 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow's id, or null when none is bound. */
+  boundWorkflowId?(): string | null
   /** The bound workflow tab's own live root graph, on the canvas or not. */
   boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
   /** Open tabs whose live graph `graphId` (root or subgraph) holds `nodeId`. */
   openWorkflowsHoldingNode?(
     graphId: string,
-    nodeId: NodeId
+    nodeId: NodeId,
   ): readonly ComfyWorkflow[]
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
@@ -65,7 +67,7 @@ const liveMinters = new Set<PageOpMinter>()
  */
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
-  inputs: AgentPanelOpMinterInputs
+  inputs: AgentPanelOpMinterInputs,
 ): PageOpMinterHandle {
   const existing = minters.get(transport)
   if (existing !== undefined) {
@@ -73,14 +75,14 @@ export function retainDocOpMinterForPage(
     return {
       deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
       defersLinkIntent: (graphId, nodeId, inputName) =>
-        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false
+        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false,
     }
   }
   const owner: PageOpMinter = {
     transport,
     inputs,
     minter: null,
-    scope: effectScope(true)
+    scope: effectScope(true),
   }
   const pageHeldSession = retainedAgentFollowerSessionRef(transport)
   const session = () => pageHeldSession.value
@@ -99,7 +101,7 @@ export function retainDocOpMinterForPage(
       const current = session()
       if (current === null) {
         reportLostEdit('undeliverable', operations, {
-          code: 'no_page_session'
+          code: 'no_page_session',
         })
         return
       }
@@ -110,7 +112,7 @@ export function retainDocOpMinterForPage(
     boundGraph: () => owner.inputs.boundGraph?.() ?? null,
     isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
       (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
-        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow),
       ),
     isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
       const visible = owner.inputs.getGraph()?.rootGraph
@@ -137,17 +139,20 @@ export function retainDocOpMinterForPage(
       hostId: NodeId,
       definitionId: string,
       interiorNodeId: NodeId | string,
-      interiorLinkIds?: readonly (NodeId | string)[]
+      interiorLinkIds?: readonly (NodeId | string)[],
     ) =>
       session()?.docRoutesInteriorThroughHost(
         hostId,
         definitionId,
         interiorNodeId,
-        interiorLinkIds
+        interiorLinkIds,
       ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
-    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input)
+    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
+    boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
+    onWorkflowEditsDropped: (workflowId: string) =>
+      session()?.noteUnboundLocalIntent(workflowId),
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -156,9 +161,9 @@ export function retainDocOpMinterForPage(
     watch(
       [
         pageHeldSession,
-        () => pageHeldSession.value?.status.value.connected ?? false
+        () => pageHeldSession.value?.status.value.connected ?? false,
       ],
-      () => attached.deliverHeldRestores()
+      () => attached.deliverHeldRestores(),
     )
     watch(
       () => {
@@ -176,19 +181,19 @@ export function retainDocOpMinterForPage(
         if (isEqual(previous, tabPaths)) return
         owner.inputs.showWaitingEdits?.(tabPaths)
       },
-      { immediate: true }
+      { immediate: true },
     )
   })
   return {
     deliverHeldRestores: () => attached.deliverHeldRestores(),
     defersLinkIntent: (graphId, nodeId, inputName) =>
-      attached.defersLinkIntent(graphId, nodeId, inputName)
+      attached.defersLinkIntent(graphId, nodeId, inputName),
   }
 }
 
 function releaseWithoutPropagating(
   step: 'scope' | 'detach',
-  dispose: () => void
+  dispose: () => void,
 ): void {
   try {
     dispose()
@@ -197,7 +202,7 @@ function releaseWithoutPropagating(
       reportError(error, {
         surface: 'agent',
         errorType: 'failure_detaching_agent_page_op_minter',
-        tags: { step }
+        tags: { step },
       })
     } catch {
       void 0

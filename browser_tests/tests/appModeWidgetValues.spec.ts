@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 /** One representative of each widget type from the default workflow. */
@@ -18,45 +18,45 @@ const WIDGET_TEST_DATA: {
     widgetName: 'text',
     type: 'textarea',
     fill: 'test prompt',
-    expected: 'test prompt'
+    expected: 'test prompt',
   },
   {
     nodeId: '5',
     widgetName: 'width',
     type: 'number',
     fill: '768',
-    expected: 768
+    expected: 768,
   },
   {
     nodeId: '3',
     widgetName: 'cfg',
     type: 'number',
     fill: '3.5',
-    expected: 3.5
+    expected: 3.5,
   },
   {
     nodeId: '3',
     widgetName: 'sampler_name',
     type: 'select',
     fill: 'uni_pc',
-    expected: 'uni_pc'
+    expected: 'uni_pc',
   },
   {
     nodeId: '9',
     widgetName: 'filename_prefix',
     type: 'text',
     fill: 'test_prefix',
-    expected: 'test_prefix'
-  }
+    expected: 'test_prefix',
+  },
 ]
 
 test.describe('App mode widget values in prompt', { tag: '@ui' }, () => {
   test('Widget values are sent correctly in prompt POST', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
     const inputs: [string, string][] = WIDGET_TEST_DATA.map(
-      ({ nodeId, widgetName }) => [nodeId, widgetName]
+      ({ nodeId, widgetName }) => [nodeId, widgetName],
     )
     await appMode.enterAppModeWithInputs(inputs)
     await expect(appMode.linearWidgets).toBeVisible()
