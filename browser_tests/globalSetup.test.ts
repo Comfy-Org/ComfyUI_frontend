@@ -186,4 +186,73 @@ describe('browser test global setup', () => {
     ).rejects.toThrow('expected ComfyUI_devtools GET endpoint is unavailable')
     expect(backup).not.toHaveBeenCalled()
   })
+
+  describe('WebSocket origin probe', () => {
+    const env = {
+      CI: '1',
+      PLAYWRIGHT_SETUP_API_URL: 'http://localhost:8199',
+      PLAYWRIGHT_TEST_URL: 'http://127.0.0.1:6200',
+    }
+    const run = (
+      overrides: Partial<Parameters<typeof runGlobalSetup>[0]>,
+    ): Promise<void> =>
+      runGlobalSetup({
+        env,
+        fetch: vi.fn<typeof fetch>(() => Promise.resolve(response(200))),
+        backup: vi.fn(),
+        ...overrides,
+      })
+
+    it('warns with the remedy when the backend refuses the app origin', async () => {
+      const probeSocket = vi.fn(() => Promise.resolve(403))
+      const warn = vi.fn()
+
+      await run({ probeSocket, warn })
+
+      expect(probeSocket).toHaveBeenCalledWith(
+        'http://localhost:8199',
+        'http://127.0.0.1:6200',
+      )
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('--enable-cors-header'),
+      )
+    })
+
+    it.for([101, 404, null])(
+      'stays quiet for probe result %s',
+      async (code) => {
+        const warn = vi.fn()
+
+        await run({ probeSocket: () => Promise.resolve(code), warn })
+
+        expect(warn).not.toHaveBeenCalled()
+      },
+    )
+
+    it('does not probe when the app and backend share an origin', async () => {
+      const probeSocket = vi.fn(() => Promise.resolve(403))
+
+      await run({
+        env: { CI: '1', PLAYWRIGHT_TEST_URL: 'http://localhost:8188' },
+        probeSocket,
+      })
+
+      expect(probeSocket).not.toHaveBeenCalled()
+    })
+
+    it('does not probe a remote backend', async () => {
+      const probeSocket = vi.fn(() => Promise.resolve(403))
+
+      await run({
+        env: {
+          CI: '1',
+          PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
+          PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
+        },
+        probeSocket,
+      })
+
+      expect(probeSocket).not.toHaveBeenCalled()
+    })
+  })
 })
