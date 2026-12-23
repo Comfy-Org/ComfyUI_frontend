@@ -187,11 +187,14 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     const reason = skipReason(graph, node)
     if (reason) return reason
     const template = templateOrReason(node)
-    return typeof template === 'string' ? template : undefined
+    if (typeof template === 'string') return template
+    if (target.minInputs > 0 && !inputLinks(graph, node).length)
+      return 'noLinkedInput'
+    return undefined
   }
 
   function foldableTemplate(node: LGraphNode): ExpressionTemplate | undefined {
-    return skipReason(graph, node) ? undefined : templateOf(node)
+    return covers(node) && !skipReasonOf(node) ? templateOf(node) : undefined
   }
 
   function soleReader(node: LGraphNode): LGraphNode | undefined {
