@@ -396,9 +396,24 @@ export function getWorkspaceRunEntryNavigationState(
       : {}
   return {
     ...targets,
-    get [consumedKey]() {
-      return readHistoryState(history)[consumedKey] === true
-    },
+    [consumedKey]: state[consumedKey] === true,
+  }
+}
+
+export function installWorkspaceRunEntryHistory(
+  router: Router,
+  history: Pick<History, 'state'>,
+) {
+  const routerHistory = router.options.history
+  for (const method of ['push', 'replace'] as const) {
+    const write = routerHistory[method]
+    routerHistory[method] = (to, data) =>
+      write(
+        to,
+        data && consumedKey in data
+          ? { ...data, ...getWorkspaceRunEntryNavigationState(history) }
+          : data,
+      )
   }
 }
 

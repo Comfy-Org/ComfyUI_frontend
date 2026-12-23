@@ -13,6 +13,7 @@ import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQuery
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import {
   createWorkspaceRunEntry,
+  installWorkspaceRunEntryHistory,
   markWorkspaceRunEntryConsumed,
 } from '@/platform/telemetry/workspaceRunEntry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -32,6 +33,7 @@ async function setupNavigation(query: string, history = createMemoryHistory()) {
     routes: [{ path: '/', component: {} }],
   })
   onTestFinished(() => router.options.history.destroy())
+  installWorkspaceRunEntryHistory(router, window.history)
   installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
   clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.ASSETS)
   onTestFinished(() => clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.ASSETS))

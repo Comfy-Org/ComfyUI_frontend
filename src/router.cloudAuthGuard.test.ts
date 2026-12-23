@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { User } from 'firebase/auth'
 import { computed } from 'vue'
 
@@ -9,8 +9,14 @@ import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { resolveWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { getSurveyCompletedStatus } from '@/platform/cloud/onboarding/auth'
 import { createAppRouter } from '@/router'
+import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  createWorkspaceRunEntry,
+  getWorkspaceRunEntryNavigationState,
+  markWorkspaceRunEntryConsumed,
+} from '@/platform/telemetry/workspaceRunEntry'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
@@ -34,6 +40,8 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(import('firebase/auth'))
+
+vi.mock(import('@/views/GraphView.vue'), () => ({ default: fromPartial({}) }))
 
 const storageBlocked = () =>
   new DOMException('Access is denied for this document.', 'SecurityError')
@@ -60,6 +68,68 @@ function launchRouterForDesktopAccount(desktopAccount: string) {
 }
 
 describe('cloud sign-in guard', () => {
+  it.for(['push', 'replace'] as const)(
+    'keeps Workspace consumption during an auth redirect and reload from %s',
+    async (method) => {
+      const originalUrl = window.location.href
+      const originalState = window.history.state
+      onTestFinished(() =>
+        window.history.replaceState(originalState, '', originalUrl),
+      )
+      vi.spyOn(api, 'getUserConfig').mockResolvedValue({ storage: 'server' })
+      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+      useAuthStore().isInitialized = true
+      useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
+      vi.mocked(useFeatureFlags().flags).onboardingSurveyEnabled = false
+      const router = await createAppRouter()
+      onTestFinished(() => router.options.history.destroy())
+      const launch =
+        '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace#root'
+      await router.push(launch)
+      expect(router.currentRoute.value.name).toBe('GraphView')
+      let started: (() => void) | undefined
+      let resume: (() => void) | undefined
+      const redirected = new Promise<void>((resolve) => {
+        started = resolve
+      })
+      const resumed = new Promise<void>((resolve) => {
+        resume = resolve
+      })
+      vi.mocked(cloudSignIn)
+        .mockResolvedValueOnce('signed_out')
+        .mockImplementationOnce(async () => {
+          started?.()
+          await resumed
+          return 'signed_out'
+        })
+      const navigation = router[method]({
+        path: '/',
+        query: router.currentRoute.value.query,
+        hash: '#subgraph',
+        state: getWorkspaceRunEntryNavigationState(window.history),
+      })
+      await redirected
+      try {
+        markWorkspaceRunEntryConsumed(window.history)
+      } finally {
+        resume?.()
+      }
+      await navigation
+      expect(router.currentRoute.value.name).toBe('cloud-login')
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.captureStartup(
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
+        window.history,
+        router,
+      )
+      vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
+      await router.replace(
+        '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace#subgraph',
+      )
+      expect(reloaded.isPending).toBe(false)
+    },
+  )
+
   afterEach(() => {
     resolveWorkspaceAccountChoice()
   })

@@ -515,10 +515,10 @@ export const useSubgraphNavigationStore = defineStore(
           ...PRESERVED_QUERY_DEFINITIONS.flatMap(({ keys }) => keys),
           ...URL_ACTION_QUERY_PARAMS,
         ]),
-        state: Object.assign(
-          getWorkspaceRunEntryNavigationState(window.history),
-          { [routeWriteStateKey]: writeId },
-        ),
+        state: {
+          ...getWorkspaceRunEntryNavigationState(window.history),
+          [routeWriteStateKey]: writeId,
+        },
       }
       try {
         return await safeRouterCall(

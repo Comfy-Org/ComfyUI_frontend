@@ -42,6 +42,7 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { installWorkspaceRunEntryHistory } from '@/platform/telemetry/workspaceRunEntry'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -170,6 +171,7 @@ export async function createAppRouter(): Promise<Router> {
     },
   })
 
+  installWorkspaceRunEntryHistory(router, window.history)
   installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
 
   router.beforeEach((to) => {
