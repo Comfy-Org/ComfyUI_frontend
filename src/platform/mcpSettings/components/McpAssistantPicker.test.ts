@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -41,7 +42,7 @@ describe('McpAssistantPicker', () => {
   it('shows the full setup and no status for an assistant not used yet', () => {
     renderPicker({ lastUsed: { cursor: twoHoursAgo() } })
     expect(screen.getByTestId('mcp-card-title')).toHaveTextContent(
-      'Add Comfy to Claude',
+      'Connect Comfy to Claude',
     )
     expect(screen.queryByTestId('mcp-last-used')).not.toBeInTheDocument()
     expect(screen.queryByTestId('mcp-steps-toggle')).not.toBeInTheDocument()
@@ -82,7 +83,7 @@ describe('McpAssistantPicker', () => {
   it('never shows the used state for Comfy Cloud only', () => {
     renderPicker({ targets: 'cloud', lastUsed: { claude: twoHoursAgo() } })
     expect(screen.getByTestId('mcp-card-title')).toHaveTextContent(
-      'Add Comfy to Claude',
+      'Connect Comfy to Claude',
     )
     expect(screen.queryByTestId('mcp-last-used')).not.toBeInTheDocument()
     expect(screen.getByTestId('mcp-setup-steps')).toBeVisible()
@@ -93,9 +94,75 @@ describe('McpAssistantPicker', () => {
     renderPicker({ lastUsed: { chatgpt: twoHoursAgo() } })
     await user.click(screen.getByTestId('mcp-assistant-chatgpt'))
     expect(screen.getByTestId('mcp-card-title')).toHaveTextContent(
-      'Add Comfy to ChatGPT',
+      'Connect Comfy to ChatGPT',
     )
     expect(screen.queryByTestId('mcp-last-used')).not.toBeInTheDocument()
+  })
+
+  describe('Steps', () => {
+    function stepTexts() {
+      return screen
+        .getAllByTestId('mcp-step')
+        .map((step) => step.textContent?.replace(/\s+/g, ' ').trim())
+    }
+
+    it('shows the header and numbered Comfy Cloud steps with the address inside its step', () => {
+      renderPicker({ targets: 'cloud' })
+      expect(screen.getByTestId('mcp-card-blurb')).toHaveTextContent(
+        'Use Comfy in Claude on the web or in the Claude desktop app.',
+      )
+      expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent('Steps')
+      const steps = screen.getAllByTestId('mcp-step')
+      expect(steps).toHaveLength(3)
+      expect(steps[1]).toHaveTextContent(
+        '2Add a custom connector. Name it Comfy and paste this server URL',
+      )
+      expect(steps[1]).toContainElement(screen.getByTestId('mcp-cloud-address'))
+      expect(screen.getByTestId('mcp-test-step')).toHaveTextContent(
+        '4To test it, ask Claude',
+      )
+      expect(screen.queryByTestId('mcp-step-scope')).not.toBeInTheDocument()
+    })
+
+    it('labels where the Local and Comfy Cloud steps start on both', () => {
+      renderPicker()
+      expect(
+        screen
+          .getAllByTestId('mcp-step-scope')
+          .map((l) => l.textContent?.trim()),
+      ).toEqual(['Local (this computer)', 'Comfy Cloud'])
+      expect(stepTexts()[0]).toMatch(/^Local \(this computer\)1In Claude/)
+      expect(stepTexts()[3]).toMatch(/^Comfy Cloud4In Claude, open Customize/)
+    })
+
+    it('puts the install command first when Comfy MCP is not installed', () => {
+      renderPicker({ targets: 'local', needsInstall: true })
+      expect(stepTexts()[0]).toContain('Install Comfy MCP')
+      expect(screen.getAllByTestId('mcp-setup-code')[0]).toHaveTextContent(
+        'pip install',
+      )
+    })
+
+    it('uses a quiet copy icon that keeps its label and tracks the copy', async () => {
+      const trackLocalMcpEvent = vi.fn()
+      vi.mocked(useTelemetry).mockReturnValue({
+        trackLocalMcpEvent,
+      } as unknown as ReturnType<typeof useTelemetry>)
+      const user = userEvent.setup()
+      renderPicker({ targets: 'cloud' })
+      const button = screen.getByRole('button', { name: 'Copy server address' })
+      expect(button.className).not.toContain('bg-foreground')
+      expect(button).not.toHaveTextContent('Copy')
+      await user.click(button)
+      expect(trackLocalMcpEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            action: 'copy_address',
+            assistant: 'claude',
+          }),
+        }),
+      )
+    })
   })
 
   describe('Disconnect section', () => {

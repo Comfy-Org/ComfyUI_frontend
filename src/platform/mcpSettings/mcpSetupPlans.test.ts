@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import en from '@/locales/en/main.json'
 import { MCP_ASSISTANTS } from '@/platform/mcpSettings/mcpAssistants'
+import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 import {
   CLAUDE_CODE_MCP_REMOVE,
   CLAUDE_CODE_PLUGIN_UNINSTALL,
   getMcpSetupPlan,
   MCP_TARGETS,
 } from '@/platform/mcpSettings/mcpSetupPlans'
+import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
 
 function message(key: string): unknown {
   return key
@@ -18,47 +20,81 @@ function message(key: string): unknown {
     )
 }
 
+function codes(id: McpAssistantId, targets: McpTargets) {
+  return getMcpSetupPlan(id, targets).steps.flatMap((s) =>
+    s.code ? [s.code] : [],
+  )
+}
+
 describe('getMcpSetupPlan', () => {
   it.each(['claude', 'chatgpt', 'other'] as const)(
-    'adds %s to Comfy Cloud by its server address alone',
+    'adds %s to Comfy Cloud by its server address, inside a step',
     (id) => {
-      const plan = getMcpSetupPlan(id, 'cloud')
-      expect(plan.blocks).toEqual([])
-      expect(plan.address).toEqual({})
+      const { steps } = getMcpSetupPlan(id, 'cloud')
+      expect(codes(id, 'cloud')).toEqual([])
+      expect(steps.filter((s) => s.address)).toHaveLength(1)
     },
   )
 
+  it('gives every step text that exists', () => {
+    for (const { id } of MCP_ASSISTANTS)
+      for (const targets of MCP_TARGETS)
+        for (const step of getMcpSetupPlan(id, targets).steps)
+          expect(typeof message(step.key)).toBe('string')
+  })
+
   it('gives Cursor on Comfy Cloud a config with a key placeholder, never a key', () => {
-    const plan = getMcpSetupPlan('cursor', 'cloud')
-    expect(plan.blocks).toHaveLength(1)
-    expect(plan.blocks[0].event).toBe('copy_config')
-    expect(plan.blocks[0].code).toContain('${env:COMFY_API_KEY}')
+    const [config] = codes('cursor', 'cloud')
+    expect(config.event).toBe('copy_config')
+    expect(config.code).toContain('${env:COMFY_API_KEY}')
   })
 
   it('links the API key from inside the Cursor key step', () => {
-    const step = getMcpSetupPlan('cursor', 'cloud').steps.find(
-      (s) => typeof s !== 'string',
-    )
+    const step = getMcpSetupPlan('cursor', 'cloud').steps.find((s) => s.link)
     expect(step).toMatchObject({ link: { event: 'create_api_key' } })
   })
 
-  it('puts the local config first and the Cloud address after it for Claude on both', () => {
-    const plan = getMcpSetupPlan('claude', 'both')
-    expect(plan.blocks.map((b) => b.event)).toEqual(['copy_config'])
-    expect(plan.address).toBeDefined()
+  it('labels which Claude steps on both are Local and which are Comfy Cloud', () => {
+    const { steps } = getMcpSetupPlan('claude', 'both')
+    expect(steps.map((s) => s.scope)).toEqual([
+      'local',
+      'local',
+      'local',
+      'cloud',
+      'cloud',
+      'cloud',
+    ])
+    expect(steps[1].code?.event).toBe('copy_config')
+    expect(steps[4].address).toBe(true)
   })
 
   it('gives Claude Code on both a terminal command, then the plugin commands', () => {
-    const plan = getMcpSetupPlan('claudeCode', 'both')
-    expect(plan.blocks).toHaveLength(2)
-    expect(plan.blocks[1].code).toContain('/plugin install comfy-cloud')
+    const { steps } = getMcpSetupPlan('claudeCode', 'both')
+    expect(steps.map((s) => s.scope)).toEqual([
+      'local',
+      'cloud',
+      'cloud',
+      'cloud',
+    ])
+    expect(steps[0].code?.code).toContain('claude mcp add comfy-mcp')
+    expect(steps[1].code?.code).toContain('/plugin install comfy-cloud')
+  })
+
+  it('leaves scope off when the list has only one kind of step', () => {
+    for (const { id } of MCP_ASSISTANTS)
+      for (const targets of ['local', 'cloud'] as const)
+        for (const step of getMcpSetupPlan(id, targets).steps)
+          expect(step.scope).toBeUndefined()
+  })
+
+  it('shares one Cursor config for both and names Comfy Cloud in its key step', () => {
+    const { steps } = getMcpSetupPlan('cursor', 'both')
+    expect(steps.every((s) => s.scope === undefined)).toBe(true)
+    expect(steps[1].key).toBe('mcpSettings.step.cursorKeyBoth')
   })
 
   it('has no setup for ChatGPT on Local only', () => {
-    const plan = getMcpSetupPlan('chatgpt', 'local')
-    expect(plan.blocks).toEqual([])
-    expect(plan.steps).toEqual([])
-    expect(plan.address).toBeUndefined()
+    expect(getMcpSetupPlan('chatgpt', 'local').steps).toEqual([])
   })
 
   describe('disconnect', () => {
@@ -120,17 +156,15 @@ describe('getMcpSetupPlan', () => {
     )
 
     it('removes the same servers the setup snippets create', () => {
-      const config = JSON.parse(
-        getMcpSetupPlan('cursor', 'both').blocks[0].code,
-      )
+      const config = JSON.parse(codes('cursor', 'both')[0].code)
       expect(Object.keys(config.mcpServers).sort()).toEqual([
         'comfy-cloud',
         'comfy-mcp',
       ])
-      const [add] = getMcpSetupPlan('claudeCode', 'local').blocks
+      const [add] = codes('claudeCode', 'local')
       expect(add.code).toContain('claude mcp add comfy-mcp')
       expect(CLAUDE_CODE_MCP_REMOVE).toBe('claude mcp remove comfy-mcp')
-      const [plugin] = getMcpSetupPlan('claudeCode', 'cloud').blocks
+      const [plugin] = codes('claudeCode', 'cloud')
       expect(plugin.code).toContain('/plugin install comfy-cloud@comfy-skills')
       expect(CLAUDE_CODE_PLUGIN_UNINSTALL).toBe(
         'claude plugin uninstall comfy-cloud@comfy-skills',

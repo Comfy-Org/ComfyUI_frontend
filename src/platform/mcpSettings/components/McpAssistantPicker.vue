@@ -36,45 +36,71 @@
 
     <Card
       surface="secondary"
-      class="flex flex-col gap-4 p-4"
+      class="flex flex-col gap-6 p-4"
       data-testid="mcp-assistant-detail"
     >
-      <div class="flex items-baseline justify-between gap-3">
-        <div class="flex min-w-0 flex-col gap-1">
-          <h4 class="m-0 text-sm font-semibold" data-testid="mcp-card-title">
-            {{
-              $t(
-                usedAt === undefined
-                  ? 'mcpSettings.cloud.addTo'
-                  : 'mcpSettings.cloud.comfyIn',
-                {
-                  assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
-                },
-              )
-            }}
-          </h4>
-          <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
-            {{ $t(plan.noteKey) }}
-          </p>
-        </div>
-        <TextTooltip v-if="usedAt !== undefined" :text="formatExact(usedAt)">
+      <div class="flex flex-col gap-3">
+        <div class="flex items-start gap-3">
           <span
-            class="shrink-0 text-xs text-muted-foreground"
-            tabindex="0"
-            data-testid="mcp-last-used"
+            class="grid size-12 shrink-0 place-items-center rounded-lg bg-background"
+            aria-hidden="true"
           >
-            {{
-              $t('mcpSettings.local.lastUsed', {
-                time: formatRelative(usedAt),
-              })
-            }}
+            <i :class="cn(selected.icon, 'size-5')" />
           </span>
-        </TextTooltip>
+          <div class="flex min-w-0 flex-1 flex-col">
+            <h4
+              class="m-0 text-base font-semibold"
+              data-testid="mcp-card-title"
+            >
+              {{
+                $t(
+                  usedAt === undefined
+                    ? 'mcpSettings.cloud.connectTo'
+                    : 'mcpSettings.cloud.comfyIn',
+                  {
+                    assistant: $t(
+                      `mcpSettings.assistants.${selectedId}.askName`,
+                    ),
+                  },
+                )
+              }}
+            </h4>
+            <p
+              class="m-0 text-sm text-muted-foreground"
+              data-testid="mcp-card-blurb"
+            >
+              {{ $t(blurbKey) }}
+            </p>
+          </div>
+          <TextTooltip v-if="usedAt !== undefined" :text="formatExact(usedAt)">
+            <span
+              class="shrink-0 pt-0.5 text-xs text-muted-foreground"
+              tabindex="0"
+              data-testid="mcp-last-used"
+            >
+              {{
+                $t('mcpSettings.local.lastUsed', {
+                  time: formatRelative(usedAt),
+                })
+              }}
+            </span>
+          </TextTooltip>
+        </div>
+        <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
+          {{ $t(plan.noteKey) }}
+        </p>
+        <p
+          v-if="showDesktopInstalled"
+          class="m-0 text-sm text-muted-foreground"
+        >
+          {{ $t('mcpSettings.local.steps.desktopInstalled') }}
+        </p>
       </div>
 
       <CollapsibleRoot
+        v-if="steps.length"
         v-model:open="stepsOpen"
-        class="flex flex-col gap-4"
+        class="flex flex-col gap-3"
         :disabled="usedAt === undefined"
       >
         <CollapsibleTrigger v-if="usedAt !== undefined" as-child>
@@ -90,115 +116,94 @@
             />
           </Button>
         </CollapsibleTrigger>
-        <CollapsibleContent
-          class="flex flex-col gap-4"
-          data-testid="mcp-setup-steps"
+        <h5
+          v-else
+          class="m-0 text-sm font-medium text-muted-foreground"
+          data-testid="mcp-steps-heading"
         >
-          <p
-            v-if="targets !== 'cloud' && !needsInstall && plan.blocks.length"
-            :class="cn('m-0 text-sm text-muted-foreground', !usedAt && '-mt-3')"
-          >
-            {{ $t('mcpSettings.local.steps.desktopInstalled') }}
-          </p>
-
-          <div
-            v-if="needsInstall && targets !== 'cloud'"
-            class="flex flex-col gap-2"
-          >
-            <p class="m-0 text-sm text-muted-foreground">
-              {{ $t('mcpSettings.local.steps.installFirst') }}
-            </p>
-            <pre
-              class="m-0 overflow-x-auto rounded-md bg-background p-3 font-mono text-xs"
-              >{{ LOCAL_MCP_INSTALL_COMMAND }}</pre>
-          </div>
-
-          <div
-            v-for="(block, index) in plan.blocks"
-            :key="block.code"
-            class="flex flex-col gap-2"
-            data-testid="mcp-setup-code"
-          >
-            <span v-if="block.labelKey" class="text-sm text-muted-foreground">
-              {{ $t(block.labelKey) }}
-            </span>
-            <div
-              class="flex min-w-0 items-start gap-2 rounded-md bg-background p-1 pl-3"
+          {{ $t('mcpSettings.cloud.steps') }}
+        </h5>
+        <CollapsibleContent data-testid="mcp-setup-steps">
+          <ol class="m-0 flex list-none flex-col gap-4 p-0">
+            <li
+              v-for="(step, index) in steps"
+              :key="step.key"
+              class="flex flex-col gap-3"
+              data-testid="mcp-step"
             >
-              <pre
-                class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-2 font-mono text-xs/4"
-                >{{ block.code }}</pre>
-              <Button
-                :variant="index === 0 ? 'inverted' : 'textonly'"
-                class="shrink-0"
-                :aria-label="$t(block.copyLabelKey)"
-                data-testid="mcp-copy-code"
-                @click="copy(block.code, block.event)"
+              <span
+                v-if="startsScope(index)"
+                :class="
+                  cn(
+                    'text-xs font-medium text-muted-foreground',
+                    index > 0 && 'pt-2',
+                  )
+                "
+                data-testid="mcp-step-scope"
               >
-                <i class="icon-[lucide--copy]" aria-hidden="true" />
-                {{ $t('mcpSettings.cloud.copy') }}
-              </Button>
-            </div>
-          </div>
-
-          <div v-if="plan.address" class="flex flex-col gap-2">
-            <p
-              v-if="plan.address.labelKey"
-              class="m-0 text-xs text-muted-foreground"
-            >
-              {{ $t(plan.address.labelKey) }}
-            </p>
-            <div
-              class="flex min-w-0 items-center gap-2 rounded-md border border-border/60 p-1 pl-3"
-              data-testid="mcp-cloud-address"
-            >
-              <code
-                class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-              >
-                {{ CLOUD_MCP_URL }}
-              </code>
-              <Button
-                :variant="plan.blocks.length ? 'textonly' : 'inverted'"
-                class="shrink-0"
-                :aria-label="$t('mcpSettings.cloud.copyAddress')"
-                data-testid="mcp-copy-address"
-                @click="copy(CLOUD_MCP_URL, 'copy_address')"
-              >
-                <i class="icon-[lucide--copy]" aria-hidden="true" />
-                {{ $t('mcpSettings.cloud.copy') }}
-              </Button>
-            </div>
-          </div>
-
-          <ol
-            v-if="plan.steps.length"
-            class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
-          >
-            <li v-for="step in plan.steps" :key="stepKey(step)">
-              <template v-if="typeof step === 'string'">{{
-                $t(step)
-              }}</template>
-              <i18n-t v-else :keypath="step.key" tag="span">
-                <template #link>
-                  <a
-                    :href="step.link.href"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-foreground underline underline-offset-2"
-                    data-testid="mcp-step-link"
-                    @click="track(step.link.event)"
-                    >{{ $t(step.link.labelKey) }}</a
+                {{ $t(`mcpSettings.local.scope.${step.scope}`) }}
+              </span>
+              <div class="flex gap-3">
+                <span
+                  class="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs text-muted-foreground"
+                  aria-hidden="true"
+                >
+                  {{ index + 1 }}
+                </span>
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                  <i18n-t
+                    v-if="step.link"
+                    :keypath="step.key"
+                    tag="span"
+                    class="text-sm/6"
                   >
-                </template>
-              </i18n-t>
+                    <template #link>
+                      <a
+                        :href="step.link.href"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline underline-offset-2"
+                        data-testid="mcp-step-link"
+                        @click="track(step.link.event)"
+                        >{{ $t(step.link.labelKey) }}</a
+                      >
+                    </template>
+                  </i18n-t>
+                  <span v-else class="text-sm/6">{{ $t(step.key) }}</span>
+                  <McpCopyField
+                    v-if="step.code"
+                    :value="step.code.code"
+                    :label="$t(step.code.copyLabelKey)"
+                    data-testid="mcp-setup-code"
+                    @copy="copy(step.code.code, step.code.event)"
+                  />
+                  <McpCopyField
+                    v-if="step.address"
+                    :value="CLOUD_MCP_URL"
+                    :label="$t('mcpSettings.cloud.copyAddress')"
+                    data-testid="mcp-cloud-address"
+                    @copy="copy(CLOUD_MCP_URL, 'copy_address')"
+                  />
+                </div>
+              </div>
             </li>
-            <li data-testid="mcp-test-step">
-              {{
-                $t('mcpSettings.testStep', {
-                  assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
-                  prompt: $t(`mcpSettings.testPrompts.${testPromptTarget}`),
-                })
-              }}
+            <li class="flex gap-3" data-testid="mcp-test-step">
+              <span
+                class="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs text-muted-foreground"
+                aria-hidden="true"
+              >
+                {{ steps.length + 1 }}
+              </span>
+              <span class="text-sm/6">
+                {{
+                  $t('mcpSettings.testStep', {
+                    assistant: $t(
+                      `mcpSettings.assistants.${selectedId}.askName`,
+                    ),
+                    prompt: $t(`mcpSettings.testPrompts.${testPromptTarget}`),
+                  })
+                }}
+              </span>
             </li>
           </ol>
         </CollapsibleContent>
@@ -250,22 +255,11 @@
             <span v-if="block.labelKey" class="text-sm text-muted-foreground">
               {{ $t(block.labelKey) }}
             </span>
-            <div
-              class="flex min-w-0 items-start gap-2 rounded-md bg-background p-1 pl-3"
-            >
-              <pre
-                class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-2 font-mono text-xs/4"
-                >{{ block.code }}</pre>
-              <Button
-                variant="textonly"
-                class="shrink-0"
-                :aria-label="$t(block.copyLabelKey)"
-                @click="copy(block.code, block.event)"
-              >
-                <i class="icon-[lucide--copy]" aria-hidden="true" />
-                {{ $t('mcpSettings.cloud.copy') }}
-              </Button>
-            </div>
+            <McpCopyField
+              :value="block.code"
+              :label="$t(block.copyLabelKey)"
+              @copy="copy(block.code, block.event)"
+            />
           </div>
         </CollapsibleContent>
       </CollapsibleRoot>
@@ -304,6 +298,8 @@ import {
 import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
 import type { McpStep, McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
+
+import McpCopyField from './McpCopyField.vue'
 
 const {
   targets,
@@ -364,8 +360,41 @@ const plan = computed(() =>
   getMcpSetupPlan(selectedId.value, targets, { address, tools }),
 )
 
-function stepKey(step: McpStep): string {
-  return typeof step === 'string' ? step : step.key
+const selected = computed(() =>
+  MCP_ASSISTANTS.find((a) => a.id === selectedId.value)!,
+)
+
+const blurbKey = computed(() =>
+  selectedId.value === 'claude' && targets === 'local'
+    ? 'mcpSettings.assistants.claude.blurbLocal'
+    : `mcpSettings.assistants.${selectedId.value}.blurb`,
+)
+
+const usesLocal = computed(
+  () => targets !== 'cloud' && selectedId.value !== 'chatgpt',
+)
+
+const showDesktopInstalled = computed(() => usesLocal.value && !needsInstall)
+
+const INSTALL_STEP: McpStep = {
+  key: 'mcpSettings.step.installLocal',
+  code: {
+    code: LOCAL_MCP_INSTALL_COMMAND,
+    copyLabelKey: 'mcpSettings.local.steps.copyCommand',
+    event: 'copy_commands',
+  },
+}
+
+const steps = computed<readonly McpStep[]>(() => {
+  const planSteps = plan.value.steps
+  if (!needsInstall || !usesLocal.value) return planSteps
+  const scope = planSteps[0]?.scope
+  return [{ ...INSTALL_STEP, scope }, ...planSteps]
+})
+
+function startsScope(index: number): boolean {
+  const scope = steps.value[index].scope
+  return !!scope && steps.value[index - 1]?.scope !== scope
 }
 
 const testPromptTarget = computed<McpTargets>(() =>

@@ -24,10 +24,6 @@ export interface McpStepLink {
   readonly event: McpSettingsAction
 }
 
-export type McpStep =
-  | string
-  | { readonly key: string; readonly link: McpStepLink }
-
 export interface McpCodeBlock {
   readonly code: string
   readonly labelKey?: string
@@ -35,11 +31,21 @@ export interface McpCodeBlock {
   readonly event: McpSettingsAction
 }
 
+export type McpScope = 'local' | 'cloud'
+
+/** One numbered step. Anything to copy sits inside the step that uses it. */
+export interface McpStep {
+  readonly key: string
+  readonly link?: McpStepLink
+  readonly code?: McpCodeBlock
+  /** Shows the Comfy Cloud server address to copy. */
+  readonly address?: true
+  /** Set only when one list mixes Local and Comfy Cloud steps. */
+  readonly scope?: McpScope
+}
+
 /** One assistant's setup for the chosen targets. Every `*Key` is an i18n key. */
 export interface McpSetupPlan {
-  readonly blocks: readonly McpCodeBlock[]
-  /** Shows the Comfy Cloud server address after the code blocks. */
-  readonly address?: { readonly labelKey?: string }
   readonly steps: readonly McpStep[]
   readonly noteKey?: string
   readonly disconnect?: McpDisconnect
@@ -62,23 +68,15 @@ interface LocalContext {
   readonly tools?: LocalMcpTools
 }
 
-const CLOUD = 'mcpSettings.assistants'
+const STEP = 'mcpSettings.step'
 const LOCAL = 'mcpSettings.local.steps'
 
-type AddressAssistantId = Exclude<McpAssistantId, 'cursor'>
-
-const CLOUD_STEP_COUNT: Record<AddressAssistantId, number> = {
-  claude: 2,
-  chatgpt: 2,
-  claudeCode: 3,
-  other: 3,
+function step(key: string, extra: Omit<McpStep, 'key'> = {}): McpStep {
+  return { key: `${STEP}.${key}`, ...extra }
 }
 
-function cloudSteps(id: AddressAssistantId): McpStep[] {
-  return Array.from(
-    { length: CLOUD_STEP_COUNT[id] },
-    (_, i) => `${CLOUD}.${id}.step${i + 1}`,
-  )
+function scoped(scope: McpScope, steps: McpStep[]): McpStep[] {
+  return steps.map((s) => ({ ...s, scope }))
 }
 
 const CREATE_KEY_LINK: McpStepLink = {
@@ -87,29 +85,50 @@ const CREATE_KEY_LINK: McpStepLink = {
   event: 'create_api_key',
 }
 
-const CURSOR_KEY_STEP: McpStep = {
-  key: `${LOCAL}.cursorKey`,
-  link: CREATE_KEY_LINK,
-}
-
 function configBlock(code: string): McpCodeBlock {
   return { code, copyLabelKey: `${LOCAL}.copyConfig`, event: 'copy_config' }
 }
 
-function commandBlock(
-  code: string,
-  copyLabelKey: string,
-  labelKey?: string,
-): McpCodeBlock {
-  return { code, labelKey, copyLabelKey, event: 'copy_commands' }
+function commandBlock(code: string, copyLabelKey: string): McpCodeBlock {
+  return { code, copyLabelKey, event: 'copy_commands' }
 }
+
+const PLUGIN_BLOCK = commandBlock(
+  CLAUDE_CODE_PLUGIN_COMMANDS,
+  `${LOCAL}.copyCommands`,
+)
+
+const CLAUDE_CLOUD_STEPS: McpStep[] = [
+  step('claudeOpenConnectors'),
+  step('claudeAddConnector', { address: true }),
+  step('connectAndSignIn'),
+]
+
+const CLAUDE_CODE_CLOUD_STEPS: McpStep[] = [
+  step('claudeCodePlugin', { code: PLUGIN_BLOCK }),
+  step('claudeCodeMcp'),
+  step('claudeCodeSignIn'),
+]
 
 function cloudPlan(id: McpAssistantId): McpSetupPlan {
   switch (id) {
     case 'claude':
+      return { steps: CLAUDE_CLOUD_STEPS }
     case 'chatgpt':
+      return {
+        steps: [
+          step('chatgptAddConnector', { address: true }),
+          step('chatgptSignIn'),
+        ],
+      }
     case 'other':
-      return { blocks: [], address: {}, steps: cloudSteps(id) }
+      return {
+        steps: [
+          step('otherFind'),
+          step('otherPaste', { address: true }),
+          step('otherSignIn', { link: CREATE_KEY_LINK }),
+        ],
+      }
     case 'cursor': {
       const json = JSON.stringify(
         { mcpServers: { [CLOUD_SERVER]: CURSOR_CLOUD_SERVER } },
@@ -117,24 +136,15 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         2,
       )
       return {
-        blocks: [configBlock(json)],
         steps: [
-          `${CLOUD}.cursor.step1`,
-          CURSOR_KEY_STEP,
-          `${CLOUD}.cursor.step2`,
+          step('cursorPaste', { code: configBlock(json) }),
+          step('cursorKey', { link: CREATE_KEY_LINK }),
+          step('restartCursor'),
         ],
       }
     }
     case 'claudeCode':
-      return {
-        blocks: [
-          commandBlock(
-            CLAUDE_CODE_PLUGIN_COMMANDS,
-            `${CLOUD}.claudeCode.action`,
-          ),
-        ],
-        steps: cloudSteps(id),
-      }
+      return { steps: CLAUDE_CODE_CLOUD_STEPS }
   }
 }
 
@@ -152,31 +162,6 @@ function serversJson(local: LocalContext, cloudServer?: object): string {
     ...(cloudServer && { [CLOUD_SERVER]: cloudServer }),
   }
   return JSON.stringify({ mcpServers }, null, 2)
-}
-
-function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
-  const { shell } = localConfigs(local)
-  if (!withCloud) {
-    return {
-      blocks: [commandBlock(shell, `${LOCAL}.copyCommand`)],
-      steps: [`${LOCAL}.terminalRun`],
-    }
-  }
-  return {
-    blocks: [
-      commandBlock(shell, `${LOCAL}.copyCommand`, `${LOCAL}.inTerminal`),
-      commandBlock(
-        CLAUDE_CODE_PLUGIN_COMMANDS,
-        `${CLOUD}.claudeCode.action`,
-        `${LOCAL}.inClaudeCode`,
-      ),
-    ],
-    steps: [
-      `${LOCAL}.terminalRun`,
-      `${LOCAL}.pluginRun`,
-      `${CLOUD}.claudeCode.step3`,
-    ],
-  }
 }
 
 /** Setup for one assistant: Cloud web passes `cloud`; Desktop defaults to `both`. */
@@ -261,40 +246,47 @@ function setupPlan(
     case 'chatgpt':
       return withCloud
         ? { ...cloudPlan(id), noteKey: `${LOCAL}.chatgptCloudOnly` }
-        : {
-            blocks: [],
-            steps: [],
-            noteKey: `${LOCAL}.chatgptNoLocal`,
-          }
+        : { steps: [], noteKey: `${LOCAL}.chatgptNoLocal` }
     case 'claude': {
-      const { json } = localConfigs(local)
+      const localSteps = [
+        step('claudeOpenConfig'),
+        step('pasteConfig', { code: configBlock(localConfigs(local).json) }),
+        step('restartClaude'),
+      ]
       return {
-        blocks: [configBlock(json)],
-        address: withCloud
-          ? { labelKey: `${LOCAL}.cloudAddressLabel` }
-          : undefined,
-        steps: [
-          `${LOCAL}.claudePaste`,
-          `${LOCAL}.claudeRestart`,
-          ...(withCloud
-            ? [`${LOCAL}.claudeCloud`, `${CLOUD}.claude.step2`]
-            : []),
-        ],
+        steps: withCloud
+          ? [
+              ...scoped('local', localSteps),
+              ...scoped('cloud', CLAUDE_CLOUD_STEPS),
+            ]
+          : localSteps,
       }
     }
-    case 'claudeCode':
-      return claudeCodePlan(local, withCloud)
+    case 'claudeCode': {
+      const run = step('runInstall', {
+        code: commandBlock(localConfigs(local).shell, `${LOCAL}.copyCommand`),
+      })
+      return {
+        steps: withCloud
+          ? [
+              ...scoped('local', [run]),
+              ...scoped('cloud', CLAUDE_CODE_CLOUD_STEPS),
+            ]
+          : [run],
+      }
+    }
     case 'cursor': {
       const json = serversJson(
         local,
         withCloud ? CURSOR_CLOUD_SERVER : undefined,
       )
       return {
-        blocks: [configBlock(json)],
         steps: [
-          `${LOCAL}.cursorPaste`,
-          ...(withCloud ? [CURSOR_KEY_STEP] : []),
-          `${LOCAL}.restart`,
+          step('cursorPaste', { code: configBlock(json) }),
+          ...(withCloud
+            ? [step('cursorKeyBoth', { link: CREATE_KEY_LINK })]
+            : []),
+          step('restartCursor'),
         ],
       }
     }
@@ -303,13 +295,20 @@ function setupPlan(
         local,
         withCloud ? { url: CLOUD_MCP_URL } : undefined,
       )
+      const localSteps = [
+        step('otherFind'),
+        step('otherAddConfig', { code: configBlock(json) }),
+        step('restartApp'),
+      ]
       return {
-        blocks: [configBlock(json)],
-        steps: [
-          `${LOCAL}.otherPaste`,
-          `${LOCAL}.restart`,
-          ...(withCloud ? [`${LOCAL}.signIn`] : []),
-        ],
+        steps: withCloud
+          ? [
+              ...localSteps,
+              ...scoped('cloud', [
+                step('otherSignIn', { link: CREATE_KEY_LINK }),
+              ]),
+            ]
+          : localSteps,
       }
     }
   }
