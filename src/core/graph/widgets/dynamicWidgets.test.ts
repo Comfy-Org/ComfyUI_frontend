@@ -236,7 +236,7 @@ describe('Dynamic Combos', () => {
   })
   test.for([
     { selected: 'an option with children', value: '1', widgetCount: 3 },
-    { selected: 'an option without children', value: '0', widgetCount: 1 }
+    { selected: 'an option without children', value: '0', widgetCount: 1 },
   ])(
     'Restoring serialised state preserves the saved node height with $selected',
     ({ value, widgetCount }) => {
@@ -257,7 +257,7 @@ describe('Dynamic Combos', () => {
       expect(restored.widgets[0].value).toBe(value)
       expect(restored.widgets).toHaveLength(widgetCount)
       expect(restored.size[1]).toBe(500)
-    }
+    },
   )
   test('Interactive combo selection still refits the node height', () => {
     const node = testNode()
