@@ -68,6 +68,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     canvas: {
       ds: { visible_area: [0, 0, 0, 0] },
       selected_nodes: null,
+      setGraph: vi.fn(),
     },
     loadGraphData: vi.fn(),
   },
@@ -576,6 +577,29 @@ describe('useSubgraphStore', () => {
     //check active graph
     expect(comfyApp.loadGraphData).toHaveBeenCalled()
   })
+  it.fails('should not access the canvas when a blueprint fails to open', async () => {
+    await mockFetch({ 'test.json': mockGraph })
+    vi.mocked(comfyApp.loadGraphData).mockResolvedValueOnce(false)
+    vi.mocked(useCanvasStore().getCanvas).mockClear()
+
+    expect(await store.editBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')).toBe(
+      false,
+    )
+    expect(useCanvasStore().getCanvas).not.toHaveBeenCalled()
+    expect(comfyApp.canvas.setGraph).not.toHaveBeenCalled()
+  })
+  it.fails('should reject stale edit and delete requests without mutating', async () => {
+    await store.editBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing')
+    await store.deleteBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing')
+    expect(comfyApp.loadGraphData).not.toHaveBeenCalled()
+    expect(api.storeUserData).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledWith(
+      `Cannot edit missing subgraph blueprint: ${BLUEPRINT_TYPE_PREFIX}missing`,
+    )
+    expect(console.error).toHaveBeenCalledWith(
+      `Cannot delete missing subgraph blueprint: ${BLUEPRINT_TYPE_PREFIX}missing`,
+    )
+  })
   it('should allow subgraphs to be added to graph', async () => {
     const { subgraphNode } = selectSubgraphNodeToPublish()
     const graph = subgraphNode.graph!
@@ -591,6 +615,17 @@ describe('useSubgraphStore', () => {
     assert.exists(inserted)
     expect(graph.nodes).toEqual([inserted])
     expect(inserted.title).toBe('test')
+  })
+  it.fails('should reject blueprints with multiple root nodes before registration', async () => {
+    await mockFetch({
+      'invalid.json': {
+        nodes: [{ type: '123' }, { type: '123' }],
+        definitions: { subgraphs: [{ id: '123' }] },
+      },
+    })
+
+    expect(userBlueprintNames()).toHaveLength(0)
+    expect(console.error).toHaveBeenCalledWith(expect.any(Error))
   })
   it.for([false, true])(
     'clears instance Hide on insertion (recursive definitions %s)',
@@ -633,6 +668,14 @@ describe('useSubgraphStore', () => {
     const second = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')
     expect(second.nodes[0].id).not.toBe(-1)
     expect(second.definitions!.subgraphs[0].id).toBe('123')
+  })
+  it.fails('should return undefined and log a stale blueprint lookup', () => {
+    expect(
+      store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'missing'),
+    ).toBeUndefined()
+    expect(console.error).toHaveBeenCalledWith(
+      'Cannot find subgraph blueprint: SubgraphBlueprint.missing',
+    )
   })
   it('should identify user blueprints as non-global', async () => {
     await mockFetch({ 'test.json': mockGraph })
