@@ -7423,7 +7423,8 @@
           "title": "La recarga automática necesita tu dirección de facturación"
         },
         "overLimit": {
-          "body": "Esta recarga costaría {attempted} con impuestos, lo que supera los {remaining} restantes de tu límite mensual. No se te realizó ningún cargo.",
+          "body": "Esta recarga costaría {attempted}, lo que supera los {remaining} restantes de tu límite mensual. No se te realizó ningún cargo.",
+          "bodyWithTax": "Esta recarga costaría {attempted} con impuestos, lo que supera los {remaining} restantes de tu límite mensual. No se te realizó ningún cargo.",
           "title": "Se omitió la recarga automática"
         }
       },
