@@ -2421,12 +2421,38 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
+  private buildInteriorInputLink(
+    subgraph: LGraph,
+    definitionId: string,
+    link: InteriorLink,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): void {
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!target) return
+    const targetSlot = resolveLiveInputSlot(
+      target,
+      slotNames?.get(link.target)?.inputs,
+      link.targetSlot,
+    )
+    const input = target.inputs.at(targetSlot)
+    const source = subgraph.rootGraph.subgraphs
+      .get(definitionId)
+      ?.inputNode.slots.at(link.originSlot)
+    if (!input || !source || input.link != null) return
+    source.connect(input, target)
+  }
+
   private buildInteriorLink(
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): void {
+    if (link.origin === String(SUBGRAPH_INPUT_ID)) {
+      this.buildInteriorInputLink(subgraph, definitionId, link, slotNames)
+      return
+    }
     if (isInteriorIoEndpoint(link)) return
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)

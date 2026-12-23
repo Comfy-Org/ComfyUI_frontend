@@ -3332,6 +3332,7 @@
     "lastUpdated": "Last updated",
     "topUp": {
       "deniedTopupsPaused": "Credit top-ups are paused for this workspace right now.",
+      "dialogLoadFailed": "Couldn't open this dialog. Reload the page and try again.",
       "deniedCreatorOnly": "Only the person who created this workspace can finish setting up its billing.",
       "insufficientTitle": "Insufficient Credits",
       "insufficientMessage": "You don't have enough credits to run this workflow.",
@@ -5718,6 +5719,7 @@
       "deleted": "A project member deleted this file in the last 30 days.",
       "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
       "editStripped": "This file was uploaded without its saved workflow.",
+      "identical": "These files are identical, but that doesn't mean one was made from the other.",
       "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
       "partial": "Some files used to make this one might be missing from this list.",
       "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
@@ -5728,6 +5730,7 @@
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
+    "runBy": "Run by",
     "sameContentAs": "Same content as {file}",
     "sameContentAsFiles": "Same content as {count} files",
     "showing": "Showing {shown} of {total}",

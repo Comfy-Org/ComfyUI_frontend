@@ -2,6 +2,8 @@ import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   readSubgraphInteriorLinks,
@@ -184,7 +186,14 @@ function interiorStructureChanges(
   for (const op of routed) {
     const definitionId = resolve.definitionOf(op.path)
     if (definitionId === undefined) continue
-    if (op.op === 'add_node') revertInteriorAdd(resolve, definitionId, op, out)
+    if (op.op === 'add_node')
+      revertInteriorAdd(
+        resolve,
+        docLinks.get(definitionId),
+        definitionId,
+        op,
+        out,
+      )
     else
       revertInteriorConnect(resolve, docLinks.get(definitionId), op, {
         definitionId,
@@ -231,6 +240,7 @@ function deletedInteriors(
 
 function revertInteriorAdd(
   resolve: InteriorResolver,
+  links: ReadonlyMap<string, InteriorLink> | undefined,
   definitionId: string,
   op: Extract<Op, { op: 'add_node' }>,
   out: InteriorStructure,
@@ -242,6 +252,9 @@ function revertInteriorAdd(
   }
   if (resolve.readTypes().get(definitionId)?.has(nodeId)) return
   addKeyed(out.interiorDeletes, definitionId, nodeId)
+  for (const [key, link] of links ?? [])
+    if (link.origin === String(SUBGRAPH_INPUT_ID))
+      addKeyed(out.interiorLinkAdds, definitionId, key)
 }
 
 function revertInteriorConnect(
