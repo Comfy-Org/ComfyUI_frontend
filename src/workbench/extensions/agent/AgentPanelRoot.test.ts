@@ -77,6 +77,7 @@ import {
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -114,6 +115,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -15383,6 +15385,50 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(activity.state).toMatchObject({
       phase: 'running',
       nodeIds: ['301', '302'],
+    })
+  })
+
+  it('keeps the agent highlight when its idle chat first resumes the turn under another id', async () => {
+    useRemoteConfigStore().acceptConfig(
+      { agent_highlight_enabled: true },
+      false,
+    )
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    await sendFromComposer('build two nodes')
+    const conversation = useAgentConversationStore()
+    const highlight = useAgentHighlightStore()
+    const rootGraphId = toRootGraphId('graph-1')
+    const nodes = [createNodeLocatorId(null, toNodeId(1))]
+    highlight.recordEdits({
+      agent: { name: 'Agent', icon: '', color: { cursor: '', label: '' } },
+      chatId: 'th-1',
+      rootGraphId,
+      nodes,
+      removedNodes: [],
+    })
+
+    conversation.stashActiveTurn()
+    conversation.hydrate([
+      {
+        id: 'reply-row',
+        thread_id: 'th-1',
+        turn_id: 'server-turn',
+        seq: 2,
+        role: 'assistant',
+        status: 'streaming',
+        content: { text: '' },
+      },
+    ])
+    expect(conversation.isActiveTurnSnapshot).toBe(true)
+    expect(conversation.activeTurnId).not.toBe('m-1')
+    conversation.resumeBackgroundTurn()
+
+    expect(conversation.activeTurnId).toBe('m-1')
+    expect(highlight.runIn(rootGraphId)).toMatchObject({
+      nodes,
+      phase: 'working',
     })
   })
 

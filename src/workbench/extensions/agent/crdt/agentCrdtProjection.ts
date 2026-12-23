@@ -1,13 +1,21 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
+import { attemptAgentEditReport } from './attemptAgentEditReport'
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
 import type { DocUpdate } from './docFrameClient'
+import {
+  deletedNodeLocators,
+  disconnectedNodeIds,
+  editedNodeLocators,
+} from './editedNodes'
 import type { FollowerDoc } from './followerDoc'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
@@ -69,6 +77,11 @@ export interface DocNodeDelta {
   removed: readonly string[]
 }
 
+interface AgentEdit {
+  nodes: readonly NodeLocatorId[]
+  removedNodes: readonly NodeLocatorId[]
+}
+
 export type FrameOutcome =
   | { applied: false; nodes: DocNodeDelta }
   | {
@@ -78,6 +91,7 @@ export type FrameOutcome =
       createdNodeIds: NodeId[]
       failureCount: number
       failureKinds: ApplyResult['failureKinds']
+      agentEdit?: AgentEdit
     }
 
 type RetryOutcome = Pick<
@@ -161,6 +175,9 @@ export class AgentCrdtProjection {
   constructor(
     private readonly getGraph: () => LGraph | null,
     deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
+    private readonly wantsAgentEdit: (
+      actor: string | undefined,
+    ) => boolean = () => false,
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -316,15 +333,24 @@ export class AgentCrdtProjection {
       target.deferred === 'mixed' || (!update.catchUp && !storedBeforeAck)
     const catchUp =
       !mixed && update.catchUp === true && target.deferred !== 'stored'
-    if (!this.getGraph()) {
+    const graph = this.getGraph()
+    if (!graph) {
       target.deferred = mixed ? 'mixed' : catchUp ? 'catch-up' : 'stored'
       const changes = target.collector.peek()
       return { applied: false, nodes: pendingNodeDelta(target, changes) }
     }
     const changes = target.collector.take()
+    const mode = this.takeApplyMode(update.workflowId)
+    const withAgentEdit = this.startAgentEditReport(
+      update,
+      target,
+      graph,
+      changes,
+      mode,
+    )
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
-    return this.apply(
+    const outcome = this.apply(
       update.workflowId,
       target,
       changes,
@@ -335,8 +361,45 @@ export class AgentCrdtProjection {
         catchUp,
         storedBeforeAck: !mixed && !catchUp,
       },
-      this.takeApplyMode(update.workflowId),
+      mode,
     )
+    return withAgentEdit(outcome)
+  }
+
+  private startAgentEditReport(
+    ...frame: Parameters<AgentCrdtProjection['agentEditReader']>
+  ): (outcome: FrameOutcome) => FrameOutcome {
+    const read = attemptAgentEditReport(() => this.agentEditReader(...frame))
+    return (outcome) => {
+      const agentEdit = read && attemptAgentEditReport(read)
+      return agentEdit ? { ...outcome, agentEdit } : outcome
+    }
+  }
+
+  private agentEditReader(
+    update: DocUpdate,
+    { deferred, follower: { doc } }: BoundTarget,
+    graph: LGraph,
+    changes: FrameChanges,
+    mode: ApplyMode,
+  ): (() => AgentEdit) | undefined {
+    const isLiveEdit =
+      isLiveAgentUpdate(update) && deferred === 'none' && mode === 'merge'
+    if (!isLiveEdit || !this.wantsAgentEdit(update.actor)) return undefined
+    const liveInteriorId = (definitionId: string, nodeId: string) =>
+      this.applier.liveInteriorId(definitionId, nodeId)
+    const disconnected = disconnectedNodeIds(graph, doc, changes.links)
+    const deleted = deletedNodeLocators(graph, changes, liveInteriorId)
+    return () => ({
+      nodes: editedNodeLocators({
+        graph,
+        doc,
+        changes,
+        disconnected,
+        liveInteriorId,
+      }),
+      removedNodes: deleted.filter((node) => !getNodeByLocatorId(graph, node)),
+    })
   }
 
   /**

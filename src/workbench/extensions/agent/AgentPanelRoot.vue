@@ -53,6 +53,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
@@ -73,6 +74,7 @@ import {
   buildErrorReportFile,
   produceErrorReport,
 } from '@/workbench/extensions/agent/utils/errorReportAttachment'
+import { workflowNodesOf } from '@/workbench/extensions/agent/utils/workflowNodesOf'
 
 import {
   AGENT_LOW_ALLOWANCE_CENTS,
@@ -583,6 +585,7 @@ const executionStore = useExecutionStore()
 
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
+const agentHighlight = useAgentHighlightStore()
 useAgentGraphActivityPresentation({
   graph: () => canvasStore.currentGraph,
 })
@@ -1051,6 +1054,16 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
   })
 }
 
+function startHighlightTurn(): void {
+  if (!flags.agentHighlightEnabled) return
+  const chatId = threadId.value
+  const { activeTurnId, isActiveTurnSnapshot } = conversationStore
+  if (chatId === null || activeTurnId === null || isActiveTurnSnapshot) return
+  agentHighlight.startTurn(chatId, activeTurnId, () =>
+    workflowNodesOf(canvasStore.currentGraph?.rootGraph),
+  )
+}
+
 // Adoption (adoptTurnWorkflow) and tab activation (enqueueActiveTab) are the
 // primary spinner setters; the non-idle branch only re-arms it after the
 // stash/resume flip of a panel remount, where those setters never run.
@@ -1067,6 +1080,7 @@ watch(
     wasTurnActive = active
     if (active) {
       graphActivity.startTurn(turnId)
+      startHighlightTurn()
       return
     }
     if (completedTurn) {

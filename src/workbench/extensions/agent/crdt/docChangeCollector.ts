@@ -5,7 +5,11 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
-import { definitionsObserverRoot } from './agentSubgraphDefinitions'
+import {
+  definitionsObserverRoot,
+  readInteriorLink,
+} from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -30,6 +34,8 @@ export class DocChangeCollector {
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
+  private readonly interiorNodeEdits = new Map<string, Set<string>>()
+  private readonly interiorRemovedLinks = new Map<string, InteriorLink[]>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
@@ -71,6 +77,13 @@ export class DocChangeCollector {
       ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
+      interiorNodeEdits: copyKeyed(this.interiorNodeEdits),
+      interiorRemovedLinks: new Map(
+        [...this.interiorRemovedLinks].map(([definitionId, links]) => [
+          definitionId,
+          [...links],
+        ]),
+      ),
       groups: new Set(this.groups),
     }
   }
@@ -92,6 +105,8 @@ export class DocChangeCollector {
     this.interiorDeletes.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
+    this.interiorNodeEdits.clear()
+    this.interiorRemovedLinks.clear()
     this.groups.clear()
   }
 
@@ -149,6 +164,8 @@ export class DocChangeCollector {
     const definitionId = path[nodesIndex - 1]
     const nodeId = path[nodesIndex + 1]
     const tail = path[nodesIndex + 2]
+    if (!isLinkReferenceEvent(event, path.slice(nodesIndex + 2)))
+      addKeyed(this.interiorNodeEdits, definitionId, nodeId)
     if (tail === 'widgets' && event instanceof Y.YMapEvent) {
       this.markInterior(definitionId, nodeId, new Set(event.keysChanged))
       return
@@ -202,9 +219,22 @@ export class DocChangeCollector {
   ): void {
     if (!(event instanceof Y.YMapEvent)) return
     for (const [linkId, change] of event.changes.keys) {
-      if (change.action !== 'delete')
-        addKeyed(this.interiorLinkAdds, definitionId, linkId)
+      if (change.action === 'delete')
+        this.collectRemovedInteriorLink(definitionId, linkId, change.oldValue)
+      else addKeyed(this.interiorLinkAdds, definitionId, linkId)
     }
+  }
+
+  private collectRemovedInteriorLink(
+    definitionId: string,
+    linkId: string,
+    removed: unknown,
+  ): void {
+    const link = readInteriorLink(linkId, removed)
+    if (!link) return
+    const links = this.interiorRemovedLinks.get(definitionId) ?? []
+    links.push(link)
+    this.interiorRemovedLinks.set(definitionId, links)
   }
 
   private readonly onNodesChanged = (
@@ -278,6 +308,18 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+function isLinkReferenceEvent(
+  event: Y.YEvent<Y.AbstractType<unknown>>,
+  path: string[],
+): boolean {
+  const [side, , list] = path
+  if (event instanceof Y.YArrayEvent)
+    return path.length === 3 && side === 'outputs' && list === 'links'
+  if (!(event instanceof Y.YMapEvent) || path.length !== 2) return false
+  const reference = side === 'inputs' ? 'link' : 'links'
+  return [...event.keysChanged].every((key) => key === reference)
 }
 
 function addKeyed(

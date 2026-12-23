@@ -4,11 +4,13 @@ import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage,
 } from '@/platform/workflow/core/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
+import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
@@ -27,6 +29,7 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
+import { workflowNodesOf } from '@/workbench/extensions/agent/utils/workflowNodesOf'
 
 import { trackAgentError } from './useAgentSession'
 import type { useAgentWorkflowContext } from './useAgentWorkflowContext'
@@ -82,6 +85,40 @@ export function useAgentDocumentSync({
   const conversationStore = useAgentConversationStore()
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
+  const agentHighlight = useAgentHighlightStore()
+  const { flags } = useFeatureFlags()
+
+  function isAgentInThread(
+    actor: string | undefined,
+    threadId: string,
+  ): boolean {
+    return actor?.startsWith(`agent:${threadId}:`) === true
+  }
+
+  function chatHighlighting(actor: string | undefined): string | null {
+    const { threadId } = conversationStore
+    return flags.agentHighlightEnabled &&
+      threadId !== null &&
+      isAgentInThread(actor, threadId)
+      ? threadId
+      : null
+  }
+
+  function finishHighlightIfIdle(chatId: string | null): void {
+    if (chatId !== null && !conversationStore.liveThreadTurns.has(chatId))
+      agentHighlight.finishTurn(chatId)
+  }
+
+  watch(() => conversationStore.threadId, agentHighlight.openChat, {
+    immediate: true,
+    flush: 'sync',
+  })
+  watch(
+    [() => conversationStore.threadId, () => conversationStore.liveThreadTurns],
+    ([threadId]) => finishHighlightIfIdle(threadId),
+    { immediate: true, flush: 'sync' },
+  )
+  onScopeDispose(() => agentHighlight.openChat(null))
 
   const {
     status: crdtStatus,
@@ -112,7 +149,39 @@ export function useAgentDocumentSync({
           if (isTurnIdle()) graphActivity.finishTurn()
         }
       },
-      onReset: graphActivity.resetWorkflow,
+      onBeforeAgentEdit(actor) {
+        const chatId = chatHighlighting(actor)
+        if (chatId === null) return false
+        agentHighlight.prepareEdit(chatId, () =>
+          workflowNodesOf(useApp().rootGraphOrUndefined),
+        )
+        return true
+      },
+      onAgentEdit({ actor, nodes, removedNodes }) {
+        const rootGraph = useApp().rootGraphOrUndefined
+        const chatId = chatHighlighting(actor)
+        if (!rootGraph || chatId === null) return
+        agentHighlight.recordEdits({
+          agent: {
+            name: t('agent.title'),
+            icon: 'icon-[lucide--astroid]',
+            color: {
+              cursor: 'var(--foreground)',
+              label: 'var(--background)',
+            },
+          },
+          chatId,
+          rootGraphId: toRootGraphId(rootGraph.id),
+          nodes,
+          removedNodes,
+        })
+        finishHighlightIfIdle(chatId)
+      },
+      onReset(workflowId) {
+        graphActivity.resetWorkflow(workflowId)
+        const rootGraph = useApp().rootGraphOrUndefined
+        if (rootGraph) agentHighlight.resetWorkflow(toRootGraphId(rootGraph.id))
+      },
       onLineageConfirmed({ workflowId, lineageSeq }) {
         const path = bindingStore.tabPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
