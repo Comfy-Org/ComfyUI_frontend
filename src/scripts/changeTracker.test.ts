@@ -2751,9 +2751,8 @@ describe('ChangeTracker', () => {
       background.workflow.changeTracker = background
       useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
       const executionStore = useExecutionStore()
-      executionStore.queuedJobs = {
-        'job-a': fromPartial({ workflow: background.workflow }),
-      }
+      useWorkflowStore().attachWorkflow(background.workflow, 0)
+      executionStore.registerJobOwner('job-a', background.workflow)
       vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
       vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
       vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
@@ -2801,9 +2800,8 @@ describe('ChangeTracker', () => {
       background.workflow.changeTracker = background
       useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
       const executionStore = useExecutionStore()
-      executionStore.queuedJobs = {
-        'job-a': fromPartial({ workflow: background.workflow }),
-      }
+      useWorkflowStore().attachWorkflow(background.workflow, 0)
+      executionStore.registerJobOwner('job-a', background.workflow)
       vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
       vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
       vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
