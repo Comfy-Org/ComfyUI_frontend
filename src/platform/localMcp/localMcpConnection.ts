@@ -1,6 +1,5 @@
-import { z } from 'zod'
-
 import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import { z } from 'zod'
 
 export const LOCAL_MCP_USAGE_SOURCE = 'comfy-cli/comfy-mcp'
 

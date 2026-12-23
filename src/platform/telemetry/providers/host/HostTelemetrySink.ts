@@ -113,12 +113,13 @@ import {
   CANCELLATION_STAGE_EVENTS,
   TelemetryEvents,
 } from '@comfyorg/telemetry/types'
+
+import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import {
   getHostProactiveGreetingBridge,
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure,
 } from '@/platform/telemetry/hostProactiveGreeting'
-import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<

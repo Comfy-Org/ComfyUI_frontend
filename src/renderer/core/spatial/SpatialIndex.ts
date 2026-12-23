@@ -1,8 +1,9 @@
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 import {
   PERFORMANCE_CONFIG,
   QUADTREE_CONFIG,
 } from '@/renderer/core/layout/constants'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@/renderer/core/layout/types'
 
 import { QuadTree } from './QuadTree'

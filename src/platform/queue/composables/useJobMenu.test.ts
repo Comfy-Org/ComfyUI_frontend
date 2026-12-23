@@ -1,23 +1,22 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogService } from '@/services/dialogService'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDialogService } from '@/services/dialogService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -88,6 +87,9 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: (jobId: string) => getJobWorkflowMock(jobId),
 }))
 
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+
+import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   frozenProject,
@@ -96,8 +98,6 @@ import {
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type MockTaskRef = Record<string, unknown>
 

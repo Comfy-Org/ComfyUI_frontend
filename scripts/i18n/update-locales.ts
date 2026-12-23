@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import type { ResponseUsage } from 'openai/resources/responses/responses'
 
 import type { OutputLocale, TranslationPipelineConfig } from './config'
@@ -47,7 +48,6 @@ import {
   mapWithConcurrency,
   translateLocaleItems,
 } from './translate'
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 interface SourcePlan {
   filename: string

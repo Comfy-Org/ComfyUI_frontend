@@ -69,14 +69,13 @@
 </template>
 
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { watchDebounced } from '@vueuse/core'
 import { ComboboxAnchor, ComboboxInput, ComboboxRoot } from 'reka-ui'
+import type { HTMLAttributes } from 'vue'
 import { computed, ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { SearchInputVariants } from './searchInput.variants'
 import {
   searchInputSizeConfig,

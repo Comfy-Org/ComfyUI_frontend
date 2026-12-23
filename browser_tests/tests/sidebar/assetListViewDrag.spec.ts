@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
 
 test.describe('Assets list view drag', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ comfyPage }) => {

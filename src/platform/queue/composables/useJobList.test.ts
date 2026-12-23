@@ -1,10 +1,7 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useJobPreviewStore } from '@/stores/jobPreviewStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -15,8 +12,11 @@ import type {
   BuildJobDisplayCtx,
 } from '@/platform/queue/presentation/queueDisplay'
 import { buildJobDisplay } from '@/platform/queue/presentation/queueDisplay'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 
 const createTestI18n = () =>
   createI18n({

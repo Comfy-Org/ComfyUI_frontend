@@ -1,9 +1,9 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { groupBy } from 'es-toolkit'
 import { onScopeDispose, shallowReactive } from 'vue'
 
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 interface RootGraphCandidate {
   nodeId?: SerializedNodeId

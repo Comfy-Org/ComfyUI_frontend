@@ -1,14 +1,14 @@
 import type {
+  HasBoundingRect,
+  PointTuple as Point,
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+import type {
   LGraphGroup,
   LGraphNode,
   LinkReleaseContextExtended,
   Rectangle,
 } from './entityRegistry'
-
-import type {
-  HasBoundingRect,
-  PointTuple as Point,
-} from '@comfyorg/shared-frontend-utils/geometry'
 
 interface ICanvasPosition {
   canvasX: number

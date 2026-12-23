@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 
 import PlatformPlansLinkDialog from './PlatformPlansLinkDialog.vue'

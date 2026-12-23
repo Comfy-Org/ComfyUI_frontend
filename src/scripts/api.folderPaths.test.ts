@@ -1,7 +1,6 @@
+import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
-
-import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 
 import { api } from '@/scripts/api'
 

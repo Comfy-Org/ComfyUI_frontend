@@ -1,4 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process'
+
 import { describe, expect, it, vi } from 'vitest'
 
 const {

@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 const now = Date.now()
 const ages = [0, 86_400_000, 8 * 86_400_000, 40 * 86_400_000]

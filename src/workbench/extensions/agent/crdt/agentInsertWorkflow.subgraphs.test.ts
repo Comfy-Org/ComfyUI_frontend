@@ -4,6 +4,8 @@ import type {
   Op,
   WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import {
   assert,
   beforeEach,
@@ -26,8 +28,6 @@ import {
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

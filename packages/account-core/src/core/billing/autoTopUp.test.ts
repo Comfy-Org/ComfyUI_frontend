@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
+
+import {
+  authenticated,
+  credential,
+  fakeTransport,
+  httpOk,
+  httpStatus,
+} from './__fixtures__/billingTestFixtures'
+import type { SessionFake } from './__fixtures__/billingTestFixtures'
 import {
   createAutoTopUpReader,
   previewAutoTopUp,
@@ -13,14 +22,6 @@ import type {
   BillingTransport,
 } from './billingContracts'
 import { sessionBillingScopeSource } from './billingScope'
-import {
-  authenticated,
-  credential,
-  fakeTransport,
-  httpOk,
-  httpStatus,
-} from './__fixtures__/billingTestFixtures'
-import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
 function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
   let snapshot = initial

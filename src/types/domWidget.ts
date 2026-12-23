@@ -1,8 +1,7 @@
-import type { Component } from 'vue'
-
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { Component } from 'vue'
 
 export interface BaseDOMWidget<
   V extends object | string = object | string,

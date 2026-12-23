@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
-import { computed, ref, useId, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   SavedPaymentMethod,
   SubscriptionPreview,
@@ -12,18 +8,21 @@ import type {
   StripePaymentPhase,
 } from '@comfyorg/account-ui/billing/stripe'
 import { StripePaymentForm } from '@comfyorg/account-ui/billing/stripe'
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+import { computed, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type {
   CheckoutPage,
   PaymentTab,
   RailView,
 } from '@/checkout/checkoutPage'
+import { isLocked, railView, submitPhaseOf } from '@/checkout/checkoutPage'
 import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
-import { isLocked, railView, submitPhaseOf } from '@/checkout/checkoutPage'
 import type { PayContext } from '@/components/fullPage/CheckoutPayAction.vue'
-import CheckoutReplacementAction from '@/components/fullPage/CheckoutReplacementAction.vue'
 import CheckoutPayAction from '@/components/fullPage/CheckoutPayAction.vue'
+import CheckoutReplacementAction from '@/components/fullPage/CheckoutReplacementAction.vue'
 import MethodOnFile from '@/components/fullPage/MethodOnFile.vue'
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
 import PaymentTabsRail from '@/components/fullPage/PaymentTabsRail.vue'

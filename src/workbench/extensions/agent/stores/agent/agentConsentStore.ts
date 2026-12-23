@@ -1,11 +1,11 @@
-import { computed, ref, watch } from 'vue'
-import { defineStore } from 'pinia'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   webSessionRequests,
   webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import {
   getGlobalSetting,

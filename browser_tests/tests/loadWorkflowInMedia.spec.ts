@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   workflowJsonFixture,
   workflowMediaUrl,
 } from '@e2e/fixtures/data/workflowMediaDrop'
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
   setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 import { assetPath, metadataFixturePath } from '@e2e/fixtures/utils/paths'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 

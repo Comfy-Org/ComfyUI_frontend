@@ -4,11 +4,6 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   DEFINITION,
@@ -16,6 +11,10 @@ import {
   WORKFLOW_ID,
 } from '@e2e/fixtures/data/legacySubgraphLinks'
 import type { savedWorkflow } from '@e2e/fixtures/data/legacySubgraphLinks'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 type ImportWorkflowOptions = {
   page: Page

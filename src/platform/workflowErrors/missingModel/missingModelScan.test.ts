@@ -1,13 +1,20 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
 import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   scanAllModelCandidates,
   scanNodeModelCandidates,
@@ -19,15 +26,8 @@ import {
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import type { ReleaseModelOptions } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { createMockNodeInputSlot } from '@/utils/__tests__/litegraphTestUtils'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
   type TestNode = LGraphNode & {

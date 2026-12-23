@@ -1,3 +1,12 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ComfyInputsSpec,
+  ComfyNodeDef as ComfyNodeDefV1,
+  zAutogrowOptions,
+  zDynamicComboInputSpec,
+} from '@comfyorg/object-info-parser'
 import {
   afterEach,
   assert,
@@ -8,35 +17,27 @@ import {
   vi,
 } from 'vitest'
 import type { z } from 'zod'
+
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import {
   addAutogrow,
   addDynamicCombo,
 } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
+import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
-import type {
-  ComfyInputsSpec,
-  ComfyNodeDef as ComfyNodeDefV1,
-  zAutogrowOptions,
-  zDynamicComboInputSpec,
-} from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useLinkStore } from '@/stores/linkStore'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 const originalNamedValuesRestore = LiteGraph.namedValuesRestore

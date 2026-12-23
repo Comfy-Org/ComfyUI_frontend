@@ -1,4 +1,15 @@
 import {
+  observedDocCounter,
+  SCHEMA_VERSION,
+  SchemaVersionError,
+} from '@comfyorg/comfy-multi-player'
+import type { Op } from '@comfyorg/comfy-multi-player'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
+import {
   computed,
   effectScope,
   onScopeDispose,
@@ -10,46 +21,36 @@ import {
 } from 'vue'
 import type { EffectScope, Ref, ShallowRef } from 'vue'
 
-import {
-  observedDocCounter,
-  SCHEMA_VERSION,
-  SchemaVersionError,
-} from '@comfyorg/comfy-multi-player'
-import type { Op } from '@comfyorg/comfy-multi-player'
-
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
+import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
+import { AgentCrdtProjection } from './agentCrdtProjection'
+import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import type {
   AgentCanvasStaleCause,
   AgentCrdtOutcomeCounters,
   AgentCrdtTerminalState,
   AgentCrdtStatus,
 } from './agentCrdtStatus'
-import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
-import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
-import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
-import { AgentCrdtProjection } from './agentCrdtProjection'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import { createLoggedTransport } from './agentCrdtTransport'
 import type { AgentDocFrameTransport } from './agentDocFrameTransport'
+import {
+  docAddsInteriorThroughHost,
+  docRoutesInteriorThroughHost,
+  readInteriorInputNames,
+  readDocPromotedWidgets,
+  readSubgraphDefinitionIds,
+} from './agentSubgraphDefinitions'
+import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
 import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
 import { DocFrameClient } from './docFrameClient'
-import { createFollowerSessionRegistry } from './followerSessionRegistry'
-import type {
-  FollowerSessionLease,
-  FollowerSessionRegistry,
-} from './followerSessionRegistry'
 import type {
   CatalogRefusalDetail,
   RetryableDocSubscribeRefusalTelemetryCode,
@@ -60,38 +61,36 @@ import {
   isPermanentSubscribeRefusalCode,
   isRetryableReseedCode,
 } from './docFrameCodes'
+import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
+import { createFollowerSessionRegistry } from './followerSessionRegistry'
+import type {
+  FollowerSessionLease,
+  FollowerSessionRegistry,
+} from './followerSessionRegistry'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
+import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
-import {
-  docAddsInteriorThroughHost,
-  docRoutesInteriorThroughHost,
-  readInteriorInputNames,
-  readDocPromotedWidgets,
-  readSubgraphDefinitionIds,
-} from './agentSubgraphDefinitions'
-import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
-import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
-import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
+import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
 import type { OwnsLinkInput } from './rejectedOpChanges'
-import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
+import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
+import {
+  markDocumentCaughtUp,
+  markDocumentUnfollowed,
+} from './unfollowedDocuments'
 import {
   forgetUnsyncedAtLoad,
   hasBlockingUnsyncedHumanOps,
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder,
 } from './unsyncedHumanOps'
-import {
-  markDocumentCaughtUp,
-  markDocumentUnfollowed,
-} from './unfollowedDocuments'
 import { createWaitingEditTracker } from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }

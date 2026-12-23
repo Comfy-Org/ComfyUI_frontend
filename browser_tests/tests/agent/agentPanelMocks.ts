@@ -1,20 +1,28 @@
-import {
-  zAgentPostMessageRequest,
-  zGlobalSettingValue,
-} from '@comfyorg/ingest-types/zod'
-import type { Page, Route, WebSocketRoute } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   BillingStatusResponse,
   DocSubscribedFrame,
   GlobalSetting,
   WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
+import {
+  zAgentPostMessageRequest,
+  zGlobalSettingValue,
+} from '@comfyorg/ingest-types/zod'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
+import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page, Route, WebSocketRoute } from '@playwright/test'
 
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
@@ -25,17 +33,6 @@ import type {
   AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
-import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
-import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
-import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-import { assetPath } from '@e2e/fixtures/utils/paths'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'

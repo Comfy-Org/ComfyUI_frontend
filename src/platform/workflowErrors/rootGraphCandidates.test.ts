@@ -1,9 +1,9 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, watch } from 'vue'
 
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useRootGraphCandidates } from '@/platform/workflowErrors/rootGraphCandidates'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const ROOT = toRootGraphId('11111111-1111-4111-8111-111111111111')
 const OTHER_ROOT = toRootGraphId('22222222-2222-4222-8222-222222222222')

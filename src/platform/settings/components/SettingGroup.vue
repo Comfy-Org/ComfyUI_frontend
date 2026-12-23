@@ -27,8 +27,9 @@
 </template>
 
 <script setup lang="ts">
-import SettingItem from '@/platform/settings/components/SettingItem.vue'
 import type { SettingParams } from '@comfyorg/settings-core/types'
+
+import SettingItem from '@/platform/settings/components/SettingItem.vue'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 defineProps<{

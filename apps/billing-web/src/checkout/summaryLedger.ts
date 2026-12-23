@@ -1,8 +1,9 @@
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
-import { requiresSubscriptionTax } from './subscriptionTax'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import { longDate, monthDay } from '@/checkout/longDate'
+
+import { requiresSubscriptionTax } from './subscriptionTax'
 
 type SummaryFamily = 'charge_now' | 'prorated_change' | 'scheduled' | 'top_up'
 

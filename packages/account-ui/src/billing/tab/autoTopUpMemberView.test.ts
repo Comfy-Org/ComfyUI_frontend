@@ -1,15 +1,15 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 
+import {
+  autoTopUpMemberBlockCopy,
+  memberView,
+} from './__fixtures__/autoTopUpCopy'
 import { autoTopUpMemberView } from './autoTopUpMemberView'
 import type {
   AutoTopUpMemberBlockView,
   AutoTopUpMemberView,
 } from './autoTopUpMemberView'
-import {
-  autoTopUpMemberBlockCopy,
-  memberView,
-} from './__fixtures__/autoTopUpCopy'
 
 const CONTACT = 'Contact a workspace owner to manage this.'
 

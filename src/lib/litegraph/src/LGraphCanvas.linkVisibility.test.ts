@@ -1,12 +1,19 @@
+import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type {
-  CanvasPointerEvent,
-  IContextMenuValue,
-  LGraphCanvas,
-} from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
+import {
+  nameFieldValue,
+  submitNameField,
+} from '@/core/graph/namedOutputs/nameField'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import {
   clearLinkBadgeHitAreas,
   collapseLinkBadgeStacks,
@@ -15,28 +22,21 @@ import {
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint,
 } from '@/lib/litegraph/src/canvas/linkBadges'
-import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import type {
+  CanvasPointerEvent,
+  IContextMenuValue,
+  LGraphCanvas,
+} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
-import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
-import {
-  nameFieldValue,
-  submitNameField,
-} from '@/core/graph/namedOutputs/nameField'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
-import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
-import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
+import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 function createLinkedNodes(graph: LGraph): LLink {
   const source = new LGraphNode('Source')

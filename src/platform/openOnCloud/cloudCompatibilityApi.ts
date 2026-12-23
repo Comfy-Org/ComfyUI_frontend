@@ -12,7 +12,6 @@ import type {
 import { zCheckCloudCompatibilityResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   ExecutableLGraphNode,
@@ -24,12 +23,8 @@ import {
   isComboWidget,
   LGraphEventMode,
 } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useModelStore } from '@/stores/modelStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { matchesWidgetName } from '@/utils/widgetBinding'
 import type {
   CloudCheckFailureReason,
   CloudWorkflowBlocker,
@@ -37,6 +32,11 @@ import type {
   UncheckedModelInput,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { trustedCloudHandoffOrigin } from '@/platform/openOnCloud/localHandoffProtocol'
+import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { useApp } from '@/scripts/appInstance'
+import { useModelStore } from '@/stores/modelStore'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { matchesWidgetName } from '@/utils/widgetBinding'
 
 const LINKED = Symbol('linked')
 

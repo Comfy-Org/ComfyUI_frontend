@@ -1,6 +1,5 @@
-import type { DatadogRum } from '@datadog/browser-rum'
-
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
+import type { DatadogRum } from '@datadog/browser-rum'
 
 const DATADOG_ENV_BY_HOSTNAME = new Map<string, DeployEnv>([
   ['cloud.comfy.org', 'prod-v2'],

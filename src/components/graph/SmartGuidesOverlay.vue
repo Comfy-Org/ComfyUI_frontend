@@ -6,6 +6,7 @@
 </template>
 
 <script setup lang="ts">
+import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import { useTemplateRef, watch } from 'vue'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
@@ -13,7 +14,6 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { drawSmartGuides } from '@/renderer/core/canvas/smartGuides/drawSmartGuides'
 import { activeGuides } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
-import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
 const canvasStore = useCanvasStore()

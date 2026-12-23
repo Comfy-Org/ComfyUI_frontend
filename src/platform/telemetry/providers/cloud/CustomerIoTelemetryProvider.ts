@@ -1,13 +1,5 @@
-import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
-import { omit, withTimeout } from 'es-toolkit'
-import { watch } from 'vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
-
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type {
   AuthMetadata,
@@ -20,6 +12,13 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
 } from '@comfyorg/telemetry/types'
+import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
+import { omit, withTimeout } from 'es-toolkit'
+import { watch } from 'vue'
+
+import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 
 export const EVENT_SOURCE = 'web-sdk'
 

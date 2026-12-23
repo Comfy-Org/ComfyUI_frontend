@@ -1,5 +1,6 @@
-import type { NodeError } from '@comfyorg/api-client/types'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
+
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
 
 export function runtimeError(

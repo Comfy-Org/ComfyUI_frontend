@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 import type { OperationPlanLabel } from '@/checkout/operationPlan'
 import type { SummaryLedger } from '@/checkout/summaryLedger'
-import OperationPlanSummary from '@/components/OperationPlanSummary.vue'
 import CheckoutLedger from '@/components/fullPage/summary/CheckoutLedger.vue'
+import OperationPlanSummary from '@/components/OperationPlanSummary.vue'
 
 const {
   ledger,

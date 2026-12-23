@@ -1,10 +1,8 @@
-import type { AgentRunMode, JobsListResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
 import type { ModelFolderInfo } from '@comfyorg/api-client/types'
-
+import type { AgentRunMode, JobsListResponse } from '@comfyorg/ingest-types'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent saved-workflow reattachment',

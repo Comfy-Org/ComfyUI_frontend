@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import { createMemoryHistory } from 'vue-router'
-
 import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
+import { render, screen } from '@testing-library/vue'
+import { createMemoryHistory } from 'vue-router'
 
 import type * as ControllerModule from '@/auth/useSignInController'
 import type { SignInPort } from '@/auth/useSignInController'

@@ -1,6 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { writeClipboardText } from '@/base/common/clipboard'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 export function buildInviteLink(token: string): string {
   const url = new URL(window.location.origin)

@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import {
+  selectContentClass,
+  selectItemVariants,
+  selectTriggerVariants,
+  stopEscapeToDocument,
+} from '@comfyorg/design-system/select.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   SelectContent,
   SelectItem,
@@ -11,15 +19,6 @@ import {
 } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
-import {
-  selectContentClass,
-  selectItemVariants,
-  selectTriggerVariants,
-  stopEscapeToDocument,
-} from '@comfyorg/design-system/select.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { methods } = defineProps<{
   methods: readonly SavedPaymentMethod[]

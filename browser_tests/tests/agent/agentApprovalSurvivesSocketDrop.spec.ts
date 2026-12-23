@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
   agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })

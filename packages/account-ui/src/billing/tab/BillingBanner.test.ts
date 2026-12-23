@@ -2,9 +2,9 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { billingBannerCopy } from './__fixtures__/bannerCopy'
 import BillingBanner from './BillingBanner.vue'
 import type { BillingBannerView } from './billingBannerView'
-import { billingBannerCopy } from './__fixtures__/bannerCopy'
 
 function renderBanner(
   view: BillingBannerView,

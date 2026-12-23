@@ -4,8 +4,8 @@ import { createI18n } from 'vue-i18n'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 
-import type { MenuOption } from './menuOption'
 import { buildStructuredMenu } from './contextMenuConverter'
+import type { MenuOption } from './menuOption'
 import { CLASSIC_NODE_MENU_SECTIONS, NODE_MENU_SECTIONS } from './nodeMenu'
 
 describe('core node menu sections', () => {

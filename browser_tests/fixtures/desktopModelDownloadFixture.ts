@@ -1,7 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
-import type { Page } from '@playwright/test'
-
 import { desktopFixture } from '@e2e/fixtures/desktopFixture'
+import type { Page } from '@playwright/test'
 
 export interface RequestedModelDownload {
   url: string

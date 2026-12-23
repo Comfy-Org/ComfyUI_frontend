@@ -1,7 +1,3 @@
-import { clamp } from 'es-toolkit'
-import type { Ref } from 'vue'
-import { computed, reactive, ref, watch } from 'vue'
-
 import type { HSVA } from '@comfyorg/design-system/lib/color-picker/types'
 import {
   hexToHsva,
@@ -10,6 +6,9 @@ import {
   rgbToHex,
   rgbToHsv,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { clamp } from 'es-toolkit'
+import type { Ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 export const rgbChannels = [{ key: 'r' }, { key: 'g' }, { key: 'b' }] as const
 

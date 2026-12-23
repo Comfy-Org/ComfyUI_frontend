@@ -112,12 +112,11 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
 </script>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import {
   createPaymentCopy,
   paymentCopyKeys,
 } from '@comfyorg/account-core/billing'
+import { computed, useId } from 'vue'
 
 const {
   projection,

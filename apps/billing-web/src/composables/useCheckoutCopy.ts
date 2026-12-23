@@ -1,11 +1,10 @@
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   CheckoutCopy,
   CheckoutInviteCopy,
   CheckoutSuccessCopy,
 } from '@comfyorg/account-ui/billing/checkout'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export function useCheckoutCopy() {
   const { t, te } = useI18n()

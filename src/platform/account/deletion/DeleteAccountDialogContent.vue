@@ -87,16 +87,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
 import {
   readAccountDeletionEligibility,
   requestAccountDeletion,
@@ -104,6 +103,7 @@ import {
 import type { AccountDeletionBlocker } from '@/platform/account/deletion/accountDeletionApi'
 import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 

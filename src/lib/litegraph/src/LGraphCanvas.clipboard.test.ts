@@ -1,7 +1,12 @@
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ClipboardItems,
+  ExportedSubgraph,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
 import {
   assert,
   afterEach,
@@ -13,13 +18,18 @@ import {
   vi,
 } from 'vitest'
 
+import {
+  CANVAS_CLIPBOARD_ID_KEY,
+  CANVAS_CLIPBOARD_KEY,
+  readClipboardStorage,
+} from '@/core/graph/clipboard/clipboardStorage'
 import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
-  createTestRootGraph,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphCanvas,
@@ -28,25 +38,15 @@ import {
   SubgraphNode,
   createUuidv4,
 } from '@/lib/litegraph/src/litegraph'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
-import type {
-  ClipboardItems,
-  ExportedSubgraph,
-  ISerialisedNode,
-} from '@comfyorg/graph-model/serialisation'
-import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useRerouteStore } from '@/stores/rerouteStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import {
-  CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY,
-  readClipboardStorage,
-} from '@/core/graph/clipboard/clipboardStorage'
+  createTestRootGraph,
+  enableSubgraphNodeCreation,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+import { useRerouteStore } from '@/stores/rerouteStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/services/litegraphService'))
 const telemetryMocks = vi.hoisted(() => ({ reportError: vi.fn() }))

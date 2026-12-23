@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import mainMessages from './locales/en/main.json' with { type: 'json' }
-
 import { i18n, t, te } from './i18n'
+import mainMessages from './locales/en/main.json' with { type: 'json' }
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'
