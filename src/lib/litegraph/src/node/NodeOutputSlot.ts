@@ -9,7 +9,7 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   INodeInputSlot,
   INodeOutputSlot,
-  SlotDescriptor,
+  SlotRecord,
 } from '@comfyorg/graph-model/slots'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
@@ -95,7 +95,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   constructor(
     slot: OptionalProps<INodeOutputSlot, 'boundingRect'>,
     node: LGraphNode,
-    descriptor?: SlotDescriptor,
+    descriptor?: SlotRecord,
   ) {
     const { links: legacyLinks, ...rest } = slot
     super(rest, node, descriptor)

@@ -390,7 +390,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     const incumbent = new ReorderTargetNode()
     incumbent.id = toNodeId(2)
     assert(
-      registerNodeState(graph, incumbent),
+      registerNodeState(graph, incumbent).ok,
       'failed to register incumbent target',
     )
     const contents = shiftedNodesAndLinks(10, 2, 10)
