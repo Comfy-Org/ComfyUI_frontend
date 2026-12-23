@@ -65,9 +65,9 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
       execution.nodeRunning(jobB1, '1', 5, 10)
       execution.nodeRunning(jobB2, '1', 8, 10)
 
-      await expect(queuePanel.jobRow(jobA)).toContainText(': 20%')
-      await expect(queuePanel.jobRow(jobB1)).toContainText(': 50%')
-      await expect(queuePanel.jobRow(jobB2)).toContainText(': 80%')
+      await expect(queuePanel.jobRow(jobA)).toContainText('Preview Image 20%')
+      await expect(queuePanel.jobRow(jobB1)).toContainText('Preview Image 50%')
+      await expect(queuePanel.jobRow(jobB2)).toContainText('Preview Image 80%')
     })
 
     await test.step('only the focused job draws outputs', async () => {
@@ -77,7 +77,7 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
       execution.executed(jobB2, '1', images(3))
       execution.executed(jobA, '1', images(4))
       execution.nodeRunning(jobB2, '1', 9, 10)
-      await expect(queuePanel.jobRow(jobB2)).toContainText(': 90%')
+      await expect(queuePanel.jobRow(jobB2)).toContainText('Preview Image 90%')
 
       await expect(nodeB.imageGrid.locator('img')).toHaveCount(2)
     })
@@ -90,7 +90,7 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
     })
 
     await test.step('clicking a job from another tab switches to it', async () => {
-      await queuePanel.jobRow(jobA).getByText(': 20%').click()
+      await queuePanel.jobRow(jobA).getByText('Preview Image 20%').click()
 
       await expect(tabA.and(topbar.getActiveTab())).toBeVisible()
       const nodeA = await comfyPage.vueNodes.getFixtureByTitle('Preview Image')
