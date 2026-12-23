@@ -1,7 +1,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Component } from 'vue'
 import { defineComponent, h, nextTick } from 'vue'

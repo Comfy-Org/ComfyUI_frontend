@@ -1,11 +1,3 @@
-import type {
-  AxiosAdapter,
-  AxiosInstance,
-  AxiosResponse,
-  InternalAxiosRequestConfig,
-} from 'axios'
-import axios, { AxiosError } from 'axios'
-
 import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
 import {
@@ -20,6 +12,13 @@ import {
   endForStop,
   trackStatusRetry,
 } from '@comfyorg/api-client/statusRetryTelemetry'
+import type {
+  AxiosAdapter,
+  AxiosInstance,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios'
+import axios, { AxiosError } from 'axios'
 
 export interface AxiosRetryableStatusOptions {
   readonly policy?: RetryPolicy

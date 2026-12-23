@@ -1,6 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'

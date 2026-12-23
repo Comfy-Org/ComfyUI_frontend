@@ -1,11 +1,4 @@
-import { toRaw } from 'vue'
-
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import {
-  cacheNodeToLoad3dMap,
-  getNodeToLoad3dMapSync,
-  removeLoad3d,
-} from '@/extensions/core/load3d/load3dInstances'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   AnimationItem,
   BackgroundRenderModeType,
@@ -13,8 +6,15 @@ import type {
   MaterialMode,
   UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { toRaw } from 'vue'
+
+import {
+  cacheNodeToLoad3dMap,
+  getNodeToLoad3dMapSync,
+  removeLoad3d,
+} from '@/extensions/core/load3d/load3dInstances'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 type UseLoad3dViewerFn = (node?: LGraphNode) => {
   backgroundColor: { value: string }

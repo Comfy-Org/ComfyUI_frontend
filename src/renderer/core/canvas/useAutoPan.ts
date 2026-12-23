@@ -1,7 +1,7 @@
 import { tryOnScopeDispose } from '@vueuse/core'
 
-import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
+import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 
 const EDGE_THRESHOLD = 50
 const STALL_LIMIT_MS = 50

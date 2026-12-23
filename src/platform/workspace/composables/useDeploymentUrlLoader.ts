@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { LocationQueryRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
@@ -12,7 +13,6 @@ import {
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'

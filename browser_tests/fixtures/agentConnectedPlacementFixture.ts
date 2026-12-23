@@ -1,6 +1,3 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   agentTest,
@@ -16,6 +13,8 @@ import {
   seed,
 } from '@e2e/fixtures/data/agentConnectedPlacement'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 function readNodes(page: Page) {
   return page.evaluate(() =>

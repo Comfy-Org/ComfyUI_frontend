@@ -12,8 +12,8 @@ import type {
   BillingAddressCorrectionEvent,
   BillingAddressStatus,
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
-import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
+import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import type { BillingTab } from '@/platform/billing/billingTab'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'

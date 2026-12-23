@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BillingTelemetryEvent } from './billingTelemetryEvent'
+import { toBillingTelemetryEvent } from './operationLifecycleEvent'
 import {
   BILLING_PAYLOAD_FIELD_HANDLING,
   getBillingTelemetryEventPayload,
@@ -8,7 +9,6 @@ import {
   getCloudAppBillingTelemetryEventPayload,
 } from './payload'
 import type { BillingPayloadFieldHandling } from './payload'
-import { toBillingTelemetryEvent } from './operationLifecycleEvent'
 
 const SURFACES = [
   {

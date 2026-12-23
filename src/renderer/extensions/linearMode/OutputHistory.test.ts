@@ -1,22 +1,21 @@
-import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAppModeStore } from '@/stores/appModeStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import userEvent from '@testing-library/user-event'
 import type { RenderResult } from '@testing-library/vue'
 import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComputedRef } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   InProgressItem,
   OutputSelection,
 } from '@/renderer/extensions/linearMode/linearModeTypes'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
+import { useAppModeStore } from '@/stores/appModeStore'
 import type { PagedList } from '@/utils/pagedList'
 
 import OutputHistory from './OutputHistory.vue'

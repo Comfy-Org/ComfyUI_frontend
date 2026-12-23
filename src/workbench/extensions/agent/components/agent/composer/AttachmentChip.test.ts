@@ -1,3 +1,4 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
@@ -9,10 +10,9 @@ import {
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import { i18n } from '@/i18n'
-
 import type { AttachmentValidationError } from '@/workbench/extensions/agent/types/composerAttachment'
+
 import AttachmentChip from './AttachmentChip.vue'
 
 function renderChip(props: {

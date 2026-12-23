@@ -1,11 +1,9 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
 import type { DraftIndexV2, DraftPayloadV2 } from './draftTypes'
-import { getWorkflowPersistenceScope } from './storageKeys'
 import {
   clearActivePath,
   clearAllWorkspaceStorage,
@@ -30,6 +28,7 @@ import {
   writeOpenPaths,
   writePayload,
 } from './storageIO'
+import { getWorkflowPersistenceScope } from './storageKeys'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 

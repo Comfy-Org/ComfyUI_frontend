@@ -6,10 +6,9 @@ import type {
   GetTaskResponse,
   StartModelUploadResponse,
 } from '@comfyorg/ingest-types'
-import type { Page, Request } from '@playwright/test'
-
 import { mockDeployMedia } from '@e2e/fixtures/deployToComfyApiFixture'
 import { localSignedOutFixture } from '@e2e/fixtures/localSignedOutFixture'
+import type { Page, Request } from '@playwright/test'
 
 export const LOCAL_MODEL_FILE = {
   name: 'e2e_local_only_lora.safetensors',

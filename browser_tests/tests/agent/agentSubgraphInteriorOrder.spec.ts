@@ -1,8 +1,4 @@
-import { expect, mergeTests } from '@playwright/test'
-
-import { webSocketFixture } from '@e2e/fixtures/ws'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import {
   agentTest,
   bootAgentApp,
@@ -22,7 +18,9 @@ import {
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
-import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 

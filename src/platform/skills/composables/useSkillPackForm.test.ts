@@ -1,11 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import { api } from '@/scripts/api'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   listSkillPacks,
@@ -14,6 +11,9 @@ import {
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+
 import { useSkillPackForm } from './useSkillPackForm'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

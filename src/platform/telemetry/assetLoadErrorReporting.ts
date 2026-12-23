@@ -1,6 +1,6 @@
-import { parsePreloadError } from '@/utils/preloadErrorUtil'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { parsePreloadError } from '@/utils/preloadErrorUtil'
 
 import { isExtensionImportError } from './customNodeLoadTelemetry'
 

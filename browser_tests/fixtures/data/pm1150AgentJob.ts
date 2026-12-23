@@ -1,8 +1,8 @@
-import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 import type {
   JobDetail,
   RawJobListItem,
 } from '@comfyorg/api-client/jobs/jobTypes'
+import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 
 export const PM_1150_JOB_ID = '33a723f2-bf1f-4faf-9c42-1b83e2185601'
 

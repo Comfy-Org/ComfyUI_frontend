@@ -1,7 +1,6 @@
+import type { WorkspaceInviteCommands } from '@comfyorg/account-core/billing'
 import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
-
-import type { WorkspaceInviteCommands } from '@comfyorg/account-core/billing'
 
 export const WORKSPACE_INVITES_KEY: InjectionKey<WorkspaceInviteCommands> =
   Symbol('workspaceInvites')

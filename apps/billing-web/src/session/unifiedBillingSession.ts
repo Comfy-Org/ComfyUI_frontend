@@ -1,11 +1,3 @@
-import type { CurrentWorkspaceResponse } from '@comfyorg/ingest-types'
-import {
-  zCurrentWorkspaceResponse,
-  zErrorResponse,
-} from '@comfyorg/ingest-types/zod'
-import type { User } from 'firebase/auth'
-import { computed, shallowRef, watch } from 'vue'
-
 import type {
   BillingScope,
   BillingScopeSource,
@@ -13,8 +5,8 @@ import type {
 } from '@comfyorg/account-core/billing'
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
-import { webSessionTelemetryHooks } from '@comfyorg/account-core/telemetry'
 import type { SessionErrorCode } from '@comfyorg/account-core/session'
+import { webSessionTelemetryHooks } from '@comfyorg/account-core/telemetry'
 import type {
   WebSession,
   WebSessionFailure,
@@ -26,6 +18,13 @@ import {
 } from '@comfyorg/account-core/webSession'
 import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
 import { createWebSessionIdentity } from '@comfyorg/account-core/webSessionIdentity'
+import type { CurrentWorkspaceResponse } from '@comfyorg/ingest-types'
+import {
+  zCurrentWorkspaceResponse,
+  zErrorResponse,
+} from '@comfyorg/ingest-types/zod'
+import type { User } from 'firebase/auth'
+import { computed, shallowRef, watch } from 'vue'
 
 import type {
   SessionEstablishment,

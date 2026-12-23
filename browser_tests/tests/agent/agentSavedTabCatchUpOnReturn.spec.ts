@@ -1,10 +1,8 @@
-import { expect } from '@playwright/test'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
 import type { WorkflowListResponse } from '@comfyorg/ingest-types'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const ISSUE = 'https://github.com/Comfy-Org/cloud/issues/21455'
 const TAB_A_NAME = 'Text to image'

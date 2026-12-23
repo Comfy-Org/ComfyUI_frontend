@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   PERSISTED_AFTER_TOOL_TEXT,
   PERSISTED_BEFORE_TOOL_TEXT,
@@ -9,6 +7,7 @@ import {
   TURN_IN_PROGRESS_MESSAGE,
   agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
+import { expect } from '@playwright/test'
 
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })

@@ -1,12 +1,10 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import type * as DistributionTypes from '@/platform/distribution/types'
-
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'

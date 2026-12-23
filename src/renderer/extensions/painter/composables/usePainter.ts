@@ -1,37 +1,37 @@
-import type { MaybeRefOrGetter, Ref } from 'vue'
-import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
-import { useElementSize } from '@vueuse/core'
-
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   getEffectiveBrushSize,
   getEffectiveHardness,
 } from '@comfyorg/mask-editor/brushUtils'
 import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
+import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { useElementSize } from '@vueuse/core'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
+
+import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
 import {
   isWidgetInputConnected,
   useWidgetInputImageUrl,
 } from '@/composables/widgetInputSource'
+import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
+import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import {
   captureCanvasRegion,
   clampCanvasRect,
   usePainterHistory,
 } from '@/renderer/extensions/painter/composables/usePainterHistory'
 import type { CanvasRect } from '@/renderer/extensions/painter/composables/usePainterHistory'
-import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
-import { api } from '@/scripts/api'
 import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
 import type { PainterDraft } from '@/renderer/extensions/painter/painterDraftStore'
+import { api } from '@/scripts/api'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 type PainterTool = 'brush' | 'eraser'
 

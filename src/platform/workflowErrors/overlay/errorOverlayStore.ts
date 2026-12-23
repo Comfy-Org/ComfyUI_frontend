@@ -1,10 +1,10 @@
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogService } from '@/services/dialogService'
-import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export const useErrorOverlayStore = defineStore('errorOverlay', () => {
   const openRootGraphIds = shallowReactive(new Set<RootGraphId>())

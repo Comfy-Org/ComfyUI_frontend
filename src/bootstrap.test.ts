@@ -1,6 +1,5 @@
-import { expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { expect, it, vi } from 'vitest'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 

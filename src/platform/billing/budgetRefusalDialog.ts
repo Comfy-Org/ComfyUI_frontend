@@ -1,8 +1,7 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import type { Component } from 'vue'
 import { watch } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
-
-import { useTelemetry } from '@comfyorg/telemetry'
 
 import BudgetCheckUnavailableDialog from '@/platform/billing/components/BudgetCheckUnavailableDialog.vue'
 import OwnerBudgetRefusalDialog from '@/platform/billing/components/OwnerBudgetRefusalDialog.vue'

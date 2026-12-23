@@ -1,11 +1,11 @@
 import { ref } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useErrorHandling } from '@/composables/useErrorHandling'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 
 const hasProfile = ref<boolean | null>(null)
 const isCheckingProfile = ref(false)

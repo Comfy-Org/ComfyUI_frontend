@@ -1,4 +1,3 @@
-import { cloneDeep } from 'es-toolkit/compat'
 import type {
   LGraph,
   LGraphCanvas,
@@ -19,13 +18,17 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { cloneDeep } from 'es-toolkit/compat'
+
+import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
+import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { Reroute } from '@/lib/litegraph/src/Reroute'
-import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import type { LLink } from '@/lib/litegraph/src/LLink'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -33,8 +36,6 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
-import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
-import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 
 export interface InsertResult {
   created: Positionable[]

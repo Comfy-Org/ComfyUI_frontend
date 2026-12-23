@@ -1,29 +1,29 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import type {
+  Bounds,
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
+
+import type { BoundingBox } from './boundingBoxes'
+import type { ColorFormat } from './color'
+import type { CompositorWidgetValue } from './compositor'
+import type { CurveData } from './curve'
 import type {
   ExecutableLGraphNode,
   LGraphCanvas,
   LGraphNode,
   CanvasPointer,
 } from './entityRegistry'
-import type {
-  Bounds,
-  PointTuple as Point,
-  SizeTuple as Size,
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { CompositorWidgetValue } from './compositor'
-import type { CurveData } from './curve'
-import type { BoundingBox } from './boundingBoxes'
-import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
-import type { WidgetValue } from './widgetValue'
+import type { CanvasPointerEvent } from './events'
+import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
 import type { WidgetId } from './widgetId'
+import type { WidgetValue } from './widgetValue'
 import type {
   WidgetSurfaces,
   WidgetVisibilityComponent,
 } from './widgetVisibility'
-import type { ColorFormat } from './color'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-
-import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
-import type { CanvasPointerEvent } from './events'
 
 export type { NodeBindable } from './nodeBindable'
 

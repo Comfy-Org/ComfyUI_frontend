@@ -62,12 +62,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Switch from '@comfyorg/design-system/switch/Switch'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   widgetLabel,
@@ -75,8 +77,6 @@ import {
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useHideLayoutField } from '@/types/widgetTypes'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'

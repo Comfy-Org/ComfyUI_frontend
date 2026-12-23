@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
 import { imageDifference } from '@e2e/fixtures/utils/imagePixel'
+import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const IMAGE_COMPARE_NODE_ID = toNodeId(1)
 

@@ -2,7 +2,6 @@ import type {
   ActivePathPointer,
   OpenPathsPointer,
 } from '@/platform/workflow/persistence/base/draftTypes'
-import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   clearActivePath,
   readActivePath,
@@ -10,6 +9,7 @@ import {
   writeActivePath,
   writeOpenPaths,
 } from '@/platform/workflow/persistence/base/storageIO'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 function getClientId(): string | null {

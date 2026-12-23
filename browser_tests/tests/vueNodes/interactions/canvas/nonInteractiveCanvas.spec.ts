@@ -1,12 +1,12 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Locator } from '@playwright/test'
+
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 
 const DRAG = { x: 80, y: 60 }

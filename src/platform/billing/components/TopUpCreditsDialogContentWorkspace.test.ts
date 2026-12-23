@@ -2,45 +2,25 @@ import type {
   BillingTelemetryEvent,
   TopupResult,
 } from '@comfyorg/account-core/billing'
-
-import { usdToCredits } from '@/base/credits/comfyCredits'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { BalanceInfo } from '@/platform/billing/composables/types'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  failedTopup,
-  fakeBillingSdk,
-  settledTopup,
-} from '@/platform/billing/sdk/billingSdkTestUtils'
+import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import {
-  clearCheckoutJourney,
-  getActiveCheckoutJourney,
-  resolveCheckoutJourney,
-} from '@/platform/billing/utils/checkoutJourney'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
+import { usdToCredits } from '@/base/credits/comfyCredits'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { CreateTopupResponse } from '@comfyorg/billing-core'
-import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
-import type { BillingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import {
   autoTopUpCard,
   loadedAutoTopUp,
@@ -49,12 +29,28 @@ import {
   autoTopUpEnabledFact,
   canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
+import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import type { BillingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
-
-import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
+import {
+  failedTopup,
+  fakeBillingSdk,
+  settledTopup,
+} from '@/platform/billing/sdk/billingSdkTestUtils'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import {
+  clearCheckoutJourney,
+  getActiveCheckoutJourney,
+  resolveCheckoutJourney,
+} from '@/platform/billing/utils/checkoutJourney'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 const mockRumAddAction = vi.hoisted(() => vi.fn())

@@ -1,5 +1,3 @@
-import { describe, expect, it } from 'vitest'
-
 import type {
   Op,
   SetWidgetOp,
@@ -7,7 +5,6 @@ import type {
   WireOp,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
-
 import {
   applyOps,
   compareStampKeys,
@@ -17,6 +14,7 @@ import {
   readGraph,
   stampKey,
 } from '@comfyorg/comfy-multi-player'
+import { describe, expect, it } from 'vitest'
 
 import type { GraphOperation } from './graphOperations'
 import { mintOpId, mintWireOps } from './opEnvelope'

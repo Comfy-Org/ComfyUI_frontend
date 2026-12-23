@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import type { StripePaymentPhase } from '#/billing/stripe/stripePaymentPhase'
-import CheckoutPaymentForm from './CheckoutPaymentForm.vue'
+
 import { checkoutCopy } from './__fixtures__/copy'
+import CheckoutPaymentForm from './CheckoutPaymentForm.vue'
 
 let reportPhase: (phase: StripePaymentPhase) => void = () => {}
 

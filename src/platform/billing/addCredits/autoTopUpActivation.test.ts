@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readAutoTopUpActivation } from './autoTopUpActivation'
 

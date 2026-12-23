@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   JUST_READY_DEPLOYMENT_ID,
@@ -15,6 +13,7 @@ import {
   MISSING_PACK_WORKFLOW,
   bootCloudWithBuilds,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Deployment browser compatibility',

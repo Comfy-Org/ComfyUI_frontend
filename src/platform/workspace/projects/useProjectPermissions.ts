@@ -5,8 +5,8 @@ import type {
 import { computed } from 'vue'
 
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 
 export type ProjectPermissionResource = keyof ProjectPermissions
 

@@ -1,5 +1,4 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 export const NODE_TYPE = 'TestMultiAutogrowRealign'

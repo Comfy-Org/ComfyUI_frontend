@@ -1,6 +1,5 @@
 import type { PromptResponse } from '@comfyorg/api-client/types'
 import type { QueueInfo } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 type BackendPromptStatus = 'pending' | 'running' | 'finished' | 'unknown'

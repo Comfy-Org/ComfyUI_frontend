@@ -1,11 +1,6 @@
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
-import {
-  canHoldOutputName,
-  convertOutputsToNamedLinks,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ClipboardItems,
   ExportedSubgraphInstance,
@@ -13,15 +8,43 @@ import type {
   ISerialisableNodeOutput,
   ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyNodeDef as ComfyNodeDefV1,
+  InputSpec as InputSpecV1,
+} from '@comfyorg/object-info-parser'
+import {
+  getInputSpecType,
+  zDynamicGroupInputSpec,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import type {
+  ComfyNodeDef as ComfyNodeDefV2,
+  InputSpec,
+  OutputSpec,
+} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { pick, zip } from 'es-toolkit/compat'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
-import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useNodeAnimatedImage } from '@/composables/node/useNodeAnimatedImage'
 import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { subgraphDefinitionCopyItems } from '@/core/graph/clipboard/subgraphDefinitionCopy'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   addWidgetPromotionOptions,
   isPreviewPseudoWidget,
@@ -32,6 +55,7 @@ import {
   unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
 import { resolveNodeDefSlotText, st, t } from '@/i18n'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import {
   LGraphCanvas,
   LGraphEventMode,
@@ -51,59 +75,44 @@ import type {
   LGraph,
   Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
-import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  NODE_CREATION_GRAPH_FACTORY,
+  nodeDefinition,
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useDialogService } from '@/services/dialogService'
-import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
-import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
-import type {
-  ComfyNodeDef as ComfyNodeDefV2,
-  InputSpec,
-  OutputSpec,
-} from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type {
-  ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec as InputSpecV1,
-} from '@comfyorg/object-info-parser'
-import {
-  getInputSpecType,
-  zDynamicGroupInputSpec,
-} from '@comfyorg/object-info-parser'
+import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useApp } from '@/scripts/appInstance'
-import { provideLitegraphService } from '@/core/graph/litegraphServiceAccess'
 import {
   clipspace,
   copyToClipspace,
   pasteFromClipspace,
 } from '@/scripts/clipspace'
+import { useDialogService } from '@/services/dialogService'
+import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
+import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { isBlueprintType } from '@/utils/blueprintUtils'
-import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
-import { getImageFileUrl } from '@/utils/hdrFormatUtil'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { normalizeI18nKey } from '@/utils/formatUtil'
+import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import {
   isAnimatedOutput,
   isVideoNode,
@@ -111,16 +120,6 @@ import {
   migrateWidgetsValues,
 } from '@/utils/litegraphUtil'
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
-
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  NODE_CREATION_GRAPH_FACTORY,
-  nodeDefinition,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode

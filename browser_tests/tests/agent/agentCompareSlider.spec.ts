@@ -1,9 +1,5 @@
-import { expect, mergeTests } from '@playwright/test'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type { AgentRunMode } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -15,10 +11,14 @@ import {
   capturedProperties,
   hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
-import { assetPath } from '@e2e/fixtures/utils/paths'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 const test = mergeTests(agentTest, hostTelemetryFixture)
 

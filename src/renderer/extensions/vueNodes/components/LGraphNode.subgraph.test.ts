@@ -1,19 +1,18 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { render, screen, fireEvent } from '@testing-library/vue'
 import type { Pinia } from 'pinia'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 const SUBGRAPH_ID = '00000000-0000-4000-8000-000000000002'
 const mockApp: {

@@ -4,16 +4,16 @@ import type { EffectScope } from 'vue'
 import type { Router } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   clearPreservedQuery,
   getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN
 const DESKTOP_LOGIN_CODE_KEY = 'desktop_login_code'

@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { z } from 'zod'
 
-import { isMainModule } from '@comfyorg/ci/isMainModule'
 import { changedRanges, isGatedPath } from '../server-fact-gate-core'
 import { lintSnapshot } from '../server-fact-oxlint'
 import type { HookDecision, HookEvent, SnapshotLint } from './server-fact-hook'

@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import { expect } from '@playwright/test'
 
 const TWO_SUBGRAPHS = 'subgraphs/two-subgraphs-with-normal-node'
 const SUBGRAPH_A_ID = '2'

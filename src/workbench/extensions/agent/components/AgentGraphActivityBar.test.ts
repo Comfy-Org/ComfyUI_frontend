@@ -1,22 +1,21 @@
-import { markRaw, nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { fromPartial } from '@total-typescript/shoehorn'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markRaw, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { ComfyApp } from '@/scripts/app'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-import AgentGraphActivityBar from './AgentGraphActivityBar.vue'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
+
+import AgentGraphActivityBar from './AgentGraphActivityBar.vue'
 
 const TARGET = { workflowId: 'wf-1', rootGraphId: toRootGraphId('graph-1') }
 const BATCH_SETTLED_MS = 150

@@ -1,10 +1,10 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { DEPLOYMENT_LISTING } from '@e2e/fixtures/data/deploymentListing'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { bootCloudWithBuilds } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
 import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import { computed, ref } from 'vue'
 
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
 import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'

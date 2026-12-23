@@ -24,25 +24,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import FormItem from '@/components/common/FormItem.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type {
+  SettingOption,
+  SettingParams,
+  Settings,
+} from '@comfyorg/settings-core/types'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import FormItem from '@/components/common/FormItem.vue'
 import { st } from '@/i18n'
 import {
   ASK_BEFORE_CLOUD_CHECK,
   saveAskBeforeCloudCheck,
 } from '@/platform/openOnCloud/cloudCheckConsent'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type {
-  SettingOption,
-  SettingParams,
-  Settings,
-} from '@comfyorg/settings-core/types'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 const props = defineProps<{

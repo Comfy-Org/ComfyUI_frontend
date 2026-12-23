@@ -1,8 +1,7 @@
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { describe, expect, it } from 'vitest'
 
-import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { useMediaAssetGalleryStore } from '@/platform/assets/stores/useMediaAssetGalleryStore'
 
 describe('useMediaAssetGalleryStore', () => {

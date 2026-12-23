@@ -1,6 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { workflowNodeTypes } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { missingNodeTypeName } from '@/platform/workspace/missingForDeployment'
 import type { CheckedWorkflow } from '@/platform/workspace/workflowDeploymentOffer'

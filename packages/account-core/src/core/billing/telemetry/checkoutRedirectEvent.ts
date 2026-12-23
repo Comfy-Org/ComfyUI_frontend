@@ -3,6 +3,7 @@ import type {
   BillingPresentation,
   HostedBillingDestination,
 } from '#/core/billing/operationState'
+
 import type { CheckoutMethodKind } from './checkoutJourney'
 
 export type CheckoutHostedStep =

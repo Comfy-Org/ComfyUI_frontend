@@ -1,5 +1,4 @@
 import type { BillingBalance } from '@comfyorg/account-core/billing'
-
 import type { BillingBalanceResponse } from '@comfyorg/billing-core'
 
 import { asSafeNumber } from './safeInt64'

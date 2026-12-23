@@ -1,5 +1,5 @@
-import { downloadUrlToHfRepoUrl, isCivitaiModelUrl } from '@/utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { isDesktop } from '@/platform/distribution/types'
 import {
   WHITE_LISTED_URLS,
@@ -7,6 +7,7 @@ import {
 } from '@/platform/workflowErrors/missingModel/modelUrlAllowlist'
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { downloadUrlToHfRepoUrl, isCivitaiModelUrl } from '@/utils/formatUtil'
 
 const ALLOWED_SUFFIXES = [
   '.safetensors',

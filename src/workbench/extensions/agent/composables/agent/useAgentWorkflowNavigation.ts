@@ -1,7 +1,3 @@
-import { storeToRefs } from 'pinia'
-import { toRaw } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -9,13 +5,16 @@ import type {
   AgentErrorMetadata,
   AgentWorkflowBindSource,
 } from '@comfyorg/telemetry/types'
+import { storeToRefs } from 'pinia'
+import { toRaw } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
-
 import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import type {
   AgentActiveTabData,

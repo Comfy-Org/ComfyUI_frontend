@@ -1,16 +1,7 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
-import { zAgentAskConflict } from '@comfyorg/ingest-types/zod'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
-import { useIntervalFn } from '@vueuse/core'
-import { delay, xor } from 'es-toolkit'
-import { computed, ref, shallowReactive, watch } from 'vue'
-import { ZodError } from 'zod'
-import type { infer as ZodInfer } from 'zod'
-
-import { i18n } from '@/i18n'
-import { isCloud } from '@/platform/distribution/types'
-import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { zAgentAskConflict } from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -26,12 +17,22 @@ import type {
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode,
 } from '@comfyorg/telemetry/types'
+import { useIntervalFn } from '@vueuse/core'
+import { delay, xor } from 'es-toolkit'
+import { computed, ref, shallowReactive, watch } from 'vue'
+import { ZodError } from 'zod'
+import type { infer as ZodInfer } from 'zod'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { i18n } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { findLast } from '@/utils/arrayUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
@@ -52,16 +53,23 @@ import {
   zDisownedWorkflowError,
   zTurnInProgressError,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   parseAdmissionError,
   paymentRefusalReporting,
 } from '@/workbench/extensions/agent/services/agent/agentAdmissionError'
+import type { CanvasSyncEvidence } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import { latestWorkflowIdOf } from '@/workbench/extensions/agent/services/agent/agentKnownChat'
+import type {
+  AskUserResolution,
+  AssistantMessage,
+} from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { toAskResolution } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure,
 } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type { AgentRequestFailureDiagnostics } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
-import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
   AgentResponseUnreadableError,
@@ -73,20 +81,13 @@ import type {
   OpenTabsSnapshot,
   PostMessageInput,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
-import type {
-  AskUserResolution,
-  AssistantMessage,
-} from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import { toAskResolution } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   isAttachmentKind,
   normalizeAgentTranscript,
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
-import { latestWorkflowIdOf } from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import type { TranscriptRead } from '@/workbench/extensions/agent/services/agent/agentTranscriptCache'
 import { createTranscriptCache } from '@/workbench/extensions/agent/services/agent/agentTranscriptCache'
 import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
-import type { CanvasSyncEvidence } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
   LiveTurn,
   PendingSendFailure,
@@ -100,7 +101,6 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/workflowReferenceText'
-import { findLast } from '@/utils/arrayUtil'
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
