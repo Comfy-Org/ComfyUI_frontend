@@ -412,7 +412,6 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * reported like {@link setInBackground}.
    */
   function setManyInBackground(settings: Partial<Settings>): void {
-    // Local validation can fail before we know which settings will be sent.
     let key = Object.keys(settings)[0] as keyof Settings
     persistMany(settings, (firstKey) => {
       key = firstKey

@@ -1281,7 +1281,7 @@ describe('useSettingStore', () => {
       await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
 
       const [error, options] = vi.mocked(reportError).mock.calls[0]
-      expect((error as Error).message).toContain('500')
+      expect(error).toHaveProperty('message', expect.stringContaining('500'))
       expect(options).toEqual({
         surface: 'platform',
         errorType: 'failure_writing_setting',
