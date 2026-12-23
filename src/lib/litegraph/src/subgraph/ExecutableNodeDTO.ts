@@ -27,12 +27,21 @@ export type ExecutableLGraphNode = Omit<
   'graph' | 'node' | 'subgraphNode'
 >
 
-type ResolvedInput = {
+type ResolvedLinkedOutput = {
   node: ExecutableLGraphNode
   origin_id: ExecutionId
   origin_slot: number
-  widgetInfo?: { value: unknown }
+  widgetInfo?: undefined
 }
+
+type ResolvedHostWidgetValue = {
+  node: ExecutableLGraphNode
+  origin_id: ExecutionId
+  origin_slot: -1
+  widgetInfo: { value: unknown }
+}
+
+type ResolvedInput = ResolvedLinkedOutput | ResolvedHostWidgetValue
 
 export class ExecutableNodeDTO implements ExecutableLGraphNode {
   applyToGraph?(

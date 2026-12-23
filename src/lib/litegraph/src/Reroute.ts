@@ -189,7 +189,7 @@ export class Reroute
     return [x - radius, y - radius, 2 * radius, 2 * radius]
   }
 
-  private get hoverArea(): ReadOnlyRect {
+  private get oversizedHoverBounds(): ReadOnlyRect {
     const xOffset = 2 * Reroute.slotOffset
     const yOffset = 2 * Math.max(Reroute.radius, Reroute.slotRadius)
 
@@ -600,7 +600,7 @@ export class Reroute
     const showOutput = hasLink || firstFloatingLink?.isFloatingInput
     const showEither = showInput || showOutput
 
-    if (showEither && isPointInRect(pos, this.hoverArea)) {
+    if (showEither && isPointInRect(pos, this.oversizedHoverBounds)) {
       const outlineOnly = this.contains(pos)
 
       if (showInput) input.update(pos, outlineOnly)
@@ -619,7 +619,7 @@ export class Reroute
 
   /** @param pos The position to check (canvas space) */
   containsPoint(pos: Point): boolean {
-    return isPointInRect(pos, this.hoverArea) && this.contains(pos)
+    return isPointInRect(pos, this.oversizedHoverBounds) && this.contains(pos)
   }
 
   private contains(pos: Point): boolean {
@@ -732,7 +732,9 @@ function getNextPos(
   const linkPos = LLink.findNextReroute(network, link, id)?.pos
   if (linkPos) return linkPos
 
-  if (link.target_id === UNASSIGNED_NODE_ID || link.target_slot === -1) return
+  const isFloatingWithNoInput =
+    link.target_id === UNASSIGNED_NODE_ID || link.target_slot === -1
+  if (isFloatingWithNoInput) return
 
   return network.getNodeById(link.target_id)?.getInputPos(link.target_slot)
 }

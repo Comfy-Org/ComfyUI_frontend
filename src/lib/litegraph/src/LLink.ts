@@ -366,6 +366,10 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
     return network.getNodeById(id) ?? undefined
   }
 
+  /**
+   * Resolves a link ID to the link, node, and slot objects.
+   * @remarks Always resolves every object; prefer simpler methods where appropriate.
+   */
   static resolve(
     linkId: LinkId | null | undefined,
     network: BasicReadonlyNetwork,
@@ -386,6 +390,10 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
     return resolved
   }
 
+  /**
+   * Resolves the primitive ID values stored in the link to the referenced objects.
+   * @remarks Always resolves every object; prefer simpler methods where appropriate.
+   */
   resolve(network: BasicReadonlyNetwork): ResolvedConnection {
     const inputNode =
       this.target_id === UNASSIGNED_NODE_ID

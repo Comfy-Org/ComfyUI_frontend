@@ -85,7 +85,7 @@ export class DragAndScale {
 
     if (this._stateHasChanged()) {
       this.onChanged?.(scale, offset)
-      copyState(this.state, this.lastState)
+      copyStateInPlace(this.state, this.lastState)
     }
 
     let [width, height] = this.getViewportSize()
@@ -200,7 +200,7 @@ export class DragAndScale {
     this.stopAnimation()
     const frame = this.framingViewport(viewport)
     if (!frame) return
-    copyState(
+    copyStateInPlace(
       framingTarget(bounds, frame, {
         zoom,
         scale: this.scale,
@@ -255,13 +255,13 @@ export class DragAndScale {
       (now - transition.startTime) / transition.duration,
       1,
     )
-    copyState(
+    copyStateInPlace(
       progress < 1
         ? cameraAt(transition, easeInOutQuad(progress))
         : transition.target,
       this.state,
     )
-    copyState(this.state, transition.written)
+    copyStateInPlace(this.state, transition.written)
     if (progress >= 1) this.stopAnimation()
     transition.setDirty()
   }
@@ -363,7 +363,10 @@ function statesEqual(a: DragAndScaleState, b: DragAndScaleState): boolean {
   )
 }
 
-function copyState(from: DragAndScaleState, to: DragAndScaleState): void {
+function copyStateInPlace(
+  from: DragAndScaleState,
+  to: DragAndScaleState,
+): void {
   to.scale = from.scale
   to.offset[0] = from.offset[0]
   to.offset[1] = from.offset[1]

@@ -44,6 +44,12 @@ export interface IDrawOptions {
 
 const ROTATION_OFFSET = -Math.PI
 
+function dropListenerControllerCopiedByDownstreamPatch(
+  slotFields: object,
+): void {
+  Reflect.deleteProperty(slotFields, '_listenerController')
+}
+
 export abstract class NodeSlot extends SlotBase implements INodeSlot {
   pos?: Point
 
@@ -51,13 +57,13 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     const nodePos = this.node.pos
     const { boundingRect } = this
 
-    const diameter = boundingRect[3]
+    const diameterFromHeightAsWidgetSlotsMayBeNarrower = boundingRect[3]
 
     return getCenter([
       boundingRect[0] - nodePos[0],
       boundingRect[1] - nodePos[1],
-      diameter,
-      diameter,
+      diameterFromHeightAsWidgetSlotsMayBeNarrower,
+      diameterFromHeightAsWidgetSlotsMayBeNarrower,
     ])
   }
 
@@ -81,7 +87,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     node: LGraphNode,
   ) {
     const { boundingRect, name, type, ...rest } = slot
-    if ('_listenerController' in rest) delete rest._listenerController
+    dropListenerControllerCopiedByDownstreamPatch(rest)
     const rectangle = boundingRect
       ? Rectangle.ensureRect(boundingRect)
       : new Rectangle()

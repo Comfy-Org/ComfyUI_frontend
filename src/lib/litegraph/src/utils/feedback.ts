@@ -3,17 +3,17 @@ import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 const UNIQUE_MESSAGE_LIMIT = 10_000
 const sentWarnings: Set<string> = new Set()
 
-export function warnDeprecated(message: string, source?: object): void {
+export function warnDeprecated(dedupedMessage: string, source?: object): void {
   if (!litegraph().alwaysRepeatWarnings) {
-    if (sentWarnings.has(message)) return
+    if (sentWarnings.has(dedupedMessage)) return
 
     if (sentWarnings.size > UNIQUE_MESSAGE_LIMIT) return
 
-    sentWarnings.add(message)
+    sentWarnings.add(dedupedMessage)
   }
 
   for (const callback of litegraph().onDeprecationWarning) {
-    callback(message, source)
+    callback(dedupedMessage, source)
   }
 }
 
