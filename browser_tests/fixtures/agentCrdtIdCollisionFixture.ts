@@ -1,35 +1,33 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
+import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type {
   AgentRunMode,
   AgentTurnAccepted,
   JobsListResponse,
   WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
-import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
-
-import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import type {
   HostFrame,
   WireApplyResult,
 } from '@e2e/fixtures/agentConversationHostDoc'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
-import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
+import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
+import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = 'a2f6e9c4-9b7d-4a3d-9e12-idcollision01'
 const SEED_NODE_ID = '1'

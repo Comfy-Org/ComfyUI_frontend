@@ -1,3 +1,8 @@
+import { isRumErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
+import {
+  redactTelemetryUrls,
+  redactTelemetryValues,
+} from '@comfyorg/telemetry/redactTelemetryUrls'
 import type {
   RumActionEvent,
   RumBeforeSend,
@@ -5,8 +10,6 @@ import type {
   RumLongTaskEvent,
   RumViewEvent,
 } from '@datadog/browser-rum'
-
-import { isRumErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
 
 import { ASSERTION_FAILURE_PREFIX, hasRumAssertReporter } from '@/base/assert'
 
@@ -17,10 +20,6 @@ import {
 } from './customNodeLoadTelemetry'
 import type { TelemetryErrorOrigin } from './errorOrigin'
 import { classifyTelemetryErrorOrigin } from './errorOrigin'
-import {
-  redactTelemetryUrls,
-  redactTelemetryValues,
-} from '@comfyorg/telemetry/redactTelemetryUrls'
 
 const FIREBASE_PENDING_PROMISE_ASSERTION =
   'INTERNAL ASSERTION FAILED: Pending promise was never set'

@@ -3,13 +3,12 @@ import type {
   ExchangeTokenResponse,
   WebSessionResponse,
 } from '@comfyorg/ingest-types'
-
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-
 import { agentConsentTelemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 const SWITCHED_ACCOUNTS = {
   A: {

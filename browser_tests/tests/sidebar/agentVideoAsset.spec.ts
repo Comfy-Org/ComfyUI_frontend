@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
 
 test.describe('Agent-generated video asset (#15381)', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ comfyPage }) => {

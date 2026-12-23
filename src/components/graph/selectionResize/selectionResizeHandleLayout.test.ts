@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selectionResize'
+import { describe, expect, it } from 'vitest'
 
 import { hitAreaOf, resizeHandlesFor } from './selectionResizeHandleLayout'
 

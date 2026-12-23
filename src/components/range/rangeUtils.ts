@@ -1,6 +1,5 @@
-import { clamp } from 'es-toolkit'
-
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import { clamp } from 'es-toolkit'
 
 export function positionToGamma(position: number): number {
   const clamped = clamp(position, 0.001, 0.999)

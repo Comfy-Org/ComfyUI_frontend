@@ -1,12 +1,12 @@
-import type { Locator, Page } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
-import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { Locator, Page } from '@playwright/test'
+
+import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
 const DBLCLICK_DELAY_KEEPING_DOWNS_IN_SEPARATE_FRAMES_MS = 5

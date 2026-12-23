@@ -37,10 +37,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import { computed } from 'vue'
 
 import CheckoutButton from './CheckoutButton.vue'
 import type { CheckoutSavedMethodCopy } from './checkoutCopy'

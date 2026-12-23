@@ -1,10 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { widgetInputPreview } from '@/composables/widgetInputSource'
 import { useRenderedImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const LIVE_IMAGE_INPUTS: Readonly<Record<string, string>> = {
   PreviewImage: 'images',

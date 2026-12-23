@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page } from '@playwright/test'
 
 interface ProbeState {
   entersAtPage: string[]

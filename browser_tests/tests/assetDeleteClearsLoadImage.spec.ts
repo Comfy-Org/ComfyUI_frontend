@@ -1,12 +1,11 @@
-import type { Page, Route } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   STABLE_CHECKPOINT,
   STABLE_INPUT_IMAGE,
 } from '@e2e/fixtures/data/assetFixtures'
+import type { Page, Route } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const DROPPED_FILE = 'image64x64.webp'
 const TARGET_ASSET: Asset = {

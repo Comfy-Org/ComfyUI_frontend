@@ -11,10 +11,11 @@ import {
   listSkillPacks,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { setupInlinePromptEditorDom } from '@/workbench/extensions/agent/components/agent/composer/inlinePromptEditorTestSetup'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+
 import UserMessage from './UserMessage.vue'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

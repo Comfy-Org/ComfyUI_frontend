@@ -1,6 +1,5 @@
-import type { RouteLocation, RouteLocationRaw } from 'vue-router'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { RouteLocation, RouteLocationRaw } from 'vue-router'
 
 const MAX_REPORTED_PATH_LENGTH = 128
 

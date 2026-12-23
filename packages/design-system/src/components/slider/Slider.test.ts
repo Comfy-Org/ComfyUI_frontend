@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
-import Slider from '@comfyorg/design-system/slider/Slider'
 
 async function flush() {
   await nextTick()

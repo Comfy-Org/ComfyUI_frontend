@@ -1,14 +1,14 @@
-import { clamp } from 'es-toolkit/compat'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 import { isFloatInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
+import { clamp } from 'es-toolkit/compat'
+
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { precisionFor } from '@/lib/litegraph/src/utils/numericWidget'
-import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function onFloatValueChange(this: INumericWidget, v: number | null) {
   this.value = clamp(

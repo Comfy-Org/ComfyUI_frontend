@@ -5,13 +5,12 @@ import {
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
-import * as Y from 'yjs'
-
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import {
   zComfyLink,
   zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import * as Y from 'yjs'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 

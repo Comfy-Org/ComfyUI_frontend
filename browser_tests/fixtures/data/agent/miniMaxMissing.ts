@@ -1,7 +1,7 @@
-import objects from '@e2e/assets/agent/minimax-object.json' with { type: 'json' }
-import positional from '@e2e/assets/agent/minimax-array.json' with { type: 'json' }
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import positional from '@e2e/assets/agent/minimax-array.json' with { type: 'json' }
+import objects from '@e2e/assets/agent/minimax-object.json' with { type: 'json' }
 
 export const workflowId = 'a7476100-0000-4000-8000-000000000001'
 const context = 'MiniMaxH3MotionContext'

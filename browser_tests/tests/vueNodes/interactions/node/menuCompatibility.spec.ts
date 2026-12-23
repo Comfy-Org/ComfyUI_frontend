@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import { openContextMenu } from '@e2e/fixtures/utils/contextMenuTestHelpers'

@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
-import { computed, toValue, useTemplateRef } from 'vue'
-
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
-
 import type {
   FilterOption,
   OwnershipFilterOption,
   OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
+import type { CSSProperties } from 'vue'
+import { computed, toValue, useTemplateRef } from 'vue'
+
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 

@@ -1,10 +1,10 @@
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
@@ -16,10 +16,9 @@ import {
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
   spy: true,

@@ -1,7 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { emitGraphRestored, onGraphRestored } from './graphRestore'
 import type { GraphRestore } from './graphRestore'

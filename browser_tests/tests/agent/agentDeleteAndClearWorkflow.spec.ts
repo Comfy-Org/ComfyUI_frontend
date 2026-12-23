@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { expect } from '@playwright/test'
 
 function isClear(ops: readonly RecordedGraphOperation[]): boolean {
   return ops.some((op) => op.op === 'clear')

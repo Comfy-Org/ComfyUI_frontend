@@ -1,5 +1,6 @@
-import { $el } from '@/scripts/ui/utils'
 import { ComfyButtonGroup } from '@/scripts/ui/components/buttonGroup'
+import { $el } from '@/scripts/ui/utils'
+
 import './menu.css'
 
 export { ComfyButton } from '@/scripts/ui/components/button'

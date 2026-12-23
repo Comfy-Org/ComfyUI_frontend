@@ -1,5 +1,3 @@
-import { shallowRef, watch } from 'vue'
-
 import type {
   BillingOperationPointer,
   OperationOutcomeRead,
@@ -8,12 +6,6 @@ import {
   backoffDelayMs,
   createOperationPointerStore,
 } from '@comfyorg/account-core/billing'
-
-import { HANDOFF_STORAGE_KEY } from '@/handoff/captureHandoffToken'
-import type { CheckingPayment } from '@/handoff/paymentOutcome'
-import { afterOutcomeRead } from '@/handoff/paymentOutcome'
-import type { PaymentEvent, PaymentTrace } from '@/handoff/paymentTrace'
-import { tracePayment } from '@/handoff/paymentTrace'
 import type {
   BillingHandoffExchangeResponse,
   WorkspaceSummary,
@@ -22,6 +14,13 @@ import {
   zBillingHandoffExchangeResponse,
   zWorkspaceSummary,
 } from '@comfyorg/ingest-types/zod'
+import { shallowRef, watch } from 'vue'
+
+import { HANDOFF_STORAGE_KEY } from '@/handoff/captureHandoffToken'
+import type { CheckingPayment } from '@/handoff/paymentOutcome'
+import { afterOutcomeRead } from '@/handoff/paymentOutcome'
+import type { PaymentEvent, PaymentTrace } from '@/handoff/paymentTrace'
+import { tracePayment } from '@/handoff/paymentTrace'
 
 export const HANDOFF_PATH = '/handoff'
 

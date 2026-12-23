@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { createToastId } from '@/types/toastId'
 
 import type { FollowedBuild } from './platformFrameBuild'

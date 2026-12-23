@@ -4,8 +4,6 @@ import {
   createTimeoutSignal,
   throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
-import type { z } from 'zod'
-
 import type {
   zCompleteModelUploadBody,
   zReportModelUploadEventBody,
@@ -16,6 +14,7 @@ import {
   zErrorResponse,
   zStartModelUploadResponse,
 } from '@comfyorg/ingest-types/zod'
+import type { z } from 'zod'
 
 import { api } from '@/scripts/api'
 

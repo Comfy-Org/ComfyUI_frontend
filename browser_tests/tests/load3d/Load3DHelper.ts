@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Download, Locator } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
+import type { Download, Locator } from '@playwright/test'
 
 export class Load3DHelper {
   constructor(readonly node: Locator) {}

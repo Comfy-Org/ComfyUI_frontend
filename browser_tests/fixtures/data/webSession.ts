@@ -5,11 +5,10 @@ import type {
   PromptResponse,
   WebSessionResponse,
 } from '@comfyorg/ingest-types'
-
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/workspaceSwitcher'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 export const WEB_SESSION_COOKIE = {
   name: 'e2e_web_session',

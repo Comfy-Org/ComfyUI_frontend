@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { pagedWorkflowLibraryTest as test } from '@e2e/fixtures/agentPagedWorkflowLibraryFixture'
 import { CLOUD_WORKFLOW_PAGE_SIZE } from '@e2e/fixtures/helpers/agentWorkflowChats'
+import { expect } from '@playwright/test'
 
 for (const library of [
   {

@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue'
-
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { computed, reactive, ref, shallowRef } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const canvasStore = useCanvasStore()
 

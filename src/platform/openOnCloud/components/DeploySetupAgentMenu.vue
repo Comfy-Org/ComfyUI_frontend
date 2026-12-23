@@ -29,15 +29,16 @@
 </template>
 
 <script setup lang="ts">
-import { onScopeDispose } from 'vue'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { onScopeDispose } from 'vue'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useLocalAgentPanelPort } from '@/platform/openOnCloud/localAgentPanelPort'
 import DesktopAgentMarks from '@/platform/openOnCloud/components/DesktopAgentMarks.vue'
-import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useLocalAgentPanelPort } from '@/platform/openOnCloud/localAgentPanelPort'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 
 const emit = defineEmits<{ done: [] }>()

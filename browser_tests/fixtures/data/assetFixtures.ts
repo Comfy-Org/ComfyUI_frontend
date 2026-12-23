@@ -1,6 +1,5 @@
-import type { Asset } from '@comfyorg/ingest-types'
-
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { Asset } from '@comfyorg/ingest-types'
 
 type CoreModelAsset = Asset & Pick<AssetItem, 'loader_path'>
 function createModelAsset(

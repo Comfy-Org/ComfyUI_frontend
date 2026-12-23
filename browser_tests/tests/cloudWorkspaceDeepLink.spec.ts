@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-
 import {
   PERSONAL_WORKSPACE_NAME,
   TEAM_WORKSPACE_NAME,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspaceSwitcherTest as test } from '@e2e/fixtures/workspaceSwitcherFixture'
+import { expect } from '@playwright/test'
 
 async function gotoAndWaitThroughSwitch(comfyPage: ComfyPage, path: string) {
   const page = comfyPage.page
@@ -48,6 +47,36 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
       ).toContainText(PERSONAL_WORKSPACE_NAME)
     })
   })
+
+  for (const { settings, outcome, settingsDialogs } of [
+    { settings: 'plan-credits', outcome: 'keeps closed', settingsDialogs: 0 },
+    { settings: 'account', outcome: 'still opens', settingsDialogs: 1 },
+  ]) {
+    test.describe(`non-member workspace with settings=${settings}`, () => {
+      test.use({
+        initialUrl: `/?workspace=ws-not-a-member&settings=${settings}`,
+      })
+
+      test(`${outcome} the ${settings} settings panel`, async ({
+        comfyPage,
+      }) => {
+        const page = comfyPage.page
+
+        await expect(
+          comfyPage.toast.withText(
+            `You're still in ${PERSONAL_WORKSPACE_NAME}`,
+          ),
+        ).toBeVisible()
+        await expect
+          .poll(() => new URL(page.url()).searchParams.has('settings'))
+          .toBe(false)
+        expect(new URL(page.url()).searchParams.has('workspace')).toBe(false)
+        await expect(page.getByTestId(TestIds.dialogs.settings)).toHaveCount(
+          settingsDialogs,
+        )
+      })
+    })
+  }
 
   test('stays on the active workspace and explains why for an invalid link', async ({
     comfyPage,

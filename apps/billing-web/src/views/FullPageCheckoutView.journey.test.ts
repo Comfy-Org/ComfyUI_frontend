@@ -1,9 +1,3 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { nextTick, ref } from 'vue'
-import type { VNode } from 'vue'
-
 import type {
   PreviewSubscribeResult,
   SavedPaymentMethod,
@@ -13,6 +7,11 @@ import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { nextTick, ref } from 'vue'
+import type { VNode } from 'vue'
 
 import {
   awaitPlanChangeCardChoice,

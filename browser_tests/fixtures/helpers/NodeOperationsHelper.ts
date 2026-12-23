@@ -1,4 +1,17 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
+import type { Position, Size } from '@e2e/fixtures/types'
+import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Locator } from '@playwright/test'
 
 import type {
@@ -6,19 +19,6 @@ import type {
   LGraph,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
-import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
-import type { Position, Size } from '@e2e/fixtures/types'
-import { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
-import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly canvasOps: CanvasHelper

@@ -1,17 +1,16 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-
 import type {
   MenuItem,
   MenuItemAction,
 } from '@comfyorg/design-system/lib/menu/types'
-import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
-import type { ComfyExtension } from '@/types/comfy'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
+import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import type { ComfyExtension } from '@/types/comfy'
 
 const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
   'Comfy.NewBlankWorkflow',

@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { Locator, Page } from '@playwright/test'
 
 export class BuilderSaveAsHelper {
   public readonly dialog: Locator

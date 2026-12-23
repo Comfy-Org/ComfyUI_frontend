@@ -1,13 +1,12 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
-
-import { useSubscriptionActions } from '@/platform/billing/subscription/composables/useSubscriptionActions'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useSubscriptionActions } from '@/platform/billing/subscription/composables/useSubscriptionActions'
 
 const { mockReportError } = vi.hoisted(() => ({
   mockReportError: vi.fn(),

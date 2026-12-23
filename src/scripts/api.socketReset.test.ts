@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
-import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { api } from '@/scripts/api'
 
 vi.mock(import('firebase/auth'))
 

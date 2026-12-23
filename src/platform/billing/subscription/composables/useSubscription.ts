@@ -1,29 +1,24 @@
-import { productLink } from '@/platform/links/productLink'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import type { BillingStatusResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
+import type { SubscriptionSuccessMetadata } from '@comfyorg/telemetry/types'
 import {
   createSharedComposable,
   defaultDocument,
   defaultWindow,
   useEventListener,
 } from '@vueuse/core'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
-import type { SubscriptionSuccessMetadata } from '@comfyorg/telemetry/types'
-import type { BillingStatusResponse } from '@comfyorg/billing-core'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { readOnRail } from '@/platform/billing/composables/readOnRail'
-import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { platformLink } from '@/platform/workspace/utils/platformLink'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import { readOnRail } from '@/platform/billing/composables/readOnRail'
+import type { BillingStatusReadOptions } from '@/platform/billing/composables/types'
+import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   PENDING_SUBSCRIPTION_CHECKOUT_EVENT,
@@ -35,7 +30,12 @@ import {
   getPendingCheckoutTerminal,
   hasPendingSubscriptionCheckoutAttempt,
 } from '@/platform/billing/subscription/utils/subscriptionCheckoutTracker'
-import type { BillingStatusReadOptions } from '@/platform/billing/composables/types'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { isCloud } from '@/platform/distribution/types'
+import { productLink } from '@/platform/links/productLink'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { platformLink } from '@/platform/workspace/utils/platformLink'
 
 const PENDING_SUBSCRIPTION_CHECKOUT_RETRY_DELAYS_MS = [3000, 10000, 30000]
 

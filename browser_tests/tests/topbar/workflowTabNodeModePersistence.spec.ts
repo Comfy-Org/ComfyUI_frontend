@@ -1,9 +1,8 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
 test.describe(
   'Workflow tab switch preserves node mode (#18441 regression guard)',

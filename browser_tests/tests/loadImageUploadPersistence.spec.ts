@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
 
+import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
 
 test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
   test.describe.configure({ mode: 'default' })

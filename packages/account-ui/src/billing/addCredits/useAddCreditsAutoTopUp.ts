@@ -1,6 +1,3 @@
-import { computed, shallowRef, toValue } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AutoTopUpActivation,
@@ -13,6 +10,8 @@ import {
   startAutoTopUpForm,
   validateAutoTopUp,
 } from '@comfyorg/account-core/billing'
+import { computed, shallowRef, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 import { centsToCredits } from '#/billing/tab/creditsCardCopy'
 

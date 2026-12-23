@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { expect } from '@playwright/test'
 
 const PREVIEW_UUID_SO_MEDIA_3D_TOP_RENDERS_ITS_IMG =
   '54e35f35-63ae-4983-b43e-defe504869c1'

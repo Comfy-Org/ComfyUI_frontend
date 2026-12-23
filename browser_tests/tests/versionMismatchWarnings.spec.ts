@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { SystemStats } from '@comfyorg/api-client/types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 comfyPageFixture.describe('Version Mismatch Warnings', { tag: '@slow' }, () => {
   const ALWAYS_AHEAD_OF_INSTALLED_VERSION = '100.100.100'

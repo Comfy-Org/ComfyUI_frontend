@@ -62,24 +62,24 @@
 </template>
 
 <script setup lang="ts">
-import { Field as VeeField, useForm } from 'vee-validate'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Field from '@comfyorg/design-system/field/Field'
 import FieldDescription from '@comfyorg/design-system/field/FieldDescription'
 import FieldError from '@comfyorg/design-system/field/FieldError'
 import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
 import Input from '@comfyorg/design-system/input/Input'
-import {
-  platformLinkRel,
-  platformSurfaceLink,
-} from '@/platform/workspace/utils/platformLink'
+import { Field as VeeField, useForm } from 'vee-validate'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { apiKeySchema } from '@/platform/auth/signin/signInSchema'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { productLink } from '@/platform/links/productLink'
+import {
+  platformLinkRel,
+  platformSurfaceLink,
+} from '@/platform/workspace/utils/platformLink'
 
 const apiKeyDocsUrl = productLink(
   'https://docs.comfy.org/interface/user#logging-in-with-an-api-key',

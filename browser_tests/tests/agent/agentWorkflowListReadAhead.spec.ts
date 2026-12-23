@@ -1,13 +1,11 @@
-import { expect } from '@playwright/test'
-
 import type { WorkflowListResponse } from '@comfyorg/ingest-types'
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const TOTAL = 7
 const PAGE_LENGTH = 3

@@ -1,18 +1,18 @@
-import { computed, ref } from 'vue'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogStore } from '@/stores/dialogStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
 import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/i18n'))

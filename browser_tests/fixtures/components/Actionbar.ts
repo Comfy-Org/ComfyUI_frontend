@@ -1,9 +1,9 @@
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Locator, Page, Request } from '@playwright/test'
 import { errors, expect } from '@playwright/test'
 
 import type { AutoQueueMode } from '@/platform/queue/stores/queueSettingsStore'
-import { TestIds } from '@e2e/fixtures/selectors'
-import type { WorkspaceStore } from '@e2e/types/globals'
 
 const MAX_GAP_BELOW_PROGRESS_BAR_FOR_CARD_BORDER_PX = 2
 

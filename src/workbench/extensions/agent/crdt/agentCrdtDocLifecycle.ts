@@ -1,16 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { once } from 'es-toolkit'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { recordDevEvent } from './crdtLog'
-import {
-  STALE_AFTER_MS,
-  SUBSCRIBE_ACK_MAX_TIMEOUTS,
-  SUBSCRIBE_ACK_TIMEOUT_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS,
-} from './lifecycleTiming'
 import type {
   CatalogRefusalDetail,
   PermanentDocSubscribeRefusalCode,
@@ -21,6 +15,12 @@ import {
   isPermanentSubscribeRefusalCode,
   retryableDocSubscribeRefusalTelemetryCode,
 } from './docFrameCodes'
+import {
+  STALE_AFTER_MS,
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
+  SUBSCRIBE_ACK_TIMEOUT_MS,
+  SUBSCRIBE_CATCHUP_GRACE_MS,
+} from './lifecycleTiming'
 
 const DOC_ID_SESSION_KEY = 'Comfy.Agent.CrdtDocId'
 const DOC_ID_TTL_MS = 5 * 60 * 1000

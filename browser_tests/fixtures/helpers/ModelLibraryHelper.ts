@@ -1,7 +1,6 @@
-import type { Page, Route } from '@playwright/test'
-
 import type { ModelFolderInfo } from '@comfyorg/api-client/types'
 import type { ModelFile } from '@comfyorg/assets-core/schema'
+import type { Page, Route } from '@playwright/test'
 
 const modelFoldersRoutePattern = /\/api\/experiment\/models$/
 const modelFilesRoutePattern = /\/api\/experiment\/models\/([^?]+)/

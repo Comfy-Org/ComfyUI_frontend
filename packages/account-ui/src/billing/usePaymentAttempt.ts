@@ -1,6 +1,3 @@
-import { computed, ref, shallowReadonly, watch } from 'vue'
-import type { Ref } from 'vue'
-
 import type {
   BillingOperationKind,
   BillingOperationState,
@@ -15,6 +12,8 @@ import {
   isTerminal,
   projectPaymentStep,
 } from '@comfyorg/account-core/billing'
+import { computed, ref, shallowReadonly, watch } from 'vue'
+import type { Ref } from 'vue'
 
 import type { BillingClient } from './billingClient'
 import { useBillingOperation } from './useBillingOperation'

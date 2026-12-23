@@ -2,10 +2,10 @@ import {
   safeLocalStorage,
   safeSessionStorage,
 } from '@/base/storage/safeStorage'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { applyTextReplacements as _applyTextReplacements } from '@/utils/searchAndReplace'
 
 import { api } from './api'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { $el } from './ui/utils'
 
 export function clone<T>(obj: T): T {

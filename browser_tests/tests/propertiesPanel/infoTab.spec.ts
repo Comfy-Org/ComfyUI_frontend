@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe('Properties panel - Info tab', () => {
   let panel: PropertiesPanel

@@ -1,10 +1,9 @@
+import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
+import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
 import { expect } from '@playwright/test'
 import type { ConsoleMessage } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
-
-import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
 
 const CONSENT_LOAD_REPORT = `${REPORTED_ERROR_PREFIX}agent_consent_setting_load_failure`
 

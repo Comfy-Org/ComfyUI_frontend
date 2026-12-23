@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-l4-zimage-string-node-prompt'
 const TEXT_NODE_ID = '3876406316923056'

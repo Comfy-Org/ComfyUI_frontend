@@ -5,9 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import type { ValidFavoritedWidget } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 
-import { searchWidgets } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgets } from './widgetSearch'
 
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const searchQuery = ref('')

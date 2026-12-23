@@ -1,9 +1,8 @@
-import type { Page } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
+import type { Page } from '@playwright/test'
 
 const EVERY_DEFAULT_WIDGET_SO_THE_PANEL_SCROLLS: [string, string][] = [
   ['4', 'ckpt_name'],

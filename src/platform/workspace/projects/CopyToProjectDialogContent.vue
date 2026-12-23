@@ -51,25 +51,24 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
+import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackWorkflowCopied } from '@/platform/workspace/projects/projectsTelemetry'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
-import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'

@@ -101,19 +101,19 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { isCloud } from '@/platform/distribution/types'
-import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import ErrorOverlayBuildOffer from '@/platform/workflowErrors/overlay/ErrorOverlayBuildOffer.vue'
 import ErrorOverlayDownloadAllModels from '@/platform/workflowErrors/overlay/ErrorOverlayDownloadAllModels.vue'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 
 const { appMode = false } = defineProps<{ appMode?: boolean }>()
 

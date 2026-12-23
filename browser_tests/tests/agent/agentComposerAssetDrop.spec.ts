@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict'
 
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
-import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
+import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const ASSET_NAME = AGENT_VIDEO_ASSET.name
 

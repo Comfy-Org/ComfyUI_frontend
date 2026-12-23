@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
 import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const PROMPT_NODE_ID = '6'

@@ -1,3 +1,6 @@
+import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { storeToRefs } from 'pinia'
 import {
   assert,
   beforeEach,
@@ -9,18 +12,14 @@ import {
 } from 'vitest'
 import { effectScope, nextTick, computed } from 'vue'
 import type { Ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useBillingContext as useSharedBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import { useBillingContext as useSharedBillingContext } from '@/platform/billing/composables/useBillingContext'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useErrorHandling'))

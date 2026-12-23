@@ -1,7 +1,6 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 import {
   activeRootId,
   addPreMatchTypeVhsUnbatch,
@@ -15,6 +14,7 @@ import {
   startLatentPreviewOnNode,
 } from '@e2e/fixtures/utils/ecosystemSimulacra'
 import { switchToWorkflowTab } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
+import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
 
 test.describe('pre-MatchType VHS installed', { tag: '@canvas' }, () => {
   test.beforeEach(async ({ page }) => {
