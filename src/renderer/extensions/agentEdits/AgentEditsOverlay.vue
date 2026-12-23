@@ -53,6 +53,7 @@ const {
   view,
   hasRun,
   turnKey,
+  turnEdits,
   workingAgent,
   animates,
   goToEdits,
@@ -78,6 +79,7 @@ const title = computed(() => {
 
 const announcement = ref('')
 const announcedThisTurn = new Set<string>()
+const summedUpEdits = new WeakSet<object>()
 function forgetAnnouncements(): void {
   announcedThisTurn.clear()
   announcement.value = ''
@@ -88,14 +90,19 @@ function nextMessage(): string {
     ? t('agentEdits.editing', { agent: workingAgent.value })
     : ''
 }
+function isNews(message: string): boolean {
+  if (!isFinished.value) return !announcedThisTurn.has(message)
+  return turnEdits.value !== null && !summedUpEdits.has(turnEdits.value)
+}
 function announceOncePerTurn(): void {
   if (!hasRun.value) {
     announcement.value = ''
     return
   }
   const message = nextMessage()
-  if (!message || (!isFinished.value && announcedThisTurn.has(message))) return
+  if (!message || !isNews(message)) return
   announcedThisTurn.add(message)
+  if (isFinished.value && turnEdits.value) summedUpEdits.add(turnEdits.value)
   announcement.value = message
 }
 watch(turnKey, forgetAnnouncements)

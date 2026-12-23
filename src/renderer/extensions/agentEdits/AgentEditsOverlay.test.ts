@@ -5,7 +5,7 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 
 import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type {
@@ -86,8 +86,17 @@ function setup(graph: LGraph = createTestRootGraph()) {
   document.body.append(canvas.canvas, panel)
   useCanvasStore().canvas = canvas
   const updated = vi.fn()
-  render(AgentEditsOverlay, {
-    global: { plugins: [testI18n], mixins: [{ updated }] },
+  const { unmount } = render(AgentEditsOverlay, {
+    global: {
+      plugins: [testI18n],
+      mixins: [
+        defineComponent({
+          updated() {
+            updated(this.$options.__name)
+          },
+        }),
+      ],
+    },
   })
   const store = useAgentHighlightStore()
   store.openChat('chat-1')
@@ -117,7 +126,10 @@ function setup(graph: LGraph = createTestRootGraph()) {
   function startTurn() {
     const nodes = new Set(graph.nodes.map(({ id }) => at(Number(id))))
     const rootGraphId = toRootGraphId(graph.id)
-    store.startTurn('chat-1', 'turn-1', () => ({ rootGraphId, nodes }))
+    store.startTurn('chat-1', 'turn-1', {
+      rootGraphId,
+      readNodes: () => nodes,
+    })
   }
   async function deleteNodes(...nodes: LGraphNode[]) {
     nodes.forEach((node) => graph.remove(node))
@@ -144,6 +156,7 @@ function setup(graph: LGraph = createTestRootGraph()) {
     arrive,
     finishTurn,
     updated,
+    unmount,
   }
 }
 
@@ -385,6 +398,83 @@ describe('AgentEditsOverlay', () => {
     expect(banner()).toHaveTextContent('Comfy Agent removed 1 node')
   })
 
+  describe('announcing the summary', () => {
+    async function setupSummary() {
+      const context = setup()
+      const nodes = [
+        addNode(context.graph, 1, [200, 300]),
+        addNode(context.graph, 2, [600, 300]),
+      ]
+      context.startTurn()
+      await context.edit(at(1), at(2))
+      await context.finishTurn()
+      expect(announcement()).toHaveTextContent('Comfy Agent edited 2 nodes')
+      const said = vi.fn()
+      new MutationObserver(() => {
+        const text = announcement().textContent.trim()
+        if (text) said(text)
+      }).observe(announcement(), {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+      return { ...context, nodes, said }
+    }
+
+    it('stays quiet when the user returns to the workflow or the chat', async () => {
+      const { graph, canvas, store, frame, said } = await setupSummary()
+
+      canvas.setGraph(createTestRootGraph())
+      await frame()
+      expect(banner()).toBeNull()
+      canvas.setGraph(graph)
+      await frame()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
+
+      store.openChat('chat-2')
+      await frame()
+      store.openChat('chat-1')
+      await frame()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
+      expect(said).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when the user deletes a counted node, while the banner counts on', async () => {
+      const { graph, frame, nodes, said } = await setupSummary()
+
+      graph.remove(nodes[0])
+      await frame()
+
+      expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+      expect(said).not.toHaveBeenCalled()
+    })
+
+    it('says the new count when the agent edits more after it', async () => {
+      const { graph, edit, finishTurn, said } = await setupSummary()
+      addNode(graph, 3, [600, 500])
+
+      await edit(at(3))
+      await finishTurn()
+
+      expect(said).toHaveBeenCalledExactlyOnceWith('Comfy Agent edited 3 nodes')
+    })
+  })
+
+  it('stops following the canvas once it is gone', async () => {
+    const { graph, canvas, edit, frame, unmount } = setup()
+    addNode(graph, 1, [200, 300])
+    await edit(at(1))
+    const measured = vi.spyOn(canvas.ds, 'getViewportSize')
+    await frame()
+    expect(measured).toHaveBeenCalled()
+    measured.mockClear()
+
+    unmount()
+    await frame()
+
+    expect(measured).not.toHaveBeenCalled()
+  })
+
   it('hides everything while no chat is open', async () => {
     const { graph, store, edit } = setup()
     addNode(graph, 1, [200, 300])
@@ -489,8 +579,9 @@ describe('AgentEditsOverlay', () => {
       expect(updated).not.toHaveBeenCalled()
     })
 
-    it('moves all outlines at once when the view moves', async () => {
-      const { graph, canvas, edit, settleView, arrive, frame } = setup()
+    it('moves all outlines at once when the view moves, rendering none again', async () => {
+      const { graph, canvas, edit, settleView, arrive, frame, updated } =
+        setup()
       const nodes = [
         addNode(graph, 1, [100, 100]),
         addNode(graph, 2, [400, 100]),
@@ -502,9 +593,13 @@ describe('AgentEditsOverlay', () => {
         .getAllByTestId('agent-highlight-outline')
         .map((element) => element.style.cssText)
 
+      updated.mockClear()
+
       canvas.ds.offset = [-20, 35]
       await frame()
 
+      expect(updated).toHaveBeenCalledWith('AgentNodeOutlines')
+      expect(updated).not.toHaveBeenCalledWith('AgentNodeOutline')
       expectOutlinesOn(canvas, ...nodes)
       const after = screen
         .getAllByTestId('agent-highlight-outline')
@@ -673,17 +768,12 @@ describe('AgentEditsOverlay', () => {
       { name: 'while the edits are off screen', offsetX: 0 },
       { name: 'just after they are back in view', offsetX: -2700 },
     ])('turns the banner into the summary $name', async ({ offsetX }) => {
-      const { graph, canvas, store, frame } = await setupOffScreen()
-      const rootGraphId = toRootGraphId(graph.id)
+      const { canvas, store, frame } = await setupOffScreen()
       const shown = banner()
+      store.finishTurn('chat-1')
+      await vi.advanceTimersByTimeAsync(500)
       canvas.ds.offset = [offsetX, 0]
       await frame()
-      store.recordEdits({
-        ...store.runIn(rootGraphId)!,
-        chatId: 'chat-1',
-        rootGraphId,
-        agent: { ...agent, holdMs: 500 },
-      })
 
       await vi.advanceTimersByTimeAsync(499)
       expect(banner()).toHaveTextContent('off screen')
@@ -693,6 +783,33 @@ describe('AgentEditsOverlay', () => {
 
       await vi.advanceTimersByTimeAsync(5000)
       expect(banner()).toBeInTheDocument()
+    })
+
+    it('goes away at once when the only edited node is deleted', async () => {
+      const { graph, frame } = await setupOffScreen()
+
+      graph.remove(graph.getNodeById(toNodeId(1))!)
+      await frame()
+
+      expect(banner()).toBeNull()
+    })
+
+    it('views the edits that are left after an update that only deleted', async () => {
+      const { graph, canvas, edit, deleteNodes, settleView } =
+        await setupOffScreen()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const left = graph.getNodeById(toNodeId(1))!
+      const deleted = addNode(graph, 3, [6000, 300])
+      await edit(at(3))
+      await deleteNodes(deleted)
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await settleView()
+
+      const [x, , width] = left.boundingRect
+      const center = (x + width / 2 + canvas.ds.offset[0]) * canvas.ds.scale
+      expect(center).toBeCloseTo(VIEW[2] / 2)
     })
 
     it('does not bring back a dismissed summary', async () => {
@@ -1051,8 +1168,7 @@ describe('AgentEditsOverlay', () => {
         await nextTick()
         await settleView()
       }
-      const readNothing = () => null
-      store.startTurn('chat-1', 'turn-1', readNothing)
+      store.startTurn('chat-1', 'turn-1', null)
       await edit(at(1))
       await settleView()
       expect(announcement()).toHaveTextContent('off screen')
@@ -1074,10 +1190,28 @@ describe('AgentEditsOverlay', () => {
       await finishTurn()
       expect(announcement()).toHaveTextContent('Comfy Agent edited 1 node')
 
-      store.startTurn('chat-1', 'turn-2', readNothing)
+      store.startTurn('chat-1', 'turn-2', null)
       await edit(at(1))
       await settleView()
       expect(announcement()).toHaveTextContent('outside this subgraph')
+    })
+
+    it('shows no banner on the main canvas for a subgraph with no node there', async () => {
+      const { root, outer } = nestedWorkflow()
+      const unplaced = createTestSubgraph({ rootGraph: root })
+      root.subgraphs.set(unplaced.id, unplaced)
+      addNode(unplaced, 40, [300, 300])
+      const { canvas, edit, settleView } = setup(root)
+
+      await edit(at(40, unplaced))
+      await settleView()
+      expect(banner()).toBeNull()
+      expect(outline()).toBeNull()
+
+      canvas.setGraph(outer)
+      await nextTick()
+      await settleView()
+      expect(banner()).toHaveTextContent('outside this subgraph')
     })
 
     it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {
