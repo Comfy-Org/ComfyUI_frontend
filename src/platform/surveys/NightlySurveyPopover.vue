@@ -142,7 +142,9 @@ watch(delivery.allowed, async (allowed) => {
   }
   if (allowed !== wantedFeature.value || openModel.value) return
   if (!isSurveyActive(config)) {
-    endDelivery()
+    // Not shown yet: dropping the wanted feature lets the gate cancel the
+    // attempt and free the slot. dismiss() only ends shown deliveries.
+    wantedFeature.value = null
     return
   }
   openModel.value = true
